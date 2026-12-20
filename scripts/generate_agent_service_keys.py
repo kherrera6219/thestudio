@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 sys.path.insert(0, str(ROOT))
 
-from orchestrator.agent_registry import AGENT_REGISTRY  # noqa: E402
+from orchestrator.agent_registry import active_roster  # noqa: E402
 
 from shared_runtime.atomic_io import atomic_write_text  # noqa: E402
 
@@ -66,14 +66,14 @@ def main() -> int:
         "",
     ]
 
-    for agent in AGENT_REGISTRY:
+    for agent in active_roster():
         lines.append(
             f"{_env_name(agent.agent_id)}=hgr-{agent.agent_id.lower()}-{secrets.token_urlsafe(args.key_length_bytes)}"
         )
 
     atomic_write_text(output_path, "\n".join(lines) + "\n")
     label = output_path.relative_to(ROOT) if output_path.is_relative_to(ROOT) else output_path
-    print(f"wrote {len(AGENT_REGISTRY)} agent service keys to {label}")
+    print(f"wrote {len(active_roster())} agent service keys to {label}")
     return 0
 
 

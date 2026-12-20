@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from orchestrator.agent_registry import AGENT_REGISTRY
 from orchestrator.studio import brief as brief_mod
 from orchestrator.studio import cost, platform_specs, production_tiers, roster, shots
 from orchestrator.studio.media_providers import (
@@ -45,15 +44,6 @@ def test_studio_roles_have_synthesized_heartbeats():
     # Studio roles are in-process model calls, not pod-worker containers.
     for agent in roster.STUDIO_ROSTER:
         assert agent.runtime_class == "synthesized_heartbeat"
-
-
-def test_factory_mapping_points_at_real_agents_on_both_sides():
-    factory_ids = {a.agent_id for a in AGENT_REGISTRY}
-    for factory_id, studio_id in roster.FACTORY_TO_STUDIO.items():
-        assert factory_id in factory_ids
-        assert studio_id in roster.STUDIO_ROSTER_BY_ID
-    assert roster.studio_successor("AGENT-01-PM").short_code == "PRODUCER"
-    assert roster.studio_successor("AGENT-14-PYTHON") is None
 
 
 def test_shot_routing_by_style_with_fallback():

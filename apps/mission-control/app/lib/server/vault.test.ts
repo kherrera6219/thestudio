@@ -109,13 +109,13 @@ describe("vault backend", () => {
       model: "openai-tiered",
     });
 
-    await vault.upsertVaultSlot("AGENT-15-JAVASCRIPT-API-KEY", "gemini", "AIza-test-123456", "gemini-helium");
+    await vault.upsertVaultSlot("STUDIO-16-SHOT-PHOTOREAL-API-KEY", "gemini", "AIza-test-123456", "gemini-helium");
     await vault.upsertVaultSlot("AGENT-14-PYTHON-API-KEY", "anthropic", "sk-ant-test-123456", "claude-tiered");
     await vault.upsertVaultSlot("AGENT-22-RUST-API-KEY", "openai", "sk-oai-test-123456", "gpt-6.3-astra");
 
     const ctx = await vault.getMissionVaultContext();
     const parsedRoutes = JSON.parse(ctx.agent_routes_json ?? "{}");
-    expect(parsedRoutes["AGENT-15-JAVASCRIPT"]).toEqual({ provider: "gemini", model: "gemini-4-helium" });
+    expect(parsedRoutes["STUDIO-16-SHOT-PHOTOREAL"]).toEqual({ provider: "gemini", model: "gemini-4-helium" });
     expect(parsedRoutes["AGENT-22-RUST"]).toEqual({ provider: "openai", model: "gpt-6.3-astra" });
     expect(parsedRoutes["AGENT-14-PYTHON"]).toBeUndefined();
   });

@@ -5,33 +5,24 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from .agent_personas import build_agent_persona_profile
-from .agent_registry import (
-    AGENT_REGISTRY,
-    AgentDefinition,
-    studio_mode_enabled,
-    studio_roster,
-)
+from .agent_registry import AgentDefinition, active_roster
 from .studio.roster import STUDIO_MODEL_TIER
 
 
 def _roster() -> tuple[AgentDefinition, ...]:
-    """The live roster: the studio's under STUDIO_MODE, else this module's registry."""
-    return studio_roster() if studio_mode_enabled() else AGENT_REGISTRY
+    """The live roster: the studio's 38 roles."""
+    return active_roster()
 
 
-_MISSION_STATE_TOPICS: Final[tuple[str, ...]] = (
-    "mission.state.queued",
-    "mission.state.running",
-    "mission.state.verified",
-    "mission.state.complete",
-    "mission.state.failed",
+# Production status topics every studio role follows.
+_PRODUCTION_STATUS_TOPICS: Final[tuple[str, ...]] = (
+    "production.status.draft",
+    "production.status.brief_locked",
+    "production.status.in_production",
+    "production.status.in_review",
+    "production.status.delivered",
+    "production.status.cancelled",
 )
-_POD_TOPICS: Final[dict[str, str]] = {
-    "poda": "cluster.assigned.podA",
-    "podb": "cluster.assigned.podB",
-    "podc": "cluster.assigned.podC",
-    "podd": "cluster.assigned.podD",
-}
 _GEMINI_TIERED_SENTINELS: Final[frozenset[str]] = frozenset(
     {"", "auto", "tiered", "gemini-4-tiered"}
 )
@@ -159,53 +150,6 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "reason": "Gemini 4 Hydrogen — fast 1M-context knowledge indexing, retrieval, and synthesis.",
     },
 }
-_GEMINI_AGENT_PROFILE_MAP: Final[dict[str, str]] = {
-    "AGENT-01-PM": "gemini_neon_build",
-    "AGENT-02-CEO": "gemini_carbon_deep",
-    "AGENT-03-BROKER": "gemini_hydrogen_fast",
-    "AGENT-04-ACCOUNTANT": "gemini_hydrogen_fast",
-    "AGENT-05-SECURITY": "gemini_carbon_deep",
-    "AGENT-06-IS": "gemini_hydrogen_fast",
-    "AGENT-07-VC": "gemini_hydrogen_fast",
-    "AGENT-08-COMPLIANCE": "gemini_carbon_deep",
-    "AGENT-09-HW": "gemini_hydrogen_fast",
-    "AGENT-10-TESTER": "gemini_neon_build",
-    "AGENT-11-DEPLOY": "gemini_hydrogen_fast",
-    "AGENT-12-PODA-MGR": "gemini_neon_build",
-    "AGENT-13-PODA-AUDIT": "gemini_hydrogen_fast",
-    "AGENT-14-PYTHON": "gemini_neon_build",
-    "AGENT-15-JAVASCRIPT": "gemini_neon_build",
-    "AGENT-16-RUBY": "gemini_neon_build",
-    "AGENT-17-PHP": "gemini_neon_build",
-    "AGENT-18-PODB-MGR": "gemini_neon_build",
-    "AGENT-19-PODB-AUDIT": "gemini_hydrogen_fast",
-    "AGENT-20-C": "gemini_neon_build",
-    "AGENT-21-CPP": "gemini_neon_build",
-    "AGENT-22-RUST": "gemini_neon_build",
-    "AGENT-23-ZIG": "gemini_neon_build",
-    "AGENT-24-PODC-MGR": "gemini_neon_build",
-    "AGENT-25-PODC-AUDIT": "gemini_hydrogen_fast",
-    "AGENT-26-JAVA": "gemini_neon_build",
-    "AGENT-27-CSHARP": "gemini_neon_build",
-    "AGENT-28-SCALA": "gemini_neon_build",
-    "AGENT-29-KOTLIN": "gemini_neon_build",
-    "AGENT-30-PODD-MGR": "gemini_neon_build",
-    "AGENT-31-PODD-AUDIT": "gemini_hydrogen_fast",
-    "AGENT-32-MATLAB": "gemini_neon_build",
-    "AGENT-33-R": "gemini_neon_build",
-    "AGENT-34-JULIA": "gemini_neon_build",
-    "AGENT-35-MATHEMATICA": "gemini_neon_build",
-    "AGENT-36-GO": "gemini_neon_build",
-    "AGENT-37-HASKELL": "gemini_neon_build",
-    "AGENT-38-OCAML": "gemini_neon_build",
-    "AGENT-39-DEPABS": "gemini_neon_build",
-    "AGENT-40-TESTDATA": "gemini_hydrogen_fast",
-    "AGENT-41-RQCA": "gemini_carbon_deep",
-    "AGENT-42-DESIGNER": "gemini_carbon_deep",
-    "AGENT-43-AUDIO": "gemini_neon_build",
-}
-
-
 # Studio roles route by their model tier (studio/roster.py STUDIO_MODEL_TIER).
 _STUDIO_GEMINI_PROFILE_BY_TIER: Final[dict[str, str]] = {
     "flagship": "gemini_carbon_deep",
@@ -217,21 +161,18 @@ _STUDIO_OPENAI_PROFILE_BY_TIER: Final[dict[str, str]] = {
     "advanced": "openai_exec",
     "economy": "openai_instant_ops",
 }
-_GEMINI_AGENT_PROFILE_MAP.update(
-    {agent_id: _STUDIO_GEMINI_PROFILE_BY_TIER[tier] for agent_id, tier in STUDIO_MODEL_TIER.items()}
-)
+# Each role routes by its model tier (studio/roster.py STUDIO_MODEL_TIER).
+_GEMINI_AGENT_PROFILE_MAP: Final[dict[str, str]] = {
+    agent_id: _STUDIO_GEMINI_PROFILE_BY_TIER[tier] for agent_id, tier in STUDIO_MODEL_TIER.items()
+}
+_AGENT_LLM_PROFILE_MAP: Final[dict[str, str]] = {
+    agent_id: _STUDIO_OPENAI_PROFILE_BY_TIER[tier] for agent_id, tier in STUDIO_MODEL_TIER.items()
+}
+
 
 def _tier_key_for_agent(agent_id: str) -> str:
     """Return canonical role tier ('flagship' | 'advanced' | 'economy') for *agent_id*."""
-    key = str(agent_id or "").strip().upper()
-    if key.startswith("AGENT-SPECIALIST"):
-        return "advanced"
-    profile_key = _GEMINI_AGENT_PROFILE_MAP.get(key, "gemini_neon_build")
-    if profile_key == "gemini_carbon_deep":
-        return "flagship"
-    if profile_key == "gemini_hydrogen_fast":
-        return "economy"
-    return "advanced"
+    return STUDIO_MODEL_TIER.get(str(agent_id or "").strip().upper(), "advanced")
 
 
 def gemini_tiered_model_for_agent(agent_id: str) -> str:
@@ -272,74 +213,12 @@ def tiered_model_for_agent(provider: str, agent_id: str) -> str:
     if norm == "anthropic":
         return claude_tiered_model_for_agent(agent_id)
     return gemini_tiered_model_for_agent(agent_id)
-_AGENT_LLM_PROFILE_MAP: Final[dict[str, str]] = {
-    "AGENT-01-PM": "openai_exec",
-    "AGENT-02-CEO": "openai_exec",
-    "AGENT-03-BROKER": "gemini_ops_fast",
-    "AGENT-04-ACCOUNTANT": "openai_instant_ops",
-    "AGENT-05-SECURITY": "openai_deep_audit",
-    "AGENT-06-IS": "gemini_knowledge",
-    "AGENT-07-VC": "openai_codegen",
-    "AGENT-08-COMPLIANCE": "openai_deep_audit",
-    "AGENT-09-HW": "gemini_stem",
-    "AGENT-10-TESTER": "openai_codegen",
-    "AGENT-11-DEPLOY": "gemini_ops_balanced",
-    "AGENT-12-PODA-MGR": "openai_exec",
-    "AGENT-13-PODA-AUDIT": "openai_audit",
-    "AGENT-14-PYTHON": "openai_codegen",
-    "AGENT-15-JAVASCRIPT": "openai_codegen",
-    "AGENT-16-RUBY": "openai_codegen",
-    "AGENT-17-PHP": "openai_codegen",
-    "AGENT-18-PODB-MGR": "openai_exec",
-    "AGENT-19-PODB-AUDIT": "openai_audit",
-    "AGENT-20-C": "openai_codegen",
-    "AGENT-21-CPP": "openai_codegen",
-    "AGENT-22-RUST": "openai_codegen",
-    "AGENT-23-ZIG": "openai_codegen",
-    "AGENT-24-PODC-MGR": "openai_exec",
-    "AGENT-25-PODC-AUDIT": "openai_audit",
-    "AGENT-26-JAVA": "openai_codegen",
-    "AGENT-27-CSHARP": "openai_codegen",
-    "AGENT-28-SCALA": "openai_codegen",
-    "AGENT-29-KOTLIN": "openai_codegen",
-    "AGENT-30-PODD-MGR": "gemini_stem",
-    "AGENT-31-PODD-AUDIT": "gemini_stem",
-    "AGENT-32-MATLAB": "gemini_stem",
-    "AGENT-33-R": "gemini_stem",
-    "AGENT-34-JULIA": "gemini_stem",
-    "AGENT-35-MATHEMATICA": "gemini_stem",
-    "AGENT-36-GO": "openai_codegen",
-    "AGENT-37-HASKELL": "gemini_stem",
-    "AGENT-38-OCAML": "gemini_stem",
-    "AGENT-39-DEPABS": "openai_codegen",
-    "AGENT-40-TESTDATA": "gemini_ops_fast",
-    "AGENT-41-RQCA": "openai_audit",
-    "AGENT-42-DESIGNER": "openai_deep_audit",
-    "AGENT-43-AUDIO": "openai_codegen",
-}
-
-_AGENT_LLM_PROFILE_MAP.update(
-    {agent_id: _STUDIO_OPENAI_PROFILE_BY_TIER[tier] for agent_id, tier in STUDIO_MODEL_TIER.items()}
-)
-
-def _normalize_pod_key(value: str) -> str:
-    return value.strip().lower().replace(" ", "")
-
-
-def _pod_topic(agent: AgentDefinition) -> str | None:
-    return _POD_TOPICS.get(_normalize_pod_key(agent.pod))
-
-
 def _protocols_for_agent(agent: AgentDefinition) -> list[str]:
     if agent.category == "interface":
         return ["alpha", "omega", "rho"]
     if agent.category == "executive":
         return ["alpha", "beta", "delta", "omega", "rho", "sigma"]
     if agent.category == "support":
-        if agent.short_code == "BROKER":
-            return ["omega", "rho"]
-        if agent.short_code == "IS":
-            return ["omega", "rho", "sigma"]
         return ["omega", "rho", "sigma"]
     if agent.category == "pod_manager":
         return ["alpha", "beta", "delta", "rho"]
@@ -351,74 +230,22 @@ def _protocols_for_agent(agent: AgentDefinition) -> list[str]:
 
 
 def _topic_bindings_for_agent(agent: AgentDefinition) -> dict[str, list[str]]:
-    consume: set[str] = set()
+    consume: set[str] = set(_PRODUCTION_STATUS_TOPICS)
     publish: set[str] = {"agent.heartbeat", "agent.state.changed"}
-    pod_topic = _pod_topic(agent)
-
-    if agent.category == "interface":
-        consume.update(_MISSION_STATE_TOPICS)
-    elif agent.category == "executive":
-        consume.update(_MISSION_STATE_TOPICS)
-        consume.update({"artifact.rir.verified", "artifact.rir.rejected", "pod.standard.ready"})
-        publish.update(
-            {
-                "fusion.requested",
-                "cluster.assigned.podA",
-                "cluster.assigned.podB",
-                "cluster.assigned.podC",
-                "cluster.assigned.podD",
-            }
-        )
-    elif agent.category == "support":
-        consume.update(_MISSION_STATE_TOPICS)
-        if agent.short_code == "BROKER":
-            publish.add("incident.runtime.errorlog")
-        elif agent.short_code == "TESTER":
-            consume.update(
-                {"artifact.rir.verified", "artifact.rir.rejected", "mission.state.verified"}
-            )
-            publish.add("incident.runtime.errorlog")
-        elif agent.short_code == "DEPLOY":
-            consume.update({"mission.state.complete", "pod.standard.ready"})
-        elif agent.short_code == "HW":
-            consume.add("cluster.assigned.podB")
-        elif agent.short_code == "IS":
-            consume.update({"artifact.rir.verified", "pod.standard.ready"})
-        elif agent.short_code == "DEPABS":
-            consume.update({"artifact.rir.submitted", "mission.state.running"})
-            publish.update(
-                {
-                    "dependency.absorption.plan",
-                    "dependency.absorption.report",
-                    "dependency.sbom.delta",
-                }
-            )
-        elif agent.short_code == "TESTDATA":
-            consume.update(_MISSION_STATE_TOPICS)
-            publish.update({"test.environment.ready", "test.environment.torn_down"})
-        elif agent.short_code == "RQCA":
-            consume.update({"mission.state.verified", "mission.state.complete"})
-            publish.update({"runtime.qc.report", "runtime.qc.verdict"})
-    elif agent.category == "pod_manager":
-        if pod_topic:
-            consume.add(pod_topic)
-        consume.update({"artifact.rir.verified", "artifact.rir.rejected"})
-        publish.update({"fusion.requested", "pod.standard.ready"})
-    elif agent.category == "pod_audit":
-        if pod_topic:
-            consume.add(pod_topic)
-        consume.add("artifact.rir.submitted")
-        publish.update({"artifact.rir.verified", "artifact.rir.rejected"})
-    elif agent.category == "specialist":
-        if pod_topic:
-            consume.add(pod_topic)
-        consume.add("mission.state.running")
-        publish.add("artifact.rir.submitted")
-
+    if agent.category in {"interface", "executive"}:
+        publish.add("production.decision.requested")
+    if agent.category == "pod_audit" or agent.short_code in {"CREATIVE_QC", "TECHNICAL_QC"}:
+        publish.add("production.review.verdict")
+    if agent.category == "specialist":
+        publish.add("production.asset.submitted")
     return {
         "publish": sorted(publish),
         "consume": sorted(consume),
     }
+
+
+# Roles that keep references, rights and provenance, and so read the graph store.
+_GRAPH_ROLES: Final[frozenset[str]] = frozenset({"ARCHIVIST", "LEGAL", "SAFETY", "VERSION_KEEPER"})
 
 
 def _store_bindings_for_agent(agent: AgentDefinition) -> list[dict[str, Any]]:
@@ -426,65 +253,38 @@ def _store_bindings_for_agent(agent: AgentDefinition) -> list[dict[str, Any]]:
         {
             "name": "redis",
             "status": "implemented",
-            "usage": [
-                "protocol bus pub/sub and stream transport",
-                "idempotency/cache primitives",
-            ],
+            "usage": ["protocol bus streams", "idempotency and cache primitives"],
         },
         {
             "name": "postgresql",
             "status": "implemented",
-            "usage": [
-                "mission state and event timeline",
-                "agent telemetry and operational records",
-            ],
+            "usage": ["productions, shots, takes and spend", "agent telemetry"],
         },
     ]
-
-    if agent.category in {"specialist", "pod_manager", "pod_audit"} or agent.short_code == "IS":
+    if agent.category in {"specialist", "pod_manager", "pod_audit"} or agent.short_code == "ARCHIVIST":
         stores.append(
             {
                 "name": "qdrant",
                 "status": "implemented",
-                "usage": [
-                    "vector-backed knowledge retrieval for refinement and validation",
-                ],
+                "usage": ["reference and style-bible retrieval"],
             }
         )
-        stores.append(
-            {
-                "name": "milvus",
-                "status": "feature_flagged",
-                "usage": [
-                    "alternate Knowledge Lake vector storage for retrieval and indexing",
-                ],
-            }
-        )
-
-    if agent.short_code in {"IS", "SECURITY", "COMPLIANCE"} or agent.category == "pod_audit":
+    if agent.short_code in _GRAPH_ROLES or agent.category == "pod_audit":
         stores.append(
             {
                 "name": "neo4j",
                 "status": "feature_flagged",
-                "usage": [
-                    "knowledge graph traversal",
-                    "compliance and provenance relationship analysis",
-                ],
+                "usage": ["character, location and rights relationships"],
             }
         )
-
-    new_artifact_agents = {"VC", "DEPLOY", "TESTER", "DEPABS", "TESTDATA", "RQCA"}
-    if agent.short_code in new_artifact_agents or agent.category in {"pod_manager", "pod_audit"}:
+    if agent.category in {"specialist", "pod_manager", "pod_audit", "support"}:
         stores.append(
             {
                 "name": "object_storage",
-                "status": "feature_flagged",
-                "usage": [
-                    "large artifact retention for binaries, bundles, and audit evidence",
-                ],
+                "status": "implemented",
+                "usage": ["generated media, masters and provenance manifests"],
             }
         )
-
     return stores
 
 
@@ -630,9 +430,8 @@ def _llm_recommendation_for_agent(agent: AgentDefinition) -> dict[str, Any]:
             profile_key = mapping.get(profile_key, "openai_exec")
     else:
         # Not in OpenAI mode (explicit LLM_PROVIDER=gemini, or auto-detect without
-        # an OpenAI-only setup). Resolve each agent through the Gemini 4 tiered map
-        # (Carbon / Neon / Hydrogen by role); unknown synthetic test agents fall back
-        # via _AGENT_LLM_PROFILE_MAP -> gemini_neon_build.
+        # an OpenAI-only setup). Resolve each role through the Gemini 4 tiered map
+        # (Carbon / Neon / Hydrogen by model tier); unknown agents get Neon.
         profile_key = _GEMINI_AGENT_PROFILE_MAP.get(agent.agent_id) or _AGENT_LLM_PROFILE_MAP.get(
             agent.agent_id, "gemini_neon_build"
         )
@@ -740,9 +539,9 @@ def build_agent_integrations_snapshot() -> dict[str, Any]:
         "standards_evidence_last_verified": "2026-03-02",
         "protocols": protocols,
         "data_systems": stores,
-        "implemented_data_plane": ["postgresql", "qdrant", "redis"],
+        "implemented_data_plane": ["object_storage", "postgresql", "qdrant", "redis"],
         "reserved_data_plane": [],
-        "feature_flagged_data_plane": ["milvus", "neo4j", "object_storage"],
+        "feature_flagged_data_plane": ["milvus", "neo4j"],
         "planned_data_plane": [],
         "llm_strategy_version": "2026-12-20",
         "llm_provider_counts": dict(sorted(provider_counts.items())),

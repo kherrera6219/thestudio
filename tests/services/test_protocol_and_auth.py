@@ -96,7 +96,7 @@ def test_auth_dependency_allows_mutate_role() -> None:
 
 
 def test_settings_api_key_roles_include_agent_service_keys(monkeypatch) -> None:
-    monkeypatch.setenv("AGENT_14_PYTHON_SERVICE_API_KEY", "python-agent-key")
+    monkeypatch.setenv("STUDIO_16_SHOT_PHOTOREAL_SERVICE_API_KEY", "python-agent-key")
     settings = _make_settings()
     assert settings.api_key_roles["python-agent-key"] == {"worker", "mutate", "internal", "read"}
 

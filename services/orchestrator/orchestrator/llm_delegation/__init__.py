@@ -34,11 +34,9 @@ import asyncio  # noqa: F401
 
 import httpx  # noqa: F401
 
-from ..mission_flow import CEO_AGENT_ID
 from .agents import (
+    DEFAULT_AGENT_ID,
     _agent_recommendation,
-    _ceo_recommendation,
-    _pm_recommendation,
     _resolve_agent,
     _system_prompt_for_agent,
 )
@@ -99,31 +97,12 @@ from .providers import (
     check_user_input,
 )
 from .text import (
-    JSON_OBJECT_PATTERN,
     _clean_text,
-    _cluster_id,
     _extract_anthropic_text,
     _extract_decision_payload,
     _extract_gemini_text,
     _extract_openai_text,
-    _format_upstream_risks,
-    _format_upstream_style,
-    _language_context,
-    _logicnode_languages,
-    _logicnode_payload,
-    _logicnode_sources,
-    _logicnode_text,
-    _normalize_agent_choice,
-    _normalize_text_list,
-    _pm_ambiguity_score,
-    _pm_product_clarifying_questions,
-    _priority,
-    _safe_context_json,
-    _safe_filename,
-    _sanitize_context_value,
-    _standard_node_id,
-    _string_list,
-    _strip_code_fences,
+    extract_recovered_file_content,
 )
 
 __all__ = [
@@ -131,7 +110,7 @@ __all__ = [
     "ANTHROPIC_BASE_URL",
     "ANTHROPIC_TIMEOUT_SECONDS",
     "ANTHROPIC_VERSION",
-    "CEO_AGENT_ID",
+    "DEFAULT_AGENT_ID",
     "GEMINI_API_KEY",
     "GEMINI_BASE_URL",
     "GEMINI_TIMEOUT_SECONDS",

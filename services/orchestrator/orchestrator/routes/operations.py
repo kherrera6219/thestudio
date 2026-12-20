@@ -13,12 +13,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from .. import storage, storage_productions
 from ..agent_integrations import build_agent_integration_record, build_agent_integrations_snapshot
-from ..agent_registry import (
-    AGENT_REGISTRY,
-    AgentDefinition,
-    studio_mode_enabled,
-    studio_roster,
-)
+from ..agent_registry import AgentDefinition, active_roster
 from ..auth import AuthContext
 from ..heartbeat_service import (
     AGENT_HEARTBEAT_STALE_SECONDS,
@@ -192,8 +187,8 @@ def _build_operational_alerts(
 
 
 def _roster() -> tuple[AgentDefinition, ...]:
-    """The live roster: the studio's under STUDIO_MODE, else this module's registry."""
-    return studio_roster() if studio_mode_enabled() else AGENT_REGISTRY
+    """The live roster: the studio's 38 roles."""
+    return active_roster()
 
 
 
@@ -333,7 +328,7 @@ def _build_operations_agents_snapshot(
     return {
         "generated_at": generated_at.isoformat(),
         "total_agents": len(agents_payload),
-        "roster": "studio" if studio_mode_enabled() else "factory",
+        "roster": "studio",
         "runtime": runtime,
         "production_backlog": production_backlog,
         "tier_counts": dict(sorted(tier_counts.items())),

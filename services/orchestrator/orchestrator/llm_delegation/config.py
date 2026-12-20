@@ -7,9 +7,6 @@ from typing import Any
 
 import httpx
 
-from ..agent_registry import all_agents
-from ..mission_flow import POD_MANAGER_BY_LANGUAGE, SPECIALIST_BY_LANGUAGE
-
 LOGGER = logging.getLogger(__name__)
 
 LLM_SAFETY_BLOCK_ENABLED = (
@@ -188,9 +185,6 @@ if LLM_CODEGEN_THINKING_LEVEL not in _GEMINI_VALID_THINKING_LEVELS:
     LLM_CODEGEN_THINKING_LEVEL = "medium"
 
 
-_VALID_AGENT_IDS = {agent.agent_id for agent in all_agents()}
-_VALID_POD_MANAGER_IDS = set(POD_MANAGER_BY_LANGUAGE.values())
-_VALID_SPECIALIST_IDS = set(SPECIALIST_BY_LANGUAGE.values())
 _PROVIDER_HEALTH_WINDOW_SECONDS = 300.0
 _PROVIDER_HEALTH_MAX_SAMPLES = 200
 

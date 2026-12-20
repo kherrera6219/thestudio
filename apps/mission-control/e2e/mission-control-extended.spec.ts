@@ -81,9 +81,9 @@ test.describe("Settings and vault", () => {
 // ─── Test suite: agents grid ──────────────────────────────────────────────────
 
 test.describe("Agents registry view", () => {
-  test("agents page renders all 43 agents without error", async ({ page }) => {
-    const mockAgents = Array.from({ length: 43 }, (_, i) => ({
-      agent_id: `AGENT-${String(i + 1).padStart(2, "0")}-TEST`,
+  test("agents page renders all 38 studio roles without error", async ({ page }) => {
+    const mockAgents = Array.from({ length: 38 }, (_, i) => ({
+      agent_id: `STUDIO-${String(i + 1).padStart(2, "0")}-TEST`,
       state: "idle",
       queue_depth: 0,
       workload_pct: 0,

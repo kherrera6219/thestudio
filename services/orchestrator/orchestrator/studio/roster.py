@@ -9,9 +9,6 @@ vocabulary so the existing registry, heartbeat and routing code can load it:
 - ``specialist``   — a craft specialist. Shot specialists are one per video
   model, the way theFactory had one specialist per programming language.
 - ``support``      — cross-cutting roles (cost, legal, QC, packaging).
-
-``FACTORY_TO_STUDIO`` records which factory agent each studio role replaces,
-so the pipeline can be migrated one phase at a time.
 """
 
 from __future__ import annotations
@@ -162,31 +159,6 @@ STUDIO_ROSTER: Final[tuple[AgentDefinition, ...]] = (
 
 STUDIO_ROSTER_BY_ID: Final[dict[str, AgentDefinition]] = {a.agent_id: a for a in STUDIO_ROSTER}
 
-# Which theFactory agent each studio role takes over from. Factory agents not
-# listed (language specialists, pod audits for code) have no studio successor.
-FACTORY_TO_STUDIO: Final[dict[str, str]] = {
-    "AGENT-01-PM": "STUDIO-01-PRODUCER",
-    "AGENT-02-CEO": "STUDIO-02-DIRECTOR",
-    "AGENT-04-ACCOUNTANT": "STUDIO-29-LINE-PRODUCER",
-    "AGENT-05-SECURITY": "STUDIO-31-SAFETY",
-    "AGENT-06-IS": "STUDIO-32-ARCHIVIST",
-    "AGENT-07-VC": "STUDIO-33-VERSION-KEEPER",
-    "AGENT-08-COMPLIANCE": "STUDIO-30-LEGAL",
-    "AGENT-10-TESTER": "STUDIO-35-TECHNICAL-QC",
-    "AGENT-11-DEPLOY": "STUDIO-37-PACKAGER",
-    "AGENT-12-PODA-MGR": "STUDIO-03-HEAD-WRITER",
-    "AGENT-13-PODA-AUDIT": "STUDIO-04-SCRIPT-EDITOR",
-    "AGENT-18-PODB-MGR": "STUDIO-09-PRODUCTION-DESIGNER",
-    "AGENT-19-PODB-AUDIT": "STUDIO-10-ART-REVIEWER",
-    "AGENT-24-PODC-MGR": "STUDIO-14-DP",
-    "AGENT-25-PODC-AUDIT": "STUDIO-15-CONTINUITY",
-    "AGENT-30-PODD-MGR": "STUDIO-21-POST-SUPERVISOR",
-    "AGENT-31-PODD-AUDIT": "STUDIO-22-MIX-REVIEWER",
-    "AGENT-41-RQCA": "STUDIO-36-CREATIVE-QC",
-    "AGENT-42-DESIGNER": "STUDIO-14-DP",
-    "AGENT-43-AUDIO": "STUDIO-24-COMPOSER",
-}
-
 # Shot specialist per visual style. The Director of Photography routes each
 # shot to one of these; each specialist is then bound to a video provider.
 SHOT_SPECIALIST_BY_STYLE: Final[dict[str, str]] = {
@@ -242,7 +214,7 @@ ONLINE_IN_BUILD_PR: Final[dict[str, int]] = {
 }
 
 # Build-out PRs merged so far. Bump this as each PR lands.
-BUILD_PROGRESS: Final[int] = 9
+BUILD_PROGRESS: Final[int] = 10
 
 
 def model_tier(agent_id: str) -> str:
@@ -286,9 +258,3 @@ def shot_specialist_for_style(style: str) -> AgentDefinition:
     key = str(style or "").strip().lower()
     agent_id = SHOT_SPECIALIST_BY_STYLE.get(key, SHOT_SPECIALIST_BY_STYLE["stylized"])
     return STUDIO_ROSTER_BY_ID[agent_id]
-
-
-def studio_successor(factory_agent_id: str) -> AgentDefinition | None:
-    """Return the studio role that replaces a factory agent, if any."""
-    target = FACTORY_TO_STUDIO.get(factory_agent_id)
-    return STUDIO_ROSTER_BY_ID[target] if target else None

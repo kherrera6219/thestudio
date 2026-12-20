@@ -23,12 +23,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from . import storage, storage_productions
-from .agent_registry import (
-    AGENT_REGISTRY,
-    AgentDefinition,
-    studio_mode_enabled,
-    studio_roster,
-)
+from .agent_registry import AgentDefinition, active_roster
 from .models import AgentHeartbeatUpsert
 from .runtime import ensure_runtime_ready
 from .studio import workload
@@ -109,8 +104,8 @@ def get_process_rss_bytes() -> int:
     return 0
 
 def _roster() -> tuple[AgentDefinition, ...]:
-    """The live roster: the studio's under STUDIO_MODE, else this module's registry."""
-    return studio_roster() if studio_mode_enabled() else AGENT_REGISTRY
+    """The live roster: the studio's 38 roles."""
+    return active_roster()
 
 
 
@@ -267,8 +262,7 @@ def _build_non_pod_heartbeat_payloads(
     """Synthesized heartbeats for every role, with the productions it is working on.
 
     Studio roles take their work from ``studio.workload``: a production keeps the
-    roles of its current stage busy until it waits on the operator. Factory agents
-    (STUDIO_MODE off) have no production work.
+    roles of its current stage busy until it waits on the operator.
     """
     work = workload.work_by_role(productions)
 

@@ -24,12 +24,12 @@ never push to, branch from, or pull changes from `kherrera6219/theFactory`.
 - **Isolation from theFactory:** compose project `thestudio`, desktop compose project
   `thestudio-app`, app id `com.thestudio.console`, images `ghcr.io/<owner>/thestudio-*`.
   Do not revert these to theFactory names.
-- **Live roster:** `STUDIO_MODE=true` (compose default) makes the 38 studio roles the live
-  roster (`agent_registry.active_roster()`); the 43 factory agents stay loaded until PR 10d.
+- **Live roster:** the 38 studio roles are the only roster (`agent_registry.active_roster()`,
+  PR 10d). The 43 factory agents and the `STUDIO_MODE` flag are gone.
 - **Operations read productions (PR 10c):** heartbeats, the Agents page, alerts and
   `/v1/operations/events` take their work from `studio/workload.py`. There is no mission
   storage any more (`storage.py` re-exports only core and agent heartbeats).
-  Look agents up with `agent_registry.find_agent()`, which knows both.
+  Look roles up with `agent_registry.find_agent()`.
 - **Software pipeline removed (PR 10b):** there is no mission intake, Mission Flow v2,
   sandbox runner, pod-worker, audit-worker or agent-runtime any more. Sections below that
   describe them are history until PR 10d rewrites this file. Do not reintroduce them.

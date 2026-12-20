@@ -8,10 +8,10 @@ from pathlib import Path
 
 from shared_runtime.agent_keys import configured_agent_service_key_map
 
-from .agent_registry import all_agents
+from .agent_registry import active_roster
 
 TRUTHY_VALUES = {"1", "true", "yes", "on"}
-_AGENT_REGISTRY_IDS = {agent.agent_id for agent in all_agents()}
+_AGENT_REGISTRY_IDS = {agent.agent_id for agent in active_roster()}
 # Local-development object-storage credentials, current and pre-2026-09-27
 # (MinIO). Production refuses every one of them.
 _DEFAULT_OBJECT_STORAGE_ACCESS_KEYS = frozenset({"factory-object-store", "minioadmin"})
