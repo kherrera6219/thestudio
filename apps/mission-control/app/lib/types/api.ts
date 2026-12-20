@@ -31,13 +31,6 @@ export type ErrorResponseBody = {
   user_message?: string;
 };
 
-/** Query options for GET /v1/operations/agents. */
-export type OperationsAgentsQuery = {
-  missionLimit?: number;
-  assignmentLimit?: number;
-  eventLimit?: number;
-};
-
 /** Query options for GET /v1/operations/logicnodes. */
 export type OperationsLogicNodesQuery = {
   limit: number;

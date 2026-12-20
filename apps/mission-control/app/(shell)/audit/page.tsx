@@ -16,7 +16,7 @@ import {
 import { downloadCsv, downloadJson } from "../../lib/export";
 import { formatDateTime, humanizeState } from "../../lib/format";
 import { productionStatusLabel } from "../../lib/studio";
-import type { OperationsAlertRecord, MissionEvent } from "../../lib/types";
+import type { OperationsAlertRecord, ProductionActivityEvent } from "../../lib/types";
 
 type AuditEntry = {
   id: string;
@@ -59,28 +59,29 @@ function alertToEntry(a: OperationsAlertRecord): AuditEntry {
 }
 
 function eventToEntry(
-  ev: MissionEvent,
+  ev: ProductionActivityEvent,
   index: number,
   titles: Map<string, string>,
 ): AuditEntry {
   const sev: AuditEntry["severity"] =
-    ev.new_state.toUpperCase() === "FAILED" ? "critical"
-    : ev.event_type.includes("BLOCKED") ? "warning"
+    ev.new_state.toUpperCase() === "CANCELLED" ? "warning"
+    : ev.run_status?.startsWith("shoot_") ? "warning"
     : "info";
   const transition =
     ev.previous_state && ev.previous_state !== ev.new_state
       ? `${humanizeState(ev.previous_state)} → ${humanizeState(ev.new_state)}`
       : humanizeState(ev.new_state);
-  const missionLabel = ev.mission_id ? `${titles.get(ev.mission_id) ?? ev.mission_id.slice(0, 12)} · ` : "";
+  const name = ev.title || titles.get(ev.production_id) || ev.production_id.slice(0, 12);
+  const run = ev.run_status ? ` · run: ${humanizeState(ev.run_status)}` : "";
   return {
-    id: `event-${ev.mission_id ?? "sys"}-${ev.ts}-${index}`,
+    id: `event-${ev.production_id}-${ev.ts}-${index}`,
     ts: ev.ts,
     category: "event",
     severity: sev,
     title: ev.event_type,
-    // Every event used to read "Verified → Verified" with no mission named.
-    detail: `${missionLabel}${transition}`,
-    source: ev.mission_id ?? "system",
+    detail: `${name} · ${transition}${run}`,
+    source: ev.production_id,
+    productionId: ev.production_id,
   };
 }
 

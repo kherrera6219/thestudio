@@ -182,19 +182,17 @@ Three significant helpers are defined at module level and called by the endpoint
 
 | Function | Purpose |
 |---|---|
-| `_build_operational_alerts(...)` | Generates the alert list from runtime flags and mission state counts. Produces `critical`/`high`/`medium` severity alerts for Redis down, Postgres down, protocol not ready, consumer stopped, failed missions, and completion-blocked missions. |
-| `_build_operations_agents_snapshot(...)` | Assembles the full 41-agent status snapshot — routes missions to agents by pod/specialty, merges live heartbeat data where available, falls back to heuristic state/workload for agents with no live heartbeat. |
-| `_normalize_pod_name(value)` | Normalises pod names to lowercase with no separators for consistent lookup (e.g. `"Pod A"` → `"poda"`). |
+| `_build_operational_alerts(...)` | Generates the alert list from runtime flags and the productions waiting on the operator. Produces `critical`/`high`/`medium` alerts for Redis down, Postgres down, protocol not ready, and `productions-waiting-on-you` (a shoot needs a decision, or a cut waits for screening). |
+| `_build_operations_agents_snapshot(...)` | Assembles the roster status snapshot. Studio roles take their work from `studio/workload.py` (each production keeps the roles of its current stage busy until it waits on the operator); live heartbeat data is merged where available. |
 
 ### Endpoints
 
 #### `GET /internal/operations/summary`
 
 Returns a lightweight runtime health snapshot including:
-- `runtime` — readiness flags for Redis, Postgres, Qdrant, Milvus, Neo4j, object storage, Jaeger, protocol validator, intake consumer, and LangGraph
-- `mission_state_counts` — count of missions in each `MissionState`
-- `pod_assignment_counts` — count of pod assignments per pod
-- `active_lifecycle_tasks` — number of currently running lifecycle coroutines
+- `runtime` — readiness flags for Redis, Postgres, Qdrant, Milvus, Neo4j, object storage, Jaeger and the protocol validator
+- `production_status_counts` — productions by status, over the newest 200
+- `waiting_production_ids` — productions waiting on the operator
 - `topology_mode` — the configured deployment topology
 
 Store readiness flags return `null` when the store is disabled (not `false`), allowing callers to distinguish "disabled" from "down".
@@ -203,33 +201,23 @@ Store readiness flags return `null` when the store is disabled (not `false`), al
 
 #### `GET /internal/operations/agents`
 
-Returns the full 41-agent status snapshot. Query params:
+Returns the roster status snapshot (38 studio roles under `STUDIO_MODE`). No query params.
 
-| Param | Default | Range | Purpose |
-|---|---|---|---|
-| `mission_limit` | 1000 | 50–5000 | Max missions loaded for agent routing |
-| `assignment_limit` | 1000 | 50–5000 | Max pod assignments loaded |
-| `event_limit` | 300 | 50–2000 | Max recent events loaded |
+Response top-level keys: `generated_at`, `total_agents`, `roster`, `runtime`, `production_backlog` (`status_counts`, `active`, `waiting_on_you`), `tier_counts`, `pod_counts`, `state_counts`, `agents`.
 
-Response top-level keys: `generated_at`, `total_agents`, `runtime`, `mission_backlog` (active/verified/complete/assigned_active counts), `tier_counts`, `pod_counts`, `state_counts`, `agents` (array of 41 agent records).
+Each agent record includes: `index`, `agent_id`, `short_code`, `name`, `tier`, `pod`, `role`, `category`, `specialties`, `state`, `queue_depth`, `workload_pct`, `last_heartbeat_iso`, `active_production_ids` (up to 25), `runtime_class`, `heartbeat_source` (`"live"` / `"stale"` / `"heuristic"`), `heartbeat_age_seconds`, `persona_profile`, and for studio roles `model_tier`, `online`, `online_in_build_pr`.
 
-Each agent record includes: `index`, `agent_id`, `short_code`, `name`, `tier`, `pod`, `role`, `category`, `specialties`, `state`, `queue_depth`, `workload_pct`, `last_heartbeat_iso`, `active_mission_ids` (up to 25), `runtime_class`, `heartbeat_source` (`"live"` / `"stale"` / `"heuristic"`), `heartbeat_age_seconds`, `persona_profile`.
+---
+
+#### `GET /internal/operations/events`
+
+Query param `limit` (default 200, 1–1000). Newest-first production activity from `studio/workload.activity_events`: `production_id`, `title`, `event_type` (`PRODUCTION_<STATUS>`), `previous_state` (always null), `new_state`, `run_status`, `ts`.
 
 ---
 
 #### `GET /internal/operations/agent-integrations`
 
 Returns the full agent integrations snapshot from `agent_integrations.build_agent_integrations_snapshot()` — a read-only view of every agent's integration catalog entry.
-
----
-
-#### `GET /internal/operations/events`
-
-| Query param | Default | Range |
-|---|---|---|
-| `limit` | 200 | 1–1000 |
-
-Returns recent mission state transition events across all missions.
 
 ---
 

@@ -15,9 +15,6 @@ orchestrator_internal = importlib.import_module("orchestrator.routes.internal")
 orchestrator_operations = importlib.import_module("orchestrator.routes.operations")
 orchestrator_runtime = importlib.import_module("orchestrator.runtime")
 
-MissionEvent = orchestrator_models.MissionEvent
-MissionRecord = orchestrator_models.MissionRecord
-MissionState = orchestrator_models.MissionState
 app = orchestrator_main.app
 
 
@@ -31,30 +28,36 @@ class _RunningTask:
         return False
 
 
-def _mission(state: MissionState = MissionState.running) -> MissionRecord:
-    return MissionRecord(
-        mission_id="mission-1",
-        prompt="Build API",
-        requested_target_language="python",
-        metadata={"source": "test"},
-        state=state,
-        created_at="2026-03-01T00:00:00+00:00",
+def _productions() -> list[dict]:
+    """One production mid-shoot and one parked on a decision."""
+    return [
+        {
+            "production_id": "prod-1",
+            "title": "Lighthouse",
+            "status": "in_production",
+            "metadata": {},
+            "updated_at": "2026-03-01T00:02:00+00:00",
+        },
+        {
+            "production_id": "prod-2",
+            "title": "Desert run",
+            "status": "in_production",
+            "metadata": {"pipeline": {"status": "shoot_stopped_at_cap"}},
+            "updated_at": "2026-03-01T00:01:00+00:00",
+        },
+    ]
+
+
+def _patch_productions(monkeypatch, productions: list[dict]) -> None:
+    monkeypatch.setattr(
+        orchestrator_operations.storage_productions,
+        "list_productions",
+        lambda *_args, **_kwargs: list(productions),
     )
 
 
 async def _db_ready(_: object) -> tuple[bool, bool]:
     return True, True
-
-
-async def _fetch(_: object, mission_id: str) -> MissionRecord:
-    return _mission()
-
-
-def _async_fetch_this(mission: MissionRecord):
-    async def _fetch_this(_app: object, _mission_id: str) -> MissionRecord:
-        return mission
-
-    return _fetch_this
 
 
 @pytest.fixture(autouse=True)
@@ -98,57 +101,7 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
         return True, True
 
     monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
-    monkeypatch.setattr(
-        orchestrator_main.storage,
-        "mission_state_counts",
-        lambda *_: {"RUNNING": 2, "FAILED": 1},
-    )
-    monkeypatch.setattr(
-        orchestrator_main.storage,
-        "list_pod_assignments",
-        lambda *_: [
-            {
-                "mission_id": "mission-1",
-                "pod_name": "podA",
-                "metadata": {"source": "test"},
-                "assigned_at": "2026-03-01T00:00:00+00:00",
-                "updated_at": "2026-03-01T00:00:00+00:00",
-            }
-        ],
-    )
-    monkeypatch.setattr(
-        orchestrator_main.storage,
-        "list_recent_mission_events",
-        lambda *_: [
-            MissionEvent(
-                mission_id="mission-1",
-                previous_state=MissionState.queued,
-                new_state=MissionState.running,
-                event_type="MISSION_RUNNING",
-                ts="2026-03-01T00:00:00+00:00",
-            )
-        ],
-    )
-    monkeypatch.setattr(
-        orchestrator_main.storage,
-        "list_missions",
-        lambda *_: [
-            _mission(MissionState.running),
-            MissionRecord(
-                mission_id="mission-2",
-                prompt="Deploy",
-                requested_target_language="java",
-                metadata={"source": "test"},
-                state=MissionState.complete,
-                created_at="2026-03-01T00:01:00+00:00",
-            ),
-        ],
-    )
-    monkeypatch.setattr(
-        orchestrator_main.storage,
-        "list_recent_logicnodes",
-        lambda *_: [{"mission_id": "mission-1", "node_id": "node-1", "node": {"a": 1}}],
-    )
+    _patch_productions(monkeypatch, _productions())
     monkeypatch.setattr(
         orchestrator_main.storage,
         "list_agent_heartbeats",
@@ -180,26 +133,6 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
             }
         ],
     )
-    monkeypatch.setattr(
-        orchestrator_main.storage,
-        "list_logicnodes",
-        lambda *_: [{"mission_id": "mission-1", "node_id": "node-2", "node": {"b": 2}}],
-    )
-    monkeypatch.setattr(
-        orchestrator_main.storage,
-        "summarize_projects",
-        lambda *_: [
-            {
-                "project_id": "project-sourceA",
-                "source": "sourceA",
-                "mission_count": 4,
-                "failed_count": 1,
-                "complete_count": 2,
-                "status": "paused",
-                "last_updated_at": "2026-03-01T00:00:00+00:00",
-            }
-        ],
-    )
 
     monkeypatch.setitem(app.state._state, "protocol_ready", True)
     monkeypatch.setattr(
@@ -220,7 +153,7 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
     assert summary.json()["lane_activity"]["lanes"]["alpha"]["messages_queued_total"] == 1.0
 
     agents = client.get(
-        "/internal/operations/agents?mission_limit=100&assignment_limit=100&event_limit=100",
+        "/internal/operations/agents",
         headers=headers,
     )
     assert agents.status_code == 200
@@ -263,7 +196,8 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
 
     events = client.get("/internal/operations/events?limit=5", headers=headers)
     assert events.status_code == 200
-    assert events.json()[0]["event_type"] == "MISSION_RUNNING"
+    assert events.json()[0]["event_type"] == "PRODUCTION_IN_PRODUCTION"
+    assert events.json()[0]["production_id"] == "prod-1"
 
     agent_events = client.get("/internal/operations/agent-events?limit=5", headers=headers)
     assert agent_events.status_code == 200
@@ -295,18 +229,20 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
 
     alerts = client.get("/internal/operations/alerts?limit=5", headers=headers)
     assert alerts.status_code == 200
-    assert alerts.json()[0]["alert_id"] == "missions-failed-present"
+    assert alerts.json()[0]["alert_id"] == "productions-waiting-on-you"
+    assert alerts.json()[0]["production_ids"] == ["prod-2"]
+
+    summary_payload = summary.json()
+    assert summary_payload["production_status_counts"]["in_production"] == 2
+    assert summary_payload["waiting_production_ids"] == ["prod-2"]
+    assert "production_backlog" in payload
+    assert payload["production_backlog"]["active"] == 2
 
 
 def test_internal_operations_summary_survives_lane_activity_fetch_failure(monkeypatch) -> None:
     # PBLA-05 regression: a protocol-bus-mcp outage must not fail the whole
     # operations summary — lane_activity should degrade to None.
-    monkeypatch.setattr(
-        orchestrator_main.storage,
-        "mission_state_counts",
-        lambda *_: {"queued": 0, "running": 0, "verified": 0, "complete": 0, "failed": 0},
-    )
-    monkeypatch.setattr(orchestrator_main.storage, "list_pod_assignments", lambda *_: [])
+    _patch_productions(monkeypatch, [])
     monkeypatch.setitem(app.state._state, "protocol_ready", True)
     monkeypatch.setattr(
         orchestrator_operations, "fetch_lane_activity", lambda **_: None
@@ -346,12 +282,7 @@ def test_alert_acknowledge_and_resolve_survive_refresh(monkeypatch) -> None:
         return True, True
 
     monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
-    monkeypatch.setattr(
-        orchestrator_main.storage,
-        "mission_state_counts",
-        lambda *_: {"FAILED": 1},
-    )
-    monkeypatch.setattr(orchestrator_main.storage, "list_recent_mission_events", lambda *_: [])
+    _patch_productions(monkeypatch, _productions())
 
     fake_redis = _MemoryAlertAckRedis()
     app.state.redis = fake_redis
@@ -363,7 +294,7 @@ def test_alert_acknowledge_and_resolve_survive_refresh(monkeypatch) -> None:
 
     client = TestClient(app)
     headers = {"x-api-key": "worker-key"}
-    alert_id = "missions-failed-present"
+    alert_id = "productions-waiting-on-you"
 
     first = client.get("/internal/operations/alerts?limit=5", headers=headers)
     assert first.status_code == 200
@@ -408,7 +339,7 @@ def test_alert_state_update_rejects_invalid_state(monkeypatch) -> None:
 
     client = TestClient(app)
     response = client.post(
-        "/internal/operations/alerts/missions-failed-present/state",
+        "/internal/operations/alerts/productions-waiting-on-you/state",
         json={"state": "open"},
         headers={"x-api-key": "worker-key"},
     )

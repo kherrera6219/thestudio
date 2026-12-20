@@ -131,21 +131,21 @@ describe("api-client", () => {
   it("posts alert state updates so Acknowledge/Mark Resolved persist past a refresh", async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(
-        JSON.stringify({ alert_id: "missions-failed-present", state: "acknowledged" }),
+        JSON.stringify({ alert_id: "productions-waiting-on-you", state: "acknowledged" }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
     );
 
-    const result = await updateAlertState("missions-failed-present", "acknowledged");
+    const result = await updateAlertState("productions-waiting-on-you", "acknowledged");
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/gateway/v1/operations/alerts/missions-failed-present/state",
+      "/api/gateway/v1/operations/alerts/productions-waiting-on-you/state",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ state: "acknowledged" }),
       }),
     );
-    expect(result).toEqual({ alert_id: "missions-failed-present", state: "acknowledged" });
+    expect(result).toEqual({ alert_id: "productions-waiting-on-you", state: "acknowledged" });
   });
 
   it("maps 429 responses to friendly ApiError messages", async () => {

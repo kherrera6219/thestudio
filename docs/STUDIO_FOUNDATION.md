@@ -312,9 +312,13 @@ PR 10 removes the software factory in three slices.
   assignments or projects. Nothing in the stack mounts the Docker socket any more. The
   orchestrator keeps Redis, Postgres, the protocol bus (rho lane), the productions API, the
   roster and heartbeats. Wave scheduling moved to `studio/scheduling.py`.
-- **10c, data and agents.** Next: the roster becomes studio-only, the mission tables and
-  their storage modules go, one vector store remains, the weekly qualification scripts
-  are rebuilt around productions, and the docs follow.
+- **10c, operations on productions.** Heartbeats, the Agents page, alerts and the
+  operations feed read productions through `studio/workload.py`: a production keeps the
+  roles of its current stage busy until it waits on the operator (a shoot decision or a
+  screening). The mission storage modules are gone (their tables stay, unused), and the
+  weekly qualification run keeps only the operator auth matrix.
+- **10d, studio-only roster.** Next: the 43 factory agents leave the registry, the
+  factory settings flags go, one vector store remains, and AGENTS.md is rewritten.
 
 ## What carried over unchanged
 

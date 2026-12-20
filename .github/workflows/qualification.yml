@@ -91,44 +91,6 @@ jobs:
         # (dry-run) and reports no pass/fail verdict.
         run: python scripts/operator_route_auth_matrix_qualification.py --execute
 
-      # The auth matrix leaves the gateway freshly recreated: it restores the
-      # initial AUTH_MODE with `docker compose up -d`, which returns before the
-      # container answers. The canary's first act is a /readyz probe, and it
-      # exits 2 on anything but 200 -- which is why all four language canaries
-      # "failed" in about one second without running a single mission.
-      - name: Wait for stack after auth matrix reconfiguration
-        run: sh scripts/wait_for_stack_ready.sh
-
-      # Split contract, deliberately. One language carries the real end-to-end
-      # proof (must reach COMPLETE) and only runs when credentials exist; the
-      # other three are cheap deterministic wiring checks that assert routing,
-      # chain events and VERIFIED without requiring generated code.
-      #
-      # Before this split all four ran the full contract against a stack with no
-      # LLM credentials, so all four were guaranteed to fail once
-      # mission_requires_build_artifact() started returning True for every v2
-      # mission (d27a0ff). Four expensive checks all quietly proved less than
-      # their name suggested. See docs/CANARY_BUILD_ARTIFACT_REGRESSION.md.
-      - name: Dedicated-agent canary trend
-        env:
-          GEMINI_API_KEY: ${{ secrets.QUALIFICATION_GEMINI_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.QUALIFICATION_ANTHROPIC_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.QUALIFICATION_OPENAI_API_KEY }}
-        run: |
-          python scripts/dedicated_agent_canary_trend.py \
-            --languages python \
-            --wiring-languages rust kotlin julia
-
-      - name: LangGraph v2 prototype matrix
-        run: python scripts/langgraph_v2_prototype_matrix.py --allow-prototype-failure
-
-      - name: Mission artifact qualification
-        run: |
-          python scripts/mission_artifact_qualification.py \
-            --profile-label weekly-qualification \
-            --output-file docs/evidence/mission_artifact_qualification_latest.json \
-            --history-file docs/evidence/mission_artifact_qualification_history.jsonl
-
       - name: Qualification summary
         run: |
           python scripts/qualification_gate_summary.py \
@@ -142,8 +104,7 @@ jobs:
 
       # always(): every qualification step is a gate, so the runs whose evidence
       # matters most are exactly the ones that fail -- and without this the
-      # upload is skipped precisely then. The canary trend writes per-run reports
-      # with the failure reasons and chain diagnostics; losing them means the
+      # upload is skipped precisely then; losing the evidence means the
       # next debugging pass starts from the one-line summary in the log.
       - name: Upload qualification artifacts
         if: always()
@@ -153,13 +114,6 @@ jobs:
           path: |
             docs/evidence/operator_route_oidc_matrix_latest.json
             docs/evidence/operator_route_oidc_matrix_history.jsonl
-            docs/evidence/dedicated_agent_canary_trend_latest.json
-            docs/evidence/canary-runs/**
-            docs/evidence/dedicated_agent_canary_trend_history.jsonl
-            docs/evidence/langgraph_v2_prototype_matrix_latest.json
-            docs/evidence/langgraph_v2_prototype_matrix_history.jsonl
-            docs/evidence/mission_artifact_qualification_latest.json
-            docs/evidence/mission_artifact_qualification_history.jsonl
             docs/evidence/qualification_gate_summary_latest.json
             docs/evidence/dora_metrics_latest.json
           if-no-files-found: error
@@ -167,4 +121,4 @@ jobs:
       - name: Shutdown qualification stack
         if: always()
         run: |
-          docker compose -f deploy/docker-compose.yaml --profile dedicated-agents down -v
+          docker compose -f deploy/docker-compose.yaml down -v

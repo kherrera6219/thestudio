@@ -18,27 +18,7 @@ orchestrator_heartbeat = importlib.import_module("orchestrator.heartbeat_service
 orchestrator_internal = importlib.import_module("orchestrator.routes.internal")
 orchestrator_operations = importlib.import_module("orchestrator.routes.operations")
 
-MissionEvent = orchestrator_models.MissionEvent
-MissionRecord = orchestrator_models.MissionRecord
-MissionState = orchestrator_models.MissionState
 AgentHeartbeatUpsert = orchestrator_models.AgentHeartbeatUpsert
-
-
-def _mission(
-    mission_id: str,
-    *,
-    state: MissionState = MissionState.running,
-    language: str = "python",
-    metadata: dict[str, Any] | None = None,
-) -> MissionRecord:
-    return MissionRecord(
-        mission_id=mission_id,
-        prompt="Build API",
-        requested_target_language=language,
-        metadata=metadata or {},
-        state=state,
-        created_at="2026-03-01T00:00:00+00:00",
-    )
 
 
 def test_readyz_covers_optional_dependency_failures(monkeypatch) -> None:
@@ -100,7 +80,8 @@ def test_initialize_app_state_degrades_when_validator_load_raises(monkeypatch) -
     assert "OSError" in (app.state.protocol_error or "")
 
 
-def test_build_non_pod_heartbeat_payloads_routes_support_agents() -> None:
+def test_build_non_pod_heartbeat_payloads_gives_factory_agents_no_work() -> None:
+    # Missions are gone; with STUDIO_MODE off the factory roster reports idle.
     payloads = orchestrator_heartbeat._build_non_pod_heartbeat_payloads(
         runtime={
             "redis_ready": True,
@@ -108,46 +89,16 @@ def test_build_non_pod_heartbeat_payloads_routes_support_agents() -> None:
             "protocol_ready": True,
             "consumer_running": True,
         },
-        missions=[
-            _mission("mission-active-python", state=MissionState.running, language="python"),
-            _mission("mission-active-go", state=MissionState.queued, language="go"),
-            _mission("mission-verified", state=MissionState.verified, language="typescript"),
-            _mission("mission-complete", state=MissionState.complete, language="rust"),
+        productions=[
+            {"production_id": "prod-1", "status": "in_production", "metadata": {}},
         ],
     )
 
-    tester = next(payload for payload in payloads if payload.agent_id == "AGENT-10-TESTER")
-    deploy = next(payload for payload in payloads if payload.agent_id == "AGENT-11-DEPLOY")
-    hardware = next(payload for payload in payloads if payload.agent_id == "AGENT-09-HW")
-    pm = next(payload for payload in payloads if payload.agent_id == "AGENT-01-PM")
-
-    assert "mission-verified" in tester.active_mission_ids
-    # Deployment readiness runs as a mission leaves VERIFIED; finished missions
-    # are not queued work for it.
-    assert "mission-verified" in deploy.active_mission_ids
-    assert "mission-complete" not in deploy.active_mission_ids
-    assert "mission-active-go" in hardware.active_mission_ids
-    assert "mission-active-python" in pm.active_mission_ids
-
-
-def test_build_non_pod_heartbeat_payloads_ignores_blocked_and_system_missions() -> None:
-    blocked_meta = {"last_chain_event_type": "MISSION_COMPLETION_BLOCKED"}
-    payloads = orchestrator_heartbeat._build_non_pod_heartbeat_payloads(
-        runtime={
-            "redis_ready": True,
-            "db_ready": True,
-            "protocol_ready": True,
-            "consumer_running": True,
-        },
-        missions=[
-            _mission("mission-blocked", state=MissionState.verified, metadata=blocked_meta),
-            _mission("__knowledge_lake__", state=MissionState.complete),
-        ],
-    )
-
+    assert payloads
     for payload in payloads:
         assert payload.active_mission_ids == [], payload.agent_id
         assert payload.queue_depth == 0, payload.agent_id
+        assert payload.metadata["work_kind"] == "production"
 
 
 def test_emit_agent_telemetry_event_publishes_error_priority_payload() -> None:
@@ -352,7 +303,13 @@ def test_agent_heartbeat_loop_iteration(monkeypatch) -> None:
     async def _mock_ensure(_app):
         return (True, True)
     monkeypatch.setattr(orchestrator_heartbeat, "ensure_runtime_ready", _mock_ensure)
-    monkeypatch.setattr(orchestrator_heartbeat.storage, "list_missions", lambda _s, _l: [])
+    monkeypatch.setattr(
+        orchestrator_heartbeat.storage_productions,
+        "list_productions",
+        lambda _s, **_kw: [
+            {"production_id": "prod-1", "status": "draft", "metadata": {}, "updated_at": "x"}
+        ],
+    )
 
     upsert_calls = []
     async def _mock_upsert(_app, payload, emit_stream_event):

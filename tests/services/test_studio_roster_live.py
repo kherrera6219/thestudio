@@ -161,23 +161,10 @@ def test_integrations_snapshot_reports_the_studio_roster(studio_mode: None) -> N
     assert snapshot["total_agents"] == 38
 
 
-def test_studio_heartbeats_cover_every_role_without_factory_work(studio_mode: None) -> None:
-    from orchestrator.models import MissionRecord, MissionState
-
-    mission = MissionRecord.model_construct(
-        mission_id="mission-1",
-        state=MissionState.running,
-        requested_target_language="python",
-        metadata={},
+def test_studio_heartbeats_cover_every_role(studio_mode: None) -> None:
+    payloads = heartbeat_service._build_non_pod_heartbeat_payloads(
+        runtime=RUNTIME, productions=[]
     )
-    try:
-        payloads = heartbeat_service._build_non_pod_heartbeat_payloads(
-            runtime=RUNTIME, missions=[mission]
-        )
-    except Exception:  # pragma: no cover - model_construct gaps
-        payloads = heartbeat_service._build_non_pod_heartbeat_payloads(
-            runtime=RUNTIME, missions=[]
-        )
     assert {p.agent_id for p in payloads} == set(roster.STUDIO_ROSTER_BY_ID)
     for payload in payloads:
         assert payload.queue_depth == 0
@@ -185,17 +172,28 @@ def test_studio_heartbeats_cover_every_role_without_factory_work(studio_mode: No
         assert payload.metadata["live_health_probe"] is False
 
 
+def test_studio_heartbeats_carry_production_work(studio_mode: None) -> None:
+    payloads = heartbeat_service._build_non_pod_heartbeat_payloads(
+        runtime=RUNTIME,
+        productions=[{"production_id": "prod-1", "status": "draft", "metadata": {}}],
+    )
+    by_id = {p.agent_id: p for p in payloads}
+    producer = by_id["STUDIO-01-PRODUCER"]
+    assert producer.active_mission_ids == ["prod-1"]
+    assert producer.queue_depth == 1
+    assert by_id["STUDIO-02-DIRECTOR"].active_mission_ids == []
+
+
 def test_operations_snapshot_shows_the_studio_roster(studio_mode: None) -> None:
     snapshot = operations._build_operations_agents_snapshot(
         generated_at=datetime.now(UTC),
         runtime=RUNTIME,
-        missions=[],
-        pod_assignments=[],
-        recent_events=[],
+        productions=[],
         agent_heartbeats=[],
     )
     assert snapshot["roster"] == "studio"
     assert snapshot["total_agents"] == 38
+    assert snapshot["production_backlog"]["active"] == 0
     by_id = {a["agent_id"]: a for a in snapshot["agents"]}
     director = by_id["STUDIO-02-DIRECTOR"]
     assert director["model_tier"] == "flagship"
@@ -216,9 +214,7 @@ def test_operations_snapshot_defaults_to_the_factory(monkeypatch: pytest.MonkeyP
     snapshot = operations._build_operations_agents_snapshot(
         generated_at=datetime.now(UTC),
         runtime=RUNTIME,
-        missions=[],
-        pod_assignments=[],
-        recent_events=[],
+        productions=[],
         agent_heartbeats=[],
     )
     assert snapshot["roster"] == "factory"

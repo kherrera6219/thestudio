@@ -77,11 +77,7 @@ export default function AgentsPage() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const data = await getOperationsAgents({
-        missionLimit: 2000,
-        assignmentLimit: 2000,
-        eventLimit: 500,
-      });
+      const data = await getOperationsAgents();
       setSnapshot(data);
       setLastSnapshotAt(new Date().toISOString());
       const generatedAt = data.generated_at;
@@ -284,7 +280,7 @@ export default function AgentsPage() {
         agentId: selectedAgent.agent_id,
         level: "INFO" as AgentLogLevel,
         eventType: "AGENT_ASSIGNMENTS",
-        message: `Mission assignments: ${selectedAgent.active_mission_ids.join(", ") || "none"}`,
+        message: `Working on: ${selectedAgent.active_production_ids.join(", ") || "no productions"}`,
       },
       {
         id: `fallback-specialties-${selectedAgent.agent_id}`,
@@ -481,31 +477,25 @@ export default function AgentsPage() {
       </Panel>
 
       {/* Suppress snapshot + distribution panels entirely when telemetry is unavailable */}
-      {!error && <Panel title="Agent and Mission Snapshot">
-        {loading && <p className="muted">Loading pod workload summary...</p>}
+      {!error && <Panel title="Studio and Production Snapshot">
+        {loading && <p className="muted">Loading studio workload summary...</p>}
         {!loading && snapshot && (
           <ul className="summary-list">
             <li>
-              <strong>Total agents</strong>
+              <strong>Total roles</strong>
               <span>{snapshot.total_agents}</span>
             </li>
             <li>
-              <strong>Missions in progress</strong>
-              <span>{snapshot.mission_backlog.active}</span>
+              <strong>Productions in progress</strong>
+              <span>{snapshot.production_backlog.active}</span>
             </li>
             <li>
-              <strong>Verified, awaiting delivery</strong>
-              <span>{snapshot.mission_backlog.verified}</span>
+              <strong>Waiting on you</strong>
+              <span>{snapshot.production_backlog.waiting_on_you.length}</span>
             </li>
-            {typeof snapshot.mission_backlog.blocked === "number" ? (
-              <li>
-                <strong>Blocked by a completion gate</strong>
-                <span>{snapshot.mission_backlog.blocked}</span>
-              </li>
-            ) : null}
             <li>
-              <strong>Completed missions</strong>
-              <span>{snapshot.mission_backlog.complete}</span>
+              <strong>Delivered</strong>
+              <span>{snapshot.production_backlog.status_counts.delivered ?? 0}</span>
             </li>
           </ul>
         )}

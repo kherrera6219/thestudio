@@ -427,7 +427,7 @@ Inbound heartbeat payload from pod workers. Written to the `agent_heartbeats` Po
 | `state` | `min_length=1` | Agent state string (e.g. `ACTIVE`, `IDLE`, `ERROR`) |
 | `queue_depth` | `ge=0` | Number of missions currently in this agent's queue |
 | `workload_pct` | `ge=0, le=100` | Estimated workload percentage (0–100) |
-| `active_mission_ids` | `list[str]` | Up to 25 mission IDs currently being worked |
+| `active_mission_ids` | `list[str]` | Up to 25 production IDs the role is working on (column name kept from the factory) |
 | `metadata` | `dict` | Agent-supplied metadata (tier, pod, role, source) |
 | `last_heartbeat` | Optional `datetime` | Defaults to `utcnow()` at write time if omitted |
 

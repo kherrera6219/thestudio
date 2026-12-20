@@ -18,7 +18,7 @@ import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
 import type {
   BusEventRecord,
   LiveStateStreamEvent,
-  MissionEvent,
+  ProductionActivityEvent,
   ProtocolBusLaneActivitySnapshot,
   ProtocolBusLaneName,
 } from "../../lib/types";
@@ -98,43 +98,42 @@ function BusSparkline({ events }: { events: BusEventRecord[] }) {
   );
 }
 
+// Which lane a production's stage belongs to: the brief is a directive, the shoot is
+// production, review is audit, delivery is knowledge, a cancellation is the user's call.
 function deriveProtocol(eventType: string): BusEventRecord["protocol"] {
-  if (eventType.includes("QUEUED")) {
-    return "RHO";
-  }
-  if (eventType.includes("RUNNING")) {
+  if (eventType.includes("IN_PRODUCTION")) {
     return "BETA";
   }
-  if (eventType.includes("VERIFIED")) {
+  if (eventType.includes("IN_REVIEW")) {
     return "DELTA";
   }
-  if (eventType.includes("FAILED")) {
+  if (eventType.includes("CANCELLED")) {
     return "OMEGA";
   }
-  if (eventType.includes("COMPLETE")) {
+  if (eventType.includes("DELIVERED")) {
     return "SIGMA";
   }
   return "ALPHA";
 }
 
-function mapEventToBusRecord(event: MissionEvent, index: number): BusEventRecord {
-  const missionId = event.mission_id ?? "unknown-mission";
-  const normalizedState = event.new_state.toUpperCase();
+function mapEventToBusRecord(event: ProductionActivityEvent, index: number): BusEventRecord {
+  const productionId = event.production_id;
   const protocol = deriveProtocol(event.event_type);
   return {
-    id: `${missionId}-${event.event_type}-${event.ts}-${index}`,
+    id: `${productionId}-${event.event_type}-${event.ts}-${index}`,
     ts: event.ts,
     protocol,
     producer: "orchestrator",
     consumer: "derived (not a bus consumer)",
     message_type: event.event_type,
-    topic: `mission.state.${event.new_state.toLowerCase()}`,
-    summary: event.mission_id ? `${missionId}: ${event.event_type}` : `system: ${event.event_type}`,
-    priority: normalizedState === "FAILED" ? "HIGH" : "NORMAL",
+    topic: `production.status.${event.new_state.toLowerCase()}`,
+    summary: `${event.title || productionId}: ${event.event_type}`,
+    priority: event.run_status?.startsWith("shoot_") ? "HIGH" : "NORMAL",
     payload: {
-      mission_id: missionId,
+      production_id: productionId,
       previous_state: event.previous_state,
       new_state: event.new_state,
+      run_status: event.run_status ?? null,
       event_type: event.event_type,
       timestamp: event.ts,
     },

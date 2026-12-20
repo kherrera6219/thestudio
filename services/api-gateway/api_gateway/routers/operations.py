@@ -29,21 +29,11 @@ def build_operations_router() -> APIRouter:
 
     @router.get("/v1/operations/agents")
     async def get_operations_agents(
-        mission_limit: int = Query(default=1000, ge=50, le=5000),
-        assignment_limit: int = Query(default=1000, ge=50, le=5000),
-        event_limit: int = Query(default=300, ge=50, le=2000),
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> dict[str, Any]:
         gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
-        return await gateway_main._proxy_get_internal(
-            "/internal/operations/agents",
-            params={
-                "mission_limit": mission_limit,
-                "assignment_limit": assignment_limit,
-                "event_limit": event_limit,
-            },
-        )
+        return await gateway_main._proxy_get_internal("/internal/operations/agents")
 
     @router.get("/v1/operations/events")
     async def get_operations_events(

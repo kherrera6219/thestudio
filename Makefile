@@ -10,7 +10,7 @@ force-stop:
 topology:
 	@python scripts/compose_topology.py
 
-.PHONY: check-env up down down-wipe up-condensed down-condensed down-condensed-wipe validate lint test test-ui test-ui-e2e test-fast test-live-extended eval-ai demo audit phase13-smoke promotion-gate release-evidence-verify qualification-summary dora-metrics compose-validate sweep openapi predeploy backup backup-verify dr dr-ps1 perf reliability langgraph-recovery dedicated-canary dedicated-canary-trend oidc-matrix langgraph-v2-prototype monitor-up monitor-down monitor-down-wipe agent-keys tls-certs prune-audit
+.PHONY: check-env up down down-wipe up-condensed down-condensed down-condensed-wipe validate lint test test-ui test-ui-e2e test-fast test-live-extended eval-ai audit phase13-smoke promotion-gate release-evidence-verify qualification-summary dora-metrics compose-validate sweep openapi predeploy backup backup-verify dr dr-ps1 perf reliability oidc-matrix monitor-up monitor-down monitor-down-wipe agent-keys tls-certs prune-audit
 # validate: full pre-merge gate — lint + schema check + pytest + UI lint/test
 
 up: check-env tls-certs
@@ -86,6 +86,7 @@ test:
 		--module-threshold services/orchestrator/orchestrator/studio/cost.py=90 \
 		--module-threshold services/orchestrator/orchestrator/studio/rights.py=90 \
 		--module-threshold services/orchestrator/orchestrator/studio/provenance.py=90 \
+		--module-threshold services/orchestrator/orchestrator/studio/workload.py=90 \
 		--module-threshold services/render-worker/render_worker/main.py=80
 
 test-ui:
@@ -108,9 +109,6 @@ eval:
 		-m "not live_llm" \
 		--no-header
 
-demo:
-	python scripts/demo_missions.py --dry-run \
-		--output-file docs/evidence/phase18_demo_missions_latest.json
 
 audit:
 	python scripts/production_review_audit.py
@@ -197,32 +195,16 @@ perf:
 reliability:
 	powershell -ExecutionPolicy Bypass -File scripts/reliability_qualification.ps1
 
-langgraph-recovery:
-	powershell -ExecutionPolicy Bypass -File scripts/langgraph_postgres_recovery_qualification.ps1
 
-dedicated-canary:
-	powershell -ExecutionPolicy Bypass -File scripts/dedicated_agent_canary_rollout.ps1
 
-dedicated-canary-trend:
-	powershell -ExecutionPolicy Bypass -File scripts/dedicated_agent_canary_trend.ps1
 
 oidc-matrix:
 	powershell -ExecutionPolicy Bypass -File scripts/operator_route_auth_matrix_qualification.ps1
 
-langgraph-v2-prototype:
-	powershell -ExecutionPolicy Bypass -File scripts/langgraph_v2_prototype_matrix.ps1
 
 sweep:
 	powershell -ExecutionPolicy Bypass -File scripts/debug_sweep.ps1
 
-demo-live:
-	python scripts/run_demo_mission.py
 
-demo-js:
-	python scripts/run_demo_mission.py --language javascript
 
-demo-ts:
-	python scripts/run_demo_mission.py --language typescript
 
-demo-check:
-	python scripts/run_demo_mission.py --dry-run

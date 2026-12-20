@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio operations run on productions (build-out PR 10c, 2026-12-20)
+
+- The Agents page, heartbeats, alerts and the operations feed now read productions. Each production keeps the roles of its current stage busy (`studio/workload.py`) until it waits on you; the summary reports productions by status and the ones waiting on you, and the alert `productions-waiting-on-you` replaces the mission alerts.
+- `/v1/operations/agents` takes no query parameters; agent records carry `active_production_ids` and the snapshot carries `production_backlog`. `/v1/operations/events` returns production activity.
+- Removed the mission, pod-assignment, LogicNode and build-artifact storage modules, mission attention, the mission vault, agent scaling, project identity and model experiments. The old mission tables stay in the database, unused.
+- Removed the mission qualification scripts (dedicated-agent canary, LangGraph matrix, mission artifact qualification, protocol-bus mission battery, demo missions) from the weekly qualification run, the promotion policy and the Makefile.
+
 ### theStudio removes the software pipeline (build-out PR 10b, 2026-12-20)
 
 - Removed the mission intake stream, Mission Flow v2, the lifecycle engine, LangGraph, the code-generation prompts and generators, runtime QC, the sandbox runner and language images, the dependency provisioner, the equivalence checks and the brownfield benchmark, with about 60 orchestrator modules and their tests.

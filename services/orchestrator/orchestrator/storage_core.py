@@ -31,12 +31,6 @@ logger = logging.getLogger(__name__)
 _pool: ConnectionPool | None = None
 
 
-class PodAssignmentConflictError(Exception):
-    def __init__(self, existing_assignment: dict[str, Any]) -> None:
-        super().__init__("mission already assigned to a different pod")
-        self.existing_assignment = existing_assignment
-
-
 def db_connect(settings: Settings) -> Any:
     """Open a single, direct connection (no pool).
 
@@ -111,31 +105,8 @@ def get_connection() -> Iterator[Any]:
 
 
 def ensure_db_schema(settings: Settings) -> None:
-    """Apply schema migrations and ensure required system bootstrap rows exist."""
+    """Apply schema migrations."""
     migrations.apply_migrations(settings, connect=db_connect)
-
-    # 1.1.0 QC: Ensure system mission for global knowledge lake bootstrap
-    # This prevents foreign key violations when indexing language docs.
-    try:
-        from datetime import UTC, datetime
-
-        from .models import MissionRecord, MissionState
-        from .storage_missions import upsert_mission
-
-        for m_id, m_name in (
-            ('__knowledge_lake__', 'Global Knowledge Lake'),
-            ('system-knowledge-lake', 'System Knowledge Lake'),
-        ):
-            system_mission = MissionRecord(
-                mission_id=m_id,
-                prompt='System knowledge lake bootstrap mission.',
-                state=MissionState.complete,
-                created_at=datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
-                metadata={'source': 'system', 'name': m_name},
-            )
-            upsert_mission(settings, system_mission, source_stream_id=None)
-    except Exception as e:
-        logger.warning("Knowledge lake bootstrap skipped (may already exist): %s", e)
 
 
 def _to_iso(value: Any) -> str:
@@ -185,18 +156,15 @@ def factory_json_dumps(payload: Any) -> str:
 
 
 _DIAGNOSTIC_TABLES: tuple[str, ...] = (
-    "missions",
-    "mission_logicnodes",
-    "mission_knowledge",
-    "mission_build_artifacts",
-    "mission_audit_reports",
-    "review_approvals",
-    "mission_runtime_qc",
-    "mission_state_events",
+    "productions",
+    "production_scenes",
+    "production_shots",
+    "production_takes",
+    "production_assets",
+    "studio_spend_reservations",
+    "studio_benchmark_runs",
     "agent_action_events",
     "llm_usage_events",
-    "projects",
-    "project_work_items",
 )
 
 
