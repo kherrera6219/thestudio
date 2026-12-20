@@ -1,0 +1,84 @@
+"""Measure media with ffprobe and FFmpeg's EBU R128 scanner (build-out PR 7)."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+_LUFS = re.compile(r"I:\s+(-?\d+(?:\.\d+)?)\s+LUFS")
+_PEAK = re.compile(r"Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS")
+
+
+def probe_command(path: str, *, ffprobe: str = "ffprobe") -> list[str]:
+    """The ffprobe argv for ``path`` (JSON streams and format)."""
+    return [
+        ffprobe, "-v", "error", "-protocol_whitelist", "file",
+        "-print_format", "json", "-show_streams", "-show_format", path,
+    ]
+
+
+def loudness_command(path: str, *, ffmpeg: str = "ffmpeg") -> list[str]:
+    """The FFmpeg argv that prints the EBU R128 summary for ``path``."""
+    return [
+        ffmpeg, "-nostdin", "-hide_banner", "-nostats", "-protocol_whitelist", "file",
+        "-i", path, "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-",
+    ]
+
+
+def _rate(text: Any) -> float | None:
+    raw = str(text or "")
+    if "/" in raw:
+        num, _, den = raw.partition("/")
+        try:
+            return round(float(num) / float(den), 3) if float(den) else None
+        except ValueError:
+            return None
+    try:
+        return float(raw) if raw else None
+    except ValueError:
+        return None
+
+
+def parse_probe(stdout: str) -> dict[str, Any]:
+    """Summarize ffprobe JSON: size, rate, duration and which streams exist."""
+    try:
+        data = json.loads(stdout or "{}")
+    except json.JSONDecodeError:
+        data = {}
+    streams = data.get("streams") if isinstance(data, dict) else None
+    streams = streams if isinstance(streams, list) else []
+    video = next((s for s in streams if s.get("codec_type") == "video"), None)
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    fmt = data.get("format") if isinstance(data, dict) else None
+    fmt = fmt if isinstance(fmt, dict) else {}
+    duration = None
+    for source in (fmt.get("duration"), (video or {}).get("duration")):
+        try:
+            duration = round(float(source), 3)
+            break
+        except (TypeError, ValueError):
+            continue
+    return {
+        "has_video": video is not None,
+        "has_audio": audio is not None,
+        "width": int(video["width"]) if video and video.get("width") else None,
+        "height": int(video["height"]) if video and video.get("height") else None,
+        "fps": _rate((video or {}).get("avg_frame_rate") or (video or {}).get("r_frame_rate")),
+        "video_codec": (video or {}).get("codec_name"),
+        "audio_codec": (audio or {}).get("codec_name"),
+        "duration_s": duration,
+        "format": fmt.get("format_name"),
+    }
+
+
+def parse_loudness(stderr: str) -> dict[str, float | None]:
+    """Read integrated loudness and true peak from the ebur128 summary."""
+    text = stderr or ""
+    summary = text[text.rfind("Summary:"):] if "Summary:" in text else text
+    lufs = _LUFS.findall(summary)
+    peak = _PEAK.findall(summary)
+    return {
+        "integrated_lufs": float(lufs[-1]) if lufs else None,
+        "true_peak_db": float(peak[-1]) if peak else None,
+    }

@@ -38,6 +38,8 @@ services:
     image: ${FACTORY_IMAGE_REGISTRY:-ghcr.io/kherrera6219}/thestudio-mission-control:${FACTORY_IMAGE_TAG:-latest}
   audit-worker:
     image: ${FACTORY_IMAGE_REGISTRY:-ghcr.io/kherrera6219}/thestudio-audit-worker:${FACTORY_IMAGE_TAG:-latest}
+  render-worker:
+    image: ${FACTORY_IMAGE_REGISTRY:-ghcr.io/kherrera6219}/thestudio-render-worker:${FACTORY_IMAGE_TAG:-latest}
   pod-a-worker:
     image: ${FACTORY_IMAGE_REGISTRY:-ghcr.io/kherrera6219}/thestudio-pod-worker:${FACTORY_IMAGE_TAG:-latest}
   pod-b-worker:

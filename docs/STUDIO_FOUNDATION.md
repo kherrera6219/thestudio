@@ -207,6 +207,33 @@ refused reservation stops the shoot before the provider is called; the finished 
 settles the reservation at the actual cost, and a failed job releases it.
 `GET /internal/studio/spend?period=YYYY-MM` shows settled, held and remaining spend.
 
+## Render, masters and screening (build-out PR 7)
+
+`services/render-worker` is FFmpeg behind a small API. It runs on `render-net`, a compose
+network with no route out, as a non-root user on a read-only file system with a capped
+`/tmp`. FFmpeg and ffprobe may open local files only (`-protocol_whitelist file`), every
+process has a wall-clock timeout plus CPU and file-size limits, and input names are checked
+against a strict pattern. The orchestrator posts the spec and the input files; the worker
+returns the master, its SRT captions and its measurements.
+
+- **The cut** (`studio/edit.py`): one clip per shot in plan order. A selected take wins,
+  then the newest clip; a shot without a clip falls back to its storyboard frame as a
+  still; a rejected or empty shot is a gap and stops the render unless `allow_gaps`.
+- **Masters:** one per distinct shape the brief's platforms need (9:16 and 16:9 for
+  TikTok plus YouTube). Clips are scaled to cover and cropped, given silence where they
+  have no audio, voice lines land at their shot's start, music is lowered and faded, and
+  the mix is normalized to the platform's loudness target (-14 LUFS for social).
+  Dialogue becomes captions, burned in where the platform needs them and kept as SRT.
+- **Technical check:** ffprobe and the EBU R128 scanner measure every master; the
+  platform spec checks size, frame rate, loudness, captions, an audio track and a true
+  peak at or below -1 dBFS. Passing masters move the production to `in_review`.
+- **Routes:** `POST/GET /internal/productions/{id}/render`, `GET .../masters`,
+  `GET .../assets/{asset_id}/content` and `POST .../review` (`approve` delivers, `changes`
+  needs notes and returns the production to `in_production`). The gateway exposes the
+  read routes and the review under `/v1/productions`.
+- **Screening room:** the console's `/screening` page plays each master and records
+  approve or send back with notes.
+
 ## What carried over unchanged
 
 The platform is kept as it was in theFactory v2.3.0: the API gateway and auth, the

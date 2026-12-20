@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio render and screening (build-out PR 7, 2026-12-20)
+
+- Added `services/render-worker`: FFmpeg on a network with no route out, file-only protocols, timeouts and resource limits. It cuts clips, mixes voice and music, normalizes loudness, burns captions and measures every master.
+- Added `studio/edit.py` and `studio_render.py`: one master per shape the brief's platforms need, a technical check from the worker's measurements, and screening decisions (`approve` delivers, `changes` sends the cut back with notes).
+- Added `/internal/productions/{id}/render`, `/masters`, `/assets/{asset_id}/content` and `/review`, the gateway's `/v1/productions` routes, and the console's Screening page.
+
 ### theStudio shot production (build-out PR 6, 2026-12-20)
 
 - Added the shot engine: `POST/GET /internal/productions/{id}/shoot` makes character and location references, then shoots every planned shot in parallel with takes, one retry on provider errors and decisions for refused prompts.

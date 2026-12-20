@@ -1,0 +1,264 @@
+"""studio_render.py — render and assembly (build-out PR 7).
+
+Collects the cut (``studio/edit.py``), sends each master's spec and the input
+files to the isolated render worker (``services/render-worker``), stores the
+masters and their captions, runs the technical check on the worker's
+measurements and moves a passing production into review. Screening decisions
+(approve or send back with notes) are recorded here too.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import functools
+import hashlib
+import logging
+import os
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+from . import storage_productions as sp
+from .studio import edit
+from .studio.production_records import ProductionError
+
+LOGGER = logging.getLogger(__name__)
+
+RENDER_URL_ENV = "STUDIO_RENDER_URL"
+RENDER_KEY_ENV = "RENDER_WORKER_API_KEY"
+
+
+class RenderUnavailable(RuntimeError):
+    """No render worker is configured, or it could not be reached."""
+
+
+class RenderFailed(RuntimeError):
+    """The render worker refused or failed the job."""
+
+
+class RenderClient(Protocol):
+    async def render(self, payload: dict[str, Any]) -> dict[str, Any]: ...
+
+
+class HttpRenderClient:
+    """Posts jobs to the render worker over HTTP."""
+
+    def __init__(self, base_url: str, *, api_key: str = "", timeout_s: float = 1900.0,
+                 transport: Any = None) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.timeout_s = timeout_s
+        self.transport = transport
+
+    async def render(self, payload: dict[str, Any]) -> dict[str, Any]:
+        import httpx
+
+        headers = {"x-api-key": self.api_key} if self.api_key else {}
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as client:
+                response = await client.post(f"{self.base_url}/render", json=payload, headers=headers)
+        except httpx.HTTPError as exc:
+            raise RenderUnavailable(f"render worker unreachable: {exc}") from exc
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("detail")
+            except ValueError:
+                detail = response.text[:300]
+            raise RenderFailed(f"render worker answered {response.status_code}: {detail}")
+        return response.json()
+
+
+def default_client() -> HttpRenderClient:
+    """The configured render worker, or RenderUnavailable."""
+    url = (os.getenv(RENDER_URL_ENV) or "").strip()
+    if not url:
+        raise RenderUnavailable(f"{RENDER_URL_ENV} is not set; start the render-worker service")
+    return HttpRenderClient(url, api_key=(os.getenv(RENDER_KEY_ENV) or "").strip())
+
+
+def _key_of(uri: str) -> str:
+    return uri.split("/", 3)[3] if uri.startswith("s3://") and uri.count("/") >= 3 else ""
+
+
+def load_bytes(settings: Any, uri: str) -> bytes:
+    """Read an asset's bytes from object storage."""
+    from . import object_store
+
+    key = _key_of(uri)
+    if not key:
+        raise ProductionError(f"asset {uri} is not in object storage")
+    data = object_store.get_object(settings, key)
+    if not data:
+        raise ProductionError(f"asset {uri} is missing from object storage")
+    return data
+
+
+def _put(settings: Any, production_id: str, kind: str, body: bytes, mime: str, ext: str) -> dict[str, Any]:
+    from . import object_store
+
+    digest = hashlib.sha256(body).hexdigest()
+    key = f"productions/{production_id}/{kind}/{digest[:24]}.{ext}"
+    stored = object_store.put_object(settings, key, body, content_type=mime,
+                                     metadata={"production": production_id})
+    return {"uri": f"s3://{stored['bucket']}/{stored['key']}", "digest": f"sha256:{digest}"}
+
+
+def _selected_assets(settings: Any, production_id: str, plan: list[dict[str, Any]]) -> dict[str, str]:
+    chosen: dict[str, str] = {}
+    for scene in plan:
+        for shot in scene.get("shots") or []:
+            take_id = shot.get("selected_take_id")
+            if not take_id:
+                continue
+            for take in sp.list_takes(settings, production_id, shot["id"]):
+                if take["take_id"] == take_id and take.get("asset_id"):
+                    chosen[shot["id"]] = take["asset_id"]
+    return chosen
+
+
+def _audio_beds(assets: list[dict[str, Any]], cut: edit.Cut) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    real = [a for a in assets if str(a.get("uri") or "").startswith("s3://")]
+    music = max((a for a in real if a.get("kind") == "music"),
+                key=lambda a: str(a.get("created_at") or ""), default=None)
+    shots = {i.shot_id for i in cut.items}
+    latest: dict[str, dict[str, Any]] = {}
+    for asset in real:
+        if asset.get("kind") == "voice" and asset.get("shot_id") in shots:
+            current = latest.get(asset["shot_id"])
+            if current is None or str(asset.get("created_at")) > str(current.get("created_at")):
+                latest[asset["shot_id"]] = asset
+    return music, list(latest.values())
+
+
+async def run_render(
+    settings: Any,
+    production_id: str,
+    *,
+    client: RenderClient | None = None,
+    allow_gaps: bool = False,
+) -> dict[str, Any]:
+    """Render every master the brief's platforms need and move the cut to review."""
+    production = await asyncio.to_thread(sp.get_production, settings, production_id)
+    if production is None:
+        raise LookupError("production not found")
+    if production["status"] not in edit.RENDERABLE_STATUSES:
+        raise ProductionError(f"a {production['status']} production cannot be rendered")
+    client = client or default_client()
+    plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=2000)
+    selected = await asyncio.to_thread(_selected_assets, settings, production_id, plan)
+    cut = edit.build_cut(plan, assets, selected_assets=selected)
+    if not cut.items:
+        raise ProductionError("nothing to render: no shot has a stored clip or frame")
+    if cut.gaps and not allow_gaps:
+        raise ProductionError(f"shots without footage: {', '.join(cut.gaps)}")
+    music, voice = _audio_beds(assets, cut)
+    cues = edit.caption_cues(cut)
+    inputs: dict[str, str] = {}
+    sources = [(i.asset_id, i.uri) for i in cut.items]
+    sources += [(a["asset_id"], a["uri"]) for a in ([music] if music else []) + voice]
+    for asset_id, uri in sources:
+        name = edit.input_name(asset_id, uri)
+        if name not in inputs:
+            data = await asyncio.to_thread(load_bytes, settings, uri)
+            inputs[name] = base64.b64encode(data).decode("ascii")
+    platforms = list((production.get("brief") or {}).get("platforms") or [])
+    masters: list[dict[str, Any]] = []
+    for platform in edit.masters_for(platforms):
+        spec = edit.render_spec(cut, platform, cues=cues, music=music, voice=voice)
+        result = await client.render({"spec": spec, "inputs": inputs})
+        body = base64.b64decode(result["master_b64"])
+        measurements = dict(result.get("measurements") or {})
+        captioned = bool(result.get("captions_burned"))
+        issues = edit.technical_check(platform, measurements, captioned=captioned or not cues)
+        stored = await asyncio.to_thread(_put, settings, production_id, "master", body, "video/mp4", "mp4")
+        caption_asset = None
+        if result.get("captions_srt"):
+            srt = str(result["captions_srt"]).encode("utf-8")
+            saved = await asyncio.to_thread(_put, settings, production_id, "caption", srt,
+                                            "application/x-subrip", "srt")
+            caption_asset = await asyncio.to_thread(
+                functools.partial(
+                    sp.record_asset, settings, production_id, kind="caption", uri=saved["uri"],
+                    role=platform.key, content_digest=saved["digest"],
+                    mime_type="application/x-subrip", metadata={"platform": platform.key},
+                )
+            )
+        asset = await asyncio.to_thread(
+            functools.partial(
+                sp.record_asset, settings, production_id, kind="master", uri=stored["uri"],
+                role=platform.key,
+                content_digest=stored["digest"], mime_type="video/mp4",
+                duration_s=measurements.get("duration_s"), width=measurements.get("width"),
+                height=measurements.get("height"), provider="render-worker", model="ffmpeg",
+                cost_usd=0,
+                metadata={
+                    "platform": platform.key,
+                    "aspect_ratio": platform.aspect_ratio,
+                    "measurements": measurements,
+                    "technical_issues": issues,
+                    "captions_burned": captioned,
+                    "captions_asset_id": (caption_asset or {}).get("asset_id"),
+                    "shots": [i.shot_id for i in cut.items],
+                    "stills": [i.shot_id for i in cut.items if i.still],
+                    "render_seconds": result.get("render_seconds"),
+                },
+            )
+        )
+        masters.append({
+            "asset_id": asset["asset_id"],
+            "platform": platform.key,
+            "aspect_ratio": platform.aspect_ratio,
+            "duration_s": measurements.get("duration_s"),
+            "integrated_lufs": measurements.get("integrated_lufs"),
+            "issues": issues,
+            "passed": not issues,
+        })
+    passed = all(m["passed"] for m in masters)
+    report = {
+        "status": "in_review" if passed else "failed_technical_check",
+        "rendered_at": datetime.now(UTC).isoformat(),
+        "duration_s": cut.duration_s,
+        "gaps": cut.gaps,
+        "stills": [i.shot_id for i in cut.items if i.still],
+        "masters": masters,
+    }
+    target = "in_review" if passed and production["status"] == "in_production" else None
+    await asyncio.to_thread(
+        lambda: sp.update_production(settings, production_id, status=target,
+                                     metadata={"render": report})
+    )
+    return report
+
+
+def record_review(
+    settings: Any,
+    production_id: str,
+    *,
+    decision: str,
+    notes: str = "",
+    reviewer: str = "operator",
+    master_asset_id: str | None = None,
+) -> dict[str, Any]:
+    """Approve the cut (delivered) or send it back with notes (in_production)."""
+    production = sp.get_production(settings, production_id)
+    if production is None:
+        raise LookupError("production not found")
+    try:
+        target = edit.review_decision(production["status"], decision)
+    except ValueError as exc:
+        raise ProductionError(str(exc)) from exc
+    clean_notes = str(notes or "").strip()[:4000]
+    if decision == "changes" and not clean_notes:
+        raise ProductionError("notes are required to send a cut back")
+    entry = {
+        "decision": decision,
+        "notes": clean_notes,
+        "reviewer": str(reviewer or "operator")[:120],
+        "master_asset_id": master_asset_id,
+        "at": datetime.now(UTC).isoformat(),
+    }
+    history = list((production.get("metadata") or {}).get("reviews") or [])
+    history.append(entry)
+    return sp.update_production(settings, production_id, status=target,
+                                metadata={"reviews": history[-50:]})

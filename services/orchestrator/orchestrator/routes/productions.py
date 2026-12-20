@@ -10,11 +10,18 @@ import asyncio
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import storage_productions as sp
-from .. import storage_spend, studio_generation, studio_intake, studio_shoot, studio_writing
+from .. import (
+    storage_spend,
+    studio_generation,
+    studio_intake,
+    studio_render,
+    studio_shoot,
+    studio_writing,
+)
 from ..auth import AuthContext
 from ..studio import production_records as pr
 from ..studio import rights
@@ -87,6 +94,19 @@ class GenerateRequest(BaseModel):
 class StoryboardRequest(BaseModel):
     limit: int = Field(default=50, ge=1, le=500)
     vault: dict[str, str] = Field(default_factory=dict)
+
+
+class RenderRequest(BaseModel):
+    # Render shots that lost their footage as gaps instead of refusing.
+    allow_gaps: bool = False
+    wait: bool = False
+
+
+class ReviewRequest(BaseModel):
+    decision: str = Field(pattern="^(approve|changes)$")
+    notes: str = Field(default="", max_length=4000)
+    reviewer: str = Field(default="operator", max_length=120)
+    master_asset_id: str | None = None
 
 
 class ShootRequest(BaseModel):
@@ -851,3 +871,165 @@ async def get_studio_spend(
 ) -> dict[str, Any]:
     """This month's settled and reserved generation spend against the monthly cap."""
     return await _call(request, storage_spend.spend_summary, period)
+
+
+# ---------------------------------------------------------------------------
+# Render, masters and screening (build-out PR 7)
+# ---------------------------------------------------------------------------
+
+
+def _render_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
+    tasks = getattr(app.state, "studio_renders", None)
+    if tasks is None:
+        tasks = {}
+        app.state.studio_renders = tasks
+    return tasks
+
+
+@router.post("/internal/productions/{production_id}/render", status_code=202)
+async def start_render(
+    request: Request,
+    production_id: str,
+    payload: RenderRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Cut the shots into one master per shape. Runs in the background unless ``wait``."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    tasks = _render_tasks(request.app)
+    running = tasks.get(pid)
+    if running is not None and not running.done():
+        raise HTTPException(status_code=409, detail="a render is already running")
+    try:
+        client = studio_render.default_client()
+    except studio_render.RenderUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    settings = request.app.state.settings
+
+    async def _run() -> dict[str, Any]:
+        return await studio_render.run_render(
+            settings, pid, client=client, allow_gaps=payload.allow_gaps
+        )
+
+    if payload.wait:
+        try:
+            report = await _run()
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+        except pr.ProductionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except studio_render.RenderUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except studio_render.RenderFailed as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return {"production_id": pid, "running": False, **report}
+    if production["status"] not in {"in_production", "in_review"}:
+        raise HTTPException(
+            status_code=409, detail=f"a {production['status']} production cannot be rendered"
+        )
+
+    async def _background() -> dict[str, Any]:
+        try:
+            return await _run()
+        except Exception as exc:  # noqa: BLE001 - recorded for GET /render
+            failure = {"status": "failed", "error": str(exc)[:500]}
+            await asyncio.to_thread(
+                lambda: sp.update_production(settings, pid, metadata={"render": failure})
+            )
+            return failure
+
+    tasks[pid] = asyncio.create_task(_background(), name=f"studio-render-{pid}")
+    return {"production_id": pid, "running": True, "status": "started"}
+
+
+@router.get("/internal/productions/{production_id}/render")
+async def get_render(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """The last render report and whether a render is running now."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    task = _render_tasks(request.app).get(pid)
+    report = (production.get("metadata") or {}).get("render") or {}
+    return {"production_id": pid, "running": bool(task is not None and not task.done()), **report}
+
+
+@router.get("/internal/productions/{production_id}/masters")
+async def list_masters(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """Rendered masters, newest first, with their technical check and the review history."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    masters = await _call(request, sp.list_assets, pid, kind="master")
+    masters.sort(key=lambda a: str(a.get("created_at") or ""), reverse=True)
+    meta = production.get("metadata") or {}
+    return {
+        "production_id": pid,
+        "status": production["status"],
+        "masters": masters,
+        "render": meta.get("render") or {},
+        "reviews": meta.get("reviews") or [],
+    }
+
+
+_PLAYABLE_KINDS = frozenset({"master", "video", "image", "voice", "music", "caption"})
+
+
+@router.get("/internal/productions/{production_id}/assets/{asset_id}/content")
+async def get_asset_content(
+    request: Request,
+    production_id: str,
+    asset_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> Response:
+    """The stored bytes of one asset, for the player."""
+    pid = _route_id(production_id, "production_id")
+    aid = _route_id(asset_id, "asset_id")
+    assets = await _call(request, sp.list_assets, pid, limit=5000)
+    asset = next((a for a in assets if a["asset_id"] == aid), None)
+    if asset is None or asset.get("kind") not in _PLAYABLE_KINDS:
+        raise HTTPException(status_code=404, detail="asset not found")
+    try:
+        body = await asyncio.to_thread(
+            studio_render.load_bytes, request.app.state.settings, str(asset["uri"])
+        )
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - storage outage
+        raise HTTPException(status_code=503, detail="object storage unavailable") from exc
+    return Response(
+        content=body,
+        media_type=str(asset.get("mime_type") or "application/octet-stream"),
+        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/internal/productions/{production_id}/review")
+async def review_production(
+    request: Request,
+    production_id: str,
+    payload: ReviewRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Screening: approve the cut (delivered) or send it back with notes."""
+    pid = _route_id(production_id, "production_id")
+    return await _call(
+        request,
+        studio_render.record_review,
+        pid,
+        decision=payload.decision,
+        notes=payload.notes,
+        reviewer=payload.reviewer,
+        master_asset_id=payload.master_asset_id,
+    )

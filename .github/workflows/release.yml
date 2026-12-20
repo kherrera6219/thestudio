@@ -75,6 +75,9 @@ jobs:
           - service: audit-worker
             context: .
             dockerfile: services/audit-worker/Dockerfile
+          - service: render-worker
+            context: .
+            dockerfile: services/render-worker/Dockerfile
           - service: agent-runtime
             context: .
             dockerfile: services/agent-runtime/Dockerfile

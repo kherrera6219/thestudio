@@ -1,0 +1,281 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import { OperatorAuthErrorAction } from "../../components/operator-auth-error-action";
+import { PageHeader } from "../../components/page-header";
+import { Panel } from "../../components/panel";
+import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
+import {
+  getStudioMasters,
+  listStudioProductions,
+  reviewStudioProduction,
+  studioAssetUrl,
+  type StudioMasters,
+  type StudioProduction,
+} from "../../lib/api-client";
+import { formatDateTime } from "../../lib/format";
+import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
+
+const SCREENING_STATUSES = ["in_review", "in_production", "delivered"] as const;
+
+function statusTone(status: string): "healthy" | "warning" | "info" | "neutral" {
+  if (status === "delivered") {
+    return "healthy";
+  }
+  if (status === "in_review") {
+    return "warning";
+  }
+  if (status === "in_production") {
+    return "info";
+  }
+  return "neutral";
+}
+
+function statusLabel(status: string): string {
+  return status.replace(/_/g, " ");
+}
+
+export default function ScreeningPage() {
+  const [productions, setProductions] = useState<StudioProduction[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [masters, setMasters] = useState<StudioMasters | null>(null);
+  const [activeMasterId, setActiveMasterId] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const loadProductions = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const lists = await Promise.all(SCREENING_STATUSES.map((status) => listStudioProductions(status)));
+      const all = lists.flat().sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+      setProductions(all);
+      setSelectedId((current) => current ?? all.find((p) => p.status === "in_review")?.production_id ?? null);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Unable to load productions.");
+      setProductions([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProductions();
+  }, [loadProductions]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setMasters(null);
+      return;
+    }
+    let cancelled = false;
+    setActionError(null);
+    getStudioMasters(selectedId)
+      .then((payload) => {
+        if (!cancelled) {
+          setMasters(payload);
+          setActiveMasterId(payload.masters[0]?.asset_id ?? null);
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setMasters(null);
+          setActionError(loadError instanceof Error ? loadError.message : "Unable to load masters.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  async function decide(decision: "approve" | "changes") {
+    if (!selectedId) {
+      return;
+    }
+    if (decision === "changes" && !notes.trim()) {
+      setActionError("Write a note so the studio knows what to change.");
+      return;
+    }
+    setPending(true);
+    setActionError(null);
+    try {
+      await reviewStudioProduction(selectedId, decision, notes.trim(), activeMasterId ?? undefined);
+      setNotes("");
+      const refreshed = await getStudioMasters(selectedId);
+      setMasters(refreshed);
+      await loadProductions();
+    } catch (reviewError) {
+      setActionError(
+        operatorRecoveryMessage(
+          reviewError instanceof Error ? reviewError.message : "Unable to save the decision.",
+        ),
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const activeMaster = masters?.masters.find((m) => m.asset_id === activeMasterId) ?? null;
+  const inReview = masters?.status === "in_review";
+
+  return (
+    <div className="page shell-page">
+      <PageHeader
+        compact
+        eyebrow="Screening"
+        title="Screening room"
+        description="Watch each rendered cut, then approve it for delivery or send it back with notes."
+      />
+
+      <Panel title="Productions">
+        {loading && <p className="muted">Loading productions...</p>}
+        {error && (
+          <SystemMessage tone="critical" title="Productions are unavailable">
+            {error}
+            <OperatorAuthErrorAction error={error} />
+          </SystemMessage>
+        )}
+        {!loading && !error && productions.length === 0 && (
+          <EmptyState title="Nothing to screen yet" compact>
+            Productions appear here once they are shooting, in review or delivered.
+          </EmptyState>
+        )}
+        <ul className="card-list" aria-label="Productions">
+          {productions.map((production) => (
+            <li
+              key={production.production_id}
+              className={`info-card${production.production_id === selectedId ? " selected" : ""}`}
+            >
+              <div className="panel-title-row">
+                <h3>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setSelectedId(production.production_id)}
+                    aria-pressed={production.production_id === selectedId}
+                  >
+                    {production.title}
+                  </button>
+                </h3>
+                <StatusBadge tone={statusTone(production.status)}>{statusLabel(production.status)}</StatusBadge>
+              </div>
+              <p className="muted">Updated {formatDateTime(production.updated_at)}</p>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      {masters && (
+        <Panel title="Cut">
+          {masters.masters.length === 0 ? (
+            <EmptyState title="No master rendered yet" compact>
+              The cut appears here after the render step.
+            </EmptyState>
+          ) : (
+            <>
+              <div className="filter-tabs" aria-label="Masters">
+                {masters.masters.map((master) => (
+                  <button
+                    key={master.asset_id}
+                    type="button"
+                    className={master.asset_id === activeMasterId ? "active" : ""}
+                    onClick={() => setActiveMasterId(master.asset_id)}
+                  >
+                    {master.metadata.platform ?? master.role} {master.metadata.aspect_ratio ?? ""}
+                  </button>
+                ))}
+              </div>
+              {activeMaster && (
+                <div className="screening-player">
+                  <video
+                    key={activeMaster.asset_id}
+                    controls
+                    preload="metadata"
+                    src={studioAssetUrl(masters.production_id, activeMaster.asset_id)}
+                    style={{ maxWidth: "100%", maxHeight: "70vh", background: "#000" }}
+                  />
+                  <dl className="card-meta">
+                    <div>
+                      <dt>Length</dt>
+                      <dd>{activeMaster.duration_s?.toFixed(1) ?? "?"} s</dd>
+                    </div>
+                    <div>
+                      <dt>Size</dt>
+                      <dd>
+                        {activeMaster.width}x{activeMaster.height}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Loudness</dt>
+                      <dd>{activeMaster.metadata.measurements?.integrated_lufs ?? "?"} LUFS</dd>
+                    </div>
+                  </dl>
+                  {(activeMaster.metadata.technical_issues ?? []).length > 0 ? (
+                    <SystemMessage tone="warning" title="Technical check">
+                      {(activeMaster.metadata.technical_issues ?? []).join("; ")}
+                    </SystemMessage>
+                  ) : (
+                    <p className="muted">Technical check passed.</p>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          <label htmlFor="screening-notes">Notes for the studio</label>
+          <textarea
+            id="screening-notes"
+            rows={4}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder="What should change? Required to send the cut back."
+            disabled={!inReview || pending}
+          />
+          {actionError && (
+            <SystemMessage tone="critical" title="Unable to save the decision">
+              {actionError}
+              <OperatorAuthErrorAction error={actionError} />
+            </SystemMessage>
+          )}
+          <div className="inline-actions">
+            <button
+              type="button"
+              className="primary-button"
+              disabled={!inReview || pending || masters.masters.length === 0}
+              onClick={() => void decide("approve")}
+            >
+              Approve
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={!inReview || pending}
+              onClick={() => void decide("changes")}
+            >
+              Send back with notes
+            </button>
+          </div>
+          {!inReview && <p className="muted">Decisions open when the production is in review.</p>}
+
+          {masters.reviews.length > 0 && (
+            <ul className="card-list" aria-label="Review history">
+              {[...masters.reviews].reverse().map((review) => (
+                <li key={review.at} className="info-card">
+                  <div className="panel-title-row">
+                    <h3>{review.decision === "approve" ? "Approved" : "Sent back"}</h3>
+                    <span className="muted">{formatDateTime(review.at)}</span>
+                  </div>
+                  {review.notes && <p>{review.notes}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
+    </div>
+  );
+}

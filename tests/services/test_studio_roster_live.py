@@ -86,8 +86,8 @@ def test_every_role_has_a_tier_and_a_build_pr() -> None:
     assert roster.model_tier("STUDIO-29-LINE-PRODUCER") == "economy"
     assert roster.is_online("STUDIO-01-PRODUCER")
     assert roster.is_online("STUDIO-02-DIRECTOR")
-    assert not roster.is_online("STUDIO-26-EDITOR")
-    assert roster.is_online("STUDIO-26-EDITOR", progress=7)
+    assert not roster.is_online("STUDIO-20-VFX")  # online in build-out PR 11
+    assert roster.is_online("STUDIO-20-VFX", progress=11)
 
 
 def test_every_studio_role_has_a_film_persona() -> None:
@@ -201,7 +201,7 @@ def test_operations_snapshot_shows_the_studio_roster(studio_mode: None) -> None:
     assert director["model_tier"] == "flagship"
     assert director["online"] is True
     assert director["online_in_build_pr"] == 3
-    editor = by_id["STUDIO-26-EDITOR"]
+    editor = by_id["STUDIO-20-VFX"]
     assert editor["online"] is False
     assert editor["runtime_class"] == "synthesized_heartbeat"
     assert editor["live_health_probe"] is False

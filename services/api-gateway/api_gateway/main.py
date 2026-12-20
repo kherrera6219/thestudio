@@ -21,6 +21,7 @@ from prometheus_client import REGISTRY, Counter, Histogram
 
 from api_gateway.routers.missions import build_missions_router
 from api_gateway.routers.operations import build_operations_router
+from api_gateway.routers.productions import build_productions_router
 from api_gateway.routers.system import build_system_router
 from shared_runtime.agent_keys import normalize_agent_id
 from shared_runtime.logging_config import configure_logging
@@ -2450,6 +2451,7 @@ async def _proxy_patch_internal(
 
 app.include_router(build_missions_router())
 app.include_router(build_operations_router())
+app.include_router(build_productions_router())
 async def _dispatch_llm_preview(
     payload: BuilderPreviewRequest,
     provider: str,

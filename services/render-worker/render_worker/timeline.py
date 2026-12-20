@@ -1,0 +1,284 @@
+"""Turn a render spec into one FFmpeg command line (build-out PR 7).
+
+Pure: no subprocesses, no files. The worker writes the inputs, probes them,
+and passes what it learned here; this module only decides the filter graph.
+
+The graph:
+- every clip is trimmed to its slot, scaled to cover the frame, cropped to the
+  exact size, set to the master's frame rate and given an audio track (silence
+  when the clip has none), then all clips are concatenated in order;
+- stills (a missing shot's storyboard frame) are looped for their slot;
+- voice lines are delayed to their start time, music is trimmed to the cut,
+  lowered and faded out, and everything is mixed;
+- the mix is normalized to the platform's loudness target;
+- captions, when asked for, are burned in from an SRT file.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$")
+SAMPLE_RATE = 48000
+MIN_SLOT_S = 0.2
+
+
+class SpecError(ValueError):
+    """The render spec is incomplete or unsafe."""
+
+
+@dataclass(frozen=True, slots=True)
+class Clip:
+    name: str
+    duration_s: float
+    in_s: float = 0.0
+    still: bool = False
+    has_audio: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Cue:
+    name: str
+    start_s: float
+    gain_db: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class Caption:
+    start_s: float
+    end_s: float
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class RenderSpec:
+    width: int
+    height: int
+    fps: int
+    clips: tuple[Clip, ...]
+    voice: tuple[Cue, ...] = ()
+    music: Cue | None = None
+    captions: tuple[Caption, ...] = ()
+    burn_captions: bool = False
+    target_lufs: float = -14.0
+    true_peak_db: float = -1.5
+    max_duration_s: float = 1800.0
+    crf: int = 20
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def duration_s(self) -> float:
+        return round(sum(c.duration_s for c in self.clips), 3)
+
+
+def safe_name(name: Any) -> str:
+    """Return ``name`` if it can be used as a file name in the work dir."""
+    text = str(name or "")
+    if not SAFE_NAME.match(text) or ".." in text:
+        raise SpecError(f"unsafe input name: {text!r}")
+    return text
+
+
+def _num(value: Any, label: str, *, low: float, high: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise SpecError(f"{label} must be a number") from exc
+    if number != number or not low <= number <= high:  # NaN or out of range
+        raise SpecError(f"{label} must be between {low:g} and {high:g}")
+    return number
+
+
+def parse_spec(raw: dict[str, Any], probes: dict[str, dict[str, Any]] | None = None) -> RenderSpec:
+    """Validate a JSON render spec. ``probes`` says which inputs carry audio."""
+    probes = probes or {}
+    if not isinstance(raw, dict):
+        raise SpecError("spec must be an object")
+    width = int(_num(raw.get("width"), "width", low=64, high=7680))
+    height = int(_num(raw.get("height"), "height", low=64, high=7680))
+    if width % 2 or height % 2:
+        raise SpecError("width and height must be even")
+    fps = int(_num(raw.get("fps", 30), "fps", low=1, high=120))
+    raw_clips = raw.get("clips")
+    if not isinstance(raw_clips, list) or not raw_clips:
+        raise SpecError("spec needs at least one clip")
+    if len(raw_clips) > 400:
+        raise SpecError("too many clips")
+    clips = []
+    for index, item in enumerate(raw_clips):
+        if not isinstance(item, dict):
+            raise SpecError(f"clip {index} must be an object")
+        name = safe_name(item.get("name"))
+        clips.append(
+            Clip(
+                name=name,
+                duration_s=_num(item.get("duration_s"), f"clip {index} duration_s", low=MIN_SLOT_S, high=600),
+                in_s=_num(item.get("in_s", 0), f"clip {index} in_s", low=0, high=3600),
+                still=bool(item.get("still")),
+                has_audio=bool((probes.get(name) or {}).get("has_audio")),
+            )
+        )
+    voice = tuple(
+        Cue(safe_name(v.get("name")), _num(v.get("start_s", 0), "voice start_s", low=0, high=36000),
+            _num(v.get("gain_db", 0), "voice gain_db", low=-60, high=20))
+        for v in (raw.get("voice") or [])
+        if isinstance(v, dict)
+    )
+    music = None
+    if isinstance(raw.get("music"), dict):
+        m = raw["music"]
+        music = Cue(safe_name(m.get("name")), 0.0, _num(m.get("gain_db", -16), "music gain_db", low=-60, high=20))
+    captions = tuple(
+        Caption(
+            _num(c.get("start_s"), "caption start_s", low=0, high=36000),
+            _num(c.get("end_s"), "caption end_s", low=0, high=36000),
+            str(c.get("text") or "")[:500],
+        )
+        for c in (raw.get("captions") or [])
+        if isinstance(c, dict) and str(c.get("text") or "").strip()
+    )
+    spec = RenderSpec(
+        width=width,
+        height=height,
+        fps=fps,
+        clips=tuple(clips),
+        voice=voice,
+        music=music,
+        captions=captions,
+        burn_captions=bool(raw.get("burn_captions")),
+        target_lufs=_num(raw.get("target_lufs", -14), "target_lufs", low=-40, high=-5),
+        true_peak_db=_num(raw.get("true_peak_db", -1.5), "true_peak_db", low=-9, high=0),
+        max_duration_s=_num(raw.get("max_duration_s", 1800), "max_duration_s", low=1, high=14400),
+        crf=int(_num(raw.get("crf", 20), "crf", low=12, high=35)),
+    )
+    if spec.duration_s > spec.max_duration_s:
+        raise SpecError(f"the cut is {spec.duration_s:g}s, over the {spec.max_duration_s:g}s limit")
+    return spec
+
+
+def _ts(seconds: float) -> str:
+    millis = int(round(seconds * 1000))
+    hours, rest = divmod(millis, 3_600_000)
+    minutes, rest = divmod(rest, 60_000)
+    secs, ms = divmod(rest, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{ms:03d}"
+
+
+def srt(captions: tuple[Caption, ...] | list[Caption]) -> str:
+    """Render captions as an SRT document."""
+    blocks = []
+    for index, cue in enumerate(captions, start=1):
+        text = cue.text.replace("\r", "").strip()
+        blocks.append(f"{index}\n{_ts(cue.start_s)} --> {_ts(max(cue.end_s, cue.start_s + 0.1))}\n{text}\n")
+    return "\n".join(blocks)
+
+
+def _escape_filter_path(path: str) -> str:
+    """Escape a path for use inside a filter argument (subtitles=...)."""
+    return path.replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
+
+
+def build_command(
+    spec: RenderSpec,
+    *,
+    inputs_dir: str,
+    output_path: str,
+    captions_path: str | None = None,
+    ffmpeg: str = "ffmpeg",
+    max_output_bytes: int = 2_000_000_000,
+    threads: int = 2,
+) -> list[str]:
+    """The FFmpeg argv for ``spec``. Inputs are read only through the file protocol."""
+    argv = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
+    filters: list[str] = []
+    index = 0
+
+    def add_input(name: str, *, loop_s: float | None = None) -> int:
+        nonlocal index
+        if loop_s is not None:
+            argv.extend(["-loop", "1", "-t", f"{loop_s:.3f}"])
+        argv.extend(["-protocol_whitelist", "file", "-i", f"{inputs_dir}/{name}"])
+        index += 1
+        return index - 1
+
+    w, h, fps = spec.width, spec.height, spec.fps
+    for n, clip in enumerate(spec.clips):
+        src = add_input(clip.name, loop_s=clip.duration_s if clip.still else None)
+        trim = f"trim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f}," if not clip.still else ""
+        filters.append(
+            f"[{src}:v]{trim}setpts=PTS-STARTPTS,"
+            f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
+            f"fps={fps},setsar=1,format=yuv420p[v{n}]"
+        )
+        if clip.has_audio and not clip.still:
+            filters.append(
+                f"[{src}:a]atrim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f},"
+                f"asetpts=PTS-STARTPTS,aresample={SAMPLE_RATE},"
+                f"aformat=channel_layouts=stereo,apad=whole_dur={clip.duration_s:.3f}[a{n}]"
+            )
+        else:
+            filters.append(
+                f"anullsrc=r={SAMPLE_RATE}:cl=stereo,atrim=duration={clip.duration_s:.3f}[a{n}]"
+            )
+    pairs = "".join(f"[v{n}][a{n}]" for n in range(len(spec.clips)))
+    filters.append(f"{pairs}concat=n={len(spec.clips)}:v=1:a=1[vcat][acat]")
+
+    video_label = "vcat"
+    if spec.burn_captions and spec.captions and captions_path:
+        # libass sizes SRT styles on a 288-line canvas, whatever the frame size.
+        # Portrait masters keep captions clear of the platform's bottom UI.
+        portrait = h > w
+        style = (
+            f"FontSize={12 if portrait else 18},Outline=1,Shadow=0,"
+            f"MarginV={48 if portrait else 18},Alignment=2,WrapStyle=0"
+        )
+        filters.append(
+            f"[vcat]subtitles='{_escape_filter_path(captions_path)}':force_style='{style}'[vsub]"
+        )
+        video_label = "vsub"
+
+    mix = ["[acat]"]
+    for n, cue in enumerate(spec.voice):
+        src = add_input(cue.name)
+        delay = int(round(cue.start_s * 1000))
+        filters.append(
+            f"[{src}:a]aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,"
+            f"adelay={delay}|{delay},volume={cue.gain_db:g}dB[voice{n}]"
+        )
+        mix.append(f"[voice{n}]")
+    if spec.music is not None:
+        src = add_input(spec.music.name)
+        fade_at = max(0.0, spec.duration_s - 2.0)
+        filters.append(
+            f"[{src}:a]aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,"
+            f"atrim=duration={spec.duration_s:.3f},volume={spec.music.gain_db:g}dB,"
+            f"afade=t=out:st={fade_at:.3f}:d=2[music]"
+        )
+        mix.append("[music]")
+    if len(mix) > 1:
+        filters.append(
+            f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[amix]"
+        )
+        audio_label = "amix"
+    else:
+        audio_label = "acat"
+    filters.append(
+        f"[{audio_label}]loudnorm=I={spec.target_lufs:g}:TP={spec.true_peak_db:g}:LRA=11,"
+        f"aresample={SAMPLE_RATE}[aout]"
+    )
+
+    argv.extend(["-filter_complex", ";".join(filters)])
+    argv.extend(["-map", f"[{video_label}]", "-map", "[aout]"])
+    argv.extend([
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", str(spec.crf),
+        "-pix_fmt", "yuv420p", "-r", str(fps),
+        "-c:a", "aac", "-b:a", "192k", "-ar", str(SAMPLE_RATE),
+        "-movflags", "+faststart",
+        "-threads", str(max(1, threads)),
+        "-t", f"{spec.duration_s:.3f}",
+        "-fs", str(int(max_output_bytes)),
+        output_path,
+    ])
+    return argv
