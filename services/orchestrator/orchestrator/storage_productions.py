@@ -230,6 +230,7 @@ def lock_production_brief(
     cost_estimate_usd: float,
     cost_cap_usd: float,
     locked_by: str = "operator",
+    metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The Producer's lock: brief plus approved estimate and spend cap, together."""
     estimate = pr.clean_money(cost_estimate_usd, "cost_estimate_usd")
@@ -258,7 +259,10 @@ def lock_production_brief(
                 (
                     estimate,
                     cap,
-                    json.dumps({"brief_locked_by": pr.clean_text(locked_by, 160) or "operator"}),
+                    json.dumps({
+                        **(metadata if isinstance(metadata, dict) else {}),
+                        "brief_locked_by": pr.clean_text(locked_by, 160) or "operator",
+                    }),
                     production_id,
                 ),
             )

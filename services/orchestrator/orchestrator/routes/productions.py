@@ -14,9 +14,12 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .. import storage_productions as sp
+from .. import studio_intake
 from ..auth import AuthContext
 from ..studio import production_records as pr
-from ..studio.brief import normalize_brief, screen_brief_for_rights
+from ..studio import rights
+from ..studio.brief import normalize_brief
+from ..studio.cost import estimate_from_runtime
 from ._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 
 router = APIRouter()
@@ -42,9 +45,23 @@ class ProductionPatch(BaseModel):
 
 
 class BriefLockRequest(BaseModel):
-    cost_estimate_usd: float = Field(ge=0)
     cost_cap_usd: float = Field(ge=0)
+    # Optional: the server prices the brief itself and keeps the higher figure.
+    cost_estimate_usd: float | None = Field(default=None, ge=0)
     locked_by: str = Field(default="operator", max_length=160)
+    # A written sign-off that lets a brief lock without a clear model rights review.
+    rights_override_note: str | None = Field(default=None, max_length=2000)
+
+
+class ProducerMessage(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
+    # Provider keys for this call only; never stored.
+    vault: dict[str, str] = Field(default_factory=dict)
+
+
+class RightsReviewRequest(BaseModel):
+    vault: dict[str, str] = Field(default_factory=dict)
 
 
 class ShotPlanRequest(BaseModel):
@@ -111,8 +128,37 @@ def _brief_review(raw_brief: dict[str, Any], title: str, tier: str) -> tuple[dic
         return {}, ["no brief yet"]
     merged = {"title": title, "tier": tier, **raw_brief}
     brief, issues = normalize_brief(merged)
-    issues = list(issues) + screen_brief_for_rights(brief)
-    return brief.to_dict(), issues
+    return brief.to_dict(), list(dict.fromkeys(issues))
+
+
+def _runtime_estimate(production: dict[str, Any]) -> dict[str, Any]:
+    """The Line Producer's estimate before a shot list exists."""
+    brief = production.get("brief") or {}
+    runtime = production.get("target_runtime_s") or brief.get("target_runtime_s") or 0
+    estimate = estimate_from_runtime(
+        float(runtime or 0),
+        studio_intake.studio_rates(),
+        characters=len(brief.get("characters") or []) or 1,
+        locations=len(brief.get("locations") or []) or 1,
+    )
+    return {
+        "basis": "runtime",
+        "total_usd": estimate.total_usd,
+        "lines": estimate.lines,
+        "planned_shots": estimate.shots,
+        "runtime_s": estimate.runtime_s,
+    }
+
+
+async def _with_vault(vault: dict[str, str], coro_fn: Callable[[], Any]) -> Any:
+    """Make the caller's provider keys visible to this request's model calls only."""
+    from ..llm_delegation.config import current_vault_secrets
+
+    token = current_vault_secrets.set(dict(vault or {}))
+    try:
+        return await coro_fn()
+    finally:
+        current_vault_secrets.reset(token)
 
 
 @router.get("/internal/productions")
@@ -202,6 +248,78 @@ async def patch_production(
     return updated if issues is None else {**updated, "brief_issues": issues}
 
 
+@router.get("/internal/productions/{production_id}/estimate")
+async def get_estimate(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    return {"production_id": pid, **_runtime_estimate(production)}
+
+
+@router.post("/internal/productions/{production_id}/producer")
+async def producer_message(
+    request: Request,
+    production_id: str,
+    payload: ProducerMessage,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """One turn of the Producer chat. Updates the draft brief and returns what is open."""
+    pid = _route_id(production_id, "production_id")
+    current = await _call(request, sp.get_production, pid)
+    if current is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    if current["status"] != "draft":
+        raise HTTPException(status_code=409, detail="the brief is locked; re-open it to change it")
+    turn = await _with_vault(
+        payload.vault,
+        lambda: studio_intake.producer_turn(
+            brief={"title": current["title"], **(current["brief"] or {})},
+            message=payload.message,
+            history=payload.history,
+        ),
+    )
+    runtime = turn.brief.get("target_runtime_s")
+    try:
+        runtime_value = float(runtime) if runtime not in (None, "") else None
+    except (TypeError, ValueError):
+        runtime_value = None
+    updated = await _call(
+        request,
+        sp.update_production,
+        pid,
+        brief=turn.brief,
+        title=str(turn.brief.get("title") or "").strip() or None,
+        target_runtime_s=runtime_value if runtime_value and runtime_value > 0 else None,
+    )
+    return {
+        "production_id": pid,
+        **turn.to_dict(),
+        "estimate": _runtime_estimate(updated),
+    }
+
+
+@router.post("/internal/productions/{production_id}/rights-review")
+async def rights_review(
+    request: Request,
+    production_id: str,
+    payload: RightsReviewRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Legal and Clearances reviews the current brief; the verdict binds to its digest."""
+    pid = _route_id(production_id, "production_id")
+    current = await _call(request, sp.get_production, pid)
+    if current is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    review = await _with_vault(payload.vault, lambda: studio_intake.review_rights(current["brief"]))
+    await _call(request, sp.update_production, pid, metadata={"rights_review": review.to_dict()})
+    return {"production_id": pid, **review.to_dict()}
+
+
 @router.post("/internal/productions/{production_id}/lock-brief")
 async def lock_brief(
     request: Request,
@@ -214,19 +332,45 @@ async def lock_brief(
     if current is None:
         raise HTTPException(status_code=404, detail="production not found")
     _, issues = _brief_review(current["brief"], current["title"], current["tier"])
-    if issues:
+    issues = [issue for issue in issues if not _is_rights_phrase(issue)]
+    review = rights.review_from_dict(current["metadata"].get("rights_review"))
+    rights_problems = rights.lock_blockers(
+        review,
+        rights.text_digest(current["brief"]),
+        override_note=payload.rights_override_note,
+    )
+    if issues or rights_problems:
         raise HTTPException(
             status_code=409,
-            detail={"message": "the brief has open issues", "brief_issues": issues},
+            detail={
+                "message": "the brief can't lock yet",
+                "brief_issues": issues,
+                "rights_issues": rights_problems,
+            },
         )
+    estimate = _runtime_estimate(current)
+    total = max(estimate["total_usd"], payload.cost_estimate_usd or 0.0)
+    extra: dict[str, Any] = {"estimate_at_lock": estimate}
+    if payload.rights_override_note:
+        extra["rights_override"] = {
+            "note": payload.rights_override_note.strip(),
+            "by": payload.locked_by,
+        }
     return await _call(
         request,
         sp.lock_production_brief,
         pid,
-        cost_estimate_usd=payload.cost_estimate_usd,
+        cost_estimate_usd=total,
         cost_cap_usd=payload.cost_cap_usd,
         locked_by=payload.locked_by,
+        metadata=extra,
     )
+
+
+def _is_rights_phrase(issue: str) -> bool:
+    """Phrase-screen hits are handled by the rights review, not as brief issues."""
+    lowered = issue.lower()
+    return "real people" in lowered or "copyright" in lowered or "real footage" in lowered
 
 
 @router.put("/internal/productions/{production_id}/shot-plan")

@@ -52,6 +52,8 @@ pure and side-effect free, so the mission pipeline can adopt them phase by phase
 | `shots.py` | Slice planning for code files | `Scene`, `Shot`, and slice planning from look development through masters |
 | `cost.py` | `sow_estimator.py`, `llm_cost_ledger.py` (tokens) | Cost per production from the shot list and configured rates, and the budget gate |
 | `media_providers.py` | `llm_delegation` (text only) | The `MediaProvider` interface for image, video, voice, music and sound effects, a registry that fails closed, and a no-network dry-run provider |
+| `producer.py` | The PM chat intake | The Producer's turn: editable brief fields, questions for what is open, the model prompt and its parser, and the no-model fallback |
+| `rights.py` | Compliance review | The Legal and Clearances verdict, bound to a digest of the text it read, and what blocks a lock |
 | `production_records.py` | Mission state rules | Production statuses and their allowed moves, shot-plan validation, take and asset rules, and the spend check against the approved cap |
 
 Shot specialists are bound to visual style (photoreal, stylized, animation), not to a vendor.
@@ -83,6 +85,29 @@ refused, and selecting a take marks the shot approved.
 update, `lock-brief`, `shot-plan`, `assets`, and per-shot `takes`. `PRODUCE_VIDEO` is the
 mission type for a production; the pipeline that acts on it arrives in later build-out PRs.
 Tests run against a real PostgreSQL 16 (`tests/services/test_studio_productions.py`).
+
+## Producer intake (build-out PR 2)
+
+The person and the Producer build the brief together, one turn at a time, through
+`POST /internal/productions/{id}/producer`. Each turn updates the draft brief and returns
+the Producer's reply, the questions still open, and a runtime-based estimate. Turns run
+on the PM's model route (`AGENT-01-PM`, the Producer's predecessor) and fall back to a
+deterministic turn with no provider key, so intake always works.
+
+- **Estimate at lock.** No shot list exists when the brief locks, so the Line Producer
+  prices it from runtime and tier (`cost.estimate_from_runtime`): video with retakes,
+  reference sheets, storyboard frames, voice, music, sound effects, the QC model watching
+  footage, and writing. Rates default to the Gemini API's prices and can be overridden
+  with `STUDIO_RATES_JSON`. The lock keeps the higher of this figure and any figure the
+  caller sends. PR 4 re-prices from the shot list and stops if that passes the cap.
+- **Rights review.** `POST /internal/productions/{id}/rights-review` runs Legal and
+  Clearances: the phrase screen plus a model check for named real people, existing
+  characters, brands and lyrics (`studio/rights.py`, `studio_intake.py`). The verdict is
+  stored with a digest of the exact brief it read. A brief locks only after a clear model
+  review of that same brief, or with a written `rights_override_note` that is recorded
+  with the production. A phrase-only review (no model available) never clears a brief.
+- **Keys.** Provider keys arrive per request in `vault`, are visible only to that
+  request's model calls, and are never stored.
 
 ## What carried over unchanged
 

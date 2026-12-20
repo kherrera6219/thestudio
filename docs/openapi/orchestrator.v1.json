@@ -456,19 +456,37 @@
             "type": "number"
           },
           "cost_estimate_usd": {
-            "minimum": 0.0,
-            "title": "Cost Estimate Usd",
-            "type": "number"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Estimate Usd"
           },
           "locked_by": {
             "default": "operator",
             "maxLength": 160,
             "title": "Locked By",
             "type": "string"
+          },
+          "rights_override_note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rights Override Note"
           }
         },
         "required": [
-          "cost_estimate_usd",
           "cost_cap_usd"
         ],
         "title": "BriefLockRequest",
@@ -1176,6 +1194,37 @@
         "title": "PodAssignmentUpsert",
         "type": "object"
       },
+      "ProducerMessage": {
+        "properties": {
+          "history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 40,
+            "title": "History",
+            "type": "array"
+          },
+          "message": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Vault",
+            "type": "object"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ProducerMessage",
+        "type": "object"
+      },
       "ProductionCreate": {
         "properties": {
           "brief": {
@@ -1596,6 +1645,19 @@
           "summary"
         ],
         "title": "ReviewApprovalUpsert",
+        "type": "object"
+      },
+      "RightsReviewRequest": {
+        "properties": {
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Vault",
+            "type": "object"
+          }
+        },
+        "title": "RightsReviewRequest",
         "type": "object"
       },
       "ShotPlanRequest": {
@@ -5279,6 +5341,63 @@
         "summary": "Post Asset"
       }
     },
+    "/internal/productions/{production_id}/estimate": {
+      "get": {
+        "operationId": "get_estimate_internal_productions__production_id__estimate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Estimate Internal Productions  Production Id  Estimate Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Estimate"
+      }
+    },
     "/internal/productions/{production_id}/lock-brief": {
       "post": {
         "operationId": "lock_brief_internal_productions__production_id__lock_brief_post",
@@ -5344,6 +5463,142 @@
           }
         },
         "summary": "Lock Brief"
+      }
+    },
+    "/internal/productions/{production_id}/producer": {
+      "post": {
+        "description": "One turn of the Producer chat. Updates the draft brief and returns what is open.",
+        "operationId": "producer_message_internal_productions__production_id__producer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProducerMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Producer Message Internal Productions  Production Id  Producer Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Producer Message"
+      }
+    },
+    "/internal/productions/{production_id}/rights-review": {
+      "post": {
+        "description": "Legal and Clearances reviews the current brief; the verdict binds to its digest.",
+        "operationId": "rights_review_internal_productions__production_id__rights_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RightsReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rights Review Internal Productions  Production Id  Rights Review Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rights Review"
       }
     },
     "/internal/productions/{production_id}/shot-plan": {

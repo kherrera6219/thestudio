@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio Producer intake (build-out PR 2, 2026-12-20)
+
+- Added the Producer chat (`POST /internal/productions/{id}/producer`) with a model turn on the PM route and a deterministic fallback (`studio/producer.py`, `studio_intake.py`).
+- Added a runtime-based estimate (`cost.estimate_from_runtime`, `GET /internal/productions/{id}/estimate`) that prices storyboard frames, sound effects and QC review as well as video, references, voice and music; `STUDIO_RATES_JSON` overrides the default Gemini-based rates.
+- Added the Legal and Clearances rights review (`POST /internal/productions/{id}/rights-review`, `studio/rights.py`): a model check for named people, characters, brands and lyrics, bound to a digest of the brief. Locking now needs a clear review of the same brief or a recorded written override, and the server prices the brief itself.
+
 ### theStudio production data model (2026-12-20)
 
 - Added stored productions: migration `V015_productions.sql` (productions, scenes, shots, assets, takes), `storage_productions.py`, pure rules in `studio/production_records.py`, and the `/internal/productions` API in `routes/productions.py` (create, list, read, update, brief lock with cost approval, shot plan, assets, takes and take selection). Spend is checked against the approved cap on every take and asset.
