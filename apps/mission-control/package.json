@@ -9,8 +9,8 @@
     "dev": "npm run tokens:sync && cross-env NEXT_BUILD_TARGET=docker next dev -p 3200",
     "build": "npm run tokens:sync && cross-env NEXT_BUILD_TARGET=docker next build",
     "start": "cross-env NEXT_BUILD_TARGET=docker next start",
-    "lint": "tsc --noEmit",
-    "gen:api": "openapi-typescript ../../docs/openapi/api-gateway.v1.json -o app/lib/types/api.gen.ts",
+    "lint": "node node_modules/typescript/bin/tsc --noEmit",
+    "gen:api": "node scripts/gen-api.mjs ../../docs/openapi/api-gateway.v1.json -o app/lib/types/api.gen.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
@@ -144,6 +144,7 @@
     "@types/react-dom": "19.3.0",
     "@types/react-syntax-highlighter": "^15.5.13",
     "@types/yauzl": "^3.4.0",
+    "@typescript/typescript6": "6.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
     "electron": "^45.8.1",
@@ -153,7 +154,7 @@
     "openapi-typescript": "^7.13.0",
     "patch-package": "^8.0.1",
     "ts-node": "^10.9.2",
-    "typescript": "6.0.2",
+    "typescript": "7.0.2",
     "vite": "8.4.4",
     "vitest": "5.1.2"
   }
