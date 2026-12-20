@@ -513,6 +513,26 @@
         "title": "DepthMode",
         "type": "string"
       },
+      "EstimateApproval": {
+        "properties": {
+          "approved_by": {
+            "default": "operator",
+            "maxLength": 160,
+            "title": "Approved By",
+            "type": "string"
+          },
+          "cost_cap_usd": {
+            "exclusiveMinimum": 0.0,
+            "title": "Cost Cap Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cost_cap_usd"
+        ],
+        "title": "EstimateApproval",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1658,6 +1678,19 @@
           }
         },
         "title": "RightsReviewRequest",
+        "type": "object"
+      },
+      "ScriptRequest": {
+        "properties": {
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Vault",
+            "type": "object"
+          }
+        },
+        "title": "ScriptRequest",
         "type": "object"
       },
       "ShotPlanRequest": {
@@ -5190,6 +5223,74 @@
         "summary": "Patch Production"
       }
     },
+    "/internal/productions/{production_id}/approve-estimate": {
+      "post": {
+        "description": "Approve a higher cap after the Line Producer stopped on the shot-list estimate.",
+        "operationId": "approve_estimate_internal_productions__production_id__approve_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Estimate Internal Productions  Production Id  Approve Estimate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Estimate"
+      }
+    },
     "/internal/productions/{production_id}/assets": {
       "get": {
         "operationId": "get_assets_internal_productions__production_id__assets_get",
@@ -5599,6 +5700,74 @@
           }
         },
         "summary": "Rights Review"
+      }
+    },
+    "/internal/productions/{production_id}/script": {
+      "post": {
+        "description": "The Story department writes and reviews the script for a locked brief.\n\nThe outcome is one of:\n\n- ``needs_revision``: the Script Editor did not approve; the plan is unchanged.\n- ``rights_blocked``: Legal flagged the script; the plan is unchanged.\n- ``needs_approval``: the shot plan is stored, but its estimate passes the cap\n  and production stays stopped until ``approve-estimate``.\n- ``ready``: the shot plan is stored and within the cap.",
+        "operationId": "write_script_internal_productions__production_id__script_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Write Script Internal Productions  Production Id  Script Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Script"
       }
     },
     "/internal/productions/{production_id}/shot-plan": {

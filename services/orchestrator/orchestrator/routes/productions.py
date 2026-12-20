@@ -14,10 +14,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .. import storage_productions as sp
-from .. import studio_intake
+from .. import studio_intake, studio_writing
 from ..auth import AuthContext
 from ..studio import production_records as pr
 from ..studio import rights
+from ..studio import script as sc
 from ..studio.brief import normalize_brief
 from ..studio.cost import estimate_from_runtime
 from ._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
@@ -62,6 +63,16 @@ class ProducerMessage(BaseModel):
 
 class RightsReviewRequest(BaseModel):
     vault: dict[str, str] = Field(default_factory=dict)
+
+
+class ScriptRequest(BaseModel):
+    # Provider keys for this call only; never stored.
+    vault: dict[str, str] = Field(default_factory=dict)
+
+
+class EstimateApproval(BaseModel):
+    cost_cap_usd: float = Field(gt=0)
+    approved_by: str = Field(default="operator", max_length=160)
 
 
 class ShotPlanRequest(BaseModel):
@@ -491,4 +502,97 @@ async def patch_take(
         score=payload.score,
         review_notes=payload.review_notes,
         asset_id=_route_id(payload.asset_id, "asset_id") if payload.asset_id else None,
+    )
+
+
+@router.post("/internal/productions/{production_id}/script")
+async def write_script(
+    request: Request,
+    production_id: str,
+    payload: ScriptRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """The Story department writes and reviews the script for a locked brief.
+
+    The outcome is one of:
+
+    - ``needs_revision``: the Script Editor did not approve; the plan is unchanged.
+    - ``rights_blocked``: Legal flagged the script; the plan is unchanged.
+    - ``needs_approval``: the shot plan is stored, but its estimate passes the cap
+      and production stays stopped until ``approve-estimate``.
+    - ``ready``: the shot plan is stored and within the cap.
+    """
+    pid = _route_id(production_id, "production_id")
+    current = await _call(request, sp.get_production, pid)
+    if current is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    if current["status"] != "brief_locked":
+        raise HTTPException(status_code=409, detail="the script is written after the brief locks")
+    brief_dict = {"title": current["title"], **(current["brief"] or {})}
+    result = await _with_vault(payload.vault, lambda: studio_writing.write_script(brief_dict))
+    record: dict[str, Any] = {
+        "drafts": result.drafts,
+        "source": result.source,
+        "writer_model": result.writer_model,
+        "review": result.review.to_dict(),
+        "history": result.history,
+    }
+    if not result.review.approved:
+        record["status"] = "needs_revision"
+        record["draft"] = result.raw_scenes
+        await _call(request, sp.update_production, pid, metadata={"script": record})
+        return {"production_id": pid, **record}
+
+    review = await _with_vault(
+        payload.vault, lambda: studio_writing.review_script_rights(result.scenes)
+    )
+    record["rights_review"] = review.to_dict()
+    if review.flags or review.phrase_flags:
+        record["status"] = "rights_blocked"
+        record["draft"] = result.raw_scenes
+        await _call(request, sp.update_production, pid, metadata={"script": record})
+        return {"production_id": pid, **record}
+
+    plan = await _call(request, sp.replace_shot_plan, pid, result.raw_scenes)
+    brief, _issues = normalize_brief(brief_dict)
+    estimate = sc.reestimate(result.scenes, brief, studio_intake.studio_rates())
+    cap = current.get("cost_cap_usd")
+    hold = None
+    if sc.over_cap(estimate.total_usd, cap):
+        hold = {"estimate_usd": estimate.total_usd, "cost_cap_usd": cap}
+    record["status"] = "needs_approval" if hold else "ready"
+    record["storyboard"] = sc.storyboard_frames(result.scenes, brief)
+    record["estimate"] = {
+        "basis": "shot_list",
+        "total_usd": estimate.total_usd,
+        "lines": estimate.lines,
+        "shots": estimate.shots,
+        "runtime_s": estimate.runtime_s,
+    }
+    await _call(
+        request,
+        sp.record_script_outcome,
+        pid,
+        estimate_usd=estimate.total_usd,
+        metadata={"script": record},
+        hold=hold,
+    )
+    return {"production_id": pid, **record, "plan": plan, "cost_hold": hold}
+
+
+@router.post("/internal/productions/{production_id}/approve-estimate")
+async def approve_estimate(
+    request: Request,
+    production_id: str,
+    payload: EstimateApproval,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Approve a higher cap after the Line Producer stopped on the shot-list estimate."""
+    pid = _route_id(production_id, "production_id")
+    return await _call(
+        request,
+        sp.approve_estimate,
+        pid,
+        cost_cap_usd=payload.cost_cap_usd,
+        approved_by=payload.approved_by,
     )

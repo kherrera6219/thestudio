@@ -216,15 +216,20 @@ def screen_brief_for_rights(brief: ProductionBrief) -> list[str]:
         [brief.title, brief.logline, brief.synopsis, brief.tone]
         + [c.description + " " + c.voice for c in brief.characters]
     )
+    return screen_text_for_rights(text, subject="brief")
+
+
+def screen_text_for_rights(text: str, *, subject: str = "text") -> list[str]:
+    """The phrase screen on any text: a brief, a script or a generation prompt."""
     flags: list[str] = []
     if _REAL_PERSON_RE.search(text):
         flags.append(
-            "The brief mentions real people or real footage; the studio only generates "
+            f"The {subject} mentions real people or real footage; the studio only generates "
             "original characters and footage."
         )
     if _COPYRIGHT_RE.search(text):
         flags.append(
-            "The brief mentions copyrighted or trademarked material; the studio avoids it."
+            f"The {subject} mentions copyrighted or trademarked material; the studio avoids it."
         )
     return flags
 

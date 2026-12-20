@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio script and storyboard (build-out PR 4, 2026-12-20)
+
+- Added `POST /internal/productions/{id}/script`: the Head Writer drafts a scene and shot list fitted to the target runtime, the Script Editor reviews it (rule checks plus a model review, up to two revisions), Legal reviews the script, and the result becomes the shot plan with one storyboard frame prompt per shot.
+- The Line Producer re-prices from the shot list and stops the production when it passes the cap; `POST /internal/productions/{id}/approve-estimate` approves a covering cap. A production on hold cannot enter `in_production`.
+- `studio/brief.py` gains `screen_text_for_rights` for scripts and prompts.
+
 ### theStudio live roster (build-out PR 3, 2026-12-20)
 
 - Added `STUDIO_MODE` (on in compose and `.env.example`): the 38-role studio roster becomes the live roster for heartbeats, health, agent integrations and the Agents page; the factory roster stays loaded for the mission pipeline.

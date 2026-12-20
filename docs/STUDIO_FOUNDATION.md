@@ -54,6 +54,7 @@ pure and side-effect free, so the mission pipeline can adopt them phase by phase
 | `media_providers.py` | `llm_delegation` (text only) | The `MediaProvider` interface for image, video, voice, music and sound effects, a registry that fails closed, and a no-network dry-run provider |
 | `producer.py` | The PM chat intake | The Producer's turn: editable brief fields, questions for what is open, the model prompt and its parser, and the no-model fallback |
 | `personas.py` | `agent_personas.py` | Film-production personas and the standing rules for every studio role |
+| `script.py` | The planner's slice plan | Script drafting and review rules, runtime fitting, storyboard frame prompts, the shot-list estimate |
 | `rights.py` | Compliance review | The Legal and Clearances verdict, bound to a digest of the text it read, and what blocks a lock |
 | `production_records.py` | Mission state rules | Production statuses and their allowed moves, shot-plan validation, take and asset rules, and the spend check against the approved cap |
 
@@ -131,6 +132,28 @@ the software parts. Leave the flag unset to see the factory roster.
   synthesized and they never claim a live probe. They show no factory missions as work.
 - The Producer and Legal and Clearances now call models under their own ids
   (`STUDIO-01-PRODUCER`, `STUDIO-30-LEGAL`).
+
+## Script, review and storyboard (build-out PR 4)
+
+`POST /internal/productions/{id}/script` runs the Story department on a locked brief:
+
+1. The Head Writer drafts scenes and shots with durations (`studio/script.py`,
+   `studio_writing.py`). Durations are scaled so the total lands within 10% of the target
+   runtime, with every shot between 2 and 8 seconds (one generated clip each).
+2. The Script Editor reviews it. Rule checks always run (runtime, shot length, speakable
+   dialogue, characters that are in the brief) and block on their own; a model review adds
+   notes. The writer revises on those notes up to twice.
+3. Legal and Clearances reviews the finished script. Any flag stops it.
+4. The approved script becomes the shot plan, and the Storyboard Artist gets one frame
+   prompt per shot. The frames are recorded as planned; PR 5 generates their images.
+5. The Line Producer re-prices from the shot list. When that passes the cap, the
+   production keeps the plan but stops (`metadata.cost_hold`) and cannot move to
+   `in_production` until `POST .../approve-estimate` sets a cap that covers it.
+
+The answer's `status` is `ready`, `needs_approval`, `needs_revision` or `rights_blocked`,
+and the whole record is kept in `metadata.script`. With no model available the writer
+falls back to a plain three-act skeleton of the logline and synopsis that an operator can
+edit with `PUT .../shot-plan`.
 
 ## What carried over unchanged
 
