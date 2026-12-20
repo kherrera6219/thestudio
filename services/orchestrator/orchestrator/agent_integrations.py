@@ -5,7 +5,19 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from .agent_personas import build_agent_persona_profile
-from .agent_registry import AGENT_REGISTRY, AgentDefinition
+from .agent_registry import (
+    AGENT_REGISTRY,
+    AgentDefinition,
+    studio_mode_enabled,
+    studio_roster,
+)
+from .studio.roster import STUDIO_MODEL_TIER
+
+
+def _roster() -> tuple[AgentDefinition, ...]:
+    """The live roster: the studio's under STUDIO_MODE, else this module's registry."""
+    return studio_roster() if studio_mode_enabled() else AGENT_REGISTRY
+
 
 _MISSION_STATE_TOPICS: Final[tuple[str, ...]] = (
     "mission.state.queued",
@@ -194,6 +206,21 @@ _GEMINI_AGENT_PROFILE_MAP: Final[dict[str, str]] = {
 }
 
 
+# Studio roles route by their model tier (studio/roster.py STUDIO_MODEL_TIER).
+_STUDIO_GEMINI_PROFILE_BY_TIER: Final[dict[str, str]] = {
+    "flagship": "gemini_carbon_deep",
+    "advanced": "gemini_neon_build",
+    "economy": "gemini_hydrogen_fast",
+}
+_STUDIO_OPENAI_PROFILE_BY_TIER: Final[dict[str, str]] = {
+    "flagship": "openai_deep_audit",
+    "advanced": "openai_exec",
+    "economy": "openai_instant_ops",
+}
+_GEMINI_AGENT_PROFILE_MAP.update(
+    {agent_id: _STUDIO_GEMINI_PROFILE_BY_TIER[tier] for agent_id, tier in STUDIO_MODEL_TIER.items()}
+)
+
 def _tier_key_for_agent(agent_id: str) -> str:
     """Return canonical role tier ('flagship' | 'advanced' | 'economy') for *agent_id*."""
     key = str(agent_id or "").strip().upper()
@@ -291,6 +318,9 @@ _AGENT_LLM_PROFILE_MAP: Final[dict[str, str]] = {
     "AGENT-43-AUDIO": "openai_codegen",
 }
 
+_AGENT_LLM_PROFILE_MAP.update(
+    {agent_id: _STUDIO_OPENAI_PROFILE_BY_TIER[tier] for agent_id, tier in STUDIO_MODEL_TIER.items()}
+)
 
 def _normalize_pod_key(value: str) -> str:
     return value.strip().lower().replace(" ", "")
@@ -669,7 +699,7 @@ def build_agent_integration_record(agent: AgentDefinition) -> dict[str, Any]:
 
 
 def build_agent_integrations_snapshot() -> dict[str, Any]:
-    records = [build_agent_integration_record(agent) for agent in AGENT_REGISTRY]
+    records = [build_agent_integration_record(agent) for agent in _roster()]
     protocols = sorted({protocol for record in records for protocol in record["protocols"]})
     stores = sorted(
         {

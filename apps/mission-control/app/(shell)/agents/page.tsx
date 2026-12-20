@@ -829,9 +829,12 @@ function AgentRow({
         <button type="button" className="link-button" onClick={onSelect}>
           <strong>{agent.name}</strong>
           <div className="muted">{agent.agent_id}</div>
+          {agent.online === false && (
+            <div className="muted">Planned (build-out PR {agent.online_in_build_pr})</div>
+          )}
         </button>
       </td>
-      <td>{agent.tier}</td>
+      <td>{agent.model_tier ? `${agent.tier} · ${agent.model_tier} model` : agent.tier}</td>
       <td>{agent.pod}</td>
       <td>
         <span className={`status-dot ${stateClass}`} aria-hidden="true" />

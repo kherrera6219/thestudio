@@ -22,7 +22,10 @@ def test_all_registry_agents_have_persona() -> None:
 
 
 def test_persona_registry_has_no_orphans() -> None:
-    registry_ids = {a.agent_id for a in AGENT_REGISTRY}
+    # The studio roster's personas live in the same registry (build-out PR 3).
+    from orchestrator.agent_registry import all_agents
+
+    registry_ids = {a.agent_id for a in all_agents()}
     orphans = [agent_id for agent_id in AGENT_PERSONAS if agent_id not in registry_ids]
     assert orphans == [], f"Personas without a registry agent: {orphans}"
 

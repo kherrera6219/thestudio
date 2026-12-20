@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .agent_registry import AGENT_REGISTRY, AgentDefinition
+from .agent_registry import AGENT_REGISTRY, AgentDefinition, studio_roster
+from .studio import personas as studio_personas
 
 
 @dataclass(frozen=True)
@@ -708,6 +709,8 @@ def _specialty_label(agent: AgentDefinition) -> str | None:
 
 
 def _job_title_for_agent(agent: AgentDefinition) -> str:
+    if studio_personas.is_studio_agent(agent):
+        return agent.name
     if agent.short_code in _SHORT_CODE_TITLE:
         return _SHORT_CODE_TITLE[agent.short_code]
     if agent.category == "specialist":
@@ -721,6 +724,8 @@ def _job_title_for_agent(agent: AgentDefinition) -> str:
 
 
 def _job_scope_for_agent(agent: AgentDefinition) -> str:
+    if studio_personas.is_studio_agent(agent):
+        return studio_personas.studio_persona(agent).scope
     if agent.short_code in _SHORT_CODE_SCOPE:
         return _SHORT_CODE_SCOPE[agent.short_code]
     if agent.category == "specialist":
@@ -737,6 +742,8 @@ def _job_scope_for_agent(agent: AgentDefinition) -> str:
 
 
 def _education_for_agent(agent: AgentDefinition) -> list[str]:
+    if studio_personas.is_studio_agent(agent):
+        return studio_personas.studio_education(agent)
     entries = list(_CATEGORY_EDUCATION.get(agent.category, []))
     entries.extend(_SHORT_CODE_EDUCATION.get(agent.short_code, []))
     if agent.category == "specialist" and agent.specialties:
@@ -748,6 +755,8 @@ def _education_for_agent(agent: AgentDefinition) -> list[str]:
 
 
 def _traits_for_agent(agent: AgentDefinition) -> list[str]:
+    if studio_personas.is_studio_agent(agent):
+        return studio_personas.studio_traits(agent)
     entries = list(_CATEGORY_TRAITS.get(agent.category, []))
     entries.extend(_SHORT_CODE_TRAITS.get(agent.short_code, []))
     if agent.category == "specialist" and agent.specialties:
@@ -757,6 +766,8 @@ def _traits_for_agent(agent: AgentDefinition) -> list[str]:
 
 
 def _methods_for_agent(agent: AgentDefinition) -> list[str]:
+    if studio_personas.is_studio_agent(agent):
+        return list(studio_personas.studio_persona(agent).methods)
     entries = list(_CATEGORY_METHODS.get(agent.category, []))
     entries.extend(_SHORT_CODE_METHODS.get(agent.short_code, []))
     if agent.category == "specialist" and agent.specialties:
@@ -773,8 +784,11 @@ def _tools_for_agent(
     llm_recommendation: dict[str, Any],
     data_systems: list[dict[str, Any]],
 ) -> list[str]:
-    entries = list(_CATEGORY_TOOLS.get(agent.category, []))
-    entries.extend(_SHORT_CODE_TOOLS.get(agent.short_code, []))
+    if studio_personas.is_studio_agent(agent):
+        entries = list(studio_personas.studio_persona(agent).tools)
+    else:
+        entries = list(_CATEGORY_TOOLS.get(agent.category, []))
+        entries.extend(_SHORT_CODE_TOOLS.get(agent.short_code, []))
 
     for store in data_systems:
         name = store.get("name")
@@ -835,6 +849,8 @@ def _api_key_env_var(agent: AgentDefinition) -> str:
 
 
 def _cache_hints_for_agent(agent: AgentDefinition) -> list[str]:
+    if studio_personas.is_studio_agent(agent):
+        return ["Locked brief", "Style bible"]
     entries = list(_CATEGORY_CACHE_HINTS.get(agent.category, []))
     entries.extend(_SHORT_CODE_CACHE_HINTS.get(agent.short_code, []))
     if agent.category == "specialist" and agent.specialties:
@@ -871,6 +887,8 @@ def _model_routing(llm_recommendation: dict[str, Any]) -> dict[str, Any]:
 
 
 def _standards_for_agent(agent: AgentDefinition) -> list[str]:
+    if studio_personas.is_studio_agent(agent):
+        return []
     selected: list[str] = list(_BASELINE_STANDARD_IDS)
     selected.extend(_CATEGORY_STANDARD_IDS.get(agent.category, ()))
     selected.extend(_SHORT_CODE_STANDARD_IDS.get(agent.short_code, ()))
@@ -980,6 +998,8 @@ def _master_instruction(
 
     protocol = _protocol_profile(agent, protocols)["primary_code"]
 
+    if studio_personas.is_studio_agent(agent):
+        return studio_personas.studio_master_instruction(agent)
     if agent.category == "specialist":
         specialty = _specialty_label(agent) or "assigned language"
         return (
@@ -1236,7 +1256,7 @@ def build_agent_persona(agent: AgentDefinition) -> AgentPersona:
 # source of truth (AGENT_REGISTRY) so it can never drift out of coverage; the
 # consistency test in tests/services guards this invariant.
 AGENT_PERSONAS: dict[str, AgentPersona] = {
-    agent.agent_id: build_agent_persona(agent) for agent in AGENT_REGISTRY
+    agent.agent_id: build_agent_persona(agent) for agent in AGENT_REGISTRY + studio_roster()
 }
 
 

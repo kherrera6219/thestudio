@@ -5,7 +5,7 @@ from typing import Any
 
 from ..agent_integrations import build_agent_integration_record
 from ..agent_personas import build_agent_system_prompt
-from ..agent_registry import AGENT_REGISTRY, AgentDefinition
+from ..agent_registry import AGENT_REGISTRY, AgentDefinition, find_agent
 from ..mission_flow import CEO_AGENT_ID
 from .text import _clean_text
 
@@ -15,14 +15,7 @@ def _system_prompt_for_agent(agent_id: str) -> str | None:
     """Return a persona-grounded system prompt for an agent."""
     normalized_agent_id = _clean_text(agent_id, max_length=32).upper()
     try:
-        agent = next(
-            (
-                candidate
-                for candidate in AGENT_REGISTRY
-                if candidate.agent_id == normalized_agent_id
-            ),
-            None,
-        )
+        agent = find_agent(normalized_agent_id)
         if agent is None:
             return None
         return build_agent_system_prompt(agent)
@@ -32,11 +25,9 @@ def _system_prompt_for_agent(agent_id: str) -> str | None:
 
 
 def _resolve_agent(agent_id: str | None) -> AgentDefinition:
-    normalized = str(agent_id or "").strip().upper()
-    if normalized:
-        for agent in AGENT_REGISTRY:
-            if agent.agent_id == normalized:
-                return agent
+    agent = find_agent(agent_id)
+    if agent is not None:
+        return agent
     return next(agent for agent in AGENT_REGISTRY if agent.agent_id == CEO_AGENT_ID)
 
 

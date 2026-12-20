@@ -49,6 +49,9 @@ def _agent(
         role=role,
         category=category,
         specialties=specialties,
+        # Studio roles run as in-process model calls made by the orchestrator,
+        # so their heartbeats are synthesized rather than probed in a worker.
+        runtime_class="synthesized_heartbeat",
     )
 
 
@@ -191,6 +194,65 @@ SHOT_SPECIALIST_BY_STYLE: Final[dict[str, str]] = {
     "stylized": "STUDIO-17-SHOT-STYLIZED",
     "animation": "STUDIO-18-SHOT-ANIMATION",
 }
+
+
+# Model tier per role (build-out plan, "Roles that come online"). ``flagship``
+# is the strongest and slowest model a provider offers, ``economy`` the cheapest.
+_FLAGSHIP: Final[frozenset[str]] = frozenset({
+    "STUDIO-02-DIRECTOR", "STUDIO-04-SCRIPT-EDITOR", "STUDIO-10-ART-REVIEWER",
+    "STUDIO-15-CONTINUITY", "STUDIO-22-MIX-REVIEWER", "STUDIO-30-LEGAL",
+    "STUDIO-31-SAFETY", "STUDIO-36-CREATIVE-QC",
+})
+_ECONOMY: Final[frozenset[str]] = frozenset({
+    "STUDIO-21-POST-SUPERVISOR", "STUDIO-23-VOICE", "STUDIO-24-COMPOSER",
+    "STUDIO-25-SOUND-EFFECTS", "STUDIO-27-COLORIST", "STUDIO-28-TITLES",
+    "STUDIO-29-LINE-PRODUCER", "STUDIO-32-ARCHIVIST", "STUDIO-33-VERSION-KEEPER",
+    "STUDIO-34-RENDER-WRANGLER", "STUDIO-35-TECHNICAL-QC", "STUDIO-37-PACKAGER",
+    "STUDIO-38-AUDIENCE",
+})
+
+STUDIO_MODEL_TIER: Final[dict[str, str]] = {
+    a.agent_id: (
+        "flagship" if a.agent_id in _FLAGSHIP else "economy" if a.agent_id in _ECONOMY
+        else "advanced"
+    )
+    for a in STUDIO_ROSTER
+}
+
+# The build-out PR in which each role starts doing real work. Roles whose PR has
+# not landed are listed on the Agents page as planned, not as idle workers.
+_ONLINE_GROUPS: Final[tuple[tuple[int, tuple[str, ...]], ...]] = (
+    (2, ("PRODUCER", "LINE_PRODUCER", "LEGAL")),
+    (3, ("DIRECTOR", "ARCHIVIST", "VERSION_KEEPER", "AUDIENCE")),
+    (4, ("HEAD_WRITER", "SCRIPT_EDITOR", "SCREENWRITER", "DIALOGUE", "HOOK_WRITER",
+         "RESEARCHER", "STORYBOARD")),
+    (6, ("PRODUCTION_DESIGNER", "ART_REVIEWER", "CHARACTER_DESIGNER", "ENVIRONMENT_DESIGNER",
+         "DP", "SHOT_PHOTOREAL", "SHOT_STYLIZED", "SHOT_ANIMATION", "PERFORMANCE")),
+    (7, ("POST_SUPERVISOR", "EDITOR", "VOICE", "COMPOSER", "SOUND_EFFECTS", "COLORIST",
+         "TITLES", "RENDER_WRANGLER", "TECHNICAL_QC", "PACKAGER")),
+    (8, ("CONTINUITY", "MIX_REVIEWER", "CREATIVE_QC", "SAFETY")),
+    (11, ("VFX",)),
+)
+
+ONLINE_IN_BUILD_PR: Final[dict[str, int]] = {
+    a.agent_id: pr
+    for pr, codes in _ONLINE_GROUPS
+    for a in STUDIO_ROSTER
+    if a.short_code in codes
+}
+
+# Build-out PRs merged so far. Bump this as each PR lands.
+BUILD_PROGRESS: Final[int] = 3
+
+
+def model_tier(agent_id: str) -> str:
+    """Return ``flagship``, ``advanced`` or ``economy`` for a studio role."""
+    return STUDIO_MODEL_TIER[agent_id]
+
+
+def is_online(agent_id: str, progress: int = BUILD_PROGRESS) -> bool:
+    """Return True when the role's build-out PR has landed."""
+    return ONLINE_IN_BUILD_PR[agent_id] <= progress
 
 
 def get_studio_agent(agent_id: str) -> AgentDefinition:

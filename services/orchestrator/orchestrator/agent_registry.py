@@ -15,7 +15,10 @@ class AgentDefinition:
     role: str
     category: str
     specialties: tuple[str, ...] = ()
-    runtime_class: str = "synthesized_heartbeat"
+    # Empty means "derive from category" (see __post_init__). The studio roster
+    # passes "synthesized_heartbeat" explicitly: its roles run as in-process model
+    # calls, not inside the factory's pod-worker containers.
+    runtime_class: str = ""
 
     @property
     def pod_assignment(self) -> str:
@@ -36,8 +39,12 @@ class AgentDefinition:
     def __post_init__(self) -> None:
         # Derive runtime_class from category when the default placeholder is still set.
         # Using object.__setattr__ because the dataclass is frozen.
+        if self.runtime_class:
+            return
         if self.category in {"specialist", "pod_manager", "pod_audit"}:
             object.__setattr__(self, "runtime_class", "shared_worker")
+        else:
+            object.__setattr__(self, "runtime_class", "synthesized_heartbeat")
 
 
 AGENT_REGISTRY: Final[tuple[AgentDefinition, ...]] = (
@@ -544,3 +551,46 @@ def normalize_language(value: str | None) -> str:
     normalized = value.strip().lower()
     normalized = normalized.replace(" ", "")
     return LANGUAGE_ALIASES.get(normalized, normalized)
+
+
+_STUDIO_MODE_TRUE: Final[frozenset[str]] = frozenset({"1", "true", "yes", "on", "studio"})
+
+
+def studio_mode_enabled() -> bool:
+    """Return True when ``STUDIO_MODE`` selects the studio roster as the live roster.
+
+    Read on every call so tests and a restarted service pick up changes. The
+    factory roster stays loaded either way: the mission pipeline still runs on it
+    until the studio pipeline replaces each phase.
+    """
+    import os
+
+    return os.getenv("STUDIO_MODE", "").strip().lower() in _STUDIO_MODE_TRUE
+
+
+def studio_roster() -> tuple[AgentDefinition, ...]:
+    """Return the 38-role studio roster (imported lazily to avoid an import cycle)."""
+    from .studio.roster import STUDIO_ROSTER
+
+    return STUDIO_ROSTER
+
+
+def active_roster() -> tuple[AgentDefinition, ...]:
+    """Return the roster that heartbeats, health and the Agents page report on."""
+    return studio_roster() if studio_mode_enabled() else AGENT_REGISTRY
+
+
+def all_agents() -> tuple[AgentDefinition, ...]:
+    """Return every known agent: the factory registry followed by the studio roster."""
+    return AGENT_REGISTRY + studio_roster()
+
+
+def find_agent(agent_id: str | None) -> AgentDefinition | None:
+    """Look up a factory or studio agent by id (case-insensitive), or return None."""
+    key = str(agent_id or "").strip().upper()
+    if not key:
+        return None
+    for agent in all_agents():
+        if agent.agent_id == key:
+            return agent
+    return None

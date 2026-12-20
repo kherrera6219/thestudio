@@ -23,7 +23,13 @@ from typing import Any
 from fastapi import FastAPI
 
 from . import storage
-from .agent_registry import AGENT_REGISTRY, normalize_language
+from .agent_registry import (
+    AGENT_REGISTRY,
+    AgentDefinition,
+    normalize_language,
+    studio_mode_enabled,
+    studio_roster,
+)
 from .mission_attention import is_system_mission, mission_is_blocked
 from .models import AgentHeartbeatUpsert, MissionRecord, MissionState
 from .runtime import ensure_runtime_ready
@@ -104,6 +110,11 @@ def get_process_rss_bytes() -> int:
             LOGGER.debug("failed to query Windows process memory info: %s", exc)
 
     return 0
+
+def _roster() -> tuple[AgentDefinition, ...]:
+    """The live roster: the studio's under STUDIO_MODE, else this module's registry."""
+    return studio_roster() if studio_mode_enabled() else AGENT_REGISTRY
+
 
 
 def probe_agent_health(agent: Any) -> dict[str, Any]:
@@ -275,8 +286,10 @@ def _build_non_pod_heartbeat_payloads(
     systems_ids = sorted(set(systems_ids))
 
     payloads: list[AgentHeartbeatUpsert] = []
-    for agent in AGENT_REGISTRY:
-        if agent.category not in {"interface", "executive", "support"}:
+    for agent in _roster():
+        # Only roles with no worker process of their own get a synthesized heartbeat:
+        # the factory's interface/executive/support ring, and every studio role.
+        if agent.runtime_class != "synthesized_heartbeat":
             continue
 
         if agent.category in {"interface", "executive"}:
@@ -291,6 +304,10 @@ def _build_non_pod_heartbeat_payloads(
             related = systems_ids
         else:
             related = active_ids
+        if agent.agent_id.startswith("STUDIO-"):
+            # Studio roles work on productions, not factory missions; their
+            # production queues are wired in as each pipeline phase lands.
+            related = []
 
         queue_depth = len(related)
         state = _state_for_agent(

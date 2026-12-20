@@ -23,6 +23,9 @@ never push to, branch from, or pull changes from `kherrera6219/theFactory`.
 - **Isolation from theFactory:** compose project `thestudio`, desktop compose project
   `thestudio-app`, app id `com.thestudio.console`, images `ghcr.io/<owner>/thestudio-*`.
   Do not revert these to theFactory names.
+- **Live roster:** `STUDIO_MODE=true` (compose default) makes the 38 studio roles the live
+  roster (`agent_registry.active_roster()`); the 43 factory agents stay loaded for the
+  mission pipeline. Look agents up with `agent_registry.find_agent()`, which knows both.
 - Everything below this section describes the inherited software-factory platform. It stays
   accurate for the platform code until each part is converted or removed.
 

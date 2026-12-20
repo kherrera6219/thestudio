@@ -53,6 +53,7 @@ pure and side-effect free, so the mission pipeline can adopt them phase by phase
 | `cost.py` | `sow_estimator.py`, `llm_cost_ledger.py` (tokens) | Cost per production from the shot list and configured rates, and the budget gate |
 | `media_providers.py` | `llm_delegation` (text only) | The `MediaProvider` interface for image, video, voice, music and sound effects, a registry that fails closed, and a no-network dry-run provider |
 | `producer.py` | The PM chat intake | The Producer's turn: editable brief fields, questions for what is open, the model prompt and its parser, and the no-model fallback |
+| `personas.py` | `agent_personas.py` | Film-production personas and the standing rules for every studio role |
 | `rights.py` | Compliance review | The Legal and Clearances verdict, bound to a digest of the text it read, and what blocks a lock |
 | `production_records.py` | Mission state rules | Production statuses and their allowed moves, shot-plan validation, take and asset rules, and the spend check against the approved cap |
 
@@ -91,7 +92,7 @@ Tests run against a real PostgreSQL 16 (`tests/services/test_studio_productions.
 The person and the Producer build the brief together, one turn at a time, through
 `POST /internal/productions/{id}/producer`. Each turn updates the draft brief and returns
 the Producer's reply, the questions still open, and a runtime-based estimate. Turns run
-on the PM's model route (`AGENT-01-PM`, the Producer's predecessor) and fall back to a
+on the Producer's own model route (`STUDIO-01-PRODUCER`, advanced tier) and fall back to a
 deterministic turn with no provider key, so intake always works.
 
 - **Estimate at lock.** No shot list exists when the brief locks, so the Line Producer
@@ -108,6 +109,28 @@ deterministic turn with no provider key, so intake always works.
   with the production. A phrase-only review (no model available) never clears a brief.
 - **Keys.** Provider keys arrive per request in `vault`, are visible only to that
   request's model calls, and are never stored.
+
+## Live studio roster (build-out PR 3)
+
+`STUDIO_MODE=true` (the compose and `.env.example` default) makes the 38 studio roles the
+live roster: synthesized heartbeats, `/health` agent counts, the agent integrations
+snapshot and the console's Agents page all report the studio roster. The factory's 43
+agents stay loaded, because the mission pipeline still runs on them until PR 10 removes
+the software parts. Leave the flag unset to see the factory roster.
+
+- **Personas.** Each role has a film-production persona in `studio/personas.py` (scope,
+  methods, tools) plus the studio's standing rules, and `agent_personas.py` uses it for
+  every `STUDIO-*` id in place of the software personas.
+- **Models.** Each role has a tier (`studio/roster.py` `STUDIO_MODEL_TIER`): flagship,
+  advanced or economy, from the build plan. It resolves to a model the same way the
+  factory's tiers do (Gemini 4 Carbon, Neon or Hydrogen; the matching OpenAI and Claude
+  tiers when those are selected). Per-role overrides in Settings accept studio ids.
+- **Build status.** `ONLINE_IN_BUILD_PR` records the PR in which each role starts real
+  work. The Agents page labels roles whose PR has not landed as planned.
+- **Heartbeats.** Studio roles are in-process model calls, so their heartbeats are
+  synthesized and they never claim a live probe. They show no factory missions as work.
+- The Producer and Legal and Clearances now call models under their own ids
+  (`STUDIO-01-PRODUCER`, `STUDIO-30-LEGAL`).
 
 ## What carried over unchanged
 

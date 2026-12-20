@@ -19,11 +19,10 @@ from .studio.cost import Rates
 
 LOGGER = logging.getLogger(__name__)
 
-# Producer is the PM's successor and Legal and Clearances is Compliance's
-# (studio/roster.py FACTORY_TO_STUDIO); their models are routed through those
-# registry ids until the studio roster goes live.
-PRODUCER_AGENT_ID = "AGENT-01-PM"
-LEGAL_AGENT_ID = "AGENT-08-COMPLIANCE"
+# Studio roster ids. Each resolves to a model through its tier in
+# studio/roster.py (Producer: advanced, Legal and Clearances: flagship).
+PRODUCER_AGENT_ID = "STUDIO-01-PRODUCER"
+LEGAL_AGENT_ID = "STUDIO-30-LEGAL"
 
 # Planning rates in USD for estimates when STUDIO_RATES_JSON is not set.
 # Based on the Gemini API price list on 2026-12-20: Veo 3.1 Fast at 1080p

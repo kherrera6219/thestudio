@@ -4,6 +4,7 @@ This package holds the film-production vocabulary that replaces theFactory's
 software vocabulary, one module per concern:
 
 - ``roster``          — the studio agent roster (Producer, Director, departments).
+- ``personas``        — film-production personas for the roster.
 - ``production_tiers`` — Short / Episode / Feature tiers (replaces build tiers).
 - ``brief``           — the Producer's production brief (replaces the SOW).
 - ``platform_specs``  — delivery specs for TikTok, Shorts, Reels, YouTube, Facebook.
