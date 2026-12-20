@@ -95,7 +95,8 @@ def build_cut(
                     uri=str(chosen["uri"]),
                     duration_s=round(max(0.5, duration), 3),
                     still=still,
-                    dialogue=str(shot.get("dialogue") or "").strip(),
+                    # Captions carry whatever is spoken: on-screen dialogue or the narrator.
+                    dialogue=str(shot.get("dialogue") or shot.get("narration") or "").strip(),
                 )
             )
     return cut
@@ -175,8 +176,14 @@ def render_spec(
     }
     if platform.max_duration_s:
         spec["max_duration_s"] = float(platform.max_duration_s)
+    narrated = any(
+        v.get("kind") == "voice" and v.get("role") == "narration" and v.get("shot_id") in starts
+        for v in (voice or [])
+    )
     if music:
-        spec["music"] = {"name": input_name(music["asset_id"], music["uri"]), "gain_db": -16}
+        # The score sits lower still under a narrator, so every word stays clear.
+        spec["music"] = {"name": input_name(music["asset_id"], music["uri"]),
+                         "gain_db": -22 if narrated else -16}
     lines = [
         {
             "name": input_name(v["asset_id"], v["uri"]),

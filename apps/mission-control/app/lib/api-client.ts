@@ -534,6 +534,8 @@ export type StudioShot = {
   duration_s: number | null;
   status: string;
   dialogue: string;
+  /** Voice-over spoken by the narrator over this shot (explainers, faceless videos). */
+  narration?: string;
   characters: string[];
   metadata: { qc?: { verdict?: string; overall?: number | null; issues?: string[] }; qc_redos?: number };
 };

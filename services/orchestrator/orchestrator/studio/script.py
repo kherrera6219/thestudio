@@ -33,6 +33,13 @@ RUNTIME_TOLERANCE: Final[float] = 0.1
 MAX_REVISIONS: Final[int] = 2
 MAX_NOTES: Final[int] = 12
 WORDS_PER_SECOND: Final[float] = 2.5  # comfortable speaking pace
+# Content told by a voice-over rather than by characters on screen.
+NARRATED_TYPES: Final[frozenset[str]] = frozenset({"explainer", "faceless_channel"})
+
+
+def is_narrated(brief: ProductionBrief) -> bool:
+    """Whether the brief's content type is carried by a narrator."""
+    return brief.content_type in NARRATED_TYPES
 
 
 @dataclass(slots=True)
@@ -96,6 +103,14 @@ def build_writer_prompt(
         f"speakable inside its shot (about {WORDS_PER_SECOND:g} words a second).",
         "For short-form platforms, the first shot is the hook: the strongest image or "
         "question, inside the first 2 seconds.",
+        (
+            "This piece is narrated: give nearly every shot a \"narration\" line, the "
+            "voice-over heard over that shot, speakable inside it (same pace as dialogue). "
+            "Characters rarely speak on screen."
+            if is_narrated(brief)
+            else "Use \"narration\" (voice-over) only where a narrator helps; leave it empty "
+            "otherwise."
+        ),
         "Describe what the camera sees, not what characters think. Use only the brief's "
         "original characters and locations. No real people, existing characters, brands, "
         "logos or song lyrics.",
@@ -112,7 +127,8 @@ def build_writer_prompt(
         "",
         'Return only JSON: {"scenes": [{"title": str, "shots": [{"description": str, '
         '"duration_s": number, "style": one of "photoreal", "stylized", "animation", '
-        '"characters": [names], "location": str, "dialogue": str, "camera": str, "vfx": bool}]}]}. '
+        '"characters": [names], "location": str, "dialogue": str, "narration": str, "camera": str, '
+        '"vfx": bool}]}]}. '
         'Set "vfx" true only for shots built around visual effects (explosions, magic, '
         "impossible physics, heavy compositing). No markdown.",
     ]
@@ -162,10 +178,23 @@ def fallback_script(brief: ProductionBrief) -> list[dict[str, Any]]:
                 "location": location,
                 "dialogue": "",
                 "camera": "",
+                **(
+                    {"narration": fit_words(text, duration)}
+                    if is_narrated(brief) and index > 0 else
+                    {"narration": fit_words(brief.logline, duration)}
+                    if is_narrated(brief) else {}
+                ),
             })
         if shots:
             scenes.append({"title": title, "shots": shots})
     return scenes
+
+
+def fit_words(text: str, duration_s: float) -> str:
+    """Trim a line to what can be spoken in ``duration_s`` at the studio's pace."""
+    words = str(text or "").split()
+    limit = max(1, int(float(duration_s or 0) * WORDS_PER_SECOND))
+    return " ".join(words[:limit])
 
 
 def fit_to_runtime(scenes: list[Scene], target_runtime_s: float) -> list[Scene]:
@@ -210,12 +239,23 @@ def rule_notes(scenes: list[Scene], brief: ProductionBrief) -> list[str]:
                 notes.append(
                     f"Shot {shot.id} has {words} words of dialogue for {shot.duration_s:g}s."
                 )
+            spoken = len(shot.narration.split())
+            if spoken and spoken > shot.duration_s * WORDS_PER_SECOND * 1.2:
+                notes.append(
+                    f"Shot {shot.id} has {spoken} words of narration for {shot.duration_s:g}s."
+                )
             if known:
                 strangers = [n for n in shot.characters if n.strip().lower() not in known]
                 if strangers:
                     notes.append(
                         f"Shot {shot.id} uses characters not in the brief: {', '.join(strangers)}."
                     )
+    if is_narrated(brief) and scenes and not any(
+        shot.narration for scene in scenes for shot in scene.shots
+    ):
+        notes.append(
+            f"A {brief.content_type.replace('_', ' ')} is narrated: give the shots narration lines."
+        )
     return notes[:MAX_NOTES]
 
 
@@ -230,6 +270,8 @@ def script_text(scenes: list[Scene]) -> str:
                 lines.append(f"    camera: {shot.camera}")
             if shot.dialogue:
                 lines.append(f"    dialogue: {shot.dialogue}")
+            if shot.narration:
+                lines.append(f"    narration: {shot.narration}")
     return "\n".join(lines)
 
 

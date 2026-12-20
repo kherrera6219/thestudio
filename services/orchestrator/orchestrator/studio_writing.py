@@ -63,6 +63,7 @@ def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
                     "dialogue": shot.dialogue,
                     "camera": shot.camera,
                     **({"vfx": True} if shot.vfx else {}),
+                    **({"narration": shot.narration} if shot.narration else {}),
                 }
                 for shot in scene.shots
             ],

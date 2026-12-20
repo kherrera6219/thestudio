@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Narration: a narrator for explainers and faceless videos (2026-12-20)
+
+- Shots carry a `narration` line (voice-over), kept in the shot's metadata. The Head Writer gives nearly every shot one for explainers and faceless channels and may use it elsewhere; the Script Editor checks that each line fits its shot and that a narrated type has narration, and Legal reads it with the script. Without a writing model the fallback script narrates the logline and beats.
+- A narration pass (`studio/narration.py`, `studio_narration.py`) runs after Creative QC: one Gemini TTS line per narrated shot in one narrator voice (the brief's `narrator_voice`, one of Gemini's prebuilt voices, or Charon), each reserved, reviewed and charged like any job. A missing line stops the production run for a person before the render; lines that run past their shot are reported.
+- The render places each line at its shot's start, captions narration like dialogue, and lowers the score to -22 dB under a narrator. Shots with narration and no dialogue ask the video model for no on-screen speech.
+- The shot-list estimate prices voice on narrated seconds (dialogue comes with the clip). The console's shot board shows narrator lines.
+
 ### Fixes from the code review: spend accuracy and fail-closed checks (2026-12-20)
 
 - Veo clips that send reference images are billed as 8 s; the estimate, the reservation, the recorded cost and the clip length now use 8 s too (`providers/gemini.py` `video_seconds`), and the shot-list and runtime estimates price billed clip lengths (`cost.billed_clip_seconds`).

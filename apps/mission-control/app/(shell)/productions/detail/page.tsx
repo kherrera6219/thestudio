@@ -433,6 +433,7 @@ function ProductionDetail() {
                   <td>
                     {shot.description}
                     {shot.dialogue && <em> &ldquo;{shot.dialogue}&rdquo;</em>}
+                    {shot.narration && <em> Narrator: &ldquo;{shot.narration}&rdquo;</em>}
                   </td>
                   <td>{shot.duration_s ? `${shot.duration_s}s` : "-"}</td>
                   <td>{shot.status}</td>

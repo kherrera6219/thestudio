@@ -22,7 +22,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import storage_productions as sp
-from . import studio_intake, studio_package, studio_render, studio_shoot, studio_sound
+from . import (
+    studio_intake,
+    studio_narration,
+    studio_package,
+    studio_render,
+    studio_shoot,
+    studio_sound,
+)
 from .studio import edit, episode, routing
 from .studio import qc as rules
 from .studio import shoot as plan
@@ -318,6 +325,14 @@ async def run_production(
     qc_report = await run_qc(settings, production_id, vault, client=client, registry=registry)
     steps["qc"] = {k: qc_report.get(k) for k in ("status", "counts", "averages", "redos", "decisions")}
     if qc_report["status"] != "passed":
+        return await finish("needs_decision")
+    voice_report = await studio_narration.run_narration(
+        settings, production_id, vault, registry=registry
+    )
+    steps["narration"] = {k: voice_report.get(k) for k in (
+        "status", "lines_made", "lines_existing", "voice", "problems", "long_lines")}
+    if voice_report.get("status") != "complete":
+        # A narrated shot without its line: a person decides before the render.
         return await finish("needs_decision")
     sound_report = await studio_sound.run_sound(settings, production_id, vault, registry=registry)
     steps["sound"] = {k: sound_report.get(k) for k in (

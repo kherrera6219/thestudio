@@ -115,14 +115,15 @@ def estimate_production_cost(
     """Estimate a production's generation cost from its shot list."""
     shot_list = [shot for scene in scenes for shot in scene.shots]
     runtime = sum(s.duration_s for s in shot_list)
-    dialogue_s = sum(s.duration_s for s in shot_list if s.dialogue.strip())
+    # Dialogue comes with the video model's own audio; only narration is synthesized.
+    narration_s = sum(s.duration_s for s in shot_list if s.narration.strip())
     video_s = sum(
         billed_clip_seconds(s.duration_s, with_references=reference_images > 0) for s in shot_list
     )
     lines = {
         "video": video_s * rates.video_per_second * rates.retake_factor,
         "reference_images": reference_images * rates.image_per_item,
-        "voice": dialogue_s * rates.voice_per_second,
+        "voice": narration_s * rates.voice_per_second,
         "music": (runtime if music_runtime_s is None else music_runtime_s)
         * rates.music_per_second,
         "storyboard": len(shot_list) * rates.image_per_item,
