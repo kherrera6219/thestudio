@@ -22,7 +22,7 @@ def test_percentile_handles_empty_and_single_values() -> None:
 def test_parse_args_defaults(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["perf_smoke.py"])
     args = perf_smoke.parse_args()
-    assert args.base_url == "http://localhost:8100"
+    assert args.base_url == "http://localhost:8200"
     assert args.requests == 40
     assert args.concurrency == 10
     assert args.min_success_rate == 99.0
@@ -34,7 +34,7 @@ def test_run_returns_zero_when_thresholds_met(monkeypatch, capsys) -> None:
 
     monkeypatch.setattr(perf_smoke, "_send_mission", _send_success)
     args = argparse.Namespace(
-        base_url="http://localhost:8100",
+        base_url="http://localhost:8200",
         requests=5,
         concurrency=2,
         timeout_seconds=5.0,
@@ -57,7 +57,7 @@ def test_run_returns_one_when_success_rate_or_latency_fail(monkeypatch, capsys) 
 
     monkeypatch.setattr(perf_smoke, "_send_mission", _send_mixed)
     args = argparse.Namespace(
-        base_url="http://localhost:8100",
+        base_url="http://localhost:8200",
         requests=3,
         concurrency=2,
         timeout_seconds=5.0,

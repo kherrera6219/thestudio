@@ -1,7 +1,7 @@
 [project]
-name = "thefactory"
+name = "thestudio"
 version = "2.2.0"
-description = "Holy Grail application monorepo"
+description = "theStudio: AI movie studio built on the theFactory platform"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 

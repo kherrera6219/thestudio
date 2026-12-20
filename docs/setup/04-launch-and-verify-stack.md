@@ -47,25 +47,25 @@ All host-published bindings default to loopback (`127.0.0.1`) so services are no
 
 | Service | Host URL | Purpose | Health Check |
 |---|---|---|---|
-| **Mission Control UI** | `http://localhost:3100` | Next.js 16 Operator UI & PM Chat | `GET /api/health` |
-| **API Gateway** | `http://127.0.0.1:8100` | Public/authenticated mission intake & SSE proxy | `GET /readyz` |
-| **Orchestrator** | `http://127.0.0.1:8101` | Mission Flow v2 engine & 43-agent state machine | `GET /livez` |
-| **Protocol Bus MCP** | `http://127.0.0.1:8102` | Redis 6-lane protocol bus server | `GET /health` |
-| **Dashboard (Legacy/Ops)** | `http://127.0.0.1:8180` | Telemetry overview service | Container healthcheck |
-| **PostgreSQL / PgBouncer** | `127.0.0.1:5433` (direct) / `127.0.0.1:5432` (pooled) | System-of-record DB (`ulr`) + TLS `verify-full` | Container healthcheck |
-| **Redis** | `127.0.0.1:6380` | 6 Protocol streams & ephemeral out-of-band Vault | Container healthcheck |
-| **Qdrant / Milvus / Neo4j** | `:6334`, `:19530`, `:7474`/`:7687` | Knowledge Lake vectors & structural graph | Container healthchecks |
-| **SeaweedFS Object Store** | `127.0.0.1:9000` | S3-compatible artifact & legal-hold store | Container healthcheck |
-| **Jaeger Tracing UI** | `http://127.0.0.1:16686` | Distributed OpenTelemetry traces across all services | Browser / `:16686` |
+| **Mission Control UI** | `http://localhost:3200` | Next.js 16 Operator UI & PM Chat | `GET /api/health` |
+| **API Gateway** | `http://127.0.0.1:8200` | Public/authenticated mission intake & SSE proxy | `GET /readyz` |
+| **Orchestrator** | `http://127.0.0.1:8201` | Mission Flow v2 engine & 43-agent state machine | `GET /livez` |
+| **Protocol Bus MCP** | `http://127.0.0.1:8202` | Redis 6-lane protocol bus server | `GET /health` |
+| **Dashboard (Legacy/Ops)** | `http://127.0.0.1:8280` | Telemetry overview service | Container healthcheck |
+| **PostgreSQL / PgBouncer** | `127.0.0.1:5533` (direct) / `127.0.0.1:5432` (pooled) | System-of-record DB (`ulr`) + TLS `verify-full` | Container healthcheck |
+| **Redis** | `127.0.0.1:6480` | 6 Protocol streams & ephemeral out-of-band Vault | Container healthcheck |
+| **Qdrant / Milvus / Neo4j** | `:6434`, `:19630`, `:7574`/`:7787` | Knowledge Lake vectors & structural graph | Container healthchecks |
+| **SeaweedFS Object Store** | `127.0.0.1:9100` | S3-compatible artifact & legal-hold store | Container healthcheck |
+| **Jaeger Tracing UI** | `http://127.0.0.1:16786` | Distributed OpenTelemetry traces across all services | Browser / `:16686` |
 
 ### Verify Gateway Readiness & Live 43-Agent Model Distribution
 
 **Windows (PowerShell):**
 ```powershell
-Invoke-RestMethod -Uri "http://127.0.0.1:8100/readyz" -Method Get | ConvertTo-Json -Compress
+Invoke-RestMethod -Uri "http://127.0.0.1:8200/readyz" -Method Get | ConvertTo-Json -Compress
 
 $intKey = ((Get-Content ".env" | Where-Object { $_ -match '^INTERNAL_SERVICE_API_KEY=' }) -replace '^INTERNAL_SERVICE_API_KEY=', '').Trim()
-$agents = Invoke-RestMethod -Uri "http://127.0.0.1:8101/internal/operations/agent-integrations" -Headers @{ "x-api-key" = $intKey } -Method Get
+$agents = Invoke-RestMethod -Uri "http://127.0.0.1:8201/internal/operations/agent-integrations" -Headers @{ "x-api-key" = $intKey } -Method Get
 [PSCustomObject]@{
   llm_strategy_version = $agents.llm_strategy_version
   llm_provider_counts  = $agents.llm_provider_counts
@@ -75,10 +75,10 @@ $agents = Invoke-RestMethod -Uri "http://127.0.0.1:8101/internal/operations/agen
 
 **macOS / Linux (Bash):**
 ```bash
-curl -fsS http://127.0.0.1:8100/readyz
+curl -fsS http://127.0.0.1:8200/readyz
 echo ""
 INT_KEY="$(grep -E '^INTERNAL_SERVICE_API_KEY=' .env | cut -d= -f2-)"
-curl -fsS -H "x-api-key: $INT_KEY" http://127.0.0.1:8101/internal/operations/agent-integrations | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps({'version':d.get('llm_strategy_version'),'models':d.get('llm_model_counts')}, indent=2))"
+curl -fsS -H "x-api-key: $INT_KEY" http://127.0.0.1:8201/internal/operations/agent-integrations | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps({'version':d.get('llm_strategy_version'),'models':d.get('llm_model_counts')}, indent=2))"
 ```
 
 Expected output for default `GEMINI_MODEL=gemini-4-tiered` across the 43-agent fleet:

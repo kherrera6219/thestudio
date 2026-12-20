@@ -33,9 +33,9 @@ export function ShellFooter() {
   }, []);
 
   return (
-    <footer className="shell-footer" aria-label="Mission Control footer">
+    <footer className="shell-footer" aria-label="Studio Console footer">
       <div className="shell-footer-meta">
-        <span>theFactory Mission Control v{appVersion}</span>
+        <span>theStudio Console v{appVersion}</span>
         <span className="shell-footer-dot" aria-hidden="true">·</span>
         <span className={`shell-footer-status ${runtimeStatus}`}>
           {runtimeStatus === "online"

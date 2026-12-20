@@ -17,13 +17,13 @@ function req(method: string, pathname: string, headers: Record<string, string>) 
 
 describe("request origin guard", () => {
   it("parses hostnames with ports and IPv6 brackets", () => {
-    expect(hostnameOf("localhost:3100")).toBe("localhost");
+    expect(hostnameOf("localhost:3200")).toBe("localhost");
     expect(hostnameOf("[::1]:64471")).toBe("[::1]");
     expect(hostnameOf("Example.COM")).toBe("example.com");
     expect([...parseAllowedHosts(" a.lan, ,B.lan ")]).toEqual(["a.lan", "b.lan"]);
   });
 
-  it.each(["localhost:3100", "127.0.0.1:3100", "[::1]:64471", "localhost"])(
+  it.each(["localhost:3200", "127.0.0.1:3200", "[::1]:64471", "localhost"])(
     "accepts loopback Host %s under bypass",
     (host) => {
       expect(evaluateRequest(req("GET", "/api/gateway/missions", { host }), bypass).ok).toBe(true);
@@ -52,7 +52,7 @@ describe("request origin guard", () => {
   it("refuses a cross-site text/plain POST to the vault (CSRF)", () => {
     const decision = evaluateRequest(
       req("POST", "/api/vault", {
-        host: "localhost:3100",
+        host: "localhost:3200",
         origin: "https://evil.example",
         "sec-fetch-site": "cross-site",
         "sec-fetch-mode": "no-cors",
@@ -63,15 +63,15 @@ describe("request origin guard", () => {
   });
 
   it("refuses a cross-origin POST from a browser without Fetch Metadata", () => {
-    const headers = { host: "localhost:3100", origin: "https://evil.example" };
+    const headers = { host: "localhost:3200", origin: "https://evil.example" };
     expect(evaluateRequest(req("POST", "/api/vault", headers), bypass).ok).toBe(false);
-    const opaque = { host: "localhost:3100", origin: "null" };
+    const opaque = { host: "localhost:3200", origin: "null" };
     expect(evaluateRequest(req("POST", "/api/vault", opaque), bypass).ok).toBe(false);
   });
 
   it("refuses requests from another localhost port (same-site)", () => {
     const decision = evaluateRequest(
-      req("GET", "/api/vault", { host: "localhost:3100", "sec-fetch-site": "same-site" }),
+      req("GET", "/api/vault", { host: "localhost:3200", "sec-fetch-site": "same-site" }),
       bypass,
     );
     expect(decision.ok).toBe(false);
@@ -79,7 +79,7 @@ describe("request origin guard", () => {
 
   it("refuses cross-site API reads even as GET", () => {
     const decision = evaluateRequest(
-      req("GET", "/api/gateway/missions", { host: "localhost:3100", "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" }),
+      req("GET", "/api/gateway/missions", { host: "localhost:3200", "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" }),
       bypass,
     );
     expect(decision.ok).toBe(false);
@@ -87,7 +87,7 @@ describe("request origin guard", () => {
 
   it("allows a top-level navigation to a page from another site", () => {
     const decision = evaluateRequest(
-      req("GET", "/missions", { host: "localhost:3100", "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" }),
+      req("GET", "/missions", { host: "localhost:3200", "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" }),
       bypass,
     );
     expect(decision.ok).toBe(true);
@@ -106,6 +106,6 @@ describe("request origin guard", () => {
   });
 
   it("allows non-browser clients that send no Origin or Fetch Metadata", () => {
-    expect(evaluateRequest(req("POST", "/api/vault", { host: "localhost:3100" }), bypass).ok).toBe(true);
+    expect(evaluateRequest(req("POST", "/api/vault", { host: "localhost:3200" }), bypass).ok).toBe(true);
   });
 });

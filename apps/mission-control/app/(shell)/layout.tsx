@@ -28,7 +28,7 @@ export default function ShellLayout({ children }: ShellLayoutProps) {
       <aside className="shell-sidebar">
         <div className="shell-brand">
           <p className="eyebrow">HolyGrail</p>
-          <h2>Mission Control</h2>
+          <h2>Studio Console</h2>
           <p className="muted">Enterprise local operator console</p>
         </div>
         <ShellNav />

@@ -3,10 +3,10 @@ flowchart TB
 
     subgraph Host["Physical / Host Server Environment"]
         subgraph Ports["Host Port Mappings"]
-            Port3100["Port 3100: Mission Control"]
-            Port8100["Port 8100: API Gateway"]
-            Port8180["Port 8180: Dashboard"]
-            Port5434["Port 5434: PgBouncer"]
+            Port3200["Port 3200: Mission Control"]
+            Port8200["Port 8200: API Gateway"]
+            Port8280["Port 8280: Dashboard"]
+            Port5534["Port 5534: PgBouncer"]
             Port6380["Port 6380: Redis"]
         end
 
@@ -35,14 +35,14 @@ flowchart TB
         end
     end
 
-    Client -->|Browser| Port3100
-    Client -->|REST API| Port8100
-    Client -->|Stats| Port8180
+    Client -->|Browser| Port3200
+    Client -->|REST API| Port8200
+    Client -->|Stats| Port8280
 
-    Port3100 --> MC_Container
-    Port8100 --> GW_Container
-    Port8180 --> BaseStack
-    Port5434 --> Db
+    Port3200 --> MC_Container
+    Port8200 --> GW_Container
+    Port8280 --> BaseStack
+    Port5534 --> Db
     Port6380 --> Cache
 
     GW_Container <--> Orch_Container

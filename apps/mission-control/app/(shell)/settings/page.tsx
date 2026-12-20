@@ -497,7 +497,7 @@ export default function SettingsPage() {
       {/* FIX #7: Offline status in header area with strong visual treatment */}
       {orchestratorOffline && (
         <SystemMessage tone="warning" title="Runtime offline">
-          Orchestrator unreachable at port 8100. Vault keys can still be configured using the static agent roster below. The live roster will load automatically when services restart.
+          Orchestrator unreachable at port 8200. Vault keys can still be configured using the static agent roster below. The live roster will load automatically when services restart.
         </SystemMessage>
       )}
 
@@ -537,7 +537,7 @@ export default function SettingsPage() {
           </li>
         </ul>
         <p className="help-text" style={{ marginTop: "12px" }}>
-          Desktop app: edit <code>%APPDATA%\theFactory Mission Control\backend.env</code>. Docker:
+          Desktop app: edit <code>%APPDATA%\theStudio Console\backend.env</code>. Docker:
           edit the repository <code>.env</code>. Topology is set by <code>TOPOLOGY_MODE</code>; the
           dedicated per-language containers use the <code>full-dedicated-agents</code> compose profile.
         </p>
@@ -948,7 +948,7 @@ export default function SettingsPage() {
           </div>
         </div>
         <p className="help-text" style={{ marginTop: "12px" }}>
-          Updates are delivered via the <strong>theFactory Mission Control</strong> Windows installer.
+          Updates are delivered via the <strong>theStudio Console</strong> Windows installer.
           Download the latest installer from your release channel and run it to upgrade.
         </p>
       </Panel>

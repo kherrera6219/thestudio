@@ -414,7 +414,7 @@ async function setupMissionControlApiMocks(page: Page, options: MockOptions = {}
     });
   });
 
-  await page.route(/(?:http:\/\/(?:localhost|127\.0\.0\.1):8100\/.*|.*\/api\/gateway\/.*)/, async (route) => {
+  await page.route(/(?:http:\/\/(?:localhost|127\.0\.0\.1):8200\/.*|.*\/api\/gateway\/.*)/, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const pathname = gatewayPathname(url);

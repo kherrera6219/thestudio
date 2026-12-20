@@ -3,14 +3,14 @@ flowchart TB
     APIClient["API Client\n(REST API Calls)"]
 
     subgraph EntryZone["Entry & Operator Surfaces"]
-        MC["Mission Control UI\nNext.js :3100"]
-        GW["API Gateway\nFastAPI :8100"]
-        Dash["Dashboard\nFastAPI :8180"]
+        MC["Mission Control UI\nNext.js :3200"]
+        GW["API Gateway\nFastAPI :8200"]
+        Dash["Dashboard\nFastAPI :8280"]
     end
 
     subgraph CoreServices["Core Control Plane"]
-        Orch["Orchestrator\nFastAPI :8101"]
-        Bus["Protocol Bus MCP\nFastAPI :8102"]
+        Orch["Orchestrator\nFastAPI :8201"]
+        Bus["Protocol Bus MCP\nFastAPI :8202"]
     end
 
     subgraph ExecutionZone["Execution Plane"]

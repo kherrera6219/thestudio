@@ -2,7 +2,7 @@
 # Queries the live orchestrator to validate agent heartbeats and embedding liveness.
 
 param(
-    [string]$OrchestratorUrl = "http://localhost:8101",
+    [string]$OrchestratorUrl = "http://localhost:8201",
     [string]$EnvFile = ".env"
 )
 

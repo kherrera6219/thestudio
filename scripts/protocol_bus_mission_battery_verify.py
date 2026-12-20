@@ -9,7 +9,7 @@ created missions to a terminal state and checks chain-trace agent coverage.
 
 Usage:
     python scripts/protocol_bus_mission_battery_verify.py \
-        --gateway-base-url http://127.0.0.1:8100 \
+        --gateway-base-url http://127.0.0.1:8200 \
         --output-file docs/evidence/protocol_bus_mission_battery_latest.json
 """
 from __future__ import annotations
@@ -207,7 +207,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Poll and verify the chat-driven mission battery.")
-    parser.add_argument("--gateway-base-url", default="http://localhost:8100")
+    parser.add_argument("--gateway-base-url", default="http://localhost:8200")
     parser.add_argument("--mission-timeout-seconds", type=float, default=300.0)
     parser.add_argument("--poll-seconds", type=float, default=5.0)
     parser.add_argument("--api-key", default=None)

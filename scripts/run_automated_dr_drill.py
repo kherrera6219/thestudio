@@ -63,8 +63,8 @@ def main():
         print("Dry-run: skipping initial readyz check (simulating health)")
     else:
         # Check if running
-        api_ready = check_readyz("http://localhost:8100/readyz")
-        orchestrator_ready = check_readyz("http://localhost:8101/readyz")
+        api_ready = check_readyz("http://localhost:8200/readyz")
+        orchestrator_ready = check_readyz("http://localhost:8201/readyz")
         print(f"API Gateway ready: {api_ready}")
         print(f"Orchestrator ready: {orchestrator_ready}")
 
@@ -143,8 +143,8 @@ def main():
             passed = True
             break
         else:
-            api_ready = check_readyz("http://localhost:8100/readyz")
-            orchestrator_ready = check_readyz("http://localhost:8101/readyz")
+            api_ready = check_readyz("http://localhost:8200/readyz")
+            orchestrator_ready = check_readyz("http://localhost:8201/readyz")
             
             # Also verify if postgres query works
             db_ready = False

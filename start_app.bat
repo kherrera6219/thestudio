@@ -43,8 +43,8 @@ if not errorlevel 1 (
 ) else (
     echo GNU Make was not found on PATH; using the Windows fallback.
     if not defined PGBOUNCER_HOST_PORT (
-        echo PGBOUNCER_HOST_PORT was not set; using localhost port 5434 to avoid common PostgreSQL conflicts.
-        set "PGBOUNCER_HOST_PORT=5434"
+        echo PGBOUNCER_HOST_PORT was not set; using localhost port 5534 to avoid common PostgreSQL conflicts.
+        set "PGBOUNCER_HOST_PORT=5534"
     )
     python scripts\check_env.py
     if errorlevel 1 goto backend_failed
@@ -83,7 +83,7 @@ if not defined MISSION_API_BASE_URL (
             if /I "%%A"=="API_GATEWAY_HOST_PORT" set "_GW_PORT=%%B"
         )
     )
-    if not defined _GW_PORT set "_GW_PORT=8100"
+    if not defined _GW_PORT set "_GW_PORT=8200"
 )
 :: Build MISSION_API_BASE_URL as a standalone statement so %_GW_PORT% expands at
 :: execution time. Previously this lived inside the if-block above, where cmd
@@ -106,7 +106,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "$url = 'http://localhost
 
 echo.
 echo Application stack is starting up!
-echo The Docker UI is available at http://localhost:3100.
+echo The Docker UI is available at http://localhost:3200.
 echo The local UI opens automatically at %MISSION_CONTROL_LOCAL_URL%.
 echo.
 echo You can safely close this window. The UI will keep running in the new window.

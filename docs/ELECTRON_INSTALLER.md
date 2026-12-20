@@ -147,7 +147,7 @@ Three properties are guarded by tests:
 | Unit tests | Vitest 201/201; `test_installer_overlay.py` 4/4 |
 
 Local validation note: on the development machine the installed app attaches to
-the already-running dev stack on :8100, so for validation its `backend.env` was a
+the already-running dev stack on :8200, so for validation its `backend.env` was a
 copy of the repository `.env` (the keys that stack runs with). A real install
 generates its own.
 

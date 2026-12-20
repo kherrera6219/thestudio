@@ -5,7 +5,7 @@ prune_audit_tables() SQL function. Intended to be run on a schedule (cron /
 systemd timer) so the append-only audit tables stay bounded.
 
 Environment:
-  ORCHESTRATOR_URL            base URL (default http://localhost:8101)
+  ORCHESTRATOR_URL            base URL (default http://localhost:8201)
   ORCHESTRATOR_ADMIN_API_KEY  x-api-key sent with the request (mutate role)
   AUDIT_RETENTION_DAYS        optional retention override passed as a query param
 """
@@ -23,7 +23,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Prune audit tables via the orchestrator API.")
     parser.add_argument(
         "--base-url",
-        default=os.getenv("ORCHESTRATOR_URL", "http://localhost:8101"),
+        default=os.getenv("ORCHESTRATOR_URL", "http://localhost:8201"),
         help="Orchestrator base URL.",
     )
     parser.add_argument(

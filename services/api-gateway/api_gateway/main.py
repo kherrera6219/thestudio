@@ -114,7 +114,7 @@ INTAKE_STREAM = os.getenv("INTAKE_STREAM", "missions.intake")
 STATE_STREAM = os.getenv("STATE_STREAM", "missions.state")
 INTAKE_TOPIC = os.getenv("INTAKE_TOPIC", "intake.feature_contract.created")
 MAX_STREAM_LEN = int(os.getenv("MAX_STREAM_LEN", "20000"))
-CORS_ALLOW_ORIGINS = os.getenv("CORS_ALLOW_ORIGINS", "http://localhost:3100")
+CORS_ALLOW_ORIGINS = os.getenv("CORS_ALLOW_ORIGINS", "http://localhost:3200")
 INTERNAL_SERVICE_API_KEY = os.getenv("INTERNAL_SERVICE_API_KEY", "")
 # Gateway-side API key registry used to authorize callers in api_key mode.
 # Mirrors the orchestrator's role model so the gateway never elevates anonymous

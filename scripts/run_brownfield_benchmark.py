@@ -425,7 +425,7 @@ def run_benchmark(
     if mode not in {"auto", "offline", "live"}:
         raise ValueError(f"Unsupported mode: {mode}")
 
-    resolved_url = gateway_url or os.getenv("API_GATEWAY_URL", "http://127.0.0.1:8100")
+    resolved_url = gateway_url or os.getenv("API_GATEWAY_URL", "http://127.0.0.1:8200")
     resolved_key = api_key if api_key is not None else os.getenv("FACTORY_API_KEY", "")
     if not resolved_key and live_runner is None:
         try:

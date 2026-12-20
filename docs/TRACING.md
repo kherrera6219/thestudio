@@ -120,8 +120,8 @@ def extract_logicnodes(source: str) -> list:
 
 In the default `docker compose up` environment, Jaeger runs at:
 
-- **Trace collector (OTLP HTTP):** `http://jaeger:4318` (in-network) / `http://localhost:4318` (host)
-- **Jaeger UI:** `http://localhost:16686`
+- **Trace collector (OTLP HTTP):** `http://jaeger:4318` (in-network) / `http://localhost:4418` (host)
+- **Jaeger UI:** `http://localhost:16786`
 
 Set `OTEL_SAMPLING_RATIO=1.0` locally to ensure all traces appear in the UI during development.
 

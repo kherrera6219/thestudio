@@ -5,7 +5,7 @@ Last updated: 2026-12-16
 Status: Verified Evidence
 Audience: Maintainers, operators, and QA engineers
 
-> Scope: End-to-end live validation against the rebuilt `thefactory-app` Docker Compose stack (`http://localhost:3100`) and installed Mission Control runtime after commit `143a85e6` (`main`), executed with live Gemini 4 calls after quota cap increase.
+> Scope: End-to-end live validation against the rebuilt `thefactory-app` Docker Compose stack (`http://localhost:3200`) and installed Mission Control runtime after commit `143a85e6` (`main`), executed with live Gemini 4 calls after quota cap increase.
 
 ---
 
@@ -68,7 +68,7 @@ Audience: Maintainers, operators, and QA engineers
   - Clicked **`Proceed with Recommended Option`** (`POST .../resolve-qc-block` -> HTTP `200`) -> redirected cleanly to `/missions/detail?id=mission-46132fb2-14a6-4480-b7ef-b257b7a5ec0b&stay=1` with `MISSION_QC_DECISION_APPLIED`.
 - **Outcome & Verification:**
   - Targeted repair resolved all baseline regressions (`repair_attempts: 2`, `runtime_qc_report.verdict: PASS`, `preservation_report.verdict: PRESERVED`, `equivalence_report.status: passed`) and delivered cleanly (`COMPLETE` / `MISSION_DELIVERED`).
-  - Reloaded `http://localhost:3100/` and confirmed `mission-46132fb2` is cleared from **Needs Attention** (`Complete: 67`, `Needs Attention: 26 (1 blocked · 25 failed)`).
+  - Reloaded `http://localhost:3200/` and confirmed `mission-46132fb2` is cleared from **Needs Attention** (`Complete: 67`, `Needs Attention: 26 (1 blocked · 25 failed)`).
   - Checked `/missions/output?id=mission-46132fb2-14a6-4480-b7ef-b257b7a5ec0b`: rendered 5 files (`LICENSE`, `MIGRATION_NOTES.md`, `app.py`, `benchmark.yaml`, `test_app.py`), `QC: Passed`, `Baseline: Preserved`, and `ArtifactMetaPane` (`28.8 KB — 890 lines`, SHA-256 `d6af0287...`).
   - **Errors observed:** `0` JS console errors, `0` uncaught page errors, `0` HTTP 4xx/5xx responses.
 

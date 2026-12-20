@@ -9,7 +9,7 @@ request/poll/report shape of `scripts/demo_missions.py`, but sized for the full
 
 Usage:
     python scripts/protocol_bus_mission_battery.py --live \
-        --gateway-base-url http://127.0.0.1:8100 \
+        --gateway-base-url http://127.0.0.1:8200 \
         --output-file docs/evidence/protocol_bus_mission_battery_latest.json
 """
 from __future__ import annotations
@@ -374,7 +374,7 @@ def parse_args() -> argparse.Namespace:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Validate mission specs only.")
     mode.add_argument("--live", action="store_true", help="Submit missions to a live API gateway.")
-    parser.add_argument("--gateway-base-url", default="http://localhost:8100")
+    parser.add_argument("--gateway-base-url", default="http://localhost:8200")
     parser.add_argument("--timeout-seconds", type=float, default=10.0)
     parser.add_argument("--mission-timeout-seconds", type=float, default=240.0)
     parser.add_argument("--poll-seconds", type=float, default=3.0)

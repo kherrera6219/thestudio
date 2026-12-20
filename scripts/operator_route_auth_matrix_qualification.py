@@ -603,10 +603,10 @@ def parse_args() -> argparse.Namespace:
             "gateway deployments."
         )
     )
-    parser.add_argument("--base-url", default="http://localhost:8100", help="API gateway URL")
+    parser.add_argument("--base-url", default="http://localhost:8200", help="API gateway URL")
     parser.add_argument(
         "--orchestrator-url",
-        default="http://localhost:8101",
+        default="http://localhost:8201",
         help="Orchestrator URL",
     )
     parser.add_argument(

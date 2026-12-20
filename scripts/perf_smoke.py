@@ -116,7 +116,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run a performance smoke test against API gateway."
     )
-    parser.add_argument("--base-url", default="http://localhost:8100", help="API gateway base URL")
+    parser.add_argument("--base-url", default="http://localhost:8200", help="API gateway base URL")
     parser.add_argument(
         "--api-key",
         default=default_api_key,

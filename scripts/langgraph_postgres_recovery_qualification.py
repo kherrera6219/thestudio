@@ -456,7 +456,7 @@ def parse_args() -> argparse.Namespace:
             "across orchestrator restart."
         )
     )
-    parser.add_argument("--base-url", default="http://localhost:8100", help="API gateway base URL")
+    parser.add_argument("--base-url", default="http://localhost:8200", help="API gateway base URL")
     parser.add_argument(
         "--execute",
         action="store_true",
@@ -466,7 +466,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--orchestrator-ready-url",
-        default="http://localhost:8101/readyz",
+        default="http://localhost:8201/readyz",
         help="Orchestrator readiness endpoint",
     )
     parser.add_argument(

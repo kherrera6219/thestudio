@@ -28,7 +28,7 @@ test.afterAll(async () => {
 });
 
 test("app launches and shows the operator window", async () => {
-  await expect(page).toHaveTitle(/Mission Control|theFactory/);
+  await expect(page).toHaveTitle(/Studio Console|theStudio/);
 });
 
 test("navigation guard blocks external URLs", async () => {

@@ -27,9 +27,9 @@ else {
     # executables — curl.exe's exit code must be checked explicitly, or a
     # failed readiness check would silently be ignored and the drill would
     # still report passed=true below.
-    curl.exe -sS --fail http://localhost:8100/readyz > $null
+    curl.exe -sS --fail http://localhost:8200/readyz > $null
     if ($LASTEXITCODE -ne 0) { throw "api-gateway readyz check failed (curl exit $LASTEXITCODE)" }
-    curl.exe -sS --fail http://localhost:8101/readyz > $null
+    curl.exe -sS --fail http://localhost:8201/readyz > $null
     if ($LASTEXITCODE -ne 0) { throw "orchestrator readyz check failed (curl exit $LASTEXITCODE)" }
 }
 

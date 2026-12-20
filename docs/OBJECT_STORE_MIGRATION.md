@@ -79,7 +79,7 @@ objects are copied over S3 by `scripts/migrate_object_store.py`, which:
 Steps (do not run while a mission batch is in flight):
 
 1. Leave the running `deploy-minio-1` container up; it still serves the old data
-   on `127.0.0.1:9000`.
+   on `127.0.0.1:9100`.
 2. Start the new store beside it on another host port:
    `OBJECT_STORE_HOST_PORT=9010 docker compose --env-file .env -f deploy/docker-compose.yaml up -d object-store`
 3. Dry run, then execute:
@@ -87,7 +87,7 @@ Steps (do not run while a mission batch is in flight):
    ```
    MIGRATE_SOURCE_ACCESS_KEY=<old MINIO_ROOT_USER> MIGRATE_SOURCE_SECRET_KEY=<old MINIO_ROOT_PASSWORD> \
    MIGRATE_DEST_ACCESS_KEY=<OBJECT_STORAGE_ACCESS_KEY> MIGRATE_DEST_SECRET_KEY=<OBJECT_STORAGE_SECRET_KEY> \
-   python scripts/migrate_object_store.py --source-endpoint http://127.0.0.1:9000 \
+   python scripts/migrate_object_store.py --source-endpoint http://127.0.0.1:9100 \
      --dest-endpoint http://127.0.0.1:9010 --bucket <OBJECT_STORAGE_BUCKET> [--execute]
    ```
 

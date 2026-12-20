@@ -35,7 +35,7 @@ from urllib.request import Request, urlopen
 # Config
 # ---------------------------------------------------------------------------
 
-API_BASE = "http://localhost:8100"
+API_BASE = "http://localhost:8200"
 
 DEMO_PROMPTS = {
     "python": (

@@ -53,7 +53,7 @@ services:
   api-gateway:
     environment:
       # No default fallback in production — the base compose file's
-      # localhost:3100 dev default must never be used as a production CORS
+      # localhost:3200 dev default must never be used as a production CORS
       # origin. Set to the real Mission Control origin(s), comma-separated.
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:?CORS_ALLOW_ORIGINS must be set explicitly to the production Mission Control origin(s)}
       # --- auth ---
@@ -199,7 +199,7 @@ services:
 
   mission-control:
     environment:
-      NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_GATEWAY_HOST_PORT:-8100}
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_GATEWAY_HOST_PORT:-8200}
       NEXT_PUBLIC_RUNTIME_ENV: production
       # Phase 2 — HMAC-signed approvals (secret must be set in .env for prod)
       APPROVAL_TTL_SECONDS: "86400"

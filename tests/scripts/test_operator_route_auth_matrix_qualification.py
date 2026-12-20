@@ -18,8 +18,8 @@ spec.loader.exec_module(qualification)
 def test_parse_args_defaults(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["operator_route_auth_matrix_qualification.py"])
     args = qualification.parse_args()
-    assert args.base_url == "http://localhost:8100"
-    assert args.orchestrator_url == "http://localhost:8101"
+    assert args.base_url == "http://localhost:8200"
+    assert args.orchestrator_url == "http://localhost:8201"
     assert args.compose_file == "deploy/docker-compose.yaml"
     assert args.auth_modes == ["api_key", "hybrid", "oidc"]
     assert args.compose_reconfigure is True

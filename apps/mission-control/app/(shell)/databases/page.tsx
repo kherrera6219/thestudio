@@ -241,7 +241,7 @@ export default function DatabasesPage() {
         {loading && <p className="muted">Collecting database diagnostics...</p>}
         {orchestratorOffline && (
           <SystemMessage tone="warning" title="Database diagnostics are running in offline mode">
-            Orchestrator unreachable at port 8100. Start the Docker stack to see live database health.
+            Orchestrator unreachable at port 8200. Start the Docker stack to see live database health.
           </SystemMessage>
         )}
         {error && (

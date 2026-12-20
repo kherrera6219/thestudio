@@ -16,8 +16,8 @@ spec.loader.exec_module(trend)
 def test_parse_args_defaults(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["dedicated_agent_canary_trend.py"])
     args = trend.parse_args()
-    assert args.gateway_base_url == "http://localhost:8100"
-    assert args.orchestrator_base_url == "http://localhost:8101"
+    assert args.gateway_base_url == "http://localhost:8200"
+    assert args.orchestrator_base_url == "http://localhost:8201"
     # Full-mode is deliberately one language: it is the only expensive check and
     # the only one that needs credentials. The other three moved to wiring mode.
     assert args.languages == ["python"]
@@ -29,8 +29,8 @@ def test_parse_args_defaults(monkeypatch) -> None:
 def test_build_canary_command() -> None:
     command = trend._build_canary_command(
         python_executable="python",
-        gateway_base_url="http://localhost:8100",
-        orchestrator_base_url="http://localhost:8101",
+        gateway_base_url="http://localhost:8200",
+        orchestrator_base_url="http://localhost:8201",
         language="python",
         mode="full",
         timeout_seconds=60.0,

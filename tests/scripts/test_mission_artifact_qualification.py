@@ -16,8 +16,8 @@ spec.loader.exec_module(qualification)
 def test_parse_args_defaults(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["mission_artifact_qualification.py"])
     args = qualification.parse_args()
-    assert args.gateway_base_url == "http://localhost:8100"
-    assert args.orchestrator_base_url == "http://localhost:8101"
+    assert args.gateway_base_url == "http://localhost:8200"
+    assert args.orchestrator_base_url == "http://localhost:8201"
     assert args.profile_label == "shared-workers"
     assert args.timeout_seconds == 360.0
     assert args.required_chain_events == [
@@ -52,8 +52,8 @@ def test_extract_chain_records_supports_endpoint_payload_shape() -> None:
 
 def test_validate_http_url_rejects_non_http_schemes() -> None:
     assert (
-        qualification._validate_http_url("http://localhost:8100/readyz")
-        == "http://localhost:8100/readyz"
+        qualification._validate_http_url("http://localhost:8200/readyz")
+        == "http://localhost:8200/readyz"
     )
     try:
         qualification._validate_http_url("file:///tmp/test.json")
@@ -146,8 +146,8 @@ def test_run_accepts_201_created_for_mission_creation(tmp_path, monkeypatch) -> 
     output_file = tmp_path / "qualification.json"
     history_file = tmp_path / "qualification-history.jsonl"
     args = SimpleNamespace(
-        gateway_base_url="http://localhost:8100",
-        orchestrator_base_url="http://localhost:8101",
+        gateway_base_url="http://localhost:8200",
+        orchestrator_base_url="http://localhost:8201",
         prompt="Build a policy API",
         language="python",
         source="test",

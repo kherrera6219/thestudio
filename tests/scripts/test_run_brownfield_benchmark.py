@@ -136,14 +136,14 @@ def test_execute_live_project_sends_valid_mission_create_and_polls_state(monkeyp
     monkeypatch.setattr(benchmark_mod, "_http_json", fake_http_json)
     outcome = benchmark_mod._execute_live_project(
         project,
-        gateway_url="http://127.0.0.1:8100",
+        gateway_url="http://127.0.0.1:8200",
         api_key="test-key",
         poll_timeout_s=5.0,
     )
 
     post_method, post_url, post_payload, post_headers = calls[0]
     assert post_method == "POST"
-    assert post_url == "http://127.0.0.1:8100/v1/missions"
+    assert post_url == "http://127.0.0.1:8200/v1/missions"
     assert post_headers is not None and post_headers.get("Idempotency-Key")
     assert post_payload is not None
     assert "prompt" in post_payload and "mission_intent" not in post_payload

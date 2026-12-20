@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio foundation (2026-12-20)
+
+- Forked from theFactory v2.3.0 as theStudio, an AI movie studio. See `docs/STUDIO_FOUNDATION.md`.
+- Added the studio domain layer in `services/orchestrator/orchestrator/studio/`: 38-role studio roster with a factory-to-studio mapping, Short / Episode / Feature production tiers, the Producer's production brief with a rights screen and `brief_to_sow`, platform delivery specs with a master check, shot planning on the existing slice-wave scheduler, a per-production cost estimate and budget gate, and a fail-closed media provider registry with a dry-run provider.
+- Rebranded the console and desktop app to theStudio Console (`com.thestudio.console`), and isolated it from theFactory: compose project `thestudio`, desktop compose project `thestudio-app`, published images `thestudio-*`.
+- Rewrote `README.md` for the studio.
+- Moved theStudio to its own host ports so it can run next to theFactory: console 3200, API gateway 8200, orchestrator 8201, MCP 8202, dashboard 8280, Redis 6480, Qdrant 6434, Neo4j 7574/7787, Postgres 5533, PgBouncer 5534, object store 9100, Milvus 19630/9191, Jaeger 16786, OTLP 4417/4418, desktop embedded port 47731. Container-internal ports are unchanged.
+
 ### Live Human-User Browser & Brownfield UI Validation + Remediation (2026-12-11)
 
 #### Added

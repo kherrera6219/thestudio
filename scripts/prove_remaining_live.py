@@ -35,8 +35,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests" / "services"))
 from live_stack_auth import resolve_internal_service_api_key  # noqa: E402
 
-GATEWAY = "http://127.0.0.1:8100"
-MISSION_CONTROL = "http://127.0.0.1:3100"
+GATEWAY = "http://127.0.0.1:8200"
+MISSION_CONTROL = "http://127.0.0.1:3200"
 TIMEOUT = 30.0
 API_KEY = resolve_internal_service_api_key()
 COMPOSE = [

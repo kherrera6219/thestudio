@@ -29,7 +29,7 @@ Audience: Operators, maintainers, and SRE/DevOps reviewers
 | **Alertmanager** | 9093 | Alert routing and pager dispatch |
 | **Loki** | 3101 | Centralized log aggregation |
 | **Promtail** | — | Log shipping agent (runs alongside services) |
-| **Jaeger** | 16686 | Distributed trace collection and search |
+| **Jaeger** | 16786 | Distributed trace collection and search |
 
 ---
 
@@ -60,7 +60,7 @@ curl http://localhost:9093/-/ready
 curl http://localhost:3001/api/health
 
 # Jaeger
-curl http://localhost:16686/
+curl http://localhost:16786/
 ```
 
 ---
@@ -69,7 +69,7 @@ curl http://localhost:16686/
 
 **Corrected 2026-07-03** — the metric names below were fictional in a prior version of this document (`http_requests_total`, `missions_created_total`, `sse_connections_active`, `mission_state_transitions_total`, `pod_assignments_total`, `langgraph_executions_total`, `agent_heartbeats_total` do not exist). See `METRICS_SOURCE_MODULES.md` for the full, source-verified list; the tables below are a summary.
 
-### API Gateway Metrics (`:8100/metrics`)
+### API Gateway Metrics (`:8200/metrics`)
 
 | Metric | Type | Description |
 |--------|------|-------------|
@@ -80,7 +80,7 @@ curl http://localhost:16686/
 | `api_gateway_live_stream_errors_total` | Counter | Live-stream errors observed, by reason |
 | `factory_auth_failures_total` | Counter | Auth failures by reason and route_prefix |
 
-### Orchestrator Metrics (`:8101/metrics`)
+### Orchestrator Metrics (`:8201/metrics`)
 
 | Metric | Type | Description |
 |--------|------|-------------|
@@ -198,7 +198,7 @@ Configured via `configure_tracing(app, service_name="<name>")` in each service's
 
 ### Using Jaeger
 
-1. Open Jaeger UI: `http://localhost:16686`
+1. Open Jaeger UI: `http://localhost:16786`
 2. Select service from dropdown (api-gateway · orchestrator · pod-worker · audit-worker · protocol-bus-mcp · dashboard · agent-runtime)
 3. Search by `mission_id` tag to trace a specific mission end-to-end
 4. View spans across service boundaries to identify latency contributors
@@ -319,8 +319,8 @@ Run after starting the monitoring stack:
 - [ ] `curl http://localhost:9090/-/ready` returns `200`
 - [ ] `curl http://localhost:9093/-/ready` returns `200`
 - [ ] Grafana loads at `http://localhost:3001` and shows `theFactory Overview` dashboard
-- [ ] `curl http://localhost:8100/metrics` returns Prometheus-format metrics
-- [ ] `curl http://localhost:8101/metrics` returns Prometheus-format metrics
-- [ ] Jaeger UI at `http://localhost:16686` shows the instrumented services for the active profile
+- [ ] `curl http://localhost:8200/metrics` returns Prometheus-format metrics
+- [ ] `curl http://localhost:8201/metrics` returns Prometheus-format metrics
+- [ ] Jaeger UI at `http://localhost:16786` shows the instrumented services for the active profile
 - [ ] `PAGER_WEBHOOK_URL` is set for pager routing
 - [ ] At least one test alert fired and delivered (use Alertmanager `/api/v2/alerts` to inject)

@@ -112,9 +112,9 @@ def resolve_local_candidate(published: str, local_name: str, tag: str) -> str | 
         local_name,
         f"{local_name}:{tag}",
         f"{local_name}:latest",
-        f"deploy-{local_name}:latest",
-        f"thefactory-{local_name}:{tag}",
-        f"thefactory-{local_name}:latest",
+        f"thestudio-{local_name}:latest",
+        f"thestudio-{local_name}:{tag}",
+        f"thestudio-{local_name}:latest",
     ]
     for cand in candidates:
         if cand:
@@ -129,10 +129,10 @@ def get_all_target_images(registry: str, tag: str) -> list[tuple[str, str, str]]
     targets: list[tuple[str, str, str]] = []
     clean_reg = registry.rstrip("/")
     for svc in SERVICE_IMAGES:
-        pub = f"{clean_reg}/thefactory-{svc}:{tag}"
+        pub = f"{clean_reg}/thestudio-{svc}:{tag}"
         targets.append((svc, pub, pub))
     for short, local in SANDBOX_IMAGES:
-        pub = f"{clean_reg}/thefactory-{short}:{tag}"
+        pub = f"{clean_reg}/thestudio-{short}:{tag}"
         targets.append((short, pub, local))
     return targets
 

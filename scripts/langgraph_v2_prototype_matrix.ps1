@@ -1,7 +1,7 @@
 param(
-  [string]$GatewayBaseUrl = "http://localhost:8100",
-  [string]$OrchestratorBaseUrl = "http://localhost:8101",
-  [string]$OrchestratorReadyUrl = "http://localhost:8101/readyz",
+  [string]$GatewayBaseUrl = "http://localhost:8200",
+  [string]$OrchestratorBaseUrl = "http://localhost:8201",
+  [string]$OrchestratorReadyUrl = "http://localhost:8201/readyz",
   [string]$ComposeFile = "deploy/docker-compose.yaml",
   [string]$OutputFile = "docs/evidence/langgraph_v2_prototype_matrix_latest.json"
 )

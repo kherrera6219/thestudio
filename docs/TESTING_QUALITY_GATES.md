@@ -77,7 +77,7 @@ LIVE_ENABLE_DISRUPTION_TESTS=true make test-live-extended
 # Lint + unit tests
 make test-ui
 
-# E2E regression suite (requires running stack at localhost:8100 + localhost:3100)
+# E2E regression suite (requires running stack at localhost:8200 + localhost:3200)
 make test-ui-e2e
 
 # Focused AI evaluation gate

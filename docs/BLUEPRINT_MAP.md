@@ -35,7 +35,7 @@ apps/mission-control/
 │   │   ├── layout.tsx         # Left navigation and operator shell
 │   │   └── page.tsx           # Redirects to /dashboard
 │   ├── api/                   # Serverless route handlers (Next.js Route Handlers)
-│   │   ├── gateway/           # [...path] catch-all proxy to local API Gateway (:8100)
+│   │   ├── gateway/           # [...path] catch-all proxy to local API Gateway (:8200)
 │   │   ├── session/           # Operator session creation and unlock handlers
 │   │   ├── vault/             # Encrypted operator local key storage
 │   │   └── .../               # builder, operator, pm, repo, review APIs
@@ -59,7 +59,7 @@ apps/mission-control/
 ```
 
 **Wiring & Connections**:
-- **Gateway Proxy**: Client API calls route through `app/api/gateway/[...path]/route.ts`, forwarding headers/bodies to the API Gateway (`MISSION_API_BASE_URL` or `http://localhost:8100`).
+- **Gateway Proxy**: Client API calls route through `app/api/gateway/[...path]/route.ts`, forwarding headers/bodies to the API Gateway (`MISSION_API_BASE_URL` or `http://localhost:8200`).
 - **SSE Transport**: Establish direct client connection `GET /v1/stream/state` via Server-Sent Events, monitored on the main dashboard.
 
 ---
@@ -81,7 +81,7 @@ services/api-gateway/
 - **Authentication**: `AUTH_MODE` (api_key | hybrid | oidc) validated in `_require_api_key_role`. Uses constant-time check (`hmac.compare_digest`) against every key.
 - **Rate Limiting**: sliding window rate limiter (120 req/min) backed by Redis. Rate-limit keys are HMAC hashed to protect client credentials.
 - **SSE Stream**: Server-Sent Events stream `GET /v1/stream/state` with client-resumption support (`Last-Event-ID`).
-- **Proxy**: Proxy routes forward traffic to `ORCHESTRATOR_INTERNAL_BASE_URL` (:8101).
+- **Proxy**: Proxy routes forward traffic to `ORCHESTRATOR_INTERNAL_BASE_URL` (:8201).
 
 ---
 

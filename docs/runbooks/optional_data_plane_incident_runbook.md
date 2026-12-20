@@ -27,10 +27,10 @@ Audience: Operators, developers, maintainers, and auditors
 
 ```bash
 # Check which adapters are affected
-curl http://localhost:8101/health | jq '.neo4j_ready, .object_storage_ready'
+curl http://localhost:8201/health | jq '.neo4j_ready, .object_storage_ready'
 
 # Check adapter metrics
-curl http://localhost:8101/metrics | grep "orchestrator_optional_adapter_"
+curl http://localhost:8201/metrics | grep "orchestrator_optional_adapter_"
 
 # Check feature flags
 docker compose -f deploy/docker-compose.yaml exec orchestrator \
@@ -71,7 +71,7 @@ docker compose -f deploy/docker-compose.yaml ps object-store
 docker compose -f deploy/docker-compose.yaml logs object-store --tail 100
 
 # Test SeaweedFS S3 health endpoint (mapped to host port 9000, internal 8333)
-curl http://localhost:9000/status
+curl http://localhost:9100/status
 ```
 
 Common causes:
@@ -128,10 +128,10 @@ These tests validate Neo4j and object-store (SeaweedFS S3) disruption recovery b
 
 ```bash
 # Adapter readiness back up
-curl http://localhost:8101/health | jq '.neo4j_ready, .object_storage_ready'
+curl http://localhost:8201/health | jq '.neo4j_ready, .object_storage_ready'
 
 # Error rate back to baseline
-curl http://localhost:8101/metrics | grep "mirror_writes_total"
+curl http://localhost:8201/metrics | grep "mirror_writes_total"
 
 # Check alert resolved in Alertmanager
 curl http://localhost:9093/api/v2/alerts | jq '[.[] | select(.status.state == "firing")]'

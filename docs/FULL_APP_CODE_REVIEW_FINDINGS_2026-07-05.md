@@ -101,7 +101,7 @@ Any reader of this document should treat "the app" as **the web-app path
 | 20 | Scripts | `force_stop.py` always tears down full pairing even in `--condensed` mode | Medium-High |
 | 21 | Frontend | Chat sessions (up to 30, full message text) persist unencrypted in `localStorage` indefinitely | Medium |
 | 22 | Frontend | No consistent 401/403 handling; `app/unlock/page.tsx` is an effectively dead stub | Medium |
-| 23 | Deploy | `CORS_ALLOW_ORIGINS` hardcoded to `localhost:3100`, never overridden for prod | Medium |
+| 23 | Deploy | `CORS_ALLOW_ORIGINS` hardcoded to `localhost:3200`, never overridden for prod | Medium |
 | 24 | Deploy/Scripts | `--condensed` dev profile uses the base compose file alone, including volume-destroying `down -v` — intentional but unguarded against drift | Medium |
 | 25 | Scripts | Weak well-known default secrets (`operator-key`, `dev-oidc-shared-secret`) forgeable if env unset | Medium |
 | 26 | Agent-Runtime | `SERVICE_API_KEY` defaults to well-known `"worker-key"` if env unset | Medium |
@@ -337,7 +337,7 @@ documentation, Dockerfiles, and GitHub Actions workflows.
    has zero references to these variables, and no app-level fail-fast check
    exists to catch a production deployment still running on default
    credentials.
-3. **(Medium)** `CORS_ALLOW_ORIGINS` is hardcoded to `http://localhost:3100`
+3. **(Medium)** `CORS_ALLOW_ORIGINS` is hardcoded to `http://localhost:3200`
    in the base compose file and is never overridden in the prod overlay
    (confirmed via `docker compose config` merge). This is not a
    wildcard-CORS vulnerability — `api_gateway/main.py:1660-1661` already

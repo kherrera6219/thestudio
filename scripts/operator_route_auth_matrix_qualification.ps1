@@ -1,5 +1,5 @@
 param(
-  [string]$BaseUrl = "http://localhost:8100",
+  [string]$BaseUrl = "http://localhost:8200",
   [string]$ComposeFile = "deploy/docker-compose.yaml",
   [string]$OutputFile = "docs/evidence/operator_route_oidc_matrix_latest.json",
   # Without -Execute, the qualification runs in dry-run mode: it prints the

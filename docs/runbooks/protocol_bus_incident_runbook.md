@@ -5,7 +5,7 @@ Last updated: 2026-05-30
 Status: Canonical  
 Audience: Operators, developers, maintainers, and auditors
 
-**Applies to:** Protocol Bus MCP service (`:8102`), Redis Streams-based event routing, protocol message failures
+**Applies to:** Protocol Bus MCP service (`:8202`), Redis Streams-based event routing, protocol message failures
 **Impact:** When the protocol bus is degraded, agent-to-agent protocol messages fail or are dropped to the DLQ. Core mission HTTP flow continues unaffected.
 
 ---
@@ -14,7 +14,7 @@ Audience: Operators, developers, maintainers, and auditors
 
 | Symptom | Severity | Signs |
 |---------|----------|-------|
-| Protocol Bus MCP down | HIGH | `http://localhost:8102/health` returns non-200 or no response |
+| Protocol Bus MCP down | HIGH | `http://localhost:8202/health` returns non-200 or no response |
 | Protocol validation failures | MEDIUM | Messages appear in DLQ (`GET /dlq?protocol=<name>`) |
 | Redis stream stall | HIGH | Consumer group lag growing; agents not receiving messages |
 | DLQ growing | MEDIUM | `/dlq` returns increasing message count across protocols |
@@ -38,7 +38,7 @@ These are improvements. A 503 means Redis is down; a 409 means a legitimate repl
 
 ```bash
 # Check service health
-curl http://localhost:8102/health
+curl http://localhost:8202/health
 
 # Check container status
 docker compose -f deploy/docker-compose.yaml ps protocol-bus-mcp
@@ -80,7 +80,7 @@ docker compose -f deploy/docker-compose.yaml exec redis \
 # Check DLQ for each protocol
 for proto in alpha beta delta sigma omega rho; do
   echo "=== $proto ==="
-  curl -s "http://localhost:8102/dlq?protocol=$proto" | jq 'length'
+  curl -s "http://localhost:8202/dlq?protocol=$proto" | jq 'length'
 done
 ```
 
@@ -99,7 +99,7 @@ done
 
 ```bash
 # Inspect DLQ messages for specific protocol
-curl http://localhost:8102/dlq?protocol=alpha | jq '.[0]'
+curl http://localhost:8202/dlq?protocol=alpha | jq '.[0]'
 ```
 
 Check for:
@@ -122,15 +122,15 @@ docker compose -f deploy/docker-compose.yaml restart protocol-bus-mcp
 
 After restart:
 ```bash
-curl http://localhost:8102/health
-curl http://localhost:8102/readyz
+curl http://localhost:8202/health
+curl http://localhost:8202/readyz
 ```
 
 ### Drain and Replay DLQ (if messages are valid but routing failed)
 
 ```bash
 # Get DLQ messages
-curl http://localhost:8102/dlq?protocol=alpha > /tmp/dlq-alpha.json
+curl http://localhost:8202/dlq?protocol=alpha > /tmp/dlq-alpha.json
 
 # Replay each message
 # Note: Manual replay is a POST to /send with the same payload and correct headers
@@ -153,11 +153,11 @@ docker compose -f deploy/docker-compose.yaml restart protocol-bus-mcp pod-worker
 
 ```bash
 # Health and readiness
-curl http://localhost:8102/health
-curl http://localhost:8102/readyz
+curl http://localhost:8202/health
+curl http://localhost:8202/readyz
 
 # Send a test message
-curl -X POST http://localhost:8102/send \
+curl -X POST http://localhost:8202/send \
   -H "x-api-key: mcp-local-key" \
   -H "x-agent-id: AGENT-02-CEO" \
   -H "Content-Type: application/json" \
@@ -171,7 +171,7 @@ curl -X POST http://localhost:8102/send \
   }'
 
 # Confirm DLQ is clear
-curl http://localhost:8102/dlq?protocol=sigma | jq 'length'
+curl http://localhost:8202/dlq?protocol=sigma | jq 'length'
 ```
 
 ---

@@ -16,8 +16,8 @@ spec.loader.exec_module(canary)
 def test_parse_args_defaults(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["dedicated_agent_canary_rollout.py"])
     args = canary.parse_args()
-    assert args.gateway_base_url == "http://localhost:8100"
-    assert args.orchestrator_base_url == "http://localhost:8101"
+    assert args.gateway_base_url == "http://localhost:8200"
+    assert args.orchestrator_base_url == "http://localhost:8201"
     assert args.profile_label == "dedicated-agent-canary"
     assert args.language == "python"
     assert args.required_chain_events == [
@@ -154,8 +154,8 @@ def test_run_accepts_201_created_for_mission_creation(tmp_path, monkeypatch) -> 
 
     output_file = tmp_path / "canary.json"
     args = SimpleNamespace(
-        gateway_base_url="http://localhost:8100",
-        orchestrator_base_url="http://localhost:8101",
+        gateway_base_url="http://localhost:8200",
+        orchestrator_base_url="http://localhost:8201",
         prompt="Build a policy API",
         language="python",
         source="test",

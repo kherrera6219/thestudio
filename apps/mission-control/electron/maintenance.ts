@@ -3,7 +3,7 @@
  *
  * Run by NSIS under plain Node:
  *   set ELECTRON_RUN_AS_NODE=1
- *   "theFactory Mission Control.exe" maintenance.js <stop|down|purge>
+ *   "theStudio Console.exe" maintenance.js <stop|down|purge>
  *       --deploy-dir <resources\deploy> --env <backend.env> --version <x.y.z>
  *
  * Every line on stdout is shown in the uninstaller's progress window
@@ -126,7 +126,7 @@ if (require.main === module) {
     const parsed = parseArgs(process.argv.slice(2));
     process.exitCode = runMaintenance(parsed, (line) => console.log(line));
   } catch (error) {
-    console.log(`theFactory maintenance: ${error instanceof Error ? error.message : String(error)}`);
+    console.log(`theStudio maintenance: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 2;
   }
 }

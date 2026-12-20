@@ -18,7 +18,7 @@ const monoFont = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Holy Grail Refinery — Mission Control",
+  title: "theStudio — Studio Console",
   description: "Multi-agent AI software manufacturing system — mission intake, orchestration, and operator control.",
 };
 

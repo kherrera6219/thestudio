@@ -151,8 +151,8 @@ def main(argv: list[str] | None = None):
     
     # 2. Aggressive Port Cleanup
     print("\n[2/3] Cleaning up lingering local processes and port bindings...")
-    # Essential ports: 3000 (Local UI), 3100 (Docker UI), 8100-8102 (APIs), 8180 (Dashboard)
-    target_ports = [3000, 3100, 8100, 8101, 8102, 8180]
+    # Essential ports: 3000 (Local UI), 3200 (Docker UI), 8200-8202 (APIs), 8280 (Dashboard)
+    target_ports = [3000, 3200, 8200, 8201, 8202, 8280]
     for port in target_ports:
         kill_port(port)
     

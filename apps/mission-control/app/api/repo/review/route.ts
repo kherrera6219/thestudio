@@ -25,7 +25,7 @@ import {
 export const runtime = "nodejs";
 
 function orchestratorInternalBaseUrl(): string {
-  return process.env.ORCHESTRATOR_INTERNAL_BASE_URL?.trim() || "http://localhost:8101";
+  return process.env.ORCHESTRATOR_INTERNAL_BASE_URL?.trim() || "http://localhost:8201";
 }
 
 function internalServiceApiKey(): string {

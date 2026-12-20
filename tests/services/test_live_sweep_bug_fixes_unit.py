@@ -77,7 +77,7 @@ def test_brownfield_live_runner_rejects_dry_run_even_if_passed_flag_set(
     monkeypatch.setattr(bench, "_http_json", fake_http_json)
     scorecard = run_benchmark(
         mode="live",
-        gateway_url="http://127.0.0.1:8100",
+        gateway_url="http://127.0.0.1:8200",
         api_key="test-key",
     )
     assert scorecard["honest_pass_count"] == 0

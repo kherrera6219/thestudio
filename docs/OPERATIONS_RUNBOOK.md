@@ -37,22 +37,22 @@ containers — they already pass the correct two-file combination and
 ## Core Health Checks
 
 1. `docker compose -f deploy/docker-compose.yaml ps`
-2. `curl http://localhost:8100/health`
-3. `curl http://localhost:8101/health`
-4. `curl http://localhost:8102/health`  # Protocol Bus MCP (formerly Semantic Bus MCP)
-5. `curl http://localhost:8180/health`
-6. `curl http://localhost:3100`
-7. `curl http://localhost:8100/readyz`
-8. `curl http://localhost:8101/readyz`
-9. `curl http://localhost:8100/metrics | head`
-10. `curl http://localhost:8101/metrics | head`
+2. `curl http://localhost:8200/health`
+3. `curl http://localhost:8201/health`
+4. `curl http://localhost:8202/health`  # Protocol Bus MCP (formerly Semantic Bus MCP)
+5. `curl http://localhost:8280/health`
+6. `curl http://localhost:3200`
+7. `curl http://localhost:8200/readyz`
+8. `curl http://localhost:8201/readyz`
+9. `curl http://localhost:8200/metrics | head`
+10. `curl http://localhost:8201/metrics | head`
 
 ## Protocol Bus
 
 > Formerly **Semantic Bus**. The service is `protocol-bus-mcp` (was `semantic-bus-mcp`).
 
 1. Health check:
-   - `curl http://localhost:8102/health`
+   - `curl http://localhost:8202/health`
 2. Logs:
    - `docker compose -f deploy/docker-compose.yaml logs protocol-bus-mcp --tail 100`
 3. Restart the bus:
@@ -71,17 +71,17 @@ containers — they already pass the correct two-file combination and
    - Grafana: `http://localhost:3001`
    - Loki: `http://localhost:3101`
    - Alertmanager: `http://localhost:9093`
-   - Jaeger: `http://localhost:16686`
+   - Jaeger: `http://localhost:16786`
 3. Stop:
    - `docker compose -f deploy/docker-compose.monitoring.yaml down -v`
 
 ## Tracing and Pager Checks
 
 1. Verify tracing is enabled for core services:
-   - `curl http://localhost:8100/readyz`
-   - `curl http://localhost:8101/readyz`
+   - `curl http://localhost:8200/readyz`
+   - `curl http://localhost:8201/readyz`
 2. Verify Jaeger UI is reachable:
-   - `curl http://localhost:16686`
+   - `curl http://localhost:16786`
 3. Verify Alertmanager is healthy:
    - `curl http://localhost:9093/-/ready`
 4. Verify pager webhook configuration in monitoring stack:
@@ -90,11 +90,11 @@ containers — they already pass the correct two-file combination and
 ## Mission Pipeline Smoke Test
 
 1. Submit mission:
-   - `curl -X POST http://localhost:8100/v1/missions -H "Content-Type: application/json" -H "Idempotency-Key: runbook-mission-001" -d "{\"prompt\":\"Build a policy API\",\"requested_target_language\":\"python\",\"metadata\":{\"source\":\"runbook\"}}"`
+   - `curl -X POST http://localhost:8200/v1/missions -H "Content-Type: application/json" -H "Idempotency-Key: runbook-mission-001" -d "{\"prompt\":\"Build a policy API\",\"requested_target_language\":\"python\",\"metadata\":{\"source\":\"runbook\"}}"`
 2. Poll mission:
-   - `curl http://localhost:8100/v1/missions/<mission_id>`
+   - `curl http://localhost:8200/v1/missions/<mission_id>`
 3. Fetch events:
-   - `curl http://localhost:8100/v1/missions/<mission_id>/events?limit=20`
+   - `curl http://localhost:8200/v1/missions/<mission_id>/events?limit=20`
 4. Verify DB state:
    - `docker exec deploy-postgres-1 psql -U postgres -d ulr -c "select mission_id, state, updated_at from missions order by updated_at desc limit 5;"`
 5. Verify idempotency replay:
@@ -103,27 +103,27 @@ containers — they already pass the correct two-file combination and
 ## Agent Runtime and Persona Validation
 
 1. Check runtime snapshot includes all agents:
-   - `curl -H "x-api-key: operator-key" http://localhost:8100/v1/operations/agents | jq ".total_agents"`
+   - `curl -H "x-api-key: operator-key" http://localhost:8200/v1/operations/agents | jq ".total_agents"`
    - expected: `41`
 2. Validate persona profile object exists:
-   - `curl -H "x-api-key: operator-key" http://localhost:8100/v1/operations/agents | jq ".agents[0].persona_profile | keys"`
+   - `curl -H "x-api-key: operator-key" http://localhost:8200/v1/operations/agents | jq ".agents[0].persona_profile | keys"`
 3. Validate standards/evidence extension fields:
-   - `curl -H "x-api-key: operator-key" http://localhost:8100/v1/operations/agents | jq ".agents[0].persona_profile.standards_alignment | length"`
-   - `curl -H "x-api-key: operator-key" http://localhost:8100/v1/operations/agents | jq ".agents[0].persona_profile.evidence_sources | length"`
+   - `curl -H "x-api-key: operator-key" http://localhost:8200/v1/operations/agents | jq ".agents[0].persona_profile.standards_alignment | length"`
+   - `curl -H "x-api-key: operator-key" http://localhost:8200/v1/operations/agents | jq ".agents[0].persona_profile.evidence_sources | length"`
 4. Validate integration metadata:
-   - `curl -H "x-api-key: operator-key" http://localhost:8100/v1/operations/agent-integrations | jq ".persona_profile_framework, .persona_profile_extensions, .standards_evidence_last_verified"`
+   - `curl -H "x-api-key: operator-key" http://localhost:8200/v1/operations/agent-integrations | jq ".persona_profile_framework, .persona_profile_extensions, .standards_evidence_last_verified"`
 
 ## Auth Checks
 
 1. Valid mutation:
-   - `curl -X POST http://localhost:8100/v1/missions/<mission_id>/state -H "x-api-key: operator-key" -H "Content-Type: application/json" -d "{\"new_state\":\"FAILED\",\"expected_state\":\"RUNNING\"}"`
+   - `curl -X POST http://localhost:8200/v1/missions/<mission_id>/state -H "x-api-key: operator-key" -H "Content-Type: application/json" -d "{\"new_state\":\"FAILED\",\"expected_state\":\"RUNNING\"}"`
 2. Unauthorized mutation:
-   - `curl -X POST http://localhost:8100/v1/missions/<mission_id>/state -H "x-api-key: viewer-key" -H "Content-Type: application/json" -d "{\"new_state\":\"FAILED\"}"`
+   - `curl -X POST http://localhost:8200/v1/missions/<mission_id>/state -H "x-api-key: viewer-key" -H "Content-Type: application/json" -d "{\"new_state\":\"FAILED\"}"`
 3. OIDC operator-route check (`AUTH_MODE=oidc`):
    - Missing bearer token should fail:
-     - `curl -i http://localhost:8100/v1/operations/summary`
+     - `curl -i http://localhost:8200/v1/operations/summary`
    - Valid bearer token with `OIDC_OPERATOR_ROLE` should pass:
-     - `curl -i http://localhost:8100/v1/operations/summary -H "Authorization: Bearer <token-with-observe-role>"`
+     - `curl -i http://localhost:8200/v1/operations/summary -H "Authorization: Bearer <token-with-observe-role>"`
 
 ## Agent Service Key Checks
 
@@ -216,7 +216,7 @@ append-only and tamper-evident:
   REVOKE above. Default window is `AUDIT_RETENTION_DAYS` (90).
 - **Run retention:**
   - `make prune-audit` (override with `RETENTION_DAYS=30 make prune-audit`)
-  - or `curl -X POST -H "x-api-key: $ORCHESTRATOR_ADMIN_API_KEY" "http://localhost:8101/v1/maintenance/prune-audit?retention_days=90"`
+  - or `curl -X POST -H "x-api-key: $ORCHESTRATOR_ADMIN_API_KEY" "http://localhost:8201/v1/maintenance/prune-audit?retention_days=90"`
 - Schedule `make prune-audit` from cron/systemd-timer; it is idempotent and safe
   to run repeatedly.
 
@@ -268,15 +268,15 @@ recreate containers on a full-dedicated-agent deployment.
 1. Confirm feature flags:
    - `docker compose -f deploy/docker-compose.yaml exec orchestrator printenv NEO4J_ENABLED OBJECT_STORAGE_ENABLED`
 2. Confirm adapter readiness in health:
-   - `curl http://localhost:8101/health | jq ".neo4j_ready, .object_storage_ready"`
+   - `curl http://localhost:8201/health | jq ".neo4j_ready, .object_storage_ready"`
 3. Confirm optional adapter telemetry exists:
-   - `curl http://localhost:8101/metrics | rg "orchestrator_optional_adapter_"`
+   - `curl http://localhost:8201/metrics | rg "orchestrator_optional_adapter_"`
 4. If adapter alerts fire, follow:
    - `docs/runbooks/optional_data_plane_incident_runbook.md`
 5. Run live qualification (when extended profile is active):
    - `LIVE_ENABLE_DISRUPTION_TESTS=true make test-live-extended`
 6. Verify Milvus readiness when enabled:
-   - `curl http://localhost:8101/health | jq ".milvus_uri, .milvus_ready"`
+   - `curl http://localhost:8201/health | jq ".milvus_uri, .milvus_ready"`
 
 ## Automation Scripts
 

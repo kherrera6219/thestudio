@@ -17,7 +17,7 @@ import path from "path";
  * would let the installed app's uninstaller (`down -v`) delete a developer's
  * own stack and data.
  */
-export const COMPOSE_PROJECT = "thefactory-app";
+export const COMPOSE_PROJECT = "thestudio-app";
 
 /** Registry the release workflow publishes to (see .github/workflows/release.yml). */
 export const DEFAULT_IMAGE_REGISTRY = "ghcr.io/kherrera6219";
@@ -69,7 +69,7 @@ export function imageTagForVersion(appVersion: string): string {
 }
 
 export function publishedImage(name: string, tag: string, registry = DEFAULT_IMAGE_REGISTRY): string {
-  return `${registry.replace(/\/+$/, "")}/thefactory-${name}:${tag}`;
+  return `${registry.replace(/\/+$/, "")}/thestudio-${name}:${tag}`;
 }
 
 /** Every image a first run pulls, in the order the progress window shows. */
@@ -109,24 +109,24 @@ export function localImageCandidates(image: string, tag: string): string[] {
 
   // 2. Service image matching
   for (const svc of SERVICE_IMAGES) {
-    if (image.includes(`thefactory-${svc}`)) {
-      candidates.push(`thefactory-${svc}:${tag}`);
-      candidates.push(`thefactory-${svc}:latest`);
-      candidates.push(`thefactory-app-${svc}:latest`);
+    if (image.includes(`thestudio-${svc}`)) {
+      candidates.push(`thestudio-${svc}:${tag}`);
+      candidates.push(`thestudio-${svc}:latest`);
+      candidates.push(`thestudio-app-${svc}:latest`);
       candidates.push(`thefactory/${svc}:${tag}`);
       candidates.push(`thefactory/${svc}:latest`);
-      candidates.push(`deploy-${svc}:latest`);
-      candidates.push(`deploy-${svc}`);
+      candidates.push(`thestudio-${svc}:latest`);
+      candidates.push(`thestudio-${svc}`);
       if (svc === "pod-worker") {
-        candidates.push("thefactory-app-pod-a-worker:latest");
-        candidates.push("thefactory-app-pod-b-worker:latest");
-        candidates.push("thefactory-app-pod-c-worker:latest");
-        candidates.push("thefactory-app-pod-d-worker:latest");
-        candidates.push("deploy-pod-a-worker:latest");
-        candidates.push("deploy-pod-a-worker");
-        candidates.push("deploy-pod-b-worker:latest");
-        candidates.push("deploy-pod-c-worker:latest");
-        candidates.push("deploy-pod-d-worker:latest");
+        candidates.push("thestudio-app-pod-a-worker:latest");
+        candidates.push("thestudio-app-pod-b-worker:latest");
+        candidates.push("thestudio-app-pod-c-worker:latest");
+        candidates.push("thestudio-app-pod-d-worker:latest");
+        candidates.push("thestudio-pod-a-worker:latest");
+        candidates.push("thestudio-pod-a-worker");
+        candidates.push("thestudio-pod-b-worker:latest");
+        candidates.push("thestudio-pod-c-worker:latest");
+        candidates.push("thestudio-pod-d-worker:latest");
       }
     }
   }
@@ -315,7 +315,7 @@ export const EMBEDDED_SERVER_SECRETS = [
 ] as const;
 
 export function gatewayBaseUrl(backend: Record<string, string>): string {
-  return `http://localhost:${backend.API_GATEWAY_HOST_PORT || "8100"}`;
+  return `http://localhost:${backend.API_GATEWAY_HOST_PORT || "8200"}`;
 }
 
 /**
@@ -336,7 +336,7 @@ export function embeddedServerEnv(
   const env: Record<string, string> = {
     MISSION_API_BASE_URL: gatewayBaseUrl(backend),
     NEXT_PUBLIC_API_BASE_URL: gatewayBaseUrl(backend),
-    ORCHESTRATOR_INTERNAL_BASE_URL: `http://localhost:${backend.ORCHESTRATOR_HOST_PORT || "8101"}`,
+    ORCHESTRATOR_INTERNAL_BASE_URL: `http://localhost:${backend.ORCHESTRATOR_HOST_PORT || "8201"}`,
     ...(trimmedToken
       ? { MISSION_CONTROL_DESKTOP_TOKEN: trimmedToken }
       : {

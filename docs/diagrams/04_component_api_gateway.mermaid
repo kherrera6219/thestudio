@@ -12,7 +12,7 @@ flowchart TB
     end
 
     Redis[(Redis Cache & Lock)]
-    Orch["Orchestrator\nFastAPI :8101"]
+    Orch["Orchestrator\nFastAPI :8201"]
 
     Operator & Client -->|Requests| Entry
     Entry -->|Validates Keys/Tokens| Auth

@@ -21,8 +21,8 @@ from live_stack_auth import (
 # 0.02s. That inflated the first request past the old 4s timeout, whose
 # OSError the probe read as "stack unreachable", producing a green run that
 # verified nothing.
-GATEWAY_BASE_URL = os.getenv("LIVE_GATEWAY_URL", "http://127.0.0.1:8100").rstrip("/")
-ORCHESTRATOR_BASE_URL = os.getenv("LIVE_ORCHESTRATOR_URL", "http://127.0.0.1:8101").rstrip("/")
+GATEWAY_BASE_URL = os.getenv("LIVE_GATEWAY_URL", "http://127.0.0.1:8200").rstrip("/")
+ORCHESTRATOR_BASE_URL = os.getenv("LIVE_ORCHESTRATOR_URL", "http://127.0.0.1:8201").rstrip("/")
 HTTP_TIMEOUT_SECONDS = http_timeout_seconds()
 # Generous on purpose: a cold gateway can take several seconds to answer /readyz,
 # and a probe that times out would produce a false "stack is down" skip -- exactly
