@@ -254,6 +254,26 @@ returns the master, its SRT captions and its measurements.
   approval, rights and drafts needed. `POST /internal/studio/benchmark` stores each run and
   compares it with the last; `GET` lists runs. No media is generated.
 
+## Provenance and AI labels (build-out PR 8b)
+
+- **Every generated asset** keeps `metadata.provenance`: AI-generated flag, provider,
+  model, the provider terms URL and the date the studio last checked them, and a SHA-256
+  of the final prompt (`studio/provenance.py`).
+- **Every master** gets a provenance manifest (`thestudio.provenance.v1`): its
+  ingredients (clips, frames, voice, music, character and location references) with
+  provider, model, terms and digests, the master's own SHA-256, and the platform's
+  AI-disclosure step. The manifest is stored next to the master and served at
+  `GET /internal/productions/{id}/masters/{asset_id}/provenance` (gateway
+  `/v1/productions/...`). The render worker writes `ai_generated=true`, the manifest digest
+  and an AI-generated comment into the MP4's metadata; the technical check reads them back.
+- **Approval needs it:** a production cannot be approved unless the newest master of each
+  platform carries its manifest, the AI flag, the embedded tag and a disclosure step. The
+  Screening page shows the label to set at upload (TikTok "AI-generated content", YouTube
+  "Altered or synthetic content", Meta "AI info") and links the manifest.
+- **Not yet:** the manifest is not a signed C2PA claim. Signing needs a certificate; the
+  manifest keeps the C2PA shape (claim generator, ingredients, digests) so it can be signed
+  later. Google's own SynthID watermark stays in Gemini-generated pictures and video.
+
 ## What carried over unchanged
 
 The platform is kept as it was in theFactory v2.3.0: the API gateway and auth, the

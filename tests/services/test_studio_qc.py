@@ -199,7 +199,7 @@ class _Studio:
                 "measurements": {"width": spec["width"], "height": spec["height"], "fps": spec["fps"],
                                  "duration_s": sum(c["duration_s"] for c in spec["clips"]),
                                  "integrated_lufs": spec["target_lufs"], "true_peak_db": -2.0,
-                                 "has_audio": True}}
+                                 "has_audio": True, "tags": dict(spec.get("metadata") or {})}}
 
     async def model(self, **kwargs):
         if kwargs["agent_id"] == studio_qc.CREATIVE_QC_AGENT_ID:

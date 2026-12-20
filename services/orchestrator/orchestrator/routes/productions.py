@@ -1028,6 +1028,34 @@ async def get_asset_content(
     )
 
 
+@router.get("/internal/productions/{production_id}/masters/{asset_id}/provenance")
+async def get_master_provenance(
+    request: Request,
+    production_id: str,
+    asset_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """A master's provenance manifest: ingredients, digests, AI label and disclosure step."""
+    import json
+
+    pid = _route_id(production_id, "production_id")
+    aid = _route_id(asset_id, "asset_id")
+    masters = await _call(request, sp.list_assets, pid, kind="master")
+    master = next((m for m in masters if m["asset_id"] == aid), None)
+    record = ((master or {}).get("metadata") or {}).get("provenance") or {}
+    if not record.get("manifest_uri"):
+        raise HTTPException(status_code=404, detail="no provenance for this master")
+    try:
+        body = await asyncio.to_thread(
+            studio_render.load_bytes, request.app.state.settings, str(record["manifest_uri"])
+        )
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - storage outage
+        raise HTTPException(status_code=503, detail="object storage unavailable") from exc
+    return {"manifest_sha256": record.get("manifest_sha256"), "manifest": json.loads(body)}
+
+
 @router.post("/internal/productions/{production_id}/review")
 async def review_production(
     request: Request,

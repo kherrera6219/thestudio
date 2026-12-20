@@ -345,12 +345,14 @@ def _shot_production(storage, media, platforms=("tiktok", "youtube")) -> str:
         key = f"productions/{pid}/video/{shot}.mp4"
         storage[key] = media[name]
         sp.record_asset(None, pid, kind="video", uri=f"s3://studio/{key}", role="clip",
-                        shot_plan_id=shot, mime_type="video/mp4", duration_s=3.0)
+                        shot_plan_id=shot, mime_type="video/mp4", duration_s=3.0,
+                        provider="gemini", model="veo")
     for kind, name in (("music", "score.wav"), ("voice", "line.wav")):
         key = f"productions/{pid}/{kind}/{name}"
         storage[key] = media[name]
         sp.record_asset(None, pid, kind=kind, uri=f"s3://studio/{key}", role=kind,
-                        shot_plan_id="s1" if kind == "voice" else None, mime_type="audio/wav")
+                        shot_plan_id="s1" if kind == "voice" else None, mime_type="audio/wav",
+                        provider="gemini", model="tts")
     return pid
 
 

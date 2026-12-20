@@ -898,6 +898,11 @@ export type StudioMaster = {
     technical_issues?: string[];
     measurements?: { integrated_lufs?: number | null; true_peak_db?: number | null };
     stills?: string[];
+    provenance?: {
+      manifest_sha256?: string;
+      ai_generated?: boolean;
+      disclosure?: { platform: string; label: string; how: string };
+    };
   };
 };
 
@@ -933,6 +938,12 @@ export async function getStudioMasters(productionId: string): Promise<StudioMast
 export function studioAssetUrl(productionId: string, assetId: string): string {
   return missionApiUrl(
     `/v1/productions/${encodeURIComponent(productionId)}/assets/${encodeURIComponent(assetId)}/content`,
+  );
+}
+
+export function studioProvenanceUrl(productionId: string, assetId: string): string {
+  return missionApiUrl(
+    `/v1/productions/${encodeURIComponent(productionId)}/masters/${encodeURIComponent(assetId)}/provenance`,
   );
 }
 

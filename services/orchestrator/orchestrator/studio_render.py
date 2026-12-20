@@ -13,13 +13,15 @@ import asyncio
 import base64
 import functools
 import hashlib
+import json
 import logging
 import os
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from . import storage_productions as sp
-from .studio import edit
+from .studio import edit, provenance
+from .studio import shoot as shoot_rules
 from .studio.production_records import ProductionError
 
 LOGGER = logging.getLogger(__name__)
@@ -172,15 +174,41 @@ async def run_render(
             data = await asyncio.to_thread(load_bytes, settings, uri)
             inputs[name] = base64.b64encode(data).decode("ascii")
     platforms = list((production.get("brief") or {}).get("platforms") or [])
+    by_id = {a["asset_id"]: a for a in assets}
+    used = [by_id[asset_id] for asset_id, _ in sources if asset_id in by_id]
+    used += [a for a in assets if a.get("role") in shoot_rules.REFERENCE_ROLES]
+    ingredients = list({a["asset_id"]: a for a in used}.values())
     masters: list[dict[str, Any]] = []
     for platform in edit.masters_for(platforms):
         spec = edit.render_spec(cut, platform, cues=cues, music=music, voice=voice)
+        draft = provenance.ingredients_manifest(production, platform.key, ingredients)
+        tags = provenance.embedded_tags(draft)
+        spec["metadata"] = tags
         result = await client.render({"spec": spec, "inputs": inputs})
         body = base64.b64decode(result["master_b64"])
         measurements = dict(result.get("measurements") or {})
         captioned = bool(result.get("captions_burned"))
         issues = edit.technical_check(platform, measurements, captioned=captioned or not cues)
         stored = await asyncio.to_thread(_put, settings, production_id, "master", body, "video/mp4", "mp4")
+        manifest = provenance.final_manifest(
+            draft, master_sha256=str(stored["digest"]), embedded=tags
+        )
+        manifest_body = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
+        saved_manifest = await asyncio.to_thread(
+            _put, settings, production_id, "provenance", manifest_body, "application/json", "json"
+        )
+        record = {
+            "manifest_sha256": provenance.manifest_digest(manifest),
+            "manifest_uri": saved_manifest["uri"],
+            "ai_generated": True,
+            "disclosure": draft["disclosure"],
+            "ingredients": draft["ingredients"],
+            "embedded_tags": tags,
+            "c2pa_signed": False,
+        }
+        issues += provenance.check_master(
+            {"metadata": {"provenance": record, "measurements": measurements}}
+        )
         caption_asset = None
         if result.get("captions_srt"):
             srt = str(result["captions_srt"]).encode("utf-8")
@@ -211,6 +239,7 @@ async def run_render(
                     "shots": [i.shot_id for i in cut.items],
                     "stills": [i.shot_id for i in cut.items if i.still],
                     "render_seconds": result.get("render_seconds"),
+                    "provenance": record,
                 },
             )
         )
@@ -240,6 +269,21 @@ async def run_render(
     return report
 
 
+def _require_publishable(settings: Any, production_id: str) -> None:
+    """Approval needs the newest master of every platform to carry its provenance and AI label."""
+    newest: dict[str, dict[str, Any]] = {}
+    for master in sp.list_assets(settings, production_id, kind="master"):
+        current = newest.get(master.get("role") or "")
+        if current is None or str(master.get("created_at")) > str(current.get("created_at")):
+            newest[master.get("role") or ""] = master
+    if not newest:
+        raise ProductionError("there is no master to approve")
+    for role, master in newest.items():
+        problems = provenance.check_master(master)
+        if problems:
+            raise ProductionError(f"the {role} master is not ready to publish: {'; '.join(problems)}")
+
+
 def record_review(
     settings: Any,
     production_id: str,
@@ -257,6 +301,8 @@ def record_review(
         target = edit.review_decision(production["status"], decision)
     except ValueError as exc:
         raise ProductionError(str(exc)) from exc
+    if decision == "approve":
+        _require_publishable(settings, production_id)
     clean_notes = str(notes or "").strip()[:4000]
     if decision == "changes" and not clean_notes:
         raise ProductionError("notes are required to send a cut back")
