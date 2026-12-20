@@ -36,7 +36,6 @@ def _alerts(**kwargs):
         redis_ready=True,
         db_ready=True,
         protocol_ready=True,
-        consumer_running=True,
         state_counts={},
         blocked_completion_count=0,
         limit=50,

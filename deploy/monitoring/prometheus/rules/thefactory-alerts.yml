@@ -28,24 +28,6 @@ groups:
           summary: Protocol Bus MCP is down
           description: Prometheus cannot scrape protocol-bus-mcp for 2 minutes.
 
-      - alert: PodWorkerDown
-        expr: min(up{job="pod-workers"}) == 0
-        for: 2m
-        labels:
-          severity: high
-        annotations:
-          summary: One or more pod workers are down
-          description: At least one pod worker target has been unreachable for 2 minutes.
-
-      - alert: AuditWorkerDown
-        expr: up{job="audit-worker"} == 0
-        for: 2m
-        labels:
-          severity: high
-        annotations:
-          summary: Audit worker is down
-          description: Prometheus cannot scrape audit-worker for 2 minutes.
-
   - name: thefactory-api-errors
     rules:
       - alert: ApiGateway5xxRateHigh
@@ -106,36 +88,6 @@ groups:
         annotations:
           summary: Orchestrator error budget burn is elevated
           description: Orchestrator 5xx burn rate is above 6x the 99.9% availability budget over 1 hour.
-          runbook: docs/OPERATIONS_RUNBOOK.md
-
-      - alert: PodWorkerAgentLatencyP99High
-        expr: histogram_quantile(0.99, sum by (le, agent_id) (rate(pod_worker_task_latency_seconds_bucket{agent_id!="UNKNOWN"}[10m]))) > 20
-        for: 10m
-        labels:
-          severity: warning
-        annotations:
-          summary: Pod worker agent latency is elevated
-          description: Pod worker p99 task latency is above 20s for agent {{ $labels.agent_id }}.
-          runbook: docs/OPERATIONS_RUNBOOK.md
-
-      - alert: DedicatedAgentRuntimeLatencyP99High
-        expr: histogram_quantile(0.99, sum by (le, agent_id) (rate(agent_runtime_task_latency_seconds_bucket[10m]))) > 20
-        for: 10m
-        labels:
-          severity: warning
-        annotations:
-          summary: Dedicated agent runtime latency is elevated
-          description: Dedicated runtime p99 task latency is above 20s for agent {{ $labels.agent_id }}.
-          runbook: docs/OPERATIONS_RUNBOOK.md
-
-      - alert: AuditWorkerAgentLatencyP99High
-        expr: histogram_quantile(0.99, sum by (le, agent_id) (rate(audit_worker_task_latency_seconds_bucket[10m]))) > 10
-        for: 10m
-        labels:
-          severity: warning
-        annotations:
-          summary: Audit worker latency is elevated
-          description: Audit worker p99 task latency is above 10s for agent {{ $labels.agent_id }}.
           runbook: docs/OPERATIONS_RUNBOOK.md
 
   - name: thefactory-mission-lifecycle

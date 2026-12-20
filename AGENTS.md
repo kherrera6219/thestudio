@@ -25,8 +25,11 @@ never push to, branch from, or pull changes from `kherrera6219/theFactory`.
   `thestudio-app`, app id `com.thestudio.console`, images `ghcr.io/<owner>/thestudio-*`.
   Do not revert these to theFactory names.
 - **Live roster:** `STUDIO_MODE=true` (compose default) makes the 38 studio roles the live
-  roster (`agent_registry.active_roster()`); the 43 factory agents stay loaded for the
-  mission pipeline. Look agents up with `agent_registry.find_agent()`, which knows both.
+  roster (`agent_registry.active_roster()`); the 43 factory agents stay loaded until PR 10c.
+  Look agents up with `agent_registry.find_agent()`, which knows both.
+- **Software pipeline removed (PR 10b):** there is no mission intake, Mission Flow v2,
+  sandbox runner, pod-worker, audit-worker or agent-runtime any more. Sections below that
+  describe them are history until PR 10c rewrites this file. Do not reintroduce them.
 - **Render worker:** `services/render-worker` runs FFmpeg on `render-net` (no route out).
   Media rendering goes through it and nowhere else; do not run FFmpeg in the orchestrator.
 - Everything below this section describes the inherited software-factory platform. It stays

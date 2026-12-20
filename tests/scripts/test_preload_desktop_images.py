@@ -12,7 +12,6 @@ import pytest
 from scripts.preload_desktop_images import (
     DEFAULT_REGISTRY,
     DEFAULT_TAG,
-    SANDBOX_IMAGES,
     SERVICE_IMAGES,
     detect_app_version,
     get_all_target_images,
@@ -37,17 +36,14 @@ def test_detect_app_version(tmp_path: Path) -> None:
 
 def test_get_all_target_images() -> None:
     targets = get_all_target_images(DEFAULT_REGISTRY, "v1.0.0")
-    assert len(targets) == len(SERVICE_IMAGES) + len(SANDBOX_IMAGES)
+    assert len(targets) == len(SERVICE_IMAGES)
 
     # Check service image structure
     orch = next(t for t in targets if t[0] == "orchestrator")
     assert orch[1] == f"{DEFAULT_REGISTRY}/thestudio-orchestrator:v1.0.0"
     assert orch[2] == orch[1]
-
-    # Check sandbox image structure
-    py_sandbox = next(t for t in targets if t[0] == "sandbox-test-python")
-    assert py_sandbox[1] == f"{DEFAULT_REGISTRY}/thestudio-sandbox-test-python:v1.0.0"
-    assert py_sandbox[2] == "thefactory/sandbox-test-python:1"
+    assert any(t[0] == "render-worker" for t in targets)
+    assert not any("sandbox" in t[0] for t in targets)
 
 
 def test_parse_pull_throughput() -> None:

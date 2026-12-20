@@ -12,24 +12,6 @@ export type { components, paths, operations } from "./api.gen";
 /** Schemas generated directly from the OpenAPI spec. */
 export type ApiSchemas = components["schemas"];
 
-/**
- * Request body for POST /v1/missions. The OpenAPI spec only describes
- * `prompt`, `metadata`, and `requested_target_language`; the UI also forwards
- * optional routing hints (mission_type, depth_mode, …) and inline source that
- * the gateway accepts but does not yet publish in the schema.
- */
-export type MissionCreatePayload = ApiSchemas["MissionCreate"] & {
-  mission_type?: string;
-  depth_mode?: string;
-  output_mode?: string;
-  data_classification?: string;
-  source_code?: string;
-  [key: string]: unknown;
-};
-
-/** Request body for POST /v1/missions/{mission_id}/state. */
-export type MissionStateUpdatePayload = ApiSchemas["MissionStateUpdate"];
-
 /** FastAPI validation error envelope returned with HTTP 422. */
 export type HttpValidationError = ApiSchemas["HTTPValidationError"];
 

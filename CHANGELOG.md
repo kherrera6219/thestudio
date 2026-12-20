@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio removes the software pipeline (build-out PR 10b, 2026-12-20)
+
+- Removed the mission intake stream, Mission Flow v2, the lifecycle engine, LangGraph, the code-generation prompts and generators, runtime QC, the sandbox runner and language images, the dependency provisioner, the equivalence checks and the brownfield benchmark, with about 60 orchestrator modules and their tests.
+- Removed the `pod-worker`, `audit-worker` and `agent-runtime` services and `deploy/docker-compose.full-dedicated-agents.yaml`. Nothing in the stack mounts the Docker socket. The orchestrator image no longer ships the Docker CLI or git.
+- The gateway no longer serves `/v1/missions*`, `/v1/builder/preview`, LogicNodes, pod assignments or projects; the orchestrator `/health` drops mission counts and readiness is Redis, the database and the protocol bus.
+- CI builds and publishes `render-worker` instead of the removed services, drops the sandbox-image job, and floors coverage on spend, productions, cost, rights, provenance and the render worker. The live stack gate now creates and reads a production.
+- The desktop installer pulls only the studio images.
 ### theStudio strips the software console (build-out PR 10a, 2026-12-20)
 
 - Removed the software-factory console pages (Chat, Missions, Mission History, Builder, Repo Import, Projects, LogicNodes, Performance), their local API routes (builder, PM, repo, review approvals, open-in-VS-Code, mission state) and their helpers and tests.

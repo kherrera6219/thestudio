@@ -2,7 +2,7 @@
 """
 preload_desktop_images.py
 
-Standalone image pre-warming and local cache manager for theFactory Desktop Application.
+Standalone image pre-warming and local cache manager for theStudio Desktop Application.
 Pre-pulls, builds, verifies, and retags all container images required by the desktop stack
 to eliminate first-launch multi-gigabyte download friction.
 
@@ -32,21 +32,10 @@ SERVICE_IMAGES = [
     "api-gateway",
     "protocol-bus-mcp",
     "dashboard",
-    "pod-worker",
-    "audit-worker",
+    "render-worker",
     "mission-control",
 ]
 
-SANDBOX_IMAGES: list[tuple[str, str]] = [
-    ("sandbox-test-python", "thefactory/sandbox-test-python:1"),
-    ("sandbox-test-java", "thefactory/sandbox-test-java:1"),
-    ("sandbox-test-kotlin", "thefactory/sandbox-test-kotlin:1"),
-    ("sandbox-test-scala", "thefactory/sandbox-test-scala:1"),
-    ("sandbox-test-php", "thefactory/sandbox-test-php:1"),
-    ("sandbox-test-r", "thefactory/sandbox-test-r:1"),
-    ("sandbox-test-node", "thefactory/sandbox-test-node:1"),
-    ("sandbox-csharp", "thefactory/sandbox-csharp:1"),
-]
 
 
 @dataclass
@@ -131,9 +120,6 @@ def get_all_target_images(registry: str, tag: str) -> list[tuple[str, str, str]]
     for svc in SERVICE_IMAGES:
         pub = f"{clean_reg}/thestudio-{svc}:{tag}"
         targets.append((svc, pub, pub))
-    for short, local in SANDBOX_IMAGES:
-        pub = f"{clean_reg}/thestudio-{short}:{tag}"
-        targets.append((short, pub, local))
     return targets
 
 
@@ -252,16 +238,16 @@ def preload_images(
             print(f"  FAILED to pull {s.published}.")
             return 1
 
-        # Retag sandbox image to QC expected local name
+        # Retag when the local canonical name differs from the published one
         if s.target_tag != s.published:
             run_command(["docker", "tag", s.published, s.target_tag], dry_run=dry_run)
 
-    print("\nAll container images successfully pre-warmed and tagged for theFactory Desktop!")
+    print("\nAll container images successfully pre-warmed and tagged for theStudio Desktop!")
     return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Pre-warm container images for theFactory Desktop.")
+    parser = argparse.ArgumentParser(description="Pre-warm container images for theStudio Desktop.")
     repo_root = Path(__file__).resolve().parent.parent
     default_detected_tag = detect_app_version(repo_root)
 

@@ -117,8 +117,8 @@ deterministic turn with no provider key, so intake always works.
 `STUDIO_MODE=true` (the compose and `.env.example` default) makes the 38 studio roles the
 live roster: synthesized heartbeats, `/health` agent counts, the agent integrations
 snapshot and the console's Agents page all report the studio roster. The factory's 43
-agents stay loaded, because the mission pipeline still runs on them until PR 10 removes
-the software parts. Leave the flag unset to see the factory roster.
+agents stay loaded until PR 10c makes the roster studio-only; the mission pipeline that used
+them was removed in PR 10b. Leave the flag unset to see the factory roster.
 
 - **Personas.** Each role has a film-production persona in `studio/personas.py` (scope,
   methods, tools) plus the studio's standing rules, and `agent_personas.py` uses it for
@@ -297,12 +297,30 @@ returns the master, its SRT captions and its measurements.
   `GET /v1/studio/spend`, `GET /v1/studio/providers` and `GET/POST /v1/studio/benchmark`.
   Model-backed steps wait up to `GATEWAY_STUDIO_TIMEOUT_SECONDS` (default 600).
 
+## Studio-only platform (build-out PR 10)
+
+PR 10 removes the software factory in three slices.
+
+- **10a, console.** The software pages (Chat, Missions, Builder, Repo Import, Projects,
+  LogicNodes, Performance) and their local API routes are gone; Home is the studio overview.
+- **10b, pipeline and services.** Removed the mission intake stream, Mission Flow v2 and
+  its lifecycle engine, LangGraph, the code-generation prompts and generators, runtime QC,
+  the sandbox runner and its language images, the dependency provisioner, the
+  equivalence and contract oracles, the brownfield benchmark, and the `pod-worker`,
+  `audit-worker` and `agent-runtime` services with the full-dedicated-agents compose file.
+  The gateway no longer serves `/v1/missions`, `/v1/builder/preview`, LogicNodes, pod
+  assignments or projects. Nothing in the stack mounts the Docker socket any more. The
+  orchestrator keeps Redis, Postgres, the protocol bus (rho lane), the productions API, the
+  roster and heartbeats. Wave scheduling moved to `studio/scheduling.py`.
+- **10c, data and agents.** Next: the roster becomes studio-only, the mission tables and
+  their storage modules go, one vector store remains, the weekly qualification scripts
+  are rebuilt around productions, and the docs follow.
+
 ## What carried over unchanged
 
-The platform is kept as it was in theFactory v2.3.0: the API gateway and auth, the
-orchestrator and Mission Flow v2 state machine, the six-lane protocol bus, the knowledge
-store, the audit ledger, the encrypted vault, cost tracking, observability, the desktop app,
-and the console shell.
+The API gateway and auth, the six-lane protocol bus, the knowledge store, the audit
+ledger, the encrypted vault, cost tracking, observability, the desktop app and the console
+shell are kept from theFactory v2.3.0.
 
 ## Branding and isolation from theFactory
 

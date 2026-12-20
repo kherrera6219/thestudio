@@ -13,7 +13,6 @@ storage_pods        — Pod assignments, project aggregation
 storage_logicnodes  — LogicNode and knowledge-fragment persistence
 storage_artifacts   — Audit reports, review approvals, build artifacts
 storage_agents      — Agent heartbeats and runtime event log
-storage_projects    — Project continuity bus (handoff + work ledger)
 """
 from __future__ import annotations
 
@@ -92,23 +91,6 @@ from .storage_pods import (
     summarize_projects,
     upsert_pod_assignment,
 )
-from .storage_projects import (
-    export_project_decisions,
-    fetch_project,
-    fetch_project_handoff,
-    get_accepted_version,
-    list_accepted_versions,
-    list_project_decisions,
-    list_work_items,
-    load_project_bus,
-    mark_work_items_done_for_mission,
-    record_accepted_version,
-    update_project_decision_status,
-    upsert_project,
-    upsert_project_decision,
-    upsert_project_handoff,
-    upsert_work_item,
-)
 
 __all__ = [
     # core
@@ -150,21 +132,6 @@ __all__ = [
     "list_pod_assignments",
     "summarize_projects",
     # projects
-    "upsert_project",
-    "fetch_project",
-    "upsert_project_handoff",
-    "fetch_project_handoff",
-    "upsert_work_item",
-    "list_work_items",
-    "mark_work_items_done_for_mission",
-    "load_project_bus",
-    "upsert_project_decision",
-    "list_project_decisions",
-    "update_project_decision_status",
-    "export_project_decisions",
-    "record_accepted_version",
-    "list_accepted_versions",
-    "get_accepted_version",
     # logicnodes
     "upsert_logicnode",
     "upsert_logicnodes_batch",

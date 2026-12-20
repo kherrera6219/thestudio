@@ -22,35 +22,15 @@ export const COMPOSE_PROJECT = "thestudio-app";
 /** Registry the release workflow publishes to (see .github/workflows/release.yml). */
 export const DEFAULT_IMAGE_REGISTRY = "ghcr.io/kherrera6219";
 
-/**
- * Factory images published per release, and -- for the sandbox runners --
- * the local name runtime QC looks for. Runtime QC names its images
- * `thefactory/sandbox-*` (rqca_agent._VENDORED_TEST_RUNTIMES); the installer
- * pulls them from the registry and tags them under that name.
- */
+/** Studio images published per release (see .github/workflows/release.yml). */
 export const SERVICE_IMAGES = [
   "orchestrator",
   "api-gateway",
   "protocol-bus-mcp",
   "dashboard",
-  "pod-worker",
-  "audit-worker",
+  "render-worker",
   "mission-control",
 ] as const;
-
-export const SANDBOX_IMAGES: ReadonlyArray<{ published: string; local: string }> = [
-  { published: "sandbox-test-python", local: "thefactory/sandbox-test-python:1" },
-  { published: "sandbox-test-java", local: "thefactory/sandbox-test-java:1" },
-  { published: "sandbox-test-kotlin", local: "thefactory/sandbox-test-kotlin:1" },
-  { published: "sandbox-test-scala", local: "thefactory/sandbox-test-scala:1" },
-  { published: "sandbox-test-php", local: "thefactory/sandbox-test-php:1" },
-  { published: "sandbox-test-r", local: "thefactory/sandbox-test-r:1" },
-  { published: "sandbox-test-node", local: "thefactory/sandbox-test-node:1" },
-  { published: "sandbox-csharp", local: "thefactory/sandbox-csharp:1" },
-  { published: "sandbox-zig", local: "thefactory/sandbox-zig:1" },
-  { published: "sandbox-mathematica", local: "thefactory/sandbox-mathematica:1" },
-  { published: "sandbox-test-go", local: "thefactory/sandbox-test-go:1" },
-];
 
 export type StackPaths = {
   /** Directory holding docker-compose.yaml and docker-compose.installer.yaml. */
@@ -74,18 +54,7 @@ export function publishedImage(name: string, tag: string, registry = DEFAULT_IMA
 
 /** Every image a first run pulls, in the order the progress window shows. */
 export function imagesToPull(tag: string, registry = DEFAULT_IMAGE_REGISTRY): string[] {
-  return [
-    ...SERVICE_IMAGES.map((name) => publishedImage(name, tag, registry)),
-    ...SANDBOX_IMAGES.map((image) => publishedImage(image.published, tag, registry)),
-  ];
-}
-
-/** `docker tag` pairs that give runtime QC its expected sandbox image names. */
-export function sandboxRetags(
-  tag: string,
-  registry = DEFAULT_IMAGE_REGISTRY,
-): Array<[string, string]> {
-  return SANDBOX_IMAGES.map((image) => [publishedImage(image.published, tag, registry), image.local]);
+  return SERVICE_IMAGES.map((name) => publishedImage(name, tag, registry));
 }
 
 /**
@@ -95,19 +64,7 @@ export function sandboxRetags(
  */
 export function localImageCandidates(image: string, tag: string): string[] {
   const candidates: string[] = [];
-  // 1. Sandbox image matching
-  for (const s of SANDBOX_IMAGES) {
-    if (image.includes(s.published)) {
-      candidates.push(s.local);
-      candidates.push(`thefactory/${s.published}:latest`);
-      candidates.push(`thefactory/${s.published}:${tag}`);
-      candidates.push(`${s.published}:latest`);
-      candidates.push(`thefactory-${s.published}:latest`);
-      candidates.push(`thefactory-${s.published}:${tag}`);
-    }
-  }
-
-  // 2. Service image matching
+  // Service image matching
   for (const svc of SERVICE_IMAGES) {
     if (image.includes(`thestudio-${svc}`)) {
       candidates.push(`thestudio-${svc}:${tag}`);
@@ -117,17 +74,6 @@ export function localImageCandidates(image: string, tag: string): string[] {
       candidates.push(`thefactory/${svc}:latest`);
       candidates.push(`thestudio-${svc}:latest`);
       candidates.push(`thestudio-${svc}`);
-      if (svc === "pod-worker") {
-        candidates.push("thestudio-app-pod-a-worker:latest");
-        candidates.push("thestudio-app-pod-b-worker:latest");
-        candidates.push("thestudio-app-pod-c-worker:latest");
-        candidates.push("thestudio-app-pod-d-worker:latest");
-        candidates.push("thestudio-pod-a-worker:latest");
-        candidates.push("thestudio-pod-a-worker");
-        candidates.push("thestudio-pod-b-worker:latest");
-        candidates.push("thestudio-pod-c-worker:latest");
-        candidates.push("thestudio-pod-d-worker:latest");
-      }
     }
   }
 
@@ -221,7 +167,6 @@ export function stackCommands(action: StackAction, paths: StackPaths, tag: strin
       return [
         [...base, "down", "--volumes", "--remove-orphans"],
         ...imagesToPull(tag).map((image) => ["image", "rm", "--force", image]),
-        ...SANDBOX_IMAGES.map((image) => ["image", "rm", "--force", image.local]),
       ];
     default: {
       const unreachable: never = action;

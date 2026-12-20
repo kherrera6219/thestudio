@@ -33,10 +33,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
           pip install -r services/api-gateway/requirements.txt
-          pip install -r services/agent-runtime/requirements.txt
           pip install -r services/orchestrator/requirements.txt
-          pip install -r services/pod-worker/requirements.txt
-          pip install -r services/audit-worker/requirements.txt
+          pip install -r services/render-worker/requirements.txt
 
       - name: Generate dev TLS certs and CI env
         env:
@@ -52,8 +50,8 @@ jobs:
       - name: Start live Compose stack
         run: |
           docker compose -f deploy/docker-compose.yaml up -d --build \
-            redis postgres qdrant neo4j object-store milvus protocol-bus-mcp sandbox-runner dependency-provisioner \
-            orchestrator api-gateway pod-a-worker pod-b-worker pod-c-worker pod-d-worker audit-worker
+            redis postgres qdrant neo4j object-store milvus protocol-bus-mcp render-worker \
+            orchestrator api-gateway
 
       - name: Wait for stack readiness
         run: sh scripts/wait_for_stack_ready.sh
@@ -67,8 +65,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.QUALIFICATION_ANTHROPIC_API_KEY }}
         run: |
           python -m pytest \
-            tests/services/test_live_mission_flow_integration.py \
-            tests/services/test_live_extended_data_plane_integration.py \
+            tests/services/test_live_production_flow_integration.py \
             -q -rs
 
       - name: Dump logs on failure

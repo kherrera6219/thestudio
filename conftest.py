@@ -19,18 +19,15 @@ if str(_REPO_ROOT) not in sys.path:
 # Service package roots. Most test modules insert the one they need themselves,
 # but a module that forgets is only importable by accident of collection order —
 # and under the default "prepend" import mode a miss also let a test *directory*
-# named after a real package (tests/services/orchestrator, tests/services/
-# pod_worker, tests/shared_runtime) get imported as that package, emptying it
+# named after a real package (tests/services/orchestrator, tests/shared_runtime) get imported as that package, emptying it
 # for every later module. Registering the roots here once removes the ordering
 # dependency; `importmode = "importlib"` in pyproject removes the shadowing.
 _SERVICE_ROOTS = (
     _REPO_ROOT / "shared_runtime",
-    _REPO_ROOT / "services" / "pod-worker",
     _REPO_ROOT / "services" / "orchestrator",
     _REPO_ROOT / "services" / "api-gateway",
-    _REPO_ROOT / "services" / "agent-runtime",
-    _REPO_ROOT / "services" / "audit-worker",
     _REPO_ROOT / "services" / "protocol-bus-mcp",
+    _REPO_ROOT / "services" / "render-worker",
 )
 for _service_root in _SERVICE_ROOTS:
     if _service_root.is_dir() and str(_service_root) not in sys.path:

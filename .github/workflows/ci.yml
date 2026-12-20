@@ -49,11 +49,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
           pip install -r services/api-gateway/requirements.txt
-          pip install -r services/agent-runtime/requirements.txt
           pip install -r services/orchestrator/requirements.txt
           pip install -r services/dashboard/requirements.txt
-          pip install -r services/pod-worker/requirements.txt
-          pip install -r services/audit-worker/requirements.txt
           pip install -r services/render-worker/requirements.txt
           pip install -r services/protocol-bus-mcp/requirements.txt
 
@@ -80,7 +77,6 @@ jobs:
       - name: Validate schemas
         run: |
           python scripts/validate_schemas.py
-          python scripts/build_refined_ir_catalog.py
 
       - name: Production Audit (Checklist Baseline)
         run: python scripts/production_review_audit.py
@@ -132,35 +128,18 @@ jobs:
             --global-threshold 80 \
             --line-threshold 80 \
             --branch-threshold 70 \
-            --module-threshold services/pod-worker/pod_worker/main.py=80 \
-            --module-threshold services/pod-worker/pod_worker/toolchains.py=80 \
-            --module-threshold services/audit-worker/audit_worker/main.py=90 \
             --module-threshold services/protocol-bus-mcp/protocol_bus/mcp_server.py=100 \
             --module-threshold services/orchestrator/orchestrator/protocol.py=100 \
             --module-threshold services/orchestrator/orchestrator/runtime.py=80 \
             --module-threshold services/orchestrator/orchestrator/agent_personas.py=100 \
             --module-threshold services/orchestrator/orchestrator/agent_integrations.py=100 \
             --module-threshold services/orchestrator/orchestrator/agent_registry.py=100 \
-            --module-threshold services/orchestrator/orchestrator/sandbox_exec.py=90 \
-            --module-threshold services/orchestrator/orchestrator/sandbox_runner.py=90 \
-            --module-threshold services/orchestrator/orchestrator/sow_store.py=90 \
-            --module-threshold services/orchestrator/orchestrator/sow_estimator.py=80 \
-            --module-threshold services/orchestrator/orchestrator/file_tree.py=80 \
-            --module-threshold services/orchestrator/orchestrator/port_coordinator.py=80 \
-            --module-threshold services/orchestrator/orchestrator/rqca_agent.py=80 \
-            --module-threshold services/orchestrator/orchestrator/contract_oracle.py=80 \
-            --module-threshold services/orchestrator/orchestrator/equivalence_execution.py=80 \
-            --module-threshold services/orchestrator/orchestrator/storage_projects.py=80 \
-            --module-threshold services/orchestrator/orchestrator/workspace.py=80 \
-            --module-threshold services/orchestrator/orchestrator/agent_harness.py=80 \
-            --module-threshold services/orchestrator/orchestrator/agent_tools.py=80 \
-            --module-threshold services/orchestrator/orchestrator/dependency_provisioner.py=80 \
-            --module-threshold services/orchestrator/orchestrator/workspace_indexer.py=80 \
-            --module-threshold services/orchestrator/orchestrator/context_pack.py=80 \
-            --module-threshold services/orchestrator/orchestrator/language_maturity.py=80 \
-            --module-threshold services/orchestrator/orchestrator/baseline_verification.py=80 \
-            --module-threshold services/orchestrator/orchestrator/sliced_execution.py=80 \
-            --module-threshold services/orchestrator/orchestrator/github_pr_exporter.py=80
+            --module-threshold services/orchestrator/orchestrator/storage_spend.py=90 \
+            --module-threshold services/orchestrator/orchestrator/storage_productions.py=90 \
+            --module-threshold services/orchestrator/orchestrator/studio/cost.py=90 \
+            --module-threshold services/orchestrator/orchestrator/studio/rights.py=90 \
+            --module-threshold services/orchestrator/orchestrator/studio/provenance.py=90 \
+            --module-threshold services/render-worker/render_worker/main.py=80
 
       - name: Upload Test Artifacts
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
@@ -230,46 +209,6 @@ jobs:
         if: always()
         run: docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.dev.yaml down -v
 
-  # The only CI job that executes anything in the real hardened sandbox: no
-  # other workflow starts sandbox-runner, so runtime QC was never exercised in
-  # CI. Each vendored runner must pass a correct artifact AND fail a broken one.
-  sandbox-images:
-    name: Sandbox Test-Runner Images
-    runs-on: ubuntu-latest
-    env:
-      INTERNAL_SERVICE_API_KEY: "ci-dummy-key-for-sandbox-build-32char"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          persist-credentials: false
-
-      - name: Setup Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.11"
-
-      - name: Build vendored sandbox images
-        run: |
-          for attempt in 1 2 3; do
-            echo "Building vendored sandbox images (attempt $attempt/3)..."
-            if docker compose -f deploy/docker-compose.yaml --profile sandbox-images build \
-              sandbox-test-python sandbox-test-java sandbox-test-kotlin sandbox-test-scala \
-              sandbox-test-php sandbox-test-r sandbox-test-node sandbox-csharp \
-              sandbox-zig sandbox-mathematica sandbox-test-go; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "Sandbox build failed after 3 attempts."
-              exit 1
-            fi
-            echo "Transient build/network failure; retrying in 5 seconds..."
-            sleep 5
-          done
-
-      - name: Verify each runner separates correct from broken artifacts
-        run: python scripts/verify_sandbox_images.py
-
   docker-build:
     name: Docker Build Validation
     runs-on: ubuntu-latest
@@ -282,11 +221,9 @@ jobs:
       matrix:
         service:
           - api-gateway
-          - agent-runtime
           - orchestrator
           - dashboard
-          - pod-worker
-          - audit-worker
+          - render-worker
           - protocol-bus-mcp
     env:
       IMAGE_TAG: thefactory/${{ matrix.service }}:ci
@@ -692,7 +629,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run Windows Workspace & Vault Tests
+      - name: Run Windows Studio Domain & Gateway Tests
         run: |
           pip install -r requirements-dev.txt -r services/orchestrator/requirements.txt -r services/api-gateway/requirements.txt
-          pytest tests/services/test_workspace_phase2.py tests/services/test_mission_vault.py -q --no-cov
+          pytest tests/services/test_studio_foundation.py tests/services/test_gateway_productions.py -q --no-cov

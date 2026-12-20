@@ -56,11 +56,9 @@ def test_check_security_workflow_detects_missing_scanners(tmp_path, monkeypatch)
 def test_check_non_root_containers_passes_for_non_root_users(tmp_path, monkeypatch) -> None:
     dockerfiles = [
         tmp_path / "services" / "api-gateway" / "Dockerfile",
-        tmp_path / "services" / "agent-runtime" / "Dockerfile",
         tmp_path / "services" / "orchestrator" / "Dockerfile",
         tmp_path / "services" / "dashboard" / "Dockerfile",
-        tmp_path / "services" / "pod-worker" / "Dockerfile",
-        tmp_path / "services" / "audit-worker" / "Dockerfile",
+        tmp_path / "services" / "render-worker" / "Dockerfile",
         tmp_path / "apps" / "mission-control" / "Dockerfile",
     ]
     for dockerfile in dockerfiles:
@@ -74,11 +72,9 @@ def test_check_non_root_containers_passes_for_non_root_users(tmp_path, monkeypat
 def test_check_non_root_containers_fails_for_root(tmp_path, monkeypatch) -> None:
     dockerfiles = [
         tmp_path / "services" / "api-gateway" / "Dockerfile",
-        tmp_path / "services" / "agent-runtime" / "Dockerfile",
         tmp_path / "services" / "orchestrator" / "Dockerfile",
         tmp_path / "services" / "dashboard" / "Dockerfile",
-        tmp_path / "services" / "pod-worker" / "Dockerfile",
-        tmp_path / "services" / "audit-worker" / "Dockerfile",
+        tmp_path / "services" / "render-worker" / "Dockerfile",
         tmp_path / "apps" / "mission-control" / "Dockerfile",
     ]
     for dockerfile in dockerfiles:
@@ -168,6 +164,7 @@ def test_check_compose_environment_profile_controls_passes(tmp_path, monkeypatch
         tmp_path / "deploy" / "docker-compose.yaml",
         (
             "services:\n"
+            "  object-store:\n  milvus:\n  neo4j:\n  render-worker:\n"
             "  api:\n"
             "    cap_drop: [ALL]\n"
             "    oom_score_adj: -500\n"
@@ -183,20 +180,6 @@ def test_check_compose_environment_profile_controls_passes(tmp_path, monkeypatch
     _write(tmp_path / "deploy" / "docker-compose.dev.yaml", "services: {}\n")
     _write(tmp_path / "deploy" / "docker-compose.staging.yaml", "services: {}\n")
     _write(
-        tmp_path / "deploy" / "docker-compose.full-dedicated-agents.yaml",
-        (
-            "x-redis-client-certs:\n"
-            "  - ./.local/redis-certs:/run/redis-certs:ro\n"
-            "services:\n"
-            "  agent-36-go:\n"
-            "    image: local\n"
-            "  agent-37-haskell:\n"
-            "    image: local\n"
-            "  agent-38-ocaml:\n"
-            "    image: local\n"
-        ),
-    )
-    _write(
         tmp_path / "deploy" / "docker-compose.prod.yaml",
         "services:\n  api:\n    environment:\n      AGENT_SERVICE_KEY_MODE: strict\n",
     )
@@ -211,14 +194,6 @@ def test_check_compose_environment_profile_controls_passes(tmp_path, monkeypatch
     _write(
         tmp_path / "docs" / "OBSERVABILITY_STACK.md",
         "# Observability\nQualification emits docs/evidence/dora_metrics_latest.json\n",
-    )
-    _write(
-        tmp_path / "Makefile",
-        (
-            "up-full-dedicated:\n"
-            "\tdocker compose up object-store milvus neo4j "
-            "agent-36-go agent-37-haskell agent-38-ocaml\n"
-        ),
     )
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
 
@@ -339,10 +314,7 @@ export default defineConfig({
     for spec in (
         "mission-control.spec.ts",
         "mission-control-extended.spec.ts",
-        "mission-build-new-complete.spec.ts",
-        "mission-cost-panel.spec.ts",
-        "mission-reduce-deps.spec.ts",
-        "mission-runtime-qc.spec.ts",
+        "studio-productions.spec.ts",
     ):
         _write(tmp_path / "apps" / "mission-control" / "e2e" / spec, "test.skip();")
     _write(

@@ -20,11 +20,10 @@ Module map
 - ``agents``     : agent persona resolution and per-agent LLM recommendations.
 - ``providers``  : HTTP transport with retry/backoff and the per-provider
                    (OpenAI / Anthropic / Gemini) call + fallback chain.
-- ``prompts``    : prompt-construction helpers (``_build_*`` functions).
-- ``normalizers``: response-normalisation helpers (``_normalize_*``).
-- ``fallbacks``  : deterministic offline fallbacks (``_fallback_*``).
-- ``generators`` : high-level ``generate_*`` entry points plus
-                   ``build_deploy_readiness_assessment``.
+
+theStudio build-out PR 10 removed the software-factory prompt builders, normalizers,
+fallbacks and ``generate_*`` entry points; the studio calls agents through
+``providers._call_with_agent_system``.
 """
 from __future__ import annotations
 
@@ -89,47 +88,6 @@ from .config import (
     current_settings,
     current_vault_secrets,
 )
-from .fallbacks import (
-    _fallback_codegen,
-    _fallback_delegation,
-    _fallback_integration_tests,
-    _fallback_logic_clusters,
-    _fallback_mission_contract,
-    _fallback_pm_feature_contract,
-    _fallback_pod_audit_verdict,
-    _fallback_pod_group_standard,
-    _fallback_pod_manager_delegation,
-    _fallback_security_analysis,
-    _fallback_specialist_plan,
-    _fallback_vc_commit_strategy,
-    _looks_like_boilerplate_plan,
-    _plan_from_contract,
-)
-from .generators import (
-    generate_ceo_delegation,
-    generate_code_from_contract,
-    generate_logic_clusters,
-    generate_mission_contract,
-    generate_pm_feature_contract,
-    generate_pod_group_standard,
-    generate_pod_manager_delegation,
-    generate_specialist_plan,
-)
-from .generators_artifacts import (
-    build_deploy_readiness_assessment,
-    build_pm_qc_escalation,
-    generate_compliance_assessment,
-    generate_contract_vectors,
-    generate_integration_tests,
-    generate_master_logic_stream,
-    generate_pm_delivery_summary,
-    generate_pod_audit_verdict,
-    generate_rqca_assessment,
-    generate_security_analysis,
-    generate_vc_commit_strategy,
-    research_qc_blocker,
-    triage_test_failure,
-)
 from .health import (
     CIRCUIT_OPEN_SECONDS,
     CIRCUIT_OPEN_THRESHOLD,
@@ -141,24 +99,6 @@ from .health import (
     record_failure,
     record_success,
     reset_circuit_breakers,
-)
-from .normalizers import (
-    _normalize_codegen_result,
-    _normalize_logic_clusters,
-    _normalize_mission_contract,
-    _normalize_pm_feature_contract,
-    _normalize_pod_group_standard,
-    _pod_standard_coverage_verdict,
-)
-from .prompts import (
-    _build_codegen_prompt,
-    _build_logic_clusters_prompt,
-    _build_mission_contract_prompt,
-    _build_pm_feature_contract_prompt,
-    _build_pod_group_standard_prompt,
-    _build_pod_manager_prompt,
-    _build_prompt,
-    _build_specialist_prompt,
 )
 from .providers import (
     _call_anthropic,
@@ -227,33 +167,12 @@ __all__ = [
     "TokenUsage",
     "ToolCall",
     "ToolDefinition",
-    "build_deploy_readiness_assessment",
-    "build_pm_qc_escalation",
     "check_user_input",
-    "research_qc_blocker",
     "confirm_capabilities_from_preflight",
     "current_agent_id",
     "current_mission_id",
     "current_settings",
     "current_vault_secrets",
-    "generate_ceo_delegation",
-    "generate_code_from_contract",
-    "generate_compliance_assessment",
-    "generate_contract_vectors",
-    "generate_integration_tests",
-    "triage_test_failure",
-    "generate_logic_clusters",
-    "generate_master_logic_stream",
-    "generate_mission_contract",
-    "generate_pm_delivery_summary",
-    "generate_pm_feature_contract",
-    "generate_pod_audit_verdict",
-    "generate_pod_group_standard",
-    "generate_pod_manager_delegation",
-    "generate_rqca_assessment",
-    "generate_security_analysis",
-    "generate_specialist_plan",
-    "generate_vc_commit_strategy",
     "get_circuit_state",
     "get_model_capabilities",
     "get_provider_adapter",

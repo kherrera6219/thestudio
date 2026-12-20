@@ -10,14 +10,6 @@ updates:
     labels: [dependencies, security]
 
   - package-ecosystem: pip
-    directory: /services/agent-runtime
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
-    labels: [dependencies, security]
-
-  - package-ecosystem: pip
     directory: /services/orchestrator
     schedule:
       interval: weekly
@@ -34,15 +26,7 @@ updates:
     labels: [dependencies, security]
 
   - package-ecosystem: pip
-    directory: /services/pod-worker
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
-    labels: [dependencies, security]
-
-  - package-ecosystem: pip
-    directory: /services/audit-worker
+    directory: /services/render-worker
     schedule:
       interval: weekly
       day: monday

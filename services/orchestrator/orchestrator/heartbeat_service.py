@@ -364,12 +364,10 @@ async def agent_heartbeat_loop(app: FastAPI) -> None:
                 continue
 
             missions = await asyncio.to_thread(storage.list_missions, app.state.settings, 2000)
-            consumer_task = getattr(app.state, "consumer_task", None)
             runtime = {
                 "redis_ready": bool(getattr(app.state, "redis_ready", False)),
                 "db_ready": bool(getattr(app.state, "db_ready", False)),
                 "protocol_ready": bool(getattr(app.state, "protocol_ready", False)),
-                "consumer_running": bool(consumer_task is not None and not consumer_task.done()),
             }
             payloads = _build_non_pod_heartbeat_payloads(runtime=runtime, missions=missions)
             for payload in payloads:
@@ -395,8 +393,6 @@ def _state_for_agent(
         return "ERROR"
     if not runtime["redis_ready"] and short_code in {"BROKER", "IS", "CEO"}:
         return "ERROR"
-    if not runtime["consumer_running"] and category in {"executive", "pod_manager"}:
-        return "PAUSED"
     if queue_depth <= 0:
         return "IDLE"
     if category == "pod_audit" or short_code in {"SECURITY", "COMPLIANCE", "TESTER"}:
