@@ -1,0 +1,213 @@
+"""studio_qc.py — Creative QC, the redo loop and the production run (build-out PR 8).
+
+``run_qc`` reviews every shot's clip: the render worker samples keyframes, the
+Creative QC role (a multimodal model) scores them against the brief and the
+character and location references, and the verdict goes on the take and the
+shot. Failed shots are regenerated with the reviewer's fix in their prompt;
+safety problems, and shots that still fail after their redo, become decisions.
+
+``run_production`` is the studio running on its own after the brief is
+locked: shoot, QC with redos, render. It returns when the cut is in review or
+when it needs a person.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import functools
+import logging
+from datetime import UTC, datetime
+from typing import Any
+
+from . import storage_productions as sp
+from . import studio_intake, studio_render, studio_shoot
+from .studio import edit
+from .studio import qc as rules
+from .studio import shoot as plan
+from .studio.brief import normalize_brief
+from .studio.media_providers import MediaProviderRegistry
+from .studio.production_records import ProductionError
+
+LOGGER = logging.getLogger(__name__)
+
+CREATIVE_QC_AGENT_ID = "STUDIO-36-CREATIVE-QC"
+MAX_REFERENCE_IMAGES = 3
+REVIEWABLE = frozenset({"generated", "approved"})
+
+
+def _clips_by_shot(production_plan: list[dict[str, Any]], assets: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    by_id = {a["asset_id"]: a for a in assets}
+    cut = edit.build_cut(production_plan, assets)
+    return {item.shot_id: by_id[item.asset_id] for item in cut.items if not item.still}
+
+
+async def _take_for(settings: Any, production_id: str, shot_id: str, asset_id: str) -> dict[str, Any] | None:
+    takes = await asyncio.to_thread(sp.list_takes, settings, production_id, shot_id)
+    return next((t for t in takes if t.get("asset_id") == asset_id), None)
+
+
+async def review_shot(
+    settings: Any,
+    production_id: str,
+    shot: dict[str, Any],
+    clip: dict[str, Any],
+    *,
+    brief: Any,
+    references: dict[str, dict[str, Any]],
+    neighbours: list[str],
+    client: studio_render.RenderClient,
+) -> rules.ShotReview:
+    """Sample keyframes, ask Creative QC, and record the verdict on the take and the shot."""
+    data = await asyncio.to_thread(studio_render.load_bytes, settings, str(clip["uri"]))
+    sampled = await client.keyframes({
+        "name": edit.input_name(clip["asset_id"], clip["uri"]),
+        "data": base64.b64encode(data).decode("ascii"),
+        "count": 3,
+    })
+    refs = plan.shot_references(shot, references)[:MAX_REFERENCE_IMAGES]
+    images = await asyncio.to_thread(studio_shoot._reference_images, settings, refs)
+    labels = [str((r.get("metadata") or {}).get("subject") or r.get("role")) for r in refs]
+    prompt = rules.build_review_prompt(
+        brief,
+        shot,
+        frames=list(sampled.get("frames") or []),
+        references=[(label, img["mimeType"], img["bytesBase64Encoded"]) for label, img in zip(labels, images, strict=False)],
+        neighbours=neighbours,
+    )
+    raw, model = await studio_intake._call_json(CREATIVE_QC_AGENT_ID, prompt, "studio creative qc")
+    review = rules.parse_review(str(shot["id"]), raw, model=model)
+    sound = sampled.get("measurements") or {}
+    take = await _take_for(settings, production_id, str(shot["id"]), str(clip["asset_id"]))
+    if take is not None:
+        notes = "; ".join(review.issues) or review.verdict
+        await asyncio.to_thread(
+            functools.partial(
+                sp.update_take, settings, production_id, take["take_id"],
+                score=review.overall, review_notes=f"QC {review.verdict}: {notes}"[:1000],
+            )
+        )
+    await asyncio.to_thread(
+        sp.merge_shot_metadata, settings, production_id, str(shot["id"]),
+        {"qc": {**review.to_dict(), "asset_id": clip["asset_id"],
+                "has_audio": sound.get("has_audio"),
+                "at": datetime.now(UTC).isoformat()}},
+    )
+    return review
+
+
+async def run_qc(
+    settings: Any,
+    production_id: str,
+    vault: dict[str, str],
+    *,
+    client: studio_render.RenderClient,
+    registry: MediaProviderRegistry | None = None,
+    max_redos: int = rules.MAX_REDOS,
+) -> dict[str, Any]:
+    """Review every shot, regenerate the ones that fail, and report what needs a person."""
+    production = await asyncio.to_thread(sp.get_production, settings, production_id)
+    if production is None:
+        raise LookupError("production not found")
+    if production["status"] != "in_production":
+        raise ProductionError(f"a {production['status']} production cannot go through QC")
+    brief = normalize_brief(production.get("brief") or {})[0]
+    redos: dict[str, int] = {}
+    decisions: list[dict[str, Any]] = []
+    final: dict[str, rules.ShotReview] = {}
+    pending: set[str] | None = None  # None: every shot
+    shoots: list[dict[str, Any]] = []
+    for round_number in range(max_redos + 1):
+        production_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+        assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=2000)
+        references = studio_shoot._existing_references(assets)
+        clips = _clips_by_shot(production_plan, assets)
+        shots = [s for scene in production_plan for s in scene.get("shots") or []]
+        descriptions = [str(s.get("description") or "") for s in shots]
+        to_redo: list[tuple[dict[str, Any], rules.ShotReview]] = []
+        for index, shot in enumerate(shots):
+            sid = str(shot["id"])
+            if pending is not None and sid not in pending:
+                continue
+            if shot.get("status") not in REVIEWABLE or sid not in clips:
+                continue
+            neighbours = descriptions[max(0, index - 1):index] + descriptions[index + 1:index + 2]
+            review = await review_shot(
+                settings, production_id, shot, clips[sid], brief=brief, references=references,
+                neighbours=neighbours, client=client,
+            )
+            final[sid] = review
+            if review.verdict == rules.ESCALATE:
+                decisions.append({"shot_id": sid, "reason": "safety", "issues": review.issues})
+                await asyncio.to_thread(sp.set_shot_status, settings, production_id, sid, "rejected")
+            elif review.verdict == rules.REDO:
+                to_redo.append((shot, review))
+        if not to_redo:
+            break
+        if round_number >= max_redos:
+            for shot, review in to_redo:
+                decisions.append({"shot_id": str(shot["id"]), "reason": "still failing after a redo",
+                                  "issues": review.issues})
+            break
+        for shot, review in to_redo:
+            sid = str(shot["id"])
+            redos[sid] = redos.get(sid, 0) + 1
+            await asyncio.to_thread(
+                sp.merge_shot_metadata, settings, production_id, sid,
+                {"qc_feedback": rules.redo_feedback(review), "qc_redos": redos[sid]},
+            )
+            await asyncio.to_thread(sp.set_shot_status, settings, production_id, sid, "planned")
+        shoot = await studio_shoot.run_shoot(settings, production_id, vault, registry=registry)
+        shoots.append({k: shoot.get(k) for k in ("status", "shots_generated", "stop_reason")})
+        if shoot.get("status") == "stopped_at_cap":
+            decisions.append({"reason": "stopped at the cap during redos",
+                              "detail": shoot.get("stop_reason")})
+            break
+        pending = {str(shot["id"]) for shot, _ in to_redo}
+    report = {
+        "status": "needs_decision" if decisions else "passed",
+        "reviewed_at": datetime.now(UTC).isoformat(),
+        **rules.summarize(list(final.values())),
+        "redos": redos,
+        "redo_shoots": shoots,
+        "decisions": decisions,
+        "reviews": [r.to_dict() for r in final.values()],
+    }
+    await asyncio.to_thread(
+        functools.partial(sp.update_production, settings, production_id, metadata={"qc": report})
+    )
+    return report
+
+
+async def run_production(
+    settings: Any,
+    production_id: str,
+    vault: dict[str, str],
+    *,
+    registry: MediaProviderRegistry | None = None,
+    client: studio_render.RenderClient | None = None,
+) -> dict[str, Any]:
+    """Shoot, review with redos, render. Stops when it needs a person."""
+    client = client or studio_render.default_client()
+    steps: dict[str, Any] = {}
+
+    async def finish(status: str) -> dict[str, Any]:
+        report = {"status": status, "finished_at": datetime.now(UTC).isoformat(), **steps}
+        await asyncio.to_thread(
+            functools.partial(sp.update_production, settings, production_id,
+                              metadata={"pipeline": report})
+        )
+        return report
+
+    shoot = await studio_shoot.run_shoot(settings, production_id, vault, registry=registry)
+    steps["shoot"] = {k: shoot.get(k) for k in ("status", "shots_generated", "references_made",
+                                                 "decisions", "stop_reason")}
+    if shoot.get("status") != "complete":
+        return await finish(f"shoot_{shoot.get('status')}")
+    qc_report = await run_qc(settings, production_id, vault, client=client, registry=registry)
+    steps["qc"] = {k: qc_report.get(k) for k in ("status", "counts", "averages", "redos", "decisions")}
+    if qc_report["status"] != "passed":
+        return await finish("needs_decision")
+    render_report = await studio_render.run_render(settings, production_id, client=client)
+    steps["render"] = {k: render_report.get(k) for k in ("status", "duration_s", "masters")}
+    return await finish(render_report["status"])

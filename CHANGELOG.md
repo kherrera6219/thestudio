@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio Creative QC and production run (build-out PR 8, Milestone 1, 2026-12-20)
+
+- Added Creative QC: keyframes from the render worker are scored against the brief and the references; failed shots are regenerated once with the reviewer's fix, safety problems and repeat failures become decisions.
+- Added `POST/GET /internal/productions/{id}/produce` (shoot, QC, render in one run) and `POST .../qc`.
+- Added the test-brief benchmark (migration V017, `POST/GET /internal/studio/benchmark`) so model and prompt changes can be compared run to run.
+
 ### theStudio render and screening (build-out PR 7, 2026-12-20)
 
 - Added `services/render-worker`: FFmpeg on a network with no route out, file-only protocols, timeouts and resource limits. It cuts clips, mixes voice and music, normalizes loudness, burns captions and measures every master.

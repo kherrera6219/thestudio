@@ -242,7 +242,7 @@ ONLINE_IN_BUILD_PR: Final[dict[str, int]] = {
 }
 
 # Build-out PRs merged so far. Bump this as each PR lands.
-BUILD_PROGRESS: Final[int] = 7
+BUILD_PROGRESS: Final[int] = 8
 
 
 def model_tier(agent_id: str) -> str:

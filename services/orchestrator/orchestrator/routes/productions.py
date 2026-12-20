@@ -13,15 +13,18 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from .. import storage_productions as sp
 from .. import (
+    storage_benchmark,
     storage_spend,
+    studio_benchmark,
     studio_generation,
     studio_intake,
+    studio_qc,
     studio_render,
     studio_shoot,
     studio_writing,
 )
+from .. import storage_productions as sp
 from ..auth import AuthContext
 from ..studio import production_records as pr
 from ..studio import rights
@@ -107,6 +110,16 @@ class ReviewRequest(BaseModel):
     notes: str = Field(default="", max_length=4000)
     reviewer: str = Field(default="operator", max_length=120)
     master_asset_id: str | None = None
+
+
+class ProduceRequest(BaseModel):
+    wait: bool = False
+    vault: dict[str, str] = Field(default_factory=dict, description="per-request provider keys; never stored")
+
+
+class BenchmarkRequest(BaseModel):
+    label: str = Field(default="", max_length=120)
+    keys: list[str] = Field(default_factory=list, max_length=20)
 
 
 class ShootRequest(BaseModel):
@@ -1033,3 +1046,156 @@ async def review_production(
         reviewer=payload.reviewer,
         master_asset_id=payload.master_asset_id,
     )
+
+
+# ---------------------------------------------------------------------------
+# Creative QC, the production run and the benchmark (build-out PR 8)
+# ---------------------------------------------------------------------------
+
+
+def _pipeline_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
+    tasks = getattr(app.state, "studio_pipelines", None)
+    if tasks is None:
+        tasks = {}
+        app.state.studio_pipelines = tasks
+    return tasks
+
+
+def _clients(vault: dict[str, str]) -> tuple[Any, Any]:
+    try:
+        registry = studio_generation.registry_for(vault)
+        client = studio_render.default_client()
+    except (LookupError, studio_render.RenderUnavailable) as exc:
+        raise HTTPException(status_code=503, detail=str(exc).strip("'\"")) from exc
+    return registry, client
+
+
+async def _start(
+    request: Request, pid: str, wait: bool, name: str, run: Callable[[], Any]
+) -> dict[str, Any]:
+    tasks = _pipeline_tasks(request.app)
+    running = tasks.get(pid)
+    if running is not None and not running.done():
+        raise HTTPException(status_code=409, detail="the studio is already working on this production")
+    if wait:
+        try:
+            report = await run()
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+        except pr.ProductionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except studio_render.RenderUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except studio_render.RenderFailed as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return {"production_id": pid, "running": False, **report}
+    settings = request.app.state.settings
+
+    async def _background() -> Any:
+        try:
+            return await run()
+        except Exception as exc:  # noqa: BLE001 - recorded for the GET route
+            failure = {"status": "failed", "error": str(exc)[:500]}
+            await asyncio.to_thread(
+                lambda: sp.update_production(settings, pid, metadata={name: failure})
+            )
+            return failure
+
+    tasks[pid] = asyncio.create_task(_background(), name=f"studio-{name}-{pid}")
+    return {"production_id": pid, "running": True, "status": "started"}
+
+
+@router.post("/internal/productions/{production_id}/qc", status_code=202)
+async def start_qc(
+    request: Request,
+    production_id: str,
+    payload: ProduceRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Creative QC every shot and regenerate the failures."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    if production["status"] != "in_production":
+        raise HTTPException(status_code=409, detail="QC runs while the production is shooting")
+    registry, client = _clients(payload.vault)
+    settings = request.app.state.settings
+    return await _start(
+        request, pid, payload.wait, "qc",
+        lambda: studio_qc.run_qc(settings, pid, payload.vault, client=client, registry=registry),
+    )
+
+
+@router.post("/internal/productions/{production_id}/produce", status_code=202)
+async def start_production_run(
+    request: Request,
+    production_id: str,
+    payload: ProduceRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Run the studio on a locked brief: shoot, QC with redos, render. Stops for decisions."""
+    pid = _route_id(production_id, "production_id")
+    production = _generation_guard(await _call(request, sp.get_production, pid))
+    if production["status"] == "in_review":
+        raise HTTPException(status_code=409, detail="the production is in review")
+    registry, client = _clients(payload.vault)
+    settings = request.app.state.settings
+    return await _start(
+        request, pid, payload.wait, "pipeline",
+        lambda: studio_qc.run_production(
+            settings, pid, payload.vault, registry=registry, client=client
+        ),
+    )
+
+
+@router.get("/internal/productions/{production_id}/produce")
+async def get_production_run(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """Where the studio's run stands: the last pipeline, QC and render reports."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    task = _pipeline_tasks(request.app).get(pid)
+    meta = production.get("metadata") or {}
+    return {
+        "production_id": pid,
+        "status": production["status"],
+        "running": bool(task is not None and not task.done()),
+        "pipeline": meta.get("pipeline") or {},
+        "qc": meta.get("qc") or {},
+        "render": meta.get("render") or {},
+    }
+
+
+@router.post("/internal/studio/benchmark")
+async def run_studio_benchmark(
+    request: Request,
+    payload: BenchmarkRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Write and score the fixed test briefs, store the run, compare with the last one."""
+    import orchestrator.main as _main
+
+    await _main._ensure_db_ready(request.app)
+    try:
+        return await studio_benchmark.run_benchmark(
+            request.app.state.settings, label=payload.label, keys=payload.keys or None
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+
+
+@router.get("/internal/studio/benchmark")
+async def list_studio_benchmarks(
+    request: Request,
+    limit: int = Query(default=10, ge=1, le=100),
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """Recent benchmark runs, newest first."""
+    runs = await _call(request, storage_benchmark.list_runs, limit=limit)
+    return {"runs": runs}

@@ -53,6 +53,13 @@ def limits() -> dict[str, int]:
     }
 
 
+class KeyframeRequest(BaseModel):
+    name: str
+    data: str = Field(description="base64 bytes of one clip")
+    count: int = Field(default=3, ge=1, le=8)
+    max_width: int = Field(default=512, ge=64, le=1920)
+
+
 class RenderRequest(BaseModel):
     spec: dict[str, Any]
     inputs: dict[str, str] = Field(default_factory=dict, description="name -> base64 bytes")
@@ -202,3 +209,42 @@ def render(payload: RenderRequest, x_api_key: str | None = Header(default=None))
         "planned_duration_s": spec.duration_s,
         "render_seconds": round(time.monotonic() - started, 2),
     }
+
+
+@app.post("/keyframes")
+def keyframes(payload: KeyframeRequest, x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """Sample JPEG keyframes from one clip and measure its sound, for Creative QC."""
+    _check_key(x_api_key)
+    found = tools()
+    if not all(found.values()):
+        raise HTTPException(status_code=503, detail="ffmpeg or ffprobe missing")
+    cfg = limits()
+    files = _decode_inputs({payload.name: payload.data}, cfg["max_input_bytes"])
+    name, body = next(iter(files.items()))
+    with tempfile.TemporaryDirectory(prefix="frames-") as work:
+        clip = Path(work) / name
+        clip.write_bytes(body)
+        probe = measure.parse_probe(
+            run_tool(measure.probe_command(str(clip), ffprobe=str(found["ffprobe"])),
+                     timeout_s=60, max_file_bytes=10_000_000, cwd=work).stdout
+        )
+        if not probe["has_video"]:
+            raise HTTPException(status_code=422, detail=f"input {name} has no picture")
+        frames = []
+        for index, at in enumerate(measure.keyframe_times(probe["duration_s"], payload.count)):
+            out = Path(work) / f"frame{index}.jpg"
+            run_tool(measure.frame_command(str(clip), at, str(out), max_width=payload.max_width,
+                                           ffmpeg=str(found["ffmpeg"])),
+                     timeout_s=120, max_file_bytes=20_000_000, cwd=work)
+            if out.exists():
+                frames.append({"at_s": at, "mime_type": "image/jpeg",
+                               "b64": base64.b64encode(out.read_bytes()).decode("ascii")})
+        loud: dict[str, float | None] = {"integrated_lufs": None, "true_peak_db": None}
+        if probe["has_audio"]:
+            loud = measure.parse_loudness(
+                run_tool(measure.loudness_command(str(clip), ffmpeg=str(found["ffmpeg"])),
+                         timeout_s=300, max_file_bytes=10_000_000, cwd=work).stderr
+            )
+    if not frames:
+        raise HTTPException(status_code=422, detail=f"no frames could be read from {name}")
+    return {"frames": frames, "measurements": {**probe, **loud}}
