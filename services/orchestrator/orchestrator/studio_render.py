@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from . import storage_productions as sp
-from .studio import edit, episode, provenance, routing
+from .studio import edit, episode, feature, provenance, routing
 from .studio import shoot as shoot_rules
 from .studio.brief import normalize_brief
 from .studio.platform_specs import get_platform_spec
@@ -320,7 +320,34 @@ async def run_render(
                 extra_metadata={"cutdown": plan_cut.to_dict()}, **common,
             )
             cutdowns.append({**summary, "label": plan_cut.label})
-    passed = all(m["passed"] for m in masters + cutdowns)
+    acts: list[feature.Act] = []
+    act_masters: list[dict[str, Any]] = []
+    trailer: dict[str, Any] | None = None
+    if feature.uses_acts(brief):
+        # Each act is its own master for its screening, then a trailer from the first acts.
+        wide = next((m for m in edit.masters_for(platforms) if m.width >= m.height),
+                    edit.masters_for(platforms)[0])
+        acts = feature.acts_for_cut(plan, cut)
+        for act in acts:
+            inside = feature.act_chapters(chapters, act)
+            shots = set(act.shot_ids)
+            summary = await _render_master(
+                settings, production, client, feature.act_cut(cut, act), wide, role=act.role,
+                voice=[v for v in voice if v.get("shot_id") in shots],
+                chapters=episode.render_markers(inside) if len(inside) > 1 else None,
+                extra_metadata={"act": act.to_dict()}, **common,
+            )
+            act_masters.append({**summary, "act": act.number, "title": act.title})
+        planned = feature.plan_trailer(plan, cut, acts)
+        if planned is not None:
+            shots = {i.shot_id for i in planned.cut.items}
+            summary = await _render_master(
+                settings, production, client, planned.cut, wide, role=feature.TRAILER_ROLE,
+                voice=[v for v in voice if v.get("shot_id") in shots],
+                extra_metadata={"trailer": planned.to_dict()}, **common,
+            )
+            trailer = {**summary, **planned.to_dict()}
+    passed = all(m["passed"] for m in masters + cutdowns + act_masters + ([trailer] if trailer else []))
     report: dict[str, Any] = {
         "status": "in_review" if passed else "failed_technical_check",
         "rendered_at": datetime.now(UTC).isoformat(),
@@ -334,6 +361,9 @@ async def run_render(
         report["chapter_lines"] = episode.chapter_lines(chapters)
         report["chapter_issues"] = episode.chapter_issues(chapters)
         report["cutdowns"] = cutdowns
+    if acts:
+        report["acts"] = [{**a.to_dict(), "master": m} for a, m in zip(acts, act_masters, strict=True)]
+        report["trailer"] = trailer
     target = "in_review" if passed and production["status"] == "in_production" else None
     await asyncio.to_thread(
         lambda: sp.update_production(settings, production_id, status=target,
@@ -376,6 +406,7 @@ def record_review(
         raise ProductionError(str(exc)) from exc
     if decision == "approve":
         _require_publishable(settings, production_id)
+        _require_acts_approved(settings, production)
     clean_notes = str(notes or "").strip()[:4000]
     if decision == "changes" and not clean_notes:
         raise ProductionError("notes are required to send a cut back")
@@ -390,3 +421,72 @@ def record_review(
     history.append(entry)
     return sp.update_production(settings, production_id, status=target,
                                 metadata={"reviews": history[-50:]})
+
+
+# ---------------------------------------------------------------------------
+# Per-act screenings (build-out PR 13)
+# ---------------------------------------------------------------------------
+
+
+def act_screenings(settings: Any, production: dict[str, Any]) -> list[dict[str, Any]]:
+    """Each act's newest master and the decision on it."""
+    masters = sp.list_assets(settings, production["production_id"], kind="master")
+    reviews = list((production.get("metadata") or {}).get("act_reviews") or [])
+    return feature.screening_state(masters, reviews)
+
+
+def _require_acts_approved(settings: Any, production: dict[str, Any]) -> None:
+    """A feature is approved only once every act's newest master has been approved."""
+    state = act_screenings(settings, production)
+    waiting = feature.unapproved_acts(state)
+    if waiting:
+        raise ProductionError(
+            "screen and approve every act first; waiting on act " + ", ".join(map(str, waiting))
+        )
+
+
+def record_act_review(
+    settings: Any,
+    production_id: str,
+    act: int,
+    *,
+    decision: str,
+    notes: str = "",
+    reviewer: str = "operator",
+) -> dict[str, Any]:
+    """Screen one act: approve its newest master, or send the film back with notes on it.
+
+    Approving an act keeps the production in review; notes on an act send the
+    production back to the shoot, as notes on the whole cut do.
+    """
+    production = sp.get_production(settings, production_id)
+    if production is None:
+        raise LookupError("production not found")
+    if production["status"] != "in_review":
+        raise ProductionError("acts are screened while the cut is in review")
+    state = {s["act"]: s for s in act_screenings(settings, production)}
+    if act not in state:
+        raise LookupError(f"act {act} has no master")
+    clean_notes = str(notes or "").strip()[:4000]
+    if decision == "changes" and not clean_notes:
+        raise ProductionError("notes are required to send an act back")
+    try:
+        target = edit.review_decision(production["status"], decision)
+    except ValueError as exc:
+        raise ProductionError(str(exc)) from exc
+    entry = {
+        "act": act,
+        "decision": decision,
+        "notes": clean_notes,
+        "reviewer": str(reviewer or "operator")[:120],
+        "master_asset_id": state[act]["master_asset_id"],
+        "at": datetime.now(UTC).isoformat(),
+    }
+    history = list((production.get("metadata") or {}).get("act_reviews") or [])
+    history.append(entry)
+    updated = sp.update_production(
+        settings, production_id,
+        status=target if decision == "changes" else None,
+        metadata={"act_reviews": history[-200:]},
+    )
+    return {**updated, "acts": act_screenings(settings, updated)}

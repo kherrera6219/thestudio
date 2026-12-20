@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import studio_intake
-from .studio import episode, rights
+from .studio import episode, feature, rights
 from .studio import script as sc
 from .studio.brief import ProductionBrief, normalize_brief, screen_text_for_rights
 from .studio.production_records import ProductionError, parse_shot_plan
@@ -42,6 +42,7 @@ class ScriptResult:
     history: list[dict[str, Any]] = field(default_factory=list)
     outline: list[dict[str, Any]] = field(default_factory=list)
     outline_source: str = ""
+    acts: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
@@ -50,6 +51,7 @@ def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
             "id": scene.id,
             "title": scene.title,
             **({"chapter": scene.chapter} if scene.chapter else {}),
+            **({"act": scene.act} if scene.act else {}),
             "shots": [
                 {
                     "id": shot.id,
@@ -105,6 +107,39 @@ async def _outline(brief: ProductionBrief) -> tuple[list[episode.ChapterPlan], s
     return episode.fallback_outline(brief), "fallback"
 
 
+async def _act_outline(brief: ProductionBrief) -> tuple[list[feature.ActPlan], str]:
+    """The feature's acts and sequences, from the Head Writer or the three-act fallback."""
+    parsed, _used = await studio_intake._call_json(
+        HEAD_WRITER_AGENT_ID, feature.build_act_outline_prompt(brief), "studio feature outline"
+    )
+    acts = feature.parse_act_outline(parsed, brief.target_runtime_s)
+    if acts is not None:
+        return acts, "model"
+    return feature.fallback_act_outline(brief), "fallback"
+
+
+async def _draft_feature(
+    brief: ProductionBrief, acts: list[feature.ActPlan], notes: list[str]
+) -> tuple[list[Scene], str, str]:
+    """One draft of a whole feature, written sequence by sequence within each act."""
+    raw_scenes: list[dict[str, Any]] = []
+    sources: set[str] = set()
+    models: list[str] = []
+    for a_index, act in enumerate(acts):
+        for q_index, plan in enumerate(act.sequences):
+            raw, source, used = await _draft_raw(
+                episode.chapter_brief(brief, plan), notes,
+                context=feature.sequence_context(acts, a_index, q_index),
+            )
+            sources.add(source)
+            if used:
+                models.append(used)
+            raw_scenes += feature.tag_sequence(raw, a_index, q_index, act.title, plan.title)
+    scenes = parse_shot_plan(raw_scenes)
+    source = "model" if sources == {"model"} else ("fallback" if sources == {"fallback"} else "mixed")
+    return sc.fit_to_runtime(scenes, brief.target_runtime_s), source, models[0] if models else ""
+
+
 async def _draft_episode(
     brief: ProductionBrief, outline: list[episode.ChapterPlan], notes: list[str]
 ) -> tuple[list[Scene], str, str]:
@@ -147,11 +182,16 @@ async def write_script(brief_dict: dict[str, Any]) -> ScriptResult:
     writer_model = ""
     drafts = 0
     outline: list[episode.ChapterPlan] = []
+    acts: list[feature.ActPlan] = []
     outline_source = ""
-    if episode.uses_chapters(brief):
+    if feature.uses_acts(brief):
+        acts, outline_source = await _act_outline(brief)
+    elif episode.uses_chapters(brief):
         outline, outline_source = await _outline(brief)
     for _ in range(sc.MAX_REVISIONS + 1):
-        if outline:
+        if acts:
+            scenes, source, writer_model = await _draft_feature(brief, acts, notes)
+        elif outline:
             scenes, source, writer_model = await _draft_episode(brief, outline, notes)
         else:
             scenes, source, writer_model = await _draft(brief, notes)
@@ -170,8 +210,9 @@ async def write_script(brief_dict: dict[str, Any]) -> ScriptResult:
         source=source,
         writer_model=writer_model,
         history=history,
-        outline=[c.to_dict() for c in outline],
+        outline=feature.flatten(acts) if acts else [c.to_dict() for c in outline],
         outline_source=outline_source,
+        acts=[a.to_dict() for a in acts],
     )
 
 

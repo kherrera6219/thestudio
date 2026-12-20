@@ -377,6 +377,21 @@ PR 12 lands in two slices. 12a makes the episode itself:
   recurring character or place instead of generating new ones. Reference search is a text
   search over names and the prompts the references were made from, not a visual search.
 
+## Features (build-out PR 13)
+
+- **Hierarchy.** A feature (30 minutes and up) is outlined as three to five acts, each split
+  into sequences of a few minutes. Each sequence is written on its own as scenes and shots
+  (ids like `a2-q03-sc01-sh01`), so no model call holds more than a few minutes of story.
+  Sequences are the chapters viewers jump to; scenes carry their act.
+- **Act by act.** The render makes a master for each act as well as the full film. Each act
+  is screened on its own: approve it, or send the film back with notes on that act. The film
+  is approved only after every act's newest master has been approved.
+- **Trailer.** Up to two minutes, cut from the best-scored shots of every act but the last,
+  each shot at most four seconds, in story order.
+- **Known limit.** Render inputs still travel in one request, so the full master of a very
+  long film can hit the render worker's input limit (1.5 GB by default,
+  `RENDER_MAX_INPUT_BYTES`). Act masters stay well under it.
+
 ## What carried over unchanged
 
 The API gateway and auth, the six-lane protocol bus, the knowledge store (Qdrant), the audit

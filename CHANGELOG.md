@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Features: acts, per-act screenings and a trailer (build-out PR 13, 2026-12-20)
+
+- Features (the Feature tier, or 30 minutes and up) are outlined as acts with sequences (`studio/feature.py`), then written sequence by sequence, so the hierarchy is act, sequence (chapter), scene and shot. Without a writing model the outline falls back to three acts (a quarter, a half, a quarter) over the synopsis. Scenes keep their act in `production_scenes.metadata_json`.
+- The render makes one master per act (16:9, with that act's chapter markers) next to the full masters, and a trailer of up to two minutes from the best-scored shots of every act but the last, so the ending stays hidden.
+- Per-act screenings: `GET /v1/productions/{id}/acts` and `POST /v1/productions/{id}/acts/{n}/review`. Approving an act keeps the film in review; notes on an act send it back. The film can be approved only once every act's newest master is approved, so a new render means screening the acts again.
+- Screening shows act and trailer tabs, each act's decision, and act-level approve and send-back buttons.
+
 ### Media storage policy and the story bible (build-out PR 12b, 2026-12-20)
 
 - Storage policy (`studio/storage_policy.py`, `studio_storage.py`): a size limit per media kind, checked before generation or rendering stores a file, and a retention window (14 days by default) for media the production no longer uses. `STUDIO_STORAGE_POLICY_JSON` overrides both.

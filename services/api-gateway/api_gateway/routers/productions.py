@@ -49,6 +49,11 @@ class BenchmarkBody(VaultBody):
 _SLOW_S = float(os.getenv("GATEWAY_STUDIO_TIMEOUT_SECONDS", "600") or 600)
 
 
+class ActReviewBody(BaseModel):
+    decision: str = Field(pattern="^(approve|changes)$")
+    notes: str = Field(default="", max_length=4000)
+
+
 class CleanupBody(BaseModel):
     # Preview unless the operator turns this off: deleting media cannot be undone.
     dry_run: bool = True
@@ -295,6 +300,31 @@ def build_productions_router() -> APIRouter:
     ) -> Any:
         _mutate(x_api_key, authorization)
         return await _post("/internal/studio/benchmark", body.model_dump(), slow=True)
+
+    @router.get("/v1/productions/{production_id}/acts")
+    async def acts(
+        production_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        return await gateway_main._proxy_get_internal(
+            f"/internal/productions/{_safe(production_id)}/acts"
+        )
+
+    @router.post("/v1/productions/{production_id}/acts/{act}/review")
+    async def review_act(
+        production_id: str,
+        act: int,
+        body: ActReviewBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        if act < 1 or act > 20:
+            raise HTTPException(status_code=422, detail="act must be between 1 and 20")
+        return await _post(f"/internal/productions/{_safe(production_id)}/acts/{act}/review",
+                           {**body.model_dump(), "reviewer": "operator"})
 
     @router.post("/v1/productions/{production_id}/cleanup")
     async def cleanup(
