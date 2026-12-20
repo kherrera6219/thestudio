@@ -54,20 +54,9 @@ def test_release_publishes_every_image_the_installed_app_pulls() -> None:
         for spec in _services(OVERLAY).values()
     }
     stack_source = FACTORY_STACK.read_text(encoding="utf-8")
-    sandbox = set(re.findall(r'published: "([a-z0-9-]+)"', stack_source))
     service = set(re.findall(r'^\s+"([a-z0-9-]+)",$', stack_source.split("SERVICE_IMAGES")[1]
                              .split("] as const")[0], re.MULTILINE))
 
-    assert sandbox, "factory-stack.ts lists no sandbox images"
-    missing = sorted((overlay_images | sandbox | service) - published)
+    assert service, "factory-stack.ts lists no service images"
+    missing = sorted((overlay_images | service) - published)
     assert not missing, f"installed app would pull images the release never publishes: {missing}"
-
-
-def test_sandbox_images_match_what_runtime_qc_runs() -> None:
-    rqca = (ROOT / "services" / "orchestrator" / "orchestrator" / "rqca_agent.py").read_text(
-        encoding="utf-8"
-    )
-    used = set(re.findall(r'"(thefactory/sandbox-[a-z0-9-]+:\d+)"', rqca))
-    shipped = set(re.findall(r'local: "(thefactory/sandbox-[a-z0-9-]+:\d+)"',
-                             FACTORY_STACK.read_text(encoding="utf-8")))
-    assert used and used <= shipped, f"runtime QC needs images the installer never tags: {used - shipped}"

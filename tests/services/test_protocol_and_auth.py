@@ -17,8 +17,6 @@ orchestrator_models = importlib.import_module("orchestrator.models")
 orchestrator_protocol = importlib.import_module("orchestrator.protocol")
 orchestrator_settings = importlib.import_module("orchestrator.settings")
 
-GatewayProtocolValidationError = api_gateway_main.ProtocolValidationError
-validate_gateway_envelope = api_gateway_main._validate_envelope
 require_roles = orchestrator_auth.require_roles
 MissionRecord = orchestrator_models.MissionRecord
 MissionState = orchestrator_models.MissionState
@@ -58,35 +56,6 @@ def _make_settings() -> Settings:
 def _with_settings_overrides(**overrides) -> Settings:
     base = _make_settings()
     return Settings(**{**base.__dict__, **overrides})
-
-
-def test_gateway_envelope_validation_accepts_valid_contract() -> None:
-    envelope = {
-        "event_id": "evt-123",
-        "topic": "intake.feature_contract.created",
-        "timestamp": "2026-02-28T00:00:00+00:00",
-        "producer": "api-gateway",
-        "correlation_id": "mission-123",
-        "payload_ref": "registry://missions/mission-123/intake",
-        "schema": "missions.intake.v1",
-        "priority": "NORMAL",
-    }
-    validate_gateway_envelope(envelope)
-
-
-def test_gateway_envelope_validation_rejects_invalid_priority() -> None:
-    envelope = {
-        "event_id": "evt-123",
-        "topic": "intake.feature_contract.created",
-        "timestamp": "2026-02-28T00:00:00+00:00",
-        "producer": "api-gateway",
-        "correlation_id": "mission-123",
-        "payload_ref": "registry://missions/mission-123/intake",
-        "schema": "missions.intake.v1",
-        "priority": "LOW",
-    }
-    with pytest.raises(GatewayProtocolValidationError):
-        validate_gateway_envelope(envelope)
 
 
 def test_orchestrator_envelope_builder_uses_allowed_topic() -> None:
@@ -137,14 +106,6 @@ def test_auth_dependency_blocks_readonly_for_mutate() -> None:
     dependency = require_roles(settings, {"mutate"})
     with pytest.raises(HTTPException):
         asyncio.run(dependency(x_api_key="viewer-key"))
-
-
-def test_parse_datetime_handles_z_and_requires_timezone() -> None:
-    parsed = orchestrator_protocol._parse_date_time("2026-03-01T00:00:00Z")
-    assert parsed.tzinfo is not None
-
-    with pytest.raises(ValueError):
-        orchestrator_protocol._parse_date_time("2026-03-01T00:00:00")
 
 
 def test_orchestrator_envelope_load_missing_files(tmp_path: Path) -> None:

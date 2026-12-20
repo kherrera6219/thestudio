@@ -2,11 +2,9 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import {
   COMPOSE_PROJECT,
-  SANDBOX_IMAGES,
   imageTagForVersion,
   imagesToPull,
   overallProgress,
-  sandboxRetags,
   stackCommands,
   standaloneServerCandidates,
   embeddedServerEnv,
@@ -39,16 +37,9 @@ describe("factory stack", () => {
     expect(up).toContain("--no-build");
     const images = imagesToPull("v1.2.3");
     expect(images).toContain("ghcr.io/kherrera6219/thestudio-orchestrator:v1.2.3");
-    expect(images).toContain("ghcr.io/kherrera6219/thestudio-sandbox-csharp:v1.2.3");
+    expect(images).toContain("ghcr.io/kherrera6219/thestudio-render-worker:v1.2.3");
+    expect(images.some((image) => image.includes("sandbox"))).toBe(false);
     expect(images.every((image) => image.endsWith(":v1.2.3"))).toBe(true);
-  });
-
-  it("retags sandbox images to the names runtime QC runs", () => {
-    const retags = new Map(sandboxRetags("v1.2.3"));
-    expect(retags.get("ghcr.io/kherrera6219/thestudio-sandbox-test-java:v1.2.3")).toBe(
-      "thefactory/sandbox-test-java:1",
-    );
-    expect(retags.size).toBe(SANDBOX_IMAGES.length);
   });
 
   it("keeps data volumes unless purging", () => {
@@ -57,7 +48,9 @@ describe("factory stack", () => {
     const [purgeDown, ...removals] = stackCommands("purge", PATHS, "v1.2.3");
     expect(purgeDown).toContain("--volumes");
     expect(removals.every((argv) => argv[0] === "image" && argv[1] === "rm")).toBe(true);
-    expect(removals.map((argv) => argv[argv.length - 1])).toContain("thefactory/sandbox-test-r:1");
+    expect(removals.map((argv) => argv[argv.length - 1])).toContain(
+      "ghcr.io/kherrera6219/thestudio-render-worker:v1.2.3",
+    );
   });
 
   it("derives the image tag from the app version, and refuses anything else", () => {
@@ -223,16 +216,6 @@ describe("image pre-cache candidates and throughput formatting", () => {
     expect(candidates).toContain("thestudio-orchestrator:latest");
     expect(candidates).toContain("thefactory/orchestrator:latest");
     expect(candidates).toContain("thestudio-orchestrator:latest");
-
-    const podCandidates = localImageCandidates("ghcr.io/kherrera6219/thestudio-pod-worker:v1.0.0", "v1.0.0");
-    expect(podCandidates).toContain("thestudio-pod-a-worker:latest");
-  });
-
-  it("resolves local candidates for sandbox runner images", () => {
-    const candidates = localImageCandidates("ghcr.io/kherrera6219/thestudio-sandbox-test-python:v1.0.0", "v1.0.0");
-    expect(candidates).toContain("thefactory/sandbox-test-python:1");
-    expect(candidates).toContain("thefactory/sandbox-test-python:latest");
-    expect(candidates).toContain("sandbox-test-python:latest");
   });
 
   it("parses byte units correctly", () => {

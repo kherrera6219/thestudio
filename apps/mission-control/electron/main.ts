@@ -24,7 +24,6 @@ import {
   embeddedServerEnv,
   gatewayBaseUrl,
   parseEnvText,
-  sandboxRetags,
   stackCommands,
   localImageCandidates,
   parsePullProgress,
@@ -468,7 +467,7 @@ async function runFirstRunWizard(): Promise<LlmProviderKeys> {
  * Returns a ready-to-use backend .env, running the first-run wizard only when
  * none exists. Values that must track the INSTALLED app, not the day of first
  * install, are refreshed on every start: the image tag (an upgraded app runs
- * the images released with it), the sandbox workspace path, and the TLS certs
+ * the images released with it), the output folder, and the TLS certs
  * (they live under the install directory, which an upgrade replaces).
  */
 async function ensureBackendConfigured(): Promise<string | null> {
@@ -489,11 +488,7 @@ async function ensureBackendConfigured(): Promise<string | null> {
   }
 
   ensureTlsCertificates(path.join(deployDir, ".local"));
-  const sandboxWorkspace = path.join(app.getPath("userData"), "sandbox-workspace");
-  fs.mkdirSync(sandboxWorkspace, { recursive: true });
-  const sandboxDeps = path.join(sandboxWorkspace, "dep-cache");
-  fs.mkdirSync(sandboxDeps, { recursive: true });
-  // Delivered mission output lives with the user's data, not in the install
+  // Delivered production output lives with the user's data, not in the install
   // folder: the uninstaller removes that folder (taking the output with it),
   // and an all-users install under Program Files cannot write there at all.
   const missionOutput = path.join(app.getPath("userData"), "output");
@@ -508,10 +503,6 @@ async function ensureBackendConfigured(): Promise<string | null> {
   }
   upsertEnvValues(envPath, {
     FACTORY_IMAGE_TAG: imageTag(),
-    // Runtime QC mounts per-run workspaces from here into the sandbox; it
-    // must be a host path Docker Desktop can bind-mount.
-    SANDBOX_WORKSPACE_HOST_ROOT: sandboxWorkspace,
-    SANDBOX_DEPS_HOST_ROOT: sandboxDeps,
     MISSION_OUTPUT_HOST_ROOT: missionOutput,
     COMPOSE_PROJECT_DIR: deployDir,
     // Model defaults ship with the release; refresh them like the image tag.
@@ -594,9 +585,6 @@ async function ensureImages(): Promise<boolean> {
     }
   }
 
-  for (const [source, local] of sandboxRetags(tag)) {
-    await runDocker(["tag", source, local]);
-  }
   stepReport("images", `All ${images.length} images ready.`, 1);
   return true;
 }

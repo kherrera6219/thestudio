@@ -54,9 +54,8 @@ python -m venv .venv
 # 4. Install Mission Control dependencies
 npm --prefix apps/mission-control ci
 
-# 5. Generate local mTLS certificates & build the 10 offline sandbox images
+# 5. Generate local mTLS certificates
 make tls-certs
-make sandbox-images
 
 # 6. Start the condensed stack
 docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build --wait

@@ -68,9 +68,10 @@ def test_orchestrator_does_not_mount_docker_sock() -> None:
         next_service = compose_text.find("\n  protocol-bus", orchestrator_start + 1)
     block = compose_text[orchestrator_start:next_service if next_service > 0 else None]
     assert "/var/run/docker.sock" not in block
-    assert "SANDBOX_EXECUTOR_URL" in block
-    assert "sandbox-runner:" in compose_text
-    assert compose_text.count("/var/run/docker.sock:/var/run/docker.sock") == 1
+    # theStudio runs no generated code, so nothing in the stack mounts the
+    # Docker socket: the sandbox runner and its socket proxy were removed.
+    assert "docker.sock" not in compose_text
+    assert "sandbox-runner:" not in compose_text
 
 
 def test_production_compose_uses_canonical_protocol_bus_dedup_ttl() -> None:

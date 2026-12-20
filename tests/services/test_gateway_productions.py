@@ -131,3 +131,53 @@ def test_console_read_routes(api) -> None:
         assert calls[-1] == ("GET", internal, None)
     client.post("/v1/studio/benchmark", json={"label": "nightly"})
     assert calls[-1] == ("POST", "/internal/studio/benchmark", {"vault": {}, "label": "nightly"})
+
+
+def test_least_privilege_and_rate_limit(monkeypatch) -> None:
+    """A read key can't start model-backed steps, maintenance needs admin, and the
+    per-key rate limit still applies to studio routes (moved from the mission tests)."""
+    monkeypatch.setattr(gateway, "GATEWAY_ADMIN_BYPASS", False)
+    monkeypatch.setattr(gateway, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway, "_gateway_api_key_roles", lambda: {
+        "read-key": {"read"}, "mutate-key": {"mutate", "read"}, "admin-key": {"admin", "mutate", "read"},
+    })
+
+    async def fake_post(path: str, *, json_body=None, params=None, timeout=4.0) -> Any:
+        return {"ok": True, "path": path}
+
+    monkeypatch.setattr(gateway, "_proxy_post_internal", fake_post)
+    with TestClient(gateway.app) as client:
+        assert client.post("/v1/productions", json={"title": "x"},
+                           headers={"x-api-key": "read-key"}).status_code == 403
+        assert client.post("/v1/productions", json={"title": "x"},
+                           headers={"x-api-key": "mutate-key"}).status_code == 201
+        assert client.post("/v1/maintenance/backup", headers={"x-api-key": "mutate-key"}).status_code == 403
+        assert client.post("/v1/maintenance/backup", headers={"x-api-key": "admin-key"}).status_code == 200
+
+    monkeypatch.setattr(gateway, "API_RATE_LIMIT_PER_MINUTE", 1)
+    monkeypatch.setattr(gateway, "GATEWAY_ADMIN_BYPASS", True)
+
+    class _Redis:
+        def __init__(self) -> None:
+            self.counts: dict[str, int] = {}
+
+        async def incr(self, key: str) -> int:
+            self.counts[key] = self.counts.get(key, 0) + 1
+            return self.counts[key]
+
+        async def expire(self, *_: Any, **__: Any) -> bool:
+            return True
+
+        async def ping(self) -> bool:
+            return True
+
+        async def close(self) -> None:
+            return None
+
+        aclose = close
+
+    with TestClient(gateway.app) as client:
+        gateway.app.state.redis = _Redis()
+        gateway.app.state.redis_ready = True
+        assert client.post("/v1/productions", json={"title": "x"}).status_code == 201
+        assert client.post("/v1/productions", json={"title": "x"}).status_code == 429

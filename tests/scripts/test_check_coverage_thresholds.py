@@ -177,14 +177,13 @@ def test_makefile_and_ci_keep_line_threshold_80() -> None:
         assert "--branch-threshold 70" in text
         assert "--global-threshold 80" in text
         assert "--cov-fail-under=80" in text
-        assert "port_coordinator.py=80" in text
-        assert "sandbox_exec.py=90" in text
-        assert "sandbox_runner.py=90" in text
-        assert "sow_store.py=90" in text
-        assert "sow_estimator.py=80" in text
-        assert "file_tree.py=80" in text
-        assert "rqca_agent.py=80" in text
-        assert "rqca_agent.py=70" not in text
+        # Studio money, rights and provenance paths keep their own floors.
+        assert "storage_spend.py=90" in text
+        assert "storage_productions.py=90" in text
+        assert "studio/cost.py=90" in text
+        assert "studio/rights.py=90" in text
+        assert "studio/provenance.py=90" in text
+        assert "render_worker/main.py=80" in text
 
 
 def test_branch_floor_fails_when_mixed_still_passes(tmp_path: Path, monkeypatch, capsys) -> None:

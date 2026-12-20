@@ -32,15 +32,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
           pip install -r services/api-gateway/requirements.txt
-          pip install -r services/agent-runtime/requirements.txt
           pip install -r services/orchestrator/requirements.txt
-          pip install -r services/pod-worker/requirements.txt
-          pip install -r services/audit-worker/requirements.txt
+          pip install -r services/render-worker/requirements.txt
 
-      - name: Validate schemas and RefinedIR catalog
+      - name: Validate schemas
         run: |
           python scripts/validate_schemas.py
-          python scripts/build_refined_ir_catalog.py
 
       # The stack could never start without these two steps. postgres runs a
       # TLS entrypoint that copies /run/postgres-certs/server.{crt,key} under
@@ -78,11 +75,7 @@ jobs:
       - name: Start qualification stack
         run: |
           docker compose -f deploy/docker-compose.yaml up -d --build \
-            redis postgres qdrant neo4j object-store milvus orchestrator api-gateway \
-            pod-a-worker pod-b-worker pod-c-worker pod-d-worker audit-worker
-          docker compose -f deploy/docker-compose.yaml --profile dedicated-agents up -d \
-            pod-a-dedicated-mgr-worker pod-b-dedicated-mgr-worker \
-            pod-c-dedicated-mgr-worker pod-d-dedicated-mgr-worker
+            redis postgres qdrant neo4j object-store milvus render-worker orchestrator api-gateway
 
       # `up -d` returns when containers are created, not when they serve, and
       # the orchestrator runs schema migrations on boot. ci.yml has always waited

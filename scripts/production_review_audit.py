@@ -84,11 +84,9 @@ def check_security_workflow() -> AuditResult:
 def check_non_root_containers() -> AuditResult:
     dockerfiles = [
         REPO_ROOT / "services" / "api-gateway" / "Dockerfile",
-        REPO_ROOT / "services" / "agent-runtime" / "Dockerfile",
         REPO_ROOT / "services" / "orchestrator" / "Dockerfile",
         REPO_ROOT / "services" / "dashboard" / "Dockerfile",
-        REPO_ROOT / "services" / "pod-worker" / "Dockerfile",
-        REPO_ROOT / "services" / "audit-worker" / "Dockerfile",
+        REPO_ROOT / "services" / "render-worker" / "Dockerfile",
         REPO_ROOT / "apps" / "mission-control" / "Dockerfile",
     ]
 
@@ -163,18 +161,12 @@ def check_environment_template() -> AuditResult:
 
 def check_compose_environment_profile_controls() -> AuditResult:
     compose_text = _read_text(REPO_ROOT / "deploy" / "docker-compose.yaml").lower()
-    full_dedicated_compose_text = _read_text(
-        REPO_ROOT / "deploy" / "docker-compose.full-dedicated-agents.yaml"
-    ).lower()
     prod_compose_text = _read_text(REPO_ROOT / "deploy" / "docker-compose.prod.yaml").lower()
-    makefile_text = _read_text(REPO_ROOT / "Makefile").lower()
-    operations_runbook_text = _read_text(REPO_ROOT / "docs" / "OPERATIONS_RUNBOOK.md").lower()
     observability_text = _read_text(REPO_ROOT / "docs" / "OBSERVABILITY_STACK.md").lower()
     required_paths = [
         REPO_ROOT / "deploy" / "docker-compose.dev.yaml",
         REPO_ROOT / "deploy" / "docker-compose.staging.yaml",
         REPO_ROOT / "deploy" / "docker-compose.prod.yaml",
-        REPO_ROOT / "deploy" / "docker-compose.full-dedicated-agents.yaml",
         REPO_ROOT / "docs" / "COMPOSE_ENVIRONMENT_PROFILES.md",
     ]
     missing_items = [f"missing artifact: {path}" for path in required_paths if not path.exists()]
@@ -206,29 +198,9 @@ def check_compose_environment_profile_controls() -> AuditResult:
         )
     if "agent_service_key_mode: strict" not in prod_compose_text:
         missing_items.append("prod overlay missing strict agent service key mode")
-    if "./.local/redis-certs:/run/redis-certs:ro" not in full_dedicated_compose_text:
-        missing_items.append("full dedicated overlay missing redis client cert mount parity")
-    if "./redis/certs:/run/redis-certs:ro" in full_dedicated_compose_text:
-        missing_items.append("full dedicated overlay still uses stale redis cert mount path")
-    if "dev-redis-password-change-me-32chars" in full_dedicated_compose_text:
-        missing_items.append("full dedicated overlay still uses stale redis password default")
-    for service_name in ("agent-36-go:", "agent-37-haskell:", "agent-38-ocaml:"):
-        if service_name not in full_dedicated_compose_text:
-            missing_items.append(f"full dedicated overlay missing {service_name[:-1]} service")
-    for service_name in (
-        "object-store",
-        "milvus",
-        "neo4j",
-        "agent-36-go",
-        "agent-37-haskell",
-        "agent-38-ocaml",
-    ):
-        if service_name not in makefile_text:
-            missing_items.append(f"make up-full-dedicated missing {service_name}")
-    if "mission_artifact_qualification_full_dedicated_strict" not in operations_runbook_text:
-        missing_items.append("runbook missing full-dedicated strict artifact evidence command")
-    if "dedicated_agent_canary_full_dedicated_strict" not in operations_runbook_text:
-        missing_items.append("runbook missing full-dedicated strict canary evidence command")
+    for service_name in ("object-store", "milvus", "neo4j", "render-worker"):
+        if service_name not in compose_text:
+            missing_items.append(f"docker-compose missing {service_name} service")
     if "dora_metrics_latest.json" not in observability_text:
         missing_items.append("observability docs missing qualification evidence correlation")
 
@@ -237,7 +209,7 @@ def check_compose_environment_profile_controls() -> AuditResult:
         check_id="INF-008",
         priority="HIGH",
         description=(
-            "Compose overlays, hardening controls, full dedicated topology, "
+            "Compose overlays, hardening controls, the studio services, "
             "and evidence correlation are configured"
         ),
         passed=passed,
@@ -405,10 +377,7 @@ def check_mission_control_e2e_controls() -> AuditResult:
     required_specs = [
         "mission-control.spec.ts",
         "mission-control-extended.spec.ts",
-        "mission-build-new-complete.spec.ts",
-        "mission-cost-panel.spec.ts",
-        "mission-reduce-deps.spec.ts",
-        "mission-runtime-qc.spec.ts",
+        "studio-productions.spec.ts",
     ]
 
     missing_items: list[str] = []
@@ -640,16 +609,11 @@ def check_slo_and_dora_controls() -> AuditResult:
         "apigatewayerrorbudgetburnslow",
         "orchestratorerrorbudgetburnfast",
         "orchestratorerrorbudgetburnslow",
-        "podworkeragentlatencyp99high",
-        "dedicatedagentruntimelatencyp99high",
-        "auditworkeragentlatencyp99high",
     ):
         if alert_name not in alerts_text:
             missing_items.append(f"missing slo alert rule: {alert_name}")
     if "error budget burn (x)" not in dashboard_text:
         missing_items.append("grafana dashboard missing error budget burn panel")
-    if "per-agent task p99 (s)" not in dashboard_text:
-        missing_items.append("grafana dashboard missing per-agent latency panel")
     if "dora_metrics_summary.py" not in qualification_workflow_text:
         missing_items.append("qualification workflow missing dora metrics summary step")
     if "dora-metrics:" not in makefile_text:
@@ -662,8 +626,7 @@ def check_slo_and_dora_controls() -> AuditResult:
         check_id="OBS-011",
         priority="HIGH",
         description=(
-            "SLO burn alerts, DORA summary generation, and per-agent latency panels "
-            "are configured"
+            "SLO burn alerts and DORA summary generation are configured"
         ),
         passed=passed,
         notes="; ".join(missing_items) if missing_items else "slo and dora controls present",

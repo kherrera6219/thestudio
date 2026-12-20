@@ -35,11 +35,9 @@ jobs:
       - name: Run pip-audit
         run: |
           pip-audit -r services/api-gateway/requirements.txt
-          pip-audit -r services/agent-runtime/requirements.txt
           pip-audit -r services/orchestrator/requirements.txt
           pip-audit -r services/dashboard/requirements.txt
-          pip-audit -r services/pod-worker/requirements.txt
-          pip-audit -r services/audit-worker/requirements.txt
+          pip-audit -r services/render-worker/requirements.txt
           pip-audit -r services/protocol-bus-mcp/requirements.txt
 
       - name: Run Bandit SAST
@@ -51,8 +49,7 @@ jobs:
           pip install -r requirements-dev.txt \
             -r services/api-gateway/requirements.txt \
             -r services/orchestrator/requirements.txt \
-            -r services/pod-worker/requirements.txt \
-            -r services/audit-worker/requirements.txt \
+            -r services/render-worker/requirements.txt \
             -r services/protocol-bus-mcp/requirements.txt
           pip-licenses --format=json --output-file=/tmp/python-licenses.json
           python - <<'EOF'

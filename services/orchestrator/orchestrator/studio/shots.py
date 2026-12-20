@@ -2,7 +2,7 @@
 
 Video models produce short clips, so every production is built shot by shot.
 This module turns a shot list into theFactory's slice format and reuses its
-wave scheduler (``sliced_execution``):
+wave scheduler (``studio/scheduling.py``):
 
 1. Look development: one slice per character and per location (reference art
    that keeps every shot consistent).
@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..sliced_execution import group_slices_into_waves, topological_sort_slices
+from .scheduling import group_slices_into_waves, topological_sort_slices
 
 
 @dataclass(slots=True)
@@ -129,7 +129,7 @@ def plan_production_waves(
     *,
     aspect_ratios: list[str] | None = None,
 ) -> list[list[dict[str, Any]]]:
-    """Plan slices and group them into parallel waves with the factory scheduler."""
+    """Plan slices and group them into parallel waves with the wave scheduler."""
     ordered = topological_sort_slices(plan_production_slices(scenes, aspect_ratios=aspect_ratios))
     return group_slices_into_waves(ordered)
 

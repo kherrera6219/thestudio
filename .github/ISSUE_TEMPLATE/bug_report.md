@@ -13,11 +13,9 @@ assignees: []
 <!-- Which service/module is broken? e.g. orchestrator, api-gateway, mission-control -->
 
 - [ ] orchestrator
+- [ ] render-worker
 - [ ] api-gateway
-- [ ] pod-worker
-- [ ] audit-worker
 - [ ] protocol-bus-mcp
-- [ ] agent-runtime
 - [ ] mission-control (frontend)
 - [ ] deploy / CI
 
