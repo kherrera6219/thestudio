@@ -87,20 +87,20 @@ Mission Control expects Gateway routes under:
 
 ## Key Routes
 
-- `/`: launch overview.
-- `/dashboard`: redirects to `/` (it used to be a second copy of Home).
-- `/chat`: PM-style intake surface.
-- `/missions`: mission list and controls.
-- `/missions/detail?id=…`: mission cockpit detail; `/missions/output?id=…`: generated code.
-- `/missions/history`: full archive with Blocked / Complete / Failed filters.
-- `/performance`: throughput, durations, slowest steps, LLM spend.
-- `/agents`: 41-agent runtime grid with persona detail.
-- `/logicnodes`: LogicNode explorer — not in the sidebar; linked from mission detail when a mission has extracted nodes.
-- `/builder`: legacy review flow — not in the sidebar (Chat replaces it); the route still works.
+- `/`: studio overview (production counts, cuts waiting to be screened, runtime health).
+- `/dashboard`: redirects to `/`.
+- `/productions`: productions list, monthly spend and a new production.
+- `/productions/detail?id=…`: Producer chat, brief, rights check, brief lock, script and shot board, estimate approval, the production run, cost meter and asset library.
+- `/screening`: screening room with a shot timeline, AI label and approve or notes.
+- `/agents`: studio crew grid with persona detail.
 - `/protocol-bus`: protocol/event monitor.
+- `/alerts`: system alerts.
+- `/audit`: activity log.
 - `/databases`: data-plane status.
-- `/repo`: repo scope and source controls.
-- `/settings`: runtime preferences and secret-slot management.
+- `/settings`: runtime, vault slots and studio media providers.
+
+The software-factory pages (Chat, Missions, Mission History, Builder, Repo Import,
+Projects, LogicNodes, Performance) were removed in theStudio build-out PR 10.
 
 ## Agent Persona UI
 
@@ -161,8 +161,5 @@ Agent detail includes:
 - `GET /v1/operations/agents`
 - `GET /v1/operations/agent-integrations`
 - `GET /v1/operations/summary`
-- `GET /v1/missions`
-- `GET /v1/missions/{mission_id}`
-- `GET /v1/missions/{mission_id}/events`
-- `POST /v1/missions`
-- `POST /v1/missions/{mission_id}/state`
+- `GET/POST /v1/productions` and the `/v1/productions/{id}/...` steps
+- `GET /v1/studio/spend`, `GET /v1/studio/providers`, `GET/POST /v1/studio/benchmark`

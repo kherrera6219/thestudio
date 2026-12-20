@@ -72,7 +72,7 @@ describe("tray menu", () => {
   it("routes shortcuts to the right pages", () => {
     const a = actions();
     const template = buildTrayTemplate("running", null, false, a);
-    item(template, "New Mission").click?.({} as never, undefined, {} as never);
-    expect(a.showWindow).toHaveBeenCalledWith("/chat");
+    item(template, "New Production").click?.({} as never, undefined, {} as never);
+    expect(a.showWindow).toHaveBeenCalledWith("/productions");
   });
 });

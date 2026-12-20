@@ -22,21 +22,15 @@ const OUT = resolve(REPO, "docs", "screenshots");
 const BASE = process.env.MISSION_CONTROL_URL || "http://localhost:3200";
 
 const PAGES = [
-  ["01-home", "/", "Launch pad and system health"],
-  ["02-chat", "/chat", "PM agent conversation and mission intake"],
-  ["03-builder", "/builder", "Guided mission builder"],
-  ["04-missions", "/missions", "Mission lifecycle control center"],
-  ["05-mission-history", "/missions/history", "Full mission archive"],
-  ["06-projects", "/projects", "Operations projects and audit trail"],
-  ["07-agents", "/agents", "Agent and pod monitoring"],
-  ["08-logicnodes", "/logicnodes", "Logic graph explorer"],
-  ["09-protocol-bus", "/protocol-bus", "Live protocol stream"],
-  ["10-alerts", "/alerts", "System alerts and health events"],
-  ["11-performance", "/performance", "Mission throughput and latency"],
-  ["12-databases", "/databases", "Database health and diagnostics"],
-  ["13-repo-import", "/repo", "Local ZIP import and mission scoping"],
-  ["14-audit-log", "/audit", "Chronological system activity"],
-  ["15-settings", "/settings", "Local runtime and integration controls"],
+  ["01-home", "/", "Studio overview and system health"],
+  ["02-productions", "/productions", "Productions and monthly spend"],
+  ["03-screening", "/screening", "Screening room"],
+  ["04-agents", "/agents", "Studio crew"],
+  ["05-protocol-bus", "/protocol-bus", "Live protocol stream"],
+  ["06-alerts", "/alerts", "System alerts and health events"],
+  ["07-databases", "/databases", "Database health and diagnostics"],
+  ["08-audit-log", "/audit", "Chronological system activity"],
+  ["09-settings", "/settings", "Local runtime and integration controls"],
 ];
 
 async function main() {
@@ -65,35 +59,29 @@ async function main() {
   const page = await context.newPage();
   const failures = [];
 
-  // A mission detail view is the most representative "app in use" shot, but the
-  // route needs a real id. Ask the running gateway for one through the UI's own
-  // proxy, so this needs no API key. Prefer a COMPLETE mission: it has a full
-  // event timeline rather than a half-drawn one.
+  // A production detail view is the most representative "app in use" shot, but
+  // the route needs a real id. Ask the running gateway through the UI's own
+  // proxy, so this needs no API key. Prefer one that is ready to screen.
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" }).catch(() => {});
-  const missionId = await page
+  const productionId = await page
     .evaluate(async () => {
       try {
-        const res = await fetch("/api/gateway/v1/missions?limit=100");
+        const res = await fetch("/api/gateway/v1/productions?limit=50");
         if (!res.ok) return null;
         const body = await res.json();
-        const list = Array.isArray(body) ? body : body.missions || body.items || [];
-        const pick =
-          list.find((m) => (m.state || m.status) === "COMPLETE") || list[0] || null;
-        return pick ? pick.mission_id || pick.id : null;
+        const list = body.productions || [];
+        const pick = list.find((p) => p.status === "in_review") || list[0] || null;
+        return pick ? pick.production_id : null;
       } catch {
         return null;
       }
     })
     .catch(() => null);
 
-  if (missionId) {
-    PAGES.push([
-      "16-mission-detail",
-      `/missions/detail?id=${missionId}`,
-      "Live mission detail: timeline, events and artifacts",
-    ]);
+  if (productionId) {
+    PAGES.push(["10-production-detail", `/productions/detail?id=${productionId}`, "Production detail"]);
   } else {
-    console.log("note: no mission id available; skipping the detail view shot");
+    console.log("note: no production id available; skipping the detail view shot");
   }
 
   for (const [name, path, label] of PAGES) {

@@ -77,7 +77,7 @@ Audience: Maintainers, operators, and QA engineers
 ## Follow-Up Findings Observed During Live E2E Tests
 
 1. **Pre-repair `equivalence_report.behavioural` stays stale after QC repair passes (Test 1):**
-   - On `mission-db260ac0-31b3-42db-a1f6-ee9c36b7a8dd`, autonomous QC repair fixed the defect and passed `QC: PASS`, reaching `COMPLETE`. However, `metadata.equivalence_report.behavioural` (`failed`, `10/12` from the initial pre-repair run) was not re-run or cleared after repair, causing [requirement-receipts.ts](../apps/mission-control/app/lib/requirement-receipts.ts) to display `Behaviour: Failed` and mark requirement rows `Failed` on a completed build.
+   - On `mission-db260ac0-31b3-42db-a1f6-ee9c36b7a8dd`, autonomous QC repair fixed the defect and passed `QC: PASS`, reaching `COMPLETE`. However, `metadata.equivalence_report.behavioural` (`failed`, `10/12` from the initial pre-repair run) was not re-run or cleared after repair, causing `requirement-receipts.ts` (removed in theStudio build-out PR 10) to display `Behaviour: Failed` and mark requirement rows `Failed` on a completed build.
 2. **Self-reflection test anti-pattern in generated Python unit tests (Test 2):**
    - In `mission-90e26fee-7ff8-4855-ad54-ac2ec603d7b4`, the specialist generated an extra test `test_existing_test_suite_passes_and_covers_percentage` that imported `test_calc.py` and invoked every `test_*` function with zero arguments, failing on `@pytest.mark.parametrize` test functions (`TypeError`).
 3. **Stale `criteria_unmet` in `delivery_summary` after repair (Test 3):**

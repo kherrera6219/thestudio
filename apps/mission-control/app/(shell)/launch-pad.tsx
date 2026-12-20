@@ -6,160 +6,77 @@ import Link from "next/link";
 import { PageHeader } from "../components/page-header";
 import { Panel } from "../components/panel";
 import { EmptyState, MetricCard, StatusBadge, SystemMessage } from "../components/status";
-import { humanizeState, normalizeState } from "../lib/format";
-import { LANGUAGE_MATURITY_ENTRIES } from "../lib/language";
-import {
-  completionBlockReason,
-  isCompletionBlocked,
-  missionFailureReason,
-  missionTitle,
-  shortMissionId,
-  withoutSystemMissions,
-} from "../lib/mission-status";
-import { buildRecoveryAction } from "../lib/recovery-options";
-import { useLastRefreshed } from "../lib/use-last-refreshed";
 import {
   getGatewayHealth,
   getGatewayReadyState,
-  getOperationsSummary,
-  listMissions,
+  getStudioSpend,
+  listStudioProductions,
+  type StudioProduction,
+  type StudioSpend,
 } from "../lib/api-client";
-import type { GatewayHealth, MissionRecord, OperationsSummary } from "../lib/types";
+import { productionStatusLabel, productionStatusTone, usd } from "../lib/studio";
+import { useLastRefreshed } from "../lib/use-last-refreshed";
+import type { GatewayHealth } from "../lib/types";
 
-const POLL_INTERVAL_MS = 5000;
+const POLL_INTERVAL_MS = 10_000;
 
-type MissionCounts = {
+export type ProductionCounts = {
   total: number;
-  inProgress: number;
-  complete: number;
-  blocked: number;
-  failed: number;
-  byState: Array<[string, number]>;
+  briefing: number;
+  inProduction: number;
+  toScreen: number;
+  delivered: number;
 };
 
-/**
- * Counts from the orchestrator summary when available (it already excludes the
- * internal Knowledge Lake missions and lists completion-blocked ones), else from
- * the mission list. "Blocked" is pulled out of VERIFIED: those missions are
- * parked by a completion gate, not passing validation.
- */
-function countMissions(summary: OperationsSummary | null, missions: MissionRecord[]): MissionCounts {
-  let byStateMap: Map<string, number>;
-  let blocked: number;
-  if (summary?.mission_state_counts && Object.keys(summary.mission_state_counts).length > 0) {
-    byStateMap = new Map(
-      Object.entries(summary.mission_state_counts).map(([state, count]) => [normalizeState(state), count]),
-    );
-    blocked = summary.blocked_mission_ids?.length ?? missions.filter(isCompletionBlocked).length;
-  } else {
-    byStateMap = new Map();
-    for (const mission of missions) {
-      const state = normalizeState(mission.state);
-      byStateMap.set(state, (byStateMap.get(state) ?? 0) + 1);
-    }
-    blocked = missions.filter(isCompletionBlocked).length;
-  }
-  const total = Array.from(byStateMap.values()).reduce((acc, count) => acc + count, 0);
-  const complete = byStateMap.get("COMPLETE") ?? 0;
-  const failed = byStateMap.get("FAILED") ?? 0;
-  if (blocked > 0) {
-    const verified = (byStateMap.get("VERIFIED") ?? 0) - blocked;
-    if (verified > 0) byStateMap.set("VERIFIED", verified);
-    else byStateMap.delete("VERIFIED");
-    byStateMap.set("BLOCKED", blocked);
-  }
-  const byState = Array.from(byStateMap.entries()).sort((left, right) => right[1] - left[1]);
+export function countProductions(productions: StudioProduction[]): ProductionCounts {
+  const by = (status: string) => productions.filter((p) => p.status === status).length;
   return {
-    total,
-    inProgress: Math.max(0, total - complete - failed - blocked),
-    complete,
-    blocked,
-    failed,
-    byState,
+    total: productions.length,
+    briefing: by("draft") + by("brief_locked"),
+    inProduction: by("in_production"),
+    toScreen: by("in_review"),
+    delivered: by("delivered"),
   };
 }
 
 export default function LaunchPad() {
-  const [missions, setMissions] = useState<MissionRecord[]>([]);
-  const [summary, setSummary] = useState<OperationsSummary | null>(null);
+  const [productions, setProductions] = useState<StudioProduction[]>([]);
+  const [spend, setSpend] = useState<StudioSpend | null>(null);
   const [health, setHealth] = useState<GatewayHealth | null>(null);
   const [readyState, setReadyState] = useState<{ ready: boolean; detail?: string } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastFetchAt, setLastFetchAt] = useState<string | null>(null);
-
   const lastRefreshedLabel = useLastRefreshed(lastFetchAt);
 
-  const counts = useMemo(() => countMissions(summary, missions), [summary, missions]);
-  const stateSummary = counts.byState;
-  const attentionMissions = useMemo(
-    () =>
-      missions.filter(
-        (mission) => isCompletionBlocked(mission) || normalizeState(mission.state) === "FAILED",
-      ),
-    [missions],
-  );
+  const counts = useMemo(() => countProductions(productions), [productions]);
+  const toScreen = useMemo(() => productions.filter((p) => p.status === "in_review"), [productions]);
 
-  const latestCompleteMission = useMemo(
-    () => missions.find((mission) => normalizeState(mission.state) === "COMPLETE") ?? null,
-    [missions],
-  );
-  const maturityGroups = useMemo(() => {
-    const groups = new Map<string, typeof LANGUAGE_MATURITY_ENTRIES>();
-    for (const entry of LANGUAGE_MATURITY_ENTRIES) {
-      const list = groups.get(entry.tier) ?? [];
-      groups.set(entry.tier, [...list, entry]);
-    }
-    return Array.from(groups.entries());
-  }, []);
-
-  const loadData = useCallback(async (isInitial = false) => {
-    if (isInitial) {
-      setLoading(true);
-    } else {
-      setRefreshing(true);
-    }
+  const loadData = useCallback(async () => {
     setError(null);
     try {
-      const [data, summaryData, healthData, ready] = await Promise.all([
-        listMissions(50),
-        getOperationsSummary().catch(() => null),
+      const [list, month, healthData, ready] = await Promise.all([
+        listStudioProductions(),
+        getStudioSpend().catch(() => null),
         getGatewayHealth().catch(() => null),
         getGatewayReadyState().catch(() => null),
       ]);
-      setMissions(withoutSystemMissions(data));
-      if (summaryData) {
-        setSummary(summaryData);
-      }
+      setProductions(list);
+      setSpend(month);
       setHealth(healthData);
       setReadyState(ready);
       setLastFetchAt(new Date().toISOString());
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load mission overview.");
+      setError(loadError instanceof Error ? loadError.message : "Unable to load the studio overview.");
     } finally {
-      if (isInitial) {
-        setLoading(false);
-      } else {
-        setRefreshing(false);
-      }
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    void loadData(true);
-
-    const interval = window.setInterval(() => {
-      if (!cancelled) {
-        void loadData(false);
-      }
-    }, POLL_INTERVAL_MS);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
+    void loadData();
+    const interval = window.setInterval(() => void loadData(), POLL_INTERVAL_MS);
+    return () => window.clearInterval(interval);
   }, [loadData]);
 
   return (
@@ -167,253 +84,123 @@ export default function LaunchPad() {
       <PageHeader
         compact
         eyebrow="Home"
-        title="Launch Pad"
-        description="Open mission control and assess system health before launching the next mission."
+        title="Studio"
+        description="Bring an idea to the Producer, watch the studio make it, then screen and approve the cut."
         actions={
           <div className="inline-actions">
-            <Link href="/chat" className="primary-button shell-link-button">
-              New App in PM Chat
+            <Link href="/productions" className="primary-button shell-link-button">
+              New production
             </Link>
-            <Link href="/repo" className="secondary-button shell-link-button">
-              Import Existing Repo
+            <Link href="/screening" className="secondary-button shell-link-button">
+              Screening room
             </Link>
-            {latestCompleteMission ? (
-              <Link
-                href={`/missions/output?id=${encodeURIComponent(latestCompleteMission.mission_id)}`}
-                className="secondary-button shell-link-button"
-              >
-                Latest Output
-              </Link>
-            ) : null}
           </div>
         }
       />
 
       <Panel
-        title="System Health Snapshot"
-        actions={
-          <div className="inline-actions">
-            {lastRefreshedLabel ? <span className="last-refreshed">{lastRefreshedLabel}</span> : null}
-            <button
-              type="button"
-              className="ghost-button text-xs"
-              onClick={() => void loadData(false)}
-              disabled={loading || refreshing}
-              aria-label="Refresh dashboard metrics"
-            >
-              {refreshing ? "Refreshing…" : "Refresh"}
-            </button>
-          </div>
-        }
+        title="Productions"
+        actions={lastRefreshedLabel ? <span className="last-refreshed">{lastRefreshedLabel}</span> : null}
       >
         {error && (
           <SystemMessage
             tone="critical"
-            title="Mission metrics are unavailable"
+            title="The studio is unavailable"
             action={
               <Link href="/settings" className="secondary-button shell-link-button">
-                Configure API Keys
+                Open Settings
               </Link>
             }
           >
-            The UI is running, but the local gateway did not return dashboard data. Configure runtime access, then refresh this view.
+            The console is running, but the gateway did not answer. Check the runtime in Settings, then refresh.
           </SystemMessage>
         )}
-        <div className="kpi-grid" aria-label="Mission metrics">
+        <div className="kpi-grid" aria-label="Production counts">
+          <MetricCard label="Productions" value={error ? "-" : counts.total} loading={loading} tone="info" />
+          <MetricCard label="Briefing" value={error ? "-" : counts.briefing} loading={loading} />
+          <MetricCard label="In production" value={error ? "-" : counts.inProduction} loading={loading} tone="warning" />
           <MetricCard
-            label="Total Missions"
-            value={error ? "—" : counts.total}
+            label="Ready to screen"
+            value={error ? "-" : counts.toScreen}
             loading={loading}
-            tone={error ? "neutral" : "info"}
-            detail={error ? "Waiting for runtime" : "Excludes internal Knowledge Lake records"}
+            tone={counts.toScreen > 0 ? "critical" : "neutral"}
           />
-          <MetricCard
-            label="In Progress"
-            value={error ? "—" : counts.inProgress}
-            loading={loading}
-            tone="warning"
-            detail="Moving through the pipeline now"
-          />
-          <MetricCard
-            label="Complete"
-            value={error ? "—" : counts.complete}
-            loading={loading}
-            tone="healthy"
-            detail="Delivered"
-          />
-          <MetricCard
-            label="Needs Attention"
-            value={error ? "—" : counts.blocked + counts.failed}
-            loading={loading}
-            tone={counts.blocked + counts.failed > 0 ? "critical" : "neutral"}
-            detail={`${counts.blocked} blocked · ${counts.failed} failed`}
-          />
+          <MetricCard label="Delivered" value={error ? "-" : counts.delivered} loading={loading} tone="healthy" />
         </div>
-      </Panel>
-
-      {attentionMissions.length > 0 ? (
-        <Panel
-          title="Needs Attention"
-          description="Missions a completion gate has parked, or that failed. Open one to see its chain trace."
-        >
-          <ul className="attention-list">
-            {attentionMissions.slice(0, 8).map((mission) => {
-              const reason = completionBlockReason(mission);
-              const failed = normalizeState(mission.state) === "FAILED";
-              const recovery = buildRecoveryAction(mission);
-              return (
-                <li key={mission.mission_id}>
-                  <div className="attention-list-main">
-                    <Link href={`/missions/detail?id=${encodeURIComponent(mission.mission_id)}`}>
-                      {missionTitle(mission)}
-                    </Link>
-                    <span className="muted mono-id">{shortMissionId(mission.mission_id)}</span>
-                  </div>
-                  <p className="attention-list-reason">
-                    <StatusBadge tone={failed ? "critical" : "warning"}>
-                      {failed ? "Failed" : reason?.gate ?? "Blocked"}
-                    </StatusBadge>
-                    <span>
-                      {failed ? missionFailureReason(mission) ?? "The mission failed." : reason?.reason}
-                    </span>
-                    {recovery.kind !== "none" ? (
-                      <Link
-                        href={recovery.href}
-                        className="secondary-button shell-link-button"
-                        style={{
-                          marginLeft: "auto",
-                          fontSize: "0.78rem",
-                          padding: "0.2rem 0.55rem",
-                          whiteSpace: "nowrap",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {recovery.label}
-                      </Link>
-                    ) : null}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-          {attentionMissions.length > 8 ? (
-            <Link href="/missions/history" className="ghost-button shell-link-button">
-              View all {attentionMissions.length} in Mission History
-            </Link>
-          ) : null}
-        </Panel>
-      ) : null}
-
-      <Panel title="Runtime Health">
-        <ul className="summary-list">
-          <li>
-            <strong>Gateway readiness</strong>
-            <StatusBadge
-              tone={readyState?.ready ? "healthy" : "critical"}
-              label={`Gateway readiness: ${readyState?.ready ? "Ready" : readyState?.detail ?? "Unavailable"}`}
-            >
-              {readyState?.ready ? "Ready" : readyState?.detail ?? "Unavailable"}
-            </StatusBadge>
-          </li>
-          <li>
-            <strong>Redis</strong>
-            <StatusBadge tone={health?.redis_healthy ? "healthy" : "critical"} label={`Redis: ${health?.redis_healthy ? "Healthy" : "Unavailable"}`}>
-              {health?.redis_healthy ? "Healthy" : "Unavailable"}
-            </StatusBadge>
-          </li>
-          <li>
-            <strong>Orchestrator</strong>
-            <StatusBadge tone={health?.orchestrator_healthy ? "healthy" : "critical"} label={`Orchestrator: ${health?.orchestrator_healthy ? "Healthy" : "Unavailable"}`}>
-              {health?.orchestrator_healthy ? "Healthy" : "Unavailable"}
-            </StatusBadge>
-          </li>
-        </ul>
-      </Panel>
-
-      <Panel title="Top Mission States">
-        {stateSummary.length === 0 && (
-          <EmptyState
-            title={error ? "Mission state data is offline" : "No mission state data yet"}
-            action={
-              error ? (
-                <Link href="/settings" className="secondary-button shell-link-button">
-                  Start Runtime First
-                </Link>
-              ) : (
-                <Link href="/chat" className="secondary-button shell-link-button">
-                  Launch Mission
-                </Link>
-              )
-            }
-            variant={error ? "offline" : "empty"}
-          >
-            {error
-              ? "State charts will populate when the local runtime can return mission telemetry."
-              : "Launch a mission to populate state distribution, progress, and operational history."}
-          </EmptyState>
+        {spend && (
+          <p className="muted">
+            This month: {usd(spend.settled_usd)} spent
+            {spend.monthly_cap_usd !== null ? ` of a ${usd(spend.monthly_cap_usd)} cap` : ""}.
+          </p>
         )}
-        {stateSummary.length > 0 && (
-          <ul className="summary-list">
-            {stateSummary.map(([state, count]) => (
-              <li key={state}>
-                <strong>{humanizeState(state)}</strong>
-                <span>{count} mission(s)</span>
+      </Panel>
+
+      <Panel title="Waiting for you">
+        {toScreen.length === 0 ? (
+          <EmptyState title="Nothing to screen" compact>
+            Cuts that are ready for review show up here.
+          </EmptyState>
+        ) : (
+          <ul className="attention-list">
+            {toScreen.map((production) => (
+              <li key={production.production_id}>
+                <div className="attention-list-main">
+                  <Link href={`/productions/detail?id=${encodeURIComponent(production.production_id)}`}>
+                    {production.title}
+                  </Link>
+                </div>
+                <p className="attention-list-reason">
+                  <StatusBadge tone={productionStatusTone(production.status)}>
+                    {productionStatusLabel(production.status)}
+                  </StatusBadge>
+                  <Link href="/screening">Screen it</Link>
+                </p>
               </li>
             ))}
           </ul>
         )}
       </Panel>
 
-      <Panel
-        title="Supported Languages & Maturity Scorecard"
-        description={`Runtime coverage across all ${LANGUAGE_MATURITY_ENTRIES.length} specialist toolchains.`}
-      >
-        <div className="stack-gap">
-          {maturityGroups.map(([tier, entries]) => (
-            <div key={tier}>
-              <p className="help-text" style={{ marginBottom: "0.35rem", fontWeight: 600 }}>
-                {tier} ({entries.length})
-              </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
-                {entries.map((entry) => (
-                  <span
-                    key={entry.language}
-                    title={`${entry.extraction} · tests: ${entry.test_runner} · equiv: ${entry.behavioural_equivalence}`}
-                    style={{
-                      border: "1px solid var(--color-border)",
-                      borderRadius: "var(--radius-sm)",
-                      padding: "0.2rem 0.5rem",
-                      fontSize: "0.78rem",
-                      background: "var(--color-surface-offset)",
-                    }}
-                  >
-                    <strong>{entry.language}</strong>{" "}
-                    <span className="muted">({entry.extraction.split("+")[0].trim()})</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+      <Panel title="Runtime Health">
+        <ul className="summary-list">
+          <li>
+            <strong>Gateway readiness</strong>
+            <StatusBadge tone={readyState?.ready ? "healthy" : "critical"}>
+              {readyState?.ready ? "Ready" : readyState?.detail ?? "Unavailable"}
+            </StatusBadge>
+          </li>
+          <li>
+            <strong>Redis</strong>
+            <StatusBadge tone={health?.redis_healthy ? "healthy" : "critical"}>
+              {health?.redis_healthy ? "Healthy" : "Unavailable"}
+            </StatusBadge>
+          </li>
+          <li>
+            <strong>Orchestrator</strong>
+            <StatusBadge tone={health?.orchestrator_healthy ? "healthy" : "critical"}>
+              {health?.orchestrator_healthy ? "Healthy" : "Unavailable"}
+            </StatusBadge>
+          </li>
+        </ul>
       </Panel>
 
-      <Panel title="Operational Shortcuts">
+      <Panel title="Shortcuts">
         <div className="shortcut-grid">
-          <Link href="/chat" className="shortcut-card">
-            <h3>PM Agent Chat</h3>
-            <p>Describe mission goals in natural language and launch directly.</p>
+          <Link href="/productions" className="shortcut-card">
+            <h3>Productions</h3>
+            <p>Talk to the Producer, lock the brief and budget, and follow the shoot.</p>
+          </Link>
+          <Link href="/screening" className="shortcut-card">
+            <h3>Screening</h3>
+            <p>Watch each cut, approve it for delivery or send notes.</p>
           </Link>
           <Link href="/agents" className="shortcut-card">
-            <h3>Agent Grid</h3>
-            <p>Inspect pod health, workload distribution, and stalled workers.</p>
+            <h3>Crew</h3>
+            <p>See the studio roster and what each role is doing.</p>
           </Link>
-          <Link href="/protocol-bus" className="shortcut-card">
-            <h3>Protocol Bus</h3>
-            <p>Trace live protocol messages and identify delivery bottlenecks.</p>
-          </Link>
-          <Link href="/repo" className="shortcut-card">
-            <h3>Repo Import</h3>
-            <p>Import a repository, scope files, and launch a targeted mission.</p>
+          <Link href="/settings" className="shortcut-card">
+            <h3>Settings</h3>
+            <p>Provider keys, media models and spend caps.</p>
           </Link>
         </div>
       </Panel>

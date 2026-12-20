@@ -3,17 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { listMissions, getOperationsAgents, listOperationsLogicNodes } from "../lib/api-client";
+import { getOperationsAgents, listStudioProductions, type StudioProduction } from "../lib/api-client";
 import { formatDateTime } from "../lib/format";
-import {
-  isSystemMission,
-  missionDisplayState,
-  missionSearchText,
-  missionTitle,
-  shortMissionId,
-} from "../lib/mission-status";
 import { NAV_GROUPS } from "../lib/navigation";
-import type { MissionRecord } from "../lib/types";
+import { productionStatusLabel } from "../lib/studio";
 
 const DEBOUNCE_MS = 180;
 const MAX_RESULTS_PER_GROUP = 5;
@@ -21,8 +14,7 @@ const MAX_RESULTS_PER_GROUP = 5;
 /** Keyboard shortcuts shown next to nav items. */
 const NAV_SHORTCUTS: Record<string, string> = {
   "/": "Ctrl+D",
-  "/chat": "Ctrl+N",
-  "/missions": "Ctrl+M",
+  "/productions": "Ctrl+N",
   "/agents": "Ctrl+A",
   "/protocol-bus": "Ctrl+B",
   "/settings": "Ctrl+,",
@@ -30,7 +22,7 @@ const NAV_SHORTCUTS: Record<string, string> = {
 
 /** Icons for nav groups. */
 const GROUP_ICONS: Record<string, string> = {
-  Workflow: "⟳",
+  Studio: "⟳",
   Observability: "◉",
   Configuration: "⚙",
 };
@@ -50,7 +42,7 @@ type PaletteItem = {
  * 6C — Command Palette.
  *
  * - Empty query → navigation links + quick actions.
- * - Query ≥ 2 chars → fuzzy-search missions, agents, logic nodes (pre-loaded).
+ * - Query ≥ 2 chars → fuzzy-search productions and crew (pre-loaded).
  * - Ctrl+K or custom event "command-palette-open" opens the palette.
  * - Full ARIA listbox pattern; keyboard navigable.
  */
@@ -62,9 +54,8 @@ export function CommandPalette() {
   const [activeIndex, setActiveIndex] = useState(0);
 
   // Pre-loaded search data
-  const [missions, setMissions] = useState<MissionRecord[]>([]);
+  const [productions, setProductions] = useState<StudioProduction[]>([]);
   const [agents, setAgents] = useState<Array<{ agent_id: string; name: string; state: string; pod: string }>>([]);
-  const [logicNodes, setLogicNodes] = useState<Array<{ node_id: string; node_name: string; state: string }>>([]);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -76,8 +67,8 @@ export function CommandPalette() {
       return;
     }
     hasLoadedRef.current = true;
-    void listMissions(100)
-      .then(setMissions)
+    void listStudioProductions()
+      .then(setProductions)
       .catch(() => {});
     void getOperationsAgents({ missionLimit: 50, assignmentLimit: 50, eventLimit: 50 })
       .then((snap) =>
@@ -87,17 +78,6 @@ export function CommandPalette() {
             name: a.name,
             state: a.state,
             pod: a.pod,
-          })),
-        ),
-      )
-      .catch(() => {});
-    void listOperationsLogicNodes({ limit: 100 })
-      .then((nodes) =>
-        setLogicNodes(
-          nodes.map((n) => ({
-            node_id: n.node_id,
-            node_name: String(n.node?.node_name ?? n.node_id),
-            state: String(n.node?.state ?? "unknown"),
           })),
         ),
       )
@@ -210,16 +190,16 @@ export function CommandPalette() {
         item.label.toLowerCase().includes(q) || String(item.sublabel ?? "").toLowerCase().includes(q),
     );
 
-    const missionResults: PaletteItem[] = missions
-      .filter((m) => !isSystemMission(m.mission_id) && missionSearchText(m).includes(q))
+    const productionResults: PaletteItem[] = productions
+      .filter((p) => p.title.toLowerCase().includes(q) || p.production_id.toLowerCase().includes(q))
       .slice(0, MAX_RESULTS_PER_GROUP)
-      .map((m) => ({
-        id: `mission-${m.mission_id}`,
-        group: "Missions",
-        label: missionTitle(m),
-        sublabel: `${shortMissionId(m.mission_id)} · ${missionDisplayState(m)} · ${formatDateTime(m.created_at)}`,
+      .map((p) => ({
+        id: `production-${p.production_id}`,
+        group: "Productions",
+        label: p.title,
+        sublabel: `${productionStatusLabel(p.status)} · ${formatDateTime(p.updated_at)}`,
         icon: "◎",
-        href: `/missions/detail?id=${encodeURIComponent(m.mission_id)}`,
+        href: `/productions/detail?id=${encodeURIComponent(p.production_id)}`,
       }));
 
     const agentResults: PaletteItem[] = agents
@@ -239,20 +219,8 @@ export function CommandPalette() {
         href: "/agents",
       }));
 
-    const nodeResults: PaletteItem[] = logicNodes
-      .filter((n) => n.node_name.toLowerCase().includes(q) || n.node_id.toLowerCase().includes(q))
-      .slice(0, MAX_RESULTS_PER_GROUP)
-      .map((n) => ({
-        id: `node-${n.node_id}`,
-        group: "Logic Nodes",
-        label: n.node_name,
-        sublabel: `state: ${n.state}`,
-        icon: "◇",
-        href: "/logicnodes",
-      }));
-
-    return [...pageResults, ...missionResults, ...agentResults, ...nodeResults];
-  }, [debouncedQuery, missions, agents, logicNodes, navItems]);
+    return [...pageResults, ...productionResults, ...agentResults];
+  }, [debouncedQuery, productions, agents, navItems]);
 
   const allItems: PaletteItem[] = isSearching ? searchItems : [...navItems, ...actionItems];
 
@@ -313,7 +281,7 @@ export function CommandPalette() {
             ref={inputRef}
             type="text"
             className="cmd-palette-input"
-            placeholder={isSearching ? "Search missions, agents, logic nodes…" : "Type to search, or pick a page below…"}
+            placeholder={isSearching ? "Search productions and crew…" : "Type to search, or pick a page below…"}
             value={query}
             autoComplete="off"
             spellCheck={false}

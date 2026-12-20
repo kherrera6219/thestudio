@@ -43,8 +43,8 @@ export function buildTrayTemplate(
     { label: busy ?? healthLabel(health), enabled: false },
     { type: "separator" },
     { label: "Open Mission Control", click: () => actions.showWindow() },
-    { label: "New Mission", click: () => actions.showWindow("/chat") },
-    { label: "View Missions", click: () => actions.showWindow("/missions") },
+    { label: "New Production", click: () => actions.showWindow("/productions") },
+    { label: "Screening", click: () => actions.showWindow("/screening") },
     { type: "separator" },
     { label: "Show factory status", click: () => actions.showStatus() },
     {

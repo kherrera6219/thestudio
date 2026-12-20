@@ -15,26 +15,26 @@ type TourStep = {
 const STEPS: TourStep[] = [
   {
     selector: ".shell-brand",
-    title: "Welcome to Mission Control",
-    body: "This is the HolyGrail enterprise operator console. You can manage AI missions, monitor agents, and observe every phase of the Smelt-Cycle from here.",
+    title: "Welcome to theStudio",
+    body: "This is the studio console. Start productions with the Producer, follow the shoot, and screen every cut from here.",
     placement: "right",
   },
   {
     selector: ".shell-nav",
     title: "Navigate the System",
-    body: "Browse all operational pages from the sidebar — Workflow pages for launching missions, Observability for monitoring, and Configuration for settings.",
+    body: "Browse all operational pages from the sidebar — Studio pages for productions and screening, Observability for monitoring, and Configuration for settings.",
     placement: "right",
   },
   {
     selector: ".cmd-palette-trigger",
     title: "Search Anything (Ctrl+K)",
-    body: "Click here or press Ctrl+K to open the command palette. Jump to any page, search missions, agents, and logic nodes — all from your keyboard.",
+    body: "Click here or press Ctrl+K to open the command palette. Jump to any page, search productions and crew — all from your keyboard.",
     placement: "bottom",
   },
   {
     selector: ".shell-header-actions .primary-button",
-    title: "Launch a New Mission",
-    body: "Start a new mission by chatting with the PM Agent. Describe what you want to build and the Smelt-Cycle will take it from there.",
+    title: "Start a New Production",
+    body: "Bring an idea to the Producer. It asks what it needs, writes the brief, and the studio makes the video.",
     placement: "bottom",
   },
   {
@@ -95,7 +95,7 @@ function computeCardPosition(
  * the custom event "guided-tour-open". A semi-transparent spotlight highlights the
  * target element. The card floats alongside it.
  *
- * 6 steps covering: sidebar, navigation, command palette, new mission, alerts, status bar.
+ * 6 steps covering: sidebar, navigation, command palette, new production, alerts, status bar.
  */
 export function GuidedTour() {
   const [visible, setVisible] = useState(false);

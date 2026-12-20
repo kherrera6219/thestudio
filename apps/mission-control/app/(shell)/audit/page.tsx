@@ -7,44 +7,38 @@ import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { EmptyState, SystemMessage } from "../../components/status";
 import { useLastRefreshed } from "../../lib/use-last-refreshed";
-import { listMissions, listOperationsAlerts, listOperationsEvents } from "../../lib/api-client";
+import {
+  listOperationsAlerts,
+  listOperationsEvents,
+  listStudioProductions,
+  type StudioProduction,
+} from "../../lib/api-client";
 import { downloadCsv, downloadJson } from "../../lib/export";
 import { formatDateTime, humanizeState } from "../../lib/format";
-import {
-  isCompletionBlocked,
-  isSystemMission,
-  missionDisplayState,
-  missionTitle,
-  shortMissionId,
-} from "../../lib/mission-status";
-import type { MissionRecord, OperationsAlertRecord, MissionEvent } from "../../lib/types";
+import { productionStatusLabel } from "../../lib/studio";
+import type { OperationsAlertRecord, MissionEvent } from "../../lib/types";
 
 type AuditEntry = {
   id: string;
   ts: string;
-  category: "mission" | "alert" | "event";
+  category: "production" | "alert" | "event";
   severity: "info" | "warning" | "critical";
   title: string;
   detail: string;
   source: string;
-  missionId?: string;
+  productionId?: string;
 };
 
-function missionToEntry(m: MissionRecord): AuditEntry {
-  const state = m.state.toUpperCase();
-  const sev: AuditEntry["severity"] =
-    state === "FAILED" || state === "CANCELLED" ? "critical"
-    : isCompletionBlocked(m) ? "warning"
-    : "info";
+function productionToEntry(p: StudioProduction): AuditEntry {
   return {
-    id: `mission-${m.mission_id}`,
-    ts: m.created_at,
-    category: "mission",
-    severity: sev,
-    title: `Mission created: ${missionTitle(m)}`,
-    detail: `Now ${missionDisplayState(m)}`,
-    source: "mission-service",
-    missionId: m.mission_id,
+    id: `production-${p.production_id}`,
+    ts: p.updated_at,
+    category: "production",
+    severity: p.status === "cancelled" ? "critical" : p.status === "in_review" ? "warning" : "info",
+    title: `Production: ${p.title}`,
+    detail: `Now ${productionStatusLabel(p.status)}`,
+    source: "studio",
+    productionId: p.production_id,
   };
 }
 
@@ -77,9 +71,7 @@ function eventToEntry(
     ev.previous_state && ev.previous_state !== ev.new_state
       ? `${humanizeState(ev.previous_state)} → ${humanizeState(ev.new_state)}`
       : humanizeState(ev.new_state);
-  const missionLabel = ev.mission_id
-    ? `${titles.get(ev.mission_id) ?? shortMissionId(ev.mission_id)} · `
-    : "";
+  const missionLabel = ev.mission_id ? `${titles.get(ev.mission_id) ?? ev.mission_id.slice(0, 12)} · ` : "";
   return {
     id: `event-${ev.mission_id ?? "sys"}-${ev.ts}-${index}`,
     ts: ev.ts,
@@ -89,13 +81,12 @@ function eventToEntry(
     // Every event used to read "Verified → Verified" with no mission named.
     detail: `${missionLabel}${transition}`,
     source: ev.mission_id ?? "system",
-    missionId: ev.mission_id ?? undefined,
   };
 }
 
 const CATEGORY_LABELS = [
   { value: "ALL", label: "All" },
-  { value: "mission", label: "Missions" },
+  { value: "production", label: "Productions" },
   { value: "alert", label: "Alerts" },
   { value: "event", label: "Events" },
 ] as const;
@@ -119,18 +110,15 @@ export default function AuditPage() {
     setLoading(true);
     setError(null);
     try {
-      const [missions, alerts, events] = await Promise.allSettled([
-        listMissions(50),
+      const [productions, alerts, events] = await Promise.allSettled([
+        listStudioProductions(),
         listOperationsAlerts(50),
         listOperationsEvents(100),
       ]);
 
-      const realMissions =
-        missions.status === "fulfilled"
-          ? missions.value.filter((m) => !isSystemMission(m.mission_id))
-          : [];
-      const titles = new Map(realMissions.map((m) => [m.mission_id, missionTitle(m)] as const));
-      const missionEntries = realMissions.map(missionToEntry);
+      const productionList = productions.status === "fulfilled" ? productions.value : [];
+      const titles = new Map(productionList.map((p) => [p.production_id, p.title] as const));
+      const productionEntries = productionList.map(productionToEntry);
       const alertEntries =
         alerts.status === "fulfilled" ? alerts.value.map(alertToEntry) : [];
       const eventEntries =
@@ -138,13 +126,13 @@ export default function AuditPage() {
           ? events.value.map((ev, i) => eventToEntry(ev, i, titles))
           : [];
 
-      const all = [...missionEntries, ...alertEntries, ...eventEntries].sort(
+      const all = [...productionEntries, ...alertEntries, ...eventEntries].sort(
         (a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime(),
       );
 
       if (all.length === 0) {
         setError(
-          missions.status === "rejected" &&
+          productions.status === "rejected" &&
           alerts.status === "rejected" &&
           events.status === "rejected"
             ? "All audit data sources are unavailable. Start the local runtime to populate this log."
@@ -227,7 +215,7 @@ export default function AuditPage() {
         compact
         eyebrow="Observability"
         title="Audit &amp; Activity Log"
-        description="Chronological activity log aggregating mission state changes, system alerts, and protocol bus events."
+        description="Chronological activity log aggregating production changes, system alerts, and protocol bus events."
       />
 
       <Panel
@@ -312,7 +300,7 @@ export default function AuditPage() {
             compact
           >
             {entries.length === 0
-              ? "Start the local runtime to begin collecting mission events, alerts, and system activity."
+              ? "Start the local runtime to begin collecting production events, alerts, and system activity."
               : "Adjust the category filter or clear the search field."}
           </EmptyState>
         )}
@@ -341,11 +329,11 @@ export default function AuditPage() {
                   </div>
                   <p className="audit-entry-detail muted">
                     {entry.detail}
-                    {entry.missionId ? (
+                    {entry.productionId ? (
                       <>
                         {" · "}
-                        <Link href={`/missions/detail?id=${encodeURIComponent(entry.missionId)}`}>
-                          Open mission
+                        <Link href={`/productions/detail?id=${encodeURIComponent(entry.productionId)}`}>
+                          Open production
                         </Link>
                       </>
                     ) : null}

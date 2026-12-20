@@ -14,21 +14,13 @@ export type NavGroup = {
  * and a hairline divider. The flat NAV_ITEMS export is derived from this for
  * any code that still needs a flat list (e.g., active-path matching).
  */
-// Builder and LogicNodes are intentionally not listed (2026-11-23). Builder
-// duplicated Chat with a weaker plan and no SOW; LogicNodes is an engine view
-// that is empty for most missions and is linked from a mission's detail page
-// when that mission has extracted nodes. Both routes still work for old links.
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Workflow",
+    label: "Studio",
     items: [
-      { href: "/", label: "Home", description: "Launch pad and system health" },
-      { href: "/chat", label: "Chat", description: "PM Agent conversation and mission intake" },
-      { href: "/missions", label: "Missions", description: "Mission lifecycle control center" },
+      { href: "/", label: "Home", description: "Studio overview and system health" },
       { href: "/productions", label: "Productions", description: "Producer chat, brief, shot board and cost" },
       { href: "/screening", label: "Screening", description: "Watch rendered cuts, approve or send notes" },
-      { href: "/projects", label: "Projects", description: "Operations projects and audit trail" },
-      { href: "/missions/history", label: "Mission History", description: "Full archive under mission operations" },
     ],
   },
   {
@@ -37,14 +29,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/agents", label: "Agents", description: "Agent and pod monitoring" },
       { href: "/protocol-bus", label: "Protocol Bus", description: "Live protocol stream and filters" },
       { href: "/alerts", label: "Alerts", description: "System alerts and health events" },
-      { href: "/performance", label: "Performance", description: "Mission throughput and latency metrics" },
     ],
   },
   {
     label: "Configuration",
     items: [
       { href: "/databases", label: "Databases", description: "Database health and diagnostics" },
-      { href: "/repo", label: "Repo Import", description: "Local ZIP import and mission scoping" },
       { href: "/audit", label: "Audit Log", description: "Chronological system activity and event log" },
       { href: "/settings", label: "Settings", description: "Local runtime and integration controls" },
     ],

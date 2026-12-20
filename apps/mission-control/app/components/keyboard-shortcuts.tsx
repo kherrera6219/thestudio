@@ -9,9 +9,9 @@ type ShortcutEntry = {
 };
 
 const SHORTCUTS: ShortcutEntry[] = [
-  { combo: "Ctrl+N", action: "Open PM Agent Chat" },
-  { combo: "Ctrl+D", action: "Open Home / Launch Pad" },
-  { combo: "Ctrl+M", action: "Open Missions" },
+  { combo: "Ctrl+N", action: "Open Productions" },
+  { combo: "Ctrl+D", action: "Open Home" },
+  { combo: "Ctrl+M", action: "Open Screening" },
   { combo: "Ctrl+A", action: "Open Agents" },
   { combo: "Ctrl+B", action: "Open Protocol Bus" },
   { combo: "Ctrl+,", action: "Open Settings" },
@@ -70,7 +70,7 @@ export function KeyboardShortcuts() {
 
       if (key === "n") {
         event.preventDefault();
-        router.push("/chat");
+        router.push("/productions");
         return;
       }
       if (key === "d") {
@@ -80,7 +80,7 @@ export function KeyboardShortcuts() {
       }
       if (key === "m") {
         event.preventDefault();
-        router.push("/missions");
+        router.push("/screening");
         return;
       }
       if (key === "a") {

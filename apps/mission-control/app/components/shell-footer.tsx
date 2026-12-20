@@ -47,7 +47,7 @@ export function ShellFooter() {
       </div>
       <nav className="shell-footer-links" aria-label="Footer navigation">
         <Link href="/settings">Settings</Link>
-        <Link href="/missions/history">Mission History</Link>
+        <Link href="/productions">Productions</Link>
         <Link href="/audit">Audit &amp; Compliance</Link>
       </nav>
     </footer>
