@@ -82,3 +82,21 @@ def parse_loudness(stderr: str) -> dict[str, float | None]:
         "integrated_lufs": float(lufs[-1]) if lufs else None,
         "true_peak_db": float(peak[-1]) if peak else None,
     }
+
+
+def frame_command(path: str, at_s: float, out: str, *, max_width: int = 512, ffmpeg: str = "ffmpeg") -> list[str]:
+    """The FFmpeg argv that saves one JPEG frame of ``path`` at ``at_s`` seconds."""
+    return [
+        ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+        "-ss", f"{max(0.0, at_s):.3f}", "-protocol_whitelist", "file", "-i", path,
+        "-frames:v", "1", "-vf", f"scale='min({int(max_width)},iw)':-2", "-q:v", "4", out,
+    ]
+
+
+def keyframe_times(duration_s: float | None, count: int) -> list[float]:
+    """Evenly spread sample times that skip the first and last instants."""
+    count = max(1, min(int(count), 8))
+    length = float(duration_s or 0)
+    if length <= 0:
+        return [0.0]
+    return [round(length * (i + 1) / (count + 1), 3) for i in range(count)]

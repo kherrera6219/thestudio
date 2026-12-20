@@ -234,6 +234,26 @@ returns the master, its SRT captions and its measurements.
 - **Screening room:** the console's `/screening` page plays each master and records
   approve or send back with notes.
 
+## Creative QC and the production run (build-out PR 8, Milestone 1)
+
+- **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker samples three
+  keyframes per clip (`POST /keyframes`), and the Creative QC role reviews them with the
+  brief, the shot and up to three character and location references inline. It scores
+  brief match, continuity, visual quality and safety from 0 to 10. A shot passes at 6 or
+  more everywhere and 8 or more on safety. A failed shot is regenerated once with the
+  reviewer's fix in its prompt (`metadata.qc_feedback`); a shot that fails again, or any
+  safety problem, becomes a decision for a person. Scores and notes land on the take and
+  the shot; the report is `metadata.qc`. If the model is unavailable the shot is marked
+  `unreviewed` and does not block.
+- **The production run:** `POST /internal/productions/{id}/produce` takes a locked brief
+  through shoot, QC with redos and render, and stops at `in_review` or when it needs a
+  decision; `GET` on the same path reports where it stands. `POST .../qc` runs QC alone.
+- **Benchmark** (`studio/benchmark.py`, `studio_benchmark.py`, V017): five fixed test
+  briefs (narrative, explainer, ad, music video, faceless) are written, reviewed by Legal
+  and scored from 0 to 100 on runtime fit, shot lengths, hook, dialogue pace, cast, editor
+  approval, rights and drafts needed. `POST /internal/studio/benchmark` stores each run and
+  compares it with the last; `GET` lists runs. No media is generated.
+
 ## What carried over unchanged
 
 The platform is kept as it was in theFactory v2.3.0: the API gateway and auth, the

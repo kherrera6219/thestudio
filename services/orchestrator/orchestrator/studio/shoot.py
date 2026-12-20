@@ -120,6 +120,10 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     parts.append(f"Look: {style_bible(brief)}")
     if shot.get("dialogue"):
         parts.append(f'Dialogue: "{shot["dialogue"]}"')
+    feedback = str((shot.get("metadata") or {}).get("qc_feedback") or "").strip()
+    if feedback:
+        # Creative QC sent the last take back (build-out PR 8): say what to fix.
+        parts.append(f"Fix from review: {feedback}")
     return ". ".join(p for p in parts if p)[:4000]
 
 

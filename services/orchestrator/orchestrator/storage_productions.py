@@ -513,6 +513,25 @@ def set_shot_status(
                 raise LookupError("shot not found in this production")
 
 
+def merge_shot_metadata(
+    settings: Settings, production_id: str, shot_plan_id: str, patch: dict[str, Any]
+) -> None:
+    """Merge ``patch`` into one shot's metadata (QC notes, regeneration feedback)."""
+    shot_id = pr.scoped_id(production_id, shot_plan_id)
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE production_shots
+                SET metadata_json = metadata_json || %s::jsonb, updated_at = NOW()
+                WHERE production_id = %s AND shot_id = %s
+                """,
+                (json.dumps(patch if isinstance(patch, dict) else {}), production_id, shot_id),
+            )
+            if cur.rowcount != 1:
+                raise LookupError("shot not found in this production")
+
+
 def record_asset(
     settings: Settings,
     production_id: str,

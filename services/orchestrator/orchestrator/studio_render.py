@@ -39,6 +39,8 @@ class RenderFailed(RuntimeError):
 class RenderClient(Protocol):
     async def render(self, payload: dict[str, Any]) -> dict[str, Any]: ...
 
+    async def keyframes(self, payload: dict[str, Any]) -> dict[str, Any]: ...
+
 
 class HttpRenderClient:
     """Posts jobs to the render worker over HTTP."""
@@ -51,12 +53,19 @@ class HttpRenderClient:
         self.transport = transport
 
     async def render(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self._post("/render", payload)
+
+    async def keyframes(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Sample keyframes and sound measurements from one clip (Creative QC)."""
+        return await self._post("/keyframes", payload)
+
+    async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         import httpx
 
         headers = {"x-api-key": self.api_key} if self.api_key else {}
         try:
             async with httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as client:
-                response = await client.post(f"{self.base_url}/render", json=payload, headers=headers)
+                response = await client.post(f"{self.base_url}{path}", json=payload, headers=headers)
         except httpx.HTTPError as exc:
             raise RenderUnavailable(f"render worker unreachable: {exc}") from exc
         if response.status_code >= 400:
