@@ -25,6 +25,7 @@ class Rates:
     music_per_second: float = 0.0
     llm_flat: float = 0.0
     sfx_per_item: float = 0.0
+    sfx_per_second: float = 0.0  # the effects provider's reservation rate
     qc_per_second: float = 0.0  # a multimodal model watching the footage
     retake_factor: float = 1.5  # expected takes per shot, including rejected ones
 

@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-type VaultProvider = "openai" | "anthropic" | "gemini" | "xai" | "github" | "operator";
+type VaultProvider = "openai" | "anthropic" | "gemini" | "xai" | "elevenlabs" | "github" | "operator";
 type VaultModel =
   | "gpt-6.3-astra"
   | "gpt-6.2-sol"
@@ -152,6 +152,7 @@ function normalizeProvider(value: string): VaultProvider {
   if (candidate === "anthropic") return "anthropic";
   if (candidate === "gemini") return "gemini";
   if (candidate === "xai") return "xai";
+  if (candidate === "elevenlabs") return "elevenlabs";
   if (candidate === "github") return "github";
   return "operator";
 }
@@ -857,6 +858,11 @@ export function testSecret(provider: string, secret: string): { valid: boolean; 
       ? { valid: true, reason: "xAI key format looks valid." }
       : { valid: false, reason: "xAI keys usually start with xai-." };
   }
+  if (normalizedProvider === "elevenlabs") {
+    return candidate.startsWith("sk_") && candidate.length >= 20
+      ? { valid: true, reason: "ElevenLabs key format looks valid." }
+      : { valid: false, reason: "ElevenLabs keys usually start with sk_." };
+  }
   if (normalizedProvider === "github") {
     return candidate.startsWith("ghp_") || candidate.startsWith("github_pat_")
       ? { valid: true, reason: "GitHub token format looks valid." }
@@ -1044,6 +1050,8 @@ export type MissionVaultContext = {
   anthropic_api_key: string;
   /** Grok Imagine, the studio's second video model (build-out PR 11). */
   xai_api_key?: string;
+  /** ElevenLabs, the studio's sound-effects provider. */
+  elevenlabs_api_key?: string;
   llm_provider?: "openai" | "anthropic" | "gemini";
   llm_model?: string;
   agent_routes_json?: string;
@@ -1051,6 +1059,9 @@ export type MissionVaultContext = {
 
 /** The vault slot for the xAI (Grok Imagine video) key. */
 export const XAI_VIDEO_SLOT_ID = "XAI-API-KEY";
+
+/** The vault slot for the ElevenLabs (sound effects) key. */
+export const ELEVENLABS_SFX_SLOT_ID = "ELEVENLABS-API-KEY";
 
 // Per-role slots: STUDIO-NN-ROLE-API-KEY (and legacy AGENT-* slots from older vaults).
 const AGENT_API_KEY_SLOT_PATTERN = /^(STUDIO|AGENT)-.+-API-KEY$/i;
@@ -1074,11 +1085,12 @@ export async function getMissionVaultContext(): Promise<MissionVaultContext> {
     return (await getVaultSecret(candidate.slot_id)) || "";
   };
 
-  const [geminiKey, openaiKey, anthropicKey, xaiKey, activeRoute] = await Promise.all([
+  const [geminiKey, openaiKey, anthropicKey, xaiKey, elevenlabsKey, activeRoute] = await Promise.all([
     resolveProviderKey("gemini"),
     resolveProviderKey("openai"),
     resolveProviderKey("anthropic"),
     getVaultSecret(XAI_VIDEO_SLOT_ID),
+    getVaultSecret(ELEVENLABS_SFX_SLOT_ID),
     getActiveLlmRoute(),
   ]);
 
@@ -1099,6 +1111,7 @@ export async function getMissionVaultContext(): Promise<MissionVaultContext> {
     openai_api_key: openaiKey,
     anthropic_api_key: anthropicKey,
     ...(xaiKey ? { xai_api_key: xaiKey } : {}),
+    ...(elevenlabsKey ? { elevenlabs_api_key: elevenlabsKey } : {}),
     ...(activeRoute
       ? { llm_provider: activeRoute.provider, llm_model: activeRoute.model }
       : {}),

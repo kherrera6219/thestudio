@@ -8,7 +8,8 @@ The graph:
   exact size, set to the master's frame rate and given an audio track (silence
   when the clip has none), then all clips are concatenated in order;
 - stills (a missing shot's storyboard frame) are looped for their slot;
-- voice lines are delayed to their start time, music is trimmed to the cut,
+- voice lines and sound effects are delayed to their start time, music is
+  repeated if it is short and trimmed to the cut,
   lowered and faded out, and everything is mixed;
 - the mix is normalized to the platform's loudness target;
 - captions, when asked for, are burned in from an SRT file;
@@ -269,10 +270,13 @@ def build_command(
     filters: list[str] = []
     index = 0
 
-    def add_input(name: str, *, loop_s: float | None = None) -> int:
+    def add_input(name: str, *, loop_s: float | None = None, repeat: bool = False) -> int:
         nonlocal index
         if loop_s is not None:
             argv.extend(["-loop", "1", "-t", f"{loop_s:.3f}"])
+        if repeat:
+            # A score shorter than the cut repeats; atrim then cuts it to length.
+            argv.extend(["-stream_loop", "-1"])
         argv.extend(["-protocol_whitelist", "file", "-i", f"{inputs_dir}/{name}"])
         index += 1
         return index - 1
@@ -323,7 +327,7 @@ def build_command(
         )
         mix.append(f"[voice{n}]")
     if spec.music is not None:
-        src = add_input(spec.music.name)
+        src = add_input(spec.music.name, repeat=True)
         fade_at = max(0.0, spec.duration_s - 2.0)
         filters.append(
             f"[{src}:a]aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,"

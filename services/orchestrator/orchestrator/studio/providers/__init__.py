@@ -35,6 +35,17 @@ PROVIDER_TERMS: Final[dict[str, dict[str, str]]] = {
         "terms_url": "https://x.ai/legal/terms-of-service-enterprise",
         "checked_on": "2026-12-20",
     },
+    "elevenlabs": {
+        "label": "ElevenLabs API (sound effects)",
+        "commercial_use": (
+            "Under the ElevenCreative sound-effects terms (updated 2026-12-18) output may be "
+            "used commercially in films, trailers and ads where the account's plan allows "
+            "commercial use, combined with other material only: effects may not be sold or "
+            "shared as standalone files or a sound library. Use a paid plan for publishing."
+        ),
+        "terms_url": "https://elevenlabs.io/sound-effects-terms",
+        "checked_on": "2026-12-20",
+    },
     "dry-run": {
         "label": "Dry run (no generation)",
         "commercial_use": "Generates placeholders only; nothing to publish.",

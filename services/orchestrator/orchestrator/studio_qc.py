@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import storage_productions as sp
-from . import studio_intake, studio_package, studio_render, studio_shoot
+from . import studio_intake, studio_package, studio_render, studio_shoot, studio_sound
 from .studio import edit, episode, routing
 from .studio import qc as rules
 from .studio import shoot as plan
@@ -301,6 +301,9 @@ async def run_production(
     steps["qc"] = {k: qc_report.get(k) for k in ("status", "counts", "averages", "redos", "decisions")}
     if qc_report["status"] != "passed":
         return await finish("needs_decision")
+    sound_report = await studio_sound.run_sound(settings, production_id, vault, registry=registry)
+    steps["sound"] = {k: sound_report.get(k) for k in (
+        "effects_made", "effects_existing", "score", "skipped", "problems")}
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[0]
     if episode.uses_chapters(brief):

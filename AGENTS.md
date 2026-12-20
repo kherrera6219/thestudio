@@ -67,7 +67,9 @@ S3-compatible object storage. Milvus was removed in PR 10e.
   adapters (Veo, Imagen, Gemini TTS, Lyria) need a key. xAI Grok Imagine is a second video
   model when an xAI key is present (vault `xai_api_key` or `XAI_API_KEY`).
   `studio/routing.py` routes shots by type (`STUDIO_VIDEO_ROUTES`), and
-  `STUDIO_COMPARE_TAKES` adds alternate takes that Creative QC compares. Live media tests
+  `STUDIO_COMPARE_TAKES` adds alternate takes that Creative QC compares. ElevenLabs makes
+  sound effects when a key is present (vault `elevenlabs_api_key` or `ELEVENLABS_API_KEY`);
+  `studio_sound.py` adds effects and a score after QC. Live media tests
   need `STUDIO_LIVE_MEDIA_TESTS=1`.
 - **Episodes:** `studio/episode.py` (outline, chapters, cutdowns, thumbnail rules);
   `studio_package.py` makes the thumbnail. Scene chapters live in scene `metadata_json`.

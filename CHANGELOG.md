@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Sound pass: effects and a score (2026-12-20)
+
+- ElevenLabs sound effects (`studio/providers/elevenlabs.py`, model `eleven_text_to_sound_v3`): the studio's sound-effects provider. The key comes from the console vault slot `ELEVENLABS-API-KEY` or `ELEVENLABS_API_KEY`, per request, and is never stored. Settings shows the provider and its terms (commercial use where the plan allows it, only combined with other material).
+- A sound pass (`studio/sound.py`, `studio_sound.py`) runs after Creative QC: one effects-and-ambience cue per shot (lower under dialogue) and an original instrumental score when the production has none. Each job reserves its cost and goes through Legal; a missing provider, refusal, failure or the cap is reported and never stops the production.
+- The render mixes effects under each shot, and repeats a score that is shorter than the cut.
+- Planning rates: `sfx_per_item` is now $0.06 and `sfx_per_second` $0.009 (40 ElevenLabs credits a second).
+
 ### Long films render in staged jobs (2026-12-20)
 
 - The render worker takes staged jobs: `POST /jobs`, then one `PUT /jobs/{id}/inputs/{name}` per file, `POST /jobs/{id}/render`, `GET /jobs/{id}/master` and `DELETE /jobs/{id}`. Inputs stream to a disk volume (`render-jobs`, `RENDER_JOBS_DIR`) with per-file (`RENDER_MAX_INPUT_BYTES`) and per-job (`RENDER_MAX_JOB_BYTES`, 40 GB) limits, and the master is downloaded as a file (`RENDER_MAX_JOB_OUTPUT_BYTES`, 20 GB) with its SHA-256 checked. Jobs older than `RENDER_JOB_TTL_SECONDS` are swept.

@@ -283,6 +283,18 @@ export default function SettingsPage() {
         rotationDue: slotMap.get("XAI-API-KEY")?.rotation_due ?? false,
       },
       {
+        // Sound effects under each shot (ElevenLabs).
+        slotId: "ELEVENLABS-API-KEY",
+        provider: "elevenlabs",
+        model: slotMap.get("ELEVENLABS-API-KEY")?.model ?? "eleven_text_to_sound_v3",
+        title: "ElevenLabs Sound Effects Key",
+        status: !vaultLoaded ? "loading" : (slotMap.get("ELEVENLABS-API-KEY")?.status ?? "missing"),
+        lastRotatedAt: slotMap.get("ELEVENLABS-API-KEY")?.last_rotated_at ?? null,
+        maskedPreview: slotMap.get("ELEVENLABS-API-KEY")?.masked_preview ?? null,
+        expiresAt: slotMap.get("ELEVENLABS-API-KEY")?.expires_at ?? null,
+        rotationDue: slotMap.get("ELEVENLABS-API-KEY")?.rotation_due ?? false,
+      },
+      {
         slotId: "GITHUB-TOKEN",
         provider: "github",
         model: "repo-scope",

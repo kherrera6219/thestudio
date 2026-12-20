@@ -35,7 +35,10 @@ DEFAULT_STUDIO_RATES: dict[str, float] = {
     "image_per_item": 0.04,
     "voice_per_second": 0.01,
     "music_per_second": 0.005,
-    "sfx_per_item": 0.01,
+    # ElevenLabs bills 40 credits per second of effect, about $0.009/s on the Creator
+    # plan; an effect runs about six seconds.
+    "sfx_per_item": 0.06,
+    "sfx_per_second": 0.009,
     "qc_per_second": 0.01,
     "llm_flat": 0.5,
     "retake_factor": 1.5,

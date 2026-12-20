@@ -366,4 +366,18 @@ describe("vault backend", () => {
     expect(vault.testSecret("xai", "xai-video-key-12345").valid).toBe(true);
     expect(vault.testSecret("XAI", "sk-not-xai-123").valid).toBe(false);
   });
+
+  it("forwards the ElevenLabs sound-effects key and checks its format", async () => {
+    const vault = await importVaultModule();
+    let ctx = await vault.getMissionVaultContext();
+    expect(ctx).not.toHaveProperty("elevenlabs_api_key");
+    const saved = await vault.upsertVaultSlot(
+      vault.ELEVENLABS_SFX_SLOT_ID, "elevenlabs", "sk_elevenlabs_key_123456", "eleven_text_to_sound_v3",
+    );
+    expect(saved.provider).toBe("elevenlabs");
+    ctx = await vault.getMissionVaultContext();
+    expect(ctx.elevenlabs_api_key).toBe("sk_elevenlabs_key_123456");
+    expect(vault.testSecret("elevenlabs", "sk_elevenlabs_key_123456").valid).toBe(true);
+    expect(vault.testSecret("ElevenLabs", "xi-short").valid).toBe(false);
+  });
 });
