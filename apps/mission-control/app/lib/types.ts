@@ -935,8 +935,8 @@ export type OperationsAgentRecord = {
 export type OperationsAgentsSnapshot = {
   generated_at: string;
   total_agents: number;
-  /** "studio" when STUDIO_MODE is on, else "factory". */
-  roster?: "studio" | "factory";
+  /** Always "studio" since build-out PR 10d removed the factory roster. */
+  roster?: "studio";
   topology_mode?: TopologyMode;
   runtime: {
     redis_ready: boolean;

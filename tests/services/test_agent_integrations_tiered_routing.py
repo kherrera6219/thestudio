@@ -12,13 +12,13 @@ import json
 
 import pytest
 from orchestrator import agent_integrations as ai
-from orchestrator.agent_registry import AGENT_REGISTRY
+from orchestrator.agent_registry import active_roster
 from orchestrator.llm_delegation.config import current_vault_secrets
 
-_AGENTS = {a.agent_id: a for a in AGENT_REGISTRY}
-CEO = _AGENTS["AGENT-02-CEO"]  # flagship tier
-BROKER = _AGENTS["AGENT-03-BROKER"]  # economy tier
-PM = _AGENTS["AGENT-01-PM"]  # advanced tier
+_AGENTS = {a.agent_id: a for a in active_roster()}
+CEO = _AGENTS["STUDIO-02-DIRECTOR"]  # flagship tier
+BROKER = _AGENTS["STUDIO-29-LINE-PRODUCER"]  # economy tier
+PM = _AGENTS["STUDIO-01-PRODUCER"]  # advanced tier
 
 
 @pytest.fixture
@@ -36,10 +36,10 @@ def vault():
 @pytest.mark.parametrize(
     ("agent_id", "gemini", "openai", "claude"),
     [
-        ("AGENT-02-CEO", "gemini-4-carbon", "gpt-6.3-astra", "claude-fable-5-2"),
-        ("AGENT-03-BROKER", "gemini-4-hydrogen", "gpt-6-luna", "claude-haiku-5-5"),
-        ("AGENT-01-PM", "gemini-4-neon", "gpt-6.2-sol", "claude-opus-5-5"),
-        ("AGENT-SPECIALIST-X", "gemini-4-neon", "gpt-6.2-sol", "claude-opus-5-5"),
+        ("STUDIO-02-DIRECTOR", "gemini-4-carbon", "gpt-6.3-astra", "claude-fable-5-2"),
+        ("STUDIO-29-LINE-PRODUCER", "gemini-4-hydrogen", "gpt-6-luna", "claude-haiku-5-5"),
+        ("STUDIO-01-PRODUCER", "gemini-4-neon", "gpt-6.2-sol", "claude-opus-5-5"),
+        ("STUDIO-99-UNKNOWN", "gemini-4-neon", "gpt-6.2-sol", "claude-opus-5-5"),
     ],
 )
 def test_tiered_models_for_every_provider(agent_id, gemini, openai, claude):
@@ -53,7 +53,7 @@ def test_tiered_models_for_every_provider(agent_id, gemini, openai, claude):
 
 def test_agent_routes_json_override_matches_case_insensitively(vault):
     vault({"agent_routes_json": json.dumps(
-        {"agent-02-ceo": {"provider": "anthropic", "model": "claude-opus-5-5"}}
+        {"studio-02-director": {"provider": "anthropic", "model": "claude-opus-5-5"}}
     )})
     rec = ai._llm_recommendation_for_agent(CEO)
     assert rec["profile"] == "agent_vault_override"
@@ -62,7 +62,7 @@ def test_agent_routes_json_override_matches_case_insensitively(vault):
 
 def test_agent_routes_dict_with_tiered_sentinel_is_ignored(vault, monkeypatch):
     monkeypatch.delenv("LLM_PROVIDER", raising=False)
-    vault({"agent_routes": {"AGENT-02-CEO": {"provider": "gemini", "model": "tiered"}}})
+    vault({"agent_routes": {"STUDIO-02-DIRECTOR": {"provider": "gemini", "model": "tiered"}}})
     rec = ai._llm_recommendation_for_agent(CEO)
     assert rec["profile"] != "agent_vault_override"
 

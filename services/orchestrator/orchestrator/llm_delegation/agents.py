@@ -5,11 +5,14 @@ from typing import Any
 
 from ..agent_integrations import build_agent_integration_record
 from ..agent_personas import build_agent_system_prompt
-from ..agent_registry import AGENT_REGISTRY, AgentDefinition, find_agent
-from ..mission_flow import CEO_AGENT_ID
+from ..agent_registry import AgentDefinition, find_agent
 from .text import _clean_text
 
 LOGGER = logging.getLogger(__name__)
+
+# The role a call falls back to when it names no known agent.
+DEFAULT_AGENT_ID = "STUDIO-02-DIRECTOR"
+
 
 def _system_prompt_for_agent(agent_id: str) -> str | None:
     """Return a persona-grounded system prompt for an agent."""
@@ -25,10 +28,9 @@ def _system_prompt_for_agent(agent_id: str) -> str | None:
 
 
 def _resolve_agent(agent_id: str | None) -> AgentDefinition:
-    agent = find_agent(agent_id)
-    if agent is not None:
-        return agent
-    return next(agent for agent in AGENT_REGISTRY if agent.agent_id == CEO_AGENT_ID)
+    agent = find_agent(agent_id) or find_agent(DEFAULT_AGENT_ID)
+    assert agent is not None  # the Director is always on the roster
+    return agent
 
 
 def _agent_recommendation(agent_id: str | None) -> dict[str, Any]:
@@ -36,12 +38,3 @@ def _agent_recommendation(agent_id: str | None) -> dict[str, Any]:
     recommendation = dict(build_agent_integration_record(agent)["llm_recommendation"])
     recommendation["agent_id"] = agent.agent_id
     return recommendation
-
-
-def _ceo_recommendation() -> dict[str, Any]:
-    return _agent_recommendation(CEO_AGENT_ID)
-
-
-def _pm_recommendation() -> dict[str, Any]:
-    return _agent_recommendation("AGENT-01-PM")
-

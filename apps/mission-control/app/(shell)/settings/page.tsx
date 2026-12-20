@@ -156,7 +156,7 @@ export default function SettingsPage() {
   const [editPanelOpen, setEditPanelOpen] = useState(false);
   const [appVersion, setAppVersion] = useState<string | null>(null);
   const [runtimeSummary, setRuntimeSummary] = useState<OperationsSummary | null>(null);
-  // Every agent normally uses the same provider key; setting 41 slots one by
+  // Every agent normally uses the same provider key; setting 38 slots one by
   // one was the only option.
   const [applyToAllAgents, setApplyToAllAgents] = useState(false);
   const [routeSaving, setRouteSaving] = useState(false);

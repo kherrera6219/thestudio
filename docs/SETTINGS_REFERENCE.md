@@ -227,7 +227,7 @@ Returns `migration_postgres_url_override` if set, otherwise falls back to `postg
 Merges all API key sources (admin, internal, readonly, extra, per-agent) into a single `dict[str, set[str]]`. This dict is the sole input to the auth middleware's role resolution.
 
 ### `agent_service_api_keys`
-Delegates to `configured_agent_service_key_map()` in `shared_runtime.agent_keys`, validating all parsed agent IDs against the live `AGENT_REGISTRY` set. Keys for unrecognised agent IDs are rejected at startup.
+Delegates to `configured_agent_service_key_map()` in `shared_runtime.agent_keys`, validating all parsed agent IDs against the studio roster (`active_roster()`). Per-role env vars are named `STUDIO_NN_ROLE_SERVICE_API_KEY`. Keys for unrecognised agent IDs are rejected at startup.
 
 ### `topic_for_state(state_value)`
 Maps a `MissionState` string value to its corresponding Protocol Bus topic:

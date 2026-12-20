@@ -63,23 +63,6 @@ def test_extract_decision_payload_handles_braces_inside_string_values() -> None:
     assert parsed["rationale"] == "use style {like this}"
 
 
-def test_agent_model_inventory_defaults_to_gemini_flash(monkeypatch) -> None:
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
-    snapshot = agent_integrations.build_agent_integrations_snapshot()
-    models = {
-        str(record.get("llm_recommendation", {}).get("model", ""))
-        for record in snapshot.get("agents", [])
-        if isinstance(record, dict)
-    }
-    assert models == {"gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen"}
-    assert snapshot.get("llm_model_counts") == {
-        "gemini-4-carbon": 5,
-        "gemini-4-hydrogen": 11,
-        "gemini-4-neon": 27,
-    }
-    assert "gpt-5.2-codex" not in models
-
-
 def test_provider_health_summary_records_success_and_error() -> None:
     llm_delegation._provider_health_samples.clear()
     llm_delegation._record_provider_health(
@@ -114,33 +97,6 @@ def test_clean_text_redacts_secrets_and_emails() -> None:
     assert "me@example.com" not in cleaned
 
 
-def test_sanitize_context_value_enforces_allowed_formats() -> None:
-    assert llm_delegation._sanitize_context_value("routing_enforced", "yes") is True
-    assert (
-        llm_delegation._sanitize_context_value("requested_target_language", "../Python")
-        == "general"
-    )
-    assert llm_delegation._sanitize_context_value("routing_version", "version one") == "unknown"
-    assert (
-        llm_delegation._sanitize_context_value("selected_agent_id", "agent-14-python")
-        == "AGENT-14-PYTHON"
-    )
-    assert llm_delegation._sanitize_context_value("selected_agent_id", "drop table") is None
-
-
-def test_safe_context_json_filters_and_truncates(monkeypatch) -> None:
-    monkeypatch.setattr(llm_delegation, "_PROMPT_CONTEXT_MAX_BYTES", 20)
-    serialized = llm_delegation._safe_context_json(
-        {
-            "mission_id": "mission-1",
-            "requested_target_language": "python",
-            "source_code": "print('ignore me')",
-        }
-    )
-    assert "source_code" not in serialized
-    assert serialized.endswith("...[truncated]")
-
-
 def test_extract_text_helpers_cover_provider_shapes() -> None:
     assert llm_delegation._extract_openai_text({"output_text": "ok"}) == "ok"
     assert llm_delegation._extract_openai_text(
@@ -166,27 +122,6 @@ def test_extract_text_helpers_cover_provider_shapes() -> None:
 def test_extract_decision_payload_returns_none_for_invalid_json() -> None:
     assert llm_delegation._extract_decision_payload("not-json") is None
     assert llm_delegation._extract_decision_payload("[1,2,3]") is None
-
-
-def test_normalize_helpers() -> None:
-    assert llm_delegation._normalize_text_list("single") == ["single"]
-    assert llm_delegation._normalize_text_list(["one", "two", "", 3]) == ["one", "two", "3"]
-    assert (
-        llm_delegation._normalize_agent_choice(
-            "agent-14-python",
-            allowed_ids={"AGENT-14-PYTHON"},
-            fallback="AGENT-22-RUST",
-        )
-        == "AGENT-14-PYTHON"
-    )
-    assert (
-        llm_delegation._normalize_agent_choice(
-            "bogus",
-            allowed_ids={"AGENT-14-PYTHON"},
-            fallback="AGENT-22-RUST",
-        )
-        == "AGENT-22-RUST"
-    )
 
 
 def test_call_provider_routes_to_expected_backend(monkeypatch) -> None:
@@ -589,135 +524,18 @@ def test_retry_delay_for_response_uses_default_on_invalid_header() -> None:
     assert llm_delegation._retry_delay_for_response(response, 1.5) == 1.5
 
 
-def test_resolve_agent_and_recommendation_default_to_ceo() -> None:
+def test_resolve_agent_and_recommendation_default_to_the_director() -> None:
     agent = llm_delegation._resolve_agent("missing-agent")
     recommendation = llm_delegation._agent_recommendation("missing-agent")
-    assert agent.agent_id == llm_delegation.CEO_AGENT_ID
-    assert recommendation["agent_id"] == llm_delegation.CEO_AGENT_ID
+    assert agent.agent_id == llm_delegation.DEFAULT_AGENT_ID
+    assert recommendation["agent_id"] == llm_delegation.DEFAULT_AGENT_ID
 
 
 def test_system_prompt_for_agent_uses_persona_profile() -> None:
-    prompt = llm_delegation._system_prompt_for_agent("AGENT-01-PM")
+    prompt = llm_delegation._system_prompt_for_agent("STUDIO-01-PRODUCER")
     assert prompt is not None
-    assert "intent guardian" in prompt
-    assert "Return only the schema requested" in prompt
+    assert "Producer" in prompt
     assert llm_delegation._system_prompt_for_agent("AGENT-UNKNOWN-999") is None
-
-
-def test_specified_snake_prompt_does_not_inject_arcade_questions() -> None:
-    questions = llm_delegation._pm_product_clarifying_questions(
-        prompt=(
-            "Build a playable Snake game as a single Python 3.11 file named snake.py "
-            "using only the standard library (no pygame, PyQt, or pip packages). "
-            "20x20 grid, WASD and arrow keys, score +10, q quits."
-        ),
-        contract={"summary": "stdlib snake", "functional_requirements": []},
-        requested_target_language="python",
-    )
-    assert questions == []
-
-
-def test_underspecified_game_still_asks_product_questions() -> None:
-    questions = llm_delegation._pm_product_clarifying_questions(
-        prompt="I want a game",
-        contract={"summary": "a game", "functional_requirements": []},
-    )
-    assert any("visual direction" in q.lower() for q in questions)
-
-
-def _game_codegen_prompt(mission_context: dict) -> str:
-    return llm_delegation._build_codegen_prompt(
-        mission_context={"mission_id": "mission-g", "mission_type": "BUILD_NEW", **mission_context},
-        mission_contract={"contract_summary": "Browser game", "acceptance_criteria": ["Plays"]},
-        logicnodes=[],
-        target_language="javascript",
-        specialist_agent_id="AGENT-15-JAVASCRIPT",
-        recommended_provider="gemini",
-        recommended_model="gemini-4-argon",
-    )
-
-
-def test_pm_ambiguity_score_tracks_questions_and_short_prompt() -> None:
-    score = llm_delegation._pm_ambiguity_score(
-        {
-            "clarifying_questions": ["one", "two"],
-            "risk_notes": ["risk"],
-            "estimated_complexity": "high",
-            "functional_requirements": ["thin"],
-            "human_approval_required": True,
-        },
-        "short prompt",
-    )
-    # Risk notes and the approval flag describe the work, not the request's clarity.
-    assert score >= 0.7
-
-
-def test_pm_ambiguity_score_ignores_questions_that_carry_a_default() -> None:
-    contract = {
-        "intake_status": "needs_clarification",
-        "clarifying_questions": [
-            "Which stack? Recommended default: React + TypeScript.",
-            "How packaged? Recommended default: Vite project.",
-            "What is done? Recommended default: it builds and runs.",
-        ],
-        "risk_notes": ["a", "b"],
-        "human_approval_required": True,
-    }
-    prompt = "Build a modern web version of a classic hex tactics game with hero units and RPG."
-    assert llm_delegation._pm_ambiguity_score(contract, prompt) < 0.7
-    # One genuinely open question plus the PM's own flag is enough to park.
-    contract["clarifying_questions"].append("Which art style do you want?")
-    assert llm_delegation._pm_ambiguity_score(contract, prompt) >= 0.7
-
-
-def test_packaging_default_follows_the_stack_the_plan_chose() -> None:
-    contract = {
-        "summary": "hex tactics game",
-        "functional_requirements": [],
-        "target_languages": ["typescript"],
-        "clarifying_questions": [
-            "Which stack? (Recommended default: React + TypeScript with a Canvas renderer)."
-        ],
-    }
-    questions = llm_delegation._pm_product_clarifying_questions(
-        prompt="Create a modern web app game with hero units",
-        contract=contract,
-        requested_target_language="typescript",
-    )
-    packaging = [q for q in questions if "packaged for handoff" in q]
-    assert packaging and "React" in packaging[0] and "Angular" not in packaging[0]
-
-
-def test_policy_does_not_duplicate_a_packaging_question() -> None:
-    contract = {
-        "summary": "web game",
-        "functional_requirements": [],
-        "clarifying_questions": [
-            "How should it be packaged for handoff? Recommended default: zip."
-        ],
-    }
-    questions = llm_delegation._pm_product_clarifying_questions(
-        prompt="Create a modern web app game", contract=contract
-    )
-    assert not any("packaged for handoff" in q for q in questions)
-
-
-def test_pm_ambiguity_score_treats_intake_status_as_authoritative() -> None:
-    score = llm_delegation._pm_ambiguity_score(
-        {
-            "intake_status": "needs_clarification",
-            "clarifying_questions": ["Which GUI toolkit should the desktop app use?"],
-            "risk_notes": [],
-            "estimated_complexity": "medium",
-            "functional_requirements": ["Build a complete desktop app"],
-            "human_approval_required": False,
-        },
-        (
-            "Build a complete local desktop RPG Snake application with movement, "
-            "collision, leveling, skill selection, enemy scaling, and automated tests."
-        ),
-    )
-    assert score >= 0.7
 
 
 def test_extract_text_helpers_return_none_for_invalid_shapes() -> None:

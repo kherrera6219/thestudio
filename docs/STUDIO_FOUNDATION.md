@@ -45,7 +45,7 @@ pure and side-effect free, so the mission pipeline can adopt them phase by phase
 
 | Module | Replaces in theFactory | What it holds |
 |---|---|---|
-| `roster.py` | `agent_registry.py` (43 software agents) | 38 studio roles: Producer, Director, four departments (Story, Art and Look, Camera and Shots, Sound and Post) each with a head and a reviewer, craft specialists, and a support ring. `FACTORY_TO_STUDIO` maps each factory agent to its successor |
+| `roster.py` | `agent_registry.py` (43 software agents) | 38 studio roles: Producer, Director, four departments (Story, Art and Look, Camera and Shots, Sound and Post) each with a head and a reviewer, craft specialists, and a support ring. The factory agents were removed in PR 10d |
 | `production_tiers.py` | `build_tiers.py` | Short (15 s to 3 min), Episode (3 to 30 min), Feature (30 min and up), mapped onto the existing `DepthMode` values |
 | `brief.py` | The SOW / feature contract | `ProductionBrief`, `normalize_brief`, the rights screen, `lock_brief`, and `brief_to_sow`, which expresses a brief in the SOW fields the current pipeline reads |
 | `platform_specs.py` | Toolchain syntax gates | Delivery specs for TikTok, YouTube Shorts, Instagram and Facebook Reels, YouTube, Facebook and a film master, plus `check_master` |
@@ -114,11 +114,10 @@ deterministic turn with no provider key, so intake always works.
 
 ## Live studio roster (build-out PR 3)
 
-`STUDIO_MODE=true` (the compose and `.env.example` default) makes the 38 studio roles the
-live roster: synthesized heartbeats, `/health` agent counts, the agent integrations
-snapshot and the console's Agents page all report the studio roster. The factory's 43
-agents stay loaded until PR 10c makes the roster studio-only; the mission pipeline that used
-them was removed in PR 10b. Leave the flag unset to see the factory roster.
+The 38 studio roles are the live roster: synthesized heartbeats, `/health` agent counts, the
+agent integrations snapshot and the console's Agents page all report it. PR 3 added the
+roster behind a `STUDIO_MODE` flag; PR 10d removed the flag and the factory's 43 agents, so
+the studio roster is the only one.
 
 - **Personas.** Each role has a film-production persona in `studio/personas.py` (scope,
   methods, tools) plus the studio's standing rules, and `agent_personas.py` uses it for

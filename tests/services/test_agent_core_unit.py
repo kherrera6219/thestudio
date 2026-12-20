@@ -30,49 +30,6 @@ def _agent(**overrides: object) -> AgentDefinition:
     return AgentDefinition(**defaults)
 
 
-def test_persona_dedupe_and_specialty_helpers() -> None:
-    assert agent_personas._dedupe(["", "  ", "value", "value"]) == ["value"]
-    assert agent_personas._specialty_label(_agent(category="specialist", specialties=())) is None
-
-
-def test_persona_job_title_and_scope_fallbacks() -> None:
-    manager = _agent(category="pod_manager", short_code="PODX-MGR", pod="Pod X")
-    audit = _agent(category="pod_audit", short_code="PODX-AUDIT", pod="Pod X")
-    fallback = _agent(category="support", short_code="UNKNOWN")
-    assert agent_personas._job_title_for_agent(manager) == "Pod X Coordination Manager"
-    assert agent_personas._job_title_for_agent(audit) == "Pod X Audit and Verification Lead"
-    assert agent_personas._job_title_for_agent(fallback) == "Custom Agent"
-    assert (
-        agent_personas._job_scope_for_agent(fallback)
-        == "Owns scoped mission outcomes aligned to assigned category responsibilities."
-    )
-
-
-def test_persona_tools_data_system_paths_and_model_route() -> None:
-    specialist = _agent(category="specialist", specialties=("python",))
-    tools = agent_personas._tools_for_agent(
-        specialist,
-        llm_recommendation={"provider": "openai", "model": "gpt-5.5"},
-        data_systems=[
-            {"name": "redis", "status": "implemented"},
-            {"name": "qdrant", "status": ""},
-            {"name": None, "status": "planned"},
-        ],
-    )
-    assert "redis (implemented)" in tools
-    assert "qdrant" in tools
-    assert "Primary model route: openai/gpt-5.5" in tools
-
-
-def test_persona_tools_without_full_model_route() -> None:
-    tools = agent_personas._tools_for_agent(
-        _agent(category="support"),
-        llm_recommendation={"provider": "openai", "model": ""},
-        data_systems=[],
-    )
-    assert all("Primary model route:" not in item for item in tools)
-
-
 @pytest.mark.parametrize(
     ("category", "expected"),
     [
@@ -114,112 +71,6 @@ def test_persona_model_routing_optional_fields() -> None:
 def test_persona_model_routing_omits_mode_when_empty() -> None:
     route = agent_personas._model_routing({"provider": "openai", "model": "gpt-5.5"})
     assert "mode" not in route
-
-
-def test_persona_standard_mappings_and_missing_source_branches(monkeypatch) -> None:
-    normal_agent = _agent(short_code="BROKER")
-    assert "preventive handling" in agent_personas._role_mapping_for_standard(
-        normal_agent, "owasp-top-10-2021"
-    )
-    assert "recognized production security" in agent_personas._role_mapping_for_standard(
-        normal_agent, "unknown-standard"
-    )
-
-    monkeypatch.setattr(
-        agent_personas,
-        "_BASELINE_STANDARD_IDS",
-        ("missing-standard",),
-    )
-    monkeypatch.setattr(agent_personas, "_CATEGORY_STANDARD_IDS", {})
-    monkeypatch.setattr(agent_personas, "_SHORT_CODE_STANDARD_IDS", {})
-    assert agent_personas._standards_alignment_for_agent(normal_agent) == []
-    assert agent_personas._evidence_sources_for_agent(normal_agent) == []
-
-
-def test_persona_master_instruction_default_fallback() -> None:
-    text = agent_personas._master_instruction(
-        _agent(short_code="UNKNOWN", role="Custom guardrail execution"),
-        protocols=[],
-        llm_recommendation={},
-    )
-    assert "AGENT-99-CUSTOM" in text
-    assert "custom guardrail execution" in text
-
-
-def test_integration_protocol_topic_store_and_llm_fallback_paths(monkeypatch) -> None:
-    unknown = _agent(category="unknown", pod="Unknown Pod")
-    specialist = _agent(category="specialist", pod="Unknown Pod")
-    pod_manager = _agent(category="pod_manager", pod="Unknown Pod")
-    pod_audit = _agent(category="pod_audit", pod="Unknown Pod")
-
-    assert agent_integrations._protocols_for_agent(unknown) == ["rho"]
-    assert agent_integrations._topic_bindings_for_agent(pod_manager)["consume"] == [
-        "artifact.rir.rejected",
-        "artifact.rir.verified",
-    ]
-    assert agent_integrations._topic_bindings_for_agent(pod_audit)["consume"] == [
-        "artifact.rir.submitted",
-    ]
-    assert agent_integrations._topic_bindings_for_agent(specialist)["consume"] == [
-        "mission.state.running",
-    ]
-    specialist_with_known_pod = _agent(category="specialist", pod="Pod A")
-    assert "cluster.assigned.podA" in agent_integrations._topic_bindings_for_agent(
-        specialist_with_known_pod
-    )["consume"]
-    unknown_topics = agent_integrations._topic_bindings_for_agent(_agent(category="unknown"))
-    assert "agent.heartbeat" in unknown_topics["publish"]
-    assert unknown_topics["consume"] == []
-
-    specialist_stores = {
-        store["name"] for store in agent_integrations._store_bindings_for_agent(specialist)
-    }
-    assert "qdrant" in specialist_stores
-    assert "neo4j" not in specialist_stores
-
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
-    llm = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-XX-UNKNOWN"))
-    assert llm["profile"] == "gemini_neon_build"
-    assert llm["provider"] == "gemini"
-    assert llm["model"] == "gemini-4-neon"
-    assert llm["thinking_level"] == "high"
-
-    records = [
-        {"protocols": ["rho"], "data_systems": [{"name": "redis"}], "llm_recommendation": None},
-        {
-            "protocols": ["alpha"],
-            "data_systems": [{"name": "postgresql"}],
-            "llm_recommendation": {"provider": "", "model": ""},
-        },
-        {
-            "protocols": ["beta"],
-            "data_systems": [{"name": "qdrant"}],
-            "llm_recommendation": {"provider": "openai", "model": "gpt-5.5"},
-        },
-    ]
-
-    monkeypatch.setattr(
-        agent_integrations,
-        "AGENT_REGISTRY",
-        (_agent(agent_id="AGENT-A"), _agent(agent_id="AGENT-B"), _agent(agent_id="AGENT-C")),
-    )
-    monkeypatch.setattr(
-        agent_integrations,
-        "build_agent_integration_record",
-        lambda agent: records.pop(0),
-    )
-    snapshot = agent_integrations.build_agent_integrations_snapshot()
-    assert snapshot["protocols"] == ["alpha", "beta", "rho"]
-    assert snapshot["data_systems"] == ["postgresql", "qdrant", "redis"]
-    assert snapshot["llm_provider_counts"] == {"openai": 1}
-    assert snapshot["llm_model_counts"] == {"gpt-5.5": 1}
-
-
-def test_agent_registry_normalize_language() -> None:
-    assert agent_registry.normalize_language(None) == ""
-    assert agent_registry.normalize_language(" py ") == "python"
-    assert agent_registry.normalize_language(" C++ ") == "cpp"
-    assert agent_registry.normalize_language("unknown-lang") == "unknown-lang"
 
 
 def test_llm_recommendation_provider_and_override_branches(monkeypatch) -> None:
@@ -357,32 +208,115 @@ def test_llm_recommendation_ignores_incomplete_vault_override(monkeypatch) -> No
     assert rec.get("profile") != "vault_override"
 
 
-def test_gemini_tiered_routing_41_agent_distribution(monkeypatch) -> None:
+def _role(agent_id: str) -> AgentDefinition:
+    agent = agent_registry.find_agent(agent_id)
+    assert agent is not None
+    return agent
+
+
+def test_persona_dedupe() -> None:
+    assert agent_personas._dedupe(["", "  ", "value", "value"]) == ["value"]
+
+
+def test_persona_tools_data_system_paths_and_model_route() -> None:
+    tools = agent_personas._tools_for_agent(
+        _role("STUDIO-16-SHOT-PHOTOREAL"),
+        llm_recommendation={"provider": "openai", "model": "gpt-5.5"},
+        data_systems=[
+            {"name": "redis", "status": "implemented"},
+            {"name": "qdrant", "status": ""},
+            {"name": None, "status": "planned"},
+        ],
+    )
+    assert "redis (implemented)" in tools
+    assert "qdrant" in tools
+    assert "Primary model route: openai/gpt-5.5" in tools
+
+
+def test_persona_tools_without_full_model_route() -> None:
+    tools = agent_personas._tools_for_agent(
+        _role("STUDIO-29-LINE-PRODUCER"),
+        llm_recommendation={"provider": "openai", "model": ""},
+        data_systems=[],
+    )
+    assert all("Primary model route:" not in item for item in tools)
+
+
+def test_persona_protocol_profile_prefers_the_first_supported_protocol() -> None:
+    profile = agent_personas._protocol_profile(_role("STUDIO-01-PRODUCER"), ["Sigma", "rho", ""])
+    assert profile["primary_code"] == "SIGMA"
+    assert profile["supported_codes"] == ["SIGMA", "RHO"]
+    unknown = agent_personas._protocol_profile(_role("STUDIO-01-PRODUCER"), ["zeta"])
+    assert unknown["primary_name"] == "Zeta"
+    assert unknown["message_format"] == "Structured event envelope."
+
+
+def test_integration_protocols_topics_and_stores(monkeypatch) -> None:
+    assert agent_integrations._protocols_for_agent(_agent(category="unknown")) == ["rho"]
+    producer = agent_integrations._topic_bindings_for_agent(_role("STUDIO-01-PRODUCER"))
+    assert "production.decision.requested" in producer["publish"]
+    assert "production.status.in_review" in producer["consume"]
+    reviewer = agent_integrations._topic_bindings_for_agent(_role("STUDIO-10-ART-REVIEWER"))
+    assert "production.review.verdict" in reviewer["publish"]
+    shot = agent_integrations._topic_bindings_for_agent(_role("STUDIO-16-SHOT-PHOTOREAL"))
+    assert "production.asset.submitted" in shot["publish"]
+
+    def _stores(agent_id: str) -> set[str]:
+        return {s["name"] for s in agent_integrations._store_bindings_for_agent(_role(agent_id))}
+
+    assert {"qdrant", "object_storage"} <= _stores("STUDIO-16-SHOT-PHOTOREAL")
+    assert "neo4j" not in _stores("STUDIO-16-SHOT-PHOTOREAL")
+    assert {"qdrant", "neo4j"} <= _stores("STUDIO-32-ARCHIVIST")
+    assert _stores("STUDIO-01-PRODUCER") == {"redis", "postgresql"}
+
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    llm = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-XX-UNKNOWN"))
+    assert llm["profile"] == "gemini_neon_build"
+    assert llm["model"] == "gemini-4-neon"
+
+    records = [
+        {"protocols": ["rho"], "data_systems": [{"name": "redis"}], "llm_recommendation": None},
+        {
+            "protocols": ["alpha"],
+            "data_systems": [{"name": "postgresql"}],
+            "llm_recommendation": {"provider": "", "model": ""},
+        },
+        {
+            "protocols": ["beta"],
+            "data_systems": [{"name": "qdrant"}],
+            "llm_recommendation": {"provider": "openai", "model": "gpt-5.5"},
+        },
+    ]
+    monkeypatch.setattr(
+        agent_integrations,
+        "_roster",
+        lambda: (_agent(agent_id="A"), _agent(agent_id="B"), _agent(agent_id="C")),
+    )
+    monkeypatch.setattr(
+        agent_integrations, "build_agent_integration_record", lambda agent: records.pop(0)
+    )
+    snapshot = agent_integrations.build_agent_integrations_snapshot()
+    assert snapshot["protocols"] == ["alpha", "beta", "rho"]
+    assert snapshot["data_systems"] == ["postgresql", "qdrant", "redis"]
+    assert snapshot["llm_provider_counts"] == {"openai": 1}
+    assert snapshot["llm_model_counts"] == {"gpt-5.5": 1}
+
+
+def test_gemini_tiered_routing_follows_studio_model_tiers(monkeypatch) -> None:
     cfg = importlib.import_module("orchestrator.llm_delegation.config")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-4-tiered")
+    expected = {"gemini-4-carbon": 8, "gemini-4-hydrogen": 13, "gemini-4-neon": 17}
 
-    # 1. Default env tiered mode preserves per-agent role distribution (5/27/11).
     snapshot = agent_integrations.build_agent_integrations_snapshot()
-    assert snapshot["llm_model_counts"] == {
-        "gemini-4-carbon": 5,
-        "gemini-4-hydrogen": 11,
-        "gemini-4-neon": 27,
-    }
+    assert snapshot["total_agents"] == 38
+    assert snapshot["llm_model_counts"] == expected
     by_id = {r["agent_id"]: r["llm_recommendation"]["model"] for r in snapshot["agents"]}
-    assert by_id["AGENT-02-CEO"] == "gemini-4-carbon"
-    assert by_id["AGENT-41-RQCA"] == "gemini-4-carbon"
-    assert by_id["AGENT-42-DESIGNER"] == "gemini-4-carbon"
-    assert by_id["AGENT-05-SECURITY"] == "gemini-4-carbon"
-    assert by_id["AGENT-08-COMPLIANCE"] == "gemini-4-carbon"
-    assert by_id["AGENT-01-PM"] == "gemini-4-neon"
-    assert by_id["AGENT-10-TESTER"] == "gemini-4-neon"
-    assert by_id["AGENT-15-JAVASCRIPT"] == "gemini-4-neon"
-    assert by_id["AGENT-43-AUDIO"] == "gemini-4-neon"
-    assert by_id["AGENT-03-BROKER"] == "gemini-4-hydrogen"
-    assert by_id["AGENT-13-PODA-AUDIT"] == "gemini-4-hydrogen"
+    assert by_id["STUDIO-02-DIRECTOR"] == "gemini-4-carbon"
+    assert by_id["STUDIO-01-PRODUCER"] == "gemini-4-neon"
+    assert by_id["STUDIO-29-LINE-PRODUCER"] == "gemini-4-hydrogen"
 
-    # 2. Vault ACTIVE-LLM-ROUTE="gemini-4-tiered" resolves the exact same role split.
     token = cfg.current_vault_secrets.set(
         {"llm_provider": "gemini", "llm_model": "gemini-4-tiered"}
     )
@@ -390,13 +324,8 @@ def test_gemini_tiered_routing_41_agent_distribution(monkeypatch) -> None:
         vault_tiered = agent_integrations.build_agent_integrations_snapshot()
     finally:
         cfg.current_vault_secrets.reset(token)
-    assert vault_tiered["llm_model_counts"] == {
-        "gemini-4-carbon": 5,
-        "gemini-4-hydrogen": 11,
-        "gemini-4-neon": 27,
-    }
+    assert vault_tiered["llm_model_counts"] == expected
 
-    # 3. Explicit single-model pin still overrides all 43 agents when requested.
     token = cfg.current_vault_secrets.set(
         {"llm_provider": "gemini", "llm_model": "gemini-4-carbon"}
     )
@@ -404,4 +333,4 @@ def test_gemini_tiered_routing_41_agent_distribution(monkeypatch) -> None:
         vault_pinned = agent_integrations.build_agent_integrations_snapshot()
     finally:
         cfg.current_vault_secrets.reset(token)
-    assert vault_pinned["llm_model_counts"] == {"gemini-4-carbon": 43}
+    assert vault_pinned["llm_model_counts"] == {"gemini-4-carbon": 38}

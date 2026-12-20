@@ -17,13 +17,7 @@ from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import configure_logging
 
 from . import milvus_store, neo4j_store, object_store, qdrant_store, storage
-from .agent_registry import (  # noqa: F401  (used by callers via _main)
-    AGENT_REGISTRY,
-    AgentDefinition,
-    normalize_language,
-    studio_mode_enabled,
-    studio_roster,
-)
+from .agent_registry import AgentDefinition, active_roster
 from .auth import require_roles
 from .data_plane_metrics import observe_optional_adapter_mirror_write
 
@@ -63,8 +57,8 @@ READ_AUTH_DEP = Depends(READ_AUTH)
 
 
 def _roster() -> tuple[AgentDefinition, ...]:
-    """The live roster: the studio's under STUDIO_MODE, else the factory registry."""
-    return studio_roster() if studio_mode_enabled() else AGENT_REGISTRY
+    """The live roster: the studio's 38 roles."""
+    return active_roster()
 
 
 def _initialize_app_state(app: FastAPI) -> None:

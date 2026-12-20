@@ -168,8 +168,8 @@ describe("gateway proxy route", () => {
     });
 
     it("forwards AGENT-*-API-KEY provider keys and per-agent model overrides on mission creation", async () => {
-      await upsertVaultSlot("AGENT-13-PODA-AUDIT-API-KEY", "gemini", "AIza-audit-123456", "gemini-4-carbon");
-      await upsertVaultSlot("AGENT-01-PM-API-KEY", "gemini", "AIza-pm-123456", "gemini-4-tiered");
+      await upsertVaultSlot("STUDIO-10-ART-REVIEWER-API-KEY", "gemini", "AIza-audit-123456", "gemini-4-carbon");
+      await upsertVaultSlot("STUDIO-01-PRODUCER-API-KEY", "gemini", "AIza-pm-123456", "gemini-4-tiered");
       fetchMock.mockResolvedValueOnce(
         new Response(JSON.stringify({ mission_id: "mission-2" }), { status: 201 }),
       );
@@ -187,18 +187,18 @@ describe("gateway proxy route", () => {
         const sentPayload = JSON.parse(new TextDecoder().decode(init?.body as ArrayBuffer)) as {
           metadata?: { vault?: Record<string, unknown> };
         };
-        // listVaultSlots() sorts by slot_id, so AGENT-01-PM-API-KEY is selected first.
+        // listVaultSlots() sorts by slot_id, so STUDIO-01-PRODUCER-API-KEY is selected first.
         expect(sentPayload.metadata?.vault?.gemini_api_key).toBe("AIza-pm-123456");
         const routes = JSON.parse(String(sentPayload.metadata?.vault?.agent_routes_json ?? "{}")) as Record<
           string,
           { provider: string; model: string }
         >;
         expect(routes).toEqual({
-          "AGENT-13-PODA-AUDIT": { provider: "gemini", model: "gemini-4-carbon" },
+          "STUDIO-10-ART-REVIEWER": { provider: "gemini", model: "gemini-4-carbon" },
         });
       } finally {
-        await deleteVaultSlot("AGENT-13-PODA-AUDIT-API-KEY");
-        await deleteVaultSlot("AGENT-01-PM-API-KEY");
+        await deleteVaultSlot("STUDIO-10-ART-REVIEWER-API-KEY");
+        await deleteVaultSlot("STUDIO-01-PRODUCER-API-KEY");
       }
     });
 

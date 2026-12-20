@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio roster is studio-only (build-out PR 10d, 2026-12-20)
+
+- The 38 studio roles are the only agent roster. Removed the 43 factory agents, the `STUDIO_MODE` flag, the factory-to-studio mapping and the software personas, standards and language maps.
+- Agent integrations bind roles to production topics (`production.status.*`, decisions, review verdicts, asset submissions) and to the stores each department uses; model routing follows each role's tier.
+- Model calls with no known role fall back to the Director. Removed the mission-flow constants and software prompt helpers from `llm_delegation`.
+- Per-role service keys use `STUDIO_NN_ROLE_SERVICE_API_KEY` env vars, which the orchestrator now reads; `generate_agent_service_keys.py` writes one per studio role.
+
 ### theStudio operations run on productions (build-out PR 10c, 2026-12-20)
 
 - The Agents page, heartbeats, alerts and the operations feed now read productions. Each production keeps the roles of its current stage busy (`studio/workload.py`) until it waits on you; the summary reports productions by status and the ones waiting on you, and the alert `productions-waiting-on-you` replaces the mission alerts.

@@ -1041,9 +1041,10 @@ export type MissionVaultContext = {
   agent_routes_json?: string;
 };
 
-const AGENT_API_KEY_SLOT_PATTERN = /^AGENT-.+-API-KEY$/i;
+// Per-role slots: STUDIO-NN-ROLE-API-KEY (and legacy AGENT-* slots from older vaults).
+const AGENT_API_KEY_SLOT_PATTERN = /^(STUDIO|AGENT)-.+-API-KEY$/i;
 
-/** Resolves provider keys (including per-agent AGENT-*-API-KEY fallbacks),
+/** Resolves provider keys (including per-role STUDIO-*-API-KEY fallbacks),
  * optional global active route, and explicit per-agent model overrides to
  * forward with mission/PM requests. */
 export async function getMissionVaultContext(): Promise<MissionVaultContext> {

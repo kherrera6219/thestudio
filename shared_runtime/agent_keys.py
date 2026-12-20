@@ -8,7 +8,9 @@ import re
 from pathlib import Path
 from typing import Any, Mapping
 
-AGENT_SERVICE_KEY_ENV_PATTERN = re.compile(r"^AGENT_(\d{2})_([A-Z0-9_]+)_SERVICE_API_KEY$")
+AGENT_SERVICE_KEY_ENV_PATTERN = re.compile(
+    r"^(STUDIO|AGENT)_(\d{2})_([A-Z0-9_]+)_SERVICE_API_KEY$"
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -121,7 +123,7 @@ def configured_agent_service_key_map(
         normalized_key = raw_value.strip()
         if not normalized_key:
             continue
-        agent_id = f"AGENT-{match.group(1)}-{match.group(2).replace('_', '-')}"
+        agent_id = f"{match.group(1)}-{match.group(2)}-{match.group(3).replace('_', '-')}"
         if allowed_agent_ids is not None and agent_id not in allowed_agent_ids:
             continue
         mapping[agent_id] = normalized_key

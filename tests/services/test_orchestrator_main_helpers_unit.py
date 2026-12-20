@@ -80,8 +80,8 @@ def test_initialize_app_state_degrades_when_validator_load_raises(monkeypatch) -
     assert "OSError" in (app.state.protocol_error or "")
 
 
-def test_build_non_pod_heartbeat_payloads_gives_factory_agents_no_work() -> None:
-    # Missions are gone; with STUDIO_MODE off the factory roster reports idle.
+def test_build_non_pod_heartbeat_payloads_assigns_production_work_by_status() -> None:
+    workload = importlib.import_module("orchestrator.studio.workload")
     payloads = orchestrator_heartbeat._build_non_pod_heartbeat_payloads(
         runtime={
             "redis_ready": True,
@@ -95,9 +95,17 @@ def test_build_non_pod_heartbeat_payloads_gives_factory_agents_no_work() -> None
     )
 
     assert payloads
+    roster = importlib.import_module("orchestrator.studio.roster")
+    working = {
+        agent.agent_id
+        for agent in roster.STUDIO_ROSTER
+        if agent.short_code in workload.ROLES_BY_STATUS["in_production"]
+        and roster.is_online(agent.agent_id)
+    }
+    assert "STUDIO-02-DIRECTOR" in working
     for payload in payloads:
-        assert payload.active_mission_ids == [], payload.agent_id
-        assert payload.queue_depth == 0, payload.agent_id
+        expected = ["prod-1"] if payload.agent_id in working else []
+        assert payload.active_mission_ids == expected, payload.agent_id
         assert payload.metadata["work_kind"] == "production"
 
 

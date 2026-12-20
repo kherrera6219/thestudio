@@ -107,7 +107,7 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
         "list_agent_heartbeats",
         lambda *_: [
             {
-                "agent_id": "AGENT-01-PM",
+                "agent_id": "STUDIO-01-PRODUCER",
                 "state": "RUNNING",
                 "queue_depth": 1,
                 "workload_pct": 55,
@@ -124,7 +124,7 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
         lambda *_: [
             {
                 "event_id": 1,
-                "agent_id": "AGENT-01-PM",
+                "agent_id": "STUDIO-01-PRODUCER",
                 "previous_state": "IDLE",
                 "new_state": "RUNNING",
                 "event_type": "AGENT_STATE_CHANGED",
@@ -158,9 +158,9 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
     )
     assert agents.status_code == 200
     payload = agents.json()
-    assert payload["total_agents"] == 43
-    assert len(payload["agents"]) == 43
-    assert any(record["agent_id"] == "AGENT-01-PM" for record in payload["agents"])
+    assert payload["total_agents"] == 38
+    assert len(payload["agents"]) == 38
+    assert any(record["agent_id"] == "STUDIO-01-PRODUCER" for record in payload["agents"])
     persona_sections = {
         "job_role",
         "education_certifications",
@@ -178,21 +178,8 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
     master_instructions = {
         record["persona_profile"]["master_instruction"] for record in payload["agents"]
     }
-    assert len(master_instructions) == 43
-    assert all(record["persona_profile"]["standards_alignment"] for record in payload["agents"])
-    assert all(record["persona_profile"]["evidence_sources"] for record in payload["agents"])
-    evidence_urls = [
-        source["url"]
-        for record in payload["agents"]
-        for source in record["persona_profile"]["evidence_sources"]
-    ]
-    assert all(url.startswith("https://") for url in evidence_urls)
-    evidence_orgs = {
-        source["organization"]
-        for record in payload["agents"]
-        for source in record["persona_profile"]["evidence_sources"]
-    }
-    assert {"NIST", "OWASP", "ISO/IEC"}.issubset(evidence_orgs)
+    assert len(master_instructions) == 38
+    assert all(record["persona_profile"]["standards_alignment"] == [] for record in payload["agents"])
 
     events = client.get("/internal/operations/events?limit=5", headers=headers)
     assert events.status_code == 200
@@ -206,7 +193,7 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
     integrations = client.get("/internal/operations/agent-integrations", headers=headers)
     assert integrations.status_code == 200
     integration_payload = integrations.json()
-    assert integration_payload["total_agents"] == 43
+    assert integration_payload["total_agents"] == 38
     assert integration_payload["persona_profile_framework"] == "8-part-v1"
     assert "job_role" in integration_payload["persona_profile_sections"]
     assert "redis" in integration_payload["data_systems"]
@@ -214,13 +201,13 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
     assert "qdrant" in integration_payload["implemented_data_plane"]
     assert integration_payload["reserved_data_plane"] == []
     assert "neo4j" in integration_payload["feature_flagged_data_plane"]
-    assert "object_storage" in integration_payload["feature_flagged_data_plane"]
+    assert "object_storage" in integration_payload["implemented_data_plane"]
     assert "milvus" in integration_payload["feature_flagged_data_plane"]
     assert integration_payload["planned_data_plane"] == []
     assert "openai" not in integration_payload["llm_provider_counts"]
     assert "anthropic" not in integration_payload["llm_provider_counts"]
-    assert integration_payload["llm_provider_counts"]["gemini"] == 43
-    assert any(record["agent_id"] == "AGENT-01-PM" for record in integration_payload["agents"])
+    assert integration_payload["llm_provider_counts"]["gemini"] == 38
+    assert any(record["agent_id"] == "STUDIO-01-PRODUCER" for record in integration_payload["agents"])
     assert all("llm_recommendation" in record for record in integration_payload["agents"])
     assert all("persona_profile" in record for record in integration_payload["agents"])
     assert all(
