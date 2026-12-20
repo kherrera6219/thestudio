@@ -1,6 +1,9 @@
 import {
   ApiError,
   chapterTimestamp,
+  cleanupStudioMedia,
+  getStudioBible,
+  searchStudioReferences,
   studioMasterLabel,
   type StudioMaster,
   fetchJson,
@@ -312,5 +315,37 @@ describe("episode screening helpers", () => {
     expect(chapterTimestamp(75.9)).toBe("1:15");
     expect(chapterTimestamp(3725)).toBe("1:02:05");
     expect(chapterTimestamp(-4)).toBe("0:00");
+  });
+});
+
+describe("studio library calls", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("searches references and previews cleanup by default", async () => {
+    const ok = (body: unknown) =>
+      new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValueOnce(ok({ results: [{ asset_id: "a", score: 1 }] }));
+    const hits = await searchStudioReferences(" paper boat ", { series: "Harbor Tales", kind: "character", limit: 5 });
+    expect(hits[0].asset_id).toBe("a");
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      "/api/gateway/v1/studio/references?q=paper+boat&series=Harbor+Tales&kind=character&limit=5",
+    );
+    fetchMock.mockResolvedValueOnce(ok({}));
+    expect(await searchStudioReferences("")).toEqual([]);
+    expect(String(fetchMock.mock.calls[1][0])).toBe("/api/gateway/v1/studio/references");
+    fetchMock.mockResolvedValueOnce(ok({ dry_run: true, purge_count: 0 }));
+    await cleanupStudioMedia("p 1");
+    expect(String(fetchMock.mock.calls[2][0])).toBe("/api/gateway/v1/productions/p%201/cleanup");
+    expect(fetchMock.mock.calls[2][1]?.body).toBe(JSON.stringify({ dry_run: true }));
+    fetchMock.mockResolvedValueOnce(ok({ series: "Harbor Tales" }));
+    expect((await getStudioBible("p1")).series).toBe("Harbor Tales");
   });
 });

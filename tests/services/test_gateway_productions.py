@@ -131,6 +131,13 @@ def test_console_read_routes(api) -> None:
         assert calls[-1] == ("GET", internal, None)
     client.post("/v1/studio/benchmark", json={"label": "nightly"})
     assert calls[-1] == ("POST", "/internal/studio/benchmark", {"vault": {}, "label": "nightly"})
+    client.post("/v1/productions/p1/cleanup", json={})
+    assert calls[-1] == ("POST", "/internal/productions/p1/cleanup", {"dry_run": True})
+    assert client.get("/v1/productions/p1/bible").status_code == 200
+    assert calls[-1] == ("GET", "/internal/productions/p1/bible", None)
+    client.get("/v1/studio/references", params={"q": "pip", "kind": "character"})
+    assert calls[-1] == ("GET", "/internal/studio/references",
+                         {"limit": 20, "q": "pip", "kind": "character"})
 
 
 def test_least_privilege_and_rate_limit(monkeypatch) -> None:

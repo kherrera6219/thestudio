@@ -61,7 +61,7 @@ def build_cut(
     frames: dict[str, list[dict[str, Any]]] = {}
     for asset in assets:
         shot = asset.get("shot_id")
-        if not shot or str(asset.get("uri") or "").startswith("dryrun://"):
+        if not shot or not str(asset.get("uri") or "").startswith("s3://"):
             continue
         if asset.get("kind") == "video" and asset.get("role") == "clip":
             clips.setdefault(shot, []).append(asset)
@@ -75,7 +75,7 @@ def build_cut(
                 cut.gaps.append(sid)
                 continue
             chosen = by_id.get(selected_assets.get(sid, ""))
-            if chosen is not None and str(chosen.get("uri") or "").startswith("dryrun://"):
+            if chosen is not None and not str(chosen.get("uri") or "").startswith("s3://"):
                 chosen = None
             chosen = chosen or _latest(clips.get(sid, []))
             still = False

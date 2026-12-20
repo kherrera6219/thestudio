@@ -49,6 +49,11 @@ class BenchmarkBody(VaultBody):
 _SLOW_S = float(os.getenv("GATEWAY_STUDIO_TIMEOUT_SECONDS", "600") or 600)
 
 
+class CleanupBody(BaseModel):
+    # Preview unless the operator turns this off: deleting media cannot be undone.
+    dry_run: bool = True
+
+
 class ReviewBody(BaseModel):
     decision: str = Field(pattern="^(approve|changes)$")
     notes: str = Field(default="", max_length=4000)
@@ -290,6 +295,44 @@ def build_productions_router() -> APIRouter:
     ) -> Any:
         _mutate(x_api_key, authorization)
         return await _post("/internal/studio/benchmark", body.model_dump(), slow=True)
+
+    @router.post("/v1/productions/{production_id}/cleanup")
+    async def cleanup(
+        production_id: str,
+        body: CleanupBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/cleanup",
+                           body.model_dump(), slow=True)
+
+    @router.get("/v1/productions/{production_id}/bible")
+    async def bible(
+        production_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        return await gateway_main._proxy_get_internal(
+            f"/internal/productions/{_safe(production_id)}/bible"
+        )
+
+    @router.get("/v1/studio/references")
+    async def references(
+        q: str = Query(default="", max_length=300),
+        series: str = Query(default="", max_length=120),
+        kind: str = Query(default="", pattern="^(|character|location)$"),
+        limit: int = Query(default=20, ge=1, le=50),
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        params: dict[str, Any] = {"limit": limit}
+        for key, value in (("q", q), ("series", series), ("kind", kind)):
+            if value:
+                params[key] = value
+        return await gateway_main._proxy_get_internal("/internal/studio/references", params=params)
 
     return router
 

@@ -498,6 +498,49 @@ def get_object(settings: Settings, key: str) -> bytes | None:
         )
 
 
+def delete_object(settings: Settings, key: str) -> bool:
+    """Delete one object and every stored version of it, so the space is freed.
+
+    The bucket is versioned when Object Lock is on (audit legal holds), and a
+    plain delete there only adds a delete marker. Studio media carries no
+    retention, so each version can go. True when it was deleted or was already
+    gone. Raises RuntimeError when object storage is disabled; other errors
+    (auth, network, a retention lock) propagate so the caller keeps the asset row.
+    """
+    if not settings.object_storage_enabled:
+        raise RuntimeError("object storage is disabled")
+    started = time.perf_counter()
+    success = False
+    bucket = settings.object_storage_bucket
+    try:
+        client = _s3_client(settings)
+        try:
+            listed = client.list_object_versions(Bucket=bucket, Prefix=key)
+            versions = [
+                v for group in ("Versions", "DeleteMarkers")
+                for v in (listed.get(group) or [] if isinstance(listed, dict) else [])
+                if v.get("Key") == key and v.get("VersionId") not in (None, "", "null")
+            ]
+            for version in versions:
+                client.delete_object(Bucket=bucket, Key=key, VersionId=version["VersionId"])
+            if not versions:
+                client.delete_object(Bucket=bucket, Key=key)
+        except Exception as exc:
+            if type(exc).__name__ in ("NoSuchKey", "ClientError") and _is_not_found(exc):
+                success = True
+                return True
+            raise
+        success = True
+        return True
+    finally:
+        observe_optional_adapter_operation(
+            adapter=_ADAPTER,
+            operation="delete_object",
+            duration_seconds=time.perf_counter() - started,
+            success=success,
+        )
+
+
 def _is_not_found(exc: Exception) -> bool:
     response = getattr(exc, "response", None)
     if isinstance(response, dict):

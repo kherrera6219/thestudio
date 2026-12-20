@@ -22,10 +22,12 @@ from .. import (
     studio_qc,
     studio_render,
     studio_shoot,
+    studio_storage,
     studio_writing,
 )
 from .. import storage_productions as sp
 from ..auth import AuthContext
+from ..studio import bible as story_bible
 from ..studio import production_records as pr
 from ..studio import rights
 from ..studio import script as sc
@@ -103,6 +105,11 @@ class RenderRequest(BaseModel):
     # Render shots that lost their footage as gaps instead of refusing.
     allow_gaps: bool = False
     wait: bool = False
+
+
+class CleanupRequest(BaseModel):
+    # Preview by default: deleting media cannot be undone.
+    dry_run: bool = True
 
 
 class ReviewRequest(BaseModel):
@@ -1247,3 +1254,91 @@ async def list_studio_benchmarks(
     """Recent benchmark runs, newest first."""
     runs = await _call(request, storage_benchmark.list_runs, limit=limit)
     return {"runs": runs}
+
+
+# ---------------------------------------------------------------------------
+# Media storage policy, story bible and reference search (build-out PR 12b)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/internal/productions/{production_id}/cleanup")
+async def cleanup_production_media(
+    request: Request,
+    production_id: str,
+    payload: CleanupRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Preview, or with ``dry_run: false`` delete, media the production no longer uses.
+
+    References, storyboards, the cut's takes and the newest master of each shape
+    are always kept; other files wait out the retention window unless the
+    production is delivered or cancelled.
+    """
+    import orchestrator.main as _main
+
+    pid = _route_id(production_id, "production_id")
+    await _main._ensure_db_ready(request.app)
+    try:
+        return await studio_storage.run_cleanup(
+            request.app.state.settings, pid, dry_run=payload.dry_run
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="production not found") from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.get("/internal/productions/{production_id}/bible")
+async def get_production_bible(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """The production's story and style bible, with each subject's reference images."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    brief, _issues = normalize_brief({"title": production["title"], **(production["brief"] or {})})
+    images = await _call(request, sp.list_assets, pid, kind="image", limit=1000)
+    references = [a for a in images if a.get("role") in {"character_ref", "location_ref"}]
+    plan = await _call(request, sp.get_shot_plan, pid)
+    return {
+        "production_id": pid,
+        **story_bible.build_bible(brief, references, plan=plan),
+    }
+
+
+@router.get("/internal/studio/references")
+async def search_studio_references(
+    request: Request,
+    q: str = Query(default="", max_length=300),
+    series: str = Query(default="", max_length=120),
+    kind: str = Query(default="", pattern="^(|character|location)$"),
+    limit: int = Query(default=20, ge=1, le=story_bible.MAX_RESULTS),
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """Search earlier character and location references by name and description.
+
+    A text search over what each reference was made from, not a visual search.
+    With no query, the newest references (of the series, if given) come back.
+    """
+    candidates = await _call(request, sp.list_reference_assets, series=series.strip())
+    if q.strip():
+        results = story_bible.search_references(q, candidates, kind=kind, limit=limit)
+    else:
+        results = [
+            {
+                "asset_id": a.get("asset_id"),
+                "production_id": a.get("production_id"),
+                "production_title": a.get("production_title"),
+                "series": a.get("series") or "",
+                "subject": (a.get("metadata") or {}).get("subject"),
+                "uri": a.get("uri"),
+                "created_at": a.get("created_at"),
+                "score": None,
+            }
+            for a in candidates
+            if not kind or str((a.get("metadata") or {}).get("subject") or "").startswith(f"{kind}:")
+        ][:limit]
+    return {"query": q, "series": series.strip(), "results": results}

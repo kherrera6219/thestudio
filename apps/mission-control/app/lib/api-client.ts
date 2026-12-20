@@ -659,3 +659,74 @@ export async function getStudioSpend(): Promise<StudioSpend> {
 export async function getStudioProviders(): Promise<StudioProviders> {
   return fetchJson<StudioProviders>(missionApiUrl("/v1/studio/providers"));
 }
+
+export interface StudioBibleEntry {
+  name: string;
+  subject: string;
+  description?: string;
+  voice?: string;
+  reference_asset_ids: string[];
+  from_production: string;
+}
+
+export interface StudioBible {
+  production_id: string;
+  title: string;
+  series: string;
+  logline: string;
+  look: string;
+  characters: StudioBibleEntry[];
+  locations: StudioBibleEntry[];
+  chapters: string[];
+  content_rules: string[];
+  missing_references: string[];
+}
+
+export interface StudioReferenceHit {
+  asset_id: string;
+  production_id: string;
+  production_title: string;
+  series: string;
+  subject: string;
+  uri: string;
+  created_at: string;
+  score: number | null;
+}
+
+export interface StudioCleanupReport {
+  production_id: string;
+  dry_run: boolean;
+  policy: { limits_mb: Record<string, number>; retention_days: number };
+  purge: Array<{ asset_id: string; kind: string; role: string; reason: string; bytes: number }>;
+  purge_count: number;
+  purge_bytes: number;
+  kept: number;
+  waiting: number;
+  purged?: string[];
+  errors?: Array<{ asset_id: string; error: string }>;
+}
+
+export async function getStudioBible(productionId: string): Promise<StudioBible> {
+  return fetchJson<StudioBible>(productionPath(productionId, "/bible"));
+}
+
+export async function searchStudioReferences(
+  query: string,
+  options: { series?: string; kind?: "character" | "location"; limit?: number } = {},
+): Promise<StudioReferenceHit[]> {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  if (options.series) params.set("series", options.series);
+  if (options.kind) params.set("kind", options.kind);
+  if (options.limit) params.set("limit", String(options.limit));
+  const suffix = params.toString() ? `?${params.toString()}` : "";
+  const payload = await fetchJson<{ results: StudioReferenceHit[] }>(
+    missionApiUrl(`/v1/studio/references${suffix}`),
+  );
+  return payload.results ?? [];
+}
+
+// A preview unless dryRun is false: deleting media cannot be undone.
+export async function cleanupStudioMedia(productionId: string, dryRun = true): Promise<StudioCleanupReport> {
+  return postJson<StudioCleanupReport>(productionPath(productionId, "/cleanup"), { dry_run: dryRun }, 120_000);
+}
