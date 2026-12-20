@@ -975,7 +975,9 @@ async def metrics() -> Response:
 from .routes.internal import router as internal_router  # noqa: E402
 from .routes.missions import router as missions_router  # noqa: E402
 from .routes.operations import router as operations_router  # noqa: E402
+from .routes.productions import router as productions_router  # noqa: E402
 
 app.include_router(missions_router)
 app.include_router(internal_router)
 app.include_router(operations_router)
+app.include_router(productions_router)

@@ -52,10 +52,37 @@ pure and side-effect free, so the mission pipeline can adopt them phase by phase
 | `shots.py` | Slice planning for code files | `Scene`, `Shot`, and slice planning from look development through masters |
 | `cost.py` | `sow_estimator.py`, `llm_cost_ledger.py` (tokens) | Cost per production from the shot list and configured rates, and the budget gate |
 | `media_providers.py` | `llm_delegation` (text only) | The `MediaProvider` interface for image, video, voice, music and sound effects, a registry that fails closed, and a no-network dry-run provider |
+| `production_records.py` | Mission state rules | Production statuses and their allowed moves, shot-plan validation, take and asset rules, and the spend check against the approved cap |
 
 Shot specialists are bound to visual style (photoreal, stylized, animation), not to a vendor.
 Each specialist is then bound to whichever video provider is configured, so the best model
 can be swapped in without changing the roster.
+
+## Stored productions (build-out PR 1)
+
+A production is stored in five tables from migration `V015_productions.sql`:
+
+| Table | Holds |
+|---|---|
+| `productions` | Title, tier, status, the brief, the cost estimate, the approved cap and actual spend |
+| `production_scenes` | Ordered scenes |
+| `production_shots` | Ordered shots per scene, with duration, style, characters, location, camera and dialogue, and the selected take |
+| `production_assets` | Every generated image, clip, voice, music, effect, caption and master, stored as an object-store key with its cost |
+| `production_takes` | Every generation attempt per shot, numbered per shot, with its status, score and review notes |
+
+Statuses move `draft` → `brief_locked` → `in_production` → `in_review` → `delivered`, with
+`cancelled` reachable before delivery. Screening notes send `in_review` back to
+`in_production`, and a locked brief can be re-opened to `draft` before generation starts.
+The brief is locked together with the cost estimate and an approved cap that covers it,
+and only when the rights screen and brief check report nothing open. The shot plan can be
+replaced only before generation starts. A take or asset whose cost would pass the cap is
+refused, and selecting a take marks the shot approved.
+
+`storage_productions.py` reads and writes these rows. The orchestrator serves them under
+`/internal/productions` (`routes/productions.py`): list, create, read with the shot plan,
+update, `lock-brief`, `shot-plan`, `assets`, and per-shot `takes`. `PRODUCE_VIDEO` is the
+mission type for a production; the pipeline that acts on it arrives in later build-out PRs.
+Tests run against a real PostgreSQL 16 (`tests/services/test_studio_productions.py`).
 
 ## What carried over unchanged
 

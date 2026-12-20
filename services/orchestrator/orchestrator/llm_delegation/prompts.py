@@ -83,6 +83,12 @@ def _build_prompt(
             "This mission analyses theFactory's own codebase (Python). Select "
             "Pod A and its Python specialist. No code generation is required."
         ),
+        "PRODUCE_VIDEO": (
+            "This mission produces a video, not software. It runs on the studio "
+            "pipeline from the locked production brief and shot plan; route it to "
+            "the Director, who assigns the studio departments. No code generation "
+            "is required."
+        ),
     }
     # Every MissionType in models.py must have an entry above. The fallback
     # exists for forward compatibility with an unrecognised value, not as a

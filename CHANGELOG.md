@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio production data model (2026-12-20)
+
+- Added stored productions: migration `V015_productions.sql` (productions, scenes, shots, assets, takes), `storage_productions.py`, pure rules in `studio/production_records.py`, and the `/internal/productions` API in `routes/productions.py` (create, list, read, update, brief lock with cost approval, shot plan, assets, takes and take selection). Spend is checked against the approved cap on every take and asset.
+- Added the `PRODUCE_VIDEO` mission type with aliases `VIDEO`, `FILM` and `PRODUCE`, its CEO routing strategy, and its place in `docs/MISSION_TAXONOMY.md`.
+- Storage and route tests run against a real PostgreSQL 16 started by the test fixture.
+
 ### theStudio foundation (2026-12-20)
 
 - Forked from theFactory v2.3.0 as theStudio, an AI movie studio. See `docs/STUDIO_FOUNDATION.md`.

@@ -295,6 +295,7 @@ def _mission_mode_for_type(mission_type: str) -> int:
         "ARCHITECTURE_DOCS": 8,
         "ANALYZE_ONLY": 9,
         "SELF_ANALYZE": 10,
+        "PRODUCE_VIDEO": 11,
     }
     return mapping.get(mission_type.strip().upper(), 1)
 
