@@ -869,3 +869,84 @@ export async function createDiagnosticBundle(missionId?: string): Promise<{ bund
 export async function triggerBackup(): Promise<{ backup_path: string }> {
   return fetchJson(missionApiUrl("/v1/maintenance/backup"), { method: "POST" });
 }
+
+// ---------------------------------------------------------------------------
+// Studio productions: screening (build-out PR 7)
+// ---------------------------------------------------------------------------
+
+export type StudioProduction = {
+  production_id: string;
+  title: string;
+  status: string;
+  tier: string;
+  target_runtime_s: number | null;
+  cost_actual_usd: number | null;
+  cost_cap_usd: number | null;
+  updated_at: string;
+};
+
+export type StudioMaster = {
+  asset_id: string;
+  role: string;
+  duration_s: number | null;
+  width: number | null;
+  height: number | null;
+  created_at: string;
+  metadata: {
+    platform?: string;
+    aspect_ratio?: string;
+    technical_issues?: string[];
+    measurements?: { integrated_lufs?: number | null; true_peak_db?: number | null };
+    stills?: string[];
+  };
+};
+
+export type StudioReview = {
+  decision: "approve" | "changes";
+  notes: string;
+  reviewer: string;
+  at: string;
+  master_asset_id: string | null;
+};
+
+export type StudioMasters = {
+  production_id: string;
+  status: string;
+  masters: StudioMaster[];
+  reviews: StudioReview[];
+};
+
+export async function listStudioProductions(status?: string): Promise<StudioProduction[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  const payload = await fetchJson<{ productions: StudioProduction[] }>(
+    missionApiUrl(`/v1/productions${query}`),
+  );
+  return payload.productions ?? [];
+}
+
+export async function getStudioMasters(productionId: string): Promise<StudioMasters> {
+  return fetchJson<StudioMasters>(
+    missionApiUrl(`/v1/productions/${encodeURIComponent(productionId)}/masters`),
+  );
+}
+
+export function studioAssetUrl(productionId: string, assetId: string): string {
+  return missionApiUrl(
+    `/v1/productions/${encodeURIComponent(productionId)}/assets/${encodeURIComponent(assetId)}/content`,
+  );
+}
+
+export async function reviewStudioProduction(
+  productionId: string,
+  decision: "approve" | "changes",
+  notes: string,
+  masterAssetId?: string,
+): Promise<StudioProduction> {
+  return fetchJson<StudioProduction>(
+    missionApiUrl(`/v1/productions/${encodeURIComponent(productionId)}/review`),
+    {
+      method: "POST",
+      body: JSON.stringify({ decision, notes, master_asset_id: masterAssetId ?? null }),
+    },
+  );
+}

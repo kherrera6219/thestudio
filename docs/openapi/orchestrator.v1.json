@@ -1651,6 +1651,22 @@
         "title": "ProjectVersionRestoreRequest",
         "type": "object"
       },
+      "RenderRequest": {
+        "properties": {
+          "allow_gaps": {
+            "default": false,
+            "title": "Allow Gaps",
+            "type": "boolean"
+          },
+          "wait": {
+            "default": false,
+            "title": "Wait",
+            "type": "boolean"
+          }
+        },
+        "title": "RenderRequest",
+        "type": "object"
+      },
       "RepoImportIndexUpsert": {
         "description": "Repo ZIP Import Phase 6 payload \u2014 bounded manifest/summary/chunk\nrecords built by Mission Control from the operator's already-reviewed\nfile selection (see docs/REPO_ZIP_IMPORT_MIGRATION_PLAN.md).",
         "properties": {
@@ -1760,6 +1776,43 @@
           "summary"
         ],
         "title": "ReviewApprovalUpsert",
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "decision": {
+            "pattern": "^(approve|changes)$",
+            "title": "Decision",
+            "type": "string"
+          },
+          "master_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Master Asset Id"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "reviewer": {
+            "default": "operator",
+            "maxLength": 120,
+            "title": "Reviewer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ReviewRequest",
         "type": "object"
       },
       "RightsReviewRequest": {
@@ -5582,6 +5635,69 @@
         "summary": "Post Asset"
       }
     },
+    "/internal/productions/{production_id}/assets/{asset_id}/content": {
+      "get": {
+        "description": "The stored bytes of one asset, for the player.",
+        "operationId": "get_asset_content_internal_productions__production_id__assets__asset_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Asset Content"
+      }
+    },
     "/internal/productions/{production_id}/estimate": {
       "get": {
         "operationId": "get_estimate_internal_productions__production_id__estimate_get",
@@ -5774,6 +5890,64 @@
         "summary": "Lock Brief"
       }
     },
+    "/internal/productions/{production_id}/masters": {
+      "get": {
+        "description": "Rendered masters, newest first, with their technical check and the review history.",
+        "operationId": "list_masters_internal_productions__production_id__masters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Masters Internal Productions  Production Id  Masters Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Masters"
+      }
+    },
     "/internal/productions/{production_id}/producer": {
       "post": {
         "description": "One turn of the Producer chat. Updates the draft brief and returns what is open.",
@@ -5840,6 +6014,198 @@
           }
         },
         "summary": "Producer Message"
+      }
+    },
+    "/internal/productions/{production_id}/render": {
+      "get": {
+        "description": "The last render report and whether a render is running now.",
+        "operationId": "get_render_internal_productions__production_id__render_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Render Internal Productions  Production Id  Render Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Render"
+      },
+      "post": {
+        "description": "Cut the shots into one master per shape. Runs in the background unless ``wait``.",
+        "operationId": "start_render_internal_productions__production_id__render_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Start Render Internal Productions  Production Id  Render Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Render"
+      }
+    },
+    "/internal/productions/{production_id}/review": {
+      "post": {
+        "description": "Screening: approve the cut (delivered) or send it back with notes.",
+        "operationId": "review_production_internal_productions__production_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Review Production Internal Productions  Production Id  Review Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Production"
       }
     },
     "/internal/productions/{production_id}/rights-review": {

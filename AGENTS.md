@@ -27,6 +27,8 @@ never push to, branch from, or pull changes from `kherrera6219/theFactory`.
 - **Live roster:** `STUDIO_MODE=true` (compose default) makes the 38 studio roles the live
   roster (`agent_registry.active_roster()`); the 43 factory agents stay loaded for the
   mission pipeline. Look agents up with `agent_registry.find_agent()`, which knows both.
+- **Render worker:** `services/render-worker` runs FFmpeg on `render-net` (no route out).
+  Media rendering goes through it and nowhere else; do not run FFmpeg in the orchestrator.
 - Everything below this section describes the inherited software-factory platform. It stays
   accurate for the platform code until each part is converted or removed.
 
