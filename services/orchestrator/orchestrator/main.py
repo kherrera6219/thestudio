@@ -20,7 +20,10 @@ from shared_runtime.logging_config import configure_logging
 from . import milvus_store, neo4j_store, object_store, qdrant_store, storage
 from .agent_registry import (  # noqa: F401  (used by callers via _main)
     AGENT_REGISTRY,
+    AgentDefinition,
     normalize_language,
+    studio_mode_enabled,
+    studio_roster,
 )
 from .auth import require_roles
 from .data_plane_metrics import observe_optional_adapter_mirror_write
@@ -88,6 +91,11 @@ LIFECYCLE_RECOVERY_MAX_MISSIONS = max(
     int(os.getenv("LIFECYCLE_RECOVERY_MAX_MISSIONS", "2000")),
 )
 emit_state_event = _emit_state_event
+
+
+def _roster() -> tuple[AgentDefinition, ...]:
+    """The live roster: the studio's under STUDIO_MODE, else the factory registry."""
+    return studio_roster() if studio_mode_enabled() else AGENT_REGISTRY
 
 
 def _initialize_app_state(app: FastAPI) -> None:
@@ -806,7 +814,7 @@ async def health() -> dict[str, Any]:
         )
     )
 
-    # Cross-reference AGENT_REGISTRY against recent heartbeats so missing agents
+    # Cross-reference the active roster against recent heartbeats so missing agents
     # are visible at the /health endpoint rather than only surfacing when a mission stalls.
     agents_with_heartbeat: list[str] = []
     agents_missing_heartbeat: list[str] = []
@@ -818,7 +826,7 @@ async def health() -> dict[str, Any]:
             live_ids = {
                 str(h.get("agent_id", "")) for h in heartbeats if isinstance(h, dict)
             }
-            for _agent in AGENT_REGISTRY:
+            for _agent in _roster():
                 if _agent.agent_id in live_ids:
                     agents_with_heartbeat.append(_agent.agent_id)
                 else:
@@ -827,7 +835,7 @@ async def health() -> dict[str, Any]:
                 LOGGER.debug(
                     "health check: %d/%d agents have no recent heartbeat: %s",
                     len(agents_missing_heartbeat),
-                    len(AGENT_REGISTRY),
+                    len(_roster()),
                     agents_missing_heartbeat[:10],
                 )
         except Exception as exc:
@@ -864,7 +872,7 @@ async def health() -> dict[str, Any]:
         "protocol_ready": bool(getattr(app.state, "protocol_ready", False)),
         "protocol_error": getattr(app.state, "protocol_error", None),
         "provider_preflight": get_provider_preflight_status(),
-        "agents_total": len(AGENT_REGISTRY),
+        "agents_total": len(_roster()),
         "agents_with_heartbeat": len(agents_with_heartbeat),
         "agents_missing_heartbeat": len(agents_missing_heartbeat),
         "agents_missing_ids": agents_missing_heartbeat if agents_missing_heartbeat else None,

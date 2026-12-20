@@ -41,12 +41,10 @@ def test_department_lookup_rejects_unknown_department():
         roster.department_reviewer("Catering")
 
 
-def test_department_agents_run_as_shared_workers():
+def test_studio_roles_have_synthesized_heartbeats():
+    # Studio roles are in-process model calls, not pod-worker containers.
     for agent in roster.STUDIO_ROSTER:
-        if agent.category in {"specialist", "pod_manager", "pod_audit"}:
-            assert agent.runtime_class == "shared_worker"
-        else:
-            assert agent.runtime_class == "synthesized_heartbeat"
+        assert agent.runtime_class == "synthesized_heartbeat"
 
 
 def test_factory_mapping_points_at_real_agents_on_both_sides():

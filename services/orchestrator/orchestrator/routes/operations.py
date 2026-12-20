@@ -14,7 +14,13 @@ from pydantic import BaseModel, Field
 
 from .. import storage
 from ..agent_integrations import build_agent_integration_record, build_agent_integrations_snapshot
-from ..agent_registry import AGENT_REGISTRY, normalize_language
+from ..agent_registry import (
+    AGENT_REGISTRY,
+    AgentDefinition,
+    normalize_language,
+    studio_mode_enabled,
+    studio_roster,
+)
 from ..auth import AuthContext
 from ..heartbeat_service import (
     AGENT_HEARTBEAT_STALE_SECONDS,
@@ -237,6 +243,24 @@ def _build_operational_alerts(
 
     return alerts[:limit]
 
+def _roster() -> tuple[AgentDefinition, ...]:
+    """The live roster: the studio's under STUDIO_MODE, else this module's registry."""
+    return studio_roster() if studio_mode_enabled() else AGENT_REGISTRY
+
+
+
+def _studio_fields(agent: AgentDefinition) -> dict[str, Any]:
+    """Model tier and build status for a studio role; nothing for factory agents."""
+    from ..studio import roster as studio_roster_module
+
+    if agent.agent_id not in studio_roster_module.STUDIO_ROSTER_BY_ID:
+        return {}
+    return {
+        "model_tier": studio_roster_module.model_tier(agent.agent_id),
+        "online": studio_roster_module.is_online(agent.agent_id),
+        "online_in_build_pr": studio_roster_module.ONLINE_IN_BUILD_PR[agent.agent_id],
+    }
+
 
 def _build_operations_agents_snapshot(
     *,
@@ -285,7 +309,7 @@ def _build_operations_agents_snapshot(
 
     specialist_lookup: dict[tuple[str, str], str] = {}
     specialist_missions: dict[str, list[str]] = {}
-    for agent in AGENT_REGISTRY:
+    for agent in _roster():
         if agent.category != "specialist":
             continue
         specialist_missions[agent.agent_id] = []
@@ -331,11 +355,11 @@ def _build_operations_agents_snapshot(
     }
     integration_map = {
         record["agent_id"]: record
-        for record in (build_agent_integration_record(agent) for agent in AGENT_REGISTRY)
+        for record in (build_agent_integration_record(agent) for agent in _roster())
     }
 
     agents_payload: list[dict[str, Any]] = []
-    for agent in AGENT_REGISTRY:
+    for agent in _roster():
         pod_key = _normalize_pod_name(agent.pod)
         live_record = heartbeat_map.get(agent.agent_id)
         integration_record = integration_map.get(agent.agent_id, {})
@@ -365,6 +389,11 @@ def _build_operations_agents_snapshot(
         else:
             related_missions = sorted(specialist_missions.get(agent.agent_id, []))
             queue_depth = len(related_missions)
+
+        if agent.agent_id.startswith("STUDIO-"):
+            # Studio roles work on productions, not factory missions.
+            related_missions = []
+            queue_depth = 0
 
         probe = probe_agent_health(agent)
         live_health_probe = bool(probe.get("live_health_probe", False))
@@ -444,6 +473,7 @@ def _build_operations_agents_snapshot(
                 "live_health_probe": live_health_probe,
                 "latency_ms": latency_ms,
                 "rss_bytes": rss_bytes,
+                **_studio_fields(agent),
             }
         )
 
@@ -458,6 +488,7 @@ def _build_operations_agents_snapshot(
     return {
         "generated_at": generated_at.isoformat(),
         "total_agents": len(agents_payload),
+        "roster": "studio" if studio_mode_enabled() else "factory",
         "runtime": runtime,
         "mission_backlog": {
             "active": len(active_mission_ids),

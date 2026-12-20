@@ -920,11 +920,19 @@ export type OperationsAgentRecord = {
   active_mission_ids: string[];
   runtime_class: AgentRuntimeClass;
   persona_profile: OperationsAgentPersonaProfile;
+  /** Studio roles only: the role's model tier. */
+  model_tier?: "flagship" | "advanced" | "economy";
+  /** Studio roles only: false until the role's build-out PR lands. */
+  online?: boolean;
+  /** Studio roles only: the build-out PR that brings the role online. */
+  online_in_build_pr?: number;
 };
 
 export type OperationsAgentsSnapshot = {
   generated_at: string;
   total_agents: number;
+  /** "studio" when STUDIO_MODE is on, else "factory". */
+  roster?: "studio" | "factory";
   topology_mode?: TopologyMode;
   runtime: {
     redis_ready: boolean;

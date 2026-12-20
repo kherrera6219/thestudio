@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio live roster (build-out PR 3, 2026-12-20)
+
+- Added `STUDIO_MODE` (on in compose and `.env.example`): the 38-role studio roster becomes the live roster for heartbeats, health, agent integrations and the Agents page; the factory roster stays loaded for the mission pipeline.
+- Added film-production personas (`studio/personas.py`), per-role model tiers (`STUDIO_MODEL_TIER`) and build status (`ONLINE_IN_BUILD_PR`); studio ids resolve to models and accept per-role overrides.
+- The Agents page shows each studio role's model tier and marks roles that are not built yet as planned.
+- The Producer and Legal and Clearances call models under their studio ids.
+
 ### theStudio Producer intake (build-out PR 2, 2026-12-20)
 
 - Added the Producer chat (`POST /internal/productions/{id}/producer`) with a model turn on the PM route and a deterministic fallback (`studio/producer.py`, `studio_intake.py`).
