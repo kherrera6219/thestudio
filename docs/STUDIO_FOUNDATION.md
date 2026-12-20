@@ -388,9 +388,9 @@ PR 12 lands in two slices. 12a makes the episode itself:
   is approved only after every act's newest master has been approved.
 - **Trailer.** Up to two minutes, cut from the best-scored shots of every act but the last,
   each shot at most four seconds, in story order.
-- **Known limit.** Render inputs still travel in one request, so the full master of a very
-  long film can hit the render worker's input limit (1.5 GB by default,
-  `RENDER_MAX_INPUT_BYTES`). Act masters stay well under it.
+- **Long renders.** Masters render as staged jobs: each input is uploaded to the render
+  worker on its own and the master comes back as a file, so a full film is limited by the
+  job volume (40 GB of inputs, 20 GB of output by default), not by one request.
 
 ## What carried over unchanged
 

@@ -447,8 +447,14 @@ services:
       RENDER_THREADS: ${RENDER_THREADS:-2}
       RENDER_MAX_INPUT_BYTES: ${RENDER_MAX_INPUT_BYTES:-1500000000}
       RENDER_MAX_OUTPUT_BYTES: ${RENDER_MAX_OUTPUT_BYTES:-2000000000}
+      # Staged jobs for long films: inputs and masters live on disk, not in memory.
+      RENDER_JOBS_DIR: /jobs
+      RENDER_MAX_JOB_BYTES: ${RENDER_MAX_JOB_BYTES:-40000000000}
+      RENDER_MAX_JOB_OUTPUT_BYTES: ${RENDER_MAX_JOB_OUTPUT_BYTES:-20000000000}
     networks:
       - render-net
+    volumes:
+      - render-jobs:/jobs
     read_only: true
     tmpfs:
       - /tmp:size=${RENDER_TMP_SIZE:-6g}
@@ -673,6 +679,7 @@ services:
       start_period: 45s
 
 volumes:
+  render-jobs:
   redis-data:
   qdrant-data:
   neo4j-data:

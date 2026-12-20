@@ -19,7 +19,8 @@ RUN apt-get update \
     && /usr/local/bin/python -m pip install --no-cache-dir --upgrade "pip>=26.1.2" "setuptools>=83.0.0" \
     && rm -rf /usr/local/lib/python3.11/ensurepip /var/lib/apt/lists/* \
     && useradd --system --create-home --uid 10001 appuser \
-    && chown -R appuser:appuser /app
+    && mkdir -p /jobs \
+    && chown -R appuser:appuser /app /jobs
 USER appuser
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8090/readyz')" || exit 1
