@@ -41,7 +41,7 @@ are not listed as current implementation truth unless called out explicitly.
 | [setup/02-environment-and-secrets.md](setup/02-environment-and-secrets.md) | `.env` creation, 64-hex cryptographic secret families, Gemini 4 Tiered / OpenAI / Anthropic / Ollama configuration | Operators, DevOps |
 | [setup/03-tls-certificates-and-sandbox-images.md](setup/03-tls-certificates-and-sandbox-images.md) | Mutual-TLS certificates (`deploy/.local/`) and building the 10 digest-pinned offline sandbox images | DevOps, Security |
 | [setup/04-launch-and-verify-stack.md](setup/04-launch-and-verify-stack.md) | Launching Condensed vs Full-Dedicated stacks, `/readyz` & `4/26/11` verification, safe teardown | Operators, DevOps |
-| [setup/05-first-mission-and-operator-workflows.md](setup/05-first-mission-and-operator-workflows.md) | Mission Control Vault/Settings, greenfield SOW, `/repo` brownfield import, QC blocker & spend-cap workflows | Operators, QA |
+| [setup/05-first-production.md](setup/05-first-production.md) | Provider keys in the vault, a no-cost dry run, then the first real production with its spend cap | Operators |
 | [setup/06-windows-desktop-build-and-install.md](setup/06-windows-desktop-build-and-install.md) | Building & installing `theFactory-MissionControl-Setup-0.1.0.exe`, `%APPDATA%` layout, clean upgrades | Windows Operators |
 | [setup/07-verification-gates-and-troubleshooting.md](setup/07-verification-gates-and-troubleshooting.md) | Full CI quality gates (`ruff`, `pytest`, `validate_documentation.py`, Vitest, Playwright) and troubleshooting matrix | Developers, QA |
 

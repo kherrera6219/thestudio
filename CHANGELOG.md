@@ -16,6 +16,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Creative QC no longer passes shots it could not review: each one becomes a decision unless `STUDIO_ALLOW_UNREVIEWED_QC=1` (dry runs are exempt). Claude now receives QC keyframes and references as image blocks.
 - CI: the Performance Smoke gate creates and reads productions instead of calling the removed missions API (red since PR 10c). The Locust profile and reliability qualification do the same; dead mission scripts (`phase13_smoke.py`, `prove_end_state_live.py`, `prove_remaining_live.py`, `language_coverage_batch.py`) and the console's unused `listMissions` are removed.
 
+### First production guide (2026-12-20)
+
+- `docs/setup/05-first-production.md` replaces the old first-mission guide: API keys, the console vault, spend caps, a no-cost dry run, the first real production and signed Content Credentials.
+- Fix: Settings shows **Apply this key to all role slots** again for the `STUDIO-*` role slots (it only matched the old `AGENT-*` names, so the Gemini key had to be pasted 38 times).
+
 ### Signed C2PA Content Credentials on masters (2026-12-20)
 
 - The render worker signs every master with C2PA Content Credentials (c2pa-python 0.39.2) when a certificate chain and key are mounted from `deploy/c2pa` (`RENDER_C2PA_CERT_PATH`, `RENDER_C2PA_KEY_PATH`, `RENDER_C2PA_ALG`). The claim marks the media as generative-AI made and carries the provenance-manifest digest; the worker verifies the signed file and reports its state, and `/readyz` says whether signing is on.
