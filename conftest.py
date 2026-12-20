@@ -58,6 +58,11 @@ def pytest_sessionstart(session) -> None:
 
 def pytest_sessionfinish(session, exitstatus: int) -> None:
     """Assert that no test leaked untracked artifacts directly into repository root."""
+    if hasattr(session.config, "workerinput"):
+        # Under pytest-xdist each worker finishes on its own; a worker that is done
+        # early would delete backups/ while another worker's script test is still
+        # writing there. Only the controller cleans up, once every worker is done.
+        return
     try:
         current_entries = {p.name for p in _REPO_ROOT.iterdir()}
     except Exception:

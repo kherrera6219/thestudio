@@ -19,6 +19,7 @@ class Rates:
     """USD prices used for an estimate. All values come from configuration."""
 
     video_per_second: float = 0.0
+    xai_video_per_second: float = 0.0  # Grok Imagine, the second video model (PR 11)
     image_per_item: float = 0.0
     voice_per_second: float = 0.0
     music_per_second: float = 0.0

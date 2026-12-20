@@ -48,11 +48,13 @@ class ShootReport:
     references_existing: int = 0
     shots_generated: int = 0
     shots_skipped: int = 0
+    shots_compared: int = 0
     takes: int = 0
     spent_usd: float = 0.0
     failures: list[dict[str, Any]] = field(default_factory=list)
     decisions: list[dict[str, Any]] = field(default_factory=list)
     stop_reason: str = ""
+    takes_by_provider: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -61,7 +63,9 @@ class ShootReport:
             "references_existing": self.references_existing,
             "shots_generated": self.shots_generated,
             "shots_skipped": self.shots_skipped,
+            "shots_compared": self.shots_compared,
             "takes": self.takes,
+            "takes_by_provider": dict(sorted(self.takes_by_provider.items())),
             "spent_usd": round(self.spent_usd, 4),
             "failures": self.failures[:100],
             "decisions": self.decisions[:100],

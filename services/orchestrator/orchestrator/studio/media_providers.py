@@ -35,6 +35,8 @@ class MediaRequest:
     style: str = ""
     seed: int | None = None
     options: dict[str, Any] = field(default_factory=dict)
+    # Which registered provider should make it; empty means the kind's default.
+    provider: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,33 +115,61 @@ class DryRunProvider:
 
 
 class MediaProviderRegistry:
-    """Holds the provider chosen for each media kind."""
+    """Holds the providers for each media kind (build-out PR 11: several per kind).
+
+    The first provider registered for a kind is its default. A request names
+    another one with ``MediaRequest.provider``; naming one that is not registered
+    for the kind fails closed.
+    """
 
     def __init__(self) -> None:
-        self._by_kind: dict[MediaKind, MediaProvider] = {}
+        self._by_kind: dict[MediaKind, list[MediaProvider]] = {}
 
-    def register(self, provider: MediaProvider, *, kinds: list[MediaKind] | None = None) -> None:
+    def register(
+        self,
+        provider: MediaProvider,
+        *,
+        kinds: list[MediaKind] | None = None,
+        default: bool = False,
+    ) -> None:
         for kind in kinds or sorted(provider.kinds):
             if kind not in provider.kinds:
                 raise ValueError(f"{provider.name} does not generate {kind.value}")
-            self._by_kind[kind] = provider
+            entries = [p for p in self._by_kind.get(kind, []) if p.name != provider.name]
+            if default:
+                entries.insert(0, provider)
+            else:
+                entries.append(provider)
+            self._by_kind[kind] = entries
 
-    def provider_for(self, kind: MediaKind) -> MediaProvider:
-        try:
-            return self._by_kind[kind]
-        except KeyError as exc:
+    def providers_for(self, kind: MediaKind) -> list[MediaProvider]:
+        """Every provider registered for a kind, the default first."""
+        return list(self._by_kind.get(kind, []))
+
+    def provider_names(self, kind: MediaKind) -> list[str]:
+        return [p.name for p in self.providers_for(kind)]
+
+    def provider_for(self, kind: MediaKind, name: str = "") -> MediaProvider:
+        entries = self._by_kind.get(kind) or []
+        if not entries:
             raise LookupError(
                 f"No provider is configured for {kind.value}; set one in Settings."
-            ) from exc
+            )
+        if not name:
+            return entries[0]
+        for provider in entries:
+            if provider.name == name:
+                return provider
+        raise LookupError(f"{name} is not configured for {kind.value}.")
 
     def configured_kinds(self) -> list[MediaKind]:
         return sorted(self._by_kind)
 
     def estimate(self, request: MediaRequest) -> float:
-        return self.provider_for(request.kind).estimate_cost(request)
+        return self.provider_for(request.kind, request.provider).estimate_cost(request)
 
     async def generate(self, request: MediaRequest) -> MediaResult:
-        return await self.provider_for(request.kind).generate(request)
+        return await self.provider_for(request.kind, request.provider).generate(request)
 
 
 def dry_run_registry() -> MediaProviderRegistry:

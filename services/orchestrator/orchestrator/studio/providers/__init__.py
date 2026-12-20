@@ -24,6 +24,17 @@ PROVIDER_TERMS: Final[dict[str, dict[str, str]]] = {
         "terms_url": "https://ai.google.dev/gemini-api/terms",
         "checked_on": "2026-12-20",
     },
+    "xai": {
+        "label": "xAI API (Grok Imagine video)",
+        "commercial_use": (
+            "Under xAI's enterprise API terms (updated 2026-10-27) the customer owns its "
+            "outputs and may use them for its business, subject to the acceptable use "
+            "policy. Outputs may not be presented as human-made, which the studio's AI "
+            "labels already cover. Check the current terms before publishing."
+        ),
+        "terms_url": "https://x.ai/legal/terms-of-service-enterprise",
+        "checked_on": "2026-12-20",
+    },
     "dry-run": {
         "label": "Dry run (no generation)",
         "commercial_use": "Generates placeholders only; nothing to publish.",

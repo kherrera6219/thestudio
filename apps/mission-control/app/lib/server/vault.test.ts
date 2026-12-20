@@ -353,4 +353,17 @@ describe("vault backend", () => {
     });
     expect(parsed).not.toHaveProperty("AGENT-01-PM");
   });
+
+  it("forwards the xAI video key and checks its format", async () => {
+    const vault = await importVaultModule();
+    let ctx = await vault.getMissionVaultContext();
+    expect(ctx).not.toHaveProperty("xai_api_key");
+    const saved = await vault.upsertVaultSlot(vault.XAI_VIDEO_SLOT_ID, "xai", "xai-video-key-12345", "grok-imagine-video-1.5");
+    expect(saved.provider).toBe("xai");
+    ctx = await vault.getMissionVaultContext();
+    expect(ctx.xai_api_key).toBe("xai-video-key-12345");
+    expect(ctx.agent_routes_json ?? "{}").not.toContain("XAI");
+    expect(vault.testSecret("xai", "xai-video-key-12345").valid).toBe(true);
+    expect(vault.testSecret("XAI", "sk-not-xai-123").valid).toBe(false);
+  });
 });

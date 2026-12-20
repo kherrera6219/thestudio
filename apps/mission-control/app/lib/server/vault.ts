@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-type VaultProvider = "openai" | "anthropic" | "gemini" | "github" | "operator";
+type VaultProvider = "openai" | "anthropic" | "gemini" | "xai" | "github" | "operator";
 type VaultModel =
   | "gpt-6.3-astra"
   | "gpt-6.2-sol"
@@ -151,6 +151,7 @@ function normalizeProvider(value: string): VaultProvider {
   if (candidate === "openai") return "openai";
   if (candidate === "anthropic") return "anthropic";
   if (candidate === "gemini") return "gemini";
+  if (candidate === "xai") return "xai";
   if (candidate === "github") return "github";
   return "operator";
 }
@@ -851,6 +852,11 @@ export function testSecret(provider: string, secret: string): { valid: boolean; 
       ? { valid: true, reason: "Gemini key format looks valid." }
       : { valid: false, reason: "Gemini key appears too short." };
   }
+  if (normalizedProvider === "xai") {
+    return candidate.startsWith("xai-")
+      ? { valid: true, reason: "xAI key format looks valid." }
+      : { valid: false, reason: "xAI keys usually start with xai-." };
+  }
   if (normalizedProvider === "github") {
     return candidate.startsWith("ghp_") || candidate.startsWith("github_pat_")
       ? { valid: true, reason: "GitHub token format looks valid." }
@@ -1036,10 +1042,15 @@ export type MissionVaultContext = {
   gemini_api_key: string;
   openai_api_key: string;
   anthropic_api_key: string;
+  /** Grok Imagine, the studio's second video model (build-out PR 11). */
+  xai_api_key?: string;
   llm_provider?: "openai" | "anthropic" | "gemini";
   llm_model?: string;
   agent_routes_json?: string;
 };
+
+/** The vault slot for the xAI (Grok Imagine video) key. */
+export const XAI_VIDEO_SLOT_ID = "XAI-API-KEY";
 
 // Per-role slots: STUDIO-NN-ROLE-API-KEY (and legacy AGENT-* slots from older vaults).
 const AGENT_API_KEY_SLOT_PATTERN = /^(STUDIO|AGENT)-.+-API-KEY$/i;
@@ -1063,10 +1074,11 @@ export async function getMissionVaultContext(): Promise<MissionVaultContext> {
     return (await getVaultSecret(candidate.slot_id)) || "";
   };
 
-  const [geminiKey, openaiKey, anthropicKey, activeRoute] = await Promise.all([
+  const [geminiKey, openaiKey, anthropicKey, xaiKey, activeRoute] = await Promise.all([
     resolveProviderKey("gemini"),
     resolveProviderKey("openai"),
     resolveProviderKey("anthropic"),
+    getVaultSecret(XAI_VIDEO_SLOT_ID),
     getActiveLlmRoute(),
   ]);
 
@@ -1086,6 +1098,7 @@ export async function getMissionVaultContext(): Promise<MissionVaultContext> {
     gemini_api_key: geminiKey,
     openai_api_key: openaiKey,
     anthropic_api_key: anthropicKey,
+    ...(xaiKey ? { xai_api_key: xaiKey } : {}),
     ...(activeRoute
       ? { llm_provider: activeRoute.provider, llm_model: activeRoute.model }
       : {}),

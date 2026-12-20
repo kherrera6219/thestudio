@@ -8,8 +8,10 @@ Every generation goes through the same steps:
    and the provider gets one more try. A second refusal escalates to a person.
 3. The bytes go to object storage and the asset is recorded with its cost.
 
-Provider keys come from the request's vault (``gemini_api_key``) or the
-``GEMINI_API_KEY`` environment variable, and are never stored.
+Provider keys come from the request's vault (``gemini_api_key``, ``xai_api_key``)
+or the ``GEMINI_API_KEY`` / ``XAI_API_KEY`` environment variables, and are never
+stored. With an xAI key, Grok Imagine joins Veo as a second video model
+(build-out PR 11) and the Director of Photography routes shots between them.
 """
 
 from __future__ import annotations
@@ -103,8 +105,17 @@ def gemini_key(vault: dict[str, str] | None) -> str:
     return str((vault or {}).get("gemini_api_key") or os.getenv("GEMINI_API_KEY", "")).strip()
 
 
+def xai_key(vault: dict[str, str] | None) -> str:
+    """The xAI key for this request: the vault first, then the environment."""
+    return str((vault or {}).get("xai_api_key") or os.getenv("XAI_API_KEY", "")).strip()
+
+
 def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
-    """The provider registry for one request. Fails closed without a key."""
+    """The provider registry for one request. Fails closed without a key.
+
+    Gemini covers every kind and is the default; an xAI key adds Grok Imagine as
+    a second video model.
+    """
     if provider_name() == "dry-run":
         return dry_run_registry()
     key = gemini_key(vault)
@@ -112,14 +123,26 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
         raise LookupError("No Gemini API key: add one in Settings or pass it in the vault.")
     from .studio.providers.gemini import gemini_registry
 
-    return gemini_registry(key, studio_intake.studio_rates())
+    rates = studio_intake.studio_rates()
+    registry = gemini_registry(key, rates)
+    second = xai_key(vault)
+    if second:
+        from .studio.providers.xai import XaiVideoProvider
+
+        registry.register(
+            XaiVideoProvider(api_key=second, video_per_second=rates.xai_video_per_second)
+        )
+    return registry
 
 
 def providers_snapshot() -> dict[str, Any]:
-    """What Settings shows: the provider, its models and prices, and its terms."""
+    """What Settings shows: the providers, their models and prices, routing and terms."""
+    from .studio import routing
+    from .studio.providers import xai
     from .studio.providers.gemini import DEFAULT_MODELS, model_for
 
     name = provider_name()
+    xai_ready = name == "gemini" and bool(os.getenv("XAI_API_KEY", "").strip())
     rates = studio_intake.studio_rates()
     models = (
         {kind.value: model_for(kind) for kind in DEFAULT_MODELS}
@@ -131,13 +154,33 @@ def providers_snapshot() -> dict[str, Any]:
         "models": models,
         "unconfigured_kinds": [k.value for k in MediaKind if k.value not in models],
         "key_in_environment": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        "video_providers": (
+            [
+                {"provider": "gemini", "model": model_for(MediaKind.VIDEO), "default": True},
+                {
+                    "provider": "xai",
+                    "model": xai.video_model(),
+                    "default": False,
+                    "needs": "an xAI key in the vault (xai_api_key) or XAI_API_KEY",
+                    "key_in_environment": xai_ready,
+                },
+            ]
+            if name == "gemini"
+            else [{"provider": name, "model": "placeholder", "default": True}]
+        ),
+        "video_routes": routing.parse_routes(os.getenv("STUDIO_VIDEO_ROUTES", "")),
+        "compare_takes": routing.compare_mode(os.getenv("STUDIO_COMPARE_TAKES", "")),
         "rates": {
             "video_per_second": rates.video_per_second,
+            "xai_video_per_second": rates.xai_video_per_second,
             "image_per_item": rates.image_per_item,
             "voice_per_second": rates.voice_per_second,
             "music_per_second": rates.music_per_second,
         },
         "terms": PROVIDER_TERMS.get(name, {}),
+        "video_terms": (
+            {p: PROVIDER_TERMS[p] for p in ("gemini", "xai")} if name == "gemini" else {}
+        ),
     }
 
 
@@ -210,6 +253,7 @@ async def generate(registry: MediaProviderRegistry, request: MediaRequest) -> Ge
         style=request.style,
         seed=request.seed,
         options=request.options,
+        provider=request.provider,
     )
     try:
         result = await registry.generate(retry)

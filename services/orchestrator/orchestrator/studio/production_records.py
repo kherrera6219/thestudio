@@ -185,6 +185,7 @@ def parse_shot_plan(raw_scenes: Any) -> list[Scene]:
                     location=clean_text(raw_shot.get("location"), 200),
                     dialogue=clean_text(raw_shot.get("dialogue")),
                     camera=clean_text(raw_shot.get("camera"), 300),
+                    vfx=raw_shot.get("vfx") is True,
                 )
             )
         shot_count += len(shots)
@@ -231,6 +232,7 @@ def shot_rows(production_id: str, scenes: list[Scene]) -> list[tuple[Any, ...]]:
                     shot.camera or None,
                     shot.dialogue or None,
                     list(shot.characters),
+                    {"vfx": True} if shot.vfx else {},
                 )
             )
     return rows

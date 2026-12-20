@@ -30,6 +30,8 @@ LEGAL_AGENT_ID = "STUDIO-30-LEGAL"
 # are conservative planning figures. Set STUDIO_RATES_JSON to override any key.
 DEFAULT_STUDIO_RATES: dict[str, float] = {
     "video_per_second": 0.12,
+    # An estimate for reservations; the provider's own bill replaces it after each clip.
+    "xai_video_per_second": 0.05,
     "image_per_item": 0.04,
     "voice_per_second": 0.01,
     "music_per_second": 0.005,

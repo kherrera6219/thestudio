@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Grok Imagine and multi-model routing (build-out PR 11, 2026-12-20)
+
+- Added xAI Grok Imagine as a second video model (`studio/providers/xai.py`). Its key comes from the console vault slot `XAI-API-KEY` or `XAI_API_KEY`, per request, and is never stored. Cost comes from xAI's billed ticks, else the `xai_video_per_second` rate.
+- The media registry holds several providers per kind. `studio/routing.py` routes each shot by type (dialogue, long, vfx, or its style); `STUDIO_VIDEO_ROUTES` overrides the table.
+- `STUDIO_COMPARE_TAKES` (`off`, `sample`, `all`) or a production's `metadata.compare_models` adds an alternate take from the other model. Creative QC scores both, keeps the winner on the shot and reports `model_comparisons` and `model_wins`; the cut uses the winner unless a take was selected. A model that fails every attempt hands the shot to the other one.
+- The writer can mark shots `"vfx": true`; those go to the VFX Specialist, now online (`BUILD_PROGRESS` 11).
+- Console: an xAI video key slot in Settings, `xai` as a vault provider, and the model picker now works for `STUDIO-*` role slots.
+
 ### theStudio is studio-only (build-out PR 10e, 2026-12-20)
 
 - Qdrant is the one vector store: removed the Milvus service, volume, adapter, `pymilvus`, its settings and readiness probe, and the console's Milvus card.
