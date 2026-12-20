@@ -303,6 +303,7 @@ services:
       STUDIO_GEMINI_MUSIC_MODEL: ${STUDIO_GEMINI_MUSIC_MODEL:-}
       # Build-out PR 11: Grok Imagine as a second video model, shot routing, comparisons.
       XAI_API_KEY: ${XAI_API_KEY:-}
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       STUDIO_XAI_VIDEO_MODEL: ${STUDIO_XAI_VIDEO_MODEL:-}
       STUDIO_VIDEO_ROUTES: ${STUDIO_VIDEO_ROUTES:-}
       STUDIO_COMPARE_TAKES: ${STUDIO_COMPARE_TAKES:-off}

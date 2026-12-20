@@ -222,12 +222,14 @@ def _audio_beds(assets: list[dict[str, Any]], cut: edit.Cut) -> tuple[dict[str, 
     music = max((a for a in real if a.get("kind") == "music"),
                 key=lambda a: str(a.get("created_at") or ""), default=None)
     shots = {i.shot_id for i in cut.items}
-    latest: dict[str, dict[str, Any]] = {}
+    # The newest voice line and the newest sound effect of each shot in the cut.
+    latest: dict[tuple[str, str], dict[str, Any]] = {}
     for asset in real:
-        if asset.get("kind") == "voice" and asset.get("shot_id") in shots:
-            current = latest.get(asset["shot_id"])
+        if asset.get("kind") in {"voice", "sfx"} and asset.get("shot_id") in shots:
+            slot = (str(asset["kind"]), str(asset["shot_id"]))
+            current = latest.get(slot)
             if current is None or str(asset.get("created_at")) > str(current.get("created_at")):
-                latest[asset["shot_id"]] = asset
+                latest[slot] = asset
     return music, list(latest.values())
 
 

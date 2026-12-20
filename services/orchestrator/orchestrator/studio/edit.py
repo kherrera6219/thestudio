@@ -178,13 +178,25 @@ def render_spec(
     if music:
         spec["music"] = {"name": input_name(music["asset_id"], music["uri"]), "gain_db": -16}
     lines = [
-        {"name": input_name(v["asset_id"], v["uri"]), "start_s": round(starts[v["shot_id"]], 3)}
+        {
+            "name": input_name(v["asset_id"], v["uri"]),
+            "start_s": round(starts[v["shot_id"]], 3),
+            # Sound effects sit under the picture's own sound and any dialogue.
+            **({"gain_db": _gain(v)} if v.get("kind") == "sfx" else {}),
+        }
         for v in (voice or [])
         if v.get("shot_id") in starts
     ]
     if lines:
         spec["voice"] = lines
     return spec
+
+
+def _gain(asset: dict[str, Any]) -> float:
+    try:
+        return float((asset.get("metadata") or {}).get("gain_db", -8.0))
+    except (TypeError, ValueError):
+        return -8.0
 
 
 def technical_check(platform: PlatformSpec, measurements: dict[str, Any], *, captioned: bool) -> list[str]:

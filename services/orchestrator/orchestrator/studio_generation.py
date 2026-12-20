@@ -110,11 +110,19 @@ def xai_key(vault: dict[str, str] | None) -> str:
     return str((vault or {}).get("xai_api_key") or os.getenv("XAI_API_KEY", "")).strip()
 
 
+def elevenlabs_key(vault: dict[str, str] | None) -> str:
+    """The ElevenLabs key for this request: the vault first, then the environment."""
+    return str(
+        (vault or {}).get("elevenlabs_api_key") or os.getenv("ELEVENLABS_API_KEY", "")
+    ).strip()
+
+
 def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
     """The provider registry for one request. Fails closed without a key.
 
-    Gemini covers every kind and is the default; an xAI key adds Grok Imagine as
-    a second video model.
+    Gemini covers image, video, voice and music and is the default; an xAI key
+    adds Grok Imagine as a second video model, and an ElevenLabs key adds sound
+    effects (without one, the sound pass skips effects).
     """
     if provider_name() == "dry-run":
         return dry_run_registry()
@@ -132,13 +140,20 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
         registry.register(
             XaiVideoProvider(api_key=second, video_per_second=rates.xai_video_per_second)
         )
+    effects = elevenlabs_key(vault)
+    if effects:
+        from .studio.providers.elevenlabs import ElevenLabsSfxProvider
+
+        registry.register(
+            ElevenLabsSfxProvider(api_key=effects, sfx_per_second=rates.sfx_per_second)
+        )
     return registry
 
 
 def providers_snapshot() -> dict[str, Any]:
     """What Settings shows: the providers, their models and prices, routing and terms."""
     from .studio import routing
-    from .studio.providers import xai
+    from .studio.providers import elevenlabs, xai
     from .studio.providers.gemini import DEFAULT_MODELS, model_for
 
     name = provider_name()
@@ -168,6 +183,17 @@ def providers_snapshot() -> dict[str, Any]:
             if name == "gemini"
             else [{"provider": name, "model": "placeholder", "default": True}]
         ),
+        "sfx_provider": (
+            {
+                "provider": "elevenlabs",
+                "model": elevenlabs.sfx_model(),
+                "needs": "an ElevenLabs key in the vault (elevenlabs_api_key) or ELEVENLABS_API_KEY",
+                "key_in_environment": bool(os.getenv("ELEVENLABS_API_KEY", "").strip()),
+                "terms": PROVIDER_TERMS["elevenlabs"],
+            }
+            if name == "gemini"
+            else None
+        ),
         "video_routes": routing.parse_routes(os.getenv("STUDIO_VIDEO_ROUTES", "")),
         "compare_takes": routing.compare_mode(os.getenv("STUDIO_COMPARE_TAKES", "")),
         "rates": {
@@ -176,6 +202,7 @@ def providers_snapshot() -> dict[str, Any]:
             "image_per_item": rates.image_per_item,
             "voice_per_second": rates.voice_per_second,
             "music_per_second": rates.music_per_second,
+            "sfx_per_second": rates.sfx_per_second,
         },
         "terms": PROVIDER_TERMS.get(name, {}),
         "video_terms": (

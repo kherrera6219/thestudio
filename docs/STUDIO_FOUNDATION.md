@@ -179,8 +179,8 @@ swaps in placeholders with no network and no cost.
 - **Routes.** `POST /internal/productions/{id}/generate` makes one asset;
   `POST .../storyboard/generate` turns the script's planned frames into images.
 
-Not covered yet: sound effects have no provider (Veo clips carry their own ambient audio),
-and lip sync relies on Veo's native dialogue audio. The console Settings panel for this
+Sound effects come from ElevenLabs (added after PR 13, see "Sound pass" below); lip sync
+still relies on Veo's native dialogue audio. The console Settings panel for this
 lands with the studio console (PR 9). Live adapter tests run only with
 `STUDIO_LIVE_MEDIA_TESTS=1` and a real key.
 
@@ -391,6 +391,13 @@ PR 12 lands in two slices. 12a makes the episode itself:
 - **Long renders.** Masters render as staged jobs: each input is uploaded to the render
   worker on its own and the master comes back as a file, so a full film is limited by the
   job volume (40 GB of inputs, 20 GB of output by default), not by one request.
+
+## Sound pass (after PR 13)
+
+After Creative QC the studio adds one effects-and-ambience cue under every shot
+(ElevenLabs, lower under dialogue) and an original instrumental score (Lyria) when the
+production has none. The render repeats a score that is shorter than the cut. Sound never
+stops a production: without an ElevenLabs key the effects are skipped and the report says so.
 
 ## What carried over unchanged
 
