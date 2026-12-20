@@ -316,9 +316,20 @@ def test_storage_production_lifecycle(db) -> None:
     with pytest.raises(pr.ProductionError, match="only change while"):
         sp.update_production(None, pid, brief={"logline": "new"})
 
+    metrics = importlib.import_module("orchestrator.orchestrator_metrics")
+
+    def _moves(from_status: str, to_status: str) -> float:
+        return metrics.PRODUCTION_TRANSITIONS_TOTAL.labels(
+            from_status=from_status, to_status=to_status
+        )._value.get()
+
+    reopen_before = _moves("brief_locked", "draft")
+    lock_before = _moves("draft", "brief_locked")
     reopened = sp.update_production(None, pid, status="draft")
     assert reopened["brief_locked_at"] is None
     sp.lock_production_brief(None, pid, cost_estimate_usd=16, cost_cap_usd=25)
+    assert _moves("brief_locked", "draft") == reopen_before + 1
+    assert _moves("draft", "brief_locked") == lock_before + 1
     running = sp.update_production(None, pid, status="in_production", mission_id="mission-9")
     assert running["mission_id"] == "mission-9"
     with pytest.raises(pr.ProductionError):

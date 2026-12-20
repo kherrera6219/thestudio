@@ -164,7 +164,7 @@ def test_check_compose_environment_profile_controls_passes(tmp_path, monkeypatch
         tmp_path / "deploy" / "docker-compose.yaml",
         (
             "services:\n"
-            "  object-store:\n  milvus:\n  neo4j:\n  render-worker:\n"
+            "  object-store:\n  neo4j:\n  render-worker:\n"
             "  api:\n"
             "    cap_drop: [ALL]\n"
             "    oom_score_adj: -500\n"
@@ -249,13 +249,13 @@ def test_check_environment_template_requires_agent_keys_and_redis_tls(
                 "ANTHROPIC_API_KEY_PY=",
                 "ANTHROPIC_API_KEY_JS=",
                 "ANTHROPIC_API_KEY_TS=",
-                "AGENT_01_PM_SERVICE_API_KEY=",
-                "AGENT_10_TESTER_SERVICE_API_KEY=",
-                "AGENT_14_PYTHON_SERVICE_API_KEY=",
-                "AGENT_35_MATHEMATICA_SERVICE_API_KEY=",
-                "AGENT_36_GO_SERVICE_API_KEY=",
-                "AGENT_37_HASKELL_SERVICE_API_KEY=",
-                "AGENT_38_OCAML_SERVICE_API_KEY=",
+                "STUDIO_01_PRODUCER_SERVICE_API_KEY=",
+                "STUDIO_02_DIRECTOR_SERVICE_API_KEY=",
+                "STUDIO_16_SHOT_PHOTOREAL_SERVICE_API_KEY=",
+                "STUDIO_30_LEGAL_SERVICE_API_KEY=",
+                "STUDIO_36_CREATIVE_QC_SERVICE_API_KEY=",
+                "STUDIO_37_PACKAGER_SERVICE_API_KEY=",
+                "STUDIO_38_AUDIENCE_SERVICE_API_KEY=",
             ]
         ),
     )

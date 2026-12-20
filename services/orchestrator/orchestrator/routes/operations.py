@@ -372,7 +372,7 @@ async def get_operations_summary(
     
     # Optional adapter, observability, lane, and DB diagnostics probes run concurrently with bounds
     (
-        (qdrant_ready, milvus_ready, neo4j_ready, object_storage_ready),
+        (qdrant_ready, neo4j_ready, object_storage_ready),
         jaeger_ready,
         lane_activity,
         db_diagnostics,
@@ -399,7 +399,6 @@ async def get_operations_summary(
             "redis_ready": redis_ready,
             "db_ready": db_ready,
             "qdrant_ready": qdrant_ready,
-            "milvus_ready": milvus_ready,
             "neo4j_ready": neo4j_ready,
             "object_storage_ready": object_storage_ready,
             "jaeger_ready": jaeger_ready,
@@ -428,7 +427,7 @@ async def get_operations_agents(
     _main._initialize_app_state(app)
     redis_ready, db_ready = await _main.ensure_runtime_ready(app)
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
-    qdrant_ready, milvus_ready, neo4j_ready, object_storage_ready = (
+    qdrant_ready, neo4j_ready, object_storage_ready = (
         await _main.probe_optional_stores(app.state.settings, only_when_enabled=False)
     )
 
@@ -462,7 +461,6 @@ async def get_operations_agents(
         "redis_ready": redis_ready,
         "db_ready": db_ready,
         "qdrant_ready": qdrant_ready,
-        "milvus_ready": milvus_ready,
         "neo4j_ready": neo4j_ready,
         "object_storage_ready": object_storage_ready,
         "protocol_ready": protocol_ready,

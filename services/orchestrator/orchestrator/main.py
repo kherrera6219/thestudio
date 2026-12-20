@@ -16,7 +16,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import configure_logging
 
-from . import milvus_store, neo4j_store, object_store, qdrant_store, storage
+from . import neo4j_store, object_store, qdrant_store, storage
 from .agent_registry import AgentDefinition, active_roster
 from .auth import require_roles
 from .data_plane_metrics import observe_optional_adapter_mirror_write
@@ -174,7 +174,7 @@ async def probe_optional_stores(
     settings: Any,
     *,
     only_when_enabled: bool = True,
-) -> tuple[bool | None, bool | None, bool | None, bool | None]:
+) -> tuple[bool | None, bool | None, bool | None]:
     async def _probe(enabled: bool, name: str, fn: Any, timeout_s: float) -> bool | None:
         if only_when_enabled and not enabled:
             return None
@@ -190,12 +190,6 @@ async def probe_optional_stores(
             float(getattr(settings, "qdrant_timeout_seconds", 3.0) or 3.0),
         ),
         _probe(
-            bool(getattr(settings, "milvus_enabled", False)),
-            "milvus",
-            milvus_store.milvus_ready,
-            float(getattr(settings, "milvus_timeout_seconds", 3.0) or 3.0),
-        ),
-        _probe(
             bool(getattr(settings, "neo4j_enabled", False)),
             "neo4j",
             neo4j_store.neo4j_ready,
@@ -208,7 +202,7 @@ async def probe_optional_stores(
             float(getattr(settings, "object_storage_timeout_seconds", 5.0) or 5.0),
         ),
     )
-    return results[0], results[1], results[2], results[3]
+    return results[0], results[1], results[2]
 
 
 # Agent identity the orchestrator uses when subscribing to the Protocol Bus.
@@ -445,7 +439,7 @@ async def health() -> dict[str, Any]:
             redis_ready = False
             redis_healthy = False
 
-    (qdrant_ready, milvus_ready, neo4j_ready, object_storage_ready), jaeger_ready = (
+    (qdrant_ready, neo4j_ready, object_storage_ready), jaeger_ready = (
         await asyncio.gather(
             probe_optional_stores(app.state.settings, only_when_enabled=True),
             probe_jaeger_ready(),
@@ -487,7 +481,6 @@ async def health() -> dict[str, Any]:
         "redis_healthy": redis_healthy,
         "db_ready": db_ready,
         "qdrant_ready": qdrant_ready,
-        "milvus_ready": milvus_ready,
         "neo4j_ready": neo4j_ready,
         "neo4j_url": app.state.settings.neo4j_url if app.state.settings.neo4j_enabled else None,
         "object_storage_ready": object_storage_ready,
@@ -517,7 +510,7 @@ async def livez() -> dict[str, Any]:
 
     This is the signal the Docker healthcheck and the ``depends_on`` chain gate
     on. Unlike ``/health`` — which additionally issues live readiness probes to
-    the optional backends (Qdrant/Milvus/Neo4j/object storage) plus several DB
+    the optional backends (Qdrant/Neo4j/object storage) plus several DB
     queries, making it slow under cold-start contention and prone to exceeding
     the healthcheck timeout — ``/livez`` performs no blocking probes. It only
     reflects cached core-dependency state. ``/health`` and ``/readyz`` keep their
@@ -538,7 +531,7 @@ async def livez() -> dict[str, Any]:
 async def readyz() -> dict[str, Any]:
     _initialize_app_state(app)
     redis_ready, db_ready = await ensure_runtime_ready(app)
-    qdrant_ready, milvus_ready, neo4j_ready, object_storage_ready = await probe_optional_stores(
+    qdrant_ready, neo4j_ready, object_storage_ready = await probe_optional_stores(
         app.state.settings, only_when_enabled=True
     )
     from .llm_delegation.health import get_provider_preflight_status
@@ -554,8 +547,6 @@ async def readyz() -> dict[str, Any]:
         ready = ready and provider_preflight_ready
     if app.state.settings.qdrant_enabled:
         ready = ready and bool(qdrant_ready)
-    if app.state.settings.milvus_enabled:
-        ready = ready and bool(milvus_ready)
     if app.state.settings.neo4j_enabled:
         ready = ready and bool(neo4j_ready)
     if app.state.settings.object_storage_enabled:
@@ -569,7 +560,6 @@ async def readyz() -> dict[str, Any]:
                 "redis_ready": redis_ready,
                 "db_ready": db_ready,
                 "qdrant_ready": qdrant_ready,
-                "milvus_ready": milvus_ready,
                 "neo4j_ready": neo4j_ready,
                 "object_storage_ready": object_storage_ready,
                 "protocol_ready": protocol_ready,
@@ -585,7 +575,6 @@ async def readyz() -> dict[str, Any]:
         "redis_ready": redis_ready,
         "db_ready": db_ready,
         "qdrant_ready": qdrant_ready,
-        "milvus_ready": milvus_ready,
         "neo4j_ready": neo4j_ready,
         "object_storage_ready": object_storage_ready,
         # Deliberately not folded into `ready` above: a bucket without Object Lock

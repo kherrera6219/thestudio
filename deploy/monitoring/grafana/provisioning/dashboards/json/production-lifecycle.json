@@ -40,12 +40,12 @@
       },
       "targets": [
         {
-          "expr": "sum by (outcome) (rate(factory_mission_outcomes_total[5m]))",
+          "expr": "sum by (outcome) (increase(studio_production_outcomes_total[1h]))",
           "legendFormat": "{{outcome}}",
           "refId": "A"
         }
       ],
-      "title": "Mission Throughput (by outcome)",
+      "title": "Productions Finished (by outcome)",
       "type": "timeseries"
     },
     {
@@ -62,12 +62,11 @@
       "id": 2,
       "targets": [
         {
-          "expr": "factory_missions_active",
-          "legendFormat": "{{state}}",
+          "expr": "studio_productions_active",
           "refId": "A"
         }
       ],
-      "title": "Active Missions by State",
+      "title": "Open Productions by Status",
       "type": "timeseries"
     },
     {
@@ -90,22 +89,12 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(factory_mission_duration_seconds_bucket[5m])))",
-          "legendFormat": "p50",
+          "expr": "sum by (to_status) (rate(studio_production_transitions_total[15m]))",
+          "legendFormat": "{{to_status}}",
           "refId": "A"
-        },
-        {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(factory_mission_duration_seconds_bucket[5m])))",
-          "legendFormat": "p95",
-          "refId": "B"
-        },
-        {
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(factory_mission_duration_seconds_bucket[5m])))",
-          "legendFormat": "p99",
-          "refId": "C"
         }
       ],
-      "title": "Mission Duration p50/p95/p99 (s)",
+      "title": "Status Changes (by target status)",
       "type": "timeseries"
     },
     {
@@ -153,12 +142,12 @@
       },
       "targets": [
         {
-          "expr": "factory_missions_active{state=\"RUNNING\"}",
+          "expr": "(time() - studio_production_last_transition_timestamp) / 60",
           "legendFormat": "running",
           "refId": "A"
         }
       ],
-      "title": "Stuck Missions (running, threshold 5)",
+      "title": "Minutes Since Last Status Change",
       "type": "timeseries"
     },
     {
@@ -183,12 +172,12 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(factory_mission_outcomes_total{outcome=\"failed\"}[15m])) / clamp_min(sum(rate(factory_mission_outcomes_total[15m])), 0.001)",
+          "expr": "increase(studio_production_outcomes_total{outcome=\"cancelled\"}[1h])",
           "legendFormat": "failure rate",
           "refId": "A"
         }
       ],
-      "title": "Mission Failure Rate (15m)",
+      "title": "Cancellations (last hour)",
       "type": "timeseries"
     },
     {
@@ -339,6 +328,6 @@
     "to": "now"
   },
   "timezone": "browser",
-  "title": "Mission Lifecycle & LLM",
+  "title": "Production Lifecycle & LLM",
   "version": 1
 }

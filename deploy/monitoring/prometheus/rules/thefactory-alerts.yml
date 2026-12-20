@@ -90,26 +90,26 @@ groups:
           description: Orchestrator 5xx burn rate is above 6x the 99.9% availability budget over 1 hour.
           runbook: docs/OPERATIONS_RUNBOOK.md
 
-  - name: thefactory-mission-lifecycle
+  - name: thestudio-production-lifecycle
     rules:
-      - alert: MissionStuckInRunning
-        expr: factory_missions_active{state="RUNNING"} > 0 and (time() - factory_mission_last_transition_timestamp) > 3600
-        for: 5m
+      - alert: ProductionStalled
+        expr: sum(studio_productions_active{status=~"in_production|in_review"}) > 0 and (time() - studio_production_last_transition_timestamp) > 7200
+        for: 10m
         labels:
           severity: high
         annotations:
-          summary: Mission stuck in RUNNING state for > 1 hour
-          description: At least one mission is RUNNING and no state transition has occurred for over an hour.
+          summary: Productions in progress but no status change for over 2 hours
+          description: At least one production is in production or in review and no production has changed status for over two hours.
           runbook: docs/OPERATIONS_RUNBOOK.md
 
-      - alert: MissionFailureRateHigh
-        expr: rate(factory_mission_outcomes_total{outcome="failed"}[15m]) > 0.2
+      - alert: ProductionCancellationsHigh
+        expr: increase(studio_production_outcomes_total{outcome="cancelled"}[1h]) > 5
         for: 5m
         labels:
-          severity: high
+          severity: warning
         annotations:
-          summary: Mission failure rate above 20% over 15 minutes
-          description: The mission terminal-failure rate has exceeded 0.2/s over the last 15 minutes.
+          summary: More than 5 productions cancelled in the last hour
+          description: Productions are being cancelled at an unusual rate; check spend holds, rights refusals and provider errors.
           runbook: docs/OPERATIONS_RUNBOOK.md
 
   - name: thefactory-optional-data-plane

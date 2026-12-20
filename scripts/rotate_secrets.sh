@@ -64,11 +64,6 @@ rotate_env_file() {
         "ORCHESTRATOR_ADMIN_API_KEY"
         "ORCHESTRATOR_READONLY_API_KEY"
         "VAULT_ADMIN_KEY"
-        "POD_A_SERVICE_API_KEY"
-        "POD_B_SERVICE_API_KEY"
-        "POD_C_SERVICE_API_KEY"
-        "POD_D_SERVICE_API_KEY"
-        "AUDIT_SERVICE_API_KEY"
     )
 
     if $DRY_RUN; then

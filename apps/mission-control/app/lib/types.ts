@@ -758,7 +758,6 @@ export type OperationsSummary = {
     redis_ready: boolean;
     db_ready: boolean;
     qdrant_ready?: boolean | null;
-    milvus_ready?: boolean | null;
     neo4j_ready?: boolean | null;
     object_storage_ready?: boolean | null;
     jaeger_ready?: boolean | null;
@@ -943,7 +942,6 @@ export type OperationsAgentsSnapshot = {
     db_ready: boolean;
     protocol_ready: boolean;
     consumer_running: boolean;
-    langgraph_enabled?: boolean | null;
     langgraph_fail_open?: boolean | null;
     langgraph_checkpointer?: string | null;
   };

@@ -25,6 +25,7 @@ from fastapi import FastAPI
 from . import storage, storage_productions
 from .agent_registry import AgentDefinition, active_roster
 from .models import AgentHeartbeatUpsert
+from .orchestrator_metrics import set_active_productions
 from .runtime import ensure_runtime_ready
 from .studio import workload
 
@@ -328,6 +329,7 @@ async def agent_heartbeat_loop(app: FastAPI) -> None:
                 app.state.settings,
                 limit=PRODUCTION_SCAN_LIMIT,
             )
+            set_active_productions(productions)
             runtime = {
                 "redis_ready": bool(getattr(app.state, "redis_ready", False)),
                 "db_ready": bool(getattr(app.state, "db_ready", False)),

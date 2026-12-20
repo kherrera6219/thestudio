@@ -412,12 +412,7 @@ export default function AgentsPage() {
             )}
             {!snapshot.runtime.db_ready && (
               <p className="error-box">
-                Database is unavailable — all mission operations are blocked.
-              </p>
-            )}
-            {snapshot.runtime.langgraph_enabled === false && (
-              <p className="warning-box">
-                LangGraph is disabled (LANGGRAPH_ENABLED=false) — Mission Flow V2 remains the default runtime path while legacy stays available only as a compatibility fallback.
+                Database is unavailable — all production operations are blocked.
               </p>
             )}
           </div>

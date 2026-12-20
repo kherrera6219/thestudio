@@ -39,7 +39,7 @@ def test_orchestrator_livez_is_lightweight() -> None:
     assert body["ok"] is True
     assert body["live"] is True
     assert body["service"] == "orchestrator"
-    for optional_key in ("qdrant_ready", "milvus_ready", "neo4j_ready", "object_storage_ready"):
+    for optional_key in ("qdrant_ready", "neo4j_ready", "object_storage_ready"):
         assert optional_key not in body
 
 

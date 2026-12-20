@@ -1,4 +1,4 @@
-"""Unit tests for the mission-lifecycle, LLM, and auth observability metrics
+"""Unit tests for the production-lifecycle, LLM, and auth observability metrics
 added in fix/observability-critical-metrics."""
 from __future__ import annotations
 
@@ -24,102 +24,79 @@ def _counter_value(counter, **labels) -> float:
 
 
 def _gauge_value(gauge, **labels) -> float:
-    return gauge.labels(**labels)._value.get()
-
-
+    return gauge.labels(**labels)._value.get()# ---------------------------------------------------------------------------
+# Production lifecycle metrics
 # ---------------------------------------------------------------------------
-# Mission lifecycle metrics
-# ---------------------------------------------------------------------------
-def test_transition_increments_counter() -> None:
+def test_production_transition_increments_counter_and_timestamp() -> None:
     before = _counter_value(
-        orchestrator_metrics.MISSION_TRANSITIONS_TOTAL,
-        from_state="QUEUED",
-        to_state="RUNNING",
-        engine="v2",
+        orchestrator_metrics.PRODUCTION_TRANSITIONS_TOTAL,
+        from_status="draft",
+        to_status="brief_locked",
     )
-    orchestrator_metrics.record_mission_transition(
-        from_state="QUEUED", to_state="RUNNING", engine="v2"
+    orchestrator_metrics.PRODUCTION_LAST_TRANSITION_TIMESTAMP.set(0)
+    orchestrator_metrics.record_production_transition(
+        from_status="draft", to_status="brief_locked"
     )
     after = _counter_value(
-        orchestrator_metrics.MISSION_TRANSITIONS_TOTAL,
-        from_state="QUEUED",
-        to_state="RUNNING",
-        engine="v2",
+        orchestrator_metrics.PRODUCTION_TRANSITIONS_TOTAL,
+        from_status="draft",
+        to_status="brief_locked",
     )
     assert after == before + 1
+    assert orchestrator_metrics.PRODUCTION_LAST_TRANSITION_TIMESTAMP._value.get() > 0
 
 
-def test_active_gauge_moves_between_states() -> None:
-    queued_before = _gauge_value(orchestrator_metrics.MISSIONS_ACTIVE, state="QUEUED")
-    running_before = _gauge_value(orchestrator_metrics.MISSIONS_ACTIVE, state="RUNNING")
+def test_production_outcomes_count_delivered_and_cancelled() -> None:
+    for outcome, from_status in (("delivered", "in_review"), ("cancelled", "draft")):
+        before = _counter_value(orchestrator_metrics.PRODUCTION_OUTCOMES_TOTAL, outcome=outcome)
+        orchestrator_metrics.record_production_transition(
+            from_status=from_status, to_status=outcome
+        )
+        after = _counter_value(orchestrator_metrics.PRODUCTION_OUTCOMES_TOTAL, outcome=outcome)
+        assert after == before + 1
 
-    # Enter QUEUED, then transition QUEUED -> RUNNING.
-    orchestrator_metrics.record_mission_transition(
-        from_state=None, to_state="QUEUED", engine="v2"
+
+def test_production_self_loop_is_not_counted() -> None:
+    before = _counter_value(
+        orchestrator_metrics.PRODUCTION_TRANSITIONS_TOTAL,
+        from_status="in_review",
+        to_status="in_review",
     )
-    orchestrator_metrics.record_mission_transition(
-        from_state="QUEUED", to_state="RUNNING", engine="v2"
+    orchestrator_metrics.record_production_transition(
+        from_status="in_review", to_status="in_review"
     )
-
-    queued_after = _gauge_value(orchestrator_metrics.MISSIONS_ACTIVE, state="QUEUED")
-    running_after = _gauge_value(orchestrator_metrics.MISSIONS_ACTIVE, state="RUNNING")
-
-    # Net QUEUED change is zero (incremented then decremented), RUNNING +1.
-    assert queued_after == queued_before
-    assert running_after == running_before + 1
-
-
-def test_terminal_outcome_and_duration_recorded() -> None:
-    complete_before = _counter_value(
-        orchestrator_metrics.MISSION_OUTCOMES_TOTAL, outcome="complete"
+    orchestrator_metrics.record_production_transition(from_status="draft", to_status="")
+    after = _counter_value(
+        orchestrator_metrics.PRODUCTION_TRANSITIONS_TOTAL,
+        from_status="in_review",
+        to_status="in_review",
     )
-    duration_count_before = (
-        orchestrator_metrics.MISSION_DURATION_SECONDS.labels(outcome="complete")
-        ._sum.get()
+    assert after == before
+
+
+def test_active_productions_gauge_counts_open_statuses() -> None:
+    orchestrator_metrics.set_active_productions(
+        [
+            {"status": "draft"},
+            {"status": "in_production"},
+            {"status": "in_production"},
+            {"status": "delivered"},
+            {"status": None},
+        ]
     )
-
-    orchestrator_metrics.record_mission_transition(
-        from_state="VERIFIED",
-        to_state="COMPLETE",
-        engine="v2",
-        started_at_epoch=0.0,  # large positive duration
-    )
-
-    complete_after = _counter_value(
-        orchestrator_metrics.MISSION_OUTCOMES_TOTAL, outcome="complete"
-    )
-    duration_sum_after = (
-        orchestrator_metrics.MISSION_DURATION_SECONDS.labels(outcome="complete")
-        ._sum.get()
-    )
-
-    assert complete_after == complete_before + 1
-    assert duration_sum_after > duration_count_before
+    assert _gauge_value(orchestrator_metrics.PRODUCTIONS_ACTIVE, status="draft") == 1
+    assert _gauge_value(orchestrator_metrics.PRODUCTIONS_ACTIVE, status="in_production") == 2
+    assert _gauge_value(orchestrator_metrics.PRODUCTIONS_ACTIVE, status="in_review") == 0
+    orchestrator_metrics.set_active_productions([])
+    assert _gauge_value(orchestrator_metrics.PRODUCTIONS_ACTIVE, status="in_production") == 0
 
 
-def test_failed_outcome_recorded() -> None:
-    before = _counter_value(orchestrator_metrics.MISSION_OUTCOMES_TOTAL, outcome="failed")
-    orchestrator_metrics.record_mission_transition(
-        from_state="RUNNING", to_state="FAILED", engine="legacy"
-    )
-    after = _counter_value(orchestrator_metrics.MISSION_OUTCOMES_TOTAL, outcome="failed")
-    assert after == before + 1
+def test_production_metrics_never_raise() -> None:
+    orchestrator_metrics.set_active_productions([object()])  # type: ignore[list-item]
+    orchestrator_metrics.record_production_transition(from_status=None, to_status="???")
 
 
-def test_self_loop_skipped_by_caller_not_double_counted() -> None:
-    # The helper itself records whatever it is given; the self-loop guard lives
-    # in insert_mission_event. Recording a real transition still updates the ts.
-    orchestrator_metrics.record_mission_transition(
-        from_state="RUNNING", to_state="GATING", engine="v2"
-    )
-    assert orchestrator_metrics.MISSION_LAST_TRANSITION_TIMESTAMP._value.get() > 0
 
-
-def test_record_mission_transition_never_raises() -> None:
-    # Bad engine / weird states must not raise.
-    orchestrator_metrics.record_mission_transition(
-        from_state="???", to_state="???", engine=""
-    )
 
 
 # ---------------------------------------------------------------------------

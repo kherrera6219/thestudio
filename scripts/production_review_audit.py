@@ -126,13 +126,13 @@ def check_environment_template() -> AuditResult:
         "ANTHROPIC_API_KEY_PY",
         "ANTHROPIC_API_KEY_JS",
         "ANTHROPIC_API_KEY_TS",
-        "AGENT_01_PM_SERVICE_API_KEY",
-        "AGENT_10_TESTER_SERVICE_API_KEY",
-        "AGENT_14_PYTHON_SERVICE_API_KEY",
-        "AGENT_35_MATHEMATICA_SERVICE_API_KEY",
-        "AGENT_36_GO_SERVICE_API_KEY",
-        "AGENT_37_HASKELL_SERVICE_API_KEY",
-        "AGENT_38_OCAML_SERVICE_API_KEY",
+        "STUDIO_01_PRODUCER_SERVICE_API_KEY",
+        "STUDIO_02_DIRECTOR_SERVICE_API_KEY",
+        "STUDIO_16_SHOT_PHOTOREAL_SERVICE_API_KEY",
+        "STUDIO_30_LEGAL_SERVICE_API_KEY",
+        "STUDIO_36_CREATIVE_QC_SERVICE_API_KEY",
+        "STUDIO_37_PACKAGER_SERVICE_API_KEY",
+        "STUDIO_38_AUDIENCE_SERVICE_API_KEY",
     ]
     missing = [name for name in required if f"{name}=" not in env_text]
     redis_tls_hardened = "ssl_cert_reqs=required" in env_text and "ssl_ca_certs=" in env_text
@@ -198,7 +198,7 @@ def check_compose_environment_profile_controls() -> AuditResult:
         )
     if "agent_service_key_mode: strict" not in prod_compose_text:
         missing_items.append("prod overlay missing strict agent service key mode")
-    for service_name in ("object-store", "milvus", "neo4j", "render-worker"):
+    for service_name in ("object-store", "neo4j", "render-worker"):
         if service_name not in compose_text:
             missing_items.append(f"docker-compose missing {service_name} service")
     if "dora_metrics_latest.json" not in observability_text:

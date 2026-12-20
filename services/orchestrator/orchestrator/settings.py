@@ -46,12 +46,6 @@ class Settings:
     qdrant_collection: str = "mission_knowledge"
     qdrant_vector_size: int = 256
     qdrant_timeout_seconds: float = 3.0
-    milvus_uri: str = "http://milvus:19530"
-    milvus_token: str = ""
-    milvus_enabled: bool = True
-    milvus_collection: str = "mission_knowledge"
-    milvus_vector_size: int = 64
-    milvus_timeout_seconds: float = 3.0
     knowledge_embedding_provider: str = "gemini"
     # Empty by default so knowledge_embeddings._default_model() selects the
     # correct per-provider model (gemini → gemini-embedding-2,
@@ -62,7 +56,6 @@ class Settings:
     # Empty means fall back to the global provider key.
     knowledge_embedding_api_key: str = ""
     knowledge_embedding_timeout_seconds: float = 10.0
-    knowledge_refresh_enabled: bool = True
     neo4j_url: str = "http://neo4j:7474"
     neo4j_enabled: bool = True
     neo4j_username: str = "neo4j"
@@ -78,68 +71,11 @@ class Settings:
     object_storage_region: str = "us-east-1"
     object_storage_timeout_seconds: float = 5.0
     object_storage_retention_days: int = 90
-    object_storage_size_threshold_bytes: int = 524288  # 512 KB — artifacts above this go to S3
     object_storage_legal_hold_on_fail: bool = True
     object_storage_force_path_style: bool = True
     object_storage_require_tls: bool = False
-    langgraph_enabled: bool = False
-    langgraph_fail_open: bool = True
-    langgraph_checkpointer: str = "none"
-    langgraph_thread_prefix: str = "mission"
-    langgraph_checkpointer_postgres_url: str = ""
-    langgraph_checkpointer_setup: bool = False
-    langgraph_checkpoint_namespace: str = ""
-    mission_flow_v2_enabled: bool = True
-    mission_equivalence_enforcement_enabled: bool = False
-    mission_equivalence_python_execution_enabled: bool = False
-    mission_equivalence_contract_oracle_enabled: bool = True
-    mission_behavioural_enforcement_enabled: bool = False
-    sandbox_vendored_test_images_enabled: bool = True
-    visual_qc_enabled: bool = True
-    visual_qc_enforcement_enabled: bool = False
-    audio_design_enabled: bool = True
-    sandbox_browser_image: str = "thefactory/sandbox-browser:1"
-    # Build-tier standards research, security/crypto engineering, docs pack, and
-    # DAG-wave parallel slice execution.
-    standards_research_enabled: bool = True
-    standards_web_research_enabled: bool = False
-    research_mode: str = "offline"  # offline | restricted | standard | enterprise
-    security_engineering_enabled: bool = True
-    security_qc_enforcement_enabled: bool = False
-    documentation_pack_enabled: bool = True
-    max_parallel_slice_workers: int = 3
-    # Defaults to True (was False): a mission with a required security-
-    # compliance check failure (e.g. a hard-coded secret) must not silently
-    # proceed to delivery. Operators can still opt out for staged rollouts.
-    mission_security_compliance_enforcement_enabled: bool = True
-    testdata_agent_enabled: bool = False
-    pm_auto_accept_defaults_enabled: bool = True
-    rqca_agent_enabled: bool = True
-    # Defaults to True (was False): a mission that fails its RQCA runtime QC
-    # check must not silently proceed to delivery. Operators can still opt
-    # out for staged rollouts.
-    rqca_enforcement_enabled: bool = True
-    # Per-language template for the command RQCA runs to determine pass/fail.
-    # "{filename}" is the artifact name and "{test_filename}" is the test file
-    # (test_<filename>). Defaults run the language's test framework against the
-    # test file when one was generated rather than just executing the artifact.
-    rqca_test_command_template: str = ""
-    docker_bin: str = "docker"
-    depabs_execution_enabled: bool = False
-    port_two_phase_enabled: bool = True
-    llm_safety_block_enabled: bool = False
-    knowledge_refresh_interval_seconds: int = 3600
-    agent_scaling_enabled: bool = False
-    agent_scaling_max_instances: int = 4
-    agent_scaling_items_per_instance: int = 3
-    intake_dlq_stream: str = "factory:dlq:intake-stream"
-    intake_dlq_max_len: int = 1000
-    stale_consumer_idle_ms: int = 300_000
-    stale_consumer_reap_interval_seconds: int = 3600
-    # topology_mode describes which compose profile is active:
-    #   "condensed"       — default; shared pod workers, synthesized non-pod heartbeats
-    #   "dedicated"       — dedicated-agents profile; one container per pod manager
-    #   "full-dedicated"  — full-dedicated-agents profile; one container per language specialist
+    # topology_mode is reported by the operations snapshot; "condensed" is the only
+    # studio topology (synthesized heartbeats for every role).
     topology_mode: str = "condensed"
     # Protocol Bus MCP — typed protocol-lane router (:8090 in-network, :8202 host).
     # protocol_bus_api_key is the shared MCP_API_KEY the bus validates via
@@ -156,20 +92,11 @@ class Settings:
     # ``migration_postgres_url`` property) so non-pooled setups are unaffected.
     migration_postgres_url_override: str = ""
     audit_retention_days: int = 90
-    logicnode_schema_path: Path = Path("schemas/logicnode.schema.json")
-    delivery_dir: Path = Path("output")
-    workspace_root: Path = Path("workspaces")
     environment: str = "development"
     # "shared" — agents without a dedicated key fall back to the shared service key.
     # "strict" — each agent must have its own key (no shared-identity fallback).
     agent_service_key_mode: str = "shared"
     provider_preflight_required: bool = False
-    mission_fallback_policy: str = "auto"
-    agent_harness_enabled_roles: str = ""
-    dependency_provisioner_url: str = ""
-    dependency_provisioner_internal_mirror_url: str = ""
-    dep_cache_root: str = ""
-    worker_service_api_keys: tuple[str, ...] = ()
 
     @property
     def migration_postgres_url(self) -> str:
@@ -197,10 +124,6 @@ class Settings:
                 mapping[key.strip()] = roles
 
         for key in self.agent_service_api_keys.values():
-            if key:
-                mapping[key] = {"worker", "mutate", "internal", "read"}
-
-        for key in self.worker_service_api_keys:
             if key:
                 mapping[key] = {"worker", "mutate", "internal", "read"}
 
@@ -260,21 +183,6 @@ def load_settings() -> Settings:
                 "INTERNAL_SERVICE_API_KEY, or ORCHESTRATOR_API_KEYS to be set"
             )
 
-    rqca_raw = os.getenv("RQCA_ENFORCEMENT_ENABLED")
-    rqca_enforcement_enabled = _as_bool(rqca_raw, True)
-    if rqca_raw is not None and not rqca_enforcement_enabled:
-        logging.getLogger(__name__).warning(
-            "RQCA_ENFORCEMENT_ENABLED=%s — FAIL will not block delivery. "
-            "Compose / product default is true. This is an operator override.",
-            rqca_raw,
-        )
-    if is_production and not rqca_enforcement_enabled:
-        raise RuntimeError(
-            "ENVIRONMENT=production requires RQCA_ENFORCEMENT_ENABLED=true — a "
-            "mission that fails its RQCA runtime QC check must not silently "
-            "proceed to delivery in production."
-        )
-
     object_storage_access_key = os.getenv("OBJECT_STORAGE_ACCESS_KEY", "")
     object_storage_secret_key = os.getenv("OBJECT_STORAGE_SECRET_KEY", "")
     if is_production and (
@@ -287,36 +195,6 @@ def load_settings() -> Settings:
             "credentials — set OBJECT_STORAGE_ACCESS_KEY and "
             "OBJECT_STORAGE_SECRET_KEY to real production credentials."
         )
-
-    # langgraph_fail_open lets the LangGraph engine fall back to the legacy path
-    # on error. Convenient in development, but in production a silent fallback can
-    # mask a broken graph, so default to fail-closed there. An explicit env var
-    # still wins in either direction.
-    _langgraph_fail_open_default = "false" if is_production else "true"
-    _langgraph_fail_open = _as_bool(
-        os.getenv("LANGGRAPH_FAIL_OPEN", _langgraph_fail_open_default),
-        not is_production,
-    )
-    if is_production and _langgraph_fail_open:
-        logging.getLogger(__name__).warning(
-            "LANGGRAPH_FAIL_OPEN=true in production — LangGraph errors will "
-            "silently fall back to the legacy engine instead of failing the "
-            "mission. Set LANGGRAPH_FAIL_OPEN=false for fail-closed behavior."
-        )
-
-    worker_service_api_keys = tuple(
-        dict.fromkeys(
-            key
-            for key in (
-                os.getenv("POD_A_SERVICE_API_KEY", "").strip(),
-                os.getenv("POD_B_SERVICE_API_KEY", "").strip(),
-                os.getenv("POD_C_SERVICE_API_KEY", "").strip(),
-                os.getenv("POD_D_SERVICE_API_KEY", "").strip(),
-                os.getenv("AUDIT_SERVICE_API_KEY", "").strip(),
-            )
-            if key
-        )
-    )
 
     return Settings(
         redis_url=os.getenv("REDIS_URL", "redis://redis:6379/0"),
@@ -331,8 +209,6 @@ def load_settings() -> Settings:
         audit_retention_days=max(1, int(os.getenv("AUDIT_RETENTION_DAYS", "90"))),
         qdrant_url=os.getenv("QDRANT_URL", "http://qdrant:6333"),
         qdrant_api_key=os.getenv("QDRANT_API_KEY", ""),
-        milvus_uri=os.getenv("MILVUS_URI", "http://milvus:19530"),
-        milvus_token=os.getenv("MILVUS_TOKEN", ""),
         neo4j_url=os.getenv("NEO4J_URL", "http://neo4j:7474"),
         object_storage_endpoint=os.getenv("OBJECT_STORAGE_ENDPOINT", "http://object-store:9000"),
         object_storage_access_key=object_storage_access_key,
@@ -352,14 +228,7 @@ def load_settings() -> Settings:
                 "EVENT_SCHEMA_PATH", str(repo_root / "schemas" / "event.envelope.schema.json")
             )
         ),
-        logicnode_schema_path=Path(
-            os.getenv(
-                "LOGICNODE_SCHEMA_PATH", str(repo_root / "schemas" / "logicnode.schema.json")
-            )
-        ),
         topics_path=Path(os.getenv("TOPICS_PATH", str(repo_root / "protocol" / "topics.yaml"))),
-        delivery_dir=Path(os.getenv("DELIVERY_DIR", str(repo_root / "output"))),
-        workspace_root=Path(os.getenv("WORKSPACE_ROOT", str(repo_root / "workspaces"))),
         admin_api_key=admin_key,
         internal_service_api_key=internal_key,
         readonly_api_key=readonly_key,
@@ -370,12 +239,6 @@ def load_settings() -> Settings:
         or "mission_knowledge",
         qdrant_vector_size=max(8, int(os.getenv("QDRANT_VECTOR_SIZE", "256"))),
         qdrant_timeout_seconds=max(0.5, float(os.getenv("QDRANT_TIMEOUT_SECONDS", "3.0"))),
-        milvus_enabled=_as_bool(os.getenv("MILVUS_ENABLED", "true"), True)
-        and bool(os.getenv("MILVUS_URI", "http://milvus:19530").strip()),
-        milvus_collection=os.getenv("MILVUS_COLLECTION", "mission_knowledge").strip()
-        or "mission_knowledge",
-        milvus_vector_size=max(8, int(os.getenv("MILVUS_VECTOR_SIZE", "64"))),
-        milvus_timeout_seconds=max(0.5, float(os.getenv("MILVUS_TIMEOUT_SECONDS", "3.0"))),
         knowledge_embedding_provider=os.getenv(
             "KNOWLEDGE_EMBEDDING_PROVIDER", "gemini"
         ).strip().lower()
@@ -386,9 +249,6 @@ def load_settings() -> Settings:
         knowledge_embedding_api_key=os.getenv("KNOWLEDGE_EMBEDDING_API_KEY", "").strip(),
         knowledge_embedding_timeout_seconds=max(
             1.0, float(os.getenv("KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS", "10.0"))
-        ),
-        knowledge_refresh_enabled=_as_bool(
-            os.getenv("KNOWLEDGE_REFRESH_ENABLED", "true"), True
         ),
         neo4j_enabled=_as_bool(os.getenv("NEO4J_ENABLED", "true"), True)
         and bool(os.getenv("NEO4J_URL", "http://neo4j:7474").strip()),
@@ -409,9 +269,6 @@ def load_settings() -> Settings:
         object_storage_retention_days=max(
             1, int(os.getenv("OBJECT_STORAGE_RETENTION_DAYS", "90"))
         ),
-        object_storage_size_threshold_bytes=max(
-            4096, int(os.getenv("OBJECT_STORAGE_SIZE_THRESHOLD_BYTES", "524288"))
-        ),
         object_storage_legal_hold_on_fail=_as_bool(
             os.getenv("OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL", "true"), True
         ),
@@ -420,115 +277,6 @@ def load_settings() -> Settings:
         ),
         object_storage_require_tls=_as_bool(
             os.getenv("OBJECT_STORAGE_REQUIRE_TLS", "false"), False
-        ),
-        langgraph_enabled=_as_bool(os.getenv("LANGGRAPH_ENABLED", "false"), False),
-        langgraph_fail_open=_langgraph_fail_open,
-        langgraph_checkpointer=os.getenv("LANGGRAPH_CHECKPOINTER", "none").strip().lower()
-        or "none",
-        langgraph_thread_prefix=os.getenv("LANGGRAPH_THREAD_PREFIX", "mission").strip()
-        or "mission",
-        langgraph_checkpointer_postgres_url=os.getenv(
-            "LANGGRAPH_CHECKPOINTER_POSTGRES_URL", ""
-        ).strip(),
-        langgraph_checkpointer_setup=_as_bool(
-            os.getenv("LANGGRAPH_CHECKPOINTER_SETUP", "false"), False
-        ),
-        langgraph_checkpoint_namespace=os.getenv("LANGGRAPH_CHECKPOINT_NAMESPACE", "").strip(),
-        mission_flow_v2_enabled=_as_bool(
-            os.getenv("MISSION_FLOW_V2_ENABLED", "true"), True
-        ),
-        mission_equivalence_enforcement_enabled=_as_bool(
-            os.getenv("MISSION_EQUIVALENCE_ENFORCEMENT_ENABLED", "false"), False
-        ),
-        mission_equivalence_python_execution_enabled=_as_bool(
-            os.getenv("MISSION_EQUIVALENCE_PYTHON_EXECUTION_ENABLED", "false"), False
-        ),
-        mission_equivalence_contract_oracle_enabled=_as_bool(
-            os.getenv("MISSION_EQUIVALENCE_CONTRACT_ORACLE_ENABLED", "true"), True
-        ),
-        mission_behavioural_enforcement_enabled=_as_bool(
-            os.getenv("MISSION_BEHAVIOURAL_ENFORCEMENT_ENABLED", "false"), False
-        ),
-        sandbox_vendored_test_images_enabled=_as_bool(
-            os.getenv("SANDBOX_VENDORED_TEST_IMAGES_ENABLED", "true"), True
-        ),
-        visual_qc_enabled=_as_bool(os.getenv("VISUAL_QC_ENABLED", "true"), True),
-        visual_qc_enforcement_enabled=_as_bool(
-            os.getenv("VISUAL_QC_ENFORCEMENT_ENABLED", "false"), False
-        ),
-        audio_design_enabled=_as_bool(os.getenv("AUDIO_DESIGN_ENABLED", "true"), True),
-        sandbox_browser_image=(
-            os.getenv("SANDBOX_BROWSER_IMAGE", "thefactory/sandbox-browser:1").strip()
-            or "thefactory/sandbox-browser:1"
-        ),
-        standards_research_enabled=_as_bool(
-            os.getenv("STANDARDS_RESEARCH_ENABLED", "true"), True
-        ),
-        standards_web_research_enabled=_as_bool(
-            os.getenv("STANDARDS_WEB_RESEARCH_ENABLED", "false"), False
-        ),
-        research_mode=(
-            os.getenv("RESEARCH_MODE", "").strip().lower()
-            if os.getenv("RESEARCH_MODE", "").strip().lower()
-            in {"offline", "restricted", "standard", "enterprise"}
-            else (
-                "restricted"
-                if _as_bool(os.getenv("STANDARDS_WEB_RESEARCH_ENABLED", "false"), False)
-                else "offline"
-            )
-        ),
-        security_engineering_enabled=_as_bool(
-            os.getenv("SECURITY_ENGINEERING_ENABLED", "true"), True
-        ),
-        security_qc_enforcement_enabled=_as_bool(
-            os.getenv("SECURITY_QC_ENFORCEMENT_ENABLED", "false"), False
-        ),
-        documentation_pack_enabled=_as_bool(
-            os.getenv("DOCUMENTATION_PACK_ENABLED", "true"), True
-        ),
-        max_parallel_slice_workers=max(
-            1, min(6, int(os.getenv("MAX_PARALLEL_SLICE_WORKERS", "3")))
-        ),
-        mission_security_compliance_enforcement_enabled=_as_bool(
-            os.getenv("MISSION_SECURITY_COMPLIANCE_ENFORCEMENT_ENABLED", "true"), True
-        ),
-        testdata_agent_enabled=_as_bool(os.getenv("TESTDATA_AGENT_ENABLED", "false"), False),
-        pm_auto_accept_defaults_enabled=_as_bool(
-            os.getenv("PM_AUTO_ACCEPT_DEFAULTS_ENABLED", "true"), True
-        ),
-        rqca_agent_enabled=_as_bool(os.getenv("RQCA_AGENT_ENABLED", "true"), True),
-        rqca_enforcement_enabled=rqca_enforcement_enabled,
-        rqca_test_command_template=os.getenv("RQCA_TEST_COMMAND_TEMPLATE", "").strip(),
-        docker_bin=os.getenv("DOCKER_BIN", "docker").strip() or "docker",
-        depabs_execution_enabled=_as_bool(
-            os.getenv("DEPABS_EXECUTION_ENABLED", "false"), False
-        ),
-        port_two_phase_enabled=_as_bool(
-            os.getenv("PORT_TWO_PHASE_ENABLED", "true"), True
-        ),
-        llm_safety_block_enabled=_as_bool(
-            os.getenv("LLM_SAFETY_BLOCK_ENABLED", "false"), False
-        ),
-        knowledge_refresh_interval_seconds=max(
-            10, int(os.getenv("KNOWLEDGE_REFRESH_INTERVAL_SECONDS", "3600"))
-        ),
-        agent_scaling_enabled=_as_bool(
-            os.getenv("AGENT_SCALING_ENABLED", "false"), False
-        ),
-        agent_scaling_max_instances=max(
-            1, min(8, int(os.getenv("AGENT_SCALING_MAX_INSTANCES", "4")))
-        ),
-        agent_scaling_items_per_instance=max(
-            1, int(os.getenv("AGENT_SCALING_ITEMS_PER_INSTANCE", "3"))
-        ),
-        intake_dlq_stream=os.getenv("INTAKE_DLQ_STREAM", "factory:dlq:intake-stream").strip()
-        or "factory:dlq:intake-stream",
-        intake_dlq_max_len=max(100, int(os.getenv("INTAKE_DLQ_MAX_LEN", "1000"))),
-        stale_consumer_idle_ms=max(
-            1000, int(os.getenv("STALE_CONSUMER_IDLE_MS", "300000"))
-        ),
-        stale_consumer_reap_interval_seconds=max(
-            60, int(os.getenv("STALE_CONSUMER_REAP_INTERVAL_SECONDS", "3600"))
         ),
         topology_mode=os.getenv("TOPOLOGY_MODE", "condensed").strip().lower() or "condensed",
         # In-network the bus listens on :8090 (the :8202 in compose is the host
@@ -554,18 +302,6 @@ def load_settings() -> Settings:
         provider_preflight_required=_as_bool(
             os.getenv("PROVIDER_PREFLIGHT_REQUIRED", "false"), False
         ),
-        mission_fallback_policy=resolve_mission_fallback_policy(
-            os.getenv("MISSION_FALLBACK_POLICY"),
-            environment=environment,
-        ),
-        agent_harness_enabled_roles=os.getenv("AGENT_HARNESS_ENABLED_ROLES", "").strip(),
-        dependency_provisioner_url=os.getenv("DEPENDENCY_PROVISIONER_URL", "").strip(),
-        dependency_provisioner_internal_mirror_url=os.getenv(
-            "DEPENDENCY_PROVISIONER_INTERNAL_MIRROR_URL", ""
-        ).strip(),
-        dep_cache_root=os.getenv("DEP_CACHE_ROOT", "").strip()
-        or os.getenv("SANDBOX_DEPS_ROOT", "").strip(),
-        worker_service_api_keys=worker_service_api_keys,
     )
 
 

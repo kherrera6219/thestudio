@@ -1,7 +1,6 @@
 """Regression tests for Phase 0 production runtime-default guards.
 
-Full Whole-App Remediation Plan (2026-07-05), Phase 0: RQCA_ENFORCEMENT_ENABLED
-and OBJECT_STORAGE_*_KEY must not silently resolve to insecure defaults in
+Full Whole-App Remediation Plan (2026-07-05), Phase 0: OBJECT_STORAGE_*_KEY must not silently resolve to insecure defaults in
 production.
 """
 
@@ -20,41 +19,11 @@ def _base_env(monkeypatch) -> None:
     # Production requires at least one orchestrator key to be set. Also pin
     # every other Phase 0 production guard to its passing value so each test
     # below only exercises the one guard it's named for, regardless of
-    # whatever RQCA_ENFORCEMENT_ENABLED/OBJECT_STORAGE_* happen to already be
+    # whatever OBJECT_STORAGE_* happen to already be
     # set to in the ambient environment this test runs in.
     monkeypatch.setenv("ORCHESTRATOR_ADMIN_API_KEY", "admin-key-with-entropy-1234")
-    monkeypatch.setenv("RQCA_ENFORCEMENT_ENABLED", "true")
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY", "a-real-production-access-key")
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_KEY", "a-real-production-secret")
-
-
-def test_rqca_enforcement_defaults_to_true_in_development(monkeypatch) -> None:
-    monkeypatch.delenv("ENVIRONMENT", raising=False)
-    monkeypatch.delenv("RQCA_ENFORCEMENT_ENABLED", raising=False)
-    settings = load_settings()
-    assert settings.rqca_enforcement_enabled is True
-
-
-def test_rqca_enforcement_disabled_in_production_raises(monkeypatch) -> None:
-    _base_env(monkeypatch)
-    monkeypatch.setenv("ENVIRONMENT", "production")
-    monkeypatch.setenv("RQCA_ENFORCEMENT_ENABLED", "false")
-    try:
-        load_settings()
-    except RuntimeError as exc:
-        assert "RQCA_ENFORCEMENT_ENABLED" in str(exc)
-    else:
-        raise AssertionError(
-            "expected RuntimeError for RQCA_ENFORCEMENT_ENABLED=false in production"
-        )
-
-
-def test_rqca_enforcement_enabled_in_production_ok(monkeypatch) -> None:
-    _base_env(monkeypatch)
-    monkeypatch.setenv("ENVIRONMENT", "production")
-    monkeypatch.setenv("RQCA_ENFORCEMENT_ENABLED", "true")
-    settings = load_settings()
-    assert settings.rqca_enforcement_enabled is True
 
 
 def test_default_minio_credentials_in_development_ok(monkeypatch) -> None:

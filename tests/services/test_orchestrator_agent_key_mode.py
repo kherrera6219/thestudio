@@ -10,13 +10,11 @@ from orchestrator.settings import load_settings  # noqa: E402
 
 def _base_env(monkeypatch) -> None:
     # Production requires at least one orchestrator key to be set. Also pin
-    # the Phase 0 production runtime-default guards (RQCA_ENFORCEMENT_ENABLED,
-    # OBJECT_STORAGE_*_KEY) to their passing values — this file's tests are
+    # the Phase 0 production runtime-default guards (OBJECT_STORAGE_*_KEY) to their passing values — this file's tests are
     # about AGENT_SERVICE_KEY_MODE, not those guards, so they shouldn't be
     # sensitive to whatever those variables happen to be in the ambient
     # environment.
     monkeypatch.setenv("ORCHESTRATOR_ADMIN_API_KEY", "admin-key-with-entropy-1234")
-    monkeypatch.setenv("RQCA_ENFORCEMENT_ENABLED", "true")
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY", "a-real-production-access-key")
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_KEY", "a-real-production-secret")
 
@@ -72,10 +70,9 @@ def test_no_warning_when_strict_in_production(monkeypatch, caplog) -> None:
     )
 
 
-def test_worker_service_api_keys_registered_for_internal_roles(monkeypatch) -> None:
+def test_removed_pod_worker_keys_grant_nothing(monkeypatch) -> None:
     monkeypatch.setenv("POD_A_SERVICE_API_KEY", "pod-a-distinct-key")
     monkeypatch.setenv("AUDIT_SERVICE_API_KEY", "audit-distinct-key")
-    settings = load_settings()
-    roles_by_key = settings.api_key_roles
-    assert roles_by_key["pod-a-distinct-key"] == {"worker", "mutate", "internal", "read"}
-    assert roles_by_key["audit-distinct-key"] == {"worker", "mutate", "internal", "read"}
+    roles_by_key = load_settings().api_key_roles
+    assert "pod-a-distinct-key" not in roles_by_key
+    assert "audit-distinct-key" not in roles_by_key

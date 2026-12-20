@@ -30,7 +30,6 @@ def test_readyz_covers_optional_dependency_failures(monkeypatch) -> None:
         app.state.settings = replace(
             app.state.settings,
             qdrant_enabled=True,
-            milvus_enabled=True,
             neo4j_enabled=True,
             object_storage_enabled=True,
         )
@@ -42,7 +41,6 @@ def test_readyz_covers_optional_dependency_failures(monkeypatch) -> None:
 
         monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
         monkeypatch.setattr(orchestrator_main.qdrant_store, "qdrant_ready", lambda *_: False)
-        monkeypatch.setattr(orchestrator_main.milvus_store, "milvus_ready", lambda *_: True)
         monkeypatch.setattr(orchestrator_main.neo4j_store, "neo4j_ready", lambda *_: True)
         monkeypatch.setattr(orchestrator_main.object_store, "object_storage_ready", lambda *_: True)
 
@@ -341,15 +339,13 @@ def test_probe_optional_stores_runs_concurrently_and_bounds_hangs(monkeypatch) -
     settings = SimpleNamespace(
         qdrant_enabled=True,
         qdrant_timeout_seconds=0.5,
-        milvus_enabled=True,
-        milvus_timeout_seconds=0.5,
         neo4j_enabled=True,
         neo4j_timeout_seconds=0.5,
         object_storage_enabled=True,
         object_storage_timeout_seconds=0.5,
     )
 
-    def _hung_milvus(_s):
+    def _hung_neo4j(_s):
         time.sleep(1.5)
         return True
 
@@ -358,8 +354,7 @@ def test_probe_optional_stores_runs_concurrently_and_bounds_hangs(monkeypatch) -
         return True
 
     monkeypatch.setattr(orchestrator_main.qdrant_store, "qdrant_ready", _slow_qdrant)
-    monkeypatch.setattr(orchestrator_main.milvus_store, "milvus_ready", _hung_milvus)
-    monkeypatch.setattr(orchestrator_main.neo4j_store, "neo4j_ready", _slow_qdrant)
+    monkeypatch.setattr(orchestrator_main.neo4j_store, "neo4j_ready", _hung_neo4j)
     monkeypatch.setattr(orchestrator_main.object_store, "object_storage_ready", _slow_qdrant)
 
     async def _run():
@@ -367,6 +362,6 @@ def test_probe_optional_stores_runs_concurrently_and_bounds_hangs(monkeypatch) -
         res = await orchestrator_main.probe_optional_stores(settings, only_when_enabled=True)
         return res, time.perf_counter() - started
 
-    (q, m, n, o), elapsed = asyncio.run(_run())
-    assert (q, m, n, o) == (True, False, True, True)
+    (q, n, o), elapsed = asyncio.run(_run())
+    assert (q, n, o) == (True, False, True)
     assert elapsed < 1.35

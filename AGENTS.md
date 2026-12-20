@@ -1,291 +1,129 @@
-# AGENTS.md — theStudio (built on theFactory / Holy Grail Refinery platform)
+# AGENTS.md — theStudio
 
-> Read this file fully before touching any file. When docs and code disagree, code is truth.
-> Last validated: 2026-12-20 (`v2.3.0`). Completed the 8-Phase Master Review & Upgrade Plan, Next-Gen Model Fleet upgrade (`gemini-4-argon`, `gpt-6.1-terrea`, `claude-opus-5-5` with `claude-ops-5.5` / `claude-opus-5.5` compatibility aliases), `F1`–`F11` engineering/security remediation, all 7 phases of `GEMINI_NEXT_PHASE_PLAN_2026-11-13.md`, and the 2026-11-16 full-stack code review & hardening passes (`api_gateway/{schemas,security_scans,stream_helpers}.py`, `rqca_classification.py`, `routes/{internal_helpers,internal_logicnodes}.py`, `pod_worker/logicnode_helpers.py`, `phases_build.py` decomposition, `baseline_verification.py` `defusedxml`, `agent_tools.py` DNS-pinned SSRF guard, `docker-compose.monitoring.yaml` `docker-socket-proxy`, `settings/model-options.ts`, `chat-helpers.ts`, `languageMaturityTier` badge, `conftest.py` OTel guard, `pytest -n auto` CI, and `check_env.py --check-deps`). 2026-11-23: Mission Control `proxy.ts` DNS-rebinding/CSRF guard (`request-origin-guard.ts`, `MISSION_CONTROL_ALLOWED_HOSTS`), DNS-pinned HTTPS `research.fetch`, generated `language-maturity.generated.json` badge source, and sliced-codegen grounding fixes; later the same day completion-blocked missions surfaced everywhere (`mission_attention.py`, `lib/mission-status.ts`), PM chat timeout + live progress indicator, `main.py` heartbeat de-duplication, desktop output in `%APPDATA%`, stable embedded port, Builder/LogicNodes out of the sidebar. 2026-11-25: e2e specs updated (#710); codegen timeout/budget fixes (`LLM_CODEGEN_TIMEOUT_SECONDS`, `LLM_CODEGEN_MAX_OUTPUT_TOKENS`, `LLM_CODEGEN_THINKING_LEVEL`, per-file slice retry, empty codegen fails the mission, planner receives the SOW). 2026-11-30..12-01: jsdom node sandbox + slice delivery fixes (#736) and runtime QC foundations + spend-cap continuation (#737: `ensure_mission_workspace`, `browser-smoke` gate, `cross_file_check.py`, test-vs-code triage, 4x spend cap with `on_spend_cap`, hard-quota 429 handling, `CostPanel` continue button). 2026-12-09: RQCA surgical repair `filename`/metadata preservation + `GENERATED_OUTPUT_CREATED` length fix, Missions live progress indicator (`mission-progress.ts`), app-wide `ShellFooter`, per-launch desktop secret (`MISSION_CONTROL_DESKTOP_TOKEN` / `X-Desktop-Auth`), NSIS `route-cache` uninstall cleanup (#756), full npm Dependabot remediation (PRs #757–#758, `0` open alerts), Tier 1 11-language live specialist validation (`11/11 COMPLETE` and `11/11` contract-oracle equivalence `passed`, `#759`–`#760`), and CI/SOW/DR polish (`#761`–`#762`). 2026-12-10: Completed Tier 2/3 9-language specialist validation (`9/9 COMPLETE` + `passed`, bringing live coverage to **20/20** languages) with native build-config filtering, multi-file C/C++/Haskell(`-v0`)/OCaml compilation, `libc` + local `.cabal` package filtering, single-line `_SECRET_PATTERNS` fix, and pinned `thefactory/sandbox-zig:1` (Zig `0.13.0`) & `thefactory/sandbox-mathematica:1` (Mathics3) images. 2026-12-11: Completed live human-user UI validation across multi-slice **Dungeon Chomp** and 3 brownfield `/repo` ZIP flows, and fixed `/repo` `approved_at` HMAC normalization (`review-approvals.ts`), editable-target shortcut capture (`keyboard-shortcuts.tsx`), brownfield sliced `generated_code` merge (`phases_build.py` + `__pycache__`/`.pyc` exclusion in `workspace.py` & `archive.ts`), headless PM clarification filtering (`llm_delegation/text.py`), `MIGRATION_NOTES.md` target-language/preservation resolution (`sliced_execution.py`), `PORT` target-language selector & multi-file equivalence signature check (`repo/page.tsx`, `repo/review/route.ts`, `equivalence_verifier.py`), `OutputHeader` blocked-delivery guard, `DeliveryPanel`/`MissionProgressPanel` slice delivery status, `.phase-step` pill wrap (`globals.css`), and `run_brownfield_benchmark.py` live API payload/polling alignment; subsequent full 22-route QC + live mutation/benchmark sweep added `PATCH /v1/missions/{id}` inline rename, `StatusBadge` label extraction, `.mission-item` overflow wrap, `/settings` `<h2>`, `/projects` `aria-label`s, `.patch`/`SBOM` export links, `CostPanel` fallback, 404 `ShellFooter`, multimodal `data:*;base64,...` preservation (`pii_guard.py`), `ORCHESTRATOR_ADMIN_API_KEY` maintenance proxy (`route.ts`, `factory-stack.ts`, `docker-compose.yaml`), `mission_types.py` brownfield aliases (`BUG_FIX`, `FEATURE_ADD`, `MODERNIZATION`), `DRY_RUN` benchmark gating, `Edit Feature Contract` modal layout, writable diagnostics root fallback (`system_maintenance.py`), and `_SECRET_LIKE_PATTERN` lookbehind (`llm_delegation/text.py`). 2026-12-12: Implemented autonomous QC blocker research, multi-file repair & PM Chat escalation (`cross_file_check.py`, `rqca_agent.py` sandbox `tsc --noEmit`, `rqca_repair.py`, `phases_runtime.py`, `lifecycle.py`, `POST /v1/missions/{id}/resolve-qc-block`, `/chat?resolveBlockedMissionId=<id>`), live-validated on 12-file **Lunar Tactics** (`mission-8b072857` autonomously repaired in 3 turns to `COMPLETE`, `tsc`/`vitest` `6/6`/`vite build` exit `0`, Chromium playtest `0` console/page errors), and migrated off deprecated `gemini-4-argon` to role-tiered **Gemini 4** routing (`gemini-4-tiered`: `4 Carbon` / `26 Neon` / `11 Hydrogen`, per-model `maxOutputTokens` clamping, updated `llm_cost_ledger.py` & blended `sow_estimator.py`, `vault.ts` migration, Settings UI tier presets), verified live and packaged in the Windows installer. 2026-12-13: Completed full-stack debugging & error sweep (Milvus timeouts, concurrent bounded probes, worker API keys, `audit-worker` telemetry ack, OTel deps, `RefResolver` -> `referencing.Registry`, `vitest.config.mts`, `MCP_HOST_BIND=127.0.0.1`). 2026-12-14..2026-12-16: Closed audit remediation `A01`–`A16` (`pii_guard.py` source-path exemption, `file_tree.py` `[REDACTED-` guard, `phases_build.py` + `lifecycle.py` blocked-output quarantine under `.blocked/`, revision-bound `OutputHeader`/`output/page.tsx` acceptance, `docker-compose.yaml` env forwarding + `WORKSPACE_ROOT=/sandbox-workspace/workspaces`, `port_cli_py_to_go` `evaluator_files` isolation + strict `run_brownfield_benchmark.py`, `url_to_path_compat` URI unquoting, Milvus 63-bit `_point_id` & post-warmup `has_collection` probe, ECDSA artifact-digest SBOM binding, row-locked `merge_mission_metadata_fields`, `A08` `/tmp/work` compiled build staging + `behavioural_evidence_state` / `require_evidence`, `A10` atomic spend reservations + cached-QC spend re-check + fail-closed `strict` caps, `A16` shared `_evaluate_runtime_qc_gate` + `ASYNC240` async staging helpers, `test_audit_a08_a10_a16.py`, live UI & 7-project brownfield benchmark evidence), closed CodeQL `#645` (`_safe_provider_log_name` allowlist) and Maven Central sandbox mirror builds (`maven-central.storage-download.googleapis.com`), and shipped Supervised Beta Phases 1–3 UI (`requirement-receipts.ts`, `RequirementReceiptsPane.tsx`, `repo-readiness.ts`, `recovery-options.ts`, Home Quick Actions & 20-language Maturity Scorecard in `launch-pad.tsx`). 2026-12-17..2026-12-18 (`v2.0.0`): Wired `dependency-provisioner` into `phases_runtime.py` (`request_workspace_provisioning`, wheel unpack to `/deps/site-packages`, bind-mounted `dep-cache`, missing-PM `127` / read-only cache graceful fallback), added pinned `thefactory/sandbox-test-go:1` (pre-warmed `GOCACHE`), added C/C++ `Makefile` `test:` sandbox execution in `rqca_agent.py`, fixed post-repair preservation refresh in `phases_runtime.py`, implemented Phases 4–8 (`V012_project_decisions_and_versions.sql`, `storage_projects.py` FK parent-row guard + decisions & accepted versions, `project_bus.py` decisions & component DAGs, `sow_store.py` change-order diff & `StaleBaseError`, `workspace.py` `restore_version_to_new_workspace`, `prototype_design.py`, `workflow_replay.py`, `equivalence_execution.py` paired port comparison, `project_integration.py`, `deploy_exporter.py` release/rollback rehearsal, `maintenance_intake.py`, `starter_kits.py`, `model_experiments.py`, plus Mission Control UI panes on `/projects`, `/chat`, `/missions/output`, and `/settings`), packaged & reinstalled `theFactory-MissionControl-Setup-2.0.0.exe`, verified live UI (`0` errors) and V012 APIs (`200`), ran live strict brownfield benchmark (`6/7` honest pass in `docs/evidence/brownfield_benchmark_latest.md`), and fixed `.github/workflows/live-stack-gate.yml` + `test_live_mission_flow_integration.py` for keyless CI fail-closed verification. Later 2026-12-18: expanded the registry from 41 to **43 agents** by adding `AGENT-42-DESIGNER` (`gemini-4-carbon`, UI/UX, User Stories, User Journeys, Graphics & Multimodal Visual QC) and `AGENT-43-AUDIO` (`gemini-4-neon`, Offline Procedural Web Audio SFX, Adaptive Music & Mix UX) with role-tiered `5 Carbon / 27 Neon / 11 Hydrogen` routing, `experience_design.py`, `visual_qc.py`, digest-pinned `thefactory/sandbox-browser:1`, Web Audio telemetry in `browser-smoke`, 1-pass polish repair with functional-QC rollback in `phases_runtime.py`, and the **Visual, UX Journey & Audio QC** scorecard inside `RequirementReceiptsPane.tsx`. Also shipped **Build Tiers, Industry Standards Research, Security/Crypto Repair, Tiered Docs Pack & DAG-Wave Parallel Sub-Agents**: `build_tiers.py` (`prototype_mvp`/`full_v1`/`enterprise_grade` PM intake choice), `standards_research.py` (`AGENT-06-IS` domain standards dossier), `security_engineering.py` (`AGENT-05-SECURITY` pre-build crypto/security spec, static vuln/crypto audit, 1-pass repair with functional-QC rollback, blocking on `enterprise_grade` or `SECURITY_QC_ENFORCEMENT_ENABLED=true`), `documentation_pack.py` (tier-matched grounded docs at delivery), `group_slices_into_waves` + bounded concurrent slice workers (`MAX_PARALLEL_SLICE_WORKERS=3`) in `sliced_execution.py` + concurrent pre-build/delivery stages (`phases_build.py`, `phases_delivery.py`), and Mission Control **Standards, Security & Documentation** card + live parallel-wave pill (`RequirementReceiptsPane.tsx`, `MissionProgressPanel.tsx`). Followed by **Support Ring, 6-Lane Protocol Bus, Shared Knowledge Lake & Full 6-Database Integration** (keeping all 6 data stores always-on: PostgreSQL, Redis, Qdrant, Milvus, Neo4j, SeaweedFS): refreshed `DESIGNER`/`AUDIO`/`HW`/`SECURITY`/`IS` personas, portable `hw_agent.py` target profiles (`HW_TARGET_PROFILE=aw1` opt-in), active `AGENT-04-ACCOUNTANT` budget warnings & efficiency reports, `record_support_agent_action` digest-chained `agent_action_events`, `broker_throttle.py` + `rho` consumer + isolated `support_delta_verdicts` + collision-free 6-lane envelopes, `knowledge_lake.py` dual-mirror Qdrant+Milvus + fallback + `index_mission_lesson`/`query_agent_context`, SeaweedFS `visual_qc` screenshot mirroring, Neo4j `load_project_graph_summary`, `deploy_exporter.generate_deploy_scaffold`, `compliance_scanner.scan_license_compliance`, `github_pr_exporter.generate_vc_changelog`, `testdata_agent.generate_boundary_test_vectors`, `dependency_absorption.run_dependency_hygiene_check`, and Pod Manager/Audit upgrades. 2026-12-19 (`v2.2.0`): Shipped zero-truncation (`prompts.py` `64k`/`32k`, `file_tree.py` `2M` chars/`250` files + `detect_truncated_source()`), deterministic `slice_quality_gate.py`, branching DAG / `auto_subdivide_oversized_slices(max_files_per_slice=4)`, parallel per-file recovery (`phases_build.py`), `V013_llm_usage_telemetry.sql` (`thinking_tokens`, `duration_ms`, `phase_category`, `reasoning_effort`), live `live_execution` progress/token ticker + `Refresh` button, `select_adaptive_thinking_level()`, Qdrant UUID v5 `_point_id()` + live backfill (`238/238`), `RESEARCH_MODE`, Chat sidebar & pinned-footer layout fixes, and cached-QC/security-audit fail-closed hardening (`85a9129b`). Post-release stabilization (`26aa9bda`, `63507ffb`, `e5f7d259`): auto-upgraded legacy `gemini-4-argon` vault overrides (`agent_integrations.py`, `vault.ts`), normalized local vault models on read (`readLocalVaultFile`), fixed Settings flicker via independent `/api/vault` loading + `Checking…` state + `502`/`503`/`504` offline handling, added `PATCH /api/vault` model-only updates + `getMissionVaultContext()` (`AGENT-*-API-KEY` fallback + `agent_routes_json`) wired end-to-end into `gateway/[...path]/route.ts`, `pm/feature-contract/route.ts`, and `agent_integrations.py`, fixed `api-gateway` `302` internal object-store redirect handling (`main.py`), and raised `orchestrator` limits to `2g` / `2.0` CPUs (`deploy/docker-compose.yaml`). **New session: read `docs/HANDOFF_CURRENT.md` → "Start here (2026-12-19)" first.**
-
----
-
-## STUDIO — read this first
-
-**theStudio is an AI movie studio.** It is a copy of theFactory v2.3.0 that is being
-converted from software manufacturing to film production. It is a separate project:
-never push to, branch from, or pull changes from `kherrera6219/theFactory`.
-
-- **Decisions and conversion order:** `docs/STUDIO_FOUNDATION.md`. It outranks the
-  software-era plans below wherever they conflict.
-- **Studio domain layer:** `services/orchestrator/orchestrator/studio/` (roster, production
-  tiers, Producer brief, platform specs, shot planning, cost gate, media providers). Keep it
-  pure and side-effect free (except `studio/providers/`, the media adapters, which call
-  provider APIs); tests in `tests/services/test_studio_*.py`.
-- **Standing content rules:** everything is generated (no real footage), no identifiable real
-  people, no copyrighted material. `studio/brief.py` `DEFAULT_CONTENT_RULES` carries them.
-- **Approval model:** the Producer (successor of `AGENT-01-PM`) locks the brief together with
-  the per-production cost estimate; nothing is generated before that.
-- **Isolation from theFactory:** compose project `thestudio`, desktop compose project
-  `thestudio-app`, app id `com.thestudio.console`, images `ghcr.io/<owner>/thestudio-*`.
-  Do not revert these to theFactory names.
-- **Live roster:** the 38 studio roles are the only roster (`agent_registry.active_roster()`,
-  PR 10d). The 43 factory agents and the `STUDIO_MODE` flag are gone.
-- **Operations read productions (PR 10c):** heartbeats, the Agents page, alerts and
-  `/v1/operations/events` take their work from `studio/workload.py`. There is no mission
-  storage any more (`storage.py` re-exports only core and agent heartbeats).
-  Look roles up with `agent_registry.find_agent()`.
-- **Software pipeline removed (PR 10b):** there is no mission intake, Mission Flow v2,
-  sandbox runner, pod-worker, audit-worker or agent-runtime any more. Sections below that
-  describe them are history until PR 10d rewrites this file. Do not reintroduce them.
-- **Render worker:** `services/render-worker` runs FFmpeg on `render-net` (no route out).
-  Media rendering goes through it and nowhere else; do not run FFmpeg in the orchestrator.
-- Everything below this section describes the inherited software-factory platform. It stays
-  accurate for the platform code until each part is converted or removed.
+> Last validated: 2026-12-20 (build-out PR 10e). theStudio is an AI movie studio: a user
+> brings an idea to the Producer, locks a brief with a cost estimate and a spend cap, and the
+> studio writes, generates, edits, checks and delivers a finished video. Start with
+> `docs/STUDIO_FOUNDATION.md` (decisions, roster, conversion history) and the build-out plan.
 
 ---
 
-## 0. CURRENT WORK — read this before anything else
+## 1. Ground rules
 
-Active initiative as of **2026-08-01**. Read `docs/CURRENT_TODO.md` and
-`docs/HANDOFF_CURRENT.md` first — they carry session state and point here.
-Two documents are canonical for all forward work:
+- **Separate project.** theStudio began as a copy of theFactory v2.3.0. Never push to,
+  branch from, or pull changes from `kherrera6219/theFactory`.
+- **Isolation names.** Compose project `thestudio`, desktop compose project `thestudio-app`,
+  app id `com.thestudio.console`, images `ghcr.io/<owner>/thestudio-*`, host ports
+  theFactory's + 100 (console 3200, gateway 8200, orchestrator 8201, MCP 8202). Do not
+  revert these.
+- **Content rules.** Everything is generated (no real footage), no identifiable real people,
+  no copyrighted material. `studio/brief.py` `DEFAULT_CONTENT_RULES` carries them; the rights
+  check (`studio/rights.py`) screens the brief, the script and every prompt.
+- **Approval model.** Nothing is generated before the brief is locked together with its
+  estimate and cap. Spend is reserved per job against the production cap and the monthly cap
+  (`STUDIO_MONTHLY_CAP_USD`); a shot-list estimate over the cap holds the production until
+  the user approves it.
+- **Keys.** Provider keys arrive per request in `vault`, are visible only to that request's
+  model calls, and are never stored (not in `metadata_json`, not in Redis streams).
+- **Rendering.** `services/render-worker` runs FFmpeg on `render-net` (no route out). Media
+  rendering goes through it and nowhere else; never run FFmpeg in the orchestrator.
+- **Provenance.** Every master carries the provenance manifest and the embedded
+  `ai_generated` tag (`studio/provenance.py`); delivery needs the approval gate.
 
-| Document | What it is |
+## 2. What runs
+
+| Service | Role |
 |---|---|
-| `docs/ADR_DESIGN_RECONCILIATION_2026-08-01.md` | **The governing verdict document.** One Implemented / Superseded / Deferred verdict per design area. **It outranks the numbered design corpus.** A Superseded verdict is a closed decision — reopening one requires an ADR amendment, not a plan edit. |
-| `docs/UPGRADE_RECONCILIATION_PLAN_2026-08-01.md` | The ordered execution plan, **Phases 1–7**. Start at its §0 "Cold start" — it tells you exactly what to read, in what order. |
-| `docs/DESIGN_VS_BUILD_AUDIT_2026-08-01.md` | The read-only audit behind it: 143 design documents vs live source, with file/line evidence. |
-| `docs/DESIGN_TRACEABILITY.md` | Design document 01–64 → status → implementing module → evidence. Answers "where is Doc N implemented?" without re-reading the corpus. |
+| `services/api-gateway` | Public API (`/v1/productions*`, `/v1/operations/*`), auth, rate limits |
+| `services/orchestrator` | Productions, Producer intake, writing, shoot, QC, spend, operations |
+| `services/render-worker` | FFmpeg masters on the internal-only `render-net` |
+| `services/protocol-bus-mcp` | Typed protocol-lane router for agent events |
+| `services/dashboard` | Small status dashboard |
+| `apps/mission-control` | The console (Next.js, also packaged as the Electron desktop app) |
 
-**Progress as of 2026-08-18:** Phases 1–5 and 7 **done**; Phase 2 **done
-including UPG-20**. Phase 6 (EDCP-02a) is in code (default off) and
-**live-bus proven** (`mission-56bfd2dc`). Honesty pass `af88a79`: Tester
-`source=fallback` is ADVISORY; `PORT_TWO_PHASE_ENABLED` defaults true;
-Knowledge Lake is a 4-language seed; ADR row 17 graph is Implemented.
-Electron is later production work, not a current defect. **Next:**
-brownfield import, then `docs/WORK_QUEUE.md` #7 / #8.
+Data plane: PostgreSQL (through PgBouncer), Redis, Qdrant (the one vector store), Neo4j and
+S3-compatible object storage. Milvus was removed in PR 10e.
 
-> **Executing generated code goes through `orchestrator/sandbox_exec.py` and
-> nowhere else.** In compose the orchestrator POSTs to `SANDBOX_EXECUTOR_URL`
-> (`sandbox-runner`); only that service mounts `docker.sock` and runs
-> `docker`. RQCA and behavioural equivalence still share one hardened
-> invocation. Do not add a second `docker run` command line, and do not relax
-> any flag in `SANDBOX_SECURITY_FLAGS` — a test fails if you do.
+## 3. The studio code
 
-**This plan's own premises do not always survive contact with the code — six
-have failed validation so far.** Before assuming any `UPG-*` item was skipped or
-done as written, read the corrections recorded in the ADR's "Corrections to the
-audit and plan" section, `docs/PROTOCOL_ENVELOPES.md` §4, and the per-phase
-status blocks in the plan itself. Verify against live source before trusting a
-plan statement — rule 1 below is not a formality here.
+- **Domain layer:** `services/orchestrator/orchestrator/studio/`. Pure functions: roster,
+  personas, production tiers, brief, rights, cost, script, shots, scheduling, shoot, QC,
+  edit, provenance, benchmark, workload, platform specs. Only `studio/providers/` (media
+  adapters) calls provider APIs. Keep the rest side-effect free.
+- **Services around it:** `studio_intake.py` (Producer chat and brief lock),
+  `studio_writing.py`, `studio_shoot.py`, `studio_generation.py`, `studio_qc.py`,
+  `studio_render.py`, `studio_benchmark.py`; routes in `routes/productions.py`.
+- **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_benchmark.py`,
+  `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
+  agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.
+- **Roster:** the 38 studio roles in `studio/roster.py` are the only roster
+  (`agent_registry.active_roster()`, `find_agent()`). Each has a model tier
+  (`STUDIO_MODEL_TIER`) and the build PR it comes online in (`ONLINE_IN_BUILD_PR`,
+  `BUILD_PROGRESS`). Per-role service keys are `STUDIO_NN_ROLE_SERVICE_API_KEY`; per-role
+  vault slots are `STUDIO-NN-ROLE-API-KEY`.
+- **Operations:** heartbeats, the Agents page, alerts and `/v1/operations/events` take their
+  work from `studio/workload.py`. Prometheus exports `studio_production_*` metrics; the
+  alert rules are in `deploy/monitoring/prometheus/rules/`.
+- **Media provider:** `STUDIO_MEDIA_PROVIDER=dry-run` produces placeholders; the Gemini
+  adapters (Veo, Imagen, Gemini TTS, Lyria) need a key. Live media tests need
+  `STUDIO_LIVE_MEDIA_TESTS=1`.
+- **Gone:** the software pipeline (mission intake, Mission Flow v2, LangGraph, sandbox,
+  pod-worker, audit-worker, agent-runtime), the 43 factory agents and `STUDIO_MODE`, the
+  mission storage modules and Milvus. The old mission tables stay in the database, unused.
+  Do not reintroduce any of them.
 
-**Next action:**
+## 4. Definition of done
 
-- **Done (2026-11-13):** Completed all 7 phases of `GEMINI_NEXT_PHASE_PLAN_2026-11-13.md` ("Make Brownfield Work Real") — brownfield MIT benchmark corpus + non-skippable live CI gates + provider preflight + `MISSION_FALLBACK_POLICY`, Git-backed `MissionWorkspace` (`workspace.py`, `WORKSPACE_ROOT`), role-scoped multi-turn `AgentHarness` (`agent_harness.py`, `agent_tools.py`), offline `dependency-provisioner` (`/deps:ro`, `dep-cache`), full-repo AST/structural `workspace_indexer.py` + `docs/LANGUAGE_MATURITY.md` + untruncated slice `context_pack.py`, `baseline_verification.py` preservation gates + `run_port_dual_equivalence`, and topological `sliced_execution.py` + PM checkpoints/change orders + `MIGRATION_NOTES.md` + opt-in vaulted `github_pr_exporter.py` + Mission Control UI views.
-- **Next (2026-12-10):** All **20/20** supported languages (all 11 Tier 1 + all 9 Tier 2/3) pass live specialist validation (`COMPLETE` + `contract_oracle` behavioural equivalence `passed`). Next: #13 equivalence measurement (≥20 live missions across varied workloads before enabling enforcement), live-stack brownfield benchmark when staging API keys are attached, and first `v*` public release (`docs/HANDOFF_CURRENT.md` → "Start here (2026-12-10)").
-- **Before merging UI changes:** run `npm run test:e2e` as well as Vitest; Vitest alone missed the #706 e2e breakage.
-- **Full backend suite:** set `LIVE_GATEWAY_URL=http://127.0.0.1:1 LIVE_ORCHESTRATOR_URL=http://127.0.0.1:1` unless live tests are wanted, or it launches real missions on a running desktop stack.
-- **Later:** Run live-stack brownfield benchmarks when staging API keys are attached (`.github/workflows/live-stack-gate.yml` / `scripts/run_brownfield_benchmark.py --mode live`) and rebuild desktop installers for distribution when ready for release.
-- Electron preloads run sandboxed -- they must stay esbuild-bundled (`build-electron.mjs` fails otherwise).
-- **Executing tests goes through the vendored images** in
-  `deploy/sandbox-images` (built by `make sandbox-images`). Pin every base by
-  digest and every download by checksum; `test_factory_sandbox_images_pin_every_input`
-  fails otherwise.
-- **Browser apps (JS/TS bundles with a page) are gated by
-  `deploy/sandbox-images/node/browser-smoke` plus `cross_file_check.py`**, not by
-  the model-written tests, which are advisory once the smoke passes
-  (`rqca_agent.run_runtime_qc`). Sliced builds always commit into a mission
-  workspace (`workspace.ensure_mission_workspace`, empty for greenfield).
+- [ ] `make lint`, `make test` (coverage gates), `make test-ui` pass; e2e runs in CI.
+- [ ] Gateway route changes: `python scripts/export_openapi.py`, then
+      `cd apps/mission-control && npm run gen:api`, in that order.
+- [ ] Docs updated with the code (`CHANGELOG.md`, `docs/STUDIO_FOUNDATION.md`, this file).
+- [ ] Content rules, spend gates, key handling and the render-worker boundary not weakened.
 
-Work item IDs are `UPG-<phase><item>` — `UPG-2x` is Phase 2, `UPG-3x` is
-Phase 3, and so on. Phase 6 uses the `EDCP-*` IDs from
-`docs/EDCP_PHASE_PLAN.md` instead.
-
-**Three decisions are settled. Do not reopen them, and refuse work that
-contradicts them:**
-
-| # | Decision | Chosen |
-|---|---|---|
-| D1 | Semantic engine | **Pragmatic middle** — enrich LogicNodes additively, make Refined-IR extraction real where AST support already exists, build execution-based equivalence for a language subset. **Keep single-specialist routing. No 4-pod fan-out.** |
-| D2 | Binary synthesis / LLVM | **Formally killed.** Never implemented. Note: this retires binary *synthesis*, NOT `toolchains.py` syntax *validation*, which stays. |
-| D3 | Protocol Bus | **Commit to EDCP** — make it load-bearing, starting with a Delta consumer that can gate a mission (new EDCP-02a in `docs/EDCP_PHASE_PLAN.md`). |
-
-**Explicit non-goals** are listed in the upgrade plan §11 (four-pod fan-out, LLVM,
-the 0.0001% tolerance claim, the design Doc 30 LogicNode Registry, per-agent LLM
-provider keys, Agent Runtime Split, Semantic Bus). **§14 of the same plan lists
-what must not be weakened.**
-
-> **Do not treat the numbered design documents (01–64) as current specification.**
-> They are the Feb–Mar 2026 design phase, archived at
-> `docs/archive/2026-03-29/legacy-workspace/root-legacy-documentation/` (see the
-> README there) and **superseded in part as of 2026-08-01** — per-document status
-> is in `docs/DESIGN_TRACEABILITY.md`. `HGR_Gap_Report.md`-style material is stale
-> in its "what's missing" sections; six of its claims were verified closed.
-
----
-
-## 1. Project Identity
-
-**theFactory** is the Holy Grail Refinery (HGR): a multi-agent AI software manufacturing system.
-It accepts a natural-language mission and delivers working software through a fully automated pipeline.
-
-- **Stack**: Python (76%), TypeScript (20%), Docker monorepo
-- **Core model (as designed)**: 19 language specialists → 4 paradigm pods → 1 unified output (LogicNodes / Refined-IR)
-- **Core model (as built — code is truth)**: a mission resolves **one** pod manager and **one** specialist from `requested_target_language` (`mission_flow_v2/phases_build.py:328+`) and produces **source artifacts**, not a binary. Pods are routing metadata; there is no parallel four-pod fan-out and no cross-language fusion. See `docs/DESIGN_VS_BUILD_AUDIT_2026-08-01.md` §4.1. Decision D1 keeps it this way.
-- **Smelt Cycle (MVP)**: INTAKE → FETCH → SMELT → GATING → FUSION → SQUEEZE → DELIVERY
-- **Six Redis Protocols**: Alpha (α) Directive · Beta (β) Production · Delta (δ) Audit · Sigma (σ) Knowledge · Omega (ω) User · Rho (ρ) Traffic
-
-## 2. Runtime Model — What Is Actually Deployed
-
-**Default topology**: Condensed. NOT the full isolated 43-agent model.
-
-| Agent class | Shipped state |
-|---|---|
-| PM Agent, CEO/Grand Manager | Real processes |
-| Pod workers (A/B/C/D) | Real **shared** workers — one container per pod family, not per-language |
-| Language specialists (e.g. Go, Haskell, OCaml) | Real pod assignments inside shared pod workers — **not** virtual personas. Go, Haskell, and OCaml now have concrete SpecialistAgent subclasses (GoAgent, HaskellAgent, OcamlAgent) — no longer falling back to BaseAgent. |
-| Interface / Executive / Support ring | Synthesized heartbeats generated by orchestrator (`heartbeat_service.py`, `_build_non_pod_heartbeat_payloads`); they ignore completion-blocked and internal Knowledge Lake missions (`mission_attention.py`) |
-
-The 43-agent registry exists in code. The deployed default is condensed.
-The `full-dedicated-agents` Compose profile provides per-language isolated containers.
-
-> Never assume all 43 agents are real isolated processes. Check `AGENT_AUTOFILL_NON_POD_HEARTBEATS`
-> to know whether non-pod agent heartbeats are synthesized.
-
-## 3. Lifecycle Engine
-
-| Engine | Status | Gate |
-|---|---|---|
-| Mission Flow v2 | **DEFAULT** | `MISSION_FLOW_V2_ENABLED=true` (default) |
-| LangGraph | Optional, not default | `LANGGRAPH_ENABLED=false` (default) |
-| Legacy v1.1 | Compatibility shim only | Used when v2 disabled — not a supported production path |
-
-Engine selection is in `services/orchestrator/orchestrator/runtime.py:539`.
-All three paths emit identical lifecycle events via `emit_state_event()`.
-
-## 4. Extraction Engine
-
-The language-analysis layer uses **regex-based** pattern detection for 20 language keys.
-
-**Exception**: Three languages now have AST-backed extractors alongside regex:
-- **Python** (`ast_extractor.py`) — enable via `PYTHON_AST_EXTRACTOR_ENABLED=true`; uses `ast` module for structural accuracy; regex still runs for concept detection; falls back on syntax errors. **Default: true in docker-compose** (`${PYTHON_AST_EXTRACTOR_ENABLED:-true}`) across all pod workers; pod-worker Python code fallback is `false` if env var is absent outside compose.
-- **JavaScript / TypeScript** (`js_ast_extractor.py`) — enable via `JS_AST_EXTRACTOR_ENABLED=true`; uses `esprima`; strips TS syntax before parsing; preserves regex concept detection and fallback. *(implemented 2026-05-17)* **Default: true in docker-compose** (`${JS_AST_EXTRACTOR_ENABLED:-true}`) and `.env.example`.
-- **Java** (`java_ast_extractor.py`) — enable via `JAVA_AST_EXTRACTOR_ENABLED=true`; uses `javalang`; extracts packages, imports, classes, constructors, methods, annotations; preserves regex concept detection and fallback. *(implemented 2026-05-17)* **Default: true in docker-compose** (`${JAVA_AST_EXTRACTOR_ENABLED:-true}`) and `.env.example`.
-
-Language routing:
-- **Pod A — Dynamic**: Python, JavaScript, TypeScript, Ruby, PHP
-- **Pod B — Systems**: C, C++, Rust, Go, Zig
-- **Pod C — Enterprise**: Java, C#, Scala, Kotlin
-- **Pod D — Mathematical & Functional**: R, MATLAB, Julia, Mathematica, Haskell, OCaml
-
-
-### 5. Professional Grounding (Certified Experts)
-As of v1.1.0, all agents are grounded as **Certified Experts** in their respective domains.
-- **Systems (Pod B)**: Enforce MISRA C:2012, buffer-safety, and RAII rules.
-- **Web (Pod A)**: Enforce PEP 8/604, ECMAScript 2024, and OWASP safety.
-- **Enterprise (Pod C)**: Enforce SOLID patterns, JVM hygiene, and .NET async correctness.
-- **Auth & Admin Mode**: `AUTH_MODE=api_key` and `GATEWAY_ADMIN_BYPASS=false` are the defaults (`.env.example`, `api_gateway/main.py`). Local dev may opt into `GATEWAY_ADMIN_BYPASS=true` or `MISSION_CONTROL_BYPASS_AUTH=true` explicitly, while `production` rejects `GATEWAY_ADMIN_BYPASS=true` at startup.
-- **Mission Control origin guard**: `OPERATOR_SESSION_BYPASS=true` is only safe because `apps/mission-control/proxy.ts` refuses non-loopback `Host` headers (DNS rebinding) and cross-site / foreign-`Origin` requests (CSRF) before any route runs. Do not remove or loosen it, and do not add API routes that rely on the bypass without it.
-- **Multimodal Assets**: The PM Agent chat intake accepts all document formats (e.g., PDF) and image types (e.g., diagrams), converting them to Base64 Data URLs that are parsed by the provider layer (`providers.py`) and sent natively to multimodal LLMs (`inlineData` for Gemini, `image_url` for OpenAI).
-
-## 6. Known Open Gaps
-
-| Gap | Status |
-|---|---|
-| DLQ on intake stream | ✅ Fixed — `_write_intake_dlq()` in `orchestrator/runtime.py:394` |
-| MCP_API_KEY auto-gen instability | ✅ Fixed — production hard-fails; dev warns loudly (`mcp_server.py:32`) |
-| Silent AUTH_MODE fallback | ✅ Fixed — invalid `AUTH_MODE` raises in every environment; no fallback to `api_key` |
-| Cert path mismatch (.env.example vs docker-compose) | ✅ Fixed — `.env.example` now explains both paths with inline comments |
-| GO/HASKELL/OCAML fall back to BaseAgent | ✅ Fixed — concrete SpecialistAgent subclasses implemented (#187) |
-| MCP replay detection not wired; except/pass on Redis errors | ✅ Fixed — 409 on replay, 503 on Redis failure, all channels checked (#188) |
-| Divergent envelope schemas | ✅ Fixed (`UPG-22`) — `schemas/event.envelope.schema.json` accepts both canonical uppercase (`NORMAL`, `HIGH`) and Protocol Bus `/send` lowercase (`low`, `normal`, `high`, `critical`) priority values. |
-| Semantic bus routing misleadingly named | ✅ Fixed — renamed to protocol-bus-mcp throughout (#190) |
-| Generated artifacts committed to VCS | ✅ Fixed — removed + `.gitignore`d (#191) |
-| runtime.py coverage floor 60% | ✅ Fixed — raised to 80%, actual coverage 100% line (#192) |
-| `any` types in api-client.ts; gateway 200-on-error | ✅ Fixed — OpenAPI-generated types, real HTTP status codes (#193) |
-| agent_personas.py parallel dict drift | ✅ Fixed — unified `AgentPersona` dataclass per agent (#194) |
-| Knowledge Lake write/read split (IS-Agent → PostgreSQL, query layer → Qdrant; zero query call sites) | ✅ Fixed (Phase 2) — `knowledge_lake.py` reads PostgreSQL (`storage.list_knowledge`) as the single source of truth; `get_language_context` injected into specialist codegen (`phases_build.py`); `is_stocked` verifies write-back in FETCH; `embed_text` adds gemini/openai/none providers with Qdrant mirror for semantic search |
-
-> runtime.py coverage floor raised to 80% (actual: 100% line / 99% branch) via 12 new branch-coverage tests (#192).
-
-## 6a. Mission intake clarification & 8-Phase Master Review Upgrades (2026-11-07)
-
-- An **operator-approved SOW resolves ambiguity.** Intake must never re-gate an approved SOW on its stored `ambiguity_score` (`phases_intake.py`); doing so parks the mission in `CLARIFYING` and loops the operator back to PM chat.
-- `_pm_ambiguity_score` counts only clarifying questions **without** a `Recommended default`. A circuit breaker accepts defaults after `finalize_plan` or two parks (`clarification_loop_count`).
-- **Provider API keys never go in `missions.metadata_json` or Redis `INTAKE_STREAM` / `intake_dlq_stream`.** They live in Redis (`shared_runtime/mission_vault.py`, `mission-vault:<id>`); `api-gateway` extracts and stores `metadata.vault` out-of-band before idempotency, upstream persistence, or stream publishing, and `test_mission_vault.py` fails if that regresses.
-- **Loss-Free SOW-to-Codegen & Surgical Self-Repair:** `_normalize_mission_contract` and `_build_codegen_prompt` preserve full `functional_requirements`, `non_functional_requirements`, `deliverables`, `out_of_scope`, `acceptance_criteria`, and `specialist_plan`. Runtime QC (`_prepare_runtime_qc`) uses `rqca_repair.py` for multi-turn file-level surgical repair with duplicate error signature circuit breaking.
-
-## 7. Definition of Done (per task)
-
-- [ ] No existing tests broken (`make test` + `make test-ui`)
-- [ ] Docs updated to match code changes (no new drift)
-- [ ] Extractor changes include fixture comparison (old vs new output)
-- [ ] Orchestrator changes do not alter external API contract without explicit approval
-- [ ] Runtime topology assertions in comments/docstrings remain accurate
-- [ ] Security controls (replay detection, deduplication, circuit breakers) not regressed
-- [ ] `AGENTS.md` updated if architecture changes
-
-## 8. File Sensitivity
+## 5. File sensitivity
 
 | Path | Sensitivity | Notes |
 |---|---|---|
-| `services/orchestrator/orchestrator/storage_*.py` | **Critical** | Storage split complete (2026-05-17): `storage.py` is now a 135-line re-export façade; domain logic is in `storage_core.py`, `storage_missions.py`, `storage_pods.py`, `storage_logicnodes.py`, `storage_artifacts.py`, `storage_agents.py`. Changes to any storage module affect all services. |
-| `services/orchestrator/orchestrator/mission_flow_v2/` | **Critical** | Primary runtime path. **It is a package, not a single file** — `base.py`, `lifecycle.py`, `transitions.py`, `phases_intake.py`, `phases_build.py`, `phases_runtime.py`, `phases_delivery.py`. (`mission_flow.py` alongside it is a separate module holding the pod/specialist language maps.) |
-| `services/orchestrator/orchestrator/main.py` | **High** | Routes + lifespan tasks + approvals. Heartbeat synthesis lives in `heartbeat_service.py` and is only re-exported here — do not reintroduce copies (until 2026-11-23 stale copies here were the ones running). Knowledge refresh loop added at startup. |
-| `services/pod-worker/pod_worker/extractors/` | **High** | Core semantic engine. Fixture tests required for changes. |
-| `shared/schemas/` | **High** | Schema changes break all services. Coordinate. |
-| `services/api-gateway/` | **Medium** | Auth modes, key isolation, rate limiting |
-| `services/protocol-bus-mcp/` | **Medium** | Protocol Bus MCP (`:8202`) — protocol routing. Do not rename streams without updating all consumers. |
-| `apps/mission-control/` | **Medium** | UI must match actual backend behavior |
+| `services/orchestrator/orchestrator/storage_*.py` | **Critical** | Spend reservations and status moves are row-locked; keep them that way. |
+| `services/orchestrator/orchestrator/studio/` | **High** | Pure domain rules; every rule has tests in `tests/services/test_studio_*.py`. |
+| `services/render-worker/` | **High** | Network isolation and FFmpeg argument building. |
+| `services/orchestrator/orchestrator/main.py` | **High** | Lifespan, health and readiness. Heartbeats live in `heartbeat_service.py`. |
+| `shared/schemas/` | **High** | Schema changes break all services. |
+| `services/api-gateway/` | **Medium** | Auth modes, key isolation, rate limiting. |
+| `services/protocol-bus-mcp/` | **Medium** | Do not rename streams without updating all consumers. |
+| `apps/mission-control/` | **Medium** | The console must match backend behaviour. |
 
----
+## 6. Repository layout
 
-## Repository Structure & Module Organization
-- `apps/mission-control`: Next.js operator UI (routes under `app/`, unit tests, and Playwright e2e).
-- `services/`: backend services (`api-gateway`, `orchestrator`, `pod-worker`, `audit-worker`, `protocol-bus-mcp`, `dashboard`).
-- `scripts/`: operational tooling (audit, perf, reliability, backup/DR, debug sweep, OpenAPI export).
-- `tests/`: Python tests split by domain (`tests/services`, `tests/scripts`).
+- `apps/mission-control`: the console (routes under `app/`, Vitest unit tests, Playwright e2e).
+- `services/`: backend services listed above.
+- `scripts/`: operational tooling (audit, OpenAPI export, key generation, backup/DR, sweeps).
+- `tests/`: Python tests (`tests/services`, `tests/scripts`).
 - `deploy/`: Docker Compose stacks and monitoring config.
-- `docs/`: canonical plans, audits, runbooks, and roadmap status.
+- `docs/`: plans, runbooks and references. Files dated before 2026-12-20 describe theFactory
+  and are history.
 
-## Build, Test, and Development Commands
-- `make up` / `make down`: start/stop the full local Docker stack.
-- `make tls-certs`: generate local PostgreSQL and Redis TLS certs before first stack startup.
-- `make lint`: run Ruff checks on `services`, `tests`, and `scripts`.
-- `make test`: run backend pytest with coverage gates.
-- `make test-ui`: run Mission Control TypeScript lint + Vitest unit tests.
-- `make test-ui-e2e`: run Mission Control Playwright e2e suite.
-- `make validate`: full gate — lint + schema validation + pytest + npm lint/test.
-- `make audit`: run production checklist audit script.
-- `make sweep`: run schema/tests/health/readiness/metrics debug sweep.
-- UI local dev: `cd apps/mission-control && npm run dev`.
+## 7. Commands
 
-## Coding Style & Naming Conventions
-- Python: 4-space indentation, `snake_case` for functions/files, `PascalCase` for classes.
-- TypeScript/React: follow existing 2-space style, `PascalCase` components, `camelCase` helpers/hooks.
-- Keep route files consistent with Next App Router conventions (`page.tsx`, `layout.tsx`, `route.ts`).
-- Lint rules: Ruff (`E,F,I,B`) with max line length `100`; Mission Control uses strict TypeScript (`tsc --noEmit`).
+- `make up` / `make down`: start or stop the local stack (`make tls-certs` first).
+- `make lint`: Ruff on `services`, `tests` and `scripts`.
+- `make test`: pytest with coverage gates (line ≥ 80%, branch ≥ 70%, mixed ≥ 80%, module
+  floors in the Makefile and `ci.yml`, kept in step).
+- `make test-ui`: console TypeScript checks and Vitest.
+- `make audit`: production checklist audit.
+- `make agent-keys`: write per-role service keys to an ignored env file.
+- Console dev: `cd apps/mission-control && npm run dev`.
 
-## Testing Guidelines
-- Frameworks: `pytest` (backend/scripts), `vitest` (UI unit), `playwright` (UI e2e).
-- Naming: Python `test_*.py`; UI unit `*.test.ts`; e2e `*.spec.ts`.
-- Coverage policy: backend **line ≥80%**, **branch ≥70%**, mixed ≥80%, plus
-  per-module floors (sandbox/SOW/PORT/RQCA/toolchains and the original
-  protocol/runtime files) via `scripts/check_coverage_thresholds.py`.
-  Every critical file is floored at **at least 80%** (`rqca_agent` included).
-  Mixed above 80% cannot hide line below 80%
-  (`test_line_floor_fails_when_mixed_still_passes`). Makefile and CI must
-  keep `--line-threshold 80`. Mission Control: Vitest coverage on
-  `app/lib/**` (`npm run test:coverage`). A red suite invalidates the
-  coverage number.
-- Before merge: `make lint`, `make test`, `make test-ui`, `make test-ui-e2e`, `make audit`.
+## 8. Style
 
-## Commit & Pull Request Guidelines
-- Follow observed history style: imperative, scoped subjects like `phase11: ...` or `chore: ...`.
-- Keep commits focused to one phase/change set and include matching doc updates in `docs/` when behaviour changes.
-- PRs should include: problem/solution summary, linked task/issue, validation commands run, and UI screenshots for frontend changes.
+- Python: 4-space indentation, `snake_case`, `PascalCase` classes; Ruff (`E,F,I,B`), line
+  length 100.
+- TypeScript/React: 2-space style, `PascalCase` components, `camelCase` helpers; strict
+  `tsc --noEmit`.
+- Commits: imperative, focused, with matching doc updates.
 
-## Security & Configuration Tips
+## 9. Security and configuration
+
 - Start from `.env.example`; never commit secrets or real API keys.
-- PostgreSQL and Redis private keys are generated locally with `make tls-certs` and must never be committed.
-  - Docker containers use `/run/secrets/` or volume mounts for certs. Local dev uses `deploy/.local/`.
-- Use Mission Control vault endpoints for local key handling (`/api/vault`, `/api/vault/test`).
-- Avoid committing generated artifacts unless intentionally required (e.g. `coverage.xml`, `tsconfig.tsbuildinfo`).
-
-See `docs/codex/DEFINITION_OF_DONE.md` and `docs/codex/REVIEW_CHECKLIST.md` for change gates (file sensitivity matrix in §8 above).
+- PostgreSQL and Redis TLS keys come from `make tls-certs` and are never committed.
+- Local key handling goes through the console vault (`/api/vault`, `/api/vault/test`).
+- Do not commit generated artifacts (`coverage.xml`, `tsconfig.tsbuildinfo`).

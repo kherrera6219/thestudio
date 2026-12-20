@@ -71,7 +71,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help=(
             "Also delete every named volume: the mission database, Redis, Qdrant, "
-            "Neo4j, the object store, Milvus, and the operator vault (stored provider API "
+            "Neo4j, the object store, and the operator vault (stored provider API "
             "keys). Irreversible."
         ),
     )
