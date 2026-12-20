@@ -341,7 +341,7 @@ export default function SettingsPage() {
   }, [rows, slotSearch]);
 
 
-  const AGENT_SLOT_PATTERN = /^AGENT-.+-API-KEY$/i;
+  const AGENT_SLOT_PATTERN = /^(STUDIO|AGENT)-.+-API-KEY$/i;
 
   async function saveVaultSlot() {
     if (!selectedSlot) { setSlotError("Select a slot before saving."); return; }
@@ -398,7 +398,7 @@ export default function SettingsPage() {
       setSlotSecretInput("");
       setApplyToAllAgents(false);
       setSlotMessage(
-        targets.length > 1 ? `Saved the key to ${targets.length} agent slots.` : `Saved ${selectedSlot.slotId}.`,
+        targets.length > 1 ? `Saved the key to ${targets.length} role slots.` : `Saved ${selectedSlot.slotId}.`,
       );
       // FIX #10: auto-close edit panel on success
       setTimeout(() => { setSlotMessage(null); setEditPanelOpen(false); }, 2000);
@@ -765,7 +765,7 @@ export default function SettingsPage() {
                 }
                 style={{ width: "100%", marginTop: "6px" }}
               />
-              {/^AGENT-.+-API-KEY$/i.test(selectedSlot.slotId) ? (
+              {AGENT_SLOT_PATTERN.test(selectedSlot.slotId) ? (
                 <label className="inline-toggle" style={{ marginLeft: 0, marginTop: "10px" }}>
                   <input
                     type="checkbox"
@@ -773,7 +773,7 @@ export default function SettingsPage() {
                     onChange={(event) => setApplyToAllAgents(event.target.checked)}
                   />{" "}
                   Apply this key to all{" "}
-                  {rows.filter((row) => /^AGENT-.+-API-KEY$/i.test(row.slotId)).length} agent slots
+                  {rows.filter((row) => AGENT_SLOT_PATTERN.test(row.slotId)).length} role slots
                 </label>
               ) : null}
               <div className="inline-actions" style={{ marginTop: "12px" }}>
