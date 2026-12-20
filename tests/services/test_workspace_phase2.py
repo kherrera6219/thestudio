@@ -307,7 +307,7 @@ def test_orchestrator_and_gateway_workspace_routes(
     app = orchestrator_main.app
     app.dependency_overrides.clear()
     ws_root = tmp_path / "orchestrator_ws"
-    monkeypatch.setattr(app.state, "settings", replace(app.state.settings, workspace_root=ws_root))
+    monkeypatch.setitem(app.state._state, "settings", replace(app.state.settings, workspace_root=ws_root))
 
     src_repo = _create_ten_file_repo(tmp_path / "http_repo")
 

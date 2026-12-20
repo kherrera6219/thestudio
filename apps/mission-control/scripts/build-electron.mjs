@@ -62,8 +62,10 @@ try {
         });
     }
 
-    // 5. Compile Electron TS
-    run('npx', ['tsc', '--project', 'electron/tsconfig.json']);
+    // 5. Compile Electron TS. Call TypeScript 7 by path: the TypeScript 6
+    // package that scripts/gen-api.mjs needs also ships a `tsc` bin, and npm
+    // links that one into node_modules/.bin.
+    run('node', ['node_modules/typescript/bin/tsc', '--project', 'electron/tsconfig.json']);
 
     // 6. tsc only compiles .ts -- copy the first-run wizard's static HTML
     // pages alongside the compiled preload scripts that reference them.

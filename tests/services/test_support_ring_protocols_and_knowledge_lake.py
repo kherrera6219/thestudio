@@ -222,11 +222,10 @@ def test_phase2_delta_handler_isolates_support_verdicts(monkeypatch) -> None:
         mission_id="mission-abc",
         metadata={"delta_audit_gate": {"audit_result": "pass", "passed": True, "pod": "pod_a"}},
     )
-    monkeypatch.setattr(
-        main_mod.app.state,
+    monkeypatch.setitem(
+        main_mod.app.state._state,
         "settings",
         SimpleNamespace(event_driven_control_plane_enabled=True),
-        raising=False,
     )
     import orchestrator.storage as storage_mod
 

@@ -236,8 +236,8 @@ def test_prompt_input_scan_records_attack_types_without_values() -> None:
 
 def test_create_mission_persists_sensitive_input_scan_before_storage(monkeypatch) -> None:
     redis_client = _MemoryRedis()
-    monkeypatch.setattr(api_gateway_main.app.state, "redis", redis_client, raising=False)
-    monkeypatch.setattr(api_gateway_main.app.state, "redis_ready", True, raising=False)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis", redis_client)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis_ready", True)
     monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
     captured: dict[str, Any] = {}
 
@@ -283,8 +283,8 @@ def test_create_mission_persists_sensitive_input_scan_before_storage(monkeypatch
 
 def test_create_mission_blocks_high_risk_prompt_input_when_configured(monkeypatch) -> None:
     redis_client = _MemoryRedis()
-    monkeypatch.setattr(api_gateway_main.app.state, "redis", redis_client, raising=False)
-    monkeypatch.setattr(api_gateway_main.app.state, "redis_ready", True, raising=False)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis", redis_client)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis_ready", True)
     monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
     monkeypatch.setattr(api_gateway_main, "PROMPT_GUARD_MODE", "block")
     monkeypatch.setattr(api_gateway_main, "PROMPT_GUARD_BLOCK_LEVEL", "high")
@@ -308,8 +308,8 @@ def test_create_mission_blocks_high_risk_prompt_input_when_configured(monkeypatc
 
 def test_create_mission_reconciles_unknown_idempotent_writes(monkeypatch) -> None:
     redis_client = _MemoryRedis()
-    monkeypatch.setattr(api_gateway_main.app.state, "redis", redis_client, raising=False)
-    monkeypatch.setattr(api_gateway_main.app.state, "redis_ready", True, raising=False)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis", redis_client)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis_ready", True)
     monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
 
     async def _failing_proxy_post_internal(*_args: Any, **_kwargs: Any) -> Any:
@@ -463,8 +463,8 @@ def test_dependency_status_covers_http_and_redis_failure_paths(monkeypatch) -> N
         ping=lambda: (_ for _ in ()).throw(RuntimeError("ping failed"))
     )
     monkeypatch.setattr(api_gateway_main.httpx, "AsyncClient", lambda *args, **kwargs: _Client())
-    monkeypatch.setattr(api_gateway_main.app.state, "redis", redis_client, raising=False)
-    monkeypatch.setattr(api_gateway_main.app.state, "redis_ready", True, raising=False)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis", redis_client)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis_ready", True)
 
     result = asyncio.run(api_gateway_main._dependency_status())
 

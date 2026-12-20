@@ -177,8 +177,8 @@ def test_gateway_create_mission_stores_vault_out_of_band_and_scrubs_transit(monk
             return "1-0"
 
     redis_client = _GatewayRedis()
-    monkeypatch.setattr(api_gateway_main.app.state, "redis", redis_client, raising=False)
-    monkeypatch.setattr(api_gateway_main.app.state, "redis_ready", True, raising=False)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis", redis_client)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis_ready", True)
     monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
     captured_upstream: dict[str, Any] = {}
 
