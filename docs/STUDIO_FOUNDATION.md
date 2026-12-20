@@ -361,7 +361,21 @@ PR 12 lands in two slices. 12a makes the episode itself:
 - **Thumbnail.** Generated from the best-scored shot with its references, 16:9, no text in
   the image; falls back to that shot's storyboard frame.
 
-12b adds the media storage policy and the story and style bible.
+12b adds the media storage policy and the story and style bible:
+
+- **Size limits.** Each media kind has a size limit (image 25 MB, video 512 MB, master
+  4 GB and so on), checked before a file is stored. `STUDIO_STORAGE_POLICY_JSON` changes them.
+- **Cleanup.** Losing takes, superseded masters, captions, voice lines, music beds and
+  thumbnails wait out a retention window (14 days) while a production is live, then a
+  cleanup may delete them; a delivered or cancelled production can be cleaned at once.
+  References, storyboards, the cut's takes and the newest master of each shape always
+  stay. The cleanup is a preview unless asked otherwise and never runs on a timer, because
+  deleting media cannot be undone. Purged rows stay, with a `purged://` uri.
+- **Bible.** The story and style bible gathers the characters, places, look, tone, chapters
+  and content rules with each subject's reference images.
+- **Series.** Episodes that name the same `series` reuse each other's references for a
+  recurring character or place instead of generating new ones. Reference search is a text
+  search over names and the prompts the references were made from, not a visual search.
 
 ## What carried over unchanged
 

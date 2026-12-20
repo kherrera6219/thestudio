@@ -6,6 +6,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Media storage policy and the story bible (build-out PR 12b, 2026-12-20)
+
+- Storage policy (`studio/storage_policy.py`, `studio_storage.py`): a size limit per media kind, checked before generation or rendering stores a file, and a retention window (14 days by default) for media the production no longer uses. `STUDIO_STORAGE_POLICY_JSON` overrides both.
+- `POST /v1/productions/{id}/cleanup` previews which takes, superseded renders, voice lines, music beds and thumbnails can go, and with `dry_run: false` deletes them from object storage (every version, for versioned buckets) and marks their rows `purged://`. References, storyboards, the cut's takes and the newest master of each shape are always kept, and a file another kept asset shares stays. Nothing runs it on a timer.
+- Story and style bible (`studio/bible.py`, `GET /v1/productions/{id}/bible`): characters, places, look, tone, chapters and content rules, each subject with its reference images and any it is missing.
+- Series: a brief can name its `series`. The shoot reuses an earlier episode's character and location references for the same subject (by name, or a close description) at no cost, so recurring characters keep one look.
+- `GET /v1/studio/references?q=` searches earlier references by name and description (a text search over what each was made from, not a visual search).
+- Asset rows record their stored size; the cut skips purged files.
+
 ### Episodes: chapters, cutdowns and thumbnails (build-out PR 12a, 2026-12-20)
 
 - Episodes and features are outlined into chapters first, then written chapter by chapter (`studio/episode.py`, `studio_writing.py`), so no single model call holds a long script. Scenes keep their chapter in `production_scenes.metadata_json`, and the shot plan returns it.

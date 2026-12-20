@@ -68,6 +68,9 @@ class ProductionBrief:
     content_rules: list[str] = field(default_factory=lambda: list(DEFAULT_CONTENT_RULES))
     budget_cap_usd: float | None = None
     locked: bool = False
+    # Episodes of one series share their story and style bible and reuse each
+    # other's character and location references (build-out PR 12b).
+    series: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -175,6 +178,7 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
         content_rules=rules,
         budget_cap_usd=budget_cap,
         locked=False,
+        series=" ".join(str(raw.get("series") or "").split())[:120],
     )
     if not brief.deliverables:
         brief.deliverables = default_deliverables(brief)

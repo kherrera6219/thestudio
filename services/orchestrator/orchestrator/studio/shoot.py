@@ -46,6 +46,7 @@ class ShootReport:
     status: str = "running"
     references_made: int = 0
     references_existing: int = 0
+    references_reused: int = 0
     shots_generated: int = 0
     shots_skipped: int = 0
     shots_compared: int = 0
@@ -61,6 +62,7 @@ class ShootReport:
             "status": self.status,
             "references_made": self.references_made,
             "references_existing": self.references_existing,
+            "references_reused": self.references_reused,
             "shots_generated": self.shots_generated,
             "shots_skipped": self.shots_skipped,
             "shots_compared": self.shots_compared,

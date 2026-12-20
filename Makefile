@@ -90,6 +90,8 @@ test:
 		--module-threshold services/orchestrator/orchestrator/studio/routing.py=90 \
 		--module-threshold services/orchestrator/orchestrator/studio/providers/xai.py=90 \
 		--module-threshold services/orchestrator/orchestrator/studio/episode.py=90 \
+		--module-threshold services/orchestrator/orchestrator/studio/storage_policy.py=90 \
+		--module-threshold services/orchestrator/orchestrator/studio/bible.py=90 \
 		--module-threshold services/render-worker/render_worker/main.py=80
 
 test-ui:

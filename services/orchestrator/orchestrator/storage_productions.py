@@ -620,7 +620,7 @@ def list_assets(
     limit: int = 200,
 ) -> list[dict[str, Any]]:
     """List a production's assets, newest first, optionally of one kind."""
-    limit = max(1, min(int(limit), 1000))
+    limit = max(1, min(int(limit), 5000))
     params: list[Any] = [production_id]
     kind_clause = ""
     if kind:
@@ -716,6 +716,82 @@ def list_takes(settings: Settings, production_id: str, shot_plan_id: str) -> lis
             )
             rows = cur.fetchall()
     return [row_to_take(row) for row in rows]
+
+
+def list_production_takes(settings: Settings, production_id: str) -> list[dict[str, Any]]:
+    """Every take of a production, shot by shot (the storage policy reads them all)."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                _q("""
+                SELECT {cols} FROM production_takes
+                WHERE production_id = %s
+                ORDER BY shot_id, take_number
+                """, cols=_TAKE_COLUMNS),
+                (production_id,),
+            )
+            rows = cur.fetchall()
+    return [row_to_take(row) for row in rows]
+
+
+def mark_asset_purged(
+    settings: Settings, production_id: str, asset_id: str, *, reason: str, purged_at: str
+) -> None:
+    """Record that an asset's file was deleted under the storage policy (build-out PR 12b).
+
+    The row stays for the spend history and provenance; its uri says it is gone.
+    """
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE production_assets
+                SET uri = 'purged://' || asset_id,
+                    metadata_json = metadata_json || %s::jsonb
+                WHERE production_id = %s AND asset_id = %s AND uri LIKE 's3://%%'
+                """,
+                (
+                    json.dumps({"purged_at": purged_at, "purge_reason": reason[:200]}),
+                    production_id,
+                    asset_id,
+                ),
+            )
+
+
+def list_reference_assets(
+    settings: Settings,
+    *,
+    series: str = "",
+    exclude_production_id: str | None = None,
+    limit: int = 500,
+) -> list[dict[str, Any]]:
+    """Stored character and location references across productions, newest first.
+
+    With ``series`` only productions of that series count (recurring characters).
+    Each row carries its production's title and series.
+    """
+    params = (series, series, exclude_production_id, exclude_production_id,
+              max(1, min(int(limit), 2000)))
+    cols = ", ".join(f"a.{c.strip()}" for c in _ASSET_COLUMNS.split(",") if c.strip())
+    query = _q("""
+        SELECT {cols}, p.title, p.brief_json->>'series' FROM production_assets a
+        JOIN productions p ON p.production_id = a.production_id
+        WHERE a.role IN ('character_ref', 'location_ref') AND a.uri LIKE 's3://%%'
+          AND (%s = '' OR lower(p.brief_json->>'series') = lower(%s))
+          AND (%s::text IS NULL OR a.production_id <> %s)
+        ORDER BY a.created_at DESC LIMIT %s
+        """, cols=cols)
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, params)
+            rows = cur.fetchall()
+    found = []
+    for row in rows:
+        asset = row_to_asset(row[:-2])
+        asset["production_title"] = row[-2]
+        asset["series"] = row[-1] or ""
+        found.append(asset)
+    return found
 
 
 def update_take(

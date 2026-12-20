@@ -107,13 +107,18 @@ def load_bytes(settings: Any, uri: str) -> bytes:
 
 
 def _put(settings: Any, production_id: str, kind: str, body: bytes, mime: str, ext: str) -> dict[str, Any]:
-    from . import object_store
+    from . import object_store, studio_storage
 
+    try:
+        studio_storage.check_size(kind, len(body))
+    except studio_storage.rules.AssetTooLarge as exc:
+        raise RenderFailed(str(exc)) from exc
     digest = hashlib.sha256(body).hexdigest()
     key = f"productions/{production_id}/{kind}/{digest[:24]}.{ext}"
     stored = object_store.put_object(settings, key, body, content_type=mime,
                                      metadata={"production": production_id})
-    return {"uri": f"s3://{stored['bucket']}/{stored['key']}", "digest": f"sha256:{digest}"}
+    return {"uri": f"s3://{stored['bucket']}/{stored['key']}", "digest": f"sha256:{digest}",
+            "bytes": len(body)}
 
 
 def _selected_assets(settings: Any, production_id: str, plan: list[dict[str, Any]]) -> dict[str, str]:
@@ -210,7 +215,8 @@ async def _render_master(
             functools.partial(
                 sp.record_asset, settings, production_id, kind="caption", uri=saved["uri"],
                 role=role, content_digest=saved["digest"],
-                mime_type="application/x-subrip", metadata={"platform": platform.key},
+                mime_type="application/x-subrip",
+                metadata={"platform": platform.key, "bytes": saved["bytes"]},
             )
         )
     asset = await asyncio.to_thread(
@@ -231,6 +237,7 @@ async def _render_master(
                 "shots": [i.shot_id for i in cut.items],
                 "stills": [i.shot_id for i in cut.items if i.still],
                 "render_seconds": result.get("render_seconds"),
+                "bytes": stored["bytes"],
                 "provenance": record,
                 **({"chapters": chapters} if chapters else {}),
                 **(extra_metadata or {}),

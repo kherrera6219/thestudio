@@ -1,6 +1,6 @@
 # AGENTS.md — theStudio
 
-> Last validated: 2026-12-20 (build-out PR 12a). theStudio is an AI movie studio: a user
+> Last validated: 2026-12-20 (build-out PR 12b). theStudio is an AI movie studio: a user
 > brings an idea to the Producer, locks a brief with a cost estimate and a spend cap, and the
 > studio writes, generates, edits, checks and delivers a finished video. Start with
 > `docs/STUDIO_FOUNDATION.md` (decisions, roster, conversion history) and the build-out plan.
@@ -71,6 +71,10 @@ S3-compatible object storage. Milvus was removed in PR 10e.
   need `STUDIO_LIVE_MEDIA_TESTS=1`.
 - **Episodes:** `studio/episode.py` (outline, chapters, cutdowns, thumbnail rules);
   `studio_package.py` makes the thumbnail. Scene chapters live in scene `metadata_json`.
+- **Storage and series:** `studio/storage_policy.py` (size limits, retention, what a cleanup
+  may delete) and `studio_storage.py` (checks and the cleanup, preview by default, never
+  scheduled). `studio/bible.py` builds the story bible and searches references; episodes of
+  one `series` reuse references in `studio_shoot.py`.
 - **Gone:** the software pipeline (mission intake, Mission Flow v2, LangGraph, sandbox,
   pod-worker, audit-worker, agent-runtime), the 43 factory agents and `STUDIO_MODE`, the
   mission storage modules and Milvus. The old mission tables stay in the database, unused.

@@ -25,7 +25,7 @@ from typing import Any, Final
 
 from . import storage_productions as sp
 from . import storage_spend, studio_generation
-from .studio import routing
+from .studio import bible, routing
 from .studio import shoot as plan
 from .studio.brief import normalize_brief
 from .studio.media_providers import MediaKind, MediaProviderRegistry, MediaRequest, ProviderError
@@ -106,7 +106,11 @@ async def run_job(
                 provider=result.provider,
                 model=result.model,
                 cost_usd=result.cost_usd,
-                metadata={**studio_generation.asset_metadata(generation), **(metadata or {})},
+                metadata={
+                    **studio_generation.asset_metadata(generation),
+                    "bytes": int(stored.get("bytes") or 0),
+                    **(metadata or {}),
+                },
                 reservation_id=reservation["reservation_id"],
             )
         )
@@ -122,6 +126,59 @@ def _existing_references(assets: list[dict[str, Any]]) -> dict[str, dict[str, An
         if asset.get("role") in plan.REFERENCE_ROLES and subject:
             found.setdefault(str(subject), asset)
     return found
+
+
+def _series_references(settings: Any, brief: Any, production_id: str) -> list[dict[str, Any]]:
+    """Approved references from earlier episodes of the brief's series, newest first."""
+    if not brief.series:
+        return []
+    return sp.list_reference_assets(
+        settings, series=brief.series, exclude_production_id=production_id
+    )
+
+
+def _reuse_reference(
+    settings: Any,
+    production_id: str,
+    brief: Any,
+    job: plan.ReferenceJob,
+    earlier: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Record an earlier episode's reference for ``job`` instead of generating a new one.
+
+    The new row points at the same stored image and costs nothing, so a
+    recurring character keeps one face across the series.
+    """
+    if not earlier:
+        return None
+    descriptions = {c.name.strip().lower(): c.description for c in brief.characters}
+    description = descriptions.get(job.name.strip().lower(), "") or job.name
+    match = bible.recurring_match(job.subject, description, earlier)
+    if match is None:
+        return None
+    meta = dict(match.get("metadata") or {})
+    meta.pop("reused_from", None)
+    return sp.record_asset(
+        settings,
+        production_id,
+        kind="image",
+        uri=str(match["uri"]),
+        role=job.role,
+        content_digest=match.get("content_digest"),
+        mime_type=match.get("mime_type"),
+        provider=match.get("provider"),
+        model=match.get("model"),
+        cost_usd=0.0,
+        metadata={
+            **meta,
+            "subject": job.subject,
+            "reused_from": {
+                "production_id": match.get("production_id"),
+                "asset_id": match.get("asset_id"),
+                "subject": (match.get("metadata") or {}).get("subject"),
+            },
+        },
+    )
 
 
 def _reference_images(settings: Any, assets: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -184,9 +241,16 @@ async def run_shoot(
     # 1. References, one at a time: there are few and every shot depends on them.
     assets = await asyncio.to_thread(sp.list_assets, settings, production_id, kind="image", limit=1000)
     references = _existing_references(assets)
-    for job in plan.reference_jobs(brief, shot_plan):
-        if job.subject in references:
-            report.references_existing += 1
+    jobs = [job for job in plan.reference_jobs(brief, shot_plan) if job.subject not in references]
+    report.references_existing += len(plan.reference_jobs(brief, shot_plan)) - len(jobs)
+    earlier = await asyncio.to_thread(_series_references, settings, brief, production_id) if jobs else []
+    for job in jobs:
+        reused = await asyncio.to_thread(
+            _reuse_reference, settings, production_id, brief, job, earlier
+        )
+        if reused is not None:
+            references[job.subject] = reused
+            report.references_reused += 1
             continue
         try:
             asset = await run_job(
