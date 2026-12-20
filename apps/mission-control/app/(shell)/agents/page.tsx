@@ -482,7 +482,7 @@ export default function AgentsPage() {
         {!loading && snapshot && (
           <ul className="summary-list">
             <li>
-              <strong>Total roles</strong>
+              <strong>Total agents</strong>
               <span>{snapshot.total_agents}</span>
             </li>
             <li>
