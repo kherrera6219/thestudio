@@ -60,7 +60,7 @@ const MISSION_TYPES: { value: MissionType; label: string }[] = [
   { value: "RUN_QC", label: "Run and QC a built or patched app" },
   { value: "ARCHITECTURE_DOCS", label: "Generate architecture and documentation only" },
   { value: "ANALYZE_ONLY", label: "Analyze only — no code changes" },
-  { value: "SELF_ANALYZE", label: "Self-analyze theFactory itself" },
+  { value: "SELF_ANALYZE", label: "Self-analyze theStudio itself" },
 ];
 
 const DEPTH_MODES: { value: DepthMode; label: string }[] = [
@@ -394,7 +394,7 @@ export default function MissionsPage() {
 
           <label htmlFor="missionType">Mission type</label>
           <p id="missionTypeHelp" className="help-text">
-            What kind of work should theFactory perform?
+            What kind of work should theStudio perform?
           </p>
           <select
             id="missionType"

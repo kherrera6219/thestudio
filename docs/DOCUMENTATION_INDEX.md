@@ -16,6 +16,12 @@ are not listed as current implementation truth unless called out explicitly.
 
 ---
 
+## theStudio (start here)
+
+- [theStudio Foundation](STUDIO_FOUNDATION.md): product decisions, the studio domain layer, isolation from theFactory, and the conversion order. The rest of this index describes the platform inherited from theFactory.
+
+---
+
 ## How to Use This Index
 
 - **New Setup / Fresh GitHub Clone** start with [Step-by-Step Setup Suite](setup/README.md) (`docs/setup/01` through `07`)

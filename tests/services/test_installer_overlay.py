@@ -41,7 +41,7 @@ def test_installer_images_are_pinned_to_the_app_release() -> None:
     for name, spec in _services(OVERLAY).items():
         image = spec["image"]
         assert image.endswith(":${FACTORY_IMAGE_TAG:-latest}"), (name, image)
-        assert "thefactory-" in image
+        assert "thestudio-" in image
 
 
 def test_release_publishes_every_image_the_installed_app_pulls() -> None:
@@ -50,7 +50,7 @@ def test_release_publishes_every_image_the_installed_app_pulls() -> None:
     published = {entry["service"] for entry in matrix}
 
     overlay_images = {
-        re.search(r"/thefactory-([a-z0-9-]+):", spec["image"]).group(1)
+        re.search(r"/thestudio-([a-z0-9-]+):", spec["image"]).group(1)
         for spec in _services(OVERLAY).values()
     }
     stack_source = FACTORY_STACK.read_text(encoding="utf-8")

@@ -19,6 +19,11 @@
 # docs/archive/2026-07-03/STACK_REMEDIATION_PLAN_2026-07-01.md for the
 # incident this caused. Read-only commands (`ps`, `logs`, `config`, `curl`)
 # against this file alone are always safe regardless of topology.
+
+# Fixed project name so this stack never shares containers, networks or volumes
+# with a theFactory checkout on the same machine (both live in a `deploy/` dir).
+name: thestudio
+
 x-common-service: &common-service
   restart: unless-stopped
   security_opt:
@@ -663,7 +668,7 @@ services:
       # Canonical output path: deploy/.local/redis-certs and deploy/.local/postgres-certs
       - ./.local/redis-certs:/run/redis-certs:ro
       - ./.local/postgres-certs:/run/postgres-certs:ro
-      # The desktop app points this at %APPDATA%\theFactory Mission Control\output.
+      # The desktop app points this at %APPDATA%\theStudio Console\output.
       - ${MISSION_OUTPUT_HOST_ROOT:-../output}:/app/output
       # Workspace only — docker.sock is mounted on sandbox-runner, not here.
       # Must resolve to the same directory as SANDBOX_WORKSPACE_HOST_ROOT.

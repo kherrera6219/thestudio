@@ -1,7 +1,7 @@
 /**
  * System tray: the app's home while the window is closed.
  *
- * Operator decision (2026-09-27): closing the window keeps theFactory running
+ * Operator decision (2026-09-27): closing the window keeps theStudio running
  * in the tray -- missions in flight are never interrupted by closing a window.
  * The tray shows live factory health and offers the explicit actions:
  * start/stop the factory, quit (factory keeps running) or quit and stop it,
@@ -92,7 +92,7 @@ export function setupTray(actions: TrayActions): TrayController {
   let busy: string | null = null;
 
   const refresh = () => {
-    tray.setToolTip(`theFactory Mission Control — ${busy ?? healthLabel(health)}`);
+    tray.setToolTip(`theStudio Console — ${busy ?? healthLabel(health)}`);
     tray.setContextMenu(
       Menu.buildFromTemplate(buildTrayTemplate(health, busy, actions.isAutoStartEnabled(), actions)),
     );

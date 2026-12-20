@@ -6,7 +6,7 @@ import { app, dialog } from "electron";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "fs";
 import path from "path";
 
-// %LOCALAPPDATA%\theFactory\Diagnostics on Windows (app.getPath("userData")
+// %LOCALAPPDATA%\theStudio\Diagnostics on Windows (app.getPath("userData")
 // resolves under %APPDATA%/%LOCALAPPDATA% per Electron platform conventions).
 function diagnosticsDir(): string {
   const dir = path.join(app.getPath("userData"), "Diagnostics");
@@ -81,7 +81,7 @@ export function installCrashHandlers(): void {
     try {
       const choice = dialog.showMessageBoxSync({
         type: "error",
-        title: "theFactory encountered a problem",
+        title: "theStudio encountered a problem",
         message: "Something went wrong and the application needs attention.",
         detail:
           `A diagnostic report was saved locally (no data was uploaded):\n${reportPath}\n\n` +

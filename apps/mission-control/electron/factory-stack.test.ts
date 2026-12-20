@@ -38,14 +38,14 @@ describe("factory stack", () => {
     const [up] = stackCommands("up", PATHS, "v1.2.3");
     expect(up).toContain("--no-build");
     const images = imagesToPull("v1.2.3");
-    expect(images).toContain("ghcr.io/kherrera6219/thefactory-orchestrator:v1.2.3");
-    expect(images).toContain("ghcr.io/kherrera6219/thefactory-sandbox-csharp:v1.2.3");
+    expect(images).toContain("ghcr.io/kherrera6219/thestudio-orchestrator:v1.2.3");
+    expect(images).toContain("ghcr.io/kherrera6219/thestudio-sandbox-csharp:v1.2.3");
     expect(images.every((image) => image.endsWith(":v1.2.3"))).toBe(true);
   });
 
   it("retags sandbox images to the names runtime QC runs", () => {
     const retags = new Map(sandboxRetags("v1.2.3"));
-    expect(retags.get("ghcr.io/kherrera6219/thefactory-sandbox-test-java:v1.2.3")).toBe(
+    expect(retags.get("ghcr.io/kherrera6219/thestudio-sandbox-test-java:v1.2.3")).toBe(
       "thefactory/sandbox-test-java:1",
     );
     expect(retags.size).toBe(SANDBOX_IMAGES.length);
@@ -218,18 +218,18 @@ describe("embedded server environment", () => {
 
 describe("image pre-cache candidates and throughput formatting", () => {
   it("resolves local candidates for service images", () => {
-    const candidates = localImageCandidates("ghcr.io/kherrera6219/thefactory-orchestrator:v1.0.0", "v1.0.0");
-    expect(candidates).toContain("thefactory-orchestrator:v1.0.0");
-    expect(candidates).toContain("thefactory-orchestrator:latest");
+    const candidates = localImageCandidates("ghcr.io/kherrera6219/thestudio-orchestrator:v1.0.0", "v1.0.0");
+    expect(candidates).toContain("thestudio-orchestrator:v1.0.0");
+    expect(candidates).toContain("thestudio-orchestrator:latest");
     expect(candidates).toContain("thefactory/orchestrator:latest");
-    expect(candidates).toContain("deploy-orchestrator:latest");
+    expect(candidates).toContain("thestudio-orchestrator:latest");
 
-    const podCandidates = localImageCandidates("ghcr.io/kherrera6219/thefactory-pod-worker:v1.0.0", "v1.0.0");
-    expect(podCandidates).toContain("deploy-pod-a-worker:latest");
+    const podCandidates = localImageCandidates("ghcr.io/kherrera6219/thestudio-pod-worker:v1.0.0", "v1.0.0");
+    expect(podCandidates).toContain("thestudio-pod-a-worker:latest");
   });
 
   it("resolves local candidates for sandbox runner images", () => {
-    const candidates = localImageCandidates("ghcr.io/kherrera6219/thefactory-sandbox-test-python:v1.0.0", "v1.0.0");
+    const candidates = localImageCandidates("ghcr.io/kherrera6219/thestudio-sandbox-test-python:v1.0.0", "v1.0.0");
     expect(candidates).toContain("thefactory/sandbox-test-python:1");
     expect(candidates).toContain("thefactory/sandbox-test-python:latest");
     expect(candidates).toContain("sandbox-test-python:latest");

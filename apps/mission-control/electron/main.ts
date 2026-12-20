@@ -42,7 +42,7 @@ import type { StatusUpdate } from "./starting-preload";
  * everything" deletes app data ($APPDATA\${PRODUCT_NAME} in installer.nsh).
  * Must run before anything calls app.getPath("userData").
  */
-export const PRODUCT_NAME = "theFactory Mission Control";
+export const PRODUCT_NAME = "theStudio Console";
 app.setName(PRODUCT_NAME);
 app.setPath("userData", path.join(app.getPath("appData"), PRODUCT_NAME));
 
@@ -65,7 +65,7 @@ const HEALTH_POLL_MS = 15_000;
  * finish page writes (build/installer.nsh) and the appId electron-builder uses
  * as the AppUserModelID, so the app and the installer see one setting.
  */
-const AUTOSTART_NAME = "com.holygrail.mission-control";
+const AUTOSTART_NAME = "com.thestudio.console";
 const DOCKER_DESKTOP_URL = "https://docs.docker.com/desktop/setup/install/windows-install/";
 
 let mainWindow: BrowserWindow | null = null;
@@ -292,7 +292,7 @@ function showStatusWindow(): void {
     height: 520,
     resizable: false,
     frame: false,
-    title: "theFactory — Status",
+    title: "theStudio — Status",
     backgroundColor: "#0d1117",
     webPreferences: {
       preload: path.join(__dirname, "starting-preload.js"),
@@ -378,11 +378,11 @@ async function ensureDockerReady(): Promise<boolean> {
       type: "warning",
       title: "Docker Desktop required",
       message: missing
-        ? "theFactory runs on Docker Desktop, which is not installed."
+        ? "theStudio runs on Docker Desktop, which is not installed."
         : "Docker Desktop is installed but not running.",
       detail: missing
         ? "Install Docker Desktop (with the WSL 2 backend), start it, then click Retry. " +
-          "theFactory never installs third-party software for you."
+          "theStudio never installs third-party software for you."
         : "Start Docker Desktop and wait until it says it is running, then click Retry.",
       buttons: missing ? ["Get Docker Desktop", "Retry", "Quit"] : ["Retry", "Quit"],
       defaultId: missing ? 0 : 0,
@@ -630,7 +630,7 @@ async function startFactoryStack(): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < BACKEND_STARTUP_TIMEOUT_MS) {
     if (await isBackendReady()) {
-      report({ step: "health", detail: "theFactory is ready.", progress: 100, log: "backend ready" });
+      report({ step: "health", detail: "theStudio is ready.", progress: 100, log: "backend ready" });
       return true;
     }
     const waited = (Date.now() - start) / BACKEND_STARTUP_TIMEOUT_MS;
@@ -661,7 +661,7 @@ async function ensureBackendReady(options: { interactive: boolean }): Promise<bo
   tray?.setBusy("Factory starting…");
   if (options.interactive) showStatusWindow();
   lastStatus = {};
-  report({ title: "Starting theFactory", steps: STARTUP_STEPS, progress: 0 });
+  report({ title: "Starting theStudio", steps: STARTUP_STEPS, progress: 0 });
   try {
     if (!(await ensureDockerReady())) return false;
     if (!(await ensureBackendConfigured())) return false;
@@ -805,7 +805,7 @@ async function createWindow(): Promise<void> {
     if (!trayHintShown && Notification.isSupported()) {
       trayHintShown = true;
       new Notification({
-        title: "theFactory is still running",
+        title: "theStudio is still running",
         body: "Missions keep running. Use the tray icon to reopen, stop the factory, or quit.",
       }).show();
     }
@@ -847,7 +847,7 @@ app.whenReady().then(async () => {
     if (!backendReady && !startHidden) {
       const { response } = await dialog.showMessageBox({
         type: "error",
-        title: "theFactory could not start",
+        title: "theStudio could not start",
         message: "The factory backend did not start.",
         detail: "The status window and the logs folder show what happened. You can retry from the tray.",
         buttons: ["Open logs folder", "Keep in tray", "Quit"],

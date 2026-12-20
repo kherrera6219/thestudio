@@ -1,0 +1,85 @@
+# theStudio Foundation
+
+Document version: 2026.12.20
+Last updated: 2026-12-20
+Status: Canonical
+Audience: Operators, developers, maintainers, and AI coding agents
+
+theStudio is an AI movie studio built on theFactory's platform. It turns an idea into
+finished video, from short-form clips for TikTok, YouTube Shorts and Facebook up to
+episodes and full films. This document records the product decisions, what was carried
+over from theFactory, and the order the pipeline is being converted in.
+
+theStudio is a separate project from theFactory. It shares the core idea of a governed
+multi-agent pipeline, but it does not pull changes from theFactory.
+
+---
+
+## Product decisions (2026-12-20)
+
+| Topic | Decision |
+|---|---|
+| First target | A finished video of 65 seconds to 2 minutes |
+| Content | All types: narrative, explainers and faceless channels, ads, music videos. Styles from lifelike to animation |
+| Real people | None. Everything is generated, with no real footage. Characters may resemble people, but copyrighted material is avoided |
+| Budget | Set per production. The Producer estimates the cost and the person approves it with the brief, like theFactory's SOW and spend cap |
+| Models | Cloud models through APIs only, with providers swappable for the best current video, image and audio models |
+| Control | A person brings an idea to the Producer (theFactory's PM). The Producer asks questions and locks the brief, then the studio runs and returns only when it needs a decision |
+| Publishing | Manual for now: the studio hands over files. Platform uploads can be connected later |
+
+## How a production runs
+
+1. **Pitch and brief.** The Producer (`STUDIO-01-PRODUCER`) chats with the person and fills in a `ProductionBrief` (`studio/brief.py`). Open problems become clarifying questions. The person locks the brief and its cost estimate together.
+2. **Script and storyboard.** The Story department writes the script; the storyboard artist draws frames.
+3. **Look development.** Character and location reference art that keeps every shot consistent.
+4. **Shot generation.** Every shot is a slice. Shots wait only on the references they use, so independent shots generate in parallel and a failed shot is retried alone (`studio/shots.py`, reusing `sliced_execution.group_slices_into_waves`).
+5. **QC.** Technical QC (resolution, frame rate, duration, loudness, captions: `studio/platform_specs.check_master`) and creative QC against the brief.
+6. **Edit and sound.** Assembly, voice, score, effects, color and titles.
+7. **Screening.** The person reviews the finished cut.
+8. **Platform masters.** One master per aspect ratio, captions and a thumbnail.
+
+## The studio domain layer
+
+All studio vocabulary lives in `services/orchestrator/orchestrator/studio/`. The modules are
+pure and side-effect free, so the mission pipeline can adopt them phase by phase.
+
+| Module | Replaces in theFactory | What it holds |
+|---|---|---|
+| `roster.py` | `agent_registry.py` (43 software agents) | 38 studio roles: Producer, Director, four departments (Story, Art and Look, Camera and Shots, Sound and Post) each with a head and a reviewer, craft specialists, and a support ring. `FACTORY_TO_STUDIO` maps each factory agent to its successor |
+| `production_tiers.py` | `build_tiers.py` | Short (15 s to 3 min), Episode (3 to 30 min), Feature (30 min and up), mapped onto the existing `DepthMode` values |
+| `brief.py` | The SOW / feature contract | `ProductionBrief`, `normalize_brief`, the rights screen, `lock_brief`, and `brief_to_sow`, which expresses a brief in the SOW fields the current pipeline reads |
+| `platform_specs.py` | Toolchain syntax gates | Delivery specs for TikTok, YouTube Shorts, Instagram and Facebook Reels, YouTube, Facebook and a film master, plus `check_master` |
+| `shots.py` | Slice planning for code files | `Scene`, `Shot`, and slice planning from look development through masters |
+| `cost.py` | `sow_estimator.py`, `llm_cost_ledger.py` (tokens) | Cost per production from the shot list and configured rates, and the budget gate |
+| `media_providers.py` | `llm_delegation` (text only) | The `MediaProvider` interface for image, video, voice, music and sound effects, a registry that fails closed, and a no-network dry-run provider |
+
+Shot specialists are bound to visual style (photoreal, stylized, animation), not to a vendor.
+Each specialist is then bound to whichever video provider is configured, so the best model
+can be swapped in without changing the roster.
+
+## What carried over unchanged
+
+The platform is kept as it was in theFactory v2.3.0: the API gateway and auth, the
+orchestrator and Mission Flow v2 state machine, the six-lane protocol bus, the knowledge
+store, the audit ledger, the encrypted vault, cost tracking, observability, the desktop app,
+and the console shell.
+
+## Branding and isolation from theFactory
+
+- Console: **theStudio Console** (was theFactory Mission Control). Desktop app id
+  `com.thestudio.console`, so installing it never replaces a theFactory install.
+- Docker: the base compose file sets `name: thestudio`, and the desktop app uses the
+  `thestudio-app` project, so the two stacks never share containers, networks or volumes.
+- Published service images are `ghcr.io/<owner>/thestudio-*`.
+- Both stacks still use the same host ports, so run one at a time on a machine.
+
+## Conversion order
+
+1. **Foundation (this change).** Rebrand, isolation from theFactory, and the studio domain layer with tests.
+2. **Pipeline swap.** Replace the intake, delegation and build phase handlers with the brief, the roster and shot planning; load `STUDIO_ROSTER` as the live registry.
+3. **Strip.** Remove the language extractors in `services/pod-worker`, the language sandbox images, code benchmarks, SBOM and patch exports, and language docs once nothing references them.
+4. **First video, end to end.** One video provider, one voice provider, FFmpeg assembly in the render container, 9:16 and 16:9 masters with captions.
+5. **Studio console pages.** Storyboard and shot board, a video player with timeline, the screening room and a cost meter.
+6. **Quality and consistency.** Character references, the continuity reviewer, creative QC scoring, and routing across several video models.
+7. **Episodes, then features.** Chapters and cutdowns for episodes; a nested act, sequence, scene and shot hierarchy for features.
+8. **Distribution (optional).** Direct upload to YouTube, TikTok and Facebook.

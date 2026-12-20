@@ -41,12 +41,12 @@ def test_get_all_target_images() -> None:
 
     # Check service image structure
     orch = next(t for t in targets if t[0] == "orchestrator")
-    assert orch[1] == f"{DEFAULT_REGISTRY}/thefactory-orchestrator:v1.0.0"
+    assert orch[1] == f"{DEFAULT_REGISTRY}/thestudio-orchestrator:v1.0.0"
     assert orch[2] == orch[1]
 
     # Check sandbox image structure
     py_sandbox = next(t for t in targets if t[0] == "sandbox-test-python")
-    assert py_sandbox[1] == f"{DEFAULT_REGISTRY}/thefactory-sandbox-test-python:v1.0.0"
+    assert py_sandbox[1] == f"{DEFAULT_REGISTRY}/thestudio-sandbox-test-python:v1.0.0"
     assert py_sandbox[2] == "thefactory/sandbox-test-python:1"
 
 
@@ -65,18 +65,18 @@ def test_parse_pull_throughput() -> None:
 def test_resolve_local_candidate(monkeypatch: pytest.MonkeyPatch) -> None:
     # If image inspect returns True for candidate
     def _mock_inspect(ref: str) -> tuple[bool, float]:
-        if ref == "deploy-orchestrator:latest":
+        if ref == "thestudio-orchestrator:latest":
             return True, 180.0
         return False, 0.0
 
     monkeypatch.setattr("scripts.preload_desktop_images.inspect_image", _mock_inspect)
 
     cand = resolve_local_candidate(
-        published="ghcr.io/kherrera6219/thefactory-orchestrator:v1.0.0",
+        published="ghcr.io/kherrera6219/thestudio-orchestrator:v1.0.0",
         local_name="orchestrator",
         tag="v1.0.0",
     )
-    assert cand == "deploy-orchestrator:latest"
+    assert cand == "thestudio-orchestrator:latest"
 
 
 def test_pull_with_progress_dry_run() -> None:
