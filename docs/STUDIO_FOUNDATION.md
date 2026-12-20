@@ -55,6 +55,7 @@ pure and side-effect free, so the mission pipeline can adopt them phase by phase
 | `producer.py` | The PM chat intake | The Producer's turn: editable brief fields, questions for what is open, the model prompt and its parser, and the no-model fallback |
 | `personas.py` | `agent_personas.py` | Film-production personas and the standing rules for every studio role |
 | `script.py` | The planner's slice plan | Script drafting and review rules, runtime fitting, storyboard frame prompts, the shot-list estimate |
+| `providers/` | Provider adapters in `llm_delegation` | Gemini image, video, voice and music adapters and each provider's commercial-use terms (the one part of `studio/` that calls the network) |
 | `rights.py` | Compliance review | The Legal and Clearances verdict, bound to a digest of the text it read, and what blocks a lock |
 | `production_records.py` | Mission state rules | Production statuses and their allowed moves, shot-plan validation, take and asset rules, and the spend check against the approved cap |
 
@@ -154,6 +155,36 @@ The answer's `status` is `ready`, `needs_approval`, `needs_revision` or `rights_
 and the whole record is kept in `metadata.script`. With no model available the writer
 falls back to a plain three-act skeleton of the logline and synopsis that an operator can
 edit with `PUT .../shot-plan`.
+
+## Media providers (build-out PR 5)
+
+Gemini API is the first real provider (`studio/providers/gemini.py`): Imagen 4 for images,
+Veo 3.1 Fast for video (4, 6 or 8 s clips; 1080p and 4k need 8 s), Gemini TTS for voice
+(24 kHz PCM, stored as WAV) and Lyria 3.5 for music. Model ids are settings
+(`STUDIO_GEMINI_*_MODEL`) because preview ids change. `STUDIO_MEDIA_PROVIDER=dry-run`
+swaps in placeholders with no network and no cost.
+
+- **Keys.** `gemini_api_key` in the request's `vault`, else `GEMINI_API_KEY`. Never stored.
+  With neither, generation answers 503: routing fails closed.
+- **Every prompt is reviewed.** Legal runs the phrase screen and the model check on each
+  prompt before the provider sees it; a flag answers 409 and nothing is charged.
+- **Refusals are rewritten, not retried.** The Director of Photography rewrites a refused
+  prompt once, Legal reviews the rewrite, and the provider gets one more try. A second
+  refusal answers 422 `escalated` with both prompts for a person to decide.
+- **Spend.** The provider's estimate must fit the remaining cap before the call; the actual
+  cost is charged when the asset is recorded. Per-job reservations and a monthly cap come
+  in PR 6.
+- **Storage.** Bytes go to object storage at `productions/{id}/{kind}/{sha256}.{ext}`, and
+  the asset keeps the prompt, any rewrite, the rights reviews and the provider's terms URL.
+- **Terms.** `GET /internal/studio/providers` shows the provider, models, prices and the
+  commercial-use summary from `studio/providers/__init__.py` `PROVIDER_TERMS`.
+- **Routes.** `POST /internal/productions/{id}/generate` makes one asset;
+  `POST .../storyboard/generate` turns the script's planned frames into images.
+
+Not covered yet: sound effects have no provider (Veo clips carry their own ambient audio),
+and lip sync relies on Veo's native dialogue audio. The console Settings panel for this
+lands with the studio console (PR 9). Live adapter tests run only with
+`STUDIO_LIVE_MEDIA_TESTS=1` and a real key.
 
 ## What carried over unchanged
 

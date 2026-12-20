@@ -15,7 +15,8 @@ never push to, branch from, or pull changes from `kherrera6219/theFactory`.
   software-era plans below wherever they conflict.
 - **Studio domain layer:** `services/orchestrator/orchestrator/studio/` (roster, production
   tiers, Producer brief, platform specs, shot planning, cost gate, media providers). Keep it
-  pure and side-effect free; tests in `tests/services/test_studio_foundation.py`.
+  pure and side-effect free (except `studio/providers/`, the media adapters, which call
+  provider APIs); tests in `tests/services/test_studio_*.py`.
 - **Standing content rules:** everything is generated (no real footage), no identifiable real
   people, no copyrighted material. `studio/brief.py` `DEFAULT_CONTENT_RULES` carries them.
 - **Approval model:** the Producer (successor of `AGENT-01-PM`) locks the brief together with

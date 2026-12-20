@@ -14,13 +14,14 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .. import storage_productions as sp
-from .. import studio_intake, studio_writing
+from .. import studio_generation, studio_intake, studio_writing
 from ..auth import AuthContext
 from ..studio import production_records as pr
 from ..studio import rights
 from ..studio import script as sc
 from ..studio.brief import normalize_brief
 from ..studio.cost import estimate_from_runtime
+from ..studio.media_providers import MediaKind, MediaRequest, ProviderError
 from ._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 
 router = APIRouter()
@@ -67,6 +68,24 @@ class RightsReviewRequest(BaseModel):
 
 class ScriptRequest(BaseModel):
     # Provider keys for this call only; never stored.
+    vault: dict[str, str] = Field(default_factory=dict)
+
+
+class GenerateRequest(BaseModel):
+    kind: str = Field(pattern="^(image|video|voice|music)$")
+    prompt: str = Field(min_length=1, max_length=4000)
+    duration_s: float | None = Field(default=None, gt=0, le=600)
+    aspect_ratio: str | None = Field(default=None, max_length=8)
+    shot_id: str | None = Field(default=None, max_length=128)
+    role: str = Field(default="clip", max_length=40)
+    voice: str | None = Field(default=None, max_length=40)
+    resolution: str | None = Field(default=None, pattern="^(720p|1080p|4k)$")
+    # Provider keys for this call only; never stored.
+    vault: dict[str, str] = Field(default_factory=dict)
+
+
+class StoryboardRequest(BaseModel):
+    limit: int = Field(default=50, ge=1, le=500)
     vault: dict[str, str] = Field(default_factory=dict)
 
 
@@ -596,3 +615,162 @@ async def approve_estimate(
         cost_cap_usd=payload.cost_cap_usd,
         approved_by=payload.approved_by,
     )
+
+
+GENERATING_STATUSES = frozenset({"brief_locked", "in_production", "in_review"})
+
+
+def _generation_guard(production: dict[str, Any] | None) -> dict[str, Any]:
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    if production["status"] not in GENERATING_STATUSES:
+        raise HTTPException(status_code=409, detail="nothing is generated before the brief locks")
+    if (production.get("metadata") or {}).get("cost_hold"):
+        raise HTTPException(
+            status_code=409, detail="the shot-list estimate passes the cap; approve it first"
+        )
+    return production
+
+
+async def _generate_and_record(
+    request: Request,
+    production: dict[str, Any],
+    media: MediaRequest,
+    vault: dict[str, str],
+    *,
+    role: str,
+    shot_id: str | None,
+) -> dict[str, Any]:
+    """Review, generate, store and record one asset; map failures to HTTP answers."""
+    pid = production["production_id"]
+    try:
+        registry = studio_generation.registry_for(vault)
+        estimate = registry.estimate(media)
+    except LookupError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    try:
+        pr.check_spend(production.get("cost_cap_usd"), production.get("cost_actual_usd") or 0, estimate)
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    try:
+        generation = await _with_vault(vault, lambda: studio_generation.generate(registry, media))
+    except studio_generation.GenerationBlocked as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"status": "rights_blocked", "rights_review": exc.review.to_dict()},
+        ) from exc
+    except studio_generation.GenerationEscalated as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"status": "escalated", "refusals": exc.reasons, "prompts": exc.prompts},
+        ) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    result = generation.result
+    try:
+        stored = await _call(request, studio_generation.store, pid, result)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=f"object storage: {exc}") from exc
+    return await _call(
+        request,
+        sp.record_asset,
+        pid,
+        kind=result.kind.value,
+        uri=stored["uri"],
+        role=role,
+        shot_plan_id=shot_id,
+        content_digest=stored["digest"],
+        mime_type=result.mime_type or None,
+        duration_s=result.duration_s,
+        provider=result.provider,
+        model=result.model,
+        cost_usd=result.cost_usd,
+        metadata=studio_generation.asset_metadata(generation),
+    )
+
+
+@router.get("/internal/studio/providers")
+async def get_media_providers(_: AuthContext = INTERNAL_AUTH_DEP) -> dict[str, Any]:
+    """The configured media provider, its models, prices and commercial-use terms."""
+    return studio_generation.providers_snapshot()
+
+
+@router.post("/internal/productions/{production_id}/generate", status_code=201)
+async def generate_asset(
+    request: Request,
+    production_id: str,
+    payload: GenerateRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Generate one image, clip, voice line or music cue and record it as an asset."""
+    pid = _route_id(production_id, "production_id")
+    shot_id = _route_id(payload.shot_id, "shot_id") if payload.shot_id else None
+    production = _generation_guard(await _call(request, sp.get_production, pid))
+    options: dict[str, Any] = {}
+    if payload.voice:
+        options["voice"] = payload.voice
+    if payload.resolution:
+        options["resolution"] = payload.resolution
+    media = MediaRequest(
+        kind=MediaKind(payload.kind),
+        prompt=payload.prompt,
+        duration_s=payload.duration_s,
+        aspect_ratio=payload.aspect_ratio,
+        options=options,
+    )
+    return await _generate_and_record(
+        request, production, media, payload.vault, role=payload.role, shot_id=shot_id
+    )
+
+
+@router.post("/internal/productions/{production_id}/storyboard/generate")
+async def generate_storyboard(
+    request: Request,
+    production_id: str,
+    payload: StoryboardRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Generate the planned storyboard frames from the approved script, one image each."""
+    pid = _route_id(production_id, "production_id")
+    production = _generation_guard(await _call(request, sp.get_production, pid))
+    script = dict((production.get("metadata") or {}).get("script") or {})
+    frames = [dict(f) for f in script.get("storyboard") or [] if isinstance(f, dict)]
+    if not frames:
+        raise HTTPException(status_code=409, detail="write the script before the storyboard")
+    aspect = "9:16" if any(
+        p in {"tiktok", "youtube_shorts", "instagram_reels"}
+        for p in (production.get("brief") or {}).get("platforms") or []
+    ) else "16:9"
+    made = 0
+    failures: list[dict[str, Any]] = []
+    for frame in frames:
+        if frame.get("status") != "planned" or made >= payload.limit:
+            continue
+        media = MediaRequest(kind=MediaKind.IMAGE, prompt=str(frame["prompt"]), aspect_ratio=aspect)
+        try:
+            asset = await _generate_and_record(
+                request, production, media, payload.vault,
+                role="storyboard", shot_id=str(frame["shot_id"]),
+            )
+        except HTTPException as exc:
+            frame["status"] = "failed"
+            frame["error"] = exc.detail
+            failures.append({"shot_id": frame["shot_id"], "status": exc.status_code})
+            if exc.status_code in {409, 502, 503} and not isinstance(exc.detail, dict):
+                break  # budget, provider or storage trouble: stop the run
+            continue
+        frame["status"] = "generated"
+        frame["asset_id"] = asset["asset_id"]
+        production["cost_actual_usd"] = (production.get("cost_actual_usd") or 0) + (
+            asset.get("cost_usd") or 0
+        )
+        made += 1
+    script["storyboard"] = frames
+    await _call(request, sp.update_production, pid, metadata={"script": script})
+    return {
+        "production_id": pid,
+        "generated": made,
+        "failed": failures,
+        "remaining": sum(1 for f in frames if f.get("status") == "planned"),
+        "storyboard": frames,
+    }
