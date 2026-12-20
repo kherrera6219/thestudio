@@ -452,10 +452,16 @@ services:
       RENDER_JOBS_DIR: /jobs
       RENDER_MAX_JOB_BYTES: ${RENDER_MAX_JOB_BYTES:-40000000000}
       RENDER_MAX_JOB_OUTPUT_BYTES: ${RENDER_MAX_JOB_OUTPUT_BYTES:-20000000000}
+      # Signed C2PA Content Credentials: on when chain.pem and key.pem are in
+      # deploy/c2pa (python scripts/make_c2pa_cert.py makes a local signer).
+      RENDER_C2PA_CERT_PATH: /run/c2pa/chain.pem
+      RENDER_C2PA_KEY_PATH: /run/c2pa/key.pem
+      RENDER_C2PA_ALG: ${RENDER_C2PA_ALG:-es256}
     networks:
       - render-net
     volumes:
       - render-jobs:/jobs
+      - ${STUDIO_C2PA_DIR:-./c2pa}:/run/c2pa:ro
     read_only: true
     tmpfs:
       - /tmp:size=${RENDER_TMP_SIZE:-6g}

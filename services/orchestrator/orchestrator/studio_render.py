@@ -262,6 +262,7 @@ async def _render_master(
     draft = provenance.ingredients_manifest(production, platform.key, ingredients)
     tags = provenance.embedded_tags(draft)
     spec["metadata"] = tags
+    spec["c2pa"] = provenance.c2pa_block(draft, tags)
     sources = {n: uri for n, uri in inputs.items() if n in names}
     staged = getattr(client, "render_staged", None)
     with tempfile.TemporaryDirectory(prefix="studio-master-") as scratch:
@@ -285,7 +286,7 @@ async def _render_master(
     if chapters and len(measurements.get("chapters") or []) != len(chapters):
         issues.append(f"{platform.label}: chapter markers missing from the master")
     manifest = provenance.final_manifest(
-        draft, master_sha256=str(stored["digest"]), embedded=tags
+        draft, master_sha256=str(stored["digest"]), embedded=tags, c2pa=result.get("c2pa")
     )
     manifest_body = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
     saved_manifest = await asyncio.to_thread(
@@ -298,7 +299,8 @@ async def _render_master(
         "disclosure": draft["disclosure"],
         "ingredients": draft["ingredients"],
         "embedded_tags": tags,
-        "c2pa_signed": False,
+        "c2pa_signed": manifest["c2pa_signed"],
+        "c2pa": manifest["c2pa"],
     }
     issues += provenance.check_master(
         {"metadata": {"provenance": record, "measurements": measurements}}

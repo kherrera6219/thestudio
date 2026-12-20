@@ -342,10 +342,17 @@ def build_command(
         audio_label = "amix"
     else:
         audio_label = "acat"
-    filters.append(
-        f"[{audio_label}]loudnorm=I={spec.target_lufs:g}:TP={spec.true_peak_db:g}:LRA=11,"
-        f"aresample={SAMPLE_RATE}[aout]"
+    silent = not spec.voice and spec.music is None and not any(
+        c.has_audio and not c.still for c in spec.clips
     )
+    if silent:
+        # loudnorm turns pure digital silence into NaN and the AAC encoder fails.
+        filters.append(f"[{audio_label}]anull[aout]")
+    else:
+        filters.append(
+            f"[{audio_label}]loudnorm=I={spec.target_lufs:g}:TP={spec.true_peak_db:g}:LRA=11,"
+            f"aresample={SAMPLE_RATE}[aout]"
+        )
 
     chapters_input = None
     if spec.chapters and chapters_path:
