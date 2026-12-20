@@ -4,18 +4,18 @@ import asyncio
 import logging
 import os
 from collections import defaultdict
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from .. import storage
+from .. import storage, storage_productions
 from ..agent_integrations import build_agent_integration_record, build_agent_integrations_snapshot
 from ..agent_registry import (
     AGENT_REGISTRY,
     AgentDefinition,
-    normalize_language,
     studio_mode_enabled,
     studio_roster,
 )
@@ -26,9 +26,9 @@ from ..heartbeat_service import (
     _workload_for_agent,
     probe_agent_health,
 )
-from ..mission_attention import is_system_mission, mission_is_blocked
-from ..models import AlertStateUpdate, MissionRecord
+from ..models import AlertStateUpdate
 from ..protocol_bus_producer import fetch_lane_activity
+from ..studio import workload
 from ._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 
 LOGGER = logging.getLogger(__name__)
@@ -52,9 +52,12 @@ KNOWN_ALERT_IDS = (
     "runtime-redis-unavailable",
     "runtime-db-unavailable",
     "runtime-protocol-not-ready",
-    "missions-failed-present",
-    "missions-completion-blocked",
+    "productions-waiting-on-you",
 )
+
+# Productions the operations views read per request. A studio runs a handful at a
+# time; the newest ones are the ones that matter.
+PRODUCTION_SCAN_LIMIT = 200
 
 
 def _alert_ack_redis_key(alert_id: str) -> str:
@@ -89,10 +92,6 @@ async def _save_alert_ack_state(redis_client: Any, alert_id: str, state: str) ->
 # ---------------------------------------------------------------------------
 
 
-def _normalize_pod_name(value: str) -> str:
-    return value.strip().lower().replace(" ", "").replace("-", "").replace("_", "")
-
-
 def _parse_iso_datetime(value: str | None) -> datetime | None:
     if not value:
         return None
@@ -113,12 +112,9 @@ def _build_operational_alerts(
     redis_ready: bool,
     db_ready: bool,
     protocol_ready: bool,
-    state_counts: dict[str, int],
-    blocked_completion_count: int,
+    waiting_on_you: list[Mapping[str, Any]] | None = None,
     limit: int,
     ack_states: dict[str, str] | None = None,
-    blocked_mission_ids: list[str] | None = None,
-    blocked_since: str | None = None,
 ) -> list[dict[str, Any]]:
     alerts: list[dict[str, Any]] = []
     now = datetime.now(UTC).isoformat()
@@ -133,7 +129,7 @@ def _build_operational_alerts(
                 "source": "orchestrator-runtime",
                 "created_at": now,
                 "recommendation": (
-                    "Restore Redis connectivity before accepting new mission intake load."
+                    "Restore Redis connectivity before starting new productions."
                 ),
             }
         )
@@ -147,7 +143,7 @@ def _build_operational_alerts(
                 "source": "orchestrator-runtime",
                 "created_at": now,
                 "recommendation": (
-                    "Restore database access before mission lifecycle transitions continue."
+                    "Restore database access before productions can move forward."
                 ),
             }
         )
@@ -163,55 +159,25 @@ def _build_operational_alerts(
                 "recommendation": "Verify protocol/topic definitions and schema loading paths.",
             }
         )
-    failed_count = int(state_counts.get("FAILED", 0))
-    if failed_count > 0:
+    waiting = list(waiting_on_you or [])
+    if waiting:
+        # Current state, not a count of past events: the alert names the productions
+        # parked on the operator and clears once they move.
+        noun = "production is" if len(waiting) == 1 else "productions are"
+        since_values = [str(item.get("since") or "") for item in waiting]
+        since = min((value for value in since_values if value), default=now)
         alerts.append(
             {
-                "alert_id": "missions-failed-present",
+                "alert_id": "productions-waiting-on-you",
                 "severity": "medium",
                 "state": "open",
-                "title": "Failed missions present",
-                "source": "mission-lifecycle",
-                "created_at": now,
+                "title": f"{len(waiting)} {noun} waiting on you",
+                "source": "production-pipeline",
+                "created_at": since,
+                "production_ids": [str(item.get("production_id") or "") for item in waiting],
                 "recommendation": (
-                    f"Review {failed_count} failed mission(s) and replay or remediate as needed."
-                ),
-            }
-        )
-    if blocked_mission_ids is not None:
-        # Current state, not a count of past events: the alert names the
-        # missions still parked by a completion gate and clears once they move.
-        blocked_ids = list(blocked_mission_ids)
-        if blocked_ids:
-            noun = "mission is" if len(blocked_ids) == 1 else "missions are"
-            alerts.append(
-                {
-                    "alert_id": "missions-completion-blocked",
-                    "severity": "high",
-                    "state": "open",
-                    "title": f"{len(blocked_ids)} {noun} blocked before completion",
-                    "source": "mission-lifecycle",
-                    "created_at": blocked_since or now,
-                    "mission_ids": blocked_ids,
-                    "recommendation": (
-                        "Open each mission's chain trace: the MISSION_COMPLETION_BLOCKED "
-                        "entry names the gate (runtime QC, spend cap, equivalence, "
-                        "security) and why it refused completion."
-                    ),
-                }
-            )
-    elif blocked_completion_count > 0:
-        alerts.append(
-            {
-                "alert_id": "missions-completion-blocked",
-                "severity": "high",
-                "state": "open",
-                "title": "Mission completion blocked by missing artifacts",
-                "source": "mission-lifecycle",
-                "created_at": blocked_since or now,
-                "recommendation": (
-                    "Review mission chain trace and ensure pod assignment or LogicNode "
-                    "evidence exists before completion."
+                    "Open each production: a shoot that stopped needs a decision (redo, "
+                    "raise the cap, or accept), and a finished cut waits for your screening."
                 ),
             }
         )
@@ -223,6 +189,7 @@ def _build_operational_alerts(
                 alert["state"] = acked_state
 
     return alerts[:limit]
+
 
 def _roster() -> tuple[AgentDefinition, ...]:
     """The live roster: the studio's under STUDIO_MODE, else this module's registry."""
@@ -247,88 +214,12 @@ def _build_operations_agents_snapshot(
     *,
     generated_at: datetime,
     runtime: dict[str, bool],
-    missions: list[MissionRecord],
-    pod_assignments: list[dict[str, Any]],
-    recent_events: list[Any],
+    productions: list[dict[str, Any]],
     agent_heartbeats: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    from ..models import MissionState  # local import avoids re-declaring at module level
-
-    # Internal Knowledge Lake rows are not work, and a completion-blocked
-    # mission is parked waiting for an operator, not being worked on.
-    missions = [mission for mission in missions if not is_system_mission(mission.mission_id)]
-    blocked_mission_ids = {
-        mission.mission_id for mission in missions if mission_is_blocked(mission)
-    }
-    active_states = {MissionState.queued, MissionState.running, MissionState.verified}
-    active_missions = [
-        mission
-        for mission in missions
-        if mission.state in active_states and mission.mission_id not in blocked_mission_ids
-    ]
-    active_mission_ids = {mission.mission_id for mission in active_missions}
-    verified_mission_ids = {
-        mission.mission_id
-        for mission in missions
-        if mission.state == MissionState.verified and mission.mission_id not in blocked_mission_ids
-    }
-    complete_mission_ids = {
-        mission.mission_id for mission in missions if mission.state == MissionState.complete
-    }
-    mission_by_id = {mission.mission_id: mission for mission in missions}
-
-    assignment_by_mission: dict[str, str] = {}
-    active_ids_by_pod: dict[str, list[str]] = defaultdict(list)
-    for assignment in pod_assignments:
-        mission_id = str(assignment.get("mission_id", ""))
-        pod_key = _normalize_pod_name(str(assignment.get("pod_name", "")))
-        if not mission_id or not pod_key:
-            continue
-        assignment_by_mission[mission_id] = pod_key
-        if mission_id in active_mission_ids:
-            active_ids_by_pod[pod_key].append(mission_id)
-
-    specialist_lookup: dict[tuple[str, str], str] = {}
-    specialist_missions: dict[str, list[str]] = {}
-    for agent in _roster():
-        if agent.category != "specialist":
-            continue
-        specialist_missions[agent.agent_id] = []
-        pod_key = _normalize_pod_name(agent.pod)
-        for specialty in agent.specialties:
-            specialist_lookup[(pod_key, normalize_language(specialty))] = agent.agent_id
-
-    for mission_id in sorted(active_mission_ids):
-        pod_key = assignment_by_mission.get(mission_id)
-        if not pod_key:
-            continue
-        mission = mission_by_id.get(mission_id)
-        if mission is None:
-            continue
-        normalized_language = normalize_language(mission.requested_target_language)
-        specialist_id = specialist_lookup.get((pod_key, normalized_language))
-        if specialist_id is None and pod_key == "poda":
-            specialist_id = "AGENT-14-PYTHON"
-        if specialist_id is not None:
-            specialist_missions.setdefault(specialist_id, []).append(mission_id)
-
-    pod_active_counts = {pod: len(ids) for pod, ids in active_ids_by_pod.items()}
-    recent_complete_events = 0
-    for event in recent_events:
-        if hasattr(event, "new_state"):
-            new_state = getattr(event, "new_state", "")
-            candidate = getattr(new_state, "value", new_state)
-        elif isinstance(event, dict):
-            candidate = event.get("new_state", "")
-        else:
-            candidate = ""
-        if str(candidate).upper() == "COMPLETE":
-            recent_complete_events += 1
-    deployment_backlog = max(len(complete_mission_ids), recent_complete_events)
-
-    sorted_active_ids = sorted(active_mission_ids)
-    sorted_verified_ids = sorted(verified_mission_ids)
-    sorted_complete_ids = sorted(complete_mission_ids)
+    """Every roster agent with its state and the productions it is working on."""
+    work = workload.work_by_role(productions)
+    production_backlog = workload.backlog(productions)
     heartbeat_map = {
         str(record.get("agent_id", "")): record
         for record in agent_heartbeats
@@ -341,40 +232,13 @@ def _build_operations_agents_snapshot(
 
     agents_payload: list[dict[str, Any]] = []
     for agent in _roster():
-        pod_key = _normalize_pod_name(agent.pod)
         live_record = heartbeat_map.get(agent.agent_id)
         integration_record = integration_map.get(agent.agent_id, {})
         persona_profile = integration_record.get("persona_profile", {})
         heartbeat_age_seconds: int | None = None
         heartbeat_source = "heuristic"
-
-        if agent.category in {"interface", "executive"}:
-            queue_depth = len(active_mission_ids)
-            related_missions = sorted_active_ids
-        elif agent.category == "support":
-            if agent.short_code == "HW":
-                related_missions = sorted(active_ids_by_pod.get("podb", []))
-                queue_depth = len(related_missions)
-            elif agent.short_code == "TESTER":
-                related_missions = sorted_verified_ids
-                queue_depth = len(related_missions)
-            elif agent.short_code == "DEPLOY":
-                related_missions = sorted_complete_ids
-                queue_depth = deployment_backlog
-            else:
-                related_missions = sorted_active_ids
-                queue_depth = len(related_missions)
-        elif agent.category in {"pod_manager", "pod_audit"}:
-            related_missions = sorted(active_ids_by_pod.get(pod_key, []))
-            queue_depth = len(related_missions)
-        else:
-            related_missions = sorted(specialist_missions.get(agent.agent_id, []))
-            queue_depth = len(related_missions)
-
-        if agent.agent_id.startswith("STUDIO-"):
-            # Studio roles work on productions, not factory missions.
-            related_missions = []
-            queue_depth = 0
+        related_productions = list(work.get(agent.agent_id, []))
+        queue_depth = len(related_productions)
 
         probe = probe_agent_health(agent)
         live_health_probe = bool(probe.get("live_health_probe", False))
@@ -386,12 +250,12 @@ def _build_operations_agents_snapshot(
             state = str(live_record.get("state", "IDLE")).upper()
             queue_depth = max(0, int(live_record.get("queue_depth", 0)))
             workload_pct = min(100, max(0, int(live_record.get("workload_pct", 0))))
-            live_missions = live_record.get("active_mission_ids", [])
-            if isinstance(live_missions, list):
-                related_missions = [
-                    mission_id
-                    for mission_id in (str(value) for value in live_missions)
-                    if mission_id
+            # The heartbeat table's column is still named for missions; it holds
+            # production ids now.
+            live_ids = live_record.get("active_mission_ids", [])
+            if isinstance(live_ids, list):
+                related_productions = [
+                    value for value in (str(item) for item in live_ids) if value
                 ][:25]
             metadata = live_record.get("metadata", {})
             if isinstance(metadata, dict):
@@ -446,7 +310,7 @@ def _build_operations_agents_snapshot(
                 "queue_depth": queue_depth,
                 "workload_pct": workload_pct,
                 "last_heartbeat_iso": heartbeat_iso,
-                "active_mission_ids": related_missions[:25],
+                "active_production_ids": related_productions[:25],
                 "runtime_class": agent.runtime_class,
                 "heartbeat_source": heartbeat_source,
                 "heartbeat_age_seconds": heartbeat_age_seconds,
@@ -471,13 +335,7 @@ def _build_operations_agents_snapshot(
         "total_agents": len(agents_payload),
         "roster": "studio" if studio_mode_enabled() else "factory",
         "runtime": runtime,
-        "mission_backlog": {
-            "active": len(active_mission_ids),
-            "verified": len(verified_mission_ids),
-            "blocked": len(blocked_mission_ids),
-            "complete": len(complete_mission_ids),
-            "assigned_active": sum(pod_active_counts.values()),
-        },
+        "production_backlog": production_backlog,
         "tier_counts": dict(sorted(tier_counts.items())),
         "pod_counts": dict(sorted(pod_counts.items())),
         "state_counts": dict(sorted(state_counts.items())),
@@ -485,18 +343,20 @@ def _build_operations_agents_snapshot(
     }
 
 
-async def _blocked_mission_ids(app: Any) -> list[str]:
-    """Completion-blocked mission ids; [] if storage cannot answer.
+async def _list_productions(app: Any) -> list[dict[str, Any]]:
+    """The newest productions; [] if storage cannot answer.
 
-    The summary and alerts feeds must keep working when this optional lookup
-    fails, so a storage error degrades to "none known" instead of a 500.
+    The summary and alerts feeds must keep working when this lookup fails, so a
+    storage error degrades to "none known" instead of a 500.
     """
     try:
         return await asyncio.to_thread(
-            storage.list_completion_blocked_mission_ids, app.state.settings
+            storage_productions.list_productions,
+            app.state.settings,
+            limit=PRODUCTION_SCAN_LIMIT,
         )
     except Exception as exc:  # noqa: BLE001 - feed stays up; cause is logged
-        LOGGER.warning("failed to list completion-blocked missions: %s", type(exc).__name__)
+        LOGGER.warning("failed to list productions: %s", type(exc).__name__)
         return []
 
 
@@ -510,14 +370,8 @@ async def get_operations_summary(
     app = request.app
     _main._initialize_app_state(app)
     redis_ready, db_ready = await _main.ensure_runtime_ready(app)
-    state_counts = await asyncio.to_thread(storage.mission_state_counts, app.state.settings)
-    blocked_mission_ids = await _blocked_mission_ids(app) if db_ready else []
-    pod_assignments = await asyncio.to_thread(storage.list_pod_assignments, app.state.settings, 500)
-
-    pod_counts: dict[str, int] = {}
-    for record in pod_assignments:
-        pod_name = str(record.get("pod_name", "unknown"))
-        pod_counts[pod_name] = pod_counts.get(pod_name, 0) + 1
+    productions = await _list_productions(app) if db_ready else []
+    production_backlog = workload.backlog(productions)
 
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
     
@@ -556,12 +410,13 @@ async def get_operations_summary(
             "jaeger_ready": jaeger_ready,
             "protocol_ready": protocol_ready,
         },
-        "mission_state_counts": state_counts,
-        "blocked_mission_ids": blocked_mission_ids,
+        "production_status_counts": production_backlog["status_counts"],
+        "waiting_production_ids": [
+            item["production_id"] for item in production_backlog["waiting_on_you"]
+        ],
         "knowledge_embedding_provider": str(
             getattr(app.state.settings, "knowledge_embedding_provider", "") or "none"
         ).lower(),
-        "pod_assignment_counts": pod_counts,
         "lane_activity": lane_activity,
         "database_diagnostics": db_diagnostics,
     }
@@ -570,9 +425,6 @@ async def get_operations_summary(
 @router.get("/internal/operations/agents")
 async def get_operations_agents(
     request: Request,
-    mission_limit: int = Query(default=1000, ge=50, le=5000),
-    assignment_limit: int = Query(default=1000, ge=50, le=5000),
-    event_limit: int = Query(default=300, ge=50, le=2000),
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
     import orchestrator.main as _main
@@ -585,28 +437,16 @@ async def get_operations_agents(
         await _main.probe_optional_stores(app.state.settings, only_when_enabled=False)
     )
 
-    missions: list[MissionRecord] = []
-    pod_assignments: list[dict[str, Any]] = []
-    recent_events: list[Any] = []
+    productions: list[dict[str, Any]] = []
     agent_heartbeats: list[dict[str, Any]] = []
     runtime_error: str | None = None
 
     if db_ready:
         try:
-            missions = await asyncio.to_thread(
-                storage.list_missions,
+            productions = await asyncio.to_thread(
+                storage_productions.list_productions,
                 app.state.settings,
-                mission_limit,
-            )
-            pod_assignments = await asyncio.to_thread(
-                storage.list_pod_assignments,
-                app.state.settings,
-                assignment_limit,
-            )
-            recent_events = await asyncio.to_thread(
-                storage.list_recent_mission_events,
-                app.state.settings,
-                event_limit,
+                limit=PRODUCTION_SCAN_LIMIT,
             )
             agent_heartbeats = await asyncio.to_thread(
                 storage.list_agent_heartbeats,
@@ -616,11 +456,9 @@ async def get_operations_agents(
         except Exception:
             # str(exc) on a storage failure carries the driver's message, which
             # for psycopg includes the connection string -- host, port, database
-            # and user. This snapshot is served to the operator console, so that
-            # detail crossed a trust boundary for no operational gain: the
-            # console only needs to know the data is unavailable. The full
-            # exception, traceback included, goes to the service log where an
-            # operator can already read it.
+            # and user. This snapshot is served to the operator console, so the
+            # console only learns the data is unavailable; the full exception
+            # goes to the service log.
             db_ready = False
             runtime_error = "operations data temporarily unavailable"
             LOGGER.exception("operations agents snapshot could not read storage")
@@ -637,9 +475,7 @@ async def get_operations_agents(
     snapshot = _build_operations_agents_snapshot(
         generated_at=datetime.now(UTC),
         runtime=runtime,
-        missions=missions,
-        pod_assignments=pod_assignments,
-        recent_events=recent_events,
+        productions=productions,
         agent_heartbeats=agent_heartbeats,
     )
     if runtime_error:
@@ -665,8 +501,12 @@ async def get_operations_events(
 
     app = request.app
     await _main._ensure_db_ready(app)
-    events = await asyncio.to_thread(storage.list_recent_mission_events, app.state.settings, limit)
-    return [event.model_dump() for event in events]
+    productions = await asyncio.to_thread(
+        storage_productions.list_productions,
+        app.state.settings,
+        limit=min(limit, PRODUCTION_SCAN_LIMIT),
+    )
+    return workload.activity_events(productions, limit)
 
 
 @router.get("/internal/operations/agent-events")
@@ -693,26 +533,8 @@ async def get_operations_alerts(
     app = request.app
     _main._initialize_app_state(app)
     redis_ready, db_ready = await _main.ensure_runtime_ready(app)
-    state_counts = await asyncio.to_thread(storage.mission_state_counts, app.state.settings)
-    recent_events = await asyncio.to_thread(
-        storage.list_recent_mission_events,
-        app.state.settings,
-        500,
-    )
-    blocked_events = [
-        event
-        for event in recent_events
-        if getattr(event, "event_type", "") == "MISSION_COMPLETION_BLOCKED"
-    ]
-    blocked_completion_count = len(blocked_events)
-    blocked_mission_ids = await _blocked_mission_ids(app) if db_ready else []
-    blocked_set = set(blocked_mission_ids)
-    blocked_times = [
-        event.ts
-        for event in blocked_events
-        if getattr(event, "mission_id", None) in blocked_set and getattr(event, "ts", None)
-    ]
-    blocked_since = min(blocked_times).isoformat() if blocked_times else None
+    productions = await _list_productions(app) if db_ready else []
+    waiting_on_you = workload.backlog(productions)["waiting_on_you"]
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
     redis_client = getattr(app.state, "redis", None) if redis_ready else None
     ack_states = await _load_alert_ack_states(redis_client, list(KNOWN_ALERT_IDS))
@@ -720,12 +542,9 @@ async def get_operations_alerts(
         redis_ready=redis_ready,
         db_ready=db_ready,
         protocol_ready=protocol_ready,
-        state_counts=state_counts,
-        blocked_completion_count=blocked_completion_count,
+        waiting_on_you=waiting_on_you,
         limit=limit,
         ack_states=ack_states,
-        blocked_mission_ids=blocked_mission_ids,
-        blocked_since=blocked_since,
     )
 
 

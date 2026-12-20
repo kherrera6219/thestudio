@@ -22,17 +22,16 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from . import storage
+from . import storage, storage_productions
 from .agent_registry import (
     AGENT_REGISTRY,
     AgentDefinition,
-    normalize_language,
     studio_mode_enabled,
     studio_roster,
 )
-from .mission_attention import is_system_mission, mission_is_blocked
-from .models import AgentHeartbeatUpsert, MissionRecord, MissionState
+from .models import AgentHeartbeatUpsert
 from .runtime import ensure_runtime_ready
+from .studio import workload
 
 LOGGER = logging.getLogger(__name__)
 
@@ -49,16 +48,14 @@ AGENT_AUTOFILL_NON_POD_HEARTBEATS = (
     in {"1", "true", "yes", "on"}
 )
 
-# agent-runtime sends heartbeats on the same AGENT_HEARTBEAT_INTERVAL_SECONDS env var
-# but defaults to 15 s (vs the orchestrator's 5 s default). The stale threshold must
-# exceed the maximum possible interval to prevent agents from appearing spuriously stale.
+# The stale threshold must exceed a few heartbeat intervals so a slow loop iteration
+# does not make every role look stale.
 _MIN_SAFE_STALE_SECONDS = max(AGENT_HEARTBEAT_INTERVAL_SECONDS * 3, 20)
 if AGENT_HEARTBEAT_STALE_SECONDS < _MIN_SAFE_STALE_SECONDS:
     import logging as _logging
     _logging.getLogger(__name__).warning(
         "AGENT_HEARTBEAT_STALE_SECONDS=%d is less than 3× the orchestrator heartbeat "
-        "interval (%gs). pod/specialist agents using a longer heartbeat interval "
-        "(default 15 s) may appear spuriously stale. Recommend >= %d s.",
+        "interval (%gs); roles may appear spuriously stale. Recommend >= %d s.",
         AGENT_HEARTBEAT_STALE_SECONDS,
         AGENT_HEARTBEAT_INTERVAL_SECONDS,
         int(_MIN_SAFE_STALE_SECONDS),
@@ -258,57 +255,28 @@ async def _upsert_agent_heartbeat(
     return record
 
 
+# How many productions the heartbeat loop and the operations views look at.
+PRODUCTION_SCAN_LIMIT = 200
+
+
 def _build_non_pod_heartbeat_payloads(
     *,
     runtime: dict[str, bool],
-    missions: list[MissionRecord],
+    productions: list[dict[str, Any]],
 ) -> list[AgentHeartbeatUpsert]:
-    # Synthesized agents show work only for missions that are actually moving:
-    # not the internal Knowledge Lake rows, and not missions a completion gate
-    # has parked in VERIFIED (those wait on an operator, nobody is working them).
-    missions = [
-        mission
-        for mission in missions
-        if not is_system_mission(mission.mission_id) and not mission_is_blocked(mission)
-    ]
-    active_states = {MissionState.queued, MissionState.running, MissionState.verified}
-    active_missions = [mission for mission in missions if mission.state in active_states]
-    verified_missions = [mission for mission in missions if mission.state == MissionState.verified]
-    active_ids = sorted({mission.mission_id for mission in active_missions})
-    verified_ids = sorted({mission.mission_id for mission in verified_missions})
+    """Synthesized heartbeats for every role, with the productions it is working on.
 
-    systems_languages = {"go", "rust", "c", "cpp", "zig"}
-    systems_ids: list[str] = []
-    for mission in active_missions:
-        normalized_language = normalize_language(mission.requested_target_language)
-        if normalized_language in systems_languages:
-            systems_ids.append(mission.mission_id)
-    systems_ids = sorted(set(systems_ids))
+    Studio roles take their work from ``studio.workload``: a production keeps the
+    roles of its current stage busy until it waits on the operator. Factory agents
+    (STUDIO_MODE off) have no production work.
+    """
+    work = workload.work_by_role(productions)
 
     payloads: list[AgentHeartbeatUpsert] = []
     for agent in _roster():
-        # Only roles with no worker process of their own get a synthesized heartbeat:
-        # the factory's interface/executive/support ring, and every studio role.
         if agent.runtime_class != "synthesized_heartbeat":
             continue
-
-        if agent.category in {"interface", "executive"}:
-            related = active_ids
-        elif agent.short_code == "TESTER":
-            related = verified_ids
-        elif agent.short_code == "DEPLOY":
-            # Deployment readiness runs as a mission leaves VERIFIED; finished
-            # missions are not queued work.
-            related = verified_ids
-        elif agent.short_code == "HW":
-            related = systems_ids
-        else:
-            related = active_ids
-        if agent.agent_id.startswith("STUDIO-"):
-            # Studio roles work on productions, not factory missions; their
-            # production queues are wired in as each pipeline phase lands.
-            related = []
-
+        related = work.get(agent.agent_id, [])
         queue_depth = len(related)
         state = _state_for_agent(
             category=agent.category,
@@ -321,16 +289,13 @@ def _build_non_pod_heartbeat_payloads(
             state=state,
             queue_depth=queue_depth,
         )
-        is_synthesized = (
-            getattr(agent, "runtime_class", "synthesized_heartbeat") == "synthesized_heartbeat"
-        )
-        probe = probe_agent_health(agent)
         payloads.append(
             AgentHeartbeatUpsert(
                 agent_id=agent.agent_id,
                 state=state,
                 queue_depth=queue_depth,
                 workload_pct=workload_pct,
+                # Stored in the heartbeat table's work-id column; they are production ids.
                 active_mission_ids=related[:25],
                 metadata={
                     "source": "orchestrator-autofill",
@@ -339,9 +304,10 @@ def _build_non_pod_heartbeat_payloads(
                     "pod": agent.pod,
                     "category": agent.category,
                     "role": agent.role,
-                    "live_health_probe": False if is_synthesized else bool(probe["live_health_probe"]),
-                    "latency_ms": None if is_synthesized else probe["latency_ms"],
-                    "rss_bytes": None if is_synthesized else probe["rss_bytes"],
+                    "work_kind": "production",
+                    "live_health_probe": False,
+                    "latency_ms": None,
+                    "rss_bytes": None,
                 },
             )
         )
@@ -363,13 +329,17 @@ async def agent_heartbeat_loop(app: FastAPI) -> None:
                 await asyncio.sleep(AGENT_HEARTBEAT_INTERVAL_SECONDS)
                 continue
 
-            missions = await asyncio.to_thread(storage.list_missions, app.state.settings, 2000)
+            productions = await asyncio.to_thread(
+                storage_productions.list_productions,
+                app.state.settings,
+                limit=PRODUCTION_SCAN_LIMIT,
+            )
             runtime = {
                 "redis_ready": bool(getattr(app.state, "redis_ready", False)),
                 "db_ready": bool(getattr(app.state, "db_ready", False)),
                 "protocol_ready": bool(getattr(app.state, "protocol_ready", False)),
             }
-            payloads = _build_non_pod_heartbeat_payloads(runtime=runtime, missions=missions)
+            payloads = _build_non_pod_heartbeat_payloads(runtime=runtime, productions=productions)
             for payload in payloads:
                 await _upsert_agent_heartbeat(app, payload, emit_stream_event=True)
         except asyncio.CancelledError:

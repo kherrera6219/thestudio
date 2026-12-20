@@ -1276,42 +1276,6 @@
         "operationId": "get_operations_agents_internal_operations_agents_get",
         "parameters": [
           {
-            "in": "query",
-            "name": "mission_limit",
-            "required": false,
-            "schema": {
-              "default": 1000,
-              "maximum": 5000,
-              "minimum": 50,
-              "title": "Mission Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "assignment_limit",
-            "required": false,
-            "schema": {
-              "default": 1000,
-              "maximum": 5000,
-              "minimum": 50,
-              "title": "Assignment Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "event_limit",
-            "required": false,
-            "schema": {
-              "default": 300,
-              "maximum": 2000,
-              "minimum": 50,
-              "title": "Event Limit",
-              "type": "integer"
-            }
-          },
-          {
             "in": "header",
             "name": "x-api-key",
             "required": false,

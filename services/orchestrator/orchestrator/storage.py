@@ -1,18 +1,12 @@
-"""storage.py — Re-export façade for the orchestrator storage layer.
-
-The storage layer is split across domain modules for maintainability.
-This module re-exports every public symbol so all existing callers
-(``from . import storage; storage.fetch_mission(...)``) continue
-working unchanged.
+"""storage.py — Re-export façade for the orchestrator's shared storage layer.
 
 Domain modules
 --------------
-storage_core        — DB connection, helpers, PodAssignmentConflictError
-storage_missions    — Mission CRUD, state-event log, partition-result recording
-storage_pods        — Pod assignments, project aggregation
-storage_logicnodes  — LogicNode and knowledge-fragment persistence
-storage_artifacts   — Audit reports, review approvals, build artifacts
-storage_agents      — Agent heartbeats and runtime event log
+storage_core        — DB connection pool, schema bootstrap, JSON helpers, diagnostics
+storage_agents      — Agent heartbeats, runtime event log, audit pruning
+
+Studio records have their own modules (``storage_productions``, ``storage_spend``,
+``storage_benchmark``), imported directly by the routes that use them.
 """
 from __future__ import annotations
 
@@ -21,28 +15,11 @@ from .storage_agents import (
     get_agent_heartbeat,
     insert_agent_action_event,
     list_agent_heartbeats,
-    list_mission_agent_action_events,
-    list_project_agent_action_events,
     list_recent_agent_events,
     prune_audit_tables,
     upsert_agent_heartbeat,
 )
-from .storage_artifacts import (
-    get_build_artifact,
-    get_review_approval,
-    get_runtime_qc_report,
-    get_testdata_manifest,
-    insert_runtime_qc_report,
-    insert_testdata_manifest,
-    list_audit_reports,
-    list_build_artifacts,
-    list_recent_audit_reports,
-    upsert_audit_report,
-    upsert_build_artifact,
-    upsert_review_approval,
-)
 from .storage_core import (
-    PodAssignmentConflictError,
     _json_to_dict,
     _json_to_list,
     _to_iso,
@@ -53,48 +30,9 @@ from .storage_core import (
     get_database_diagnostics,
     init_connection_pool,
 )
-from .storage_logicnodes import (
-    list_knowledge,
-    list_logicnodes,
-    list_recent_logicnodes,
-    upsert_knowledge,
-    upsert_knowledge_batch,
-    upsert_logicnode,
-    upsert_logicnodes_batch,
-)
-from .storage_missions import (
-    approve_mission_spend_cap,
-    count_missions,
-    fetch_mission,
-    insert_mission_event,
-    list_completion_blocked_mission_ids,
-    list_legacy_vaults,
-    list_mission_events,
-    list_missions,
-    list_missions_in_states,
-    list_recent_mission_events,
-    merge_mission_metadata_fields,
-    mission_state_counts,
-    persist_intake_mission,
-    record_partition_result,
-    row_to_mission,
-    scrub_mission_vaults,
-    transition_mission_state,
-    update_mission_metadata,
-    upsert_mission,
-)
-from .storage_pods import (
-    PROVISIONAL_ASSIGNED_BY,
-    get_pod_assignment,
-    is_provisional_assignment,
-    list_pod_assignments,
-    summarize_projects,
-    upsert_pod_assignment,
-)
 
 __all__ = [
     # core
-    "PodAssignmentConflictError",
     "db_connect",
     "get_connection",
     "get_database_diagnostics",
@@ -104,55 +42,6 @@ __all__ = [
     "_to_iso",
     "_json_to_dict",
     "_json_to_list",
-    # missions
-    "row_to_mission",
-    "upsert_mission",
-    "persist_intake_mission",
-    "fetch_mission",
-    "update_mission_metadata",
-    "merge_mission_metadata_fields",
-    "list_legacy_vaults",
-    "scrub_mission_vaults",
-    "list_missions",
-    "list_missions_in_states",
-    "insert_mission_event",
-    "list_mission_events",
-    "list_recent_mission_events",
-    "transition_mission_state",
-    "approve_mission_spend_cap",
-    "count_missions",
-    "list_completion_blocked_mission_ids",
-    "mission_state_counts",
-    "record_partition_result",
-    # pods
-    "PROVISIONAL_ASSIGNED_BY",
-    "upsert_pod_assignment",
-    "get_pod_assignment",
-    "is_provisional_assignment",
-    "list_pod_assignments",
-    "summarize_projects",
-    # projects
-    # logicnodes
-    "upsert_logicnode",
-    "upsert_logicnodes_batch",
-    "list_logicnodes",
-    "list_recent_logicnodes",
-    "upsert_knowledge",
-    "upsert_knowledge_batch",
-    "list_knowledge",
-    # artifacts
-    "upsert_audit_report",
-    "list_audit_reports",
-    "list_recent_audit_reports",
-    "upsert_review_approval",
-    "get_review_approval",
-    "upsert_build_artifact",
-    "list_build_artifacts",
-    "get_build_artifact",
-    "insert_testdata_manifest",
-    "get_testdata_manifest",
-    "insert_runtime_qc_report",
-    "get_runtime_qc_report",
     # agents
     "create_agent_action_event",
     "upsert_agent_heartbeat",
@@ -160,7 +49,5 @@ __all__ = [
     "list_agent_heartbeats",
     "list_recent_agent_events",
     "insert_agent_action_event",
-    "list_mission_agent_action_events",
-    "list_project_agent_action_events",
     "prune_audit_tables",
 ]

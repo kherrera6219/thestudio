@@ -13,18 +13,6 @@ DEFAULT_SUITES: dict[str, dict[str, Any]] = {
         "latest_file": "docs/evidence/operator_route_oidc_matrix_latest.json",
         "history_file": "docs/evidence/operator_route_oidc_matrix_history.jsonl",
     },
-    "dedicated_agent_canary_trend": {
-        "latest_file": "docs/evidence/dedicated_agent_canary_trend_latest.json",
-        "history_file": "docs/evidence/dedicated_agent_canary_trend_history.jsonl",
-    },
-    "langgraph_v2_prototype_matrix": {
-        "latest_file": "docs/evidence/langgraph_v2_prototype_matrix_latest.json",
-        "history_file": "docs/evidence/langgraph_v2_prototype_matrix_history.jsonl",
-    },
-    "mission_artifact_qualification": {
-        "latest_file": "docs/evidence/mission_artifact_qualification_latest.json",
-        "history_file": "docs/evidence/mission_artifact_qualification_history.jsonl",
-    },
 }
 
 

@@ -1,7 +1,7 @@
 import type {
   GatewayHealth,
   LiveStateStreamEvent,
-  MissionEvent,
+  ProductionActivityEvent,
   MissionRecord,
   OperationsAgentIntegrationsSnapshot,
   OperationsAgentsSnapshot,
@@ -12,7 +12,6 @@ import type {
 import type {
   ErrorResponseBody,
   FactoryErrorPayload,
-  OperationsAgentsQuery,
   OperationsLogicNodesQuery,
 } from "./types/api";
 
@@ -340,21 +339,18 @@ export async function getOperationsSummary(): Promise<OperationsSummary> {
   return fetchJson<OperationsSummary>(missionApiUrl("/v1/operations/summary"));
 }
 
-export async function getOperationsAgents(params?: OperationsAgentsQuery): Promise<OperationsAgentsSnapshot> {
-  const searchParams = new URLSearchParams({
-    mission_limit: String(params?.missionLimit ?? 1000),
-    assignment_limit: String(params?.assignmentLimit ?? 1000),
-    event_limit: String(params?.eventLimit ?? 300),
-  });
-  return fetchJson<OperationsAgentsSnapshot>(missionApiUrl(`/v1/operations/agents?${searchParams.toString()}`));
+export async function getOperationsAgents(): Promise<OperationsAgentsSnapshot> {
+  return fetchJson<OperationsAgentsSnapshot>(missionApiUrl("/v1/operations/agents"));
 }
 
 export async function getOperationsAgentIntegrations(): Promise<OperationsAgentIntegrationsSnapshot> {
   return fetchJson<OperationsAgentIntegrationsSnapshot>(missionApiUrl("/v1/operations/agent-integrations"));
 }
 
-export async function listOperationsEvents(limit: number): Promise<MissionEvent[]> {
-  return fetchJson<MissionEvent[]>(missionApiUrl(`/v1/operations/events?limit=${limit}`));
+export async function listOperationsEvents(limit: number): Promise<ProductionActivityEvent[]> {
+  return fetchJson<ProductionActivityEvent[]>(
+    missionApiUrl(`/v1/operations/events?limit=${limit}`),
+  );
 }
 
 export async function listOperationsLogicNodes(params: OperationsLogicNodesQuery): Promise<OperationsLogicNodeRecord[]> {

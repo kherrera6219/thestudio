@@ -907,11 +907,7 @@ export interface operations {
     };
     get_operations_agents_v1_operations_agents_get: {
         parameters: {
-            query?: {
-                mission_limit?: number;
-                assignment_limit?: number;
-                event_limit?: number;
-            };
+            query?: never;
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;

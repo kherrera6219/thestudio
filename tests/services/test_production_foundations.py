@@ -196,7 +196,6 @@ def test_orchestrator_echoes_correlation_id_header(monkeypatch) -> None:
         return True, True
 
     monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
-    monkeypatch.setattr(orchestrator_main.storage, "count_missions", lambda *_: 0)
     client = TestClient(orchestrator_app)
     response = client.get("/health", headers={"x-request-id": "orchestrator-correlation-123"})
 

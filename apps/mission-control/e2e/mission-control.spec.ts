@@ -587,7 +587,7 @@ async function setupMissionControlApiMocks(page: Page, options: MockOptions = {}
         last_heartbeat_iso: new Date().toISOString(),
         runtime_class: "shared_worker",
         heartbeat_source: "live",
-        active_mission_ids: [activeMissionId],
+        active_production_ids: [activeMissionId],
         persona_profile: personaProfile("AGENT-01-PM"),
       };
       return fulfillJson(route, 200, {
@@ -599,11 +599,10 @@ async function setupMissionControlApiMocks(page: Page, options: MockOptions = {}
           protocol_ready: true,
           consumer_running: true,
         },
-        mission_backlog: {
+        production_backlog: {
+          status_counts: { in_production: 1 },
           active: 1,
-          verified: missions.filter((item) => item.state === "VERIFIED").length,
-          complete: missions.filter((item) => item.state === "COMPLETE").length,
-          assigned_active: 1,
+          waiting_on_you: [],
         },
         tier_counts: { manager: 1 },
         pod_counts: { core: 1 },

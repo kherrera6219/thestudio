@@ -49,11 +49,15 @@ export type MissionRecord = {
   created_at: string;
 };
 
-export type MissionEvent = {
-  mission_id?: string;
+/** One production's latest status change, newest first, from /v1/operations/events. */
+export type ProductionActivityEvent = {
+  production_id: string;
+  title?: string;
   previous_state: string | null;
   new_state: string;
   event_type: string;
+  /** The last production run's outcome (metadata.pipeline.status), if it has run. */
+  run_status?: string | null;
   ts: string;
 };
 
@@ -761,14 +765,13 @@ export type OperationsSummary = {
     protocol_ready: boolean;
     consumer_running: boolean;
   };
-  // Excludes the internal Knowledge Lake bootstrap missions.
-  mission_state_counts: Record<string, number>;
-  // Missions parked by a completion gate (still VERIFIED). Absent on older
-  // orchestrators.
-  blocked_mission_ids?: string[];
+  // Productions by status (draft, brief_locked, in_production, in_review, delivered,
+  // cancelled), over the newest 200.
+  production_status_counts: Record<string, number>;
+  // Productions waiting on the operator: a shoot decision or a screening.
+  waiting_production_ids: string[];
   // KNOWLEDGE_EMBEDDING_PROVIDER the orchestrator is running with.
   knowledge_embedding_provider?: string;
-  pod_assignment_counts: Record<string, number>;
   active_lifecycle_tasks: number;
   // PBLA-05: null when protocol-bus-mcp is unreachable — never blocks the
   // rest of the summary.
@@ -917,7 +920,8 @@ export type OperationsAgentRecord = {
   last_heartbeat_iso: string;
   heartbeat_age_seconds?: number | null;
   heartbeat_source?: AgentHeartbeatSource | null;
-  active_mission_ids: string[];
+  /** The productions this role is working on now. */
+  active_production_ids: string[];
   runtime_class: AgentRuntimeClass;
   persona_profile: OperationsAgentPersonaProfile;
   /** Studio roles only: the role's model tier. */
@@ -943,13 +947,16 @@ export type OperationsAgentsSnapshot = {
     langgraph_fail_open?: boolean | null;
     langgraph_checkpointer?: string | null;
   };
-  mission_backlog: {
+  production_backlog: {
+    status_counts: Record<string, number>;
+    /** Productions not yet delivered or cancelled. */
     active: number;
-    verified: number;
-    // Completion-blocked missions, excluded from active/verified.
-    blocked?: number;
-    complete: number;
-    assigned_active: number;
+    waiting_on_you: {
+      production_id: string;
+      title: string;
+      reason: "decision" | "screening";
+      since: string;
+    }[];
   };
   tier_counts: Record<string, number>;
   pod_counts: Record<string, number>;

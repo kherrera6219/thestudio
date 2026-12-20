@@ -70,7 +70,7 @@ export function CommandPalette() {
     void listStudioProductions()
       .then(setProductions)
       .catch(() => {});
-    void getOperationsAgents({ missionLimit: 50, assignmentLimit: 50, eventLimit: 50 })
+    void getOperationsAgents()
       .then((snap) =>
         setAgents(
           snap.agents.map((a) => ({

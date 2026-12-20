@@ -3,7 +3,6 @@
 Covers:
 - init_connection_pool / get_connection / close_connection_pool lifecycle
   (Fix 1: psycopg ConnectionPool)
-- upsert_logicnodes_batch / upsert_knowledge_batch (Fix 6: batch inserts)
 """
 import importlib
 import sys
@@ -17,7 +16,6 @@ sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 storage = importlib.import_module("orchestrator.storage")
 storage_core = importlib.import_module("orchestrator.storage_core")
-storage_logicnodes = importlib.import_module("orchestrator.storage_logicnodes")
 orchestrator_settings = importlib.import_module("orchestrator.settings")
 
 Settings = orchestrator_settings.Settings
@@ -178,59 +176,3 @@ def test_init_connection_pool_raises_without_dependency(monkeypatch):
 
 
 # --- Fix 6: batch inserts -------------------------------------------------
-
-
-def test_upsert_logicnodes_batch_executes_many():
-    cursor = FakeCursor()
-    conn = FakeConn(cursor)
-    nodes = [
-        {"node_id": "n1", "node": {"k": 1}, "created_at": "2026-03-01T00:00:00+00:00"},
-        {"node_id": "n2", "node": {"k": 2}, "created_at": "2026-03-01T00:00:01+00:00"},
-    ]
-    affected = storage_logicnodes.upsert_logicnodes_batch(conn, "m1", nodes)
-
-    assert affected == 2
-    assert len(cursor.executemany_calls) == 1
-    query, params = cursor.executemany_calls[0]
-    assert "mission_logicnodes" in query
-    assert "ON CONFLICT (mission_id, node_id)" in query
-    assert params[0] == ("m1", "n1", '{"k": 1}', "2026-03-01T00:00:00+00:00")
-
-
-def test_upsert_logicnodes_batch_empty_is_noop():
-    cursor = FakeCursor()
-    conn = FakeConn(cursor)
-    assert storage_logicnodes.upsert_logicnodes_batch(conn, "m1", []) == 0
-    assert cursor.executemany_calls == []
-
-
-def test_upsert_knowledge_batch_executes_many():
-    cursor = FakeCursor()
-    conn = FakeConn(cursor)
-    items = [
-        {"knowledge_id": "k1", "content": {"a": 1}, "created_at": "2026-03-01T00:00:00+00:00"},
-        {"knowledge_id": "k2", "content": {"a": 2}, "created_at": "2026-03-01T00:00:01+00:00"},
-    ]
-    affected = storage_logicnodes.upsert_knowledge_batch(conn, "m1", items)
-
-    assert affected == 2
-    assert len(cursor.executemany_calls) == 1
-    query, params = cursor.executemany_calls[0]
-    assert "mission_knowledge" in query
-    assert "ON CONFLICT (mission_id, knowledge_id)" in query
-    assert params[1] == ("m1", "k2", '{"a": 2}', "2026-03-01T00:00:01+00:00")
-
-
-def test_upsert_knowledge_batch_empty_is_noop():
-    cursor = FakeCursor()
-    conn = FakeConn(cursor)
-    assert storage_logicnodes.upsert_knowledge_batch(conn, "m1", []) == 0
-    assert cursor.executemany_calls == []
-
-
-def test_batch_helpers_reexported_from_storage_facade():
-    assert storage.upsert_logicnodes_batch is storage_logicnodes.upsert_logicnodes_batch
-    assert storage.upsert_knowledge_batch is storage_logicnodes.upsert_knowledge_batch
-    assert hasattr(storage, "init_connection_pool")
-    assert hasattr(storage, "close_connection_pool")
-    assert hasattr(storage, "get_connection")

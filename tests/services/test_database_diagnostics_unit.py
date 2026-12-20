@@ -12,15 +12,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 storage_core = importlib.import_module("orchestrator.storage_core")
-storage_missions = importlib.import_module("orchestrator.storage_missions")
 storage = importlib.import_module("orchestrator.storage")
 
 
 class _Cursor:
     """Fake cursor: pg_class estimates are stale, exact COUNT(*) answers differ."""
 
-    exact_counts = {"missions": 42, "mission_logicnodes": 7}
-    estimates = [("missions", 3), ("mission_logicnodes", -1), ("agent_action_events", 5_000_000)]
+    exact_counts = {"productions": 42, "production_shots": 7}
+    estimates = [("productions", 3), ("production_shots", -1), ("agent_action_events", 5_000_000)]
 
     def __init__(self) -> None:
         self.executed: list[tuple[str, Any]] = []
@@ -54,13 +53,6 @@ class _Conn:
         return self._cur
 
 
-def test_update_mission_metadata_sql_preserves_delta_audit_gate() -> None:
-    sql = storage_missions.UPDATE_MISSION_METADATA_SQL
-    assert "delta_audit_gate" in sql
-    assert sql.count("%s") == 3
-    assert "jsonb_build_object('delta_audit_gate'" in sql
-
-
 def test_get_database_diagnostics_reports_counts(monkeypatch: Any) -> None:
     cur = _Cursor()
 
@@ -75,8 +67,8 @@ def test_get_database_diagnostics_reports_counts(monkeypatch: Any) -> None:
     assert result["latest_migration_version"] == "011"
     assert result["migration_count"] == 11
     # Stale/never-analyzed estimates are replaced by exact counts...
-    assert result["table_counts"]["missions"] == 42
-    assert result["table_counts"]["mission_logicnodes"] == 7
+    assert result["table_counts"]["productions"] == 42
+    assert result["table_counts"]["production_shots"] == 7
     # ...while a genuinely large table keeps its estimate (no full scan).
     assert result["table_counts"]["agent_action_events"] == 5_000_000
     assert not any("FROM agent_action_events" in q for q, _ in cur.executed if "COUNT" in q)
@@ -91,7 +83,7 @@ def test_get_database_diagnostics_survives_db_failure(monkeypatch: Any) -> None:
 
     monkeypatch.setattr(storage_core, "get_connection", boom)
     result = storage.get_database_diagnostics(SimpleNamespace())
-    assert result["table_counts"]["missions"] == 0
+    assert result["table_counts"]["productions"] == 0
     assert result["latest_migration_version"]
 
 
