@@ -25,7 +25,7 @@ most dimensions are independent and most values are inert.
 
 ## 1. `MissionType` — what kind of work this is
 
-Ten values. This is the only dimension that changes *which agents run*.
+Eleven values. This is the only dimension that changes *which agents run*.
 
 | Value | Intent | AIM? | Perf-sensitive? | CEO routing strategy |
 |---|---|---|---|---|
@@ -39,6 +39,9 @@ Ten values. This is the only dimension that changes *which agents run*.
 | `ARCHITECTURE_DOCS` | Produce architecture documentation | ✗ | ✗ | **falls through to `BUILD_NEW`** |
 | `ANALYZE_ONLY` | Extract understanding, generate nothing | ✓ | ✗ | Richest LogicNode coverage; no codegen |
 | `SELF_ANALYZE` | Run the factory against its own codebase | ✗ | ✗ | **falls through to `BUILD_NEW`** |
+| `PRODUCE_VIDEO` | theStudio: make a video from a locked production brief | ✗ | ✗ | Route to the Director and the studio departments; no codegen |
+
+`PRODUCE_VIDEO` (theStudio build-out PR 1, 2026-12-20) is stored, validated and routed, but the studio pipeline that acts on it lands in build-out PRs 2 to 8. Until then it is a label, as §7 warns. Productions themselves are stored in the V015 `productions` tables; see `docs/STUDIO_FOUNDATION.md`.
 
 **Implementing modules**
 

@@ -22,6 +22,7 @@ class MissionType(str, Enum):
     architecture_docs = "ARCHITECTURE_DOCS"
     analyze_only = "ANALYZE_ONLY"
     self_analyze = "SELF_ANALYZE"
+    produce_video = "PRODUCE_VIDEO"
 
 
 class DepthMode(str, Enum):

@@ -8,7 +8,8 @@ export type MissionType =
   | "RUN_QC"
   | "ARCHITECTURE_DOCS"
   | "ANALYZE_ONLY"
-  | "SELF_ANALYZE";
+  | "SELF_ANALYZE"
+  | "PRODUCE_VIDEO";
 
 export type DepthMode =
   | "SPRINT"

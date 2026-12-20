@@ -1,0 +1,350 @@
+"""Production API: theStudio productions, shot plans, assets and takes.
+
+Internal routes (orchestrator-to-console, like the project decision routes).
+Reads need ``INTERNAL_AUTH``; writes need ``MUTATION_AUTH``. Rule violations
+answer 400 or 409, missing records 404.
+"""
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+
+from .. import storage_productions as sp
+from ..auth import AuthContext
+from ..studio import production_records as pr
+from ..studio.brief import normalize_brief, screen_brief_for_rights
+from ._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
+
+router = APIRouter()
+
+
+class ProductionCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    tier: str = Field(default="short", max_length=40)
+    brief: dict[str, Any] = Field(default_factory=dict)
+    project_id: str | None = Field(default=None, max_length=128)
+    mission_id: str | None = Field(default=None, max_length=128)
+    target_runtime_s: float | None = Field(default=None, gt=0, le=36000)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class ProductionPatch(BaseModel):
+    title: str | None = Field(default=None, max_length=300)
+    status: str | None = Field(default=None, max_length=40)
+    mission_id: str | None = Field(default=None, max_length=128)
+    brief: dict[str, Any] | None = None
+    target_runtime_s: float | None = Field(default=None, gt=0, le=36000)
+    metadata: dict[str, Any] | None = None
+
+
+class BriefLockRequest(BaseModel):
+    cost_estimate_usd: float = Field(ge=0)
+    cost_cap_usd: float = Field(ge=0)
+    locked_by: str = Field(default="operator", max_length=160)
+
+
+class ShotPlanRequest(BaseModel):
+    scenes: list[dict[str, Any]] = Field(min_length=1)
+
+
+class AssetCreate(BaseModel):
+    kind: str = Field(max_length=20)
+    uri: str = Field(min_length=1, max_length=1024)
+    role: str = Field(default="clip", max_length=60)
+    shot_id: str | None = Field(default=None, max_length=128)
+    content_digest: str | None = Field(default=None, max_length=200)
+    mime_type: str | None = Field(default=None, max_length=120)
+    duration_s: float | None = Field(default=None, ge=0)
+    width: int | None = Field(default=None, ge=1, le=16384)
+    height: int | None = Field(default=None, ge=1, le=16384)
+    provider: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=160)
+    cost_usd: float | None = Field(default=None, ge=0)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class TakeCreate(BaseModel):
+    provider: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=160)
+    prompt: str | None = Field(default=None, max_length=8000)
+    status: str = Field(default="queued", max_length=20)
+    asset_id: str | None = Field(default=None, max_length=128)
+    cost_usd: float | None = Field(default=None, ge=0)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class TakePatch(BaseModel):
+    status: str | None = Field(default=None, max_length=20)
+    score: float | None = Field(default=None, ge=0, le=1)
+    review_notes: str | None = Field(default=None, max_length=4000)
+    asset_id: str | None = Field(default=None, max_length=128)
+
+
+def _route_id(raw: str, label: str) -> str:
+    try:
+        return pr.clean_id(raw, label)
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+async def _call(request: Request, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """Run a storage call off the event loop and map rule errors to HTTP answers."""
+    import orchestrator.main as _main
+
+    app = request.app
+    await _main._ensure_db_ready(app)
+    try:
+        return await asyncio.to_thread(fn, app.state.settings, *args, **kwargs)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+def _brief_review(raw_brief: dict[str, Any], title: str, tier: str) -> tuple[dict[str, Any], list[str]]:
+    """Normalize a submitted brief and collect what the Producer still has to resolve."""
+    if not raw_brief:
+        return {}, ["no brief yet"]
+    merged = {"title": title, "tier": tier, **raw_brief}
+    brief, issues = normalize_brief(merged)
+    issues = list(issues) + screen_brief_for_rights(brief)
+    return brief.to_dict(), issues
+
+
+@router.get("/internal/productions")
+async def list_productions(
+    request: Request,
+    status: str | None = Query(default=None, max_length=40),
+    project_id: str | None = Query(default=None, max_length=128),
+    limit: int = Query(default=50, ge=1, le=200),
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    if status is not None and status not in pr.PRODUCTION_STATUSES:
+        raise HTTPException(status_code=400, detail=f"unknown production status: {status}")
+    productions = await _call(
+        request, sp.list_productions, status=status, project_id=project_id, limit=limit
+    )
+    return {"productions": productions, "count": len(productions)}
+
+
+@router.post("/internal/productions", status_code=201)
+async def create_production(
+    request: Request,
+    payload: ProductionCreate,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    try:
+        tier = pr.clean_tier(payload.tier)
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    brief, issues = _brief_review(payload.brief, payload.title, tier)
+    target = payload.target_runtime_s or (brief.get("target_runtime_s") if brief else None)
+    production = await _call(
+        request,
+        sp.create_production,
+        title=payload.title,
+        tier=tier,
+        brief=brief,
+        project_id=_route_id(payload.project_id, "project_id") if payload.project_id else None,
+        mission_id=_route_id(payload.mission_id, "mission_id") if payload.mission_id else None,
+        target_runtime_s=target,
+        metadata=payload.metadata,
+    )
+    return {**production, "brief_issues": issues}
+
+
+@router.get("/internal/productions/{production_id}")
+async def get_production(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    scenes = await _call(request, sp.get_shot_plan, pid)
+    return {**production, "scenes": scenes}
+
+
+@router.patch("/internal/productions/{production_id}")
+async def patch_production(
+    request: Request,
+    production_id: str,
+    payload: ProductionPatch,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    brief = None
+    issues: list[str] | None = None
+    if payload.brief is not None:
+        current = await _call(request, sp.get_production, pid)
+        if current is None:
+            raise HTTPException(status_code=404, detail="production not found")
+        brief, issues = _brief_review(
+            payload.brief, payload.title or current["title"], current["tier"]
+        )
+    updated = await _call(
+        request,
+        sp.update_production,
+        pid,
+        title=payload.title,
+        status=payload.status,
+        mission_id=_route_id(payload.mission_id, "mission_id") if payload.mission_id else None,
+        brief=brief,
+        target_runtime_s=payload.target_runtime_s,
+        metadata=payload.metadata,
+    )
+    return updated if issues is None else {**updated, "brief_issues": issues}
+
+
+@router.post("/internal/productions/{production_id}/lock-brief")
+async def lock_brief(
+    request: Request,
+    production_id: str,
+    payload: BriefLockRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    current = await _call(request, sp.get_production, pid)
+    if current is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    _, issues = _brief_review(current["brief"], current["title"], current["tier"])
+    if issues:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "the brief has open issues", "brief_issues": issues},
+        )
+    return await _call(
+        request,
+        sp.lock_production_brief,
+        pid,
+        cost_estimate_usd=payload.cost_estimate_usd,
+        cost_cap_usd=payload.cost_cap_usd,
+        locked_by=payload.locked_by,
+    )
+
+
+@router.put("/internal/productions/{production_id}/shot-plan")
+async def put_shot_plan(
+    request: Request,
+    production_id: str,
+    payload: ShotPlanRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    try:
+        pr.parse_shot_plan(payload.scenes)
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await _call(request, sp.replace_shot_plan, pid, payload.scenes)
+
+
+@router.get("/internal/productions/{production_id}/assets")
+async def get_assets(
+    request: Request,
+    production_id: str,
+    kind: str | None = Query(default=None, max_length=20),
+    limit: int = Query(default=200, ge=1, le=1000),
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    assets = await _call(request, sp.list_assets, pid, kind=kind, limit=limit)
+    return {"production_id": pid, "assets": assets}
+
+
+@router.post("/internal/productions/{production_id}/assets", status_code=201)
+async def post_asset(
+    request: Request,
+    production_id: str,
+    payload: AssetCreate,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    try:
+        pr.check_asset_kind(payload.kind)
+        pr.check_asset_uri(payload.uri)
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await _call(
+        request,
+        sp.record_asset,
+        pid,
+        kind=payload.kind,
+        uri=payload.uri,
+        role=payload.role,
+        shot_plan_id=_route_id(payload.shot_id, "shot_id") if payload.shot_id else None,
+        content_digest=payload.content_digest,
+        mime_type=payload.mime_type,
+        duration_s=payload.duration_s,
+        width=payload.width,
+        height=payload.height,
+        provider=payload.provider,
+        model=payload.model,
+        cost_usd=payload.cost_usd,
+        metadata=payload.metadata,
+    )
+
+
+@router.get("/internal/productions/{production_id}/shots/{shot_id}/takes")
+async def get_takes(
+    request: Request,
+    production_id: str,
+    shot_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    sid = _route_id(shot_id, "shot_id")
+    takes = await _call(request, sp.list_takes, pid, sid)
+    return {"production_id": pid, "shot_id": sid, "takes": takes}
+
+
+@router.post("/internal/productions/{production_id}/shots/{shot_id}/takes", status_code=201)
+async def post_take(
+    request: Request,
+    production_id: str,
+    shot_id: str,
+    payload: TakeCreate,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    sid = _route_id(shot_id, "shot_id")
+    return await _call(
+        request,
+        sp.record_take,
+        pid,
+        sid,
+        provider=payload.provider,
+        model=payload.model,
+        prompt=payload.prompt,
+        status=payload.status,
+        asset_id=_route_id(payload.asset_id, "asset_id") if payload.asset_id else None,
+        cost_usd=payload.cost_usd,
+        metadata=payload.metadata,
+    )
+
+
+@router.patch("/internal/productions/{production_id}/takes/{take_id}")
+async def patch_take(
+    request: Request,
+    production_id: str,
+    take_id: str,
+    payload: TakePatch,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    pid = _route_id(production_id, "production_id")
+    tid = _route_id(take_id, "take_id")
+    return await _call(
+        request,
+        sp.update_take,
+        pid,
+        tid,
+        status=payload.status,
+        score=payload.score,
+        review_notes=payload.review_notes,
+        asset_id=_route_id(payload.asset_id, "asset_id") if payload.asset_id else None,
+    )
