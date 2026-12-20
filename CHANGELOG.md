@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio media providers (build-out PR 5, 2026-12-20)
+
+- Added Gemini API adapters (`studio/providers/gemini.py`): Imagen 4, Veo 3.1 Fast (long-running job with polling and download), Gemini TTS (PCM wrapped as WAV) and Lyria 3.5, with configurable model ids and an injectable HTTP transport.
+- Added `studio_generation.py`: Legal reviews every prompt, a refused prompt is rewritten once and then escalated, bytes are stored in object storage and the asset records prompts, reviews, cost and terms.
+- Added `POST /internal/productions/{id}/generate`, `POST /internal/productions/{id}/storyboard/generate` and `GET /internal/studio/providers` (models, prices, commercial-use terms). `STUDIO_MEDIA_PROVIDER=dry-run` generates placeholders.
+
 ### theStudio script and storyboard (build-out PR 4, 2026-12-20)
 
 - Added `POST /internal/productions/{id}/script`: the Head Writer drafts a scene and shot list fitted to the target runtime, the Script Editor reviews it (rule checks plus a model review, up to two revisions), Legal reviews the script, and the result becomes the shot plan with one storyboard frame prompt per shot.
