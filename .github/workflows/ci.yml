@@ -203,7 +203,7 @@ jobs:
       - name: Wait for API gateway health
         run: |
           for attempt in $(seq 1 60); do
-            if curl -fsS http://localhost:8100/health >/dev/null 2>&1; then
+            if curl -fsS http://localhost:8200/health >/dev/null 2>&1; then
               echo "api-gateway healthy after ${attempt} attempt(s)"
               exit 0
             fi
@@ -215,7 +215,7 @@ jobs:
           exit 1
 
       - name: Run performance smoke test (p95 <= 2s)
-        run: python scripts/perf_smoke.py --base-url http://localhost:8100 --api-key ci-admin-key
+        run: python scripts/perf_smoke.py --base-url http://localhost:8200 --api-key ci-admin-key
 
 
       - name: Dump stack logs on failure

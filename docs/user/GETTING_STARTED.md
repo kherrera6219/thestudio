@@ -26,15 +26,15 @@ From the repository root:
 docker compose -f deploy/docker-compose.yaml up -d
 ```
 
-Mission Control runs at `http://localhost:3100` in the Docker stack.
+Mission Control runs at `http://localhost:3200` in the Docker stack.
 
 If you run the Next.js app directly with `npm run dev`, Mission Control runs at `http://localhost:3000`.
 
-The API Gateway runs at `http://localhost:8100`.
+The API Gateway runs at `http://localhost:8200`.
 
 ## First Success Path
 
-1. Open Mission Control at `http://localhost:3100`.
+1. Open Mission Control at `http://localhost:3200`.
 2. Unlock Mission Control with `MISSION_CONTROL_ADMIN_KEY`.
 3. Visit `Settings` to choose your routing mode (`Gemini 4 Tiered` default across `Carbon` / `Neon` / `Hydrogen`, or single-model pins) and load/test provider credentials.
 4. Open `Chat`. Describe new work, or attach a ZIP / image diagram / PDF to create, import, port, or update software.
@@ -69,8 +69,8 @@ It requires an active operator session and a durable approval record before the 
 
 ## Troubleshooting
 
-- If Mission Control loads but data panels fail, check `http://localhost:8100/health`.
-- If agent or mission live updates stall, verify the gateway SSE endpoint at `http://localhost:8100/v1/stream/state`.
+- If Mission Control loads but data panels fail, check `http://localhost:8200/health`.
+- If agent or mission live updates stall, verify the gateway SSE endpoint at `http://localhost:8200/v1/stream/state`.
 - If review flows fail, confirm required API keys are present in `Settings`.
 - If Mission Control cannot be unlocked, confirm `MISSION_CONTROL_ADMIN_KEY` and `MISSION_CONTROL_SESSION_SECRET` are set for the Mission Control process.
 - If review approvals fail, confirm `ORCHESTRATOR_INTERNAL_BASE_URL`, `INTERNAL_SERVICE_API_KEY`, and `APPROVAL_HMAC_SECRET` are set for Mission Control.

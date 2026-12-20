@@ -7,17 +7,17 @@ Audience: Integrators, developers, operators, and auditors
 
 `theFactory` ships two primary HTTP APIs backed by FastAPI:
 
-- API Gateway: `http://localhost:8100`
-- Orchestrator internal API: `http://localhost:8101`
+- API Gateway: `http://localhost:8200`
+- Orchestrator internal API: `http://localhost:8201`
 
 ## Interactive Docs
 
 When the services are running, FastAPI serves interactive docs by default:
 
-- Gateway Swagger UI: `http://localhost:8100/docs`
-- Gateway OpenAPI JSON: `http://localhost:8100/openapi.json`
-- Orchestrator Swagger UI: `http://localhost:8101/docs`
-- Orchestrator OpenAPI JSON: `http://localhost:8101/openapi.json`
+- Gateway Swagger UI: `http://localhost:8200/docs`
+- Gateway OpenAPI JSON: `http://localhost:8200/openapi.json`
+- Orchestrator Swagger UI: `http://localhost:8201/docs`
+- Orchestrator OpenAPI JSON: `http://localhost:8201/openapi.json`
 
 ## Versioned Specs In Repo
 

@@ -65,10 +65,10 @@ docker compose -f deploy/docker-compose.yaml up -d
 docker compose -f deploy/docker-compose.yaml ps
 
 # 5. Verify endpoints
-curl http://localhost:8100/health
-curl http://localhost:8101/health
-curl http://localhost:8102/health
-curl http://localhost:8180/health
+curl http://localhost:8200/health
+curl http://localhost:8201/health
+curl http://localhost:8202/health
+curl http://localhost:8280/health
 ```
 
 ### Dedicated-Agent Profile Deployment
@@ -89,7 +89,7 @@ Verify:
 - Prometheus: `http://localhost:9090`
 - Grafana: `http://localhost:3001` (admin/admin on first login)
 - Alertmanager: `http://localhost:9093`
-- Jaeger: `http://localhost:16686`
+- Jaeger: `http://localhost:16786`
 
 ### Zero-Downtime Deployment (Planned)
 
@@ -114,7 +114,7 @@ powershell -ExecutionPolicy Bypass -File scripts/restore_postgres.ps1 \
 docker compose -f deploy/docker-compose.yaml up -d --build
 
 # 5. Validate
-curl http://localhost:8100/health
+curl http://localhost:8200/health
 make audit
 ```
 
@@ -188,8 +188,8 @@ docker compose -f deploy/docker-compose.yaml up -d
 ### Validate Restore
 
 ```bash
-curl http://localhost:8100/health
-curl http://localhost:8101/health
+curl http://localhost:8200/health
+curl http://localhost:8201/health
 # Submit a test mission and confirm it stores correctly
 ```
 
@@ -252,7 +252,7 @@ approved.
 | 4 | Configure environment | `cp .env.example .env` then edit |
 | 5 | Start stack | `docker compose -f deploy/docker-compose.yaml up -d --build` |
 | 6 | Restore database | `scripts/restore_postgres.ps1 -BackupFile <latest>` |
-| 7 | Verify health | `curl http://localhost:8100/health` |
+| 7 | Verify health | `curl http://localhost:8200/health` |
 | 8 | Run audit | `make audit` |
 | 9 | Submit test mission | See Operations Runbook |
 | 10 | Restore monitoring | `docker compose -f deploy/docker-compose.monitoring.yaml up -d` |
@@ -261,7 +261,7 @@ approved.
 
 ## Service Failure Playbooks
 
-### Gateway Unreachable (`:8100`)
+### Gateway Unreachable (`:8200`)
 
 ```bash
 docker compose -f deploy/docker-compose.yaml logs api-gateway --tail 100

@@ -88,14 +88,14 @@ make up
 sleep 30
 
 # Step 5: Verify API gateway health
-curl -f http://localhost:8100/health | python3 -m json.tool
+curl -f http://localhost:8200/health | python3 -m json.tool
 # Should return: {"status": "healthy", ...}
 
 # Step 6: Verify orchestrator health
-curl -f http://localhost:8101/health | python3 -m json.tool
+curl -f http://localhost:8201/health | python3 -m json.tool
 
 # Step 7: Create test mission
-curl -s -X POST http://localhost:8100/v1/missions \
+curl -s -X POST http://localhost:8200/v1/missions \
   -H "Content-Type: application/json" \
   -H "x-api-key: $ORCHESTRATOR_ADMIN_API_KEY" \
   -d '{"prompt": "DR validation mission"}' | python3 -m json.tool
@@ -126,7 +126,7 @@ Save to: `docs/evidence/dr/drill-2-cold-start-YYYYMMDD.md`
 
 ```bash
 # Step 1: Create a mission and wait for RUNNING
-MISSION_ID=$(curl -s -X POST http://localhost:8100/v1/missions \
+MISSION_ID=$(curl -s -X POST http://localhost:8200/v1/missions \
   -H "Content-Type: application/json" \
   -H "x-api-key: $ORCHESTRATOR_ADMIN_API_KEY" \
   -d '{"prompt": "DR checkpoint recovery test", "requested_target_language": "python"}' \
@@ -134,7 +134,7 @@ MISSION_ID=$(curl -s -X POST http://localhost:8100/v1/missions \
 echo "Mission: $MISSION_ID"
 
 # Step 2: Verify initial state
-curl -s http://localhost:8100/v1/missions/$MISSION_ID | python3 -m json.tool
+curl -s http://localhost:8200/v1/missions/$MISSION_ID | python3 -m json.tool
 
 # Step 3: Kill the orchestrator container
 docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.full-dedicated-agents.yaml stop orchestrator
@@ -148,7 +148,7 @@ docker compose start orchestrator
 sleep 15
 
 # Step 6: Verify mission resumed (should not be FAILED)
-curl -s http://localhost:8100/v1/missions/$MISSION_ID | python3 -m json.tool
+curl -s http://localhost:8200/v1/missions/$MISSION_ID | python3 -m json.tool
 # State should be RUNNING, QUEUED, or COMPLETE — NOT FAILED
 ```
 
@@ -176,7 +176,7 @@ docker compose exec redis redis-cli XLEN missions.intake
 docker compose exec redis redis-cli XLEN missions.state
 
 # Step 2: Create a mission (queues to Redis intake)
-curl -s -X POST http://localhost:8100/v1/missions \
+curl -s -X POST http://localhost:8200/v1/missions \
   -H "Content-Type: application/json" \
   -H "x-api-key: $ORCHESTRATOR_ADMIN_API_KEY" \
   -d '{"prompt": "Redis recovery DR test"}' | python3 -m json.tool
@@ -186,7 +186,7 @@ docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.full-dedic
 echo "Redis stopped at $(date)"
 
 # Step 4: Attempt mission creation — should get a graceful error (not crash)
-curl -v -X POST http://localhost:8100/v1/missions \
+curl -v -X POST http://localhost:8200/v1/missions \
   -H "Content-Type: application/json" \
   -H "x-api-key: $ORCHESTRATOR_ADMIN_API_KEY" \
   -d '{"prompt": "Mission during Redis outage"}'
@@ -197,7 +197,7 @@ docker compose start redis
 sleep 10
 
 # Step 6: Verify health restored
-curl -f http://localhost:8100/health | python3 -m json.tool
+curl -f http://localhost:8200/health | python3 -m json.tool
 ```
 
 ### Success Criteria

@@ -84,7 +84,7 @@ def test_run_live_submits_each_demo_and_evaluates_chain(monkeypatch) -> None:
     )
 
     args = SimpleNamespace(
-        gateway_base_url="http://localhost:8100",
+        gateway_base_url="http://localhost:8200",
         timeout_seconds=1.0,
         mission_timeout_seconds=1.0,
         poll_seconds=0.01,

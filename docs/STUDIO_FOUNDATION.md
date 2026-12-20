@@ -71,7 +71,7 @@ and the console shell.
 - Docker: the base compose file sets `name: thestudio`, and the desktop app uses the
   `thestudio-app` project, so the two stacks never share containers, networks or volumes.
 - Published service images are `ghcr.io/<owner>/thestudio-*`.
-- Both stacks still use the same host ports, so run one at a time on a machine.
+- theStudio has its own host ports (console 3200, gateway 8200, orchestrator 8201, MCP 8202, dashboard 8280, and every data service shifted by 100), so both stacks can run on one machine.
 
 ## Conversion order
 

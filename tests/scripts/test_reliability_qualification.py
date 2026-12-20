@@ -17,8 +17,8 @@ spec.loader.exec_module(reliability)
 
 def _args(**overrides) -> argparse.Namespace:
     base = {
-        "base_url": "http://localhost:8100",
-        "readiness_endpoints": ["http://localhost:8100/readyz", "http://localhost:8101/readyz"],
+        "base_url": "http://localhost:8200",
+        "readiness_endpoints": ["http://localhost:8200/readyz", "http://localhost:8201/readyz"],
         "duration_seconds": 60.0,
         "requests_per_second": 2.0,
         "concurrency": 8,
@@ -50,7 +50,7 @@ def test_percentile_and_consecutive_readiness_helpers() -> None:
 def test_parse_args_defaults(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["reliability_qualification.py"])
     args = reliability.parse_args()
-    assert args.base_url == "http://localhost:8100"
+    assert args.base_url == "http://localhost:8200"
     assert args.duration_seconds == 300.0
     assert args.requests_per_second == 2.0
     assert args.max_p95_seconds == 2.5
@@ -75,10 +75,10 @@ def test_build_report_passes_with_healthy_samples() -> None:
         args, mission_samples, readiness_samples, recovery, injection
     )
     assert report["passed"] is True
-    assert report["base_url"] == "http://localhost:8100"
+    assert report["base_url"] == "http://localhost:8200"
     assert report["readiness_endpoints"] == [
-        "http://localhost:8100/readyz",
-        "http://localhost:8101/readyz",
+        "http://localhost:8200/readyz",
+        "http://localhost:8201/readyz",
     ]
     assert report["mission_success_rate_percent"] == 100.0
     assert report["mission_error_samples"] == []
@@ -138,7 +138,7 @@ def test_print_report_includes_target_and_failure_diagnostics(capsys) -> None:
     ]
     readiness_samples = [
         reliability.ReadinessSample(
-            "http://localhost:8101/readyz",
+            "http://localhost:8201/readyz",
             False,
             None,
             0.25,
@@ -160,7 +160,7 @@ def test_print_report_includes_target_and_failure_diagnostics(capsys) -> None:
     reliability._print_report(report)
 
     output = capsys.readouterr().out
-    assert "Base URL: http://localhost:8100" in output
+    assert "Base URL: http://localhost:8200" in output
     assert "Readiness endpoints:" in output
     assert "Readiness failures by endpoint:" in output
     assert "Mission error samples:" in output

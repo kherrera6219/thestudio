@@ -18,8 +18,8 @@ set -eu
 
 attempts="${1:-60}"
 sleep_seconds="${2:-5}"
-gateway="${GATEWAY_BASE_URL:-http://localhost:8100}"
-orchestrator="${ORCHESTRATOR_BASE_URL:-http://localhost:8101}"
+gateway="${GATEWAY_BASE_URL:-http://localhost:8200}"
+orchestrator="${ORCHESTRATOR_BASE_URL:-http://localhost:8201}"
 compose_file="${COMPOSE_FILE_PATH:-deploy/docker-compose.yaml}"
 
 attempt=1

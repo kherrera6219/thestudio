@@ -17,8 +17,8 @@ spec.loader.exec_module(qualification)
 def test_parse_args_defaults(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["langgraph_postgres_recovery_qualification.py"])
     args = qualification.parse_args()
-    assert args.base_url == "http://localhost:8100"
-    assert args.orchestrator_ready_url == "http://localhost:8101/readyz"
+    assert args.base_url == "http://localhost:8200"
+    assert args.orchestrator_ready_url == "http://localhost:8201/readyz"
     assert args.transition_step_seconds == 3.0
     assert args.restart_after_seconds == 0.5
 

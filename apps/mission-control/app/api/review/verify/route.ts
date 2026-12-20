@@ -7,7 +7,7 @@ import { isApprovalHmacValid } from "../../../lib/server/review-approvals";
 export const runtime = "nodejs";
 
 const ORCHESTRATOR_INTERNAL_BASE_URL =
-  process.env.ORCHESTRATOR_INTERNAL_BASE_URL?.trim() || "http://localhost:8101";
+  process.env.ORCHESTRATOR_INTERNAL_BASE_URL?.trim() || "http://localhost:8201";
 const INTERNAL_SERVICE_API_KEY = process.env.INTERNAL_SERVICE_API_KEY?.trim() || "";
 
 type ReviewApprovalRecord = {

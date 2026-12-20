@@ -1,7 +1,7 @@
 import { requireOperatorRequestSession } from "../../../lib/server/operator-session";
 import { getMissionVaultContext, getVaultSecret } from "../../../lib/server/vault";
 
-const DEFAULT_GATEWAY_BASE = "http://127.0.0.1:8100";
+const DEFAULT_GATEWAY_BASE = "http://127.0.0.1:8200";
 const gatewayBase = (process.env.MISSION_API_BASE_URL ?? DEFAULT_GATEWAY_BASE).trim();
 
 // Server-side internal service key — used for /internal/* routes that require

@@ -315,7 +315,7 @@ export const EMBEDDED_SERVER_SECRETS = [
 ] as const;
 
 export function gatewayBaseUrl(backend: Record<string, string>): string {
-  return `http://localhost:${backend.API_GATEWAY_HOST_PORT || "8100"}`;
+  return `http://localhost:${backend.API_GATEWAY_HOST_PORT || "8200"}`;
 }
 
 /**
@@ -336,7 +336,7 @@ export function embeddedServerEnv(
   const env: Record<string, string> = {
     MISSION_API_BASE_URL: gatewayBaseUrl(backend),
     NEXT_PUBLIC_API_BASE_URL: gatewayBaseUrl(backend),
-    ORCHESTRATOR_INTERNAL_BASE_URL: `http://localhost:${backend.ORCHESTRATOR_HOST_PORT || "8101"}`,
+    ORCHESTRATOR_INTERNAL_BASE_URL: `http://localhost:${backend.ORCHESTRATOR_HOST_PORT || "8201"}`,
     ...(trimmedToken
       ? { MISSION_CONTROL_DESKTOP_TOKEN: trimmedToken }
       : {

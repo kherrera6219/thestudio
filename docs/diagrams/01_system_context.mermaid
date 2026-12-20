@@ -4,10 +4,10 @@ flowchart TB
     IdP["OIDC Identity Provider\n(Enables Operator Authentication)"]
 
     subgraph Platform["theFactory (System Boundary)"]
-        MC["Mission Control UI\nNext.js :3100"]
-        GW["API Gateway\nFastAPI :8100"]
-        Orch["Orchestrator\nFastAPI :8101"]
-        Bus["Protocol Bus MCP\nFastAPI :8102"]
+        MC["Mission Control UI\nNext.js :3200"]
+        GW["API Gateway\nFastAPI :8200"]
+        Orch["Orchestrator\nFastAPI :8201"]
+        Bus["Protocol Bus MCP\nFastAPI :8202"]
         Workers["Pod Workers\nPod A / B / C / D"]
         Audit["Audit Worker\nVerification & Handoff"]
     end

@@ -51,13 +51,13 @@ The system is organized into three planes:
 ╚══════════════════════╤═══════════════════════════════════════════╝
                        │ REST + SSE
 ╔══════════════════════▼═══════════════════════════════════════════╗
-║                      API GATEWAY :8100                          ║
+║                      API GATEWAY :8200                          ║
 ║  FastAPI · Auth (api_key|hybrid|oidc) · Rate limiting           ║
 ║  Idempotency (SHA-256/Redis) · Security headers · OTEL traces   ║
 ╚══════════╤═══════════════════════════════╤═════════════════════╝
            │ Internal REST                 │ Redis Streams
 ╔══════════▼═════════════════════════════╗ │
-║         ORCHESTRATOR :8101             ║ │
+║         ORCHESTRATOR :8201             ║ │
 ║  FastAPI · LangGraph StateGraph        ║ │
 ║  Postgres checkpointer (optional)      ║ │
 ║  43-agent registry + persona profiles  ║ │
@@ -65,7 +65,7 @@ The system is organized into three planes:
 ║  Operations APIs · OTEL traces         ║ │
 ╚══════════╤═════════════════════════════╝ │
            │ Redis Streams          ╔══════▼══════════════════════╗
-           │                       ║   PROTOCOL BUS MCP :8102    ║
+           │                       ║   PROTOCOL BUS MCP :8202    ║
            │                       ║   6-protocol validation      ║
            │                       ║   alpha/beta/delta/           ║
            │                       ║   sigma/omega/rho            ║
@@ -88,7 +88,7 @@ The system is organized into three planes:
 
 ## Service Responsibilities
 
-### API Gateway (`services/api-gateway`, `:8100`)
+### API Gateway (`services/api-gateway`, `:8200`)
 
 - **Mission intake:** `POST /v1/missions` with SHA-256 idempotency (24h TTL, Redis-backed)
 - **Auth enforcement:** `AUTH_MODE=api_key|hybrid|oidc`, per-role key validation (admin/operator/reader/worker)
@@ -99,7 +99,7 @@ The system is organized into three planes:
 - **OTel tracing:** Jaeger OTLP export
 - **Proxy:** Forwards `GET /v1/operations/*` to orchestrator internal APIs
 
-### Orchestrator (`services/orchestrator`, `:8101`)
+### Orchestrator (`services/orchestrator`, `:8201`)
 
 - **Mission state machine:** `QUEUED → RUNNING → VERIFIED → COMPLETE | FAILED`
 - **Lifecycle engines:** shipped defaults currently execute mission-flow v2 first, with optional LangGraph and legacy fallback
@@ -113,7 +113,7 @@ The system is organized into three planes:
 - **Data-plane adapters:** Qdrant (active), Milvus/Neo4j/object storage (feature-flagged)
 - **OTel tracing:** Jaeger OTLP export
 
-### Protocol Bus MCP (`services/protocol-bus-mcp`, `:8102`)
+### Protocol Bus MCP (`services/protocol-bus-mcp`, `:8202`)
 
 A six-protocol typed message bus with DLQ, replay detection (409 on duplicate correlation-id), and fail-closed Redis error handling (503 on Redis unavailability).
 
@@ -138,7 +138,7 @@ A six-protocol typed message bus with DLQ, replay detection (409 on duplicate co
 - **Completion handoff:** Persists audit reports through orchestrator audit-report APIs
 - **Evidence chain:** Writes audit records to `mission_audit_reports`; object-storage mirroring remains optional
 
-### Dashboard (`services/dashboard`, `:8180`)
+### Dashboard (`services/dashboard`, `:8280`)
 
 - **Lightweight status UI:** FastAPI + HTML operational status surface
 - **Health aggregation:** Proxies health from all downstream services
@@ -149,7 +149,7 @@ A six-protocol typed message bus with DLQ, replay detection (409 on duplicate co
 - **Profile scope:** Enabled by the full dedicated runtime overlay and per-agent container bindings
 - **Telemetry:** Emits per-agent heartbeats, execution metrics, and OTel traces
 
-### Mission Control (`apps/mission-control`, `:3100`)
+### Mission Control (`apps/mission-control`, `:3200`)
 
 - **Operator console:** Full Next.js 16 App Router application
 - **Primary operator surfaces:** Home/dashboard, chat intake, missions, projects, agents, protocol bus, databases, repo import, and settings
@@ -259,12 +259,12 @@ Go, Haskell, and OCaml now ship as full concrete `SpecialistAgent` subclasses ra
 
 | System | Port | Status | Purpose |
 |--------|------|--------|---------|
-| PostgreSQL | 5433 | ✅ Active | Primary persistence — single application database with versioned migrations |
+| PostgreSQL | 5533 | ✅ Active | Primary persistence — single application database with versioned migrations |
 | Redis | 6380 | ✅ Active | Streams, rate limiting, idempotency, heartbeats |
-| Qdrant | 6334 | ✅ Active | Knowledge retrieval and vector indexing (PG fallback) |
-| Milvus | 19530 | ✅ Active | Extended vector-store path for retrieval flows; `MILVUS_ENABLED=true` by default |
-| Neo4j | 7474 | ✅ Active | Graph queries for mission/audit relationships; `NEO4J_ENABLED=true` by default |
-| SeaweedFS/S3 (`object-store`) | 9000 (internal 8333) | ✅ Active | Immutable artifact retention (COMPLIANCE Object Lock, legal-hold, 90-day policy); `OBJECT_STORAGE_ENABLED=true` by default |
+| Qdrant | 6434 | ✅ Active | Knowledge retrieval and vector indexing (PG fallback) |
+| Milvus | 19630 | ✅ Active | Extended vector-store path for retrieval flows; `MILVUS_ENABLED=true` by default |
+| Neo4j | 7574 | ✅ Active | Graph queries for mission/audit relationships; `NEO4J_ENABLED=true` by default |
+| SeaweedFS/S3 (`object-store`) | 9100 (internal 8333) | ✅ Active | Immutable artifact retention (COMPLIANCE Object Lock, legal-hold, 90-day policy); `OBJECT_STORAGE_ENABLED=true` by default |
 
 ### Database Schema (PostgreSQL)
 
@@ -363,7 +363,7 @@ See [`ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md`](ADR_SECURITY_MODEL_API_
 | Alertmanager | 9093 | Alert routing (pager webhook for critical/high) |
 | Loki | 3101 | Log aggregation |
 | Promtail | — | Log shipping agent |
-| Jaeger | 16686 | Distributed trace visualization |
+| Jaeger | 16786 | Distributed trace visualization |
 
 **Instrumented services:** api-gateway · orchestrator · pod-worker · audit-worker · protocol-bus-mcp · dashboard · agent-runtime (full-dedicated profile)
 

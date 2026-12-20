@@ -34,18 +34,18 @@ flowchart TB
     IdP["OIDC Identity Provider\noptional for hybrid / oidc"]
 
     subgraph Platform["theFactory"]
-        MissionControl["Mission Control UI\nNext.js 16 :3100"]
-        Dashboard["Dashboard\nFastAPI :8180"]
-        Gateway["API Gateway\nFastAPI :8100"]
-        Orchestrator["Orchestrator\nFastAPI :8101"]
-        ProtocolBus["Protocol Bus MCP\nFastAPI :8102"]
+        MissionControl["Mission Control UI\nNext.js 16 :3200"]
+        Dashboard["Dashboard\nFastAPI :8280"]
+        Gateway["API Gateway\nFastAPI :8200"]
+        Orchestrator["Orchestrator\nFastAPI :8201"]
+        ProtocolBus["Protocol Bus MCP\nFastAPI :8202"]
         PodWorkers["Pod Workers\npodA / podB / podC / podD"]
         AuditWorker["Audit Worker"]
         AgentRuntime["Agent Runtime\nfull-dedicated-agents profile"]
         Redis["Redis :6380"]
-        Postgres["PostgreSQL :5433"]
-        Qdrant["Qdrant :6334"]
-        Milvus["Milvus :19530\noptional"]
+        Postgres["PostgreSQL :5533"]
+        Qdrant["Qdrant :6434"]
+        Milvus["Milvus :19630\noptional"]
         Neo4j["Neo4j\noptional"]
         MinIO["SeaweedFS / S3\nobject-store"]
     end
@@ -76,14 +76,14 @@ flowchart TB
 ```mermaid
 flowchart LR
     subgraph Entry["Entry and Operator Surfaces"]
-        MC["Mission Control\nNext.js :3100"]
-        GW["API Gateway\nFastAPI :8100"]
-        Dash["Dashboard\nFastAPI :8180"]
+        MC["Mission Control\nNext.js :3200"]
+        GW["API Gateway\nFastAPI :8200"]
+        Dash["Dashboard\nFastAPI :8280"]
     end
 
     subgraph Core["Core Control Plane"]
-        Orch["Orchestrator\nFastAPI :8101"]
-        Bus["Protocol Bus MCP\nFastAPI :8102"]
+        Orch["Orchestrator\nFastAPI :8201"]
+        Bus["Protocol Bus MCP\nFastAPI :8202"]
     end
 
     subgraph Execution["Execution Plane"]

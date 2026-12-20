@@ -5,15 +5,15 @@ Last updated: 2026-12-18
 Status: Canonical  
 Audience: Operators, QA reviewers, and product teams
 
-With the stack healthy at `http://localhost:3100`, this step guides you through configuring Mission Control, launching your first greenfield build, running brownfield repository modernization/porting, and understanding autonomous QC repair vs. PM Chat escalation.
+With the stack healthy at `http://localhost:3200`, this step guides you through configuring Mission Control, launching your first greenfield build, running brownfield repository modernization/porting, and understanding autonomous QC repair vs. PM Chat escalation.
 
 ---
 
 ## 1. Open Mission Control & Verify Vault / Model Routing
 
-1. Open **`http://localhost:3100`** in your browser.
+1. Open **`http://localhost:3200`** in your browser.
 2. If `OPERATOR_SESSION_BYPASS` is `false`, unlock the console using the `MISSION_CONTROL_ADMIN_KEY` value from your `.env`.
-3. Navigate to **`Settings`** (`http://localhost:3100/settings`):
+3. Navigate to **`Settings`** (`http://localhost:3200/settings`):
    - **Section 1 (Runtime):** Confirms `Agent topology`, `Knowledge embeddings`, and gateway connectivity.
    - **Section 2 (API Key Vault Slots):** Displays all 43 agents with their live resolved model (`gemini-4-carbon`, `gemini-4-neon`, or `gemini-4-hydrogen`). You can optionally store per-agent or bulk API keys in the encrypted vault and click **Test** to run a live provider preflight check (`x-goog-api-key` / `x-api-key`).
    - **Section 3 (Primary LLM Provider):** Choose between:
@@ -26,7 +26,7 @@ With the stack healthy at `http://localhost:3100`, this step guides you through 
 
 ## 2. Run Your First Greenfield Build (PM Studio → Delivery)
 
-1. Go to **`Chat`** (`http://localhost:3100/chat`).
+1. Go to **`Chat`** (`http://localhost:3200/chat`).
 2. Enter a clear product prompt (you can also attach PNG/JPEG diagrams or PDF specifications — Base64 Data URIs pass directly to multimodal LLMs). Example:
    > *"Build a TypeScript CLI expense tracker with CSV export, category summaries, and full Vitest unit tests."*
 3. Review any **PM Clarifying Questions** — including the **Build Maturity Tier** choice (**Working Prototype / MVP**, **Full Working v1**, or **Enterprise-Grade**) — select option pills or accept recommended defaults, and inspect the drafted **Statement of Work (SOW)**:
@@ -50,7 +50,7 @@ With the stack healthy at `http://localhost:3100`, this step guides you through 
 
 ## 3. Run a Brownfield Import / Modernization / Port Mission (`/repo`)
 
-1. Open **`Repo Import`** (`http://localhost:3100/repo`).
+1. Open **`Repo Import`** (`http://localhost:3200/repo`).
 2. Supply your existing repository via **ZIP Upload**, **Local Folder**, or **GitHub URL** (plus mission type: `Modernization / Refactor`, `Bug Fix`, `Feature Add`, or `Port` with a target-language selector across all 20 languages).
 3. Review the AST-backed repository index, baseline tests, and signed approval fingerprint, then click **Draft SOW with PM** to open PM Chat with full workspace context and `MIGRATION_NOTES.md` generation.
 4. Brownfield missions enforce **Baseline Preservation Gates**: delivered changes must pass (`PRESERVED`) without regressing existing tests (`REGRESSED` blocks delivery cleanly).

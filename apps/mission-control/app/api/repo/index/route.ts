@@ -8,7 +8,7 @@ import { parseJsonObject, readTrimmedString } from "../../../lib/server/request-
 export const runtime = "nodejs";
 
 const ORCHESTRATOR_INTERNAL_BASE_URL =
-  process.env.ORCHESTRATOR_INTERNAL_BASE_URL?.trim() || "http://localhost:8101";
+  process.env.ORCHESTRATOR_INTERNAL_BASE_URL?.trim() || "http://localhost:8201";
 const INTERNAL_SERVICE_API_KEY = process.env.INTERNAL_SERVICE_API_KEY?.trim() || "";
 
 // Repo ZIP Import Phase 6 (docs/REPO_ZIP_IMPORT_MIGRATION_PLAN.md): builds

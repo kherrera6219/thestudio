@@ -17,19 +17,19 @@ docker compose -f deploy/docker-compose.yaml config > $null
 $checksPassed++
 
 Write-Host "[3/$checksTotal] API health"
-curl.exe -sS --fail http://localhost:8100/health > $null
+curl.exe -sS --fail http://localhost:8200/health > $null
 $checksPassed++
 
 Write-Host "[4/$checksTotal] Orchestrator health"
-curl.exe -sS --fail http://localhost:8101/health > $null
+curl.exe -sS --fail http://localhost:8201/health > $null
 $checksPassed++
 
 Write-Host "[5/$checksTotal] API readiness"
-curl.exe -sS --fail http://localhost:8100/readyz > $null
+curl.exe -sS --fail http://localhost:8200/readyz > $null
 $checksPassed++
 
 Write-Host "[6/$checksTotal] Orchestrator readiness"
-curl.exe -sS --fail http://localhost:8101/readyz > $null
+curl.exe -sS --fail http://localhost:8201/readyz > $null
 $checksPassed++
 
 Write-Host "[7/$checksTotal] Schema validation"

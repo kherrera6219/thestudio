@@ -48,7 +48,7 @@ import type {
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 // Browser and Electron both go through the Next.js /api/gateway proxy so the
-// session cookie can inject x-api-key. Talking to :8100 directly 401s because
+// session cookie can inject x-api-key. Talking to :8200 directly 401s because
 // the renderer has no operator key. Override only via NEXT_PUBLIC_API_PROXY_BASE_URL.
 const getMissionApiBase = () => {
   if (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_PROXY_BASE_URL) {
@@ -101,7 +101,7 @@ function normalizeApiErrorMessage(message: string): ParsedError {
     return {
       message: "The local runtime gateway is not reachable.",
       recoveryAction:
-        "Start the Docker runtime stack, verify http://localhost:8100/health, then retry.",
+        "Start the Docker runtime stack, verify http://localhost:8200/health, then retry.",
       errorCode: "LOCAL_RUNTIME_UNREACHABLE",
     };
   }

@@ -194,7 +194,7 @@ describe("embedded server environment", () => {
     expect(env.ORCHESTRATOR_ADMIN_API_KEY).toBe("admin-key-999");
     expect(env.MISSION_CONTROL_ADMIN_KEY).toBe("bbb");
     expect(env.MISSION_API_BASE_URL).toBe("http://localhost:8200");
-    expect(env.ORCHESTRATOR_INTERNAL_BASE_URL).toBe("http://localhost:8101");
+    expect(env.ORCHESTRATOR_INTERNAL_BASE_URL).toBe("http://localhost:8201");
     expect(env.VAULT_DATA_PATH).toBe("C:/data/vault/vault.json");
   });
 

@@ -3,7 +3,7 @@ flowchart TB
     Workers["Pod Workers"]
 
     subgraph Bus["Protocol Bus MCP Component Boundary"]
-        Entry["ASGI Server\n(FastAPI :8102)"]
+        Entry["ASGI Server\n(FastAPI :8202)"]
         Router["6-Protocol Router\n(α, β, δ, σ, ω, ρ)"]
         Validator["Schema Validator\n(jsonschema.validate)"]
         Dedup["Replay & Dedup Filter\n(Correlation-ID Check)"]

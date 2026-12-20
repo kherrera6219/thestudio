@@ -72,7 +72,7 @@ All mutable desktop state is intentionally stored outside the install directory 
 |---|---|
 | `%APPDATA%\theFactory Mission Control\backend.env` | Auto-generated 32-byte secrets + LLM keys + `GEMINI_MODEL` / model defaults synced on every startup via `releaseModelDefaults()` |
 | `%APPDATA%\theFactory Mission Control\output\<mission_id>\` | Mission output workspace trees & unified `.patch` diffs |
-| `%APPDATA%\theFactory Mission Control\embedded-port.json` | Persisted localhost embedded Next.js port (default `47631`) |
+| `%APPDATA%\theFactory Mission Control\embedded-port.json` | Persisted localhost embedded Next.js port (default `47731`) |
 | `%APPDATA%\theFactory Mission Control\vault\` (or `~/.thefactory/vault.json`) | AES-256-GCM encrypted operator API key slots |
 | `%APPDATA%\theFactory Mission Control\logs\` | Electron lifecycle logs (`factory.log`) |
 

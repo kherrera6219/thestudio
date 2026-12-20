@@ -75,7 +75,7 @@ make tls-certs
 make up-condensed
 ```
 
-Then open the console at [http://localhost:3100](http://localhost:3100). theStudio uses the same ports as theFactory, so run one stack at a time on a machine. Its Docker project (`thestudio`) and desktop app (`theStudio Console`) are separate, so they never overwrite each other's containers, data or install.
+Then open the console at [http://localhost:3200](http://localhost:3200). theStudio uses its own ports (console 3200, API gateway 8200, orchestrator 8201, and every data service shifted by 100), so it can run next to theFactory on the same machine. Its Docker project (`thestudio`) and desktop app (`theStudio Console`) are separate, so they never overwrite each other's containers, data or install.
 
 ## Platform
 

@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 from live_stack_auth import resolve_internal_service_api_key  # noqa: E402
 
-GATEWAY = "http://127.0.0.1:8100"
+GATEWAY = "http://127.0.0.1:8200"
 
 #: The 20 routed language keys (TypeScript is a distinct key over the JS specialist).
 LANGUAGES = [

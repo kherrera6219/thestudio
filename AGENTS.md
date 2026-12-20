@@ -219,7 +219,7 @@ As of v1.1.0, all agents are grounded as **Certified Experts** in their respecti
 | `services/pod-worker/pod_worker/extractors/` | **High** | Core semantic engine. Fixture tests required for changes. |
 | `shared/schemas/` | **High** | Schema changes break all services. Coordinate. |
 | `services/api-gateway/` | **Medium** | Auth modes, key isolation, rate limiting |
-| `services/protocol-bus-mcp/` | **Medium** | Protocol Bus MCP (`:8102`) — protocol routing. Do not rename streams without updating all consumers. |
+| `services/protocol-bus-mcp/` | **Medium** | Protocol Bus MCP (`:8202`) — protocol routing. Do not rename streams without updating all consumers. |
 | `apps/mission-control/` | **Medium** | UI must match actual backend behavior |
 
 ---

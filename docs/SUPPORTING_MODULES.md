@@ -54,7 +54,7 @@ Provides a single FastAPI dependency factory, `require_roles(settings, allowed_r
 
 `services/orchestrator/orchestrator/main.py` builds three pre-configured dependencies from this factory — `READ_AUTH` (role `read`), `MUTATION_AUTH` (roles `mutate`/`admin`/`worker`), `INTERNAL_AUTH` (role `internal`) — re-exported by `routes/_deps.py` as `READ_AUTH_DEP`/`MUTATION_AUTH_DEP`/`INTERNAL_AUTH_DEP` for use across `missions.py`, `operations.py`, and `internal.py`.
 
-Rate limiting is handled at the API Gateway service (port 8100), not here.
+Rate limiting is handled at the API Gateway service (port 8200), not here.
 
 For the auth model rationale (API key vs. OIDC), see `ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md`.
 

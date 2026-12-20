@@ -19,20 +19,20 @@ Write-Host "== Running services =="
 docker compose -f $composeFile ps
 
 Write-Host "== Health checks =="
-curl.exe -sS --fail http://localhost:8100/health
-curl.exe -sS --fail http://localhost:8101/health
-curl.exe -sS --fail http://localhost:8102/health
-curl.exe -sS --fail http://localhost:8180/health
+curl.exe -sS --fail http://localhost:8200/health
+curl.exe -sS --fail http://localhost:8201/health
+curl.exe -sS --fail http://localhost:8202/health
+curl.exe -sS --fail http://localhost:8280/health
 
 Write-Host "== Readiness checks =="
-curl.exe -sS --fail http://localhost:8100/readyz
-curl.exe -sS --fail http://localhost:8101/readyz
-curl.exe -sS --fail http://localhost:8102/readyz
+curl.exe -sS --fail http://localhost:8200/readyz
+curl.exe -sS --fail http://localhost:8201/readyz
+curl.exe -sS --fail http://localhost:8202/readyz
 
 Write-Host "== Metrics checks =="
-$gatewayMetrics = curl.exe -sS --fail http://localhost:8100/metrics
-$orchestratorMetrics = curl.exe -sS --fail http://localhost:8101/metrics
-$mcpMetrics = curl.exe -sS --fail http://localhost:8102/metrics
+$gatewayMetrics = curl.exe -sS --fail http://localhost:8200/metrics
+$orchestratorMetrics = curl.exe -sS --fail http://localhost:8201/metrics
+$mcpMetrics = curl.exe -sS --fail http://localhost:8202/metrics
 if (-not ($gatewayMetrics | Select-String -Pattern "api_gateway_http_requests_total" -SimpleMatch)) {
     throw "gateway metrics missing api_gateway_http_requests_total"
 }

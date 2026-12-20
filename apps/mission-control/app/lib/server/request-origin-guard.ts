@@ -2,7 +2,7 @@
  * Cross-site request guard for Mission Control (applied by `proxy.ts`).
  *
  * Mission Control is usually served on localhost with OPERATOR_SESSION_BYPASS
- * on (desktop embedded server, compose container on 127.0.0.1:3100), so every
+ * on (desktop embedded server, compose container on 127.0.0.1:3200), so every
  * request is treated as the operator and the server injects gateway / vault
  * credentials on the caller's behalf. "Only reachable on localhost" does not
  * stop a browser: any web page the operator visits can

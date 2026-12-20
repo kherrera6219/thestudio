@@ -19,8 +19,8 @@ const webServerEnv = Object.entries(process.env).reduce<Record<string, string>>(
 webServerEnv.MISSION_CONTROL_ADMIN_KEY ??= testMissionControlAdminKey;
 webServerEnv.MISSION_CONTROL_SESSION_SECRET ??= testMissionControlSessionSecret;
 webServerEnv.MISSION_CONTROL_SESSION_SECURE ??= "false";
-webServerEnv.MISSION_API_BASE_URL = "http://localhost:8100";
-webServerEnv.NEXT_PUBLIC_API_BASE_URL = "http://localhost:8100";
+webServerEnv.MISSION_API_BASE_URL = "http://localhost:8200";
+webServerEnv.NEXT_PUBLIC_API_BASE_URL = "http://localhost:8200";
 
 const reuseExistingServer = process.env.PLAYWRIGHT_REUSE_SERVER === "true";
 

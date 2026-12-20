@@ -507,7 +507,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run long-duration reliability qualification against the API gateway."
     )
-    parser.add_argument("--base-url", default="http://localhost:8100", help="API gateway base URL")
+    parser.add_argument("--base-url", default="http://localhost:8200", help="API gateway base URL")
     parser.add_argument(
         "--duration-seconds",
         type=float,
@@ -537,7 +537,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--readiness-endpoints",
         nargs="+",
-        default=["http://localhost:8100/readyz", "http://localhost:8101/readyz"],
+        default=["http://localhost:8200/readyz", "http://localhost:8201/readyz"],
         help="Ready endpoints to probe while load is running",
     )
     parser.add_argument(

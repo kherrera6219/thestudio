@@ -57,7 +57,7 @@ def test_a_clean_env_passes(env_dir) -> None:
         "ENVIRONMENT=development\n"
         "LLM_PROVIDER=gemini\n"
         "\n"
-        "CORS_ALLOW_ORIGINS=http://localhost:3100,http://127.0.0.1:3100\n",
+        "CORS_ALLOW_ORIGINS=http://localhost:3200,http://127.0.0.1:3200\n",
     )
     assert check_env.check_env() == 0
 

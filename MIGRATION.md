@@ -56,7 +56,7 @@ matching. The old name implied a capability the service does not have.
 | Runbook | `docs/runbooks/semantic_bus_incident_runbook.md` | `docs/runbooks/protocol_bus_incident_runbook.md` |
 
 The HTTP API surface (`/send`, `/dlq`, `/health`, `/readyz`, `/metrics`), ports (`8090`
-internal, `8102` host), environment variables (`MCP_*`), and the six-protocol channel
+internal, `8202` host), environment variables (`MCP_*`), and the six-protocol channel
 naming (`protocol:{proto}:{recipient}`) are **unchanged**.
 
 ### Action required for external integrators

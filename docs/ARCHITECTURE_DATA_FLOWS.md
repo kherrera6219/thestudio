@@ -21,8 +21,8 @@ This document captures the critical application, identity, and data flows for th
 flowchart LR
     Operator["Operator / API Client"]
     MissionControl["Mission Control"]
-    Gateway["API Gateway :8100"]
-    Orchestrator["Orchestrator :8101"]
+    Gateway["API Gateway :8200"]
+    Orchestrator["Orchestrator :8201"]
     Redis["Redis Streams"]
     PodWorkers["Pod Workers"]
     AuditWorker["Audit Worker"]

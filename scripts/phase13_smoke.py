@@ -415,8 +415,8 @@ def _print_summary(report: dict[str, Any]) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run the Phase 13 live end-to-end smoke test.")
-    parser.add_argument("--gateway-base-url", default="http://localhost:8100")
-    parser.add_argument("--orchestrator-base-url", default="http://localhost:8101")
+    parser.add_argument("--gateway-base-url", default="http://localhost:8200")
+    parser.add_argument("--orchestrator-base-url", default="http://localhost:8201")
     parser.add_argument("--timeout-seconds", type=float, default=300.0)
     parser.add_argument("--poll-seconds", type=float, default=5.0)
     parser.add_argument("--env-file", default=".env")

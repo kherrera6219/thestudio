@@ -138,27 +138,27 @@ Run these in order. All should return 200 with valid JSON.
 
 ```bash
 # Gateway
-curl http://localhost:8100/health
+curl http://localhost:8200/health
 
 # Orchestrator
-curl http://localhost:8101/health
+curl http://localhost:8201/health
 
 # Protocol Bus MCP (formerly Semantic Bus MCP)
-curl http://localhost:8102/health
+curl http://localhost:8202/health
 
 # Dashboard
-curl http://localhost:8180/health
+curl http://localhost:8280/health
 ```
 
 Open in browser:
-- **Mission Control UI:** `http://localhost:3100`
+- **Mission Control UI:** `http://localhost:3200`
 - **Grafana** (if monitoring started): `http://localhost:3001` (admin/admin)
-- **Jaeger:** `http://localhost:16686`
+- **Jaeger:** `http://localhost:16786`
 
 ### Submit a Test Mission
 
 ```bash
-curl -X POST http://localhost:8100/v1/missions \
+curl -X POST http://localhost:8200/v1/missions \
   -H "Content-Type: application/json" \
   -H "x-api-key: dev-key-mutate" \
   -H "Idempotency-Key: onboarding-test-001" \
@@ -168,7 +168,7 @@ curl -X POST http://localhost:8100/v1/missions \
 You should receive a mission ID. Poll it:
 
 ```bash
-curl http://localhost:8100/v1/missions/<mission_id>
+curl http://localhost:8200/v1/missions/<mission_id>
 ```
 
 ---
@@ -237,7 +237,7 @@ Services are in `services/<service-name>/`. Each is an independent FastAPI appli
 # Run a service locally (without Docker)
 cd services/api-gateway
 pip install -r requirements.txt
-uvicorn api_gateway.main:app --reload --port 8100
+uvicorn api_gateway.main:app --reload --port 8200
 ```
 
 All services share the same code patterns:
@@ -250,7 +250,7 @@ All services share the same code patterns:
 ```bash
 cd apps/mission-control
 npm run dev
-# http://localhost:3100 (both `npm run dev` and Docker)
+# http://localhost:3200 (both `npm run dev` and Docker)
 ```
 
 The frontend uses:
@@ -342,8 +342,8 @@ See `.env.example` for all variables. Critical ones:
 | `AGENT_BINDING` | `""` | Dedicated worker agent binding (e.g. `AGENT-14-PY`) |
 | `NEO4J_ENABLED` | `true` | Enable Neo4j graph adapter (on by default) |
 | `OBJECT_STORAGE_ENABLED` | `true` | Enable SeaweedFS/S3 object-storage adapter (on by default) |
-| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8100` | Gateway URL for Mission Control |
-| `ORCHESTRATOR_INTERNAL_BASE_URL` | `http://localhost:8101` | Orchestrator internal URL for Mission Control review approval persistence |
+| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8200` | Gateway URL for Mission Control |
+| `ORCHESTRATOR_INTERNAL_BASE_URL` | `http://localhost:8201` | Orchestrator internal URL for Mission Control review approval persistence |
 | `APPROVAL_HMAC_SECRET` | — | HMAC secret used by Mission Control to sign and verify durable review approvals |
 | `APPROVAL_TTL_SECONDS` | `86400` | Review approval lifetime in seconds |
 | `MISSION_CONTROL_ADMIN_KEY` | — | Local operator unlock key for privileged Mission Control routes |
@@ -371,7 +371,7 @@ Orchestrator or Redis is not healthy. Check:
 
 ```bash
 docker compose -f deploy/docker-compose.yaml logs orchestrator --tail 100
-curl http://localhost:8101/readyz
+curl http://localhost:8201/readyz
 ```
 
 ### Database Migration Failure
@@ -386,14 +386,14 @@ If Postgres logs mention missing files under `/run/postgres-certs`, regenerate l
 
 ### Frontend API Errors (CORS / 404)
 
-Ensure `NEXT_PUBLIC_API_BASE_URL` in `.env` matches where the gateway is running. For Docker stack: `http://localhost:8100`.
+Ensure `NEXT_PUBLIC_API_BASE_URL` in `.env` matches where the gateway is running. For Docker stack: `http://localhost:8200`.
 
 ### Port Conflicts
 
 Default ports sometimes conflict with local services. Override in `.env`:
 ```bash
-GATEWAY_PORT=8100
-ORCHESTRATOR_PORT=8101
+GATEWAY_PORT=8200
+ORCHESTRATOR_PORT=8201
 ```
 
 ### Coverage Gate Failure
@@ -409,12 +409,12 @@ python scripts/check_coverage_thresholds.py
 ## Day-1 Checklist
 
 - [ ] Docker Desktop running, `docker compose ps` shows all services healthy
-- [ ] `curl http://localhost:8100/health` returns `{"status":"healthy"}`
+- [ ] `curl http://localhost:8200/health` returns `{"status":"healthy"}`
 - [ ] Test mission submitted and polled successfully
 - [ ] `make test` passes — line ≥80%, branch ≥70%, mixed ≥80%
 - [ ] `make audit` passes — 17/17 checks
-- [ ] Mission Control UI opens at `http://localhost:3100`
-- [ ] Agent roster shows 41 agents at `http://localhost:8100/v1/operations/agents`
+- [ ] Mission Control UI opens at `http://localhost:3200`
+- [ ] Agent roster shows 41 agents at `http://localhost:8200/v1/operations/agents`
 - [ ] `make lint` passes — 0 ruff errors
 - [ ] Read [`ARCHITECTURE.md`](ARCHITECTURE.md) for system topology
 - [ ] Read [`AGENTS.md`](../AGENTS.md) for AI agent developer guidelines

@@ -9,7 +9,7 @@ flowchart TB
 
     subgraph TrustZone_Internal["Internal secure boundary (Mutual TLS / Service Token)"]
         Orch["Orchestrator\n(FastAPI)"]
-        Bus["Protocol Bus\n(MCP :8102)"]
+        Bus["Protocol Bus\n(MCP :8202)"]
         Workers["Pod Workers\n(Python/JS/Java/Mathematical)"]
         Audit["Audit Worker"]
     end

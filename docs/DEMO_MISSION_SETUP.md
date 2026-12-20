@@ -165,7 +165,7 @@ docker compose -f deploy/docker-compose.yaml logs pod-a-worker --tail 50
 
 ## Step 7 — View in Mission Control UI
 
-Open `http://localhost:3100` in your browser.
+Open `http://localhost:3200` in your browser.
 
 - **Chat page** — submit missions via natural language
 - **Missions page** — see live state progression through all 11 phases

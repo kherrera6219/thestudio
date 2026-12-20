@@ -12,5 +12,5 @@ services:
       OTEL_SAMPLING_RATIO: "1.0"
   mission-control:
     environment:
-      NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_GATEWAY_HOST_PORT:-8100}
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_GATEWAY_HOST_PORT:-8200}
       NEXT_PUBLIC_RUNTIME_ENV: dev

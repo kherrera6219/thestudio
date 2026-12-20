@@ -53,9 +53,9 @@ const isDev = process.env.ELECTRON_DEV === "1";
 const isE2E = process.env.ELECTRON_E2E === "1";
 /** Launched by "Start with Windows": come up in the tray, no window. */
 const startHidden = process.argv.includes("--hidden");
-const NEXT_DEV_PORT = 3100; // Match next dev --port in package.json
+const NEXT_DEV_PORT = 3200; // Match next dev --port in package.json
 const GATEWAY_READYZ_URL =
-  process.env.MISSION_CONTROL_GATEWAY_READYZ_URL?.trim() || "http://localhost:8100/readyz";
+  process.env.MISSION_CONTROL_GATEWAY_READYZ_URL?.trim() || "http://localhost:8200/readyz";
 // A first start downloads ~15 images; give services this long to turn healthy
 // once they are running before offering the manual retry/quit dialog.
 const BACKEND_STARTUP_TIMEOUT_MS = 20 * 60 * 1000;
@@ -140,7 +140,7 @@ function canListenOn(port: number): Promise<boolean> {
   });
 }
 
-const DEFAULT_EMBEDDED_PORT = 47631;
+const DEFAULT_EMBEDDED_PORT = 47731;
 
 /**
  * A port that stays the same across launches. The page's origin includes the

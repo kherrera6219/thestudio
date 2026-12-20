@@ -50,8 +50,8 @@ work there. There is no static export build any more.
 
 ## Environment
 
-- `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8100`)
-- `ORCHESTRATOR_INTERNAL_BASE_URL` (default `http://localhost:8101`)
+- `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8200`)
+- `ORCHESTRATOR_INTERNAL_BASE_URL` (default `http://localhost:8201`)
 - `INTERNAL_SERVICE_API_KEY` (required for internal service-to-service calls and review approval persistence)
 - `APPROVAL_HMAC_SECRET` (required for review approval signing and verification)
 - `APPROVAL_TTL_SECONDS` (default `86400`)

@@ -5,7 +5,7 @@ Last updated: 2026-03-29
 Status: Canonical  
 Audience: Integrators, developers, and operators
 
-**Base URLs:** Gateway `http://localhost:8100` · Protocol Bus MCP `http://localhost:8102`
+**Base URLs:** Gateway `http://localhost:8200` · Protocol Bus MCP `http://localhost:8202`
 **OpenAPI specs:** [`docs/openapi/api-gateway.v1.json`](openapi/api-gateway.v1.json) · [`docs/openapi/orchestrator.v1.json`](openapi/orchestrator.v1.json)
 
 ---
@@ -322,7 +322,7 @@ Accept: text/event-stream
 
 ```javascript
 const source = new EventSource(
-  `http://localhost:8100/v1/stream/state?mission_id=${missionId}`,
+  `http://localhost:8200/v1/stream/state?mission_id=${missionId}`,
   { headers: { 'x-api-key': 'your-key' } }
 );
 
@@ -414,7 +414,7 @@ A dedicated worker processes a mission only if its bound agent ID matches the re
 **Recommended pattern — include agent in mission metadata at creation:**
 
 ```bash
-curl -X POST http://localhost:8100/v1/missions \
+curl -X POST http://localhost:8200/v1/missions \
   -H "x-api-key: your-key" \
   -H "Idempotency-Key: my-mission-001" \
   -H "Content-Type: application/json" \
@@ -452,7 +452,7 @@ curl -X POST http://localhost:8100/v1/missions \
 
 ```bash
 # Create
-MISSION=$(curl -s -X POST http://localhost:8100/v1/missions \
+MISSION=$(curl -s -X POST http://localhost:8200/v1/missions \
   -H "x-api-key: dev-key-mutate" \
   -H "Idempotency-Key: $(uuidgen)" \
   -H "Content-Type: application/json" \
@@ -463,7 +463,7 @@ echo "Mission: $MISSION_ID"
 
 # Poll until complete
 while true; do
-  STATE=$(curl -s http://localhost:8100/v1/missions/$MISSION_ID | jq -r '.state')
+  STATE=$(curl -s http://localhost:8200/v1/missions/$MISSION_ID | jq -r '.state')
   echo "State: $STATE"
   [[ "$STATE" == "COMPLETE" || "$STATE" == "FAILED" ]] && break
   sleep 5
@@ -476,7 +476,7 @@ done
 import httpx
 import time
 
-GATEWAY = "http://localhost:8100"
+GATEWAY = "http://localhost:8200"
 API_KEY = "dev-key-mutate"
 
 def create_mission(prompt: str, language: str) -> str:

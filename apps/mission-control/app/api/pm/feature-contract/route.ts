@@ -7,7 +7,7 @@ import { getMissionVaultContext, getVaultSecret } from "../../../lib/server/vaul
 export const runtime = "nodejs";
 
 const API_BASE_URL =
-  (process.env.MISSION_API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8100").trim();
+  (process.env.MISSION_API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8200").trim();
 
 export async function POST(request: Request) {
   const unauthorized = requireOperatorRequestSession(request);

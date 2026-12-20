@@ -497,7 +497,7 @@ export default function SettingsPage() {
       {/* FIX #7: Offline status in header area with strong visual treatment */}
       {orchestratorOffline && (
         <SystemMessage tone="warning" title="Runtime offline">
-          Orchestrator unreachable at port 8100. Vault keys can still be configured using the static agent roster below. The live roster will load automatically when services restart.
+          Orchestrator unreachable at port 8200. Vault keys can still be configured using the static agent roster below. The live roster will load automatically when services restart.
         </SystemMessage>
       )}
 

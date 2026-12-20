@@ -19,7 +19,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..", "..");
 const OUT = resolve(REPO, "docs", "screenshots");
 
-const BASE = process.env.MISSION_CONTROL_URL || "http://localhost:3100";
+const BASE = process.env.MISSION_CONTROL_URL || "http://localhost:3200";
 
 const PAGES = [
   ["01-home", "/", "Launch pad and system health"],

@@ -410,7 +410,7 @@ def parse_args() -> argparse.Namespace:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Validate demo payloads only.")
     mode.add_argument("--live", action="store_true", help="Submit demos to a live API gateway.")
-    parser.add_argument("--gateway-base-url", default="http://localhost:8100")
+    parser.add_argument("--gateway-base-url", default="http://localhost:8200")
     parser.add_argument("--timeout-seconds", type=float, default=10.0)
     parser.add_argument("--mission-timeout-seconds", type=float, default=180.0)
     parser.add_argument("--poll-seconds", type=float, default=2.0)
