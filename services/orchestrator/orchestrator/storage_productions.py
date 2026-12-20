@@ -11,6 +11,8 @@ import json
 from decimal import Decimal
 from typing import Any
 
+from psycopg import sql
+
 from .settings import Settings
 from .storage_core import _json_to_dict, _json_to_list, _to_iso, get_connection
 from .studio import production_records as pr
@@ -36,6 +38,11 @@ _TAKE_COLUMNS = """
     take_id, production_id, shot_id, take_number, asset_id, provider, model, prompt,
     status, score, review_notes, cost_usd, metadata_json, created_at, updated_at
 """
+
+
+def _q(template: str, **parts: str) -> sql.Composed:
+    """Compose a query from fixed SQL fragments; values always go in as parameters."""
+    return sql.SQL(template).format(**{key: sql.SQL(value) for key, value in parts.items()})
 
 
 def _num(value: Any) -> float | None:
@@ -76,14 +83,14 @@ def create_production(
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                f"""
+                _q("""
                 INSERT INTO productions (
                     production_id, project_id, mission_id, title, tier, status,
                     target_runtime_s, brief_json, metadata_json, created_by
                 )
                 VALUES (%s, %s, %s, %s, %s, 'draft', %s, %s::jsonb, %s::jsonb, %s)
-                RETURNING {_PRODUCTION_COLUMNS}
-                """,
+                RETURNING {cols}
+                """, cols=_PRODUCTION_COLUMNS),
                 (
                     pid,
                     project_id,
@@ -105,7 +112,7 @@ def get_production(settings: Settings, production_id: str) -> dict[str, Any] | N
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                f"SELECT {_PRODUCTION_COLUMNS} FROM productions WHERE production_id = %s",
+                _q("SELECT {cols} FROM productions WHERE production_id = %s", cols=_PRODUCTION_COLUMNS),
                 (production_id,),
             )
             row = cur.fetchone()
@@ -131,17 +138,17 @@ def list_productions(
     if project_id:
         clauses.append("project_id = %s")
         params.append(project_id)
-    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     params.append(limit)
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                f"""
-                SELECT {_PRODUCTION_COLUMNS} FROM productions
+                _q("""
+                SELECT {cols} FROM productions
                 {where}
                 ORDER BY updated_at DESC
                 LIMIT %s
-                """,
+                """, cols=_PRODUCTION_COLUMNS, where=where),
                 tuple(params),
             )
             rows = cur.fetchall()
@@ -150,7 +157,7 @@ def list_productions(
 
 def _lock_production_row(cur: Any, production_id: str) -> dict[str, Any]:
     cur.execute(
-        f"SELECT {_PRODUCTION_COLUMNS} FROM productions WHERE production_id = %s FOR UPDATE",
+        _q("SELECT {cols} FROM productions WHERE production_id = %s FOR UPDATE", cols=_PRODUCTION_COLUMNS),
         (production_id,),
     )
     row = cur.fetchone()
@@ -188,7 +195,7 @@ def update_production(
             if title is not None and not new_title:
                 raise pr.ProductionError("a production needs a title")
             cur.execute(
-                f"""
+                _q("""
                 UPDATE productions SET
                     title = COALESCE(%s, title),
                     status = COALESCE(%s, status),
@@ -199,8 +206,8 @@ def update_production(
                     brief_locked_at = CASE WHEN %s::text = 'draft' THEN NULL ELSE brief_locked_at END,
                     updated_at = NOW()
                 WHERE production_id = %s
-                RETURNING {_PRODUCTION_COLUMNS}
-                """,
+                RETURNING {cols}
+                """, cols=_PRODUCTION_COLUMNS),
                 (
                     new_title,
                     status,
@@ -237,7 +244,7 @@ def lock_production_brief(
                 cost_cap_usd=cap,
             )
             cur.execute(
-                f"""
+                _q("""
                 UPDATE productions SET
                     status = 'brief_locked',
                     brief_locked_at = NOW(),
@@ -246,8 +253,8 @@ def lock_production_brief(
                     metadata_json = metadata_json || %s::jsonb,
                     updated_at = NOW()
                 WHERE production_id = %s
-                RETURNING {_PRODUCTION_COLUMNS}
-                """,
+                RETURNING {cols}
+                """, cols=_PRODUCTION_COLUMNS),
                 (
                     estimate,
                     cap,
@@ -323,11 +330,11 @@ def get_shot_plan(settings: Settings, production_id: str) -> list[dict[str, Any]
             )
             scene_rows = cur.fetchall()
             cur.execute(
-                f"""
-                SELECT {_SHOT_COLUMNS} FROM production_shots
+                _q("""
+                SELECT {cols} FROM production_shots
                 WHERE production_id = %s
                 ORDER BY scene_id, ordinal
-                """,
+                """, cols=_SHOT_COLUMNS),
                 (production_id,),
             )
             shot_rows = cur.fetchall()
@@ -415,14 +422,14 @@ def record_asset(
                 _shot_in_production(cur, production_id, shot_id)
             _charge(cur, current, production_id, cost)
             cur.execute(
-                f"""
+                _q("""
                 INSERT INTO production_assets (
                     asset_id, production_id, shot_id, kind, role, uri, content_digest,
                     mime_type, duration_s, width, height, provider, model, cost_usd, metadata_json
                 )
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
-                RETURNING {_ASSET_COLUMNS}
-                """,
+                RETURNING {cols}
+                """, cols=_ASSET_COLUMNS),
                 (
                     pr.new_id("asset"),
                     production_id,
@@ -463,12 +470,12 @@ def list_assets(
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                f"""
-                SELECT {_ASSET_COLUMNS} FROM production_assets
+                _q("""
+                SELECT {cols} FROM production_assets
                 WHERE production_id = %s {kind_clause}
                 ORDER BY created_at DESC
                 LIMIT %s
-                """,
+                """, cols=_ASSET_COLUMNS, kind_clause=kind_clause),
                 tuple(params),
             )
             rows = cur.fetchall()
@@ -508,14 +515,14 @@ def record_take(
             )
             take_number = int(cur.fetchone()[0])
             cur.execute(
-                f"""
+                _q("""
                 INSERT INTO production_takes (
                     take_id, production_id, shot_id, take_number, asset_id, provider, model,
                     prompt, status, cost_usd, metadata_json
                 )
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
-                RETURNING {_TAKE_COLUMNS}
-                """,
+                RETURNING {cols}
+                """, cols=_TAKE_COLUMNS),
                 (
                     pr.new_id("take"),
                     production_id,
@@ -540,11 +547,11 @@ def list_takes(settings: Settings, production_id: str, shot_plan_id: str) -> lis
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                f"""
-                SELECT {_TAKE_COLUMNS} FROM production_takes
+                _q("""
+                SELECT {cols} FROM production_takes
                 WHERE production_id = %s AND shot_id = %s
                 ORDER BY take_number
-                """,
+                """, cols=_TAKE_COLUMNS),
                 (production_id, shot_id),
             )
             rows = cur.fetchall()
@@ -566,11 +573,11 @@ def update_take(
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                f"""
-                SELECT {_TAKE_COLUMNS} FROM production_takes
+                _q("""
+                SELECT {cols} FROM production_takes
                 WHERE production_id = %s AND take_id = %s
                 FOR UPDATE
-                """,
+                """, cols=_TAKE_COLUMNS),
                 (production_id, take_id),
             )
             existing = cur.fetchone()
@@ -606,7 +613,7 @@ def update_take(
                     (existing[2], take_id),
                 )
             cur.execute(
-                f"""
+                _q("""
                 UPDATE production_takes SET
                     status = COALESCE(%s, status),
                     score = COALESCE(%s, score),
@@ -614,8 +621,8 @@ def update_take(
                     asset_id = COALESCE(%s, asset_id),
                     updated_at = NOW()
                 WHERE take_id = %s
-                RETURNING {_TAKE_COLUMNS}
-                """,
+                RETURNING {cols}
+                """, cols=_TAKE_COLUMNS),
                 (
                     safe_status,
                     score,
