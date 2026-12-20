@@ -429,6 +429,10 @@ export type StudioMaster = {
     technical_issues?: string[];
     measurements?: { integrated_lufs?: number | null; true_peak_db?: number | null };
     stills?: string[];
+    /** Episodes: chapter markers embedded in the master (build-out PR 12). */
+    chapters?: { start_s: number; title: string }[];
+    /** Episodes: set on a vertical cutdown master. */
+    cutdown?: { key: string; label: string; duration_s: number; shot_ids: string[] };
     provenance?: {
       manifest_sha256?: string;
       ai_generated?: boolean;
@@ -450,7 +454,27 @@ export type StudioMasters = {
   status: string;
   masters: StudioMaster[];
   reviews: StudioReview[];
+  /** Episodes: the newest thumbnail image, when one was made. */
+  thumbnail?: { asset_id: string; metadata?: { source?: string } } | null;
+  render?: { chapter_lines?: string; chapter_issues?: string[] };
 };
+
+/** The tab label for a master: a cutdown's own label, else its platform and shape. */
+export function studioMasterLabel(master: StudioMaster): string {
+  if (master.metadata.cutdown?.label) {
+    return `${master.metadata.cutdown.label} ${master.metadata.aspect_ratio ?? ""}`.trim();
+  }
+  return `${master.metadata.platform ?? master.role} ${master.metadata.aspect_ratio ?? ""}`.trim();
+}
+
+/** "m:ss" (or "h:mm:ss") for a chapter start. */
+export function chapterTimestamp(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const secs = String(whole % 60).padStart(2, "0");
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${secs}` : `${minutes}:${secs}`;
+}
 
 export async function listStudioProductions(status?: string): Promise<StudioProduction[]> {
   const query = status ? `?status=${encodeURIComponent(status)}` : "";

@@ -591,6 +591,9 @@ async def write_script(
         "review": result.review.to_dict(),
         "history": result.history,
     }
+    if result.outline:
+        record["outline"] = result.outline
+        record["outline_source"] = result.outline_source
     if not result.review.approved:
         record["status"] = "needs_revision"
         record["draft"] = result.raw_scenes
@@ -987,11 +990,18 @@ async def list_masters(
         raise HTTPException(status_code=404, detail="production not found")
     masters = await _call(request, sp.list_assets, pid, kind="master")
     masters.sort(key=lambda a: str(a.get("created_at") or ""), reverse=True)
+    images = await _call(request, sp.list_assets, pid, kind="image")
+    thumbnails = sorted(
+        (a for a in images if a.get("role") == "thumbnail"
+         and not str(a.get("uri") or "").startswith("dryrun://")),
+        key=lambda a: str(a.get("created_at") or ""), reverse=True,
+    )
     meta = production.get("metadata") or {}
     return {
         "production_id": pid,
         "status": production["status"],
         "masters": masters,
+        "thumbnail": thumbnails[0] if thumbnails else None,
         "render": meta.get("render") or {},
         "reviews": meta.get("reviews") or [],
     }

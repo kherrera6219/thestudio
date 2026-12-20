@@ -21,8 +21,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import storage_productions as sp
-from . import studio_intake, studio_render, studio_shoot
-from .studio import edit, routing
+from . import studio_intake, studio_package, studio_render, studio_shoot
+from .studio import edit, episode, routing
 from .studio import qc as rules
 from .studio import shoot as plan
 from .studio.brief import normalize_brief
@@ -301,6 +301,14 @@ async def run_production(
     steps["qc"] = {k: qc_report.get(k) for k in ("status", "counts", "averages", "redos", "decisions")}
     if qc_report["status"] != "passed":
         return await finish("needs_decision")
+    production = await asyncio.to_thread(sp.get_production, settings, production_id)
+    brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[0]
+    if episode.uses_chapters(brief):
+        steps["thumbnail"] = await studio_package.make_thumbnail(
+            settings, production_id, vault, registry=registry
+        )
     render_report = await studio_render.run_render(settings, production_id, client=client)
-    steps["render"] = {k: render_report.get(k) for k in ("status", "duration_s", "masters")}
+    steps["render"] = {k: render_report.get(k) for k in (
+        "status", "duration_s", "masters", "chapters", "chapter_lines", "chapter_issues", "cutdowns",
+    ) if k in render_report}
     return await finish(render_report["status"])

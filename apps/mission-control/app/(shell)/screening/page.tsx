@@ -7,11 +7,13 @@ import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
+  chapterTimestamp,
   getStudioMasters,
   getStudioProduction,
   listStudioProductions,
   reviewStudioProduction,
   studioAssetUrl,
+  studioMasterLabel,
   studioProvenanceUrl,
   type StudioMasters,
   type StudioProduction,
@@ -198,7 +200,7 @@ export default function ScreeningPage() {
                     className={master.asset_id === activeMasterId ? "active" : ""}
                     onClick={() => setActiveMasterId(master.asset_id)}
                   >
-                    {master.metadata.platform ?? master.role} {master.metadata.aspect_ratio ?? ""}
+                    {studioMasterLabel(master)}
                   </button>
                 ))}
               </div>
@@ -231,6 +233,29 @@ export default function ScreeningPage() {
                         </button>
                       ))}
                     </div>
+                  )}
+                  {(activeMaster.metadata.chapters ?? []).length > 0 && (
+                    <div className="studio-timeline" role="group" aria-label="Chapters">
+                      {(activeMaster.metadata.chapters ?? []).map((chapter) => (
+                        <button
+                          key={`${chapter.start_s}-${chapter.title}`}
+                          type="button"
+                          className="secondary-button"
+                          onClick={() => {
+                            if (playerRef.current) {
+                              playerRef.current.currentTime = chapter.start_s;
+                            }
+                          }}
+                        >
+                          {chapterTimestamp(chapter.start_s)} {chapter.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {(masters.render?.chapter_issues ?? []).length > 0 && (
+                    <SystemMessage tone="warning" title="YouTube chapters">
+                      {(masters.render?.chapter_issues ?? []).join("; ")}
+                    </SystemMessage>
                   )}
                   <dl className="card-meta">
                     <div>
@@ -272,6 +297,19 @@ export default function ScreeningPage() {
                     <p className="muted">Technical check passed.</p>
                   )}
                 </div>
+              )}
+              {masters.thumbnail && (
+                <figure className="screening-thumbnail">
+                  <img
+                    src={studioAssetUrl(masters.production_id, masters.thumbnail.asset_id)}
+                    alt="Episode thumbnail"
+                    style={{ maxWidth: 320, borderRadius: 4 }}
+                  />
+                  <figcaption className="muted">
+                    Thumbnail
+                    {masters.thumbnail.metadata?.source === "storyboard" ? " (storyboard frame)" : ""}
+                  </figcaption>
+                </figure>
               )}
             </>
           )}

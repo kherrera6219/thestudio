@@ -40,6 +40,8 @@ class Scene:
     id: str
     title: str
     shots: list[Shot] = field(default_factory=list)
+    # Episodes and features group scenes into chapters (build-out PR 12).
+    chapter: str = ""
 
 
 def slug(value: str) -> str:

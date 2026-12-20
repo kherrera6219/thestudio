@@ -178,9 +178,16 @@ def render(payload: RenderRequest, x_api_key: str | None = Header(default=None))
         captions_srt = timeline.srt(spec.captions)
         captions_path = str(Path(work) / "captions.srt")
         Path(captions_path).write_text(captions_srt, encoding="utf-8")
+        chapters_path = None
+        if spec.chapters:
+            chapters_path = str(Path(work) / "chapters.txt")
+            Path(chapters_path).write_text(
+                timeline.ffmetadata(spec.chapters, spec.duration_s), encoding="utf-8"
+            )
         output = str(Path(work) / "master.mp4")
         argv = timeline.build_command(
             spec, inputs_dir=str(inputs_dir), output_path=output, captions_path=captions_path,
+            chapters_path=chapters_path,
             ffmpeg=str(found["ffmpeg"]), max_output_bytes=cfg["max_output_bytes"],
             threads=cfg["threads"],
         )
@@ -205,6 +212,7 @@ def render(payload: RenderRequest, x_api_key: str | None = Header(default=None))
         "bytes": len(body),
         "captions_srt": captions_srt,
         "captions_burned": bool(spec.burn_captions and spec.captions),
+        "chapters": len(spec.chapters),
         "measurements": {**probe, **loud},
         "planned_duration_s": spec.duration_s,
         "render_seconds": round(time.monotonic() - started, 2),

@@ -1,5 +1,8 @@
 import {
   ApiError,
+  chapterTimestamp,
+  studioMasterLabel,
+  type StudioMaster,
   fetchJson,
   getGatewayReadyState,
   missionStateStreamUrl,
@@ -284,5 +287,30 @@ describe("api-client", () => {
       "/api/gateway/v1/maintenance/prune-audit?retention_days=30",
       expect.objectContaining({ method: "POST" }),
     );
+  });
+});
+
+describe("episode screening helpers", () => {
+  const master = (metadata: StudioMaster["metadata"]): StudioMaster => ({
+    asset_id: "a1", role: "youtube", duration_s: 60, width: 1920, height: 1080,
+    created_at: "2026-12-20T00:00:00Z", metadata,
+  });
+
+  it("labels cutdowns by their own label and masters by platform", () => {
+    expect(studioMasterLabel(master({ platform: "youtube", aspect_ratio: "16:9" }))).toBe("youtube 16:9");
+    expect(studioMasterLabel(master({}))).toBe("youtube");
+    expect(
+      studioMasterLabel(master({
+        platform: "youtube_shorts", aspect_ratio: "9:16",
+        cutdown: { key: "cutdown-1", label: "Teaser (opening)", duration_s: 60, shot_ids: [] },
+      })),
+    ).toBe("Teaser (opening) 9:16");
+  });
+
+  it("formats chapter starts like YouTube", () => {
+    expect(chapterTimestamp(0)).toBe("0:00");
+    expect(chapterTimestamp(75.9)).toBe("1:15");
+    expect(chapterTimestamp(3725)).toBe("1:02:05");
+    expect(chapterTimestamp(-4)).toBe("0:00");
   });
 });

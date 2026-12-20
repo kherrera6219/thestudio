@@ -342,8 +342,26 @@ PR 10 removes the software factory in three slices.
   (`model_comparison`) and reports wins per model and shot type (`model_wins`). The cut uses
   the winner unless you selected a take; a redo stays on the winning model. A model that
   fails every attempt on a shot hands it to the other model.
-- **Terms.** xAI's enterprise API terms (updated 2026-10-27) give the customer ownership of
+- **Terms (PR 11).** xAI's enterprise API terms (updated 2026-10-27) give the customer ownership of
   outputs and forbid presenting them as human-made, which the AI labels already cover.
+
+## Episodes (build-out PR 12)
+
+PR 12 lands in two slices. 12a makes the episode itself:
+
+- **Chapters.** A brief on the Episode or Feature tier (or 3 minutes and up) is outlined
+  into chapters of about 2.5 minutes, then each chapter is written as scenes and shots with
+  episode-unique ids (`c01-sc01-sh01`). The Script Editor reviews the whole episode.
+- **Markers.** The cut's chapters (consecutive shots of one chapter) are merged to YouTube's
+  rules (three or more, the first at 0:00, each 10 s or longer), embedded in every full
+  master and listed as description lines in the render report.
+- **Cutdowns.** Two vertical cutdowns of up to 60 s: a teaser from the opening, and the
+  best-scored shots in story order. Each is its own 9:16 master with captions, provenance
+  and the AI label, so approval checks them too.
+- **Thumbnail.** Generated from the best-scored shot with its references, 16:9, no text in
+  the image; falls back to that shot's storyboard frame.
+
+12b adds the media storage policy and the story and style bible.
 
 ## What carried over unchanged
 

@@ -4,6 +4,10 @@ The Head Writer drafts the script from the locked brief, the Script Editor
 reviews it (rule checks always, a model review when one is available), and the
 draft is revised up to ``script.MAX_REVISIONS`` times on the editor's notes.
 Legal then reviews the finished script. Pure logic lives in ``studio/script.py``.
+
+Episodes and features (build-out PR 12) are outlined into chapters first, then
+written chapter by chapter, so no single model call has to hold a 30-minute
+script; the Script Editor reviews the whole episode.
 """
 
 from __future__ import annotations
@@ -13,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import studio_intake
-from .studio import rights
+from .studio import episode, rights
 from .studio import script as sc
 from .studio.brief import ProductionBrief, normalize_brief, screen_text_for_rights
 from .studio.production_records import ProductionError, parse_shot_plan
@@ -36,6 +40,8 @@ class ScriptResult:
     source: str  # "model" or "fallback"
     writer_model: str = ""
     history: list[dict[str, Any]] = field(default_factory=list)
+    outline: list[dict[str, Any]] = field(default_factory=list)
+    outline_source: str = ""
 
 
 def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
@@ -43,6 +49,7 @@ def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
         {
             "id": scene.id,
             "title": scene.title,
+            **({"chapter": scene.chapter} if scene.chapter else {}),
             "shots": [
                 {
                     "id": shot.id,
@@ -53,6 +60,7 @@ def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
                     "location": shot.location,
                     "dialogue": shot.dialogue,
                     "camera": shot.camera,
+                    **({"vfx": True} if shot.vfx else {}),
                 }
                 for shot in scene.shots
             ],
@@ -61,21 +69,61 @@ def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
     ]
 
 
-async def _draft(brief: ProductionBrief, notes: list[str]) -> tuple[list[Scene], str, str]:
-    """One Head Writer draft. Falls back to the skeleton script on any failure."""
-    prompt = sc.build_writer_prompt(brief, notes=notes)
+async def _draft_raw(
+    brief: ProductionBrief, notes: list[str], context: list[str] | None = None
+) -> tuple[list[dict[str, Any]], str, str]:
+    """One Head Writer draft as raw scenes. Falls back to the skeleton script on any failure."""
+    prompt = sc.build_writer_prompt(brief, notes=notes, context=context)
     parsed, used = await studio_intake._call_json(
         HEAD_WRITER_AGENT_ID, prompt, "studio script writing"
     )
     raw = sc.parse_writer_response(parsed)
     if raw is not None:
         try:
-            scenes = parse_shot_plan(raw)
-            return sc.fit_to_runtime(scenes, brief.target_runtime_s), "model", used
+            parse_shot_plan(raw)
+            return raw, "model", used
         except ProductionError as exc:
             LOGGER.warning("writer draft was not a valid shot plan: %s", exc)
-    scenes = parse_shot_plan(sc.fallback_script(brief))
-    return sc.fit_to_runtime(scenes, brief.target_runtime_s), "fallback", ""
+    return sc.fallback_script(brief), "fallback", ""
+
+
+async def _draft(brief: ProductionBrief, notes: list[str]) -> tuple[list[Scene], str, str]:
+    """One Head Writer draft of a short."""
+    raw, source, used = await _draft_raw(brief, notes)
+    scenes = parse_shot_plan(raw)
+    return sc.fit_to_runtime(scenes, brief.target_runtime_s), source, used
+
+
+async def _outline(brief: ProductionBrief) -> tuple[list[episode.ChapterPlan], str]:
+    """The episode's chapters, from the Head Writer or, failing that, equal parts."""
+    parsed, _used = await studio_intake._call_json(
+        HEAD_WRITER_AGENT_ID, episode.build_outline_prompt(brief), "studio episode outline"
+    )
+    outline = episode.parse_outline(parsed, brief.target_runtime_s)
+    if outline is not None:
+        return outline, "model"
+    return episode.fallback_outline(brief), "fallback"
+
+
+async def _draft_episode(
+    brief: ProductionBrief, outline: list[episode.ChapterPlan], notes: list[str]
+) -> tuple[list[Scene], str, str]:
+    """One draft of a whole episode, written chapter by chapter."""
+    raw_scenes: list[dict[str, Any]] = []
+    sources: set[str] = set()
+    models: list[str] = []
+    for index, plan in enumerate(outline):
+        raw, source, used = await _draft_raw(
+            episode.chapter_brief(brief, plan), notes,
+            context=episode.chapter_context(outline, index),
+        )
+        sources.add(source)
+        if used:
+            models.append(used)
+        raw_scenes += episode.tag_chapter(raw, index, plan.title)
+    scenes = parse_shot_plan(raw_scenes)
+    source = "model" if sources == {"model"} else ("fallback" if sources == {"fallback"} else "mixed")
+    return sc.fit_to_runtime(scenes, brief.target_runtime_s), source, models[0] if models else ""
 
 
 async def _review(brief: ProductionBrief, scenes: list[Scene]) -> sc.EditorReview:
@@ -98,8 +146,15 @@ async def write_script(brief_dict: dict[str, Any]) -> ScriptResult:
     source = "fallback"
     writer_model = ""
     drafts = 0
+    outline: list[episode.ChapterPlan] = []
+    outline_source = ""
+    if episode.uses_chapters(brief):
+        outline, outline_source = await _outline(brief)
     for _ in range(sc.MAX_REVISIONS + 1):
-        scenes, source, writer_model = await _draft(brief, notes)
+        if outline:
+            scenes, source, writer_model = await _draft_episode(brief, outline, notes)
+        else:
+            scenes, source, writer_model = await _draft(brief, notes)
         drafts += 1
         review = await _review(brief, scenes)
         history.append({"draft": drafts, "source": source, **review.to_dict()})
@@ -115,6 +170,8 @@ async def write_script(brief_dict: dict[str, Any]) -> ScriptResult:
         source=source,
         writer_model=writer_model,
         history=history,
+        outline=[c.to_dict() for c in outline],
+        outline_source=outline_source,
     )
 
 

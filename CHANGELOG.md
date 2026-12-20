@@ -6,6 +6,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Episodes: chapters, cutdowns and thumbnails (build-out PR 12a, 2026-12-20)
+
+- Episodes and features are outlined into chapters first, then written chapter by chapter (`studio/episode.py`, `studio_writing.py`), so no single model call holds a long script. Scenes keep their chapter in `production_scenes.metadata_json`, and the shot plan returns it.
+- The render worker embeds chapter markers in the master (an FFMETADATA input mapped as the master's chapters) and probes them back; a master whose markers are missing fails the technical check. The render report carries the chapters, YouTube chapter lines and any reason YouTube would not show them (fewer than three, or one under 10 s, which are merged first).
+- Episodes get two vertical cutdowns (a teaser from the opening and the best-scored shots), rendered as 9:16 masters with captions and provenance.
+- The Platform Packager makes a thumbnail from the best-scored shot against its character references (`studio_package.py`), with the spend reserved; a refusal, a missing key or the cap falls back to the shot's storyboard frame.
+- Screening shows chapter buttons, cutdown labels, YouTube chapter warnings and the thumbnail.
+- Fixed: the script record dropped the writer's `vfx` flag.
+
 ### Grok Imagine and multi-model routing (build-out PR 11, 2026-12-20)
 
 - Added xAI Grok Imagine as a second video model (`studio/providers/xai.py`). Its key comes from the console vault slot `XAI-API-KEY` or `XAI_API_KEY`, per request, and is never stored. Cost comes from xAI's billed ticks, else the `xai_video_per_second` rate.

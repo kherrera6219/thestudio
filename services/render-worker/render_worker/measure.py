@@ -14,7 +14,7 @@ def probe_command(path: str, *, ffprobe: str = "ffprobe") -> list[str]:
     """The ffprobe argv for ``path`` (JSON streams and format)."""
     return [
         ffprobe, "-v", "error", "-protocol_whitelist", "file",
-        "-print_format", "json", "-show_streams", "-show_format", path,
+        "-print_format", "json", "-show_streams", "-show_format", "-show_chapters", path,
     ]
 
 
@@ -59,7 +59,17 @@ def parse_probe(stdout: str) -> dict[str, Any]:
             break
         except (TypeError, ValueError):
             continue
+    chapters = data.get("chapters") if isinstance(data, dict) else None
+    chapters = chapters if isinstance(chapters, list) else []
     return {
+        "chapters": [
+            {
+                "start_s": round(float(c.get("start_time") or 0), 3),
+                "title": str((c.get("tags") or {}).get("title") or "")[:100],
+            }
+            for c in chapters
+            if isinstance(c, dict)
+        ],
         "has_video": video is not None,
         "has_audio": audio is not None,
         "width": int(video["width"]) if video and video.get("width") else None,
