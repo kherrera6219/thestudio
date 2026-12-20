@@ -38,6 +38,19 @@ function targetUrl(pathSegments: string[] | undefined, requestUrl: string): stri
   return target.toString();
 }
 
+const STUDIO_VAULT_STEPS = new Set(["producer", "rights-review", "script", "produce"]);
+
+/** Production steps that call models and so need the operator's provider keys. */
+function isStudioVaultRoute(path: string[] | undefined): boolean {
+  if (!Array.isArray(path) || path[0] !== "v1") {
+    return false;
+  }
+  if (path.length === 3 && path[1] === "studio" && path[2] === "benchmark") {
+    return true;
+  }
+  return path.length === 4 && path[1] === "productions" && STUDIO_VAULT_STEPS.has(path[3]);
+}
+
 function forwardedHeaders(request: Request): Headers {
   const headers = new Headers(request.headers);
   headers.delete("host");
@@ -119,6 +132,23 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
     } catch (err) {
       console.error("Failed to inject vault secrets in proxy route:", err);
       return Response.json({ detail: "Invalid JSON mission payload." }, { status: 400 });
+    }
+  }
+
+  // theStudio (build-out PR 9): model-backed production steps get the operator's
+  // provider keys from the local vault for that one call. The orchestrator uses
+  // them in memory and never stores them.
+  if (method === "POST" && isStudioVaultRoute(path) && requestBody) {
+    try {
+      const parsed: unknown = JSON.parse(new TextDecoder("utf-8").decode(requestBody));
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        return Response.json({ detail: "Invalid JSON payload." }, { status: 400 });
+      }
+      const payload = parsed as Record<string, unknown>;
+      payload.vault = await getMissionVaultContext();
+      requestBody = new TextEncoder().encode(JSON.stringify(payload)).buffer;
+    } catch {
+      return Response.json({ detail: "Invalid JSON payload." }, { status: 400 });
     }
   }
 

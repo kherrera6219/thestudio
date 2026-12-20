@@ -274,6 +274,29 @@ returns the master, its SRT captions and its measurements.
   manifest keeps the C2PA shape (claim generator, ingredients, digests) so it can be signed
   later. Google's own SynthID watermark stays in Gemini-generated pictures and video.
 
+## Studio console (build-out PR 9)
+
+- **Productions** (`/productions`): the list of productions with their status and spend,
+  this month's studio spend against `STUDIO_MONTHLY_CAP_USD`, and a box to start a new one.
+- **Production detail** (`/productions/detail?id=`): the Producer chat with its open
+  questions and what the brief still lacks; the brief; the rights check and an optional
+  sign-off note; locking the brief with a spend cap; writing the script and storyboard;
+  the shot board (scene, description, length, status, Creative QC verdict and score);
+  approving the estimate; starting the run ("Make it") and watching its progress every
+  five seconds; a cost meter (estimate, cap, spent); and the asset library.
+- **Screening** gains a shot timeline under the player: a click on a shot seeks the cut.
+- **Settings** shows the media provider, its models, estimate rates, commercial-use terms
+  and the month's spend.
+- The console's gateway proxy adds the operator's vault keys to the model-backed steps
+  only (Producer, rights check, script, run, benchmark); the orchestrator uses them for that
+  call and never stores them. The QC, production-run and benchmark routes now set the
+  caller's keys for their model calls too.
+- New gateway routes: `POST /v1/productions`, `POST /v1/productions/{id}/producer`,
+  `/rights-review`, `/lock-brief`, `/script`, `/approve-estimate`, `/produce`,
+  `GET /v1/productions/{id}/produce`, `GET /v1/productions/{id}/assets`,
+  `GET /v1/studio/spend`, `GET /v1/studio/providers` and `GET/POST /v1/studio/benchmark`.
+  Model-backed steps wait up to `GATEWAY_STUDIO_TIMEOUT_SECONDS` (default 600).
+
 ## What carried over unchanged
 
 The platform is kept as it was in theFactory v2.3.0: the API gateway and auth, the

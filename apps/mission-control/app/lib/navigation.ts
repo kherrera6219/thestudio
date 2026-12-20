@@ -25,6 +25,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/", label: "Home", description: "Launch pad and system health" },
       { href: "/chat", label: "Chat", description: "PM Agent conversation and mission intake" },
       { href: "/missions", label: "Missions", description: "Mission lifecycle control center" },
+      { href: "/productions", label: "Productions", description: "Producer chat, brief, shot board and cost" },
       { href: "/screening", label: "Screening", description: "Watch rendered cuts, approve or send notes" },
       { href: "/projects", label: "Projects", description: "Operations projects and audit trail" },
       { href: "/missions/history", label: "Mission History", description: "Full archive under mission operations" },

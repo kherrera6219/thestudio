@@ -9,6 +9,7 @@ import {
 
 import { OperatorUnlockForm } from "../../components/operator-unlock-form";
 import { PageHeader } from "../../components/page-header";
+import { StudioProvidersPanel } from "./studio-providers-panel";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
@@ -847,6 +848,9 @@ export default function SettingsPage() {
           </SystemMessage>
         )}
       </Panel>
+
+      {/* Studio media providers (build-out PR 9) */}
+      <StudioProvidersPanel title="Studio Media Providers" />
 
       {/* SECTION 4 — Knowledge Embeddings */}
       <Panel title={SECTION(4, "Knowledge Embeddings")}>

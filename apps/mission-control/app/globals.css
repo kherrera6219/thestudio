@@ -3990,3 +3990,50 @@ dl.signal-grid {
   width: 100%;
   margin: 0.25rem 0 0.75rem;
 }
+
+/* Studio productions (theStudio build-out PR 9) */
+.studio-cost-meter {
+  width: 100%;
+  height: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.studio-chat {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.studio-chat-assistant {
+  color: var(--ink);
+}
+
+.studio-shot-board {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.studio-shot-board th,
+.studio-shot-board td {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  vertical-align: top;
+}
+
+.studio-timeline {
+  display: flex;
+  width: 100%;
+  gap: 2px;
+  margin: 0.5rem 0;
+}
+
+.studio-timeline button {
+  min-width: 1.5rem;
+  padding: 0.25rem;
+  font-size: 0.75rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

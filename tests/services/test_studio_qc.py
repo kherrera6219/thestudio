@@ -384,3 +384,29 @@ def test_benchmark_survives_a_broken_brief(db, monkeypatch) -> None:  # noqa: F8
     run = asyncio.run(studio_benchmark.run_benchmark(None, keys=["neon-tide"]))
     assert run["results"][0]["score"] is None and "crashed" in run["results"][0]["error"]
     assert run["aggregate"]["average"] is None
+
+
+def test_runs_see_the_callers_vault(client, db, storage, monkeypatch) -> None:  # noqa: F811
+    """Build-out PR 9: QC, the production run and the benchmark make model calls
+    with the console's vault keys, and the keys are gone once the call ends."""
+    config = importlib.import_module("orchestrator.llm_delegation.config")
+    seen: dict[str, dict[str, str]] = {}
+
+    def recorder(name):
+        async def run(*args, **kwargs):
+            seen[name] = dict(config.current_vault_secrets.get() or {})
+            return {"status": "passed"} if name != "bench" else {"run_id": "r1"}
+        return run
+
+    monkeypatch.setattr(studio_qc, "run_qc", recorder("qc"))
+    monkeypatch.setattr(studio_qc, "run_production", recorder("produce"))
+    monkeypatch.setattr(studio_benchmark, "run_benchmark", recorder("bench"))
+    monkeypatch.setattr(studio_render, "default_client", lambda: _Studio())
+    pid = _locked_api(client)
+    vault = {"gemini_api_key": "sk-secret-value"}
+    sp.update_production(None, pid, status="in_production")
+    assert client.post(f"/internal/productions/{pid}/qc", json={"wait": True, "vault": vault}).status_code == 202
+    assert client.post(f"/internal/productions/{pid}/produce", json={"wait": True, "vault": vault}).status_code == 202
+    assert client.post("/internal/studio/benchmark", json={"vault": vault}).status_code == 200
+    assert seen == {"qc": vault, "produce": vault, "bench": vault}
+    assert not (config.current_vault_secrets.get() or {})
