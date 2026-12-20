@@ -177,12 +177,10 @@ export default function AlertsPage() {
               </div>
               <p>{alert.recommendation}</p>
               {alert.missionIds && alert.missionIds.length > 0 ? (
-                <ul className="alert-mission-links" aria-label="Affected missions">
+                <ul className="alert-mission-links" aria-label="Affected runs">
                   {alert.missionIds.map((missionId) => (
                     <li key={missionId}>
-                      <Link href={`/missions/detail?id=${encodeURIComponent(missionId)}`} className="mono-id">
-                        {shortMissionId(missionId)}
-                      </Link>
+                      <span className="mono-id">{shortMissionId(missionId)}</span>
                     </li>
                   ))}
                 </ul>

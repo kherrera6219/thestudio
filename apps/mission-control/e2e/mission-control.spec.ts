@@ -17,11 +17,6 @@ type MissionRecord = {
   created_at: string;
 };
 
-type ZipFixtureEntry = {
-  name: string;
-  content?: string | Buffer;
-};
-
 function personaProfile(agentId: string) {
   return {
     job_role: {
@@ -689,121 +684,15 @@ async function setupMissionControlApiMocks(page: Page, options: MockOptions = {}
   });
 }
 
-function createStoredZip(entries: ZipFixtureEntry[]): Buffer {
-  const localParts: Buffer[] = [];
-  const centralParts: Buffer[] = [];
-  let offset = 0;
-
-  for (const entry of entries) {
-    const fileName = Buffer.from(entry.name, "utf-8");
-    const data = Buffer.isBuffer(entry.content)
-      ? entry.content
-      : Buffer.from(entry.content ?? "", "utf-8");
-    const crc = crc32(data);
-    const localHeader = Buffer.alloc(30);
-    localHeader.writeUInt32LE(0x04034b50, 0);
-    localHeader.writeUInt16LE(20, 4);
-    localHeader.writeUInt16LE(0, 6);
-    localHeader.writeUInt16LE(0, 8);
-    localHeader.writeUInt16LE(0, 10);
-    localHeader.writeUInt16LE(0, 12);
-    localHeader.writeUInt32LE(crc, 14);
-    localHeader.writeUInt32LE(data.length, 18);
-    localHeader.writeUInt32LE(data.length, 22);
-    localHeader.writeUInt16LE(fileName.length, 26);
-    localHeader.writeUInt16LE(0, 28);
-    localParts.push(localHeader, fileName, data);
-
-    const centralHeader = Buffer.alloc(46);
-    centralHeader.writeUInt32LE(0x02014b50, 0);
-    centralHeader.writeUInt16LE(20, 4);
-    centralHeader.writeUInt16LE(20, 6);
-    centralHeader.writeUInt16LE(0, 8);
-    centralHeader.writeUInt16LE(0, 10);
-    centralHeader.writeUInt16LE(0, 12);
-    centralHeader.writeUInt16LE(0, 14);
-    centralHeader.writeUInt32LE(crc, 16);
-    centralHeader.writeUInt32LE(data.length, 20);
-    centralHeader.writeUInt32LE(data.length, 24);
-    centralHeader.writeUInt16LE(fileName.length, 28);
-    centralHeader.writeUInt16LE(0, 30);
-    centralHeader.writeUInt16LE(0, 32);
-    centralHeader.writeUInt16LE(0, 34);
-    centralHeader.writeUInt16LE(0, 36);
-    centralHeader.writeUInt32LE(entry.name.endsWith("/") ? 0x10 : 0, 38);
-    centralHeader.writeUInt32LE(offset, 42);
-    centralParts.push(centralHeader, fileName);
-
-    offset += localHeader.length + fileName.length + data.length;
-  }
-
-  const centralDirectory = Buffer.concat(centralParts);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(0, 4);
-  end.writeUInt16LE(0, 6);
-  end.writeUInt16LE(entries.length, 8);
-  end.writeUInt16LE(entries.length, 10);
-  end.writeUInt32LE(centralDirectory.length, 12);
-  end.writeUInt32LE(offset, 16);
-  end.writeUInt16LE(0, 20);
-
-  return Buffer.concat([...localParts, centralDirectory, end]);
-}
-
-function crc32(buffer: Buffer): number {
-  let crc = 0xffffffff;
-  for (const byte of buffer) {
-    crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ byte) & 0xff];
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
-const CRC_TABLE = Array.from({ length: 256 }, (_, tableIndex) => {
-  let value = tableIndex;
-  for (let bit = 0; bit < 8; bit += 1) {
-    value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
-  }
-  return value >>> 0;
-});
-
 test.beforeEach(async ({ page }) => {
   await attachOperatorSession(page);
-});
-
-test("mission lifecycle journey is covered from intake to live detail", async ({ page }) => {
-  await setupMissionControlApiMocks(page);
-
-  await page.goto("/missions");
-  await expect(page.getByRole("heading", { name: "Mission Intake and Lifecycle" })).toBeVisible();
-
-  await page.getByLabel("Mission prompt").fill("Build payroll reconciliation API with retry-safe updates.");
-  await page.getByRole("button", { name: "Launch Mission" }).click();
-
-  await expect(page.getByText(/accepted and queued/i)).toBeVisible();
-  await page.getByRole("link", { name: "Open", exact: true }).first().click();
-
-  await expect(page).toHaveURL(/\/missions\/detail\?id=mission-e2e-\d+/);
-  // The heading is the mission title (contract title or prompt) plus its short id.
-  await expect(page.getByRole("heading", { level: 1, name: /mission-e2e-/i })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Mission Phase Stepper" })).toBeVisible();
-
-  // Phase 2B tabbed layout: Route Provenance + CEO Delegation live in the
-  // Contracts tab, and the Mission Event Log lives in the Events tab. Panels in
-  // inactive tabs are `hidden` and excluded from the accessibility tree.
-  await page.getByRole("tab", { name: "Contracts" }).click();
-  await expect(page.getByRole("heading", { name: "Route Provenance" })).toBeVisible();
-  await expect(page.getByText("CEO Delegation")).toBeVisible();
-
-  await page.getByRole("tab", { name: "Events" }).click();
-  await expect(page.getByRole("heading", { name: "Mission Event Log" })).toBeVisible();
 });
 
 test("operations views render runtime and agent persona detail", async ({ page }) => {
   await setupMissionControlApiMocks(page);
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Launch Pad" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Studio", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Runtime Health" })).toBeVisible();
   await expect(page.getByText("Gateway readiness")).toBeVisible();
 
@@ -843,113 +732,28 @@ test("settings and vault flows are regression covered", async ({ page }) => {
   await expect(page.getByText("Knowledge embeddings", { exact: true })).toBeVisible();
 });
 
-test("builder workspace generates actionable diff previews", async ({ page }) => {
-  await setupMissionControlApiMocks(page);
-
-  await page.goto("/builder");
-  await expect(page.getByRole("heading", { name: "Builder Workspace" })).toBeVisible();
-
-  await page
-    .getByLabel("Change request")
-    .fill("Update builder workflow to include stronger risk notes and test guidance.");
-  await page.getByLabel("Constraints (comma-separated)").fill("no schema changes, preserve accessibility");
-  await page.getByRole("button", { name: "Stage Request" }).click();
-
-  await expect(page.getByText(/Preview generated from workspace-review/i)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Execution Plan" })).toBeVisible();
-  await expect(
-    page.getByRole("heading", {
-      name: "apps/mission-control/app/(shell)/builder/page.tsx",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Step 2: Review Patch Contract" })).toBeVisible();
-  await expect(page.locator(".code-block pre").last()).toContainText("diff --git a/apps/mission-control/app/(shell)/builder/page.tsx");
-  await page.getByRole("button", { name: "Apply Review Gate" }).click();
-  await expect(page.getByText(/Review gate persisted at/i)).toBeVisible();
-  await page.getByRole("button", { name: "Launch Mission" }).click();
-  await expect(page).toHaveURL(/\/missions\/detail\?id=mission-e2e-\d+/);
-});
-
-test("repo intake imports files and hands off to the PM", async ({ page }) => {
-  await setupMissionControlApiMocks(page);
-
-  await page.goto("/repo");
-  await expect(
-    page.getByRole("heading", { name: "Repository Intake and Mission Configuration" }),
-  ).toBeVisible();
-
-  await page.getByLabel("Repository ZIP archive").setInputFiles({
-    name: "sample-platform.zip",
-    mimeType: "application/zip",
-    buffer: createStoredZip([
-      { name: "sample-platform-main/README.md", content: "# Sample Platform\n" },
-      { name: "sample-platform-main/apps/mission-control/app/(shell)/repo/page.tsx", content: "\"use client\";\n" },
-    ]),
-  });
-  await page.getByRole("button", { name: "Import ZIP" }).click();
-
-  await expect(page.getByText(/^Sample Platform/)).toBeVisible();
-  await expect(page.getByText("Indexed 3 files from /.")).toBeVisible();
-
-  await page.getByRole("button", { name: "Select Top 25" }).click();
-  await expect(page.getByText(/Selected: 3 files - 510 estimated lines/)).toBeVisible();
-
-  await page.getByRole("button", { name: "Analyze" }).click();
-  await page.getByRole("button", { name: "Generate Repository Review" }).click();
-  await expect(page.getByRole("heading", { name: "Review Summary" })).toBeVisible();
-  await page.getByRole("button", { name: "Apply Review Gate" }).click();
-  await expect(page.getByText(/Review gate persisted at/i)).toBeVisible();
-
-  await expect(page.getByText("Requested target language")).toBeVisible();
-
-  // Repo intake no longer launches a raw mission. Step 4 stores the review
-  // handoff and continues into the PM conversation, which is where the SOW is
-  // agreed before any mission exists.
-  await page.getByRole("button", { name: "Draft SOW with PM" }).click();
-
-  await expect(page).toHaveURL(/\/chat\?fromRepo=1/);
-  await expect(page.getByRole("heading", { name: "Mission Intake Conversation" })).toBeVisible();
-});
-
 test("error states surface actionable UI messaging", async ({ page }) => {
-  await setupMissionControlApiMocks(page, {
-    failMissionList: true,
-    failMissionCreate: true,
-  });
+  await setupMissionControlApiMocks(page);
+  await page.route("**/api/gateway/v1/productions**", (route) =>
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Productions unavailable for test." }) }),
+  );
 
-  await page.goto("/missions");
-  await expect(page.getByText("Mission list unavailable for test.").first()).toBeVisible();
-
-  await page.getByLabel("Mission prompt").fill("Trigger a mission submit error path.");
-  await page.getByRole("button", { name: "Launch Mission" }).click();
-  await expect(page.getByText(/Review mission prompt and retry\./).first()).toBeVisible();
+  await page.goto("/productions");
+  await expect(page.getByText("Productions unavailable for test.").first()).toBeVisible();
 });
 
-test("accessibility checks pass on mission flow pages", async ({ page }) => {
+test("accessibility checks pass on studio pages", async ({ page }) => {
   await setupMissionControlApiMocks(page);
 
-  await page.goto("/missions");
-  await expect(page.getByRole("heading", { name: "Mission Intake and Lifecycle" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Studio", exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.locator(".skip-link")).toBeFocused();
+  const homeA11y = await new AxeBuilder({ page }).analyze();
+  expect(homeA11y.violations).toEqual([]);
 
-  const missionsA11y = await new AxeBuilder({ page }).analyze();
-  expect(missionsA11y.violations).toEqual([]);
-
-  const liveMissionLink = page.getByRole("link", { name: "Open", exact: true }).first();
-  await expect(liveMissionLink).toBeVisible();
-  const liveMissionHref = await liveMissionLink.getAttribute("href");
-  await liveMissionLink.click();
-  if (liveMissionHref) {
-    // Escape all regex metacharacters (the href now contains "?" and "=").
-    const escapedHref = liveMissionHref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await expect(page).toHaveURL(new RegExp(`${escapedHref}$`));
-  } else {
-    await expect(page).toHaveURL(/\/missions\/[^/]+$/);
-  }
-  await expect(page.getByRole("heading", { level: 1, name: /mission-/i })).toBeVisible();
-
-  const detailA11y = await new AxeBuilder({ page }).analyze();
-  expect(detailA11y.violations).toEqual([]);
+  await page.goto("/productions");
+  await expect(page.getByRole("heading", { name: "Productions", exact: true })).toBeVisible();
+  const listA11y = await new AxeBuilder({ page }).analyze();
+  expect(listA11y.violations).toEqual([]);
 });

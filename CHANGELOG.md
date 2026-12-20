@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio strips the software console (build-out PR 10a, 2026-12-20)
+
+- Removed the software-factory console pages (Chat, Missions, Mission History, Builder, Repo Import, Projects, LogicNodes, Performance), their local API routes (builder, PM, repo, review approvals, open-in-VS-Code, mission state) and their helpers and tests.
+- Home is now the studio overview; the header, command palette, shortcuts, tour, tray menu, footer and audit log point at productions and screening.
+
 ### theStudio console (build-out PR 9, 2026-12-20)
 
 - Added the Productions pages: the Producer chat, brief, rights check, brief lock with a cap, script and shot board with QC scores, estimate approval, the production run with live status, a cost meter and the asset library.

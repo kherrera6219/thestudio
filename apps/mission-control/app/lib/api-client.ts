@@ -1,48 +1,19 @@
 import type {
-  BuilderPreviewResponse,
-  PmFeatureContractResponse,
-  DataClassification,
-  DepthMode,
   GatewayHealth,
-  MissionBuildArtifactRecord,
-  MissionChainTrace,
   LiveStateStreamEvent,
   MissionEvent,
   MissionRecord,
-  MissionType,
   OperationsAgentIntegrationsSnapshot,
   OperationsAgentsSnapshot,
   OperationsAlertRecord,
-  OperationsAuditEventRecord,
-  OperationsAuditReportRecord,
   OperationsLogicNodeRecord,
-  OperationsProjectRecord,
   OperationsSummary,
-  OutputMode,
-  PodAssignmentRecord,
-  RepoImportResponse,
-  RepoReviewResponse,
-  ReviewApprovalReceipt,
-  ReviewApprovalVerificationResult,
-  WorkspaceDiffResponse,
-  WorkspaceFileResponse,
-  WorkspaceTreeResponse,
 } from "./types";
-import type { LlmUsageSummary } from "./types";
 import type {
-  BuilderPreviewRequest,
   ErrorResponseBody,
   FactoryErrorPayload,
-  MissionCreatePayload,
-  MissionStateVaultUpdate,
   OperationsAgentsQuery,
   OperationsLogicNodesQuery,
-  PmFeatureContractRequest,
-  ProjectAuditEventsQuery,
-  RepoIndexRequest,
-  RepoIndexResponse,
-  RepoReviewRequest,
-  ReviewApprovalRequest,
 } from "./types/api";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -256,44 +227,6 @@ export async function fetchJson<T>(input: string, init?: RequestInit & { timeout
   }
 }
 
-export async function fetchFormData<T>(
-  input: string,
-  formData: FormData,
-  init?: Omit<RequestInit, "body" | "headers"> & { timeoutMs?: number; headers?: HeadersInit },
-): Promise<T> {
-  const { timeoutMs = DEFAULT_TIMEOUT_MS, ...requestInit } = init ?? {};
-  const { signal, cleanup } = withTimeout(timeoutMs);
-  try {
-    const response = await fetch(input, {
-      ...requestInit,
-      method: requestInit.method ?? "POST",
-      cache: "no-store",
-      signal: requestInit.signal ?? signal,
-      headers: requestInit.headers,
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const parsed = await parseError(response);
-      throw new ApiError(parsed.message, response.status, {
-        errorCode: parsed.errorCode,
-        recoveryAction: parsed.recoveryAction,
-      });
-    }
-    return (await response.json()) as T;
-  } catch (error) {
-    if (isAbortOrTimeoutError(error)) {
-      throw new ApiError("The local runtime took too long to respond.", 408, {
-        errorCode: "LOCAL_RUNTIME_REQUEST_TIMEOUT",
-        recoveryAction: "Wait for the runtime to finish warming up, then retry the request.",
-      });
-    }
-    throw error;
-  } finally {
-    cleanup();
-  }
-}
-
 /**
  * Structured, secret-free view of an error for user-facing display, following the
  * Local-First Error Handling Standard §4 (Something went wrong / What happened /
@@ -363,63 +296,8 @@ export function parseLiveStateStreamMessage(raw: string): LiveStateStreamEvent |
   }
 }
 
-export function buildIdempotencyKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `mission-control-${crypto.randomUUID()}`;
-  }
-  return `mission-control-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
 export async function listMissions(limit: number): Promise<MissionRecord[]> {
   return fetchJson<MissionRecord[]>(missionApiUrl(`/v1/missions?limit=${limit}`));
-}
-
-export async function getMission(missionId: string, maxRetries = 3): Promise<MissionRecord> {
-  let attempt = 0;
-  while (true) {
-    try {
-      return await fetchJson<MissionRecord>(missionApiUrl(`/v1/missions/${missionId}`));
-    } catch (error) {
-      if (error instanceof ApiError && error.statusCode === 404 && attempt < maxRetries) {
-        attempt++;
-        await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
-        continue;
-      }
-      throw error;
-    }
-  }
-}
-
-export async function getMissionEvents(missionId: string, limit: number): Promise<MissionEvent[]> {
-  return fetchJson<MissionEvent[]>(missionApiUrl(`/v1/missions/${missionId}/events?limit=${limit}`));
-}
-
-export async function getMissionChainTrace(missionId: string): Promise<MissionChainTrace> {
-  return fetchJson<MissionChainTrace>(missionApiUrl(`/v1/missions/${missionId}/chain-trace`), { method: "GET" });
-}
-
-export async function getMissionBuildArtifact(
-  missionId: string,
-  artifactId: string,
-): Promise<MissionBuildArtifactRecord> {
-  return fetchJson<MissionBuildArtifactRecord>(
-    missionApiUrl(
-      `/v1/missions/${encodeURIComponent(missionId)}/build-artifacts/${encodeURIComponent(artifactId)}`,
-    ),
-    { method: "GET" },
-  );
-}
-
-export async function listMissionBuildArtifacts(
-  missionId: string,
-  limit = 25,
-): Promise<MissionBuildArtifactRecord[]> {
-  return fetchJson<MissionBuildArtifactRecord[]>(
-    missionApiUrl(
-      `/v1/missions/${encodeURIComponent(missionId)}/build-artifacts?limit=${encodeURIComponent(String(limit))}`,
-    ),
-    { method: "GET" },
-  );
 }
 
 export type MissionOutputFolderStatus = {
@@ -436,125 +314,11 @@ export type MissionOutputFolderStatus = {
   canOpenVsCode: boolean;
 };
 
-export async function getMissionOutputFolderStatus(
-  missionId: string,
-): Promise<MissionOutputFolderStatus> {
-  const query = new URLSearchParams({ missionId });
-  const response = await fetch(`/api/local/output-folder-status?${query.toString()}`, {
-    method: "GET",
-  });
-  const payload = (await response.json().catch(() => ({}))) as MissionOutputFolderStatus & {
-    error?: string;
-  };
-  if (!response.ok) {
-    throw new Error(payload.error ?? "Unable to read output folder status.");
-  }
-  return payload;
-}
-
-export async function openMissionOutputFolder(
-  missionId: string,
-): Promise<{ opened?: boolean; path?: string; error?: string }> {
-  const response = await fetch("/api/local/open-output-folder", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ missionId }),
-  });
-  const payload = (await response.json().catch(() => ({}))) as {
-    opened?: boolean;
-    path?: string;
-    error?: string;
-  };
-  if (!response.ok) {
-    throw new Error(payload.error ?? "Unable to open output folder.");
-  }
-  return payload;
-}
-
-export async function openMissionOutputInVsCode(
-  missionId: string,
-): Promise<{ opened?: boolean; path?: string; error?: string }> {
-  const response = await fetch("/api/local/open-vscode", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ missionId }),
-  });
-  const payload = (await response.json().catch(() => ({}))) as {
-    opened?: boolean;
-    path?: string;
-    error?: string;
-  };
-  if (!response.ok) {
-    throw new Error(payload.error ?? "Unable to open output folder in VS Code.");
-  }
-  return payload;
-}
-
-export async function createApprovedSow(payload: {
-  feature_contract: Record<string, unknown>;
-  approved_by?: string;
-  unpriced_ack?: boolean;
-}): Promise<{ sow_id: string; digest?: string; approved_at?: string }> {
-  return fetchJson(missionApiUrl("/v1/sows"), {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function createMission(payload: MissionCreatePayload): Promise<MissionRecord> {
-  return fetchJson<MissionRecord>(missionApiUrl("/v1/missions"), {
-    method: "POST",
-    headers: { "Idempotency-Key": buildIdempotencyKey() },
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function updateMissionMetadata(
-  missionId: string,
-  metadata: Record<string, unknown>,
-): Promise<MissionRecord> {
-  return fetchJson<MissionRecord>(missionApiUrl(`/v1/missions/${encodeURIComponent(missionId)}`), {
-    method: "PATCH",
-    body: JSON.stringify({ metadata }),
-  });
-}
-
-export async function continueMissionSpend(missionId: string): Promise<MissionRecord> {
-  return fetchJson<MissionRecord>(
-    missionApiUrl(`/v1/missions/${encodeURIComponent(missionId)}/continue-spend`),
-    { method: "POST" },
-  );
-}
-
 export type ResolveQcBlockPayload = {
   operator_decision?: string;
   selected_options?: Record<string, string>;
   max_repair_attempts?: number;
 };
-
-export async function resolveMissionQcBlock(
-  missionId: string,
-  payload: ResolveQcBlockPayload = {},
-): Promise<MissionRecord> {
-  return fetchJson<MissionRecord>(
-    missionApiUrl(`/v1/missions/${encodeURIComponent(missionId)}/resolve-qc-block`),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-  );
-}
-
-export async function updateMissionStateWithVault(
-  payload: MissionStateVaultUpdate,
-): Promise<MissionRecord> {
-  // In Admin Mode, this might be simplified, but keep for compat
-  return fetchJson<MissionRecord>("/api/operator/mission-state", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
 
 export async function getGatewayHealth(): Promise<GatewayHealth> {
   return fetchJson<GatewayHealth>(missionApiUrl("/health"));
@@ -599,20 +363,6 @@ export async function listOperationsLogicNodes(params: OperationsLogicNodesQuery
   return fetchJson<OperationsLogicNodeRecord[]>(missionApiUrl(`/v1/operations/logicnodes?${searchParams.toString()}`));
 }
 
-export async function listOperationsPodAssignments(limit: number): Promise<PodAssignmentRecord[]> {
-  return fetchJson<PodAssignmentRecord[]>(missionApiUrl(`/v1/operations/pod-assignments?limit=${limit}`));
-}
-
-export async function listOperationsProjects(limit: number): Promise<OperationsProjectRecord[]> {
-  return fetchJson<OperationsProjectRecord[]>(missionApiUrl(`/v1/operations/projects?limit=${limit}`));
-}
-
-export async function listProjectAuditEvents(params: ProjectAuditEventsQuery): Promise<OperationsAuditEventRecord[]> {
-  const searchParams = new URLSearchParams({ limit: String(params.limit) });
-  if (params.missionId) searchParams.set("mission_id", params.missionId);
-  return fetchJson<OperationsAuditEventRecord[]>(missionApiUrl(`/v1/operations/projects/${params.projectId}/audit-events?${searchParams.toString()}`));
-}
-
 export async function listOperationsAlerts(limit: number): Promise<OperationsAlertRecord[]> {
   return fetchJson<OperationsAlertRecord[]>(missionApiUrl(`/v1/operations/alerts?limit=${limit}`));
 }
@@ -642,221 +392,6 @@ export async function pruneAuditTables(retentionDays?: number): Promise<PruneAud
   return fetchJson<PruneAuditResult>(missionApiUrl(`/v1/maintenance/prune-audit${query}`), {
     method: "POST",
   });
-}
-
-export async function listMissionAuditReports(missionId: string, limit = 50): Promise<OperationsAuditReportRecord[]> {
-  return fetchJson<OperationsAuditReportRecord[]>(missionApiUrl(`/v1/missions/${missionId}/audit-reports?limit=${limit}`));
-}
-
-export async function listMissionAuditEvents(missionId: string, limit = 100): Promise<OperationsAuditEventRecord[]> {
-  return fetchJson<OperationsAuditEventRecord[]>(missionApiUrl(`/v1/missions/${missionId}/audit-events?limit=${limit}`));
-}
-
-export async function createBuilderPreview(payload: BuilderPreviewRequest): Promise<BuilderPreviewResponse> {
-  const {
-    viewMode,
-    requestedTargetLanguage,
-    ...rest
-  } = payload as BuilderPreviewRequest & {
-    viewMode?: unknown;
-    requestedTargetLanguage?: unknown;
-  };
-  const normalizedPayload = {
-    ...rest,
-    ...(rest.view_mode === undefined && typeof viewMode === "string" ? { view_mode: viewMode } : {}),
-    ...(rest.requested_target_language === undefined && typeof requestedTargetLanguage === "string"
-      ? { requested_target_language: requestedTargetLanguage }
-      : {}),
-  };
-
-  return fetchJson<BuilderPreviewResponse>(missionApiUrl("/v1/builder/preview"), {
-    method: "POST",
-    timeoutMs: 30_000,
-    body: JSON.stringify(normalizedPayload),
-  });
-}
-
-export async function createPmFeatureContract(payload: PmFeatureContractRequest): Promise<PmFeatureContractResponse> {
-  const { requestedTargetLanguage, ...rest } = payload as PmFeatureContractRequest & {
-    requestedTargetLanguage?: unknown;
-  };
-  const normalizedPayload = {
-    ...rest,
-    ...(rest.requested_target_language === undefined && typeof requestedTargetLanguage === "string"
-      ? { requested_target_language: requestedTargetLanguage }
-      : {}),
-  };
-
-  // A grounded, high-effort SOW routinely takes 30-60 s and Gemini is allowed
-  // 180 s. This was 30 s: the browser aborted good answers mid-flight and the
-  // chat substituted a Builder preview labelled "local fallback". Keep this
-  // above the Next route (230 s) and gateway (220 s) timeouts.
-  return fetchJson<PmFeatureContractResponse>("/api/pm/feature-contract", {
-    method: "POST",
-    timeoutMs: 240_000,
-    body: JSON.stringify(normalizedPayload),
-  });
-}
-
-export async function createBuilderWorkspaceReview(payload: {
-  request: string;
-  constraints?: string[];
-  viewMode?: string;
-}): Promise<BuilderPreviewResponse> {
-  return fetchJson<BuilderPreviewResponse>("/api/builder/review", {
-    method: "POST",
-    timeoutMs: 30_000,
-    body: JSON.stringify({
-      request: payload.request,
-      constraints: payload.constraints,
-      view_mode: payload.viewMode,
-    }),
-  });
-}
-
-export async function createRepoReview(payload: RepoReviewRequest): Promise<RepoReviewResponse> {
-  return fetchJson<RepoReviewResponse>("/api/repo/review", {
-    method: "POST",
-    timeoutMs: 30_000,
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function importRepoZip(formData: FormData): Promise<RepoImportResponse> {
-  return fetchFormData<RepoImportResponse>("/api/repo/import", formData, {
-    timeoutMs: 30_000,
-  });
-}
-
-export async function importRepoSource(payload: {
-  localPath?: string;
-  gitUrl?: string;
-  ref?: string;
-  displayName?: string;
-  subdirectory?: string;
-  maxFiles?: number;
-}): Promise<RepoImportResponse> {
-  return fetchJson<RepoImportResponse>("/api/repo/import", {
-    method: "POST",
-    timeoutMs: 30_000,
-    body: JSON.stringify({
-      ...(payload.localPath ? { local_path: payload.localPath } : {}),
-      ...(payload.gitUrl ? { git_url: payload.gitUrl } : {}),
-      ...(payload.ref ? { ref: payload.ref, source_ref: payload.ref } : {}),
-      ...(payload.displayName ? { display_name: payload.displayName } : {}),
-      ...(payload.subdirectory ? { subdirectory: payload.subdirectory } : {}),
-      ...(payload.maxFiles !== undefined ? { max_files: payload.maxFiles } : {}),
-    }),
-  });
-}
-
-export async function createRepoZipReview(formData: FormData): Promise<RepoReviewResponse> {
-  return fetchFormData<RepoReviewResponse>("/api/repo/review", formData, {
-    timeoutMs: 30_000,
-  });
-}
-
-export async function createWorkspaceReview(payload: {
-  workspaceId: string;
-  subdirectory?: string;
-  missionType?: "analyze" | "update" | "add_feature" | "refactor" | "port";
-  targetLanguage?: string;
-  description?: string;
-  selectedFiles?: Array<{ path: string; overlay_action: "include" | "reference" }>;
-  sourceRef?: string;
-  displayName?: string;
-}): Promise<RepoReviewResponse> {
-  return fetchJson<RepoReviewResponse>("/api/repo/review", {
-    method: "POST",
-    timeoutMs: 30_000,
-    body: JSON.stringify({
-      workspace_id: payload.workspaceId,
-      subdirectory: payload.subdirectory ?? "/",
-      mission_type: payload.missionType ?? "analyze",
-      description: payload.description ?? "",
-      ...(payload.targetLanguage ? { target_language: payload.targetLanguage } : {}),
-      ...(payload.selectedFiles ? { selected_files: payload.selectedFiles } : {}),
-      ...(payload.sourceRef ? { source_ref: payload.sourceRef } : {}),
-      ...(payload.displayName ? { display_name: payload.displayName } : {}),
-    }),
-  });
-}
-
-export async function indexRepoImport(payload: RepoIndexRequest): Promise<RepoIndexResponse> {
-  return fetchJson<RepoIndexResponse>("/api/repo/index", {
-    method: "POST",
-    timeoutMs: 30_000,
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function approveReviewArtifact(payload: ReviewApprovalRequest): Promise<ReviewApprovalReceipt> {
-  return fetchJson<ReviewApprovalReceipt>("/api/review/approve", {
-    method: "POST",
-    timeoutMs: 30_000,
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function verifyReviewApproval(payload: {
-  scope: string;
-  approvalId: string;
-  fingerprint: string;
-  receiptDigest: string;
-}): Promise<ReviewApprovalVerificationResult> {
-  return fetchJson<ReviewApprovalVerificationResult>("/api/review/verify", {
-    method: "POST",
-    timeoutMs: 30_000,
-    body: JSON.stringify({
-      scope: payload.scope,
-      approval_id: payload.approvalId,
-      fingerprint: payload.fingerprint,
-      receipt_digest: payload.receiptDigest,
-    }),
-  });
-}
-
-export async function getMissionTokenUsage(missionId: string): Promise<LlmUsageSummary | null> {
-  try {
-    return await fetchJson<LlmUsageSummary>(missionApiUrl(`/v1/missions/${encodeURIComponent(missionId)}/token-usage`));
-  } catch {
-    return null;
-  }
-}
-
-export async function getMissionWorkspaceTree(missionId: string): Promise<WorkspaceTreeResponse | null> {
-  try {
-    return await fetchJson<WorkspaceTreeResponse>(
-      missionApiUrl(`/v1/missions/${encodeURIComponent(missionId)}/workspace/tree`),
-    );
-  } catch {
-    return null;
-  }
-}
-
-export async function getMissionWorkspaceFile(
-  missionId: string,
-  filePath: string,
-): Promise<WorkspaceFileResponse | null> {
-  try {
-    return await fetchJson<WorkspaceFileResponse>(
-      missionApiUrl(
-        `/v1/missions/${encodeURIComponent(missionId)}/workspace/file?path=${encodeURIComponent(filePath)}`,
-      ),
-    );
-  } catch {
-    return null;
-  }
-}
-
-export async function getMissionWorkspaceDiff(missionId: string): Promise<WorkspaceDiffResponse | null> {
-  try {
-    return await fetchJson<WorkspaceDiffResponse>(
-      missionApiUrl(`/v1/missions/${encodeURIComponent(missionId)}/workspace/diff`),
-    );
-  } catch {
-    return null;
-  }
 }
 
 export async function createDiagnosticBundle(missionId?: string): Promise<{ bundle_path: string }> {

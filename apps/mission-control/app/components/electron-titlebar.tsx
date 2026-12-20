@@ -62,7 +62,7 @@ export function ElectronTitlebar() {
           {/* Windows / Linux: logo + drag + controls on right. */}
           <div className="electron-titlebar-drag" aria-hidden="true" />
           <span className="electron-titlebar-title" aria-hidden="true">
-            Mission Control — HolyGrail Refinery
+            theStudio Console
           </span>
           <div className="electron-titlebar-controls" aria-label="Window controls">
             <button

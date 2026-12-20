@@ -27,9 +27,9 @@ export default function ShellLayout({ children }: ShellLayoutProps) {
 
       <aside className="shell-sidebar">
         <div className="shell-brand">
-          <p className="eyebrow">HolyGrail</p>
+          <p className="eyebrow">theStudio</p>
           <h2>Studio Console</h2>
-          <p className="muted">Enterprise local operator console</p>
+          <p className="muted">AI film studio, run from your desk</p>
         </div>
         <ShellNav />
       </aside>
@@ -49,11 +49,11 @@ export default function ShellLayout({ children }: ShellLayoutProps) {
             </StatusBadge>
             {/* 5A — Notification bell */}
             <NotificationBell />
-            <Link href="/chat" className="primary-button shell-link-button">
-              Launch via Chat
+            <Link href="/productions" className="primary-button shell-link-button">
+              New production
             </Link>
-            <Link href="/missions" className="secondary-button shell-link-button">
-              View Missions
+            <Link href="/screening" className="secondary-button shell-link-button">
+              Screening
             </Link>
           </div>
         </header>
