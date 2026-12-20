@@ -32,6 +32,7 @@ class Shot:
     location: str = ""
     dialogue: str = ""
     camera: str = ""
+    vfx: bool = False
 
 
 @dataclass(slots=True)
@@ -99,6 +100,7 @@ def plan_production_slices(
                 "title": f"{scene.title}: {shot.description}",
                 "scene_id": scene.id,
                 "style": shot.style,
+                "vfx": shot.vfx,
                 "duration_s": shot.duration_s,
                 "files": [f"shots/{slug(shot.id)}.mp4"],
                 "depends_on": deps,

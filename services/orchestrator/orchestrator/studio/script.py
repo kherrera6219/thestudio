@@ -102,8 +102,9 @@ def build_writer_prompt(brief: ProductionBrief, *, notes: list[str] | None = Non
         "",
         'Return only JSON: {"scenes": [{"title": str, "shots": [{"description": str, '
         '"duration_s": number, "style": one of "photoreal", "stylized", "animation", '
-        '"characters": [names], "location": str, "dialogue": str, "camera": str}]}]}. '
-        "No markdown.",
+        '"characters": [names], "location": str, "dialogue": str, "camera": str, "vfx": bool}]}]}. '
+        'Set "vfx" true only for shots built around visual effects (explosions, magic, '
+        "impossible physics, heavy compositing). No markdown.",
     ]
     return "\n".join(lines)
 

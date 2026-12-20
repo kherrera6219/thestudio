@@ -1,6 +1,6 @@
 # AGENTS.md — theStudio
 
-> Last validated: 2026-12-20 (build-out PR 10e). theStudio is an AI movie studio: a user
+> Last validated: 2026-12-20 (build-out PR 11). theStudio is an AI movie studio: a user
 > brings an idea to the Producer, locks a brief with a cost estimate and a spend cap, and the
 > studio writes, generates, edits, checks and delivers a finished video. Start with
 > `docs/STUDIO_FOUNDATION.md` (decisions, roster, conversion history) and the build-out plan.
@@ -63,9 +63,12 @@ S3-compatible object storage. Milvus was removed in PR 10e.
 - **Operations:** heartbeats, the Agents page, alerts and `/v1/operations/events` take their
   work from `studio/workload.py`. Prometheus exports `studio_production_*` metrics; the
   alert rules are in `deploy/monitoring/prometheus/rules/`.
-- **Media provider:** `STUDIO_MEDIA_PROVIDER=dry-run` produces placeholders; the Gemini
-  adapters (Veo, Imagen, Gemini TTS, Lyria) need a key. Live media tests need
-  `STUDIO_LIVE_MEDIA_TESTS=1`.
+- **Media providers:** `STUDIO_MEDIA_PROVIDER=dry-run` produces placeholders; the Gemini
+  adapters (Veo, Imagen, Gemini TTS, Lyria) need a key. xAI Grok Imagine is a second video
+  model when an xAI key is present (vault `xai_api_key` or `XAI_API_KEY`).
+  `studio/routing.py` routes shots by type (`STUDIO_VIDEO_ROUTES`), and
+  `STUDIO_COMPARE_TAKES` adds alternate takes that Creative QC compares. Live media tests
+  need `STUDIO_LIVE_MEDIA_TESTS=1`.
 - **Gone:** the software pipeline (mission intake, Mission Flow v2, LangGraph, sandbox,
   pod-worker, audit-worker, agent-runtime), the 43 factory agents and `STUDIO_MODE`, the
   mission storage modules and Milvus. The old mission tables stay in the database, unused.

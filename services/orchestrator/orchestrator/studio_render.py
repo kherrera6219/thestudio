@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from . import storage_productions as sp
-from .studio import edit, provenance
+from .studio import edit, provenance, routing
 from .studio import shoot as shoot_rules
 from .studio.production_records import ProductionError
 
@@ -115,7 +115,8 @@ def _put(settings: Any, production_id: str, kind: str, body: bytes, mime: str, e
 
 
 def _selected_assets(settings: Any, production_id: str, plan: list[dict[str, Any]]) -> dict[str, str]:
-    chosen: dict[str, str] = {}
+    """The clip each shot uses: your selected take, else its model comparison's winner."""
+    chosen: dict[str, str] = routing.comparison_winners(plan)
     for scene in plan:
         for shot in scene.get("shots") or []:
             take_id = shot.get("selected_take_id")

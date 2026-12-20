@@ -22,7 +22,7 @@ from typing import Any
 
 from . import storage_productions as sp
 from . import studio_intake, studio_render, studio_shoot
-from .studio import edit
+from .studio import edit, routing
 from .studio import qc as rules
 from .studio import shoot as plan
 from .studio.brief import normalize_brief
@@ -36,10 +36,72 @@ MAX_REFERENCE_IMAGES = 3
 REVIEWABLE = frozenset({"generated", "approved"})
 
 
-def _clips_by_shot(production_plan: list[dict[str, Any]], assets: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def _clips_by_shot(
+    production_plan: list[dict[str, Any]],
+    assets: list[dict[str, Any]],
+    selected: dict[str, str] | None = None,
+) -> dict[str, dict[str, Any]]:
     by_id = {a["asset_id"]: a for a in assets}
-    cut = edit.build_cut(production_plan, assets)
+    cut = edit.build_cut(production_plan, assets, selected_assets=selected)
     return {item.shot_id: by_id[item.asset_id] for item in cut.items if not item.still}
+
+
+def _comparable_takes(
+    takes: list[dict[str, Any]], assets_by_id: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The newest succeeded take per model, when at least two models made one."""
+    newest: dict[str, dict[str, Any]] = {}
+    for take in takes:
+        asset = assets_by_id.get(str(take.get("asset_id") or ""))
+        if take.get("status") not in {"succeeded", "selected"} or asset is None:
+            continue
+        if str(asset.get("uri") or "").startswith("dryrun://"):
+            continue
+        provider = str(take.get("provider") or "")
+        if provider and int(take.get("take_number") or 0) >= int(
+            newest.get(provider, {}).get("take_number") or 0
+        ):
+            newest[provider] = take
+    return list(newest.values()) if len(newest) > 1 else []
+
+
+async def compare_takes(
+    settings: Any,
+    production_id: str,
+    shot: dict[str, Any],
+    takes: list[dict[str, Any]],
+    assets_by_id: dict[str, dict[str, Any]],
+    **review_args: Any,
+) -> tuple[dict[str, Any], rules.ShotReview, dict[str, Any]] | None:
+    """Score each model's take, record the winner on the shot, return its clip and review."""
+    reviews: dict[str, rules.ShotReview] = {}
+    for take in takes:
+        reviews[str(take["take_id"])] = await review_shot(
+            settings, production_id, shot, assets_by_id[str(take["asset_id"])], **review_args
+        )
+    scored = [
+        {**take, "score": reviews[str(take["take_id"])].overall}
+        for take in takes
+    ]
+    winner = routing.pick_winner(scored)
+    if winner is None:
+        return None
+    shot_type = str(((shot.get("metadata") or {}).get("route") or {}).get("shot_type") or "")
+    record = {
+        **routing.comparison_record(scored, winner, shot_type=shot_type),
+        "at": datetime.now(UTC).isoformat(),
+    }
+    review = reviews[str(winner["take_id"])]
+    clip = assets_by_id[str(winner["asset_id"])]
+    await asyncio.to_thread(
+        sp.merge_shot_metadata, settings, production_id, str(shot["id"]),
+        {
+            "model_comparison": record,
+            "qc": {**review.to_dict(), "asset_id": clip["asset_id"],
+                   "at": record["at"], "compared": True},
+        },
+    )
+    return clip, review, record
 
 
 async def _take_for(settings: Any, production_id: str, shot_id: str, asset_id: str) -> dict[str, Any] | None:
@@ -115,13 +177,18 @@ async def run_qc(
     redos: dict[str, int] = {}
     decisions: list[dict[str, Any]] = []
     final: dict[str, rules.ShotReview] = {}
+    comparisons: dict[str, dict[str, Any]] = {}
     pending: set[str] | None = None  # None: every shot
     shoots: list[dict[str, Any]] = []
     for round_number in range(max_redos + 1):
         production_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
         assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=2000)
         references = studio_shoot._existing_references(assets)
-        clips = _clips_by_shot(production_plan, assets)
+        selected = await asyncio.to_thread(
+            studio_render._selected_assets, settings, production_id, production_plan
+        )
+        clips = _clips_by_shot(production_plan, assets, selected)
+        assets_by_id = {a["asset_id"]: a for a in assets}
         shots = [s for scene in production_plan for s in scene.get("shots") or []]
         descriptions = [str(s.get("description") or "") for s in shots]
         to_redo: list[tuple[dict[str, Any], rules.ShotReview]] = []
@@ -132,10 +199,25 @@ async def run_qc(
             if shot.get("status") not in REVIEWABLE or sid not in clips:
                 continue
             neighbours = descriptions[max(0, index - 1):index] + descriptions[index + 1:index + 2]
-            review = await review_shot(
-                settings, production_id, shot, clips[sid], brief=brief, references=references,
-                neighbours=neighbours, client=client,
-            )
+            review_args = {
+                "brief": brief, "references": references, "neighbours": neighbours,
+                "client": client,
+            }
+            compared = None
+            if not (shot.get("metadata") or {}).get("model_comparison"):
+                takes = await asyncio.to_thread(sp.list_takes, settings, production_id, sid)
+                candidates = _comparable_takes(takes, assets_by_id)
+                if candidates:
+                    compared = await compare_takes(
+                        settings, production_id, shot, candidates, assets_by_id, **review_args
+                    )
+            if compared is not None:
+                review = compared[1]
+                comparisons[sid] = compared[2]
+            else:
+                review = await review_shot(
+                    settings, production_id, shot, clips[sid], **review_args
+                )
             final[sid] = review
             if review.verdict == rules.ESCALATE:
                 decisions.append({"shot_id": sid, "reason": "safety", "issues": review.issues})
@@ -152,9 +234,15 @@ async def run_qc(
         for shot, review in to_redo:
             sid = str(shot["id"])
             redos[sid] = redos.get(sid, 0) + 1
+            patch: dict[str, Any] = {
+                "qc_feedback": rules.redo_feedback(review), "qc_redos": redos[sid],
+            }
+            earlier = comparisons.get(sid) or (shot.get("metadata") or {}).get("model_comparison")
+            if isinstance(earlier, dict) and earlier.get("winner_asset_id"):
+                # The redo replaces the winning clip; the winning model stays.
+                patch["model_comparison"] = {**earlier, "winner_asset_id": None}
             await asyncio.to_thread(
-                sp.merge_shot_metadata, settings, production_id, sid,
-                {"qc_feedback": rules.redo_feedback(review), "qc_redos": redos[sid]},
+                sp.merge_shot_metadata, settings, production_id, sid, patch,
             )
             await asyncio.to_thread(sp.set_shot_status, settings, production_id, sid, "planned")
         shoot = await studio_shoot.run_shoot(settings, production_id, vault, registry=registry)
@@ -173,6 +261,11 @@ async def run_qc(
         "decisions": decisions,
         "reviews": [r.to_dict() for r in final.values()],
     }
+    final_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    recorded = routing.shot_comparisons(final_plan)
+    if recorded:
+        report["model_comparisons"] = recorded
+        report["model_wins"] = routing.tally_wins(recorded)
     await asyncio.to_thread(
         functools.partial(sp.update_production, settings, production_id, metadata={"qc": report})
     )

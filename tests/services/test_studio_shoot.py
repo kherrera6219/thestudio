@@ -362,3 +362,84 @@ def test_generate_route_reports_the_cap_scope(client, db, storage, monkeypatch) 
     out = client.post(f"/internal/productions/{pid}/generate",
                       json={"kind": "image", "prompt": "boat"})
     assert out.status_code == 409 and out.json()["detail"]["scope"] == "monthly"
+
+
+# ---------------------------------------------------------------------------
+# Build-out PR 11: two video models, routing, comparison and failover
+# ---------------------------------------------------------------------------
+
+
+class _Grok(_Provider):
+    name = "xai"
+    model = "grok-test"
+    kinds = frozenset({mp.MediaKind.VIDEO})
+
+    async def generate(self, request):
+        result = await super().generate(request)
+        return mp.MediaResult(result.kind, "xai", "grok-test", "", result.duration_s,
+                              result.cost_usd, content=result.content, mime_type="video/mp4")
+
+
+def _two(gemini, grok):
+    registry = _registry(gemini)
+    registry.register(grok)
+    return registry
+
+
+def _shoot_two(pid, gemini, grok, **kwargs):
+    return asyncio.run(engine.run_shoot(None, pid, {}, registry=_two(gemini, grok), **kwargs))
+
+
+def test_shoot_routes_by_type_and_compares_models(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv(engine.COMPARE_ENV, "all")
+    monkeypatch.delenv(engine.ROUTES_ENV, raising=False)
+    pid = _locked(db)
+    gemini, grok = _Provider(), _Grok()
+    report = _shoot_two(pid, gemini, grok)
+    assert report["status"] == "complete", report
+    assert report["shots_generated"] == 4 and report["shots_compared"] == 4
+    assert report["takes_by_provider"] == {"gemini": 4, "xai": 4}
+    shots = {s["id"]: s for s in sp.get_shot_plan(None, pid)[0]["shots"]}
+    # s0 has dialogue, so Veo leads; the animation shots lead on Grok Imagine.
+    assert shots["s0"]["metadata"]["route"]["provider"] == "gemini"
+    assert shots["s1"]["metadata"]["route"]["provider"] == "xai"
+    assert shots["s1"]["metadata"]["route"]["alternate"] == "gemini"
+    takes = sp.list_takes(None, pid, "s1")
+    assert [t["provider"] for t in takes] == ["xai", "gemini"]
+    assert all(t["metadata"]["compared"] for t in takes)
+    assert all(r.provider == "xai" for r in grok.requests)
+
+
+def test_shoot_fails_over_to_the_other_model(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv(engine.COMPARE_ENV, "off")
+    monkeypatch.setenv(engine.ROUTES_ENV, "animation=xai")
+    pid = _locked(db)
+    report = _shoot_two(pid, _Provider(), _Grok(always_fail=["Pip shot 2"]))
+    assert report["status"] == "complete", report
+    assert report["shots_compared"] == 0
+    assert {f["provider"] for f in report["failures"]} == {"xai"}
+    takes = sp.list_takes(None, pid, "s2")
+    assert takes[-1]["provider"] == "gemini" and takes[-1]["status"] == "succeeded"
+
+
+def test_a_refusing_alternate_is_only_a_loss(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv(engine.COMPARE_ENV, "all")
+    pid = _locked(db)
+    report = _shoot_two(pid, _Provider(refuse=["Pip shot 1"]), _Grok())
+    assert report["status"] == "complete", report
+    assert report["decisions"] == []
+    assert any("alternate refused" in f["error"] for f in report["failures"])
+    statuses = {s["id"]: s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]}
+    assert statuses["s1"] == "generated"
+
+
+def test_route_for_shot_keeps_the_comparison_winner(monkeypatch) -> None:
+    shot = {"id": "s1", "style": "animation", "duration_s": 4,
+            "metadata": {"model_comparison": {"winner_provider": "gemini"}}}
+    kept = engine.route_for_shot(shot, ["gemini", "xai"], routes={}, compare=True)
+    assert kept.provider == "gemini" and kept.alternate == "" and "won" in kept.reason
+    lost = engine.route_for_shot(shot, ["xai"], routes={"animation": "xai"}, compare=True)
+    assert lost.provider == "xai"
+    monkeypatch.setenv(engine.COMPARE_ENV, "sample")
+    assert engine.comparison_mode({"metadata": {}}) == "sample"
+    assert engine.comparison_mode({"metadata": {"compare_models": "all"}}) == "all"

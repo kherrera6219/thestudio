@@ -389,11 +389,11 @@ def replace_shot_plan(
                     """
                     INSERT INTO production_shots (
                         shot_id, production_id, scene_id, ordinal, description, duration_s,
-                        style, location, camera, dialogue, characters_json
+                        style, location, camera, dialogue, characters_json, metadata_json
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)
                     """,
-                    (*shot_row[:-1], json.dumps(shot_row[-1])),
+                    (*shot_row[:-2], json.dumps(shot_row[-2]), json.dumps(shot_row[-1])),
                 )
             cur.execute(
                 "UPDATE productions SET updated_at = NOW() WHERE production_id = %s",
@@ -824,6 +824,7 @@ def row_to_production(row: Any) -> dict[str, Any]:
 
 def row_to_shot(row: Any) -> dict[str, Any]:
     """Map a ``production_shots`` row, using the plan's own shot and scene ids."""
+    metadata = _json_to_dict(row[13])
     return {
         "id": pr.plan_id(row[0]),
         "scene_id": pr.plan_id(row[2]),
@@ -835,9 +836,10 @@ def row_to_shot(row: Any) -> dict[str, Any]:
         "camera": row[8],
         "dialogue": row[9],
         "characters": _json_to_list(row[10]),
+        "vfx": metadata.get("vfx") is True,
         "status": row[11],
         "selected_take_id": row[12],
-        "metadata": _json_to_dict(row[13]),
+        "metadata": metadata,
         "created_at": _to_iso(row[14]),
         "updated_at": _to_iso(row[15]),
     }

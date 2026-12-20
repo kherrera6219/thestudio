@@ -410,3 +410,35 @@ def test_runs_see_the_callers_vault(client, db, storage, monkeypatch) -> None:  
     assert client.post("/internal/studio/benchmark", json={"vault": vault}).status_code == 200
     assert seen == {"qc": vault, "produce": vault, "bench": vault}
     assert not (config.current_vault_secrets.get() or {})
+
+
+def test_qc_compares_models_and_the_cut_uses_the_winner(db, storage, monkeypatch) -> None:  # noqa: F811
+    from test_studio_shoot import _Grok, _two
+
+    monkeypatch.setenv(studio_qc.studio_shoot.COMPARE_ENV, "all")
+    monkeypatch.delenv(studio_qc.studio_shoot.ROUTES_ENV, raising=False)
+    low = {"scores": {**GOOD, "visual_quality": 7}}
+    # s0 (dialogue) leads on Gemini: both takes need a redo, the tie keeps Gemini, the redo passes.
+    # s1 (a long shot) leads on Grok Imagine; Gemini's take scores higher and wins.
+    studio = _Studio({"s0": [_redo(), _redo(), {"scores": GOOD}], "s1": [low, {"scores": GOOD}]})
+    monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
+    pid = _locked(db)
+    gemini, grok = _Provider(), _Grok()
+    shot = asyncio.run(studio_qc.studio_shoot.run_shoot(None, pid, {}, registry=_two(gemini, grok)))
+    assert shot["shots_compared"] == 4
+    report = asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio, registry=_two(gemini, grok)))
+    assert report["status"] == "passed", report
+    assert report["redos"] == {"s0": 1}
+    assert studio.reviews["s0"] == 3 and studio.reviews["s1"] == 2
+    by_shot = {c["shot_id"]: c for c in report["model_comparisons"]}
+    assert by_shot["s1"]["winner_provider"] == "gemini" and by_shot["s1"]["shot_type"] == "long"
+    assert len(by_shot["s1"]["entries"]) == 2
+    assert by_shot["s0"]["winner_provider"] == "gemini" and by_shot["s0"]["winner_asset_id"] is None
+    assert report["model_wins"]["gemini/test"]["long"] >= 1
+    takes = sp.list_takes(None, pid, "s0")
+    assert [t["provider"] for t in takes] == ["gemini", "xai", "gemini"]  # the redo stays on Gemini
+    plan = sp.get_shot_plan(None, pid)
+    chosen = studio_render._selected_assets(None, pid, plan)
+    s1_takes = sp.list_takes(None, pid, "s1")
+    assert chosen["s1"] == next(t["asset_id"] for t in s1_takes if t["provider"] == "gemini")
+    assert "s0" not in chosen

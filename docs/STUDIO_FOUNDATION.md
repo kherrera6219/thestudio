@@ -323,6 +323,28 @@ PR 10 removes the software factory in three slices.
   alerts (`studio_production_*` metrics, `ProductionStalled`, `ProductionCancellationsHigh`)
   and AGENTS.md was rewritten for the studio. This completes Milestone 2 (studio-only).
 
+## Multi-model routing (build-out PR 11)
+
+- **Second video model.** `studio/providers/xai.py` adds xAI Grok Imagine
+  (`grok-imagine-video-1.5`, clips of 1 to 15 s, up to three reference images). It is
+  registered next to Gemini when a key arrives in the vault (`xai_api_key`, console slot
+  `XAI-API-KEY`) or in `XAI_API_KEY`. The registry now holds several providers per kind;
+  the first is the default and a request can name another.
+- **Routing.** `studio/routing.py` sends each shot to a model by type: dialogue to Gemini
+  (Veo generates the speech), clips over 8 s, visual effects and animation to Grok Imagine,
+  photoreal and stylized to Gemini. `STUDIO_VIDEO_ROUTES` overrides the table, and a
+  missing provider falls back to the default. Visual-effects shots (the writer marks them
+  `"vfx": true`) belong to the VFX Specialist, who comes online in this PR, so every role in
+  the roster is now online.
+- **Comparing models.** With `STUDIO_COMPARE_TAKES` (or a production's
+  `metadata.compare_models`) set to `sample` (first shot of each scene) or `all`, a shot also
+  gets a take from the other model. Creative QC scores both, records the winner on the shot
+  (`model_comparison`) and reports wins per model and shot type (`model_wins`). The cut uses
+  the winner unless you selected a take; a redo stays on the winning model. A model that
+  fails every attempt on a shot hands it to the other model.
+- **Terms.** xAI's enterprise API terms (updated 2026-10-27) give the customer ownership of
+  outputs and forbid presenting them as human-made, which the AI labels already cover.
+
 ## What carried over unchanged
 
 The API gateway and auth, the six-lane protocol bus, the knowledge store (Qdrant), the audit

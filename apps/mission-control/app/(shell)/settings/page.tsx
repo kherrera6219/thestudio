@@ -271,6 +271,18 @@ export default function SettingsPage() {
         rotationDue: slotMap.get("KNOWLEDGE-EMBEDDING-API-KEY")?.rotation_due ?? false,
       },
       {
+        // Grok Imagine, the studio's second video model (build-out PR 11).
+        slotId: "XAI-API-KEY",
+        provider: "xai",
+        model: slotMap.get("XAI-API-KEY")?.model ?? "grok-imagine-video-1.5",
+        title: "xAI Video Key (Grok Imagine)",
+        status: !vaultLoaded ? "loading" : (slotMap.get("XAI-API-KEY")?.status ?? "missing"),
+        lastRotatedAt: slotMap.get("XAI-API-KEY")?.last_rotated_at ?? null,
+        maskedPreview: slotMap.get("XAI-API-KEY")?.masked_preview ?? null,
+        expiresAt: slotMap.get("XAI-API-KEY")?.expires_at ?? null,
+        rotationDue: slotMap.get("XAI-API-KEY")?.rotation_due ?? false,
+      },
+      {
         slotId: "GITHUB-TOKEN",
         provider: "github",
         model: "repo-scope",
@@ -297,7 +309,7 @@ export default function SettingsPage() {
     [rows, selectedSlotId],
   );
   const selectedModelOption = modelOptionFor(selectedModel);
-  const selectedSlotCanChooseModel = Boolean(selectedSlot?.slotId.startsWith("AGENT-"));
+  const selectedSlotCanChooseModel = /^(AGENT|STUDIO)-/.test(selectedSlot?.slotId ?? "");
 
   const hasAnyKeyData = useMemo(
     () => rows.some((row) => row.maskedPreview !== null || row.lastRotatedAt !== null || row.expiresAt !== null),
