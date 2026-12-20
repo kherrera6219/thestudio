@@ -23,6 +23,8 @@ class Rates:
     voice_per_second: float = 0.0
     music_per_second: float = 0.0
     llm_flat: float = 0.0
+    sfx_per_item: float = 0.0
+    qc_per_second: float = 0.0  # a multimodal model watching the footage
     retake_factor: float = 1.5  # expected takes per shot, including rejected ones
 
     @classmethod
@@ -43,6 +45,49 @@ class CostEstimate:
     runtime_s: float = 0.0
 
 
+# Planning assumptions for an estimate made before a shot list exists.
+SHOT_SECONDS = 6.0  # typical generated clip length
+DIALOGUE_SHARE = 0.5  # share of runtime with voice
+REFERENCE_IMAGES_PER_CHARACTER = 3  # front, side and expression sheet
+REFERENCE_IMAGES_PER_LOCATION = 2
+SFX_PER_SHOT = 1
+
+
+def estimate_from_runtime(
+    target_runtime_s: float,
+    rates: Rates,
+    *,
+    characters: int = 1,
+    locations: int = 1,
+) -> CostEstimate:
+    """Estimate a production before the script exists, from its runtime alone.
+
+    The Producer locks the brief with this estimate. Once the script produces a
+    shot list, ``estimate_production_cost`` re-prices it, and the production
+    stops for approval if that exceeds the cap.
+    """
+    runtime = max(0.0, float(target_runtime_s))
+    shots = max(1, round(runtime / SHOT_SECONDS)) if runtime else 0
+    references = (
+        max(0, characters) * REFERENCE_IMAGES_PER_CHARACTER
+        + max(0, locations) * REFERENCE_IMAGES_PER_LOCATION
+    )
+    lines = {
+        "video": runtime * rates.video_per_second * rates.retake_factor,
+        "reference_images": references * rates.image_per_item,
+        "storyboard": shots * rates.image_per_item,
+        "voice": runtime * DIALOGUE_SHARE * rates.voice_per_second,
+        "music": runtime * rates.music_per_second,
+        "sound_effects": shots * SFX_PER_SHOT * rates.sfx_per_item,
+        "quality_review": runtime * rates.retake_factor * rates.qc_per_second,
+        "writing_and_review": rates.llm_flat,
+    }
+    lines = {k: round(v, 2) for k, v in lines.items()}
+    return CostEstimate(
+        total_usd=round(sum(lines.values()), 2), lines=lines, shots=shots, runtime_s=runtime
+    )
+
+
 def estimate_production_cost(
     scenes: list[Scene],
     rates: Rates,
@@ -60,6 +105,9 @@ def estimate_production_cost(
         "voice": dialogue_s * rates.voice_per_second,
         "music": (runtime if music_runtime_s is None else music_runtime_s)
         * rates.music_per_second,
+        "storyboard": len(shot_list) * rates.image_per_item,
+        "sound_effects": len(shot_list) * SFX_PER_SHOT * rates.sfx_per_item,
+        "quality_review": runtime * rates.retake_factor * rates.qc_per_second,
         "writing_and_review": rates.llm_flat,
     }
     lines = {k: round(v, 2) for k, v in lines.items()}

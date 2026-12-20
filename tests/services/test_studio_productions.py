@@ -426,7 +426,14 @@ def test_routes_validate_before_touching_storage(client) -> None:
     assert client.post("/internal/productions/p1/assets", json=bad_asset).status_code == 400
 
 
-def test_routes_end_to_end(client, db) -> None:
+def test_routes_end_to_end(client, db, monkeypatch) -> None:
+    intake = importlib.import_module("orchestrator.studio_intake")
+
+    async def _clear(*_args, **_kwargs):
+        return {"flags": []}, "gemini/test"
+
+    monkeypatch.setattr(intake, "_call_json", _clear)
+
     created = client.post("/internal/productions", json={
         "title": "Paper Boat", "brief": GOOD_BRIEF, "project_id": "proj-1",
     })
@@ -459,6 +466,8 @@ def test_routes_end_to_end(client, db) -> None:
 
     plan = client.put(f"/internal/productions/{pid}/shot-plan", json={"scenes": _plan()})
     assert plan.status_code == 200 and plan.json()["shot_count"] == 3
+    review = client.post(f"/internal/productions/{pid}/rights-review", json={})
+    assert review.status_code == 200 and review.json()["clear"] is True
     locked = client.post(f"/internal/productions/{pid}/lock-brief",
                          json={"cost_estimate_usd": 16, "cost_cap_usd": 25})
     assert locked.status_code == 200 and locked.json()["status"] == "brief_locked"
