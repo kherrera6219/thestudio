@@ -5987,6 +5987,73 @@
         "summary": "List Masters"
       }
     },
+    "/internal/productions/{production_id}/masters/{asset_id}/provenance": {
+      "get": {
+        "description": "A master's provenance manifest: ingredients, digests, AI label and disclosure step.",
+        "operationId": "get_master_provenance_internal_productions__production_id__masters__asset_id__provenance_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Master Provenance Internal Productions  Production Id  Masters  Asset Id  Provenance Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Master Provenance"
+      }
+    },
     "/internal/productions/{production_id}/produce": {
       "get": {
         "description": "Where the studio's run stands: the last pipeline, QC and render reports.",

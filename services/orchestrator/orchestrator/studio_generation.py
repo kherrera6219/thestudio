@@ -32,6 +32,7 @@ from .studio.media_providers import (
     ProviderRefusal,
     dry_run_registry,
 )
+from .studio.provenance import asset_provenance
 from .studio.providers import PROVIDER_TERMS
 
 LOGGER = logging.getLogger(__name__)
@@ -256,4 +257,6 @@ def asset_metadata(generation: Generation) -> dict[str, Any]:
         "rights_reviews": generation.rights_reviews,
         "provider_metadata": json.loads(json.dumps(result.metadata, default=str)),
         "terms_url": PROVIDER_TERMS.get(result.provider, {}).get("terms_url", ""),
+        # Build-out PR 8b: who made it, under which terms checked when.
+        "provenance": asset_provenance(result.provider, result.model, prompt=generation.final_prompt),
     }

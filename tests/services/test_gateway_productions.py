@@ -47,6 +47,8 @@ def test_read_and_review_routes(api) -> None:
     client.get("/v1/productions/prod-1/masters")
     assert calls[-1][1] == "/internal/productions/prod-1/masters"
     assert client.get("/v1/productions/bad.id/masters").status_code == 400
+    client.get("/v1/productions/prod-1/masters/a1/provenance")
+    assert calls[-1][1] == "/internal/productions/prod-1/masters/a1/provenance"
     done = client.post("/v1/productions/prod-1/review", json={"decision": "approve"})
     assert done.status_code == 200
     assert calls[-1] == ("POST", "/internal/productions/prod-1/review",

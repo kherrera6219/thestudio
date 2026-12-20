@@ -11,6 +11,7 @@ import {
   listStudioProductions,
   reviewStudioProduction,
   studioAssetUrl,
+  studioProvenanceUrl,
   type StudioMasters,
   type StudioProduction,
 } from "../../lib/api-client";
@@ -214,6 +215,22 @@ export default function ScreeningPage() {
                       <dd>{activeMaster.metadata.measurements?.integrated_lufs ?? "?"} LUFS</dd>
                     </div>
                   </dl>
+                  {activeMaster.metadata.provenance?.disclosure ? (
+                    <SystemMessage tone="info" title={`AI label: ${activeMaster.metadata.provenance.disclosure.label}`}>
+                      {activeMaster.metadata.provenance.disclosure.how}{" "}
+                      <a
+                        href={studioProvenanceUrl(masters.production_id, activeMaster.asset_id)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        View provenance
+                      </a>
+                    </SystemMessage>
+                  ) : (
+                    <SystemMessage tone="warning" title="No provenance">
+                      Render this cut again so it carries its provenance and AI label before approval.
+                    </SystemMessage>
+                  )}
                   {(activeMaster.metadata.technical_issues ?? []).length > 0 ? (
                     <SystemMessage tone="warning" title="Technical check">
                       {(activeMaster.metadata.technical_issues ?? []).join("; ")}

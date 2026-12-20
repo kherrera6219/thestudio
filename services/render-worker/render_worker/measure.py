@@ -69,6 +69,10 @@ def parse_probe(stdout: str) -> dict[str, Any]:
         "audio_codec": (audio or {}).get("codec_name"),
         "duration_s": duration,
         "format": fmt.get("format_name"),
+        "tags": {
+            str(k).lower(): str(v)[:500]
+            for k, v in (fmt.get("tags") if isinstance(fmt.get("tags"), dict) else {}).items()
+        },
     }
 
 

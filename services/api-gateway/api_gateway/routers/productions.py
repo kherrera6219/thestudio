@@ -61,6 +61,18 @@ def build_productions_router() -> APIRouter:
             f"/internal/productions/{_safe(production_id)}/masters"
         )
 
+    @router.get("/v1/productions/{production_id}/masters/{asset_id}/provenance")
+    async def get_master_provenance(
+        production_id: str,
+        asset_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
+        return await gateway_main._proxy_get_internal(
+            f"/internal/productions/{_safe(production_id)}/masters/{_safe(asset_id)}/provenance"
+        )
+
     @router.get("/v1/productions/{production_id}/assets/{asset_id}/content")
     async def get_asset_content(
         production_id: str,

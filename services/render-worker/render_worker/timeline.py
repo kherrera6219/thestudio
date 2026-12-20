@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$")
+TAG_KEY = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+MAX_TAGS = 12
 SAMPLE_RATE = 48000
 MIN_SLOT_S = 0.2
 
@@ -66,6 +68,7 @@ class RenderSpec:
     true_peak_db: float = -1.5
     max_duration_s: float = 1800.0
     crf: int = 20
+    tags: dict[str, str] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -152,10 +155,26 @@ def parse_spec(raw: dict[str, Any], probes: dict[str, dict[str, Any]] | None = N
         true_peak_db=_num(raw.get("true_peak_db", -1.5), "true_peak_db", low=-9, high=0),
         max_duration_s=_num(raw.get("max_duration_s", 1800), "max_duration_s", low=1, high=14400),
         crf=int(_num(raw.get("crf", 20), "crf", low=12, high=35)),
+        tags=parse_tags(raw.get("metadata")),
     )
     if spec.duration_s > spec.max_duration_s:
         raise SpecError(f"the cut is {spec.duration_s:g}s, over the {spec.max_duration_s:g}s limit")
     return spec
+
+
+def parse_tags(raw: Any) -> dict[str, str]:
+    """Container metadata tags (provenance, AI label): safe keys, one-line values."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict) or len(raw) > MAX_TAGS:
+        raise SpecError(f"metadata must be an object with at most {MAX_TAGS} tags")
+    tags: dict[str, str] = {}
+    for key, value in raw.items():
+        if not TAG_KEY.match(str(key)):
+            raise SpecError(f"unsafe metadata key: {key!r}")
+        text = "".join(ch if ch.isprintable() else " " for ch in str(value or ""))
+        tags[str(key)] = text.strip()[:500]
+    return tags
 
 
 def _ts(seconds: float) -> str:
@@ -270,12 +289,14 @@ def build_command(
     )
 
     argv.extend(["-filter_complex", ";".join(filters)])
-    argv.extend(["-map", f"[{video_label}]", "-map", "[aout]"])
+    argv.extend(["-map", f"[{video_label}]", "-map", "[aout]", "-map_metadata", "-1"])
+    for key, value in spec.tags.items():
+        argv.extend(["-metadata", f"{key}={value}"])
     argv.extend([
         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(spec.crf),
         "-pix_fmt", "yuv420p", "-r", str(fps),
         "-c:a", "aac", "-b:a", "192k", "-ar", str(SAMPLE_RATE),
-        "-movflags", "+faststart",
+        "-movflags", "+faststart+use_metadata_tags",
         "-threads", str(max(1, threads)),
         "-t", f"{spec.duration_s:.3f}",
         "-fs", str(int(max_output_bytes)),

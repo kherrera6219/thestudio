@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio provenance and AI labels (build-out PR 8b, 2026-12-20)
+
+- Every generated asset records its provider, model, terms and a prompt digest; every master gets a provenance manifest, embedded `ai_generated` and digest tags, and its platform's AI-disclosure step.
+- Approval refuses masters without provenance. Added `GET /internal/productions/{id}/masters/{asset_id}/provenance` and the gateway route; the Screening page shows the AI label to set at upload.
+
 ### theStudio Creative QC and production run (build-out PR 8, Milestone 1, 2026-12-20)
 
 - Added Creative QC: keyframes from the render worker are scored against the brief and the references; failed shots are regenerated once with the reviewer's fix, safety problems and repeat failures become decisions.
