@@ -154,7 +154,7 @@ def test_rows_ids_warnings_and_money_helpers() -> None:
     scenes = pr.parse_shot_plan(_plan())
     scene_rows = pr.scene_rows("prod-1", scenes)
     shot_rows = pr.shot_rows("prod-1", scenes)
-    assert scene_rows[0] == ("prod-1:sc1", "prod-1", 1, "Launch")
+    assert scene_rows[0] == ("prod-1:sc1", "prod-1", 1, "Launch", {})
     assert shot_rows[0][0] == "prod-1:s1" and shot_rows[0][2] == "prod-1:sc1"
     assert shot_rows[1][7] is None  # no location on the second shot
     assert pr.plan_id("prod-1:s1") == "s1" and pr.plan_id("plain") == "plain"

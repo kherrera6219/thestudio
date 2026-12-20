@@ -11,18 +11,22 @@ The graph:
 - voice lines are delayed to their start time, music is trimmed to the cut,
   lowered and faded out, and everything is mixed;
 - the mix is normalized to the platform's loudness target;
-- captions, when asked for, are burned in from an SRT file.
+- captions, when asked for, are burned in from an SRT file;
+- chapter markers (episodes, build-out PR 12) are written to an FFMETADATA file
+  and mapped into the master.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$")
 TAG_KEY = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 MAX_TAGS = 12
+MAX_CHAPTERS = 200
+MAX_CHAPTER_TITLE = 100
 SAMPLE_RATE = 48000
 MIN_SLOT_S = 0.2
 
@@ -55,6 +59,12 @@ class Caption:
 
 
 @dataclass(frozen=True, slots=True)
+class Marker:
+    start_s: float
+    title: str
+
+
+@dataclass(frozen=True, slots=True)
 class RenderSpec:
     width: int
     height: int
@@ -70,6 +80,7 @@ class RenderSpec:
     crf: int = 20
     tags: dict[str, str] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)
+    chapters: tuple[Marker, ...] = ()
 
     @property
     def duration_s(self) -> float:
@@ -159,7 +170,50 @@ def parse_spec(raw: dict[str, Any], probes: dict[str, dict[str, Any]] | None = N
     )
     if spec.duration_s > spec.max_duration_s:
         raise SpecError(f"the cut is {spec.duration_s:g}s, over the {spec.max_duration_s:g}s limit")
-    return spec
+    chapters = parse_chapters(raw.get("chapters"), spec.duration_s)
+    return replace(spec, chapters=chapters)
+
+
+def parse_chapters(raw: Any, duration_s: float) -> tuple[Marker, ...]:
+    """Chapter markers: ascending starts inside the cut, one-line titles."""
+    if raw is None:
+        return ()
+    if not isinstance(raw, list) or len(raw) > MAX_CHAPTERS:
+        raise SpecError(f"chapters must be a list of at most {MAX_CHAPTERS}")
+    markers: list[Marker] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise SpecError(f"chapter {index} must be an object")
+        start = _num(item.get("start_s"), f"chapter {index} start_s", low=0, high=max(0.0, duration_s))
+        if markers and start <= markers[-1].start_s:
+            raise SpecError("chapter starts must increase")
+        if start >= duration_s:
+            raise SpecError(f"chapter {index} starts after the cut ends")
+        title = " ".join("".join(ch if ch.isprintable() else " " for ch in str(item.get("title") or "")).split())
+        markers.append(Marker(round(start, 3), title[:MAX_CHAPTER_TITLE] or f"Chapter {index + 1}"))
+    return tuple(markers)
+
+
+def _meta_escape(text: str) -> str:
+    """Escape a value for an FFMETADATA file."""
+    for ch in ("\\", "=", ";", "#"):
+        text = text.replace(ch, "\\" + ch)
+    return text
+
+
+def ffmetadata(chapters: tuple[Marker, ...] | list[Marker], duration_s: float) -> str:
+    """An FFMETADATA document with one chapter per marker, each ending at the next."""
+    lines = [";FFMETADATA1"]
+    for n, marker in enumerate(chapters):
+        end = chapters[n + 1].start_s if n + 1 < len(chapters) else duration_s
+        lines += [
+            "[CHAPTER]",
+            "TIMEBASE=1/1000",
+            f"START={int(round(marker.start_s * 1000))}",
+            f"END={int(round(end * 1000))}",
+            f"title={_meta_escape(marker.title)}",
+        ]
+    return "\n".join(lines) + "\n"
 
 
 def parse_tags(raw: Any) -> dict[str, str]:
@@ -205,6 +259,7 @@ def build_command(
     inputs_dir: str,
     output_path: str,
     captions_path: str | None = None,
+    chapters_path: str | None = None,
     ffmpeg: str = "ffmpeg",
     max_output_bytes: int = 2_000_000_000,
     threads: int = 2,
@@ -288,8 +343,19 @@ def build_command(
         f"aresample={SAMPLE_RATE}[aout]"
     )
 
+    chapters_input = None
+    if spec.chapters and chapters_path:
+        argv.extend(["-f", "ffmetadata", "-protocol_whitelist", "file", "-i", chapters_path])
+        chapters_input = index
+        index += 1
+
     argv.extend(["-filter_complex", ";".join(filters)])
-    argv.extend(["-map", f"[{video_label}]", "-map", "[aout]", "-map_metadata", "-1"])
+    # Input metadata is dropped (clips carry none forward); with chapters the
+    # FFMETADATA file is the metadata source, because "-1" also drops the MP4
+    # chapter text track that holds the titles.
+    source = str(chapters_input) if chapters_input is not None else "-1"
+    argv.extend(["-map", f"[{video_label}]", "-map", "[aout]", "-map_metadata", source])
+    argv.extend(["-map_chapters", source])
     for key, value in spec.tags.items():
         argv.extend(["-metadata", f"{key}={value}"])
     argv.extend([

@@ -379,10 +379,12 @@ def replace_shot_plan(
             for scene_row in pr.scene_rows(production_id, scenes):
                 cur.execute(
                     """
-                    INSERT INTO production_scenes (scene_id, production_id, ordinal, title)
-                    VALUES (%s, %s, %s, %s)
+                    INSERT INTO production_scenes (
+                        scene_id, production_id, ordinal, title, metadata_json
+                    )
+                    VALUES (%s, %s, %s, %s, %s::jsonb)
                     """,
-                    scene_row,
+                    (*scene_row[:-1], json.dumps(scene_row[-1])),
                 )
             for shot_row in pr.shot_rows(production_id, scenes):
                 cur.execute(
@@ -414,7 +416,7 @@ def get_shot_plan(settings: Settings, production_id: str) -> list[dict[str, Any]
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT scene_id, ordinal, title, summary
+                SELECT scene_id, ordinal, title, summary, metadata_json
                 FROM production_scenes
                 WHERE production_id = %s
                 ORDER BY ordinal
@@ -441,6 +443,7 @@ def get_shot_plan(settings: Settings, production_id: str) -> list[dict[str, Any]
             "ordinal": row[1],
             "title": row[2],
             "summary": row[3],
+            "chapter": str(_json_to_dict(row[4]).get("chapter") or ""),
             "shots": sorted(shots_by_scene.get(row[0], []), key=lambda shot: shot["ordinal"]),
         }
         for row in scene_rows

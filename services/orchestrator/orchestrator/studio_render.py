@@ -20,8 +20,10 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from . import storage_productions as sp
-from .studio import edit, provenance, routing
+from .studio import edit, episode, provenance, routing
 from .studio import shoot as shoot_rules
+from .studio.brief import normalize_brief
+from .studio.platform_specs import get_platform_spec
 from .studio.production_records import ProductionError
 
 LOGGER = logging.getLogger(__name__)
@@ -142,6 +144,111 @@ def _audio_beds(assets: list[dict[str, Any]], cut: edit.Cut) -> tuple[dict[str, 
     return music, list(latest.values())
 
 
+async def _render_master(
+    settings: Any,
+    production: dict[str, Any],
+    client: RenderClient,
+    cut: edit.Cut,
+    platform: Any,
+    *,
+    role: str,
+    inputs: dict[str, str],
+    ingredients: list[dict[str, Any]],
+    music: dict[str, Any] | None,
+    voice: list[dict[str, Any]],
+    chapters: list[dict[str, Any]] | None = None,
+    extra_metadata: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Render, measure, label and store one master; return its summary."""
+    production_id = production["production_id"]
+    cues = edit.caption_cues(cut)
+    spec = edit.render_spec(cut, platform, cues=cues, music=music, voice=voice)
+    if chapters:
+        spec["chapters"] = chapters
+    names = {c["name"] for c in spec["clips"]}
+    names |= {v["name"] for v in spec.get("voice") or []}
+    if spec.get("music"):
+        names.add(spec["music"]["name"])
+    draft = provenance.ingredients_manifest(production, platform.key, ingredients)
+    tags = provenance.embedded_tags(draft)
+    spec["metadata"] = tags
+    result = await client.render(
+        {"spec": spec, "inputs": {n: data for n, data in inputs.items() if n in names}}
+    )
+    body = base64.b64decode(result["master_b64"])
+    measurements = dict(result.get("measurements") or {})
+    captioned = bool(result.get("captions_burned"))
+    issues = edit.technical_check(platform, measurements, captioned=captioned or not cues)
+    if chapters and len(measurements.get("chapters") or []) != len(chapters):
+        issues.append(f"{platform.label}: chapter markers missing from the master")
+    stored = await asyncio.to_thread(_put, settings, production_id, "master", body, "video/mp4", "mp4")
+    manifest = provenance.final_manifest(
+        draft, master_sha256=str(stored["digest"]), embedded=tags
+    )
+    manifest_body = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
+    saved_manifest = await asyncio.to_thread(
+        _put, settings, production_id, "provenance", manifest_body, "application/json", "json"
+    )
+    record = {
+        "manifest_sha256": provenance.manifest_digest(manifest),
+        "manifest_uri": saved_manifest["uri"],
+        "ai_generated": True,
+        "disclosure": draft["disclosure"],
+        "ingredients": draft["ingredients"],
+        "embedded_tags": tags,
+        "c2pa_signed": False,
+    }
+    issues += provenance.check_master(
+        {"metadata": {"provenance": record, "measurements": measurements}}
+    )
+    caption_asset = None
+    if result.get("captions_srt"):
+        srt = str(result["captions_srt"]).encode("utf-8")
+        saved = await asyncio.to_thread(_put, settings, production_id, "caption", srt,
+                                        "application/x-subrip", "srt")
+        caption_asset = await asyncio.to_thread(
+            functools.partial(
+                sp.record_asset, settings, production_id, kind="caption", uri=saved["uri"],
+                role=role, content_digest=saved["digest"],
+                mime_type="application/x-subrip", metadata={"platform": platform.key},
+            )
+        )
+    asset = await asyncio.to_thread(
+        functools.partial(
+            sp.record_asset, settings, production_id, kind="master", uri=stored["uri"],
+            role=role,
+            content_digest=stored["digest"], mime_type="video/mp4",
+            duration_s=measurements.get("duration_s"), width=measurements.get("width"),
+            height=measurements.get("height"), provider="render-worker", model="ffmpeg",
+            cost_usd=0,
+            metadata={
+                "platform": platform.key,
+                "aspect_ratio": platform.aspect_ratio,
+                "measurements": measurements,
+                "technical_issues": issues,
+                "captions_burned": captioned,
+                "captions_asset_id": (caption_asset or {}).get("asset_id"),
+                "shots": [i.shot_id for i in cut.items],
+                "stills": [i.shot_id for i in cut.items if i.still],
+                "render_seconds": result.get("render_seconds"),
+                "provenance": record,
+                **({"chapters": chapters} if chapters else {}),
+                **(extra_metadata or {}),
+            },
+        )
+    )
+    return {
+        "asset_id": asset["asset_id"],
+        "platform": platform.key,
+        "role": role,
+        "aspect_ratio": platform.aspect_ratio,
+        "duration_s": measurements.get("duration_s"),
+        "integrated_lufs": measurements.get("integrated_lufs"),
+        "issues": issues,
+        "passed": not issues,
+    }
+
+
 async def run_render(
     settings: Any,
     production_id: str,
@@ -149,7 +256,11 @@ async def run_render(
     client: RenderClient | None = None,
     allow_gaps: bool = False,
 ) -> dict[str, Any]:
-    """Render every master the brief's platforms need and move the cut to review."""
+    """Render every master the brief's platforms need and move the cut to review.
+
+    Episodes and features (build-out PR 12) also get chapter markers in their
+    masters and two vertical cutdowns.
+    """
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     if production is None:
         raise LookupError("production not found")
@@ -164,8 +275,9 @@ async def run_render(
         raise ProductionError("nothing to render: no shot has a stored clip or frame")
     if cut.gaps and not allow_gaps:
         raise ProductionError(f"shots without footage: {', '.join(cut.gaps)}")
+    brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[0]
+    chaptered = episode.uses_chapters(brief)
     music, voice = _audio_beds(assets, cut)
-    cues = edit.caption_cues(cut)
     inputs: dict[str, str] = {}
     sources = [(i.asset_id, i.uri) for i in cut.items]
     sources += [(a["asset_id"], a["uri"]) for a in ([music] if music else []) + voice]
@@ -179,82 +291,30 @@ async def run_render(
     used = [by_id[asset_id] for asset_id, _ in sources if asset_id in by_id]
     used += [a for a in assets if a.get("role") in shoot_rules.REFERENCE_ROLES]
     ingredients = list({a["asset_id"]: a for a in used}.values())
+    common = {"inputs": inputs, "ingredients": ingredients, "music": music}
+    chapters: list[episode.Chapter] = []
+    if chaptered:
+        chapters = episode.youtube_chapters(episode.chapters_for_cut(plan, cut))
+    markers = episode.render_markers(chapters) if len(chapters) > 1 else None
     masters: list[dict[str, Any]] = []
     for platform in edit.masters_for(platforms):
-        spec = edit.render_spec(cut, platform, cues=cues, music=music, voice=voice)
-        draft = provenance.ingredients_manifest(production, platform.key, ingredients)
-        tags = provenance.embedded_tags(draft)
-        spec["metadata"] = tags
-        result = await client.render({"spec": spec, "inputs": inputs})
-        body = base64.b64decode(result["master_b64"])
-        measurements = dict(result.get("measurements") or {})
-        captioned = bool(result.get("captions_burned"))
-        issues = edit.technical_check(platform, measurements, captioned=captioned or not cues)
-        stored = await asyncio.to_thread(_put, settings, production_id, "master", body, "video/mp4", "mp4")
-        manifest = provenance.final_manifest(
-            draft, master_sha256=str(stored["digest"]), embedded=tags
-        )
-        manifest_body = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
-        saved_manifest = await asyncio.to_thread(
-            _put, settings, production_id, "provenance", manifest_body, "application/json", "json"
-        )
-        record = {
-            "manifest_sha256": provenance.manifest_digest(manifest),
-            "manifest_uri": saved_manifest["uri"],
-            "ai_generated": True,
-            "disclosure": draft["disclosure"],
-            "ingredients": draft["ingredients"],
-            "embedded_tags": tags,
-            "c2pa_signed": False,
-        }
-        issues += provenance.check_master(
-            {"metadata": {"provenance": record, "measurements": measurements}}
-        )
-        caption_asset = None
-        if result.get("captions_srt"):
-            srt = str(result["captions_srt"]).encode("utf-8")
-            saved = await asyncio.to_thread(_put, settings, production_id, "caption", srt,
-                                            "application/x-subrip", "srt")
-            caption_asset = await asyncio.to_thread(
-                functools.partial(
-                    sp.record_asset, settings, production_id, kind="caption", uri=saved["uri"],
-                    role=platform.key, content_digest=saved["digest"],
-                    mime_type="application/x-subrip", metadata={"platform": platform.key},
-                )
+        masters.append(await _render_master(
+            settings, production, client, cut, platform, role=platform.key,
+            voice=voice, chapters=markers, **common,
+        ))
+    cutdowns: list[dict[str, Any]] = []
+    if chaptered:
+        vertical = get_platform_spec(episode.CUTDOWN_PLATFORM)
+        for plan_cut in episode.plan_cutdowns(plan, cut):
+            shots = {i.shot_id for i in plan_cut.cut.items}
+            summary = await _render_master(
+                settings, production, client, plan_cut.cut, vertical, role=plan_cut.key,
+                voice=[v for v in voice if v.get("shot_id") in shots],
+                extra_metadata={"cutdown": plan_cut.to_dict()}, **common,
             )
-        asset = await asyncio.to_thread(
-            functools.partial(
-                sp.record_asset, settings, production_id, kind="master", uri=stored["uri"],
-                role=platform.key,
-                content_digest=stored["digest"], mime_type="video/mp4",
-                duration_s=measurements.get("duration_s"), width=measurements.get("width"),
-                height=measurements.get("height"), provider="render-worker", model="ffmpeg",
-                cost_usd=0,
-                metadata={
-                    "platform": platform.key,
-                    "aspect_ratio": platform.aspect_ratio,
-                    "measurements": measurements,
-                    "technical_issues": issues,
-                    "captions_burned": captioned,
-                    "captions_asset_id": (caption_asset or {}).get("asset_id"),
-                    "shots": [i.shot_id for i in cut.items],
-                    "stills": [i.shot_id for i in cut.items if i.still],
-                    "render_seconds": result.get("render_seconds"),
-                    "provenance": record,
-                },
-            )
-        )
-        masters.append({
-            "asset_id": asset["asset_id"],
-            "platform": platform.key,
-            "aspect_ratio": platform.aspect_ratio,
-            "duration_s": measurements.get("duration_s"),
-            "integrated_lufs": measurements.get("integrated_lufs"),
-            "issues": issues,
-            "passed": not issues,
-        })
-    passed = all(m["passed"] for m in masters)
-    report = {
+            cutdowns.append({**summary, "label": plan_cut.label})
+    passed = all(m["passed"] for m in masters + cutdowns)
+    report: dict[str, Any] = {
         "status": "in_review" if passed else "failed_technical_check",
         "rendered_at": datetime.now(UTC).isoformat(),
         "duration_s": cut.duration_s,
@@ -262,6 +322,11 @@ async def run_render(
         "stills": [i.shot_id for i in cut.items if i.still],
         "masters": masters,
     }
+    if chaptered:
+        report["chapters"] = [c.to_dict() for c in chapters]
+        report["chapter_lines"] = episode.chapter_lines(chapters)
+        report["chapter_issues"] = episode.chapter_issues(chapters)
+        report["cutdowns"] = cutdowns
     target = "in_review" if passed and production["status"] == "in_production" else None
     await asyncio.to_thread(
         lambda: sp.update_production(settings, production_id, status=target,
