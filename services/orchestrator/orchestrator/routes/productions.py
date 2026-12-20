@@ -107,6 +107,12 @@ class RenderRequest(BaseModel):
     wait: bool = False
 
 
+class ActReviewRequest(BaseModel):
+    decision: str = Field(pattern="^(approve|changes)$")
+    notes: str = Field(default="", max_length=4000)
+    reviewer: str = Field(default="operator", max_length=120)
+
+
 class CleanupRequest(BaseModel):
     # Preview by default: deleting media cannot be undone.
     dry_run: bool = True
@@ -601,6 +607,8 @@ async def write_script(
     if result.outline:
         record["outline"] = result.outline
         record["outline_source"] = result.outline_source
+    if result.acts:
+        record["acts"] = result.acts
     if not result.review.approved:
         record["status"] = "needs_revision"
         record["draft"] = result.raw_scenes
@@ -1342,3 +1350,52 @@ async def search_studio_references(
             if not kind or str((a.get("metadata") or {}).get("subject") or "").startswith(f"{kind}:")
         ][:limit]
     return {"query": q, "series": series.strip(), "results": results}
+
+
+# ---------------------------------------------------------------------------
+# Features: per-act screenings (build-out PR 13)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/internal/productions/{production_id}/acts")
+async def get_act_screenings(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """Each act's newest master, the decision on it, and the trailer."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    acts = await _call(request, studio_render.act_screenings, production)
+    render = (production.get("metadata") or {}).get("render") or {}
+    return {
+        "production_id": pid,
+        "acts": acts,
+        "waiting_on": [a["act"] for a in acts if a["decision"] != "approved"],
+        "trailer": render.get("trailer"),
+    }
+
+
+@router.post("/internal/productions/{production_id}/acts/{act}/review")
+async def review_act(
+    request: Request,
+    production_id: str,
+    act: int,
+    payload: ActReviewRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Screen one act: approve it, or send the film back with notes on that act."""
+    pid = _route_id(production_id, "production_id")
+    if act < 1 or act > 20:
+        raise HTTPException(status_code=422, detail="act must be between 1 and 20")
+    return await _call(
+        request,
+        studio_render.record_act_review,
+        pid,
+        act,
+        decision=payload.decision,
+        notes=payload.notes,
+        reviewer=payload.reviewer,
+    )

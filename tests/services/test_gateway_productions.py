@@ -131,6 +131,13 @@ def test_console_read_routes(api) -> None:
         assert calls[-1] == ("GET", internal, None)
     client.post("/v1/studio/benchmark", json={"label": "nightly"})
     assert calls[-1] == ("POST", "/internal/studio/benchmark", {"vault": {}, "label": "nightly"})
+    assert client.get("/v1/productions/p1/acts").status_code == 200
+    assert calls[-1] == ("GET", "/internal/productions/p1/acts", None)
+    client.post("/v1/productions/p1/acts/2/review", json={"decision": "approve"})
+    assert calls[-1] == ("POST", "/internal/productions/p1/acts/2/review",
+                         {"decision": "approve", "notes": "", "reviewer": "operator"})
+    assert client.post("/v1/productions/p1/acts/0/review",
+                       json={"decision": "approve"}).status_code == 422
     client.post("/v1/productions/p1/cleanup", json={})
     assert calls[-1] == ("POST", "/internal/productions/p1/cleanup", {"dry_run": True})
     assert client.get("/v1/productions/p1/bible").status_code == 200

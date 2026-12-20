@@ -433,6 +433,10 @@ export type StudioMaster = {
     chapters?: { start_s: number; title: string }[];
     /** Episodes: set on a vertical cutdown master. */
     cutdown?: { key: string; label: string; duration_s: number; shot_ids: string[] };
+    /** Features: set on an act master (build-out PR 13). */
+    act?: { number: number; title: string; duration_s: number; shot_ids: string[] };
+    /** Features: set on the trailer master. */
+    trailer?: { label: string; duration_s: number; shot_ids: string[]; acts: number[] };
     provenance?: {
       manifest_sha256?: string;
       ai_generated?: boolean;
@@ -461,6 +465,13 @@ export type StudioMasters = {
 
 /** The tab label for a master: a cutdown's own label, else its platform and shape. */
 export function studioMasterLabel(master: StudioMaster): string {
+  if (master.metadata.act) {
+    const title = master.metadata.act.title ? `: ${master.metadata.act.title}` : "";
+    return `Act ${master.metadata.act.number}${title}`;
+  }
+  if (master.metadata.trailer) {
+    return "Trailer";
+  }
   if (master.metadata.cutdown?.label) {
     return `${master.metadata.cutdown.label} ${master.metadata.aspect_ratio ?? ""}`.trim();
   }
@@ -729,4 +740,37 @@ export async function searchStudioReferences(
 // A preview unless dryRun is false: deleting media cannot be undone.
 export async function cleanupStudioMedia(productionId: string, dryRun = true): Promise<StudioCleanupReport> {
   return postJson<StudioCleanupReport>(productionPath(productionId, "/cleanup"), { dry_run: dryRun }, 120_000);
+}
+
+// ---------------------------------------------------------------------------
+// Features: per-act screenings (build-out PR 13)
+// ---------------------------------------------------------------------------
+
+export type StudioActScreening = {
+  act: number;
+  title: string;
+  master_asset_id: string;
+  decision: "pending" | "approved" | "changes";
+  notes: string;
+  at: string | null;
+};
+
+export type StudioActs = {
+  production_id: string;
+  acts: StudioActScreening[];
+  waiting_on: number[];
+  trailer?: { duration_s: number; acts: number[]; asset_id?: string } | null;
+};
+
+export async function getStudioActs(productionId: string): Promise<StudioActs> {
+  return fetchJson<StudioActs>(productionPath(productionId, "/acts"));
+}
+
+export async function reviewStudioAct(
+  productionId: string,
+  act: number,
+  decision: "approve" | "changes",
+  notes: string,
+): Promise<StudioProduction & { acts: StudioActScreening[] }> {
+  return postJson(productionPath(productionId, `/acts/${act}/review`), { decision, notes }, 30_000);
 }

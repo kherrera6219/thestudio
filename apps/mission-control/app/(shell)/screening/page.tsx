@@ -8,13 +8,16 @@ import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
   chapterTimestamp,
+  getStudioActs,
   getStudioMasters,
   getStudioProduction,
   listStudioProductions,
+  reviewStudioAct,
   reviewStudioProduction,
   studioAssetUrl,
   studioMasterLabel,
   studioProvenanceUrl,
+  type StudioActs,
   type StudioMasters,
   type StudioProduction,
 } from "../../lib/api-client";
@@ -52,6 +55,8 @@ export default function ScreeningPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [timeline, setTimeline] = useState<TimelineSegment[]>([]);
+  // Features (build-out PR 13): each act is screened on its own before the film.
+  const [acts, setActs] = useState<StudioActs | null>(null);
   const playerRef = useRef<HTMLVideoElement | null>(null);
 
   const loadProductions = useCallback(async () => {
@@ -89,6 +94,14 @@ export default function ScreeningPage() {
         }
       })
       .catch(() => undefined);
+    setActs(null);
+    getStudioActs(selectedId)
+      .then((payload) => {
+        if (!cancelled) {
+          setActs(payload.acts.length > 0 ? payload : null);
+        }
+      })
+      .catch(() => undefined);
     getStudioMasters(selectedId)
       .then((payload) => {
         if (!cancelled) {
@@ -118,10 +131,16 @@ export default function ScreeningPage() {
     setPending(true);
     setActionError(null);
     try {
-      await reviewStudioProduction(selectedId, decision, notes.trim(), activeMasterId ?? undefined);
+      if (activeAct) {
+        await reviewStudioAct(selectedId, activeAct.number, decision, notes.trim());
+      } else {
+        await reviewStudioProduction(selectedId, decision, notes.trim(), activeMasterId ?? undefined);
+      }
       setNotes("");
       const refreshed = await getStudioMasters(selectedId);
       setMasters(refreshed);
+      const refreshedActs = await getStudioActs(selectedId).catch(() => null);
+      setActs(refreshedActs && refreshedActs.acts.length > 0 ? refreshedActs : null);
       await loadProductions();
     } catch (reviewError) {
       setActionError(
@@ -136,6 +155,8 @@ export default function ScreeningPage() {
 
   const activeMaster = masters?.masters.find((m) => m.asset_id === activeMasterId) ?? null;
   const inReview = masters?.status === "in_review";
+  const activeAct = activeMaster?.metadata.act ?? null;
+  const actsWaiting = !activeAct && (acts?.waiting_on.length ?? 0) > 0;
 
   return (
     <div className="page shell-page">
@@ -314,6 +335,33 @@ export default function ScreeningPage() {
             </>
           )}
 
+          {acts && (
+            <ul className="card-list" aria-label="Act screenings">
+              {acts.acts.map((act) => (
+                <li key={act.act} className="info-card">
+                  <div className="panel-title-row">
+                    <h3>
+                      Act {act.act}
+                      {act.title ? `: ${act.title}` : ""}
+                    </h3>
+                    <StatusBadge
+                      tone={act.decision === "approved" ? "healthy" : act.decision === "changes" ? "warning" : "info"}
+                    >
+                      {act.decision === "approved" ? "Approved" : act.decision === "changes" ? "Sent back" : "To screen"}
+                    </StatusBadge>
+                  </div>
+                  {act.notes && <p>{act.notes}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {actsWaiting && (
+            <p className="muted">
+              Screen each act from its tab first. The film can be approved once acts{" "}
+              {acts?.waiting_on.join(", ")} are approved.
+            </p>
+          )}
+
           <label htmlFor="screening-notes">Notes for the studio</label>
           <textarea
             id="screening-notes"
@@ -333,10 +381,10 @@ export default function ScreeningPage() {
             <button
               type="button"
               className="primary-button"
-              disabled={!inReview || pending || masters.masters.length === 0}
+              disabled={!inReview || pending || masters.masters.length === 0 || actsWaiting}
               onClick={() => void decide("approve")}
             >
-              Approve
+              {activeAct ? `Approve act ${activeAct.number}` : "Approve"}
             </button>
             <button
               type="button"
@@ -344,7 +392,7 @@ export default function ScreeningPage() {
               disabled={!inReview || pending}
               onClick={() => void decide("changes")}
             >
-              Send back with notes
+              {activeAct ? `Send act ${activeAct.number} back` : "Send back with notes"}
             </button>
           </div>
           {!inReview && <p className="muted">Decisions open when the production is in review.</p>}

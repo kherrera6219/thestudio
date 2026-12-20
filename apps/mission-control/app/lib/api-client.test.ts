@@ -2,6 +2,8 @@ import {
   ApiError,
   chapterTimestamp,
   cleanupStudioMedia,
+  getStudioActs,
+  reviewStudioAct,
   getStudioBible,
   searchStudioReferences,
   studioMasterLabel,
@@ -308,6 +310,13 @@ describe("episode screening helpers", () => {
         cutdown: { key: "cutdown-1", label: "Teaser (opening)", duration_s: 60, shot_ids: [] },
       })),
     ).toBe("Teaser (opening) 9:16");
+    expect(
+      studioMasterLabel(master({ act: { number: 2, title: "Storm", duration_s: 600, shot_ids: [] } })),
+    ).toBe("Act 2: Storm");
+    expect(studioMasterLabel(master({ act: { number: 1, title: "", duration_s: 1, shot_ids: [] } }))).toBe("Act 1");
+    expect(
+      studioMasterLabel(master({ trailer: { label: "Trailer", duration_s: 90, shot_ids: [], acts: [1, 2] } })),
+    ).toBe("Trailer");
   });
 
   it("formats chapter starts like YouTube", () => {
@@ -347,5 +356,12 @@ describe("studio library calls", () => {
     expect(fetchMock.mock.calls[2][1]?.body).toBe(JSON.stringify({ dry_run: true }));
     fetchMock.mockResolvedValueOnce(ok({ series: "Harbor Tales" }));
     expect((await getStudioBible("p1")).series).toBe("Harbor Tales");
+    fetchMock.mockResolvedValueOnce(ok({ acts: [], waiting_on: [] }));
+    expect((await getStudioActs("p1")).waiting_on).toEqual([]);
+    expect(String(fetchMock.mock.calls[4][0])).toBe("/api/gateway/v1/productions/p1/acts");
+    fetchMock.mockResolvedValueOnce(ok({ status: "in_review", acts: [] }));
+    await reviewStudioAct("p1", 2, "changes", "more rain");
+    expect(String(fetchMock.mock.calls[5][0])).toBe("/api/gateway/v1/productions/p1/acts/2/review");
+    expect(fetchMock.mock.calls[5][1]?.body).toBe(JSON.stringify({ decision: "changes", notes: "more rain" }));
   });
 });

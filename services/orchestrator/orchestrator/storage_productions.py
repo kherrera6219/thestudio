@@ -444,6 +444,7 @@ def get_shot_plan(settings: Settings, production_id: str) -> list[dict[str, Any]
             "title": row[2],
             "summary": row[3],
             "chapter": str(_json_to_dict(row[4]).get("chapter") or ""),
+            "act": str(_json_to_dict(row[4]).get("act") or ""),
             "shots": sorted(shots_by_scene.get(row[0], []), key=lambda shot: shot["ordinal"]),
         }
         for row in scene_rows

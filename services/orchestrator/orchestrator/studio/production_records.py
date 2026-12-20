@@ -194,6 +194,7 @@ def parse_shot_plan(raw_scenes: Any) -> list[Scene]:
         scenes.append(Scene(
             id=scene_id, title=title, shots=shots,
             chapter=clean_text(raw_scene.get("chapter"), MAX_TITLE_LEN),
+            act=clean_text(raw_scene.get("act"), MAX_TITLE_LEN),
         ))
     return scenes
 
@@ -207,7 +208,7 @@ def plan_warnings(scenes: list[Scene], target_runtime_s: float | None) -> list[s
 
 def scene_rows(production_id: str, scenes: list[Scene]) -> list[tuple[Any, ...]]:
     """Insert parameters for ``production_scenes``: (scene_id, production_id, ordinal, title,
-    metadata). The metadata carries the scene's chapter, when it has one.
+    metadata). The metadata carries the scene's chapter and act, when it has them.
 
     Stored ids are prefixed with a production-scoped slug so two productions can
     reuse the same plan ids without colliding in the shared table.
@@ -215,7 +216,10 @@ def scene_rows(production_id: str, scenes: list[Scene]) -> list[tuple[Any, ...]]
     return [
         (
             scoped_id(production_id, scene.id), production_id, index, scene.title,
-            {"chapter": scene.chapter} if scene.chapter else {},
+            {
+                **({"chapter": scene.chapter} if scene.chapter else {}),
+                **({"act": scene.act} if scene.act else {}),
+            },
         )
         for index, scene in enumerate(scenes, start=1)
     ]
