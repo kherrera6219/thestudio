@@ -27,8 +27,6 @@ def test_compose_host_published_ports_default_to_loopback() -> None:
         "NEO4J_BOLT_HOST_BIND",
         "POSTGRES_HOST_BIND",
         "OBJECT_STORE_HOST_BIND",
-        "MILVUS_HOST_BIND",
-        "MILVUS_METRICS_HOST_BIND",
         "JAEGER_UI_HOST_BIND",
         "OTLP_GRPC_HOST_BIND",
         "OTLP_HTTP_HOST_BIND",

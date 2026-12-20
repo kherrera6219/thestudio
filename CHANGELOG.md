@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio is studio-only (build-out PR 10e, 2026-12-20)
+
+- Qdrant is the one vector store: removed the Milvus service, volume, adapter, `pymilvus`, its settings and readiness probe, and the console's Milvus card.
+- Removed about fifty settings and env vars the software pipeline used (LangGraph, Mission Flow v2, RQCA, sandbox, equivalence, standards research, agent scaling, intake DLQ, pod-worker service keys and others) from the orchestrator settings, `.env.example`, compose files, `check_env.py`, `rotate_secrets.sh` and the desktop env generator. Compose and `.env.example` list the 38 per-role `STUDIO_NN_ROLE_SERVICE_API_KEY` keys.
+- Mission metrics and alerts became production metrics: `studio_production_transitions_total`, `studio_production_outcomes_total`, `studio_productions_active` and `studio_production_last_transition_timestamp`, with the `ProductionStalled` and `ProductionCancellationsHigh` alerts and a Production Lifecycle dashboard.
+- Rewrote AGENTS.md for the studio.
+
 ### theStudio roster is studio-only (build-out PR 10d, 2026-12-20)
 
 - The 38 studio roles are the only agent roster. Removed the 43 factory agents, the `STUDIO_MODE` flag, the factory-to-studio mapping and the software personas, standards and language maps.

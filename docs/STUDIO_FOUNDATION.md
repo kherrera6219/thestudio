@@ -316,12 +316,16 @@ PR 10 removes the software factory in three slices.
   roles of its current stage busy until it waits on the operator (a shoot decision or a
   screening). The mission storage modules are gone (their tables stay, unused), and the
   weekly qualification run keeps only the operator auth matrix.
-- **10d, studio-only roster.** Next: the 43 factory agents leave the registry, the
-  factory settings flags go, one vector store remains, and AGENTS.md is rewritten.
+- **10d, studio-only roster.** The 43 factory agents, the `STUDIO_MODE` flag and the
+  software personas left the registry; per-role keys and vault slots use `STUDIO-*` ids.
+- **10e, one vector store.** Milvus is gone (Qdrant is the one vector store), about fifty
+  dead factory settings and env vars were removed, the mission alerts became production
+  alerts (`studio_production_*` metrics, `ProductionStalled`, `ProductionCancellationsHigh`)
+  and AGENTS.md was rewritten for the studio. This completes Milestone 2 (studio-only).
 
 ## What carried over unchanged
 
-The API gateway and auth, the six-lane protocol bus, the knowledge store, the audit
+The API gateway and auth, the six-lane protocol bus, the knowledge store (Qdrant), the audit
 ledger, the encrypted vault, cost tracking, observability, the desktop app and the console
 shell are kept from theFactory v2.3.0.
 

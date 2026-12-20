@@ -13,6 +13,7 @@ from typing import Any
 
 from psycopg import sql
 
+from .orchestrator_metrics import record_production_transition
 from .settings import Settings
 from .storage_core import _json_to_dict, _json_to_list, _to_iso, get_connection
 from .studio import production_records as pr
@@ -224,6 +225,8 @@ def update_production(
                 ),
             )
             row = cur.fetchone()
+    if status is not None:
+        record_production_transition(from_status=current["status"], to_status=status)
     return row_to_production(row)
 
 
@@ -271,6 +274,7 @@ def lock_production_brief(
                 ),
             )
             row = cur.fetchone()
+    record_production_transition(from_status=current["status"], to_status="brief_locked")
     return row_to_production(row)
 
 

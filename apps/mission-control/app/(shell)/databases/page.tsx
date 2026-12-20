@@ -24,7 +24,7 @@ type DatabaseCard = {
 
 function runtimeFlag(
   summary: OperationsSummary | null,
-  key: "qdrant_ready" | "milvus_ready" | "neo4j_ready" | "object_storage_ready" | "jaeger_ready",
+  key: "qdrant_ready" | "neo4j_ready" | "object_storage_ready" | "jaeger_ready",
 ): boolean | null {
   const value = summary?.runtime[key];
   return typeof value === "boolean" ? value : null;
@@ -81,22 +81,12 @@ function buildCards(summary: OperationsSummary | null, health: GatewayHealth | n
     },
     adapterCard({
       id: "qdrant",
-      name: "Knowledge Vectors (Primary)",
+      name: "Knowledge Vectors",
       engine: "Qdrant",
       ready: runtimeFlag(summary, "qdrant_ready"),
       healthyDetails: "Qdrant mirror and retrieval path are active.",
       degradedDetails: "Qdrant is enabled but not ready.",
       disabledDetails: "Optional vector adapter is disabled.",
-      lastWrite,
-    }),
-    adapterCard({
-      id: "milvus",
-      name: "Knowledge Vectors (Secondary)",
-      engine: "Milvus",
-      ready: runtimeFlag(summary, "milvus_ready"),
-      healthyDetails: "Milvus vector mirror is active.",
-      degradedDetails: "Milvus is enabled but not ready.",
-      disabledDetails: "Optional Milvus adapter is disabled.",
       lastWrite,
     }),
     adapterCard({

@@ -64,9 +64,9 @@ jobs:
           sh scripts/write_ci_env.sh
           cp .env deploy/.env
 
-      # neo4j, object-store and milvus are not optional here. The orchestrator's
+      # neo4j and object-store are not optional here. The orchestrator's
       # /readyz ANDs in every backend whose *_ENABLED flag is set, and the env
-      # has NEO4J_ENABLED, OBJECT_STORAGE_ENABLED and MILVUS_ENABLED true.
+      # has NEO4J_ENABLED and OBJECT_STORAGE_ENABLED true.
       # Starting without them meant /readyz could never return 200, so the auth
       # matrix reported "readyz failed" for all three modes and 502 on
       # /v1/operations/summary. ci.yml's perf-smoke stack has always started
@@ -75,7 +75,7 @@ jobs:
       - name: Start qualification stack
         run: |
           docker compose -f deploy/docker-compose.yaml up -d --build \
-            redis postgres qdrant neo4j object-store milvus render-worker orchestrator api-gateway
+            redis postgres qdrant neo4j object-store render-worker orchestrator api-gateway
 
       # `up -d` returns when containers are created, not when they serve, and
       # the orchestrator runs schema migrations on boot. ci.yml has always waited

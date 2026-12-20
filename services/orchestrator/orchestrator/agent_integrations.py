@@ -541,7 +541,7 @@ def build_agent_integrations_snapshot() -> dict[str, Any]:
         "data_systems": stores,
         "implemented_data_plane": ["object_storage", "postgresql", "qdrant", "redis"],
         "reserved_data_plane": [],
-        "feature_flagged_data_plane": ["milvus", "neo4j"],
+        "feature_flagged_data_plane": ["neo4j"],
         "planned_data_plane": [],
         "llm_strategy_version": "2026-12-20",
         "llm_provider_counts": dict(sorted(provider_counts.items())),

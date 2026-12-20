@@ -202,7 +202,7 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
     assert integration_payload["reserved_data_plane"] == []
     assert "neo4j" in integration_payload["feature_flagged_data_plane"]
     assert "object_storage" in integration_payload["implemented_data_plane"]
-    assert "milvus" in integration_payload["feature_flagged_data_plane"]
+    assert "milvus" not in integration_payload["data_systems"]
     assert integration_payload["planned_data_plane"] == []
     assert "openai" not in integration_payload["llm_provider_counts"]
     assert "anthropic" not in integration_payload["llm_provider_counts"]

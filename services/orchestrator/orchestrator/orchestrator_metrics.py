@@ -31,91 +31,69 @@ LLM_FALLBACK_TOTAL = _get_metric("llm_fallback_total") or Counter(
 )
 
 # ---------------------------------------------------------------------------
-# Mission lifecycle metrics
+# Production lifecycle metrics
 #
-# The core mission workflow (queued → running → verified → complete/failed)
-# previously had zero Prometheus instrumentation, leaving stuck missions
-# undetectable. These metrics are wired into ``insert_mission_event`` (the
-# authoritative previous→new transition record) via ``record_mission_transition``.
+# Status moves are recorded where they are written (storage_productions); the
+# heartbeat loop refreshes the active gauge from the database every cycle, so it
+# stays right across restarts.
 # ---------------------------------------------------------------------------
 
-MISSION_TRANSITIONS_TOTAL = _get_metric("factory_mission_transitions_total") or Counter(
-    "factory_mission_transitions_total",
-    "Total mission state transitions",
-    ("from_state", "to_state", "engine"),  # engine = v2 | langgraph | legacy
+PRODUCTION_STATUSES = ("draft", "brief_locked", "in_production", "in_review")
+_PRODUCTION_OUTCOMES = {"delivered", "cancelled"}
+
+PRODUCTION_TRANSITIONS_TOTAL = _get_metric("studio_production_transitions_total") or Counter(
+    "studio_production_transitions_total",
+    "Total production status changes",
+    ("from_status", "to_status"),
 )
 
-MISSION_OUTCOMES_TOTAL = _get_metric("factory_mission_outcomes_total") or Counter(
-    "factory_mission_outcomes_total",
-    "Total mission terminal outcomes",
-    ("outcome",),  # complete | failed | timeout
+PRODUCTION_OUTCOMES_TOTAL = _get_metric("studio_production_outcomes_total") or Counter(
+    "studio_production_outcomes_total",
+    "Productions that reached a final status",
+    ("outcome",),  # delivered | cancelled
 )
 
-MISSIONS_ACTIVE = _get_metric("factory_missions_active") or Gauge(
-    "factory_missions_active",
-    "Currently active missions by state",
-    ("state",),  # QUEUED | RUNNING | VERIFIED
+PRODUCTIONS_ACTIVE = _get_metric("studio_productions_active") or Gauge(
+    "studio_productions_active",
+    "Open productions by status",
+    ("status",),
 )
 
-MISSION_DURATION_SECONDS = _get_metric("factory_mission_duration_seconds") or Histogram(
-    "factory_mission_duration_seconds",
-    "Mission duration from intake to terminal state",
-    ("outcome",),  # complete | failed
-    buckets=(30, 60, 120, 300, 600, 1200, 1800, 3600),
+# Unix time of the latest status change. Starts at process start so a restart
+# never looks like a long stall to the ProductionStalled alert.
+PRODUCTION_LAST_TRANSITION_TIMESTAMP = _get_metric(
+    "studio_production_last_transition_timestamp"
+) or Gauge(
+    "studio_production_last_transition_timestamp",
+    "Unix timestamp of the most recent production status change",
 )
-
-# Unix timestamp of the most recent mission transition. Consumed by the
-# MissionStuckInRunning alert to detect missions wedged in RUNNING.
-MISSION_LAST_TRANSITION_TIMESTAMP = (
-    _get_metric("factory_mission_last_transition_timestamp")
-    or Gauge(
-        "factory_mission_last_transition_timestamp",
-        "Unix timestamp of the most recent mission state transition",
-    )
-)
-
-# Active-gauge states we track explicitly. Other intermediate states are not
-# surfaced on the gauge to keep cardinality bounded and the alert query simple.
-_ACTIVE_GAUGE_STATES = {"QUEUED", "RUNNING", "VERIFIED"}
-_TERMINAL_STATES = {"COMPLETE", "FAILED"}
+PRODUCTION_LAST_TRANSITION_TIMESTAMP.set(time.time())
 
 
-def record_mission_transition(
-    *,
-    from_state: str | None,
-    to_state: str,
-    engine: str,
-    started_at_epoch: float | None = None,
-) -> None:
-    """Record Prometheus metrics for a single mission state transition.
-
-    Never raises — observability must not break the mission pipeline. Called
-    from ``insert_mission_event`` where authoritative previous→new state is known.
-
-    ``from_state``/``to_state`` are the upper-case ``MissionState`` values.
-    ``engine`` is ``v2`` | ``langgraph`` | ``legacy``.
-    ``started_at_epoch`` is the mission's intake/created Unix timestamp, used to
-    compute duration when reaching a terminal state.
-    """
+def record_production_transition(*, from_status: str | None, to_status: str) -> None:
+    """Count one production status change. Never raises."""
+    if not to_status or from_status == to_status:
+        return
     try:
-        from_label = from_state or "none"
-        MISSION_TRANSITIONS_TOTAL.labels(
-            from_state=from_label, to_state=to_state, engine=engine
+        PRODUCTION_TRANSITIONS_TOTAL.labels(
+            from_status=from_status or "none", to_status=to_status
         ).inc()
-        MISSION_LAST_TRANSITION_TIMESTAMP.set(time.time())
-
-        # Maintain the active gauge: decrement the state being left, increment
-        # the state being entered. Only states in _ACTIVE_GAUGE_STATES count.
-        if from_state in _ACTIVE_GAUGE_STATES and from_state != to_state:
-            MISSIONS_ACTIVE.labels(state=from_state).dec()
-        if to_state in _ACTIVE_GAUGE_STATES and from_state != to_state:
-            MISSIONS_ACTIVE.labels(state=to_state).inc()
-
-        if to_state in _TERMINAL_STATES:
-            outcome = "complete" if to_state == "COMPLETE" else "failed"
-            MISSION_OUTCOMES_TOTAL.labels(outcome=outcome).inc()
-            if started_at_epoch is not None:
-                duration = max(0.0, time.time() - started_at_epoch)
-                MISSION_DURATION_SECONDS.labels(outcome=outcome).observe(duration)
+        PRODUCTION_LAST_TRANSITION_TIMESTAMP.set(time.time())
+        if to_status in _PRODUCTION_OUTCOMES:
+            PRODUCTION_OUTCOMES_TOTAL.labels(outcome=to_status).inc()
     except Exception:  # noqa: BLE001
-        LOGGER.warning("failed to record mission transition metric", exc_info=True)
+        LOGGER.warning("failed to record production transition metric", exc_info=True)
+
+
+def set_active_productions(productions: list[dict]) -> None:
+    """Set the open-productions gauge from a fresh list. Never raises."""
+    try:
+        counts = dict.fromkeys(PRODUCTION_STATUSES, 0)
+        for production in productions:
+            status = str(production.get("status") or "")
+            if status in counts:
+                counts[status] += 1
+        for status, count in counts.items():
+            PRODUCTIONS_ACTIVE.labels(status=status).set(count)
+    except Exception:  # noqa: BLE001
+        LOGGER.warning("failed to set the active productions metric", exc_info=True)

@@ -96,12 +96,6 @@ def test_gateway_auth_mode_warns_but_auth_mode_is_the_live_key(env_dir, capsys) 
     assert "GATEWAY_AUTH_MODE is not read" in capsys.readouterr().out
 
 
-def test_empty_sandbox_host_root_is_rejected(env_dir, capsys) -> None:
-    _write(env_dir, "SANDBOX_WORKSPACE_HOST_ROOT=\n")
-    assert check_env.check_env() == 1
-    assert "SANDBOX_WORKSPACE_HOST_ROOT" in capsys.readouterr().out
-
-
 def test_change_me_is_still_rejected(env_dir, capsys) -> None:
     """The original check must survive the rewrite."""
     _write(env_dir, "POSTGRES_PASSWORD=CHANGE_ME\n")
@@ -118,15 +112,6 @@ def test_comment_lines_and_blank_lines_are_ignored(env_dir) -> None:
         "ENVIRONMENT=development\n",
     )
     assert check_env.check_env() == 0
-
-
-def test_rqca_enforcement_false_warns_but_does_not_fail(env_dir, capsys) -> None:
-    _write(env_dir, "ENVIRONMENT=development\nRQCA_ENFORCEMENT_ENABLED=false\n")
-    assert check_env.check_env() == 0
-    out = capsys.readouterr().out
-    assert "WARNING" in out
-    assert "RQCA_ENFORCEMENT_ENABLED" in out
-    assert "will not block COMPLETE" in out
 
 
 def test_missing_env_warns_but_does_not_fail(tmp_path, monkeypatch, capsys) -> None:
