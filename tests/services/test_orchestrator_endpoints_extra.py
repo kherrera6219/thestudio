@@ -87,8 +87,8 @@ def test_create_mission_endpoint(monkeypatch) -> None:
 
     monkeypatch.setattr(orchestrator_main, "emit_state_event", _emit)
 
-    monkeypatch.setattr(app.state, "redis", _ClosableRedis(), raising=False)
-    monkeypatch.setattr(app.state, "protocol_ready", True, raising=False)
+    monkeypatch.setitem(app.state._state, "redis", _ClosableRedis())
+    monkeypatch.setitem(app.state._state, "protocol_ready", True)
     client = TestClient(app)
     response = client.post(
         "/missions",
@@ -570,8 +570,8 @@ def test_build_mission_chain_trace_exposes_route_provenance() -> None:
 def test_update_state_and_internal_endpoints(monkeypatch) -> None:
     monkeypatch.setattr(orchestrator_main, "_ensure_db_ready", _db_ready)
     monkeypatch.setattr(orchestrator_main, "_fetch_existing_mission", _fetch)
-    monkeypatch.setattr(
-        app.state,
+    monkeypatch.setitem(
+        app.state._state,
         "settings",
         replace(
             app.state.settings,
@@ -579,7 +579,6 @@ def test_update_state_and_internal_endpoints(monkeypatch) -> None:
             neo4j_enabled=True,
             object_storage_enabled=True,
         ),
-        raising=False,
     )
 
     responses = [None, _mission(MissionState.failed)]
@@ -593,8 +592,8 @@ def test_update_state_and_internal_endpoints(monkeypatch) -> None:
         "emit_state_event",
         lambda *_args, **_kwargs: asyncio.sleep(0),
     )
-    monkeypatch.setattr(app.state, "redis", _ClosableRedis(), raising=False)
-    monkeypatch.setattr(app.state, "protocol_ready", True, raising=False)
+    monkeypatch.setitem(app.state._state, "redis", _ClosableRedis())
+    monkeypatch.setitem(app.state._state, "protocol_ready", True)
 
     monkeypatch.setattr(
         orchestrator_main.storage,
@@ -923,11 +922,10 @@ def test_get_knowledge_falls_back_to_postgres_when_qdrant_returns_empty(monkeypa
 def test_get_knowledge_falls_back_to_milvus_when_qdrant_returns_empty(monkeypatch) -> None:
     monkeypatch.setattr(orchestrator_main, "_ensure_db_ready", _db_ready)
     monkeypatch.setattr(orchestrator_main, "_fetch_existing_mission", _fetch)
-    monkeypatch.setattr(
-        app.state,
+    monkeypatch.setitem(
+        app.state._state,
         "settings",
         replace(app.state.settings, milvus_enabled=True),
-        raising=False,
     )
     monkeypatch.setattr(orchestrator_main.qdrant_store, "list_knowledge", lambda *_: [])
     monkeypatch.setattr(
@@ -1062,8 +1060,8 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
         ],
     )
 
-    monkeypatch.setattr(app.state, "protocol_ready", True, raising=False)
-    monkeypatch.setattr(app.state, "consumer_task", _RunningTask(), raising=False)
+    monkeypatch.setitem(app.state._state, "protocol_ready", True)
+    monkeypatch.setitem(app.state._state, "consumer_task", _RunningTask())
     monkeypatch.setattr(
         orchestrator_operations,
         "fetch_lane_activity",
@@ -1199,8 +1197,8 @@ def test_internal_operations_summary_survives_lane_activity_fetch_failure(monkey
         lambda *_: {"queued": 0, "running": 0, "verified": 0, "complete": 0, "failed": 0},
     )
     monkeypatch.setattr(orchestrator_main.storage, "list_pod_assignments", lambda *_: [])
-    monkeypatch.setattr(app.state, "protocol_ready", True, raising=False)
-    monkeypatch.setattr(app.state, "consumer_task", _RunningTask(), raising=False)
+    monkeypatch.setitem(app.state._state, "protocol_ready", True)
+    monkeypatch.setitem(app.state._state, "consumer_task", _RunningTask())
     monkeypatch.setattr(
         orchestrator_operations, "fetch_lane_activity", lambda **_: None
     )
@@ -1464,7 +1462,7 @@ def test_repo_import_index_writes_knowledge_and_resumes_lifecycle(monkeypatch) -
         "start_lifecycle_task",
         lambda _app, mission_id: lifecycle_started.append(mission_id),
     )
-    monkeypatch.setattr(app.state, "settings", replace(app.state.settings, qdrant_enabled=False), raising=False)
+    monkeypatch.setitem(app.state._state, "settings", replace(app.state.settings, qdrant_enabled=False))
 
     client = TestClient(app)
     response = client.post(
@@ -1526,7 +1524,7 @@ def test_repo_import_index_skips_lifecycle_resume_when_not_complete(monkeypatch)
         "start_lifecycle_task",
         lambda _app, mission_id: lifecycle_started.append(mission_id),
     )
-    monkeypatch.setattr(app.state, "settings", replace(app.state.settings, qdrant_enabled=False), raising=False)
+    monkeypatch.setitem(app.state._state, "settings", replace(app.state.settings, qdrant_enabled=False))
 
     client = TestClient(app)
     response = client.post(

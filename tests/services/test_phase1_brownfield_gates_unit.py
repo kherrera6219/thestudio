@@ -158,11 +158,11 @@ def test_readyz_enforces_provider_preflight_when_required(monkeypatch) -> None:
         langgraph_checkpointer_setup=False,
         langgraph_checkpoint_namespace="",
     )
-    monkeypatch.setattr(app.state, "settings", settings, raising=False)
-    monkeypatch.setattr(app.state, "redis_ready", True, raising=False)
-    monkeypatch.setattr(app.state, "db_ready", True, raising=False)
-    monkeypatch.setattr(app.state, "protocol_ready", True, raising=False)
-    monkeypatch.setattr(app.state, "consumer_task", fake_task, raising=False)
+    monkeypatch.setitem(app.state._state, "settings", settings)
+    monkeypatch.setitem(app.state._state, "redis_ready", True)
+    monkeypatch.setitem(app.state._state, "db_ready", True)
+    monkeypatch.setitem(app.state._state, "protocol_ready", True)
+    monkeypatch.setitem(app.state._state, "consumer_task", fake_task)
     monkeypatch.setattr(
         orchestrator_main,
         "ensure_runtime_ready",

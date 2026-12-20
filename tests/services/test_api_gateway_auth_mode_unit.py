@@ -784,8 +784,8 @@ def test_proxy_propagates_4xx_and_cleans_up_orphaned_vault_and_short_processing_
             return len(keys)
 
     redis_client = _Redis()
-    monkeypatch.setattr(api_gateway_main.app.state, "redis", redis_client, raising=False)
-    monkeypatch.setattr(api_gateway_main.app.state, "redis_ready", True, raising=False)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis", redis_client)
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis_ready", True)
     monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
 
     async def _fail_persist(*_args: Any, **_kwargs: Any):
