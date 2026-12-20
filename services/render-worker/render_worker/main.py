@@ -39,7 +39,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import measure, timeline
+from . import c2pa_sign, measure, timeline
 
 app = FastAPI(title="theStudio render worker", version="1.0.0")
 
@@ -119,7 +119,9 @@ def readyz() -> dict[str, Any]:
     found = tools()
     if not all(found.values()):
         raise HTTPException(status_code=503, detail="ffmpeg or ffprobe missing")
-    return {"status": "ready", **limits()}
+    signer = c2pa_sign.config()
+    return {"status": "ready", **limits(), "c2pa_signing": signer["enabled"],
+            "c2pa_reason": signer["reason"]}
 
 
 def _decode_inputs(inputs: dict[str, str], max_bytes: int) -> dict[str, bytes]:
@@ -198,6 +200,13 @@ def _render_in(
         raise HTTPException(status_code=504, detail="render timed out") from exc
     if done.returncode != 0 or not output.exists():
         raise HTTPException(status_code=500, detail=f"ffmpeg failed: {done.stderr[-800:]}")
+    tags = raw_spec.get("metadata")
+    title = str(tags.get("title") or "") if isinstance(tags, dict) else ""
+    raw_c2pa = raw_spec.get("c2pa")
+    signing = (
+        c2pa_sign.sign_file(output, raw_c2pa, title) if isinstance(raw_c2pa, dict)
+        else {"signed": False, "reason": "no c2pa block in the spec"}
+    )
     probe = measure.parse_probe(
         run_tool(measure.probe_command(str(output), ffprobe=str(found["ffprobe"])),
                  timeout_s=60, max_file_bytes=10_000_000, cwd=work).stdout
@@ -215,6 +224,7 @@ def _render_in(
         "measurements": {**probe, **loud},
         "planned_duration_s": spec.duration_s,
         "render_seconds": round(time.monotonic() - started, 2),
+        "c2pa": signing,
     }, output
 
 

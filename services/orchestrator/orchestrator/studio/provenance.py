@@ -6,9 +6,11 @@ provenance manifest listing its ingredients and its own SHA-256, a few
 metadata tags written into the MP4 itself (``ai_generated``, the manifest
 digest), and the AI-disclosure step each platform asks for at upload.
 
-Not done here: a cryptographically signed C2PA manifest. That needs a signing
-certificate the studio does not have yet; the manifest format keeps the same
-shape (claim generator, ingredients, digests) so it can be signed later.
+Signed C2PA Content Credentials: ``c2pa_block`` is sent with the render spec,
+and the render worker signs the master when a signing certificate is mounted
+(see ``services/render-worker/render_worker/c2pa_sign.py``). The signed claim
+says the media is generative-AI made and carries this manifest's digest.
+Without a certificate the master stays unsigned and the record says so.
 """
 
 from __future__ import annotations
@@ -140,12 +142,45 @@ def embedded_tags(manifest: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def c2pa_block(manifest: dict[str, Any], tags: dict[str, str]) -> dict[str, Any]:
+    """What the render worker puts in the signed C2PA claim for this master."""
+    providers = sorted({str(i.get("provider")) for i in manifest.get("ingredients") or [] if i.get("provider")})
+    return {
+        "claim_generator": CLAIM_GENERATOR,
+        "version": MANIFEST_SPEC,
+        "production_id": str(manifest.get("production_id") or ""),
+        "platform": str(manifest.get("platform") or ""),
+        "provenance_sha256": tags.get("provenance_sha256", ""),
+        "providers": providers[:20],
+    }
+
+
+def c2pa_record(result: dict[str, Any] | None) -> dict[str, Any]:
+    """The worker's signing result, trimmed to what the master record keeps."""
+    result = result or {}
+    record: dict[str, Any] = {"signed": bool(result.get("signed"))}
+    for key in ("alg", "validation_state", "trusted", "reason", "error"):
+        if key in result:
+            record[key] = result[key]
+    if result.get("failures"):
+        record["failures"] = [str(f) for f in result["failures"]][:10]
+    return record
+
+
 def final_manifest(
-    ingredients: dict[str, Any], *, master_sha256: str, embedded: dict[str, str], created_at: str | None = None
+    ingredients: dict[str, Any],
+    *,
+    master_sha256: str,
+    embedded: dict[str, str],
+    created_at: str | None = None,
+    c2pa: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """The manifest after rendering: adds the master's own digest and its embedded tags."""
+    """The manifest after rendering: adds the master's own digest, its tags and its signing."""
+    signing = c2pa_record(c2pa)
     return {
         **ingredients,
+        "c2pa_signed": signing["signed"],
+        "c2pa": signing,
         "ingredients_sha256": manifest_digest(ingredients),
         "master_sha256": master_sha256,
         "embedded_tags": embedded,
@@ -169,4 +204,9 @@ def check_master(master: dict[str, Any]) -> list[str]:
         issues.append("no platform AI-disclosure step")
     if any(not i.get("provider") for i in prov.get("ingredients") or []):
         issues.append("an ingredient has no provider")
+    signing = prov.get("c2pa") or {}
+    if signing.get("error"):
+        issues.append(str(signing["error"]))
+    elif signing.get("signed") and str(signing.get("validation_state") or "").lower() not in {"valid", "trusted"}:
+        issues.append("the C2PA signature did not validate")
     return issues

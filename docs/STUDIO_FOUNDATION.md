@@ -269,9 +269,18 @@ returns the master, its SRT captions and its measurements.
   platform carries its manifest, the AI flag, the embedded tag and a disclosure step. The
   Screening page shows the label to set at upload (TikTok "AI-generated content", YouTube
   "Altered or synthetic content", Meta "AI info") and links the manifest.
-- **Not yet:** the manifest is not a signed C2PA claim. Signing needs a certificate; the
-  manifest keeps the C2PA shape (claim generator, ingredients, digests) so it can be signed
-  later. Google's own SynthID watermark stays in Gemini-generated pictures and video.
+- **Signed C2PA Content Credentials:** when `deploy/c2pa` holds `chain.pem` and `key.pem`
+  (mounted read-only at `/run/c2pa`), the render worker signs each master with c2pa-python
+  after FFmpeg (`render_worker/c2pa_sign.py`). The signed claim says the media was made by
+  generative AI (IPTC `trainedAlgorithmicMedia`) and carries the production, the platform,
+  the providers and the provenance-manifest digest. The worker reads the file back, and
+  the master record keeps `c2pa_signed`, the validation state and whether the signer is
+  trusted. A signing failure blocks approval; no certificate leaves the master unsigned.
+  `python scripts/make_c2pa_cert.py` makes a local signer: verifiers show files signed
+  with it as valid but from an untrusted signer. Public trust needs a certificate from a CA
+  on the C2PA trust list, in the same two files. No timestamp authority is used, because
+  the worker has no network. Google's own SynthID watermark stays in Gemini-generated
+  pictures and video.
 
 ## Studio console (build-out PR 9)
 

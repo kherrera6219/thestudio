@@ -108,9 +108,12 @@ def test_build_command_graph() -> None:
     assert "adelay=1500|1500" in graph and "volume=-20dB" in graph and "amix=inputs=3" in graph
     assert "loudnorm=I=-14" in graph and argv[-1] == "/w/out.mp4"
     assert argv[argv.index("-threads") + 1] == "1" and argv[max(i for i, a in enumerate(argv) if a == "-t") + 1] == "3.000"
-    plain = timeline.build_command(timeline.parse_spec(_raw()), inputs_dir="i", output_path="o")
+    plain = timeline.build_command(timeline.parse_spec(_raw(), {"a.mp4": {"has_audio": True}}),
+                                   inputs_dir="i", output_path="o")
     plain_graph = plain[plain.index("-filter_complex") + 1]
     assert "[acat]loudnorm" in plain_graph and "subtitles" not in plain_graph
+    silent = timeline.build_command(timeline.parse_spec(_raw()), inputs_dir="i", output_path="o")
+    assert "[acat]anull[aout]" in silent[silent.index("-filter_complex") + 1]  # no NaN from loudnorm
     landscape = timeline.parse_spec(_raw(width=1920, height=1080, burn_captions=True,
                                          captions=[{"start_s": 0, "end_s": 1, "text": "x"}]))
     wide = timeline.build_command(landscape, inputs_dir="i", output_path="o", captions_path="c.srt")

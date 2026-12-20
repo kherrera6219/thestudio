@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Signed C2PA Content Credentials on masters (2026-12-20)
+
+- The render worker signs every master with C2PA Content Credentials (c2pa-python 0.39.2) when a certificate chain and key are mounted from `deploy/c2pa` (`RENDER_C2PA_CERT_PATH`, `RENDER_C2PA_KEY_PATH`, `RENDER_C2PA_ALG`). The claim marks the media as generative-AI made and carries the provenance-manifest digest; the worker verifies the signed file and reports its state, and `/readyz` says whether signing is on.
+- The provenance manifest and master record now carry `c2pa_signed` and the signing result. A failed signature blocks approval; no certificate leaves masters unsigned, as before.
+- `scripts/make_c2pa_cert.py` makes a local signer (untrusted by public verifiers; use a C2PA-trust-list certificate for public trust).
+- Fix: a cut with no sound at all no longer fails in FFmpeg (loudnorm is skipped on pure silence).
+
 ### Sound pass: effects and a score (2026-12-20)
 
 - ElevenLabs sound effects (`studio/providers/elevenlabs.py`, model `eleven_text_to_sound_v3`): the studio's sound-effects provider. The key comes from the console vault slot `ELEVENLABS-API-KEY` or `ELEVENLABS_API_KEY`, per request, and is never stored. Settings shows the provider and its terms (commercial use where the plan allows it, only combined with other material).

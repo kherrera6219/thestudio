@@ -27,7 +27,9 @@
 - **Rendering.** `services/render-worker` runs FFmpeg on `render-net` (no route out). Media
   rendering goes through it and nowhere else; never run FFmpeg in the orchestrator.
 - **Provenance.** Every master carries the provenance manifest and the embedded
-  `ai_generated` tag (`studio/provenance.py`); delivery needs the approval gate.
+  `ai_generated` tag (`studio/provenance.py`); delivery needs the approval gate. The render
+  worker signs masters with C2PA Content Credentials when `deploy/c2pa` holds a signer
+  (`render_worker/c2pa_sign.py`); never commit `*.pem` files.
 
 ## 2. What runs
 
