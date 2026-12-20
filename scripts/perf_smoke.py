@@ -17,28 +17,47 @@ class Sample:
     latency_seconds: float
 
 
-async def _send_mission(
+async def _send_production_flow(
     client: httpx.AsyncClient,
     base_url: str,
     index: int,
     semaphore: asyncio.Semaphore,
     api_key: str | None = None,
-) -> Sample:
+) -> list[Sample]:
+    """Create a draft production through the gateway, then read it back.
+
+    This is the studio's hot path before any paid generation: the console
+    creates a production for every new idea and polls it while the Producer
+    works. Nothing here calls a media provider or spends money.
+    """
     payload = {
-        "prompt": f"performance-smoke-{index}",
-        "requested_target_language": "python",
-        "metadata": {"source": "perf_smoke"},
+        "title": f"performance-smoke-{index}",
+        "tier": "short",
+        "target_runtime_s": 60,
+        "metadata": {"source": "perf_smoke", "run": uuid.uuid4().hex[:8]},
     }
-    headers = {"Idempotency-Key": f"perf-{uuid.uuid4()}"}
+    headers = {"Content-Type": "application/json"}
     if api_key:
         headers["X-API-Key"] = api_key
 
+    samples: list[Sample] = []
     async with semaphore:
         started = time.perf_counter()
-        response = await client.post(f"{base_url}/v1/missions", json=payload, headers=headers)
-        latency = time.perf_counter() - started
-        return Sample(status_code=response.status_code, latency_seconds=latency)
-
+        created = await client.post(f"{base_url}/v1/productions", json=payload, headers=headers)
+        samples.append(Sample(created.status_code, time.perf_counter() - started))
+        production_id = ""
+        if created.status_code < 400:
+            try:
+                production_id = str(created.json().get("production_id") or "")
+            except ValueError:
+                production_id = ""
+        if production_id:
+            started = time.perf_counter()
+            read = await client.get(f"{base_url}/v1/productions/{production_id}", headers=headers)
+            samples.append(Sample(read.status_code, time.perf_counter() - started))
+        else:
+            samples.append(Sample(599, 0.0))  # nothing to read: count the read as failed
+    return samples
 
 
 def _percentile(values: list[float], pct: float) -> float:
@@ -54,10 +73,19 @@ async def run(args: argparse.Namespace) -> int:
     semaphore = asyncio.Semaphore(args.concurrency)
     async with httpx.AsyncClient(timeout=args.timeout_seconds) as client:
         tasks = [
-            _send_mission(client, args.base_url.rstrip("/"), i, semaphore, api_key=args.api_key)
+            _send_production_flow(
+                client, args.base_url.rstrip("/"), i, semaphore, api_key=args.api_key
+            )
             for i in range(args.requests)
         ]
-        samples = await asyncio.gather(*tasks, return_exceptions=True)
+        flows = await asyncio.gather(*tasks, return_exceptions=True)
+
+    samples: list[Sample | BaseException] = []
+    for flow in flows:
+        if isinstance(flow, BaseException):
+            samples.extend([flow, flow])  # both requests of the flow count as failed
+        else:
+            samples.extend(flow)
 
 
     latencies: list[float] = []
@@ -65,7 +93,7 @@ async def run(args: argparse.Namespace) -> int:
     errors = 0
 
     for sample in samples:
-        if isinstance(sample, Exception):
+        if isinstance(sample, BaseException):
             errors += 1
             continue
         latencies.append(sample.latency_seconds)
@@ -114,7 +142,7 @@ def parse_args() -> argparse.Namespace:
     ).strip()
 
     parser = argparse.ArgumentParser(
-        description="Run a performance smoke test against API gateway."
+        description="Run a performance smoke test against the API gateway's productions API."
     )
     parser.add_argument("--base-url", default="http://localhost:8200", help="API gateway base URL")
     parser.add_argument(
@@ -122,7 +150,7 @@ def parse_args() -> argparse.Namespace:
         default=default_api_key,
         help="X-API-Key header for gateway authentication (defaults to ORCHESTRATOR_ADMIN_API_KEY env var)",
     )
-    parser.add_argument("--requests", type=int, default=40, help="Total number of requests")
+    parser.add_argument("--requests", type=int, default=40, help="Productions to create (two requests each)")
     parser.add_argument("--concurrency", type=int, default=10, help="Concurrent workers")
     parser.add_argument("--timeout-seconds", type=float, default=10.0, help="HTTP timeout")
     parser.add_argument(

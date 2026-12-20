@@ -31,6 +31,7 @@ from ..media_providers import (
     MediaKind,
     MediaRequest,
     MediaResult,
+    ProviderCharged,
     ProviderError,
     ProviderRefusal,
 )
@@ -167,16 +168,19 @@ class XaiVideoProvider:
             request_id = (started.json() or {}).get("request_id")
             if not request_id:
                 raise ProviderError("xAI did not return a request id")
-            job = await self._wait(client, str(request_id))
+            charged = self.estimate_cost(request)
+            job = await self._wait(client, str(request_id), charged)
             video = job.get("video") or {}
             if video.get("respect_moderation") is False or not video.get("url"):
                 raise ProviderRefusal("xAI moderation withheld the video")
             try:
                 download = await client.get(str(video["url"]))
             except httpx.HTTPError as exc:
-                raise ProviderError(f"xAI download failed: {exc}") from exc
+                raise ProviderCharged(f"xAI download failed: {exc}", cost_usd=charged) from exc
             if download.status_code >= 400:
-                raise ProviderError(f"xAI download answered {download.status_code}")
+                raise ProviderCharged(
+                    f"xAI download answered {download.status_code}", cost_usd=charged
+                )
         duration = float(video.get("duration") or body["duration"])
         ticks = (job.get("usage") or {}).get("cost_in_usd_ticks")
         cost = (
@@ -202,15 +206,23 @@ class XaiVideoProvider:
             mime_type="video/mp4",
         )
 
-    async def _wait(self, client: httpx.AsyncClient, request_id: str) -> dict[str, Any]:
+    async def _wait(
+        self, client: httpx.AsyncClient, request_id: str, charged: float
+    ) -> dict[str, Any]:
+        """Poll the job. Once it was accepted, losing track of it counts as charged."""
         for _ in range(self._max_polls):
             try:
                 polled = await client.get(
                     f"{base_url()}/videos/{request_id}", headers=self._headers()
                 )
             except httpx.HTTPError as exc:
-                raise ProviderError(f"xAI poll failed: {exc}") from exc
-            self._raise_for(polled)
+                raise ProviderCharged(f"xAI poll failed: {exc}", cost_usd=charged) from exc
+            try:
+                self._raise_for(polled)
+            except ProviderRefusal:
+                raise
+            except ProviderError as exc:
+                raise ProviderCharged(str(exc), cost_usd=charged) from exc
             job = polled.json() or {}
             status = str(job.get("status") or "")
             if status == "done":
@@ -222,4 +234,4 @@ class XaiVideoProvider:
                     raise ProviderRefusal(message)
                 raise ProviderError(message)
             await asyncio.sleep(self._poll_seconds)
-        raise ProviderError(f"xAI job {request_id} did not finish in time")
+        raise ProviderCharged(f"xAI job {request_id} did not finish in time", cost_usd=charged)

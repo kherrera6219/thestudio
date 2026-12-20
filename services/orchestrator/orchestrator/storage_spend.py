@@ -170,6 +170,105 @@ def settle_in_transaction(
         raise pr.ProductionError("the spend reservation is not open for this production")
 
 
+def settle_without_asset(
+    settings: Settings, production_id: str, reservation_id: str, actual_usd: float, *, note: str
+) -> bool:
+    """Charge a job the provider billed but that left no usable asset.
+
+    A clip generated and then lost (object storage refused it, the database
+    write failed) or a provider job that may still finish on the provider's
+    side was paid for, so its cost settles against both caps instead of being
+    released as if nothing was spent. Returns False if the reservation was
+    not open.
+    """
+    cost = pr.clean_money(actual_usd, "actual_usd") or 0.0
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE studio_spend_reservations
+                SET status = 'settled', actual_usd = %s, settled_at = NOW(),
+                    purpose = LEFT(purpose || ' (no asset: ' || %s || ')', 200)
+                WHERE reservation_id = %s AND production_id = %s AND status = 'reserved'
+                """,
+                (cost, pr.clean_text(note, 80) or "lost", reservation_id, production_id),
+            )
+            if cur.rowcount != 1:
+                return False
+            if cost > 0:
+                cur.execute(
+                    """
+                    UPDATE productions
+                    SET cost_actual_usd = cost_actual_usd + %s, updated_at = NOW()
+                    WHERE production_id = %s
+                    """,
+                    (cost, production_id),
+                )
+            return True
+
+
+# A job holds its reservation for at most this long: the longest provider poll
+# (about ten minutes) plus storing and recording, with room to spare.
+INTERRUPTED_AFTER_S: Final[int] = 30 * 60
+
+
+def settle_interrupted(
+    settings: Settings,
+    *,
+    production_id: str | None = None,
+    older_than_s: int = INTERRUPTED_AFTER_S,
+) -> int:
+    """Close reservations left open by a job that died (restart, crash).
+
+    Nothing settles or releases those reservations, so they would count
+    against both caps forever. Whether the provider billed the lost job is
+    unknown, so each one settles at its reserved amount: the caps stay on the
+    safe side and the spend record says why. Takes still marked running from
+    the same time are marked failed. Returns how many reservations closed.
+    """
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
+            cur.execute(
+                """
+                UPDATE studio_spend_reservations
+                SET status = 'settled', actual_usd = amount_usd, settled_at = NOW(),
+                    purpose = LEFT(purpose || ' (interrupted; counted as reserved)', 200)
+                WHERE status = 'reserved'
+                  AND created_at < NOW() - make_interval(secs => %s)
+                  AND (%s::text IS NULL OR production_id = %s)
+                RETURNING production_id, amount_usd
+                """,
+                (older_than_s, production_id, production_id),
+            )
+            closed = cur.fetchall()
+            charged: dict[str, float] = {}
+            for pid, amount in closed:
+                charged[pid] = charged.get(pid, 0.0) + _num(amount)
+            for pid, amount in charged.items():
+                if amount > 0:
+                    cur.execute(
+                        """
+                        UPDATE productions
+                        SET cost_actual_usd = cost_actual_usd + %s, updated_at = NOW()
+                        WHERE production_id = %s
+                        """,
+                        (amount, pid),
+                    )
+            cur.execute(
+                """
+                UPDATE production_takes
+                SET status = 'failed', updated_at = NOW(),
+                    review_notes = COALESCE(review_notes || ' ', '') || '(interrupted)'
+                WHERE status = 'running'
+                  AND updated_at < NOW() - make_interval(secs => %s)
+                  AND (%s::text IS NULL OR production_id = %s)
+                """,
+                (older_than_s, production_id, production_id),
+            )
+    return len(closed)
+
+
 def spend_summary(settings: Settings, period: str | None = None) -> dict[str, Any]:
     """Settled and reserved spend for one month against the monthly cap."""
     month = period or current_period()

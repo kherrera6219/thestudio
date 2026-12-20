@@ -72,17 +72,19 @@ def _max_consecutive_readiness_failures(samples: list[ReadinessSample]) -> int:
 async def _send_mission(
     client: httpx.AsyncClient, base_url: str, index: int, semaphore: asyncio.Semaphore
 ) -> MissionSample:
+    # theStudio: the write path is creating a draft production (no media spend).
     payload = {
-        "prompt": f"reliability-qualification-{index}",
-        "requested_target_language": "python",
-        "metadata": {"source": "reliability_qualification"},
+        "title": f"reliability-qualification-{index}",
+        "tier": "short",
+        "target_runtime_s": 60,
+        "metadata": {"source": "reliability_qualification", "run": uuid.uuid4().hex[:8]},
     }
-    headers = {"Idempotency-Key": f"reliability-{uuid.uuid4()}"}
+    headers: dict[str, str] = {}
 
     async with semaphore:
         started = time.perf_counter()
         try:
-            response = await client.post(f"{base_url}/v1/missions", json=payload, headers=headers)
+            response = await client.post(f"{base_url}/v1/productions", json=payload, headers=headers)
             latency = time.perf_counter() - started
             return MissionSample(status_code=response.status_code, latency_seconds=latency)
         except Exception as exc:

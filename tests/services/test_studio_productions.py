@@ -482,10 +482,11 @@ def test_routes_end_to_end(client, db, monkeypatch) -> None:
     review = client.post(f"/internal/productions/{pid}/rights-review", json={})
     assert review.status_code == 200 and review.json()["clear"] is True
     locked = client.post(f"/internal/productions/{pid}/lock-brief",
-                         json={"cost_estimate_usd": 16, "cost_cap_usd": 25})
-    assert locked.status_code == 200 and locked.json()["status"] == "brief_locked"
+                         json={"cost_estimate_usd": 16, "cost_cap_usd": 40})
+    assert locked.status_code == 200, locked.text
+    assert locked.json()["status"] == "brief_locked"
     detail = client.get(f"/internal/productions/{pid}").json()
-    assert len(detail["scenes"]) == 2 and detail["cost_cap_usd"] == 25.0
+    assert len(detail["scenes"]) == 2 and detail["cost_cap_usd"] == 40.0
 
     asset = client.post(f"/internal/productions/{pid}/assets", json={
         "kind": "video", "uri": "prod/s1.mp4", "shot_id": "s1", "cost_usd": 1.2,

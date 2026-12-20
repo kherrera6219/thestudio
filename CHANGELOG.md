@@ -6,6 +6,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Fixes from the code review: spend accuracy and fail-closed checks (2026-12-20)
+
+- Veo clips that send reference images are billed as 8 s; the estimate, the reservation, the recorded cost and the clip length now use 8 s too (`providers/gemini.py` `video_seconds`), and the shot-list and runtime estimates price billed clip lengths (`cost.billed_clip_seconds`).
+- A job the provider already billed is charged even when it leaves no asset: storing or recording fails, or a long-running Veo or Grok job is lost after it was accepted (`ProviderCharged`, `storage_spend.settle_without_asset`). Only jobs nothing was bought for release their reservation.
+- One job per production: shoots, QC, production runs, renders, storyboards and media cleanup share one hold, so a shoot started from the console during a production run answers 409 instead of generating the same shots twice.
+- Reservations left open by a job that died (restart, crash) settle at their reserved amount after 30 minutes, when the next shoot starts or the spend summary is read, and their running takes are marked failed (`storage_spend.settle_interrupted`).
+- A prompt goes to a paid provider only after Legal's model has read it; the phrase screen alone holds the prompt for a person unless `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS=1` (dry runs are exempt).
+- Creative QC no longer passes shots it could not review: each one becomes a decision unless `STUDIO_ALLOW_UNREVIEWED_QC=1` (dry runs are exempt). Claude now receives QC keyframes and references as image blocks.
+- CI: the Performance Smoke gate creates and reads productions instead of calling the removed missions API (red since PR 10c). The Locust profile and reliability qualification do the same; dead mission scripts (`phase13_smoke.py`, `prove_end_state_live.py`, `prove_remaining_live.py`, `language_coverage_batch.py`) and the console's unused `listMissions` are removed.
+
 ### Signed C2PA Content Credentials on masters (2026-12-20)
 
 - The render worker signs every master with C2PA Content Credentials (c2pa-python 0.39.2) when a certificate chain and key are mounted from `deploy/c2pa` (`RENDER_C2PA_CERT_PATH`, `RENDER_C2PA_KEY_PATH`, `RENDER_C2PA_ALG`). The claim marks the media as generative-AI made and carries the provenance-manifest digest; the worker verifies the signed file and reports its state, and `/readyz` says whether signing is on.

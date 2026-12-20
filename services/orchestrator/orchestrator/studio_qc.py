@@ -17,6 +17,7 @@ import asyncio
 import base64
 import functools
 import logging
+import os
 from datetime import UTC, datetime
 from typing import Any
 
@@ -32,8 +33,19 @@ from .studio.production_records import ProductionError
 LOGGER = logging.getLogger(__name__)
 
 CREATIVE_QC_AGENT_ID = "STUDIO-36-CREATIVE-QC"
+# A shot no model could review stops the run for a person, unless this is set.
+UNREVIEWED_ENV = "STUDIO_ALLOW_UNREVIEWED_QC"
 MAX_REFERENCE_IMAGES = 3
 REVIEWABLE = frozenset({"generated", "approved"})
+
+
+def unreviewed_allowed() -> bool:
+    """Whether a shot QC could not review may pass (always in a dry run)."""
+    from . import studio_generation
+
+    if studio_generation.provider_name() == "dry-run":
+        return True
+    return os.getenv(UNREVIEWED_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _clips_by_shot(
@@ -224,6 +236,12 @@ async def run_qc(
                 await asyncio.to_thread(sp.set_shot_status, settings, production_id, sid, "rejected")
             elif review.verdict == rules.REDO:
                 to_redo.append((shot, review))
+            elif review.verdict == rules.UNREVIEWED and not unreviewed_allowed():
+                # No model could look at the shot: a person decides, QC never passes it blind.
+                decisions.append({
+                    "shot_id": sid, "reason": "not reviewed",
+                    "issues": ["Creative QC's model could not review this shot"],
+                })
         if not to_redo:
             break
         if round_number >= max_redos:

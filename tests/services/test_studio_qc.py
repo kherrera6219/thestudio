@@ -284,7 +284,13 @@ def test_qc_guards_and_unreviewed(db, storage, monkeypatch) -> None:  # noqa: F8
         asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio))
     asyncio.run(studio_qc.studio_shoot.run_shoot(None, pid, {}, registry=_registry(_Provider())))
     report = asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio))
-    assert report["status"] == "passed" and report["counts"]["unreviewed"] == 4
+    # QC never passes a shot it could not look at: each one waits for a person.
+    assert report["status"] == "needs_decision" and report["counts"]["unreviewed"] == 4
+    assert {d["reason"] for d in report["decisions"]} == {"not reviewed"}
+    monkeypatch.setenv(studio_qc.UNREVIEWED_ENV, "1")
+    allowed = asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio))
+    assert allowed["status"] == "passed" and allowed["counts"]["unreviewed"] == 4
+    monkeypatch.delenv(studio_qc.UNREVIEWED_ENV)
 
     async def cap_on_redo(*args, **kwargs):
         return {"status": "stopped_at_cap", "stop_reason": "cap", "shots_generated": 0}

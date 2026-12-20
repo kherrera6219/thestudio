@@ -34,6 +34,7 @@ from ..media_providers import (
     MediaKind,
     MediaRequest,
     MediaResult,
+    ProviderCharged,
     ProviderError,
     ProviderRefusal,
 )
@@ -88,6 +89,17 @@ def _veo_duration(seconds: float | None) -> int:
     return VEO_DURATIONS[-1]
 
 
+def _reference_images(request: MediaRequest) -> list[dict[str, Any]]:
+    return [r for r in (request.options or {}).get("reference_images", []) if isinstance(r, dict)]
+
+
+def video_seconds(request: MediaRequest) -> int:
+    """The clip length Veo will bill: 8 s whenever reference images are sent."""
+    if _reference_images(request):
+        return VEO_DURATIONS[-1]
+    return _veo_duration(request.duration_s)
+
+
 def pcm_to_wav(pcm: bytes, sample_rate: int = TTS_SAMPLE_RATE) -> bytes:
     """Wrap raw 16-bit mono PCM in a WAV container."""
     buffer = io.BytesIO()
@@ -140,7 +152,7 @@ class GeminiMediaProvider:
         if self.kind is MediaKind.IMAGE:
             return round(self._rates.image_per_item, 4)
         if self.kind is MediaKind.VIDEO:
-            return round(_veo_duration(request.duration_s) * self._rates.video_per_second, 4)
+            return round(video_seconds(request) * self._rates.video_per_second, 4)
         seconds = float(request.duration_s or 0)
         if self.kind is MediaKind.VOICE:
             return round(seconds * self._rates.voice_per_second, 4)
@@ -179,7 +191,7 @@ class GeminiMediaProvider:
                 duration = None
             elif self.kind is MediaKind.VIDEO:
                 content, mime, meta = await self._video(client, request)
-                duration = float(_veo_duration(request.duration_s))
+                duration = float(video_seconds(request))
             elif self.kind is MediaKind.VOICE:
                 content, mime, meta = await self._voice(client, request)
                 duration = meta.get("duration_s")
@@ -223,17 +235,16 @@ class GeminiMediaProvider:
         self, client: httpx.AsyncClient, request: MediaRequest
     ) -> tuple[bytes, str, dict[str, Any]]:
         aspect = request.aspect_ratio if request.aspect_ratio in VEO_ASPECTS else "16:9"
-        seconds = _veo_duration(request.duration_s)
+        seconds = video_seconds(request)
         resolution = str(request.options.get("resolution") or "720p")
         if seconds != 8 and resolution != "720p":
             resolution = "720p"  # 1080p and 4k need 8 s clips
         instance: dict[str, Any] = {"prompt": request.prompt}
-        refs = [r for r in request.options.get("reference_images", []) if isinstance(r, dict)]
+        refs = _reference_images(request)
         if refs:
             instance["referenceImages"] = [
                 {"image": r, "referenceType": "asset"} for r in refs[:3]
             ]
-            seconds = 8
         body = {
             "instances": [instance],
             "parameters": {
@@ -249,19 +260,26 @@ class GeminiMediaProvider:
         name = started.get("name") if isinstance(started, dict) else None
         if not name:
             raise ProviderError("Veo did not return an operation name")
+        # From here on Google has the job and may bill it, whatever happens next.
+        charged = self.estimate_cost(request)
         operation: dict[str, Any] = {}
         for _ in range(self._max_polls):
             try:
                 polled = await client.get(f"{BASE_URL}/{name}", headers=self._headers())
             except httpx.HTTPError as exc:
-                raise ProviderError(f"Veo poll failed: {exc}") from exc
-            self._raise_for(polled)
+                raise ProviderCharged(f"Veo poll failed: {exc}", cost_usd=charged) from exc
+            try:
+                self._raise_for(polled)
+            except ProviderRefusal:
+                raise
+            except ProviderError as exc:
+                raise ProviderCharged(str(exc), cost_usd=charged) from exc
             operation = polled.json()
             if operation.get("done"):
                 break
             await asyncio.sleep(self._poll_seconds)
         else:
-            raise ProviderError(f"Veo job {name} did not finish in time")
+            raise ProviderCharged(f"Veo job {name} did not finish in time", cost_usd=charged)
         if operation.get("error"):
             message = str(operation["error"].get("message") or operation["error"])
             if _looks_like_refusal(message):
@@ -278,8 +296,11 @@ class GeminiMediaProvider:
         try:
             download = await client.get(uri, headers={"x-goog-api-key": self._key})
         except httpx.HTTPError as exc:
-            raise ProviderError(f"Veo download failed: {exc}") from exc
-        self._raise_for(download)
+            raise ProviderCharged(f"Veo download failed: {exc}", cost_usd=charged) from exc
+        if download.status_code >= 400:
+            raise ProviderCharged(
+                f"Veo download answered {download.status_code}", cost_usd=charged
+            )
         return download.content, "video/mp4", {
             "operation": name,
             "aspect_ratio": aspect,

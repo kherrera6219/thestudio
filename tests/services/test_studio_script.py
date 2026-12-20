@@ -264,13 +264,13 @@ def test_script_route_ready(client, db, monkeypatch) -> None:  # noqa: F811
 
 
 def test_script_route_stops_over_cap_until_approved(client, db, monkeypatch) -> None:  # noqa: F811
-    pid = _locked_production(client, monkeypatch, cap=25)
+    pid = _locked_production(client, monkeypatch, cap=40)
     long_script = _model_script(total=90, shots=12, dialogue="hello there friend")
     fake, _ = _sequence([long_script, {"approved": True}, {"flags": []}])
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     monkeypatch.setenv("STUDIO_RATES_JSON", '{"video_per_second": 0.5}')
     out = client.post(f"/internal/productions/{pid}/script", json={}).json()
-    assert out["status"] == "needs_approval" and out["cost_hold"]["cost_cap_usd"] == 25
+    assert out["status"] == "needs_approval" and out["cost_hold"]["cost_cap_usd"] == 40
     held = client.patch(f"/internal/productions/{pid}", json={"status": "in_production"})
     assert held.status_code == 409
     needed = out["cost_hold"]["estimate_usd"]
@@ -281,7 +281,7 @@ def test_script_route_stops_over_cap_until_approved(client, db, monkeypatch) -> 
                      json={"cost_cap_usd": needed + 5, "approved_by": "kevin"}).json()
     assert ok["cost_cap_usd"] == pytest.approx(needed + 5)
     assert "cost_hold" not in ok["metadata"]
-    assert ok["metadata"]["estimate_approval"]["previous_cap_usd"] == 25
+    assert ok["metadata"]["estimate_approval"]["previous_cap_usd"] == 40
     again = client.post(f"/internal/productions/{pid}/approve-estimate",
                         json={"cost_cap_usd": needed + 5})
     assert again.status_code == 409

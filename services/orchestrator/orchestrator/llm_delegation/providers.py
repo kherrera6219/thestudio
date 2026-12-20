@@ -507,6 +507,42 @@ async def _call_ollama(
     }
 
 
+_ANTHROPIC_IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/gif", "image/webp"})
+_INLINE_MEDIA = re.compile(r"data:((?:image|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)")
+
+
+def _anthropic_media_parts(prompt: str) -> list[dict[str, Any]] | None:
+    """Split a prompt with inline ``data:`` images into Messages API content blocks.
+
+    Returns None when the prompt has no inline image, so plain prompts keep
+    their caching. Media types Claude cannot read become a short text note.
+    """
+    parts: list[dict[str, Any]] = []
+    has_image = False
+    last = 0
+    for match in _INLINE_MEDIA.finditer(prompt):
+        before = prompt[last:match.start()].strip()
+        if before:
+            parts.append({"type": "text", "text": before})
+        mime = match.group(1)
+        data = re.sub(r"\s+", "", match.group(2))
+        if mime in _ANTHROPIC_IMAGE_TYPES:
+            parts.append({
+                "type": "image",
+                "source": {"type": "base64", "media_type": mime, "data": data},
+            })
+            has_image = True
+        else:
+            parts.append({"type": "text", "text": f"[Attached file: {mime}]"})
+        last = match.end()
+    if not has_image:
+        return None
+    after = prompt[last:].strip()
+    if after:
+        parts.append({"type": "text", "text": after})
+    return parts
+
+
 async def _call_anthropic(
     model: str,
     prompt: str,
@@ -529,7 +565,12 @@ async def _call_anthropic(
     # turn as ephemeral cache breakpoints for high-frequency CEO/PM calls.
     # The anthropic-beta header enables the prompt-caching feature.
     user_content: list[dict[str, Any]] | str
-    if len(prompt) > 1024:
+    image_parts = _anthropic_media_parts(prompt)
+    if image_parts is not None:
+        # Inline images (Creative QC keyframes and references) go as image
+        # blocks; sent as text they would be megabytes of base64 tokens.
+        user_content = image_parts
+    elif len(prompt) > 1024:
         # Only cache large prompts; small ones don't benefit enough to justify
         # the cache-write token overhead.
         user_content = [{"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}]

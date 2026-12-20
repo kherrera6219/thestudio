@@ -2,7 +2,6 @@ import type {
   GatewayHealth,
   LiveStateStreamEvent,
   ProductionActivityEvent,
-  MissionRecord,
   OperationsAgentIntegrationsSnapshot,
   OperationsAgentsSnapshot,
   OperationsAlertRecord,
@@ -293,10 +292,6 @@ export function parseLiveStateStreamMessage(raw: string): LiveStateStreamEvent |
   } catch {
     return null;
   }
-}
-
-export async function listMissions(limit: number): Promise<MissionRecord[]> {
-  return fetchJson<MissionRecord[]>(missionApiUrl(`/v1/missions?limit=${limit}`));
 }
 
 export type MissionOutputFolderStatus = {

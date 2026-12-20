@@ -53,6 +53,20 @@ DIALOGUE_SHARE = 0.5  # share of runtime with voice
 REFERENCE_IMAGES_PER_CHARACTER = 3  # front, side and expression sheet
 REFERENCE_IMAGES_PER_LOCATION = 2
 SFX_PER_SHOT = 1
+# Video models bill whole clip lengths: Veo makes 4, 6 or 8 s clips, and always
+# 8 s when the shot sends reference images (characters, locations).
+BILLED_CLIP_SECONDS = (4.0, 6.0, 8.0)
+
+
+def billed_clip_seconds(duration_s: float, *, with_references: bool) -> float:
+    """The seconds a provider bills for one shot's clip."""
+    if with_references:
+        return BILLED_CLIP_SECONDS[-1]
+    wanted = max(0.0, float(duration_s or 0))
+    for allowed in BILLED_CLIP_SECONDS:
+        if wanted <= allowed:
+            return allowed
+    return BILLED_CLIP_SECONDS[-1]
 
 
 def estimate_from_runtime(
@@ -74,8 +88,9 @@ def estimate_from_runtime(
         max(0, characters) * REFERENCE_IMAGES_PER_CHARACTER
         + max(0, locations) * REFERENCE_IMAGES_PER_LOCATION
     )
+    video_s = shots * BILLED_CLIP_SECONDS[-1] if references else runtime
     lines = {
-        "video": runtime * rates.video_per_second * rates.retake_factor,
+        "video": video_s * rates.video_per_second * rates.retake_factor,
         "reference_images": references * rates.image_per_item,
         "storyboard": shots * rates.image_per_item,
         "voice": runtime * DIALOGUE_SHARE * rates.voice_per_second,
@@ -101,8 +116,11 @@ def estimate_production_cost(
     shot_list = [shot for scene in scenes for shot in scene.shots]
     runtime = sum(s.duration_s for s in shot_list)
     dialogue_s = sum(s.duration_s for s in shot_list if s.dialogue.strip())
+    video_s = sum(
+        billed_clip_seconds(s.duration_s, with_references=reference_images > 0) for s in shot_list
+    )
     lines = {
-        "video": runtime * rates.video_per_second * rates.retake_factor,
+        "video": video_s * rates.video_per_second * rates.retake_factor,
         "reference_images": reference_images * rates.image_per_item,
         "voice": dialogue_s * rates.voice_per_second,
         "music": (runtime if music_runtime_s is None else music_runtime_s)
