@@ -136,10 +136,24 @@ async def review_rights(brief: dict[str, Any]) -> rights.RightsReview:
     A phrase-only result (no model available) never clears a brief by itself.
     """
     normalized, _issues = normalize_brief(brief or {})
-    phrase_flags = screen_brief_for_rights(normalized)
-    digest = rights.text_digest(brief or {})
-    text = rights.brief_review_text(brief or {})
-    parsed, used = await _call_json(LEGAL_AGENT_ID, _rights_prompt(text), "studio rights review")
+    return await review_text_rights(
+        rights.brief_review_text(brief or {}),
+        digest=rights.text_digest(brief or {}),
+        phrase_flags=screen_brief_for_rights(normalized),
+        call_context="studio rights review",
+    )
+
+
+async def review_text_rights(
+    text: str,
+    *,
+    digest: str,
+    phrase_flags: list[str],
+    call_context: str,
+) -> rights.RightsReview:
+    """Legal's review of any material: a brief, a script or a generation prompt."""
+    text = str(text or "")[: rights.MAX_REVIEW_CHARS]
+    parsed, used = await _call_json(LEGAL_AGENT_ID, _rights_prompt(text), call_context)
     flags = rights.parse_model_review(parsed)
     if flags is None:
         return rights.RightsReview(

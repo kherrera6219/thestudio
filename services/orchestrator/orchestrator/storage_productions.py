@@ -189,6 +189,10 @@ def update_production(
                 if status == "brief_locked" and current["status"] != "brief_locked":
                     raise pr.ProductionError("lock the brief with the lock endpoint")
                 pr.check_transition(current["status"], status)
+                if status == "in_production" and (current.get("metadata") or {}).get("cost_hold"):
+                    raise pr.ProductionError(
+                        "the shot-list estimate passes the cap; approve it before production"
+                    )
             if brief is not None and current["status"] != "draft":
                 raise pr.ProductionError("the brief can only change while the production is a draft")
             new_title = pr.clean_text(title, pr.MAX_TITLE_LEN) if title is not None else None
@@ -265,6 +269,87 @@ def lock_production_brief(
                     }),
                     production_id,
                 ),
+            )
+            row = cur.fetchone()
+    return row_to_production(row)
+
+
+def record_script_outcome(
+    settings: Settings,
+    production_id: str,
+    *,
+    estimate_usd: float | None,
+    metadata: dict[str, Any],
+    hold: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Store the Story department's result on a locked production.
+
+    ``estimate_usd`` replaces the lock-time estimate with the shot-list one.
+    ``hold`` is the Line Producer's stop when that estimate passes the cap; it
+    stays on the production until ``approve_estimate`` clears it. A ``None`` hold
+    clears any earlier one.
+    """
+    estimate = pr.clean_money(estimate_usd, "cost_estimate_usd") if estimate_usd is not None else None
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            current = _lock_production_row(cur, production_id)
+            if current["status"] != "brief_locked":
+                raise pr.ProductionError("the script is written after the brief locks")
+            cur.execute(
+                _q("""
+                UPDATE productions SET
+                    cost_estimate_usd = COALESCE(%s, cost_estimate_usd),
+                    metadata_json = (metadata_json - 'cost_hold') || %s::jsonb,
+                    updated_at = NOW()
+                WHERE production_id = %s
+                RETURNING {cols}
+                """, cols=_PRODUCTION_COLUMNS),
+                (
+                    estimate,
+                    json.dumps({**metadata, **({"cost_hold": hold} if hold else {})}),
+                    production_id,
+                ),
+            )
+            row = cur.fetchone()
+    return row_to_production(row)
+
+
+def approve_estimate(
+    settings: Settings,
+    production_id: str,
+    *,
+    cost_cap_usd: float,
+    approved_by: str = "operator",
+) -> dict[str, Any]:
+    """Clear the Line Producer's stop by approving a cap that covers the estimate."""
+    cap = pr.clean_money(cost_cap_usd, "cost_cap_usd")
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            current = _lock_production_row(cur, production_id)
+            hold = (current.get("metadata") or {}).get("cost_hold")
+            if not isinstance(hold, dict):
+                raise pr.ProductionError("there is no estimate waiting for approval")
+            needed = float(hold.get("estimate_usd") or 0)
+            if cap is None or cap < needed:
+                raise pr.ProductionError(
+                    f"the new cap must cover the ${needed:,.2f} estimate"
+                )
+            approval = {
+                "estimate_usd": needed,
+                "previous_cap_usd": current.get("cost_cap_usd"),
+                "cost_cap_usd": cap,
+                "approved_by": pr.clean_text(approved_by, 160) or "operator",
+            }
+            cur.execute(
+                _q("""
+                UPDATE productions SET
+                    cost_cap_usd = %s,
+                    metadata_json = (metadata_json - 'cost_hold') || %s::jsonb,
+                    updated_at = NOW()
+                WHERE production_id = %s
+                RETURNING {cols}
+                """, cols=_PRODUCTION_COLUMNS),
+                (cap, json.dumps({"estimate_approval": approval}), production_id),
             )
             row = cur.fetchone()
     return row_to_production(row)

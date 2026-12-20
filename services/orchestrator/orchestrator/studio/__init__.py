@@ -9,6 +9,7 @@ software vocabulary, one module per concern:
 - ``brief``           — the Producer's production brief (replaces the SOW).
 - ``platform_specs``  — delivery specs for TikTok, Shorts, Reels, YouTube, Facebook.
 - ``shots``           — scenes and shots planned as dependency-ordered slices.
+- ``script``          — the Story department's script, review rules and storyboard.
 - ``cost``            — per-production cost estimate and approval gate.
 - ``media_providers`` — swappable image / video / voice / music provider adapters.
 
