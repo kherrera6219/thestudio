@@ -138,4 +138,4 @@ Only add `-v` (`make down-condensed-wipe` / `make down-wipe`) when you intention
 
 ---
 
-**Next step:** [Step 05 — Mission Control Configuration, First Build & QC Workflows](05-first-mission-and-operator-workflows.md)
+**Next step:** [Step 05 — First Production](05-first-production.md)
