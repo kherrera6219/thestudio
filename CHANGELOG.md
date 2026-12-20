@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Long films render in staged jobs (2026-12-20)
+
+- The render worker takes staged jobs: `POST /jobs`, then one `PUT /jobs/{id}/inputs/{name}` per file, `POST /jobs/{id}/render`, `GET /jobs/{id}/master` and `DELETE /jobs/{id}`. Inputs stream to a disk volume (`render-jobs`, `RENDER_JOBS_DIR`) with per-file (`RENDER_MAX_INPUT_BYTES`) and per-job (`RENDER_MAX_JOB_BYTES`, 40 GB) limits, and the master is downloaded as a file (`RENDER_MAX_JOB_OUTPUT_BYTES`, 20 GB) with its SHA-256 checked. Jobs older than `RENDER_JOB_TTL_SECONDS` are swept.
+- The orchestrator renders every master this way and reads each input only when it is uploaded, so a full film no longer has to fit in one request or in memory. Masters over 256 MB are uploaded to object storage from disk, multipart (`object_store.put_file`).
+
 ### Features: acts, per-act screenings and a trailer (build-out PR 13, 2026-12-20)
 
 - Features (the Feature tier, or 30 minutes and up) are outlined as acts with sequences (`studio/feature.py`), then written sequence by sequence, so the hierarchy is act, sequence (chapter), scene and shot. Without a writing model the outline falls back to three acts (a quarter, a half, a quarter) over the synopsis. Scenes keep their act in `production_scenes.metadata_json`.

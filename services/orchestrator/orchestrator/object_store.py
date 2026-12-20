@@ -462,6 +462,42 @@ def put_object(
         )
 
 
+def put_file(
+    settings: Settings,
+    key: str,
+    path: str,
+    content_type: str = "application/octet-stream",
+    metadata: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Upload a file from disk under ``key``, multipart for large files (long-film masters).
+
+    Returns the same shape as ``put_object``.
+    """
+    started = time.perf_counter()
+    success = False
+    try:
+        ensure_bucket(settings)
+        client = _s3_client(settings)
+        extra: dict[str, Any] = {"ContentType": content_type}
+        if metadata:
+            extra["Metadata"] = {str(k): str(v) for k, v in metadata.items()}
+        client.upload_file(path, settings.object_storage_bucket, key, ExtraArgs=extra)
+        success = True
+        return {
+            "bucket": settings.object_storage_bucket,
+            "key": key,
+            "etag": "",
+            "url": _object_url(settings, key),
+        }
+    finally:
+        observe_optional_adapter_operation(
+            adapter=_ADAPTER,
+            operation="put_file",
+            duration_seconds=time.perf_counter() - started,
+            success=success,
+        )
+
+
 def get_object(settings: Settings, key: str) -> bytes | None:
     """Download raw bytes from object storage at ``key``.
 

@@ -12,15 +12,22 @@ Isolation, in layers:
 - every process has a wall-clock timeout, a CPU limit and a file-size limit,
   and FFmpeg's own ``-fs`` and ``-t`` cap the output;
 - the request body and each input are size-limited.
+
+Long films use staged jobs instead (build-out gap fix): the orchestrator opens a
+job, uploads each input on its own, renders, then downloads the master as a
+file, so neither side holds the whole film in one request or in memory.
 """
 
 from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import hmac
 import os
+import re
 import resource
+import secrets
 import shutil
 import subprocess  # nosec B404
 import tempfile
@@ -28,7 +35,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import measure, timeline
@@ -141,91 +149,237 @@ def _referenced(spec: dict[str, Any]) -> set[str]:
     return names
 
 
-@app.post("/render")
-def render(payload: RenderRequest, x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
-    """Render one master from ``payload.spec`` and the posted inputs."""
-    _check_key(x_api_key)
+def _render_in(
+    work: str, inputs_dir: Path, names: list[str], raw_spec: dict[str, Any], *, max_output_bytes: int
+) -> tuple[dict[str, Any], Path]:
+    """Probe the staged inputs, run FFmpeg and measure the master. Returns (summary, master path)."""
     found = tools()
-    if not all(found.values()):
-        raise HTTPException(status_code=503, detail="ffmpeg or ffprobe missing")
     cfg = limits()
-    files = _decode_inputs(payload.inputs, cfg["max_input_bytes"])
-    missing = sorted(_referenced(payload.spec) - set(files))
+    missing = sorted(_referenced(raw_spec) - set(names))
     if missing:
         raise HTTPException(status_code=422, detail=f"missing inputs: {', '.join(missing)}")
     started = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="render-") as work:
-        inputs_dir = Path(work) / "in"
-        inputs_dir.mkdir()
-        for name, body in files.items():
-            (inputs_dir / name).write_bytes(body)
-        probes: dict[str, dict[str, Any]] = {}
-        for name in files:
-            out = run_tool(
-                measure.probe_command(str(inputs_dir / name), ffprobe=str(found["ffprobe"])),
-                timeout_s=60, max_file_bytes=10_000_000, cwd=work,
-            )
-            probes[name] = measure.parse_probe(out.stdout)
-            if not probes[name]["has_video"] and not probes[name]["has_audio"]:
-                raise HTTPException(status_code=422, detail=f"input {name} is not a media file")
-        try:
-            spec = timeline.parse_spec(payload.spec, probes)
-        except timeline.SpecError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        for clip in spec.clips:
-            if not probes[clip.name]["has_video"]:
-                raise HTTPException(status_code=422, detail=f"clip {clip.name} has no picture")
-        captions_srt = timeline.srt(spec.captions)
-        captions_path = str(Path(work) / "captions.srt")
-        Path(captions_path).write_text(captions_srt, encoding="utf-8")
-        chapters_path = None
-        if spec.chapters:
-            chapters_path = str(Path(work) / "chapters.txt")
-            Path(chapters_path).write_text(
-                timeline.ffmetadata(spec.chapters, spec.duration_s), encoding="utf-8"
-            )
-        output = str(Path(work) / "master.mp4")
-        argv = timeline.build_command(
-            spec, inputs_dir=str(inputs_dir), output_path=output, captions_path=captions_path,
-            chapters_path=chapters_path,
-            ffmpeg=str(found["ffmpeg"]), max_output_bytes=cfg["max_output_bytes"],
-            threads=cfg["threads"],
+    probes: dict[str, dict[str, Any]] = {}
+    for name in names:
+        out = run_tool(
+            measure.probe_command(str(inputs_dir / name), ffprobe=str(found["ffprobe"])),
+            timeout_s=60, max_file_bytes=10_000_000, cwd=work,
         )
-        try:
-            done = run_tool(argv, timeout_s=cfg["timeout_s"], max_file_bytes=cfg["max_output_bytes"], cwd=work)
-        except subprocess.TimeoutExpired as exc:
-            raise HTTPException(status_code=504, detail="render timed out") from exc
-        if done.returncode != 0 or not Path(output).exists():
-            raise HTTPException(status_code=500, detail=f"ffmpeg failed: {done.stderr[-800:]}")
-        probe = measure.parse_probe(
-            run_tool(measure.probe_command(output, ffprobe=str(found["ffprobe"])),
-                     timeout_s=60, max_file_bytes=10_000_000, cwd=work).stdout
+        probes[name] = measure.parse_probe(out.stdout)
+        if not probes[name]["has_video"] and not probes[name]["has_audio"]:
+            raise HTTPException(status_code=422, detail=f"input {name} is not a media file")
+    try:
+        spec = timeline.parse_spec(raw_spec, probes)
+    except timeline.SpecError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    for clip in spec.clips:
+        if not probes[clip.name]["has_video"]:
+            raise HTTPException(status_code=422, detail=f"clip {clip.name} has no picture")
+    captions_srt = timeline.srt(spec.captions)
+    captions_path = str(Path(work) / "captions.srt")
+    Path(captions_path).write_text(captions_srt, encoding="utf-8")
+    chapters_path = None
+    if spec.chapters:
+        chapters_path = str(Path(work) / "chapters.txt")
+        Path(chapters_path).write_text(
+            timeline.ffmetadata(spec.chapters, spec.duration_s), encoding="utf-8"
         )
-        loud = measure.parse_loudness(
-            run_tool(measure.loudness_command(output, ffmpeg=str(found["ffmpeg"])),
-                     timeout_s=cfg["timeout_s"], max_file_bytes=10_000_000, cwd=work).stderr
-        )
-        body = Path(output).read_bytes()
+    output = Path(work) / "master.mp4"
+    output.unlink(missing_ok=True)
+    argv = timeline.build_command(
+        spec, inputs_dir=str(inputs_dir), output_path=str(output), captions_path=captions_path,
+        chapters_path=chapters_path,
+        ffmpeg=str(found["ffmpeg"]), max_output_bytes=max_output_bytes,
+        threads=cfg["threads"],
+    )
+    try:
+        done = run_tool(argv, timeout_s=cfg["timeout_s"], max_file_bytes=max_output_bytes, cwd=work)
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(status_code=504, detail="render timed out") from exc
+    if done.returncode != 0 or not output.exists():
+        raise HTTPException(status_code=500, detail=f"ffmpeg failed: {done.stderr[-800:]}")
+    probe = measure.parse_probe(
+        run_tool(measure.probe_command(str(output), ffprobe=str(found["ffprobe"])),
+                 timeout_s=60, max_file_bytes=10_000_000, cwd=work).stdout
+    )
+    loud = measure.parse_loudness(
+        run_tool(measure.loudness_command(str(output), ffmpeg=str(found["ffmpeg"])),
+                 timeout_s=cfg["timeout_s"], max_file_bytes=10_000_000, cwd=work).stderr
+    )
     return {
-        "master_b64": base64.b64encode(body).decode("ascii"),
         "mime_type": "video/mp4",
-        "bytes": len(body),
+        "bytes": output.stat().st_size,
         "captions_srt": captions_srt,
         "captions_burned": bool(spec.burn_captions and spec.captions),
         "chapters": len(spec.chapters),
         "measurements": {**probe, **loud},
         "planned_duration_s": spec.duration_s,
         "render_seconds": round(time.monotonic() - started, 2),
+    }, output
+
+
+def _require_tools() -> None:
+    if not all(tools().values()):
+        raise HTTPException(status_code=503, detail="ffmpeg or ffprobe missing")
+
+
+@app.post("/render")
+def render(payload: RenderRequest, x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """Render one master from ``payload.spec`` and the posted inputs (short productions)."""
+    _check_key(x_api_key)
+    _require_tools()
+    cfg = limits()
+    files = _decode_inputs(payload.inputs, cfg["max_input_bytes"])
+    with tempfile.TemporaryDirectory(prefix="render-") as work:
+        inputs_dir = Path(work) / "in"
+        inputs_dir.mkdir()
+        for name, body in files.items():
+            (inputs_dir / name).write_bytes(body)
+        summary, output = _render_in(work, inputs_dir, list(files), payload.spec,
+                                     max_output_bytes=cfg["max_output_bytes"])
+        body = output.read_bytes()
+    return {"master_b64": base64.b64encode(body).decode("ascii"), **summary}
+
+
+# ---------------------------------------------------------------------------
+# Staged jobs (long films): inputs are uploaded one file at a time to a job
+# directory on disk, and the master is downloaded as a file, so no request or
+# response has to hold the whole film.
+# ---------------------------------------------------------------------------
+
+_JOB_ID_RE = re.compile(r"^[a-f0-9]{32}$")
+_CHUNK = 1024 * 1024
+
+
+class JobRenderRequest(BaseModel):
+    spec: dict[str, Any]
+
+
+def job_limits() -> dict[str, int]:
+    """Staged-job limits (env overridable)."""
+    return {
+        "max_file_bytes": _int_env("RENDER_MAX_INPUT_BYTES", 1_500_000_000),
+        "max_job_bytes": _int_env("RENDER_MAX_JOB_BYTES", 40_000_000_000),
+        "max_job_output_bytes": _int_env("RENDER_MAX_JOB_OUTPUT_BYTES", 20_000_000_000),
+        "ttl_s": _int_env("RENDER_JOB_TTL_SECONDS", 6 * 3600),
     }
+
+
+def jobs_root() -> Path:
+    root = Path(os.getenv("RENDER_JOBS_DIR") or (Path(tempfile.gettempdir()) / "render-jobs"))
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def _job_dir(job_id: str) -> Path:
+    if not _JOB_ID_RE.match(job_id or ""):
+        raise HTTPException(status_code=404, detail="job not found")
+    path = jobs_root() / job_id
+    if not path.is_dir():
+        raise HTTPException(status_code=404, detail="job not found")
+    return path
+
+
+def _sweep_jobs(now: float | None = None) -> int:
+    """Remove jobs older than the TTL (a client that died mid-job). Returns how many."""
+    now = time.time() if now is None else now
+    ttl = job_limits()["ttl_s"]
+    removed = 0
+    for path in jobs_root().iterdir():
+        if path.is_dir() and _JOB_ID_RE.match(path.name) and now - path.stat().st_mtime > ttl:
+            shutil.rmtree(path, ignore_errors=True)
+            removed += 1
+    return removed
+
+
+def _staged_bytes(job: Path) -> int:
+    return sum(p.stat().st_size for p in (job / "in").iterdir() if p.is_file())
+
+
+@app.post("/jobs", status_code=201)
+def create_job(x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """Open a staged render job."""
+    _check_key(x_api_key)
+    _sweep_jobs()
+    job_id = secrets.token_hex(16)
+    (jobs_root() / job_id / "in").mkdir(parents=True)
+    return {"job_id": job_id, **job_limits()}
+
+
+@app.put("/jobs/{job_id}/inputs/{name}")
+async def upload_input(
+    job_id: str, name: str, request: Request, x_api_key: str | None = Header(default=None)
+) -> dict[str, Any]:
+    """Stream one input file into the job, within the per-file and per-job limits."""
+    _check_key(x_api_key)
+    job = _job_dir(job_id)
+    try:
+        safe = timeline.safe_name(name)
+    except timeline.SpecError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    cfg = job_limits()
+    target = job / "in" / safe
+    target.unlink(missing_ok=True)
+    room = cfg["max_job_bytes"] - _staged_bytes(job)
+    written = 0
+    partial = target.with_suffix(target.suffix + ".part")
+    try:
+        with partial.open("wb") as out:
+            async for chunk in request.stream():
+                written += len(chunk)
+                if written > cfg["max_file_bytes"] or written > room:
+                    raise HTTPException(status_code=413, detail=f"input {safe} exceeds the size limit")
+                out.write(chunk)
+        if written == 0:
+            raise HTTPException(status_code=422, detail=f"input {safe} is empty")
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
+    return {"name": safe, "bytes": written}
+
+
+@app.post("/jobs/{job_id}/render")
+def render_job(
+    job_id: str, payload: JobRenderRequest, x_api_key: str | None = Header(default=None)
+) -> dict[str, Any]:
+    """Render the job's master from its staged inputs; fetch it from ``/jobs/{id}/master``."""
+    _check_key(x_api_key)
+    job = _job_dir(job_id)
+    _require_tools()
+    names = sorted(p.name for p in (job / "in").iterdir() if p.is_file())
+    summary, output = _render_in(str(job), job / "in", names, payload.spec,
+                                 max_output_bytes=job_limits()["max_job_output_bytes"])
+    digest = hashlib.sha256()
+    with output.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(_CHUNK), b""):
+            digest.update(chunk)
+    return {**summary, "job_id": job_id, "sha256": digest.hexdigest()}
+
+
+@app.get("/jobs/{job_id}/master")
+def download_master(job_id: str, x_api_key: str | None = Header(default=None)) -> FileResponse:
+    """The rendered master, streamed."""
+    _check_key(x_api_key)
+    output = _job_dir(job_id) / "master.mp4"
+    if not output.is_file():
+        raise HTTPException(status_code=404, detail="the job has no master yet")
+    return FileResponse(output, media_type="video/mp4", filename="master.mp4")
+
+
+@app.delete("/jobs/{job_id}")
+def delete_job(job_id: str, x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """Remove the job and its files."""
+    _check_key(x_api_key)
+    shutil.rmtree(_job_dir(job_id), ignore_errors=True)
+    return {"job_id": job_id, "deleted": True}
 
 
 @app.post("/keyframes")
 def keyframes(payload: KeyframeRequest, x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
     """Sample JPEG keyframes from one clip and measure its sound, for Creative QC."""
     _check_key(x_api_key)
+    _require_tools()
     found = tools()
-    if not all(found.values()):
-        raise HTTPException(status_code=503, detail="ffmpeg or ffprobe missing")
     cfg = limits()
     files = _decode_inputs({payload.name: payload.data}, cfg["max_input_bytes"])
     name, body = next(iter(files.items()))

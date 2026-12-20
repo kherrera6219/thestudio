@@ -16,7 +16,10 @@ import hashlib
 import json
 import logging
 import os
+import tempfile
+from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Protocol
 
 from . import storage_productions as sp
@@ -63,6 +66,55 @@ class HttpRenderClient:
         """Sample keyframes and sound measurements from one clip (Creative QC)."""
         return await self._post("/keyframes", payload)
 
+    async def render_staged(
+        self,
+        spec: dict[str, Any],
+        sources: dict[str, str],
+        load: Callable[[str], bytes],
+        out_path: str,
+    ) -> dict[str, Any]:
+        """Render through a staged job: upload each input on its own, render, download.
+
+        Neither side holds the whole film: inputs go one file at a time (``load``
+        reads one asset), and the master streams to ``out_path``. The job is
+        removed afterwards, whatever happened.
+        """
+        import httpx
+
+        headers = {"x-api-key": self.api_key} if self.api_key else {}
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as client:
+                opened = await client.post(f"{self.base_url}/jobs", headers=headers)
+                _raise_for(opened)
+                job = f"{self.base_url}/jobs/{opened.json()['job_id']}"
+                try:
+                    for name, uri in sources.items():
+                        data = await asyncio.to_thread(load, uri)
+                        sent = await client.put(f"{job}/inputs/{name}", content=data, headers=headers)
+                        _raise_for(sent)
+                    rendered = await client.post(f"{job}/render", json={"spec": spec}, headers=headers)
+                    _raise_for(rendered)
+                    result = rendered.json()
+                    digest = hashlib.sha256()
+                    async with client.stream("GET", f"{job}/master", headers=headers) as response:
+                        if response.status_code >= 400:
+                            await response.aread()
+                            _raise_for(response)
+                        with open(out_path, "wb") as out:  # noqa: ASYNC230 - local temp file
+                            async for chunk in response.aiter_bytes(1024 * 1024):
+                                out.write(chunk)
+                                digest.update(chunk)
+                    if result.get("sha256") and result["sha256"] != digest.hexdigest():
+                        raise RenderFailed("the downloaded master does not match the rendered one")
+                    return result
+                finally:
+                    try:
+                        await client.delete(job, headers=headers)
+                    except httpx.HTTPError:  # pragma: no cover - the worker sweeps old jobs
+                        LOGGER.warning("could not remove render job %s", job)
+        except httpx.HTTPError as exc:
+            raise RenderUnavailable(f"render worker unreachable: {exc}") from exc
+
     async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         import httpx
 
@@ -72,13 +124,17 @@ class HttpRenderClient:
                 response = await client.post(f"{self.base_url}{path}", json=payload, headers=headers)
         except httpx.HTTPError as exc:
             raise RenderUnavailable(f"render worker unreachable: {exc}") from exc
-        if response.status_code >= 400:
-            try:
-                detail = response.json().get("detail")
-            except ValueError:
-                detail = response.text[:300]
-            raise RenderFailed(f"render worker answered {response.status_code}: {detail}")
+        _raise_for(response)
         return response.json()
+
+
+def _raise_for(response: Any) -> None:
+    if response.status_code >= 400:
+        try:
+            detail = response.json().get("detail")
+        except ValueError:
+            detail = response.text[:300]
+        raise RenderFailed(f"render worker answered {response.status_code}: {detail}")
 
 
 def default_client() -> HttpRenderClient:
@@ -121,6 +177,32 @@ def _put(settings: Any, production_id: str, kind: str, body: bytes, mime: str, e
             "bytes": len(body)}
 
 
+# Files up to this size are uploaded in one request; larger masters go multipart.
+_INLINE_PUT_BYTES = 256 * 1024 * 1024
+
+
+def _put_file(settings: Any, production_id: str, kind: str, path: str, mime: str, ext: str) -> dict[str, Any]:
+    """Store a file from disk without reading a large one into memory."""
+    from . import object_store, studio_storage
+
+    size = Path(path).stat().st_size
+    if size <= _INLINE_PUT_BYTES:
+        return _put(settings, production_id, kind, Path(path).read_bytes(), mime, ext)
+    try:
+        studio_storage.check_size(kind, size)
+    except studio_storage.rules.AssetTooLarge as exc:
+        raise RenderFailed(str(exc)) from exc
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    key = f"productions/{production_id}/{kind}/{digest.hexdigest()[:24]}.{ext}"
+    stored = object_store.put_file(settings, key, path, content_type=mime,
+                                   metadata={"production": production_id})
+    return {"uri": f"s3://{stored['bucket']}/{stored['key']}",
+            "digest": f"sha256:{digest.hexdigest()}", "bytes": size}
+
+
 def _selected_assets(settings: Any, production_id: str, plan: list[dict[str, Any]]) -> dict[str, str]:
     """The clip each shot uses: your selected take, else its model comparison's winner."""
     chosen: dict[str, str] = routing.comparison_winners(plan)
@@ -158,6 +240,7 @@ async def _render_master(
     *,
     role: str,
     inputs: dict[str, str],
+    cache: dict[str, str] | None = None,
     ingredients: list[dict[str, Any]],
     music: dict[str, Any] | None,
     voice: list[dict[str, Any]],
@@ -177,16 +260,28 @@ async def _render_master(
     draft = provenance.ingredients_manifest(production, platform.key, ingredients)
     tags = provenance.embedded_tags(draft)
     spec["metadata"] = tags
-    result = await client.render(
-        {"spec": spec, "inputs": {n: data for n, data in inputs.items() if n in names}}
-    )
-    body = base64.b64decode(result["master_b64"])
+    sources = {n: uri for n, uri in inputs.items() if n in names}
+    staged = getattr(client, "render_staged", None)
+    with tempfile.TemporaryDirectory(prefix="studio-master-") as scratch:
+        master_path = str(Path(scratch) / "master.mp4")
+        if staged is not None:
+            result = await staged(spec, sources, functools.partial(load_bytes, settings), master_path)
+        else:
+            cache = cache if cache is not None else {}
+            for name, uri in sources.items():
+                if name not in cache:
+                    data = await asyncio.to_thread(load_bytes, settings, uri)
+                    cache[name] = base64.b64encode(data).decode("ascii")
+            result = await client.render({"spec": spec, "inputs": {n: cache[n] for n in sources}})
+            Path(master_path).write_bytes(base64.b64decode(result["master_b64"]))
+        stored = await asyncio.to_thread(
+            _put_file, settings, production_id, "master", master_path, "video/mp4", "mp4"
+        )
     measurements = dict(result.get("measurements") or {})
     captioned = bool(result.get("captions_burned"))
     issues = edit.technical_check(platform, measurements, captioned=captioned or not cues)
     if chapters and len(measurements.get("chapters") or []) != len(chapters):
         issues.append(f"{platform.label}: chapter markers missing from the master")
-    stored = await asyncio.to_thread(_put, settings, production_id, "master", body, "video/mp4", "mp4")
     manifest = provenance.final_manifest(
         draft, master_sha256=str(stored["digest"]), embedded=tags
     )
@@ -285,20 +380,18 @@ async def run_render(
     brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[0]
     chaptered = episode.uses_chapters(brief)
     music, voice = _audio_beds(assets, cut)
+    # Input name -> stored uri. Files are read when a master needs them, one at a time.
     inputs: dict[str, str] = {}
     sources = [(i.asset_id, i.uri) for i in cut.items]
     sources += [(a["asset_id"], a["uri"]) for a in ([music] if music else []) + voice]
     for asset_id, uri in sources:
-        name = edit.input_name(asset_id, uri)
-        if name not in inputs:
-            data = await asyncio.to_thread(load_bytes, settings, uri)
-            inputs[name] = base64.b64encode(data).decode("ascii")
+        inputs.setdefault(edit.input_name(asset_id, uri), uri)
     platforms = list((production.get("brief") or {}).get("platforms") or [])
     by_id = {a["asset_id"]: a for a in assets}
     used = [by_id[asset_id] for asset_id, _ in sources if asset_id in by_id]
     used += [a for a in assets if a.get("role") in shoot_rules.REFERENCE_ROLES]
     ingredients = list({a["asset_id"]: a for a in used}.values())
-    common = {"inputs": inputs, "ingredients": ingredients, "music": music}
+    common = {"inputs": inputs, "cache": {}, "ingredients": ingredients, "music": music}
     chapters: list[episode.Chapter] = []
     if chaptered:
         chapters = episode.youtube_chapters(episode.chapters_for_cut(plan, cut))
