@@ -1,0 +1,200 @@
+"""storage_spend.py — theStudio spend reservations (V016, build-out PR 6).
+
+A generation job reserves its expected cost before it calls a provider and
+settles with the actual cost after (``storage_productions.record_asset`` with a
+``reservation_id``), or releases the reservation when it fails. Open
+reservations count against both the production's cap and the studio-wide
+monthly cap (``STUDIO_MONTHLY_CAP_USD``), so jobs running in parallel cannot
+overspend either. Reservations are serialized with one transaction-scoped
+advisory lock, which is cheap at the studio's job rate.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime
+from typing import Any, Final
+
+from .settings import Settings
+from .storage_core import get_connection
+from .studio import production_records as pr
+
+_LOCK_KEY: Final[int] = 0x57D10_5BE4D  # "studio spend"
+MONTHLY_CAP_ENV: Final[str] = "STUDIO_MONTHLY_CAP_USD"
+RESERVABLE_STATUSES: Final[frozenset[str]] = frozenset(
+    {"brief_locked", "in_production", "in_review"}
+)
+
+
+class SpendRefused(pr.ProductionError):
+    """A reservation would pass the production's cap or the monthly cap."""
+
+    def __init__(self, message: str, *, scope: str) -> None:
+        super().__init__(message)
+        self.scope = scope  # "production" or "monthly"
+
+
+def current_period(now: datetime | None = None) -> str:
+    """The spend period a reservation belongs to: the UTC calendar month."""
+    return (now or datetime.now(UTC)).strftime("%Y-%m")
+
+
+def monthly_cap() -> float | None:
+    """The studio-wide monthly cap in USD, or None when unset or invalid."""
+    raw = os.getenv(MONTHLY_CAP_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    return value if value >= 0 else None
+
+
+def _num(value: Any) -> float:
+    return float(value) if value is not None else 0.0
+
+
+def _month_committed(cur: Any, period: str) -> float:
+    cur.execute(
+        """
+        SELECT COALESCE(SUM(CASE WHEN status = 'settled' THEN actual_usd ELSE amount_usd END), 0)
+        FROM studio_spend_reservations
+        WHERE period = %s AND status IN ('reserved', 'settled')
+        """,
+        (period,),
+    )
+    return _num(cur.fetchone()[0])
+
+
+def reserve(
+    settings: Settings,
+    production_id: str,
+    amount_usd: float,
+    *,
+    purpose: str = "generation",
+    cap_usd: float | None = None,
+) -> dict[str, Any]:
+    """Reserve ``amount_usd`` for one job, or raise ``SpendRefused``.
+
+    ``cap_usd`` overrides the monthly cap from the environment (tests, tools).
+    """
+    amount = pr.clean_money(amount_usd, "amount_usd") or 0.0
+    month_cap = cap_usd if cap_usd is not None else monthly_cap()
+    period = current_period()
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
+            cur.execute(
+                """
+                SELECT status, cost_cap_usd, cost_actual_usd FROM productions
+                WHERE production_id = %s FOR UPDATE
+                """,
+                (production_id,),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise LookupError("production not found")
+            status, cap, actual = row[0], row[1], _num(row[2])
+            if status not in RESERVABLE_STATUSES:
+                raise pr.ProductionError(f"nothing is generated while the production is {status}")
+            cur.execute(
+                """
+                SELECT COALESCE(SUM(amount_usd), 0) FROM studio_spend_reservations
+                WHERE production_id = %s AND status = 'reserved'
+                """,
+                (production_id,),
+            )
+            held = _num(cur.fetchone()[0])
+            if cap is not None and actual + held + amount > float(cap) + 1e-9:
+                raise SpendRefused(
+                    f"this ${amount:,.2f} job would pass the production's ${float(cap):,.2f} cap "
+                    f"(${actual:,.2f} spent, ${held:,.2f} reserved)",
+                    scope="production",
+                )
+            if month_cap is not None:
+                committed = _month_committed(cur, period)
+                if committed + amount > month_cap + 1e-9:
+                    raise SpendRefused(
+                        f"this ${amount:,.2f} job would pass the ${month_cap:,.2f} monthly cap "
+                        f"(${committed:,.2f} committed in {period})",
+                        scope="monthly",
+                    )
+            reservation_id = pr.new_id("rsv")
+            cur.execute(
+                """
+                INSERT INTO studio_spend_reservations
+                    (reservation_id, production_id, purpose, amount_usd, period)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (reservation_id, production_id, pr.clean_text(purpose, 60) or "generation",
+                 amount, period),
+            )
+    return {
+        "reservation_id": reservation_id,
+        "production_id": production_id,
+        "amount_usd": amount,
+        "period": period,
+        "status": "reserved",
+    }
+
+
+def release(settings: Settings, reservation_id: str) -> bool:
+    """Release an open reservation after a failed job. Returns False if it was not open."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE studio_spend_reservations
+                SET status = 'released', actual_usd = 0, settled_at = NOW()
+                WHERE reservation_id = %s AND status = 'reserved'
+                """,
+                (reservation_id,),
+            )
+            return cur.rowcount == 1
+
+
+def settle_in_transaction(
+    cur: Any, production_id: str, reservation_id: str, actual_usd: float
+) -> None:
+    """Settle an open reservation inside the caller's transaction (``record_asset``)."""
+    cur.execute(
+        """
+        UPDATE studio_spend_reservations
+        SET status = 'settled', actual_usd = %s, settled_at = NOW()
+        WHERE reservation_id = %s AND production_id = %s AND status = 'reserved'
+        """,
+        (actual_usd, reservation_id, production_id),
+    )
+    if cur.rowcount != 1:
+        raise pr.ProductionError("the spend reservation is not open for this production")
+
+
+def spend_summary(settings: Settings, period: str | None = None) -> dict[str, Any]:
+    """Settled and reserved spend for one month against the monthly cap."""
+    month = period or current_period()
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    COALESCE(SUM(actual_usd) FILTER (WHERE status = 'settled'), 0),
+                    COALESCE(SUM(amount_usd) FILTER (WHERE status = 'reserved'), 0),
+                    COUNT(*) FILTER (WHERE status = 'settled'),
+                    COUNT(*) FILTER (WHERE status = 'reserved')
+                FROM studio_spend_reservations WHERE period = %s
+                """,
+                (month,),
+            )
+            settled, reserved, settled_jobs, open_jobs = cur.fetchone()
+    cap = monthly_cap()
+    committed = _num(settled) + _num(reserved)
+    return {
+        "period": month,
+        "settled_usd": round(_num(settled), 4),
+        "reserved_usd": round(_num(reserved), 4),
+        "settled_jobs": int(settled_jobs),
+        "open_jobs": int(open_jobs),
+        "monthly_cap_usd": cap,
+        "remaining_usd": None if cap is None else round(max(0.0, cap - committed), 4),
+    }

@@ -30,9 +30,8 @@ pr = importlib.import_module("orchestrator.studio.production_records")
 models = importlib.import_module("orchestrator.models")
 mission_types = importlib.import_module("shared_runtime.mission_types")
 
-MIGRATION = (
-    ROOT / "services" / "orchestrator" / "orchestrator" / "migrations" / "V015_productions.sql"
-)
+MIGRATION_DIR = ROOT / "services" / "orchestrator" / "orchestrator" / "migrations"
+STUDIO_MIGRATIONS = ("V015_productions.sql", "V016_studio_spend.sql")
 
 GOOD_BRIEF = {
     "logline": "A paper boat sails through a flooded city to find its maker.",
@@ -245,8 +244,9 @@ def pg_dsn():
         admin.execute(f"CREATE DATABASE {db_name}")
     test_dsn = f"{dsn} dbname={db_name}"
     with psycopg.connect(test_dsn) as conn:
-        conn.execute(MIGRATION.read_text(encoding="utf-8"))
-        conn.execute(MIGRATION.read_text(encoding="utf-8"))  # idempotent
+        for _round in range(2):  # the second round proves they are idempotent
+            for name in STUDIO_MIGRATIONS:
+                conn.execute((MIGRATION_DIR / name).read_text(encoding="utf-8"))
     try:
         yield test_dsn
     finally:
@@ -271,6 +271,9 @@ def db(pg_dsn, monkeypatch):
             yield conn
 
     monkeypatch.setattr(sp, "get_connection", _connection)
+    monkeypatch.setattr(
+        importlib.import_module("orchestrator.storage_spend"), "get_connection", _connection
+    )
     with psycopg.connect(pg_dsn) as conn:
         conn.execute("TRUNCATE productions CASCADE")
     return _connection

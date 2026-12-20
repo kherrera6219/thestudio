@@ -80,6 +80,17 @@ class Generation:
         return self.final_prompt != self.prompt
 
 
+async def with_vault(vault: dict[str, str] | None, coro_fn: Any) -> Any:
+    """Make the caller's provider keys visible to this task's model calls only."""
+    from .llm_delegation.config import current_vault_secrets
+
+    token = current_vault_secrets.set(dict(vault or {}))
+    try:
+        return await coro_fn()
+    finally:
+        current_vault_secrets.reset(token)
+
+
 def provider_name() -> str:
     """The media provider chosen in settings (``STUDIO_MEDIA_PROVIDER``)."""
     value = os.getenv(PROVIDER_ENV, "gemini").strip().lower() or "gemini"

@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio shot production (build-out PR 6, 2026-12-20)
+
+- Added the shot engine: `POST/GET /internal/productions/{id}/shoot` makes character and location references, then shoots every planned shot in parallel with takes, one retry on provider errors and decisions for refused prompts.
+- Added per-job spend reservations (migration V016, `storage_spend.py`) checked against the production cap and a new monthly cap, `STUDIO_MONTHLY_CAP_USD`. `GET /internal/studio/spend` reports the month.
+
 ### theStudio media providers (build-out PR 5, 2026-12-20)
 
 - Added Gemini API adapters (`studio/providers/gemini.py`): Imagen 4, Veo 3.1 Fast (long-running job with polling and download), Gemini TTS (PCM wrapped as WAV) and Lyria 3.5, with configurable model ids and an injectable HTTP transport.
