@@ -961,3 +961,146 @@ export async function reviewStudioProduction(
     },
   );
 }
+
+// ---------------------------------------------------------------------------
+// Studio console: running a production (build-out PR 9)
+// ---------------------------------------------------------------------------
+
+export type StudioShot = {
+  id: string;
+  scene_id: string;
+  description: string;
+  duration_s: number | null;
+  status: string;
+  dialogue: string;
+  characters: string[];
+  metadata: { qc?: { verdict?: string; overall?: number | null; issues?: string[] }; qc_redos?: number };
+};
+
+export type StudioScene = { id: string; title: string; summary?: string; shots: StudioShot[] };
+
+export type StudioProductionDetail = StudioProduction & {
+  brief: Record<string, unknown>;
+  cost_estimate_usd: number | null;
+  cost_remaining_usd: number | null;
+  metadata: Record<string, unknown>;
+  scenes: StudioScene[];
+};
+
+export type StudioProducerTurn = {
+  reply: string;
+  questions: Array<{ question?: string; recommended?: string } | Record<string, unknown>>;
+  brief: Record<string, unknown>;
+  brief_issues: string[];
+  source: string;
+  estimate?: { estimate_usd?: number; total_usd?: number } & Record<string, unknown>;
+};
+
+export type StudioAsset = {
+  asset_id: string;
+  kind: string;
+  role: string;
+  shot_id: string | null;
+  uri: string;
+  mime_type: string | null;
+  duration_s: number | null;
+  provider: string | null;
+  model: string | null;
+  cost_usd: number;
+  created_at: string;
+};
+
+export type StudioRunState = {
+  production_id: string;
+  status: string;
+  running: boolean;
+  pipeline: Record<string, unknown> & { status?: string };
+  qc: Record<string, unknown> & { status?: string; counts?: Record<string, number> };
+  render: Record<string, unknown> & { status?: string };
+};
+
+export type StudioSpend = {
+  period: string;
+  settled_usd: number;
+  reserved_usd: number;
+  open_jobs: number;
+  monthly_cap_usd: number | null;
+  remaining_usd: number | null;
+};
+
+export type StudioProviders = {
+  provider: string;
+  models: Record<string, string>;
+  unconfigured_kinds: string[];
+  key_in_environment: boolean;
+  rates: Record<string, number>;
+  terms: { label?: string; commercial_use?: string; terms_url?: string; checked_on?: string };
+};
+
+function productionPath(productionId: string, suffix = ""): string {
+  return missionApiUrl(`/v1/productions/${encodeURIComponent(productionId)}${suffix}`);
+}
+
+function postJson<T>(url: string, body: unknown, timeoutMs = 600_000): Promise<T> {
+  return fetchJson<T>(url, { method: "POST", body: JSON.stringify(body), timeoutMs });
+}
+
+export async function createStudioProduction(title: string): Promise<StudioProduction> {
+  return postJson<StudioProduction>(missionApiUrl("/v1/productions"), { title }, 30_000);
+}
+
+export async function getStudioProduction(productionId: string): Promise<StudioProductionDetail> {
+  return fetchJson<StudioProductionDetail>(productionPath(productionId));
+}
+
+export async function sendProducerMessage(
+  productionId: string,
+  message: string,
+  history: Array<{ role: string; content: string }>,
+): Promise<StudioProducerTurn> {
+  return postJson<StudioProducerTurn>(productionPath(productionId, "/producer"), { message, history });
+}
+
+export async function reviewStudioRights(productionId: string): Promise<Record<string, unknown>> {
+  return postJson(productionPath(productionId, "/rights-review"), {});
+}
+
+export async function lockStudioBrief(
+  productionId: string,
+  costCapUsd: number,
+  rightsOverrideNote?: string,
+): Promise<StudioProductionDetail> {
+  return postJson(productionPath(productionId, "/lock-brief"), {
+    cost_cap_usd: costCapUsd,
+    ...(rightsOverrideNote ? { rights_override_note: rightsOverrideNote } : {}),
+  }, 30_000);
+}
+
+export async function writeStudioScript(productionId: string): Promise<Record<string, unknown> & { status?: string }> {
+  return postJson(productionPath(productionId, "/script"), {});
+}
+
+export async function approveStudioEstimate(productionId: string, costCapUsd: number): Promise<StudioProduction> {
+  return postJson(productionPath(productionId, "/approve-estimate"), { cost_cap_usd: costCapUsd }, 30_000);
+}
+
+export async function startStudioProduction(productionId: string): Promise<{ running: boolean; status: string }> {
+  return postJson(productionPath(productionId, "/produce"), {}, 30_000);
+}
+
+export async function getStudioRunState(productionId: string): Promise<StudioRunState> {
+  return fetchJson<StudioRunState>(productionPath(productionId, "/produce"));
+}
+
+export async function listStudioAssets(productionId: string): Promise<StudioAsset[]> {
+  const payload = await fetchJson<{ assets: StudioAsset[] }>(productionPath(productionId, "/assets"));
+  return payload.assets ?? [];
+}
+
+export async function getStudioSpend(): Promise<StudioSpend> {
+  return fetchJson<StudioSpend>(missionApiUrl("/v1/studio/spend"));
+}
+
+export async function getStudioProviders(): Promise<StudioProviders> {
+  return fetchJson<StudioProviders>(missionApiUrl("/v1/studio/providers"));
+}

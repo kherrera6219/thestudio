@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### theStudio console (build-out PR 9, 2026-12-20)
+
+- Added the Productions pages: the Producer chat, brief, rights check, brief lock with a cap, script and shot board with QC scores, estimate approval, the production run with live status, a cost meter and the asset library.
+- Added a shot timeline to the Screening player and a media-providers panel to Settings.
+- Added the gateway routes the console needs (`/v1/productions/...` steps, `/v1/studio/spend`, `/providers`, `/benchmark`). The console adds vault keys to model-backed steps only; QC, the production run and the benchmark now use them.
+
 ### theStudio provenance and AI labels (build-out PR 8b, 2026-12-20)
 
 - Every generated asset records its provider, model, terms and a prompt digest; every master gets a provenance manifest, embedded `ai_generated` and digest tags, and its platform's AI-disclosure step.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { OperatorAuthErrorAction } from "../../components/operator-auth-error-action";
 import { PageHeader } from "../../components/page-header";
@@ -8,6 +8,7 @@ import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
   getStudioMasters,
+  getStudioProduction,
   listStudioProductions,
   reviewStudioProduction,
   studioAssetUrl,
@@ -17,6 +18,7 @@ import {
 } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
+import { timelineSegments, type TimelineSegment } from "../../lib/studio";
 
 const SCREENING_STATUSES = ["in_review", "in_production", "delivered"] as const;
 
@@ -47,6 +49,8 @@ export default function ScreeningPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [timeline, setTimeline] = useState<TimelineSegment[]>([]);
+  const playerRef = useRef<HTMLVideoElement | null>(null);
 
   const loadProductions = useCallback(async () => {
     setLoading(true);
@@ -75,6 +79,14 @@ export default function ScreeningPage() {
     }
     let cancelled = false;
     setActionError(null);
+    setTimeline([]);
+    getStudioProduction(selectedId)
+      .then((detail) => {
+        if (!cancelled) {
+          setTimeline(timelineSegments(detail.scenes.flatMap((scene) => scene.shots)));
+        }
+      })
+      .catch(() => undefined);
     getStudioMasters(selectedId)
       .then((payload) => {
         if (!cancelled) {
@@ -194,11 +206,32 @@ export default function ScreeningPage() {
                 <div className="screening-player">
                   <video
                     key={activeMaster.asset_id}
+                    ref={playerRef}
                     controls
                     preload="metadata"
                     src={studioAssetUrl(masters.production_id, activeMaster.asset_id)}
                     style={{ maxWidth: "100%", maxHeight: "70vh", background: "#000" }}
                   />
+                  {timeline.length > 0 && (
+                    <div className="studio-timeline" role="group" aria-label="Shot timeline">
+                      {timeline.map((segment) => (
+                        <button
+                          key={segment.shotId}
+                          type="button"
+                          className="secondary-button"
+                          style={{ flexGrow: Math.max(segment.durationS, 0.5) }}
+                          title={`${segment.shotId}: ${segment.label}`}
+                          onClick={() => {
+                            if (playerRef.current) {
+                              playerRef.current.currentTime = segment.startS;
+                            }
+                          }}
+                        >
+                          {segment.shotId}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <dl className="card-meta">
                     <div>
                       <dt>Length</dt>

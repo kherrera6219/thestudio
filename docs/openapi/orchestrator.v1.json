@@ -463,6 +463,14 @@
             "maxLength": 120,
             "title": "Label",
             "type": "string"
+          },
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "per-request provider keys; never stored",
+            "title": "Vault",
+            "type": "object"
           }
         },
         "title": "BenchmarkRequest",

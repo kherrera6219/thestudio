@@ -202,6 +202,61 @@ describe("gateway proxy route", () => {
       }
     });
 
+    it("adds vault keys to model-backed production steps only", async () => {
+      await upsertVaultSlot("GEMINI-API-KEY", "gemini", "AIza-studio-123456", "");
+      try {
+        for (const path of [
+          ["v1", "productions", "prod-1", "producer"],
+          ["v1", "productions", "prod-1", "produce"],
+          ["v1", "studio", "benchmark"],
+        ]) {
+          fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+          await POST(
+            new Request(`http://localhost/api/gateway/${path.join("/")}`, {
+              method: "POST",
+              body: JSON.stringify({ message: "hi" }),
+            }),
+            context(path),
+          );
+          const [, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
+          const sent = JSON.parse(new TextDecoder().decode(init?.body as ArrayBuffer)) as {
+            message?: string;
+            vault?: Record<string, unknown>;
+          };
+          expect(sent.message).toBe("hi");
+          expect(sent.vault?.gemini_api_key).toBe("AIza-studio-123456");
+        }
+        fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+        await POST(
+          new Request("http://localhost/api/gateway/v1/productions/prod-1/review", {
+            method: "POST",
+            body: JSON.stringify({ decision: "approve" }),
+          }),
+          context(["v1", "productions", "prod-1", "review"]),
+        );
+        const [, reviewInit] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
+        expect(new TextDecoder().decode(reviewInit?.body as ArrayBuffer)).not.toContain("vault");
+        const bad = await POST(
+          new Request("http://localhost/api/gateway/v1/productions/prod-1/script", {
+            method: "POST",
+            body: "[1]",
+          }),
+          context(["v1", "productions", "prod-1", "script"]),
+        );
+        expect(bad.status).toBe(400);
+        const broken = await POST(
+          new Request("http://localhost/api/gateway/v1/productions/prod-1/script", {
+            method: "POST",
+            body: "{not json",
+          }),
+          context(["v1", "productions", "prod-1", "script"]),
+        );
+        expect(broken.status).toBe(400);
+      } finally {
+        await deleteVaultSlot("GEMINI-API-KEY");
+      }
+    });
+
     it("rejects traversal and SSRF path segments with 400 before forwarding", async () => {
       const { GET } = await import("./route");
       const traversalRes = await GET(

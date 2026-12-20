@@ -120,6 +120,7 @@ class ProduceRequest(BaseModel):
 class BenchmarkRequest(BaseModel):
     label: str = Field(default="", max_length=120)
     keys: list[str] = Field(default_factory=list, max_length=20)
+    vault: dict[str, str] = Field(default_factory=dict, description="per-request provider keys; never stored")
 
 
 class ShootRequest(BaseModel):
@@ -1151,7 +1152,10 @@ async def start_qc(
     settings = request.app.state.settings
     return await _start(
         request, pid, payload.wait, "qc",
-        lambda: studio_qc.run_qc(settings, pid, payload.vault, client=client, registry=registry),
+        lambda: _with_vault(
+            payload.vault,
+            lambda: studio_qc.run_qc(settings, pid, payload.vault, client=client, registry=registry),
+        ),
     )
 
 
@@ -1171,8 +1175,11 @@ async def start_production_run(
     settings = request.app.state.settings
     return await _start(
         request, pid, payload.wait, "pipeline",
-        lambda: studio_qc.run_production(
-            settings, pid, payload.vault, registry=registry, client=client
+        lambda: _with_vault(
+            payload.vault,
+            lambda: studio_qc.run_production(
+                settings, pid, payload.vault, registry=registry, client=client
+            ),
         ),
     )
 
@@ -1211,8 +1218,11 @@ async def run_studio_benchmark(
 
     await _main._ensure_db_ready(request.app)
     try:
-        return await studio_benchmark.run_benchmark(
-            request.app.state.settings, label=payload.label, keys=payload.keys or None
+        return await _with_vault(
+            payload.vault,
+            lambda: studio_benchmark.run_benchmark(
+                request.app.state.settings, label=payload.label, keys=payload.keys or None
+            ),
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc

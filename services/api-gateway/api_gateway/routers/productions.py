@@ -15,6 +15,40 @@ from fastapi import APIRouter, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 
+class CreateBody(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    tier: str = Field(default="short", max_length=40)
+    brief: dict[str, Any] = Field(default_factory=dict)
+
+
+class VaultBody(BaseModel):
+    # Provider keys the console adds from its vault for this call only; the
+    # orchestrator never stores them.
+    vault: dict[str, str] = Field(default_factory=dict)
+
+
+class ProducerBody(VaultBody):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
+
+
+class LockBody(BaseModel):
+    cost_cap_usd: float = Field(ge=0)
+    rights_override_note: str | None = Field(default=None, max_length=2000)
+
+
+class CapBody(BaseModel):
+    cost_cap_usd: float = Field(gt=0)
+
+
+class BenchmarkBody(VaultBody):
+    label: str = Field(default="", max_length=120)
+
+
+# Model-backed steps can take minutes.
+_SLOW_S = float(os.getenv("GATEWAY_STUDIO_TIMEOUT_SECONDS", "600") or 600)
+
+
 class ReviewBody(BaseModel):
     decision: str = Field(pattern="^(approve|changes)$")
     notes: str = Field(default="", max_length=4000)
@@ -113,6 +147,149 @@ def build_productions_router() -> APIRouter:
             f"/internal/productions/{_safe(production_id)}/review",
             json_body={**body.model_dump(), "reviewer": "operator"},
         )
+
+    async def _post(path: str, body: dict[str, Any], *, slow: bool = False) -> Any:
+        return await gateway_main._proxy_post_internal(
+            path, json_body=body, timeout=_SLOW_S if slow else 30.0
+        )
+
+    def _mutate(x_api_key: str | None, authorization: str | None) -> None:
+        gateway_main._require_mutation_access(x_api_key=x_api_key, authorization=authorization)
+
+    def _read(x_api_key: str | None, authorization: str | None) -> None:
+        gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
+
+    @router.post("/v1/productions", status_code=201)
+    async def create_production(
+        body: CreateBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post("/internal/productions", body.model_dump())
+
+    @router.post("/v1/productions/{production_id}/producer")
+    async def producer(
+        production_id: str,
+        body: ProducerBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/producer",
+                           body.model_dump(), slow=True)
+
+    @router.post("/v1/productions/{production_id}/rights-review")
+    async def rights_review(
+        production_id: str,
+        body: VaultBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/rights-review",
+                           body.model_dump(), slow=True)
+
+    @router.post("/v1/productions/{production_id}/lock-brief")
+    async def lock_brief(
+        production_id: str,
+        body: LockBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/lock-brief",
+                           {**body.model_dump(exclude_none=True), "locked_by": "operator"})
+
+    @router.post("/v1/productions/{production_id}/script")
+    async def script(
+        production_id: str,
+        body: VaultBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/script",
+                           body.model_dump(), slow=True)
+
+    @router.post("/v1/productions/{production_id}/approve-estimate")
+    async def approve_estimate(
+        production_id: str,
+        body: CapBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/approve-estimate",
+                           {**body.model_dump(), "approved_by": "operator"})
+
+    @router.post("/v1/productions/{production_id}/produce", status_code=202)
+    async def produce(
+        production_id: str,
+        body: VaultBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/produce",
+                           {**body.model_dump(), "wait": False})
+
+    @router.get("/v1/productions/{production_id}/produce")
+    async def produce_status(
+        production_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        return await gateway_main._proxy_get_internal(
+            f"/internal/productions/{_safe(production_id)}/produce"
+        )
+
+    @router.get("/v1/productions/{production_id}/assets")
+    async def assets(
+        production_id: str,
+        kind: str | None = Query(default=None, max_length=20),
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        params = {"kind": kind} if kind else None
+        return await gateway_main._proxy_get_internal(
+            f"/internal/productions/{_safe(production_id)}/assets", params=params
+        )
+
+    @router.get("/v1/studio/spend")
+    async def spend(
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        return await gateway_main._proxy_get_internal("/internal/studio/spend")
+
+    @router.get("/v1/studio/providers")
+    async def providers(
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        return await gateway_main._proxy_get_internal("/internal/studio/providers")
+
+    @router.get("/v1/studio/benchmark")
+    async def benchmark_runs(
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        return await gateway_main._proxy_get_internal("/internal/studio/benchmark")
+
+    @router.post("/v1/studio/benchmark")
+    async def run_benchmark(
+        body: BenchmarkBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post("/internal/studio/benchmark", body.model_dump(), slow=True)
 
     return router
 

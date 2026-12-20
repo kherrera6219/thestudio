@@ -78,3 +78,56 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
     assert client.get("/v1/productions/p1/assets/a2/content").status_code == 404
     assert client.get("/v1/productions/p1/assets/a3/content").status_code == 502
     assert client.get("/v1/productions/p1/assets/a4/content").status_code == 502
+
+
+def test_console_production_steps(api) -> None:
+    """Build-out PR 9: every step the console runs goes to the matching orchestrator route."""
+    client, calls = api
+    vault = {"GEMINI_API_KEY": "sk-secret-value"}
+    created = client.post("/v1/productions", json={"title": "Paper Boat"})
+    assert created.status_code == 201
+    assert calls[-1] == ("POST", "/internal/productions",
+                         {"title": "Paper Boat", "tier": "short", "brief": {}})
+    assert client.post("/v1/productions", json={"title": ""}).status_code == 422
+
+    client.post("/v1/productions/p1/producer",
+                json={"message": "a boat", "history": [], "vault": vault})
+    assert calls[-1] == ("POST", "/internal/productions/p1/producer",
+                         {"vault": vault, "message": "a boat", "history": []})
+    client.post("/v1/productions/p1/rights-review", json={"vault": vault})
+    assert calls[-1] == ("POST", "/internal/productions/p1/rights-review", {"vault": vault})
+    client.post("/v1/productions/p1/lock-brief", json={"cost_cap_usd": 20})
+    assert calls[-1] == ("POST", "/internal/productions/p1/lock-brief",
+                         {"cost_cap_usd": 20.0, "locked_by": "operator"})
+    client.post("/v1/productions/p1/lock-brief",
+                json={"cost_cap_usd": 20, "rights_override_note": "original story"})
+    assert calls[-1][2]["rights_override_note"] == "original story"
+    assert client.post("/v1/productions/p1/lock-brief", json={"cost_cap_usd": -1}).status_code == 422
+    client.post("/v1/productions/p1/script", json={})
+    assert calls[-1] == ("POST", "/internal/productions/p1/script", {"vault": {}})
+    client.post("/v1/productions/p1/approve-estimate", json={"cost_cap_usd": 25})
+    assert calls[-1] == ("POST", "/internal/productions/p1/approve-estimate",
+                         {"cost_cap_usd": 25.0, "approved_by": "operator"})
+    assert client.post("/v1/productions/p1/approve-estimate",
+                       json={"cost_cap_usd": 0}).status_code == 422
+    started = client.post("/v1/productions/p1/produce", json={"vault": vault})
+    assert started.status_code == 202
+    assert calls[-1] == ("POST", "/internal/productions/p1/produce", {"vault": vault, "wait": False})
+    assert client.post("/v1/productions/bad.id/produce", json={}).status_code == 400
+
+
+def test_console_read_routes(api) -> None:
+    client, calls = api
+    client.get("/v1/productions/p1/produce")
+    assert calls[-1] == ("GET", "/internal/productions/p1/produce", None)
+    client.get("/v1/productions/p1/assets")
+    assert calls[-1] == ("GET", "/internal/productions/p1/assets", None)
+    client.get("/v1/productions/p1/assets?kind=video")
+    assert calls[-1] == ("GET", "/internal/productions/p1/assets", {"kind": "video"})
+    for public, internal in (("/v1/studio/spend", "/internal/studio/spend"),
+                             ("/v1/studio/providers", "/internal/studio/providers"),
+                             ("/v1/studio/benchmark", "/internal/studio/benchmark")):
+        assert client.get(public).status_code == 200
+        assert calls[-1] == ("GET", internal, None)
+    client.post("/v1/studio/benchmark", json={"label": "nightly"})
+    assert calls[-1] == ("POST", "/internal/studio/benchmark", {"vault": {}, "label": "nightly"})
