@@ -172,8 +172,7 @@ swaps in placeholders with no network and no cost.
   prompt once, Legal reviews the rewrite, and the provider gets one more try. A second
   refusal answers 422 `escalated` with both prompts for a person to decide.
 - **Spend.** The provider's estimate must fit the remaining cap before the call; the actual
-  cost is charged when the asset is recorded. Per-job reservations and a monthly cap come
-  in PR 6.
+  cost is charged when the asset is recorded against a per-job reservation (PR 6).
 - **Storage.** Bytes go to object storage at `productions/{id}/{kind}/{sha256}.{ext}`, and
   the asset keeps the prompt, any rewrite, the rights reviews and the provider's terms URL.
 - **Terms.** `GET /internal/studio/providers` shows the provider, models, prices and the
@@ -185,6 +184,28 @@ Not covered yet: sound effects have no provider (Veo clips carry their own ambie
 and lip sync relies on Veo's native dialogue audio. The console Settings panel for this
 lands with the studio console (PR 9). Live adapter tests run only with
 `STUDIO_LIVE_MEDIA_TESTS=1` and a real key.
+
+## Shot production (build-out PR 6)
+
+`POST /internal/productions/{id}/shoot` runs the shoot in the background (or inline with
+`"wait": true`) and `GET` on the same path reports progress. The engine
+(`studio_shoot.py`, planning in `studio/shoot.py`):
+
+1. Moves a locked production to `in_production`.
+2. Makes one reference image per character and location in the shot plan, once, so every
+   shot of a subject is anchored to the same look.
+3. Shoots each planned shot as a video clip, up to `max_parallel` at a time (default 3),
+   with the shot's references attached. Each attempt is a take; a provider error retries
+   once, a refused prompt goes through the rewrite path and then becomes a decision.
+4. Writes the report to `metadata.shoot`: `complete`, `stopped_at_cap`, `needs_decision`
+   or `partial`.
+
+Spend is reserved before every job (`storage_spend.py`, table `studio_spend_reservations`).
+A reservation counts against the production cap together with spend already charged, and
+against `STUDIO_MONTHLY_CAP_USD` across every production in the calendar month (UTC). A
+refused reservation stops the shoot before the provider is called; the finished asset
+settles the reservation at the actual cost, and a failed job releases it.
+`GET /internal/studio/spend?period=YYYY-MM` shows settled, held and remaining spend.
 
 ## What carried over unchanged
 

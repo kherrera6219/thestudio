@@ -1,0 +1,250 @@
+"""studio_shoot.py — the shot production engine (build-out PR 6).
+
+A shoot generates the production's look-development references first, then
+one video clip per shot, several shots at a time. Every job reserves its
+expected cost before it calls the provider and settles with the actual cost
+after (``storage_spend``), so parallel jobs cannot pass the production's cap
+or the studio's monthly cap. A failed shot retries alone; a refused or flagged
+prompt needs a person; a refused reservation stops the shoot.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import functools
+import logging
+from typing import Any
+
+from . import storage_productions as sp
+from . import storage_spend, studio_generation
+from .studio import shoot as plan
+from .studio.brief import normalize_brief
+from .studio.media_providers import MediaKind, MediaProviderRegistry, MediaRequest, ProviderError
+
+LOGGER = logging.getLogger(__name__)
+
+SHOOTABLE_STATUSES = frozenset({"brief_locked", "in_production"})
+
+
+class StorageUnavailable(RuntimeError):
+    """Object storage refused the generated file."""
+
+
+async def run_job(
+    settings: Any,
+    registry: MediaProviderRegistry,
+    production_id: str,
+    media: MediaRequest,
+    vault: dict[str, str],
+    *,
+    role: str,
+    shot_id: str | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Reserve, generate, store and record one asset. Releases the reservation on failure."""
+    estimate = registry.estimate(media)
+    reservation = await asyncio.to_thread(
+        storage_spend.reserve, settings, production_id, estimate, purpose=role
+    )
+    try:
+        generation = await studio_generation.with_vault(vault, lambda: studio_generation.generate(registry, media))
+        try:
+            stored = await asyncio.to_thread(
+                studio_generation.store, settings, production_id, generation.result
+            )
+        except RuntimeError as exc:
+            raise StorageUnavailable(str(exc)) from exc
+        result = generation.result
+        return await asyncio.to_thread(
+            lambda: sp.record_asset(
+                settings,
+                production_id,
+                kind=result.kind.value,
+                uri=stored["uri"],
+                role=role,
+                shot_plan_id=shot_id,
+                content_digest=stored["digest"],
+                mime_type=result.mime_type or None,
+                duration_s=result.duration_s,
+                provider=result.provider,
+                model=result.model,
+                cost_usd=result.cost_usd,
+                metadata={**studio_generation.asset_metadata(generation), **(metadata or {})},
+                reservation_id=reservation["reservation_id"],
+            )
+        )
+    except BaseException:
+        await asyncio.to_thread(storage_spend.release, settings, reservation["reservation_id"])
+        raise
+
+
+def _existing_references(assets: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = {}
+    for asset in assets:
+        subject = (asset.get("metadata") or {}).get("subject")
+        if asset.get("role") in plan.REFERENCE_ROLES and subject:
+            found.setdefault(str(subject), asset)
+    return found
+
+
+def _reference_images(settings: Any, assets: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """Load stored reference images for a shot as inline image parts."""
+    from . import object_store
+
+    images: list[dict[str, str]] = []
+    for asset in assets:
+        uri = str(asset.get("uri") or "")
+        if not uri.startswith("s3://"):
+            continue
+        key = uri.split("/", 3)[3] if uri.count("/") >= 3 else ""
+        try:
+            data = object_store.get_object(settings, key) if key else None
+        except Exception:  # noqa: BLE001 - a missing reference only weakens the shot
+            LOGGER.warning("could not load reference %s", uri, exc_info=True)
+            data = None
+        if data:
+            images.append({
+                "bytesBase64Encoded": base64.b64encode(data).decode("ascii"),
+                "mimeType": str(asset.get("mime_type") or "image/png"),
+            })
+    return images
+
+
+def _aspect(production: dict[str, Any]) -> str:
+    platforms = (production.get("brief") or {}).get("platforms") or []
+    vertical = {"tiktok", "youtube_shorts", "instagram_reels", "facebook_reels"}
+    return "9:16" if any(p in vertical for p in platforms) else "16:9"
+
+
+async def run_shoot(
+    settings: Any,
+    production_id: str,
+    vault: dict[str, str],
+    *,
+    registry: MediaProviderRegistry | None = None,
+    max_parallel: int = plan.MAX_PARALLEL,
+    max_attempts: int = plan.MAX_ATTEMPTS,
+) -> dict[str, Any]:
+    """Run the shoot to the end, to the cap, or to a decision. Returns the report."""
+    production = await asyncio.to_thread(sp.get_production, settings, production_id)
+    if production is None:
+        raise LookupError("production not found")
+    if production["status"] not in SHOOTABLE_STATUSES:
+        raise sp.pr.ProductionError("the shoot starts after the brief locks")
+    shot_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    if not shot_plan:
+        raise sp.pr.ProductionError("write the script before the shoot")
+    if production["status"] == "brief_locked":
+        production = await asyncio.to_thread(
+            lambda: sp.update_production(settings, production_id, status="in_production")
+        )
+    registry = registry or studio_generation.registry_for(vault)
+    brief, _ = normalize_brief({"title": production["title"], **(production["brief"] or {})})
+    aspect = _aspect(production)
+    report = plan.ShootReport()
+    stop = asyncio.Event()
+
+    # 1. References, one at a time: there are few and every shot depends on them.
+    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, kind="image", limit=1000)
+    references = _existing_references(assets)
+    for job in plan.reference_jobs(brief, shot_plan):
+        if job.subject in references:
+            report.references_existing += 1
+            continue
+        try:
+            asset = await run_job(
+                settings, registry, production_id,
+                MediaRequest(kind=MediaKind.IMAGE, prompt=job.prompt, aspect_ratio="16:9"),
+                vault, role=job.role, metadata={"subject": job.subject},
+            )
+        except storage_spend.SpendRefused as exc:
+            report.stop_reason = str(exc)
+            break
+        except (studio_generation.GenerationBlocked, studio_generation.GenerationEscalated) as exc:
+            report.decisions.append({"reference": job.subject, "reason": str(exc)})
+            continue
+        except (ProviderError, StorageUnavailable) as exc:
+            report.failures.append({"reference": job.subject, "error": str(exc)[:300]})
+            continue
+        references[job.subject] = asset
+        report.references_made += 1
+        report.spent_usd += float(asset.get("cost_usd") or 0)
+
+    # 2. Shots, several at a time; each retries alone.
+    pending = [] if report.stop_reason else plan.shots_to_generate(shot_plan)
+    gate = asyncio.Semaphore(max(1, max_parallel))
+
+    async def shoot_one(shot: dict[str, Any]) -> None:
+        async with gate:
+            if stop.is_set():
+                report.shots_skipped += 1
+                return
+            shot_id = str(shot["id"])
+            prompt = plan.shot_prompt(shot, brief)
+            refs = plan.shot_references(shot, references)
+            options: dict[str, Any] = {}
+            images = await asyncio.to_thread(_reference_images, settings, refs)
+            if images:
+                options["reference_images"] = images
+            media = MediaRequest(
+                kind=MediaKind.VIDEO, prompt=prompt, duration_s=float(shot["duration_s"]),
+                aspect_ratio=aspect, style=str(shot.get("style") or ""), options=options,
+            )
+            await asyncio.to_thread(sp.set_shot_status, settings, production_id, shot_id, "generating")
+            for attempt in range(1, max_attempts + 1):
+                take = await asyncio.to_thread(
+                    functools.partial(
+                        sp.record_take, settings, production_id, shot_id, status="running",
+                        prompt=prompt,
+                        metadata={"attempt": attempt, "references": [r.get("asset_id") for r in refs]},
+                    )
+                )
+                report.takes += 1
+                try:
+                    asset = await run_job(
+                        settings, registry, production_id, media, vault,
+                        role="clip", shot_id=shot_id, metadata={"take_id": take["take_id"]},
+                    )
+                except storage_spend.SpendRefused as exc:
+                    await _fail_take(settings, production_id, take, f"stopped at cap: {exc}")
+                    report.stop_reason = str(exc)
+                    stop.set()
+                    await asyncio.to_thread(sp.set_shot_status, settings, production_id, shot_id, "planned")
+                    return
+                except (studio_generation.GenerationBlocked, studio_generation.GenerationEscalated) as exc:
+                    await _fail_take(settings, production_id, take, str(exc))
+                    report.decisions.append({"shot_id": shot_id, "reason": str(exc)})
+                    await asyncio.to_thread(sp.set_shot_status, settings, production_id, shot_id, "rejected")
+                    return
+                except (ProviderError, StorageUnavailable) as exc:
+                    await _fail_take(settings, production_id, take, str(exc)[:500])
+                    report.failures.append({"shot_id": shot_id, "attempt": attempt, "error": str(exc)[:300]})
+                    continue
+                await asyncio.to_thread(
+                    functools.partial(
+                        sp.update_take, settings, production_id, take["take_id"],
+                        status="succeeded", asset_id=asset["asset_id"],
+                    )
+                )
+                await asyncio.to_thread(sp.set_shot_status, settings, production_id, shot_id, "generated")
+                report.shots_generated += 1
+                report.spent_usd += float(asset.get("cost_usd") or 0)
+                return
+            await asyncio.to_thread(sp.set_shot_status, settings, production_id, shot_id, "planned")
+
+    await asyncio.gather(*(shoot_one(shot) for shot in pending))
+    remaining = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    report.status = plan.final_status(report, len(plan.shots_to_generate(remaining)))
+    await asyncio.to_thread(
+        lambda: sp.update_production(settings, production_id, metadata={"shoot": report.to_dict()})
+    )
+    return report.to_dict()
+
+
+async def _fail_take(settings: Any, production_id: str, take: dict[str, Any], note: str) -> None:
+    await asyncio.to_thread(
+        lambda: sp.update_take(
+            settings, production_id, take["take_id"], status="failed", review_notes=note
+        )
+    )

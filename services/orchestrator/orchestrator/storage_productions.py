@@ -481,6 +481,38 @@ def _charge(cur: Any, current: dict[str, Any], production_id: str, cost: float) 
         )
 
 
+def _charge_reserved(cur: Any, production_id: str, cost: float) -> None:
+    if cost > 0:
+        cur.execute(
+            """
+            UPDATE productions
+            SET cost_actual_usd = cost_actual_usd + %s, updated_at = NOW()
+            WHERE production_id = %s
+            """,
+            (cost, production_id),
+        )
+
+
+def set_shot_status(
+    settings: Settings, production_id: str, shot_plan_id: str, status: str
+) -> None:
+    """Move one shot through planned, generating, generated or rejected."""
+    if status not in pr.SHOT_STATUSES:
+        raise pr.ProductionError(f"shot status must be one of {', '.join(pr.SHOT_STATUSES)}")
+    shot_id = pr.scoped_id(production_id, shot_plan_id)
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE production_shots SET status = %s, updated_at = NOW()
+                WHERE production_id = %s AND shot_id = %s
+                """,
+                (status, production_id, shot_id),
+            )
+            if cur.rowcount != 1:
+                raise LookupError("shot not found in this production")
+
+
 def record_asset(
     settings: Settings,
     production_id: str,
@@ -498,8 +530,15 @@ def record_asset(
     model: str | None = None,
     cost_usd: float | None = None,
     metadata: dict[str, Any] | None = None,
+    reservation_id: str | None = None,
 ) -> dict[str, Any]:
-    """Record an asset and charge its cost against the production's cap."""
+    """Record an asset and charge its cost against the production's cap.
+
+    With a ``reservation_id`` the cost was reserved before the job ran
+    (``storage_spend.reserve``): the reservation settles in this transaction and
+    the actual cost is charged even if it slightly overruns the reservation,
+    because the money is already spent.
+    """
     safe_kind = pr.check_asset_kind(kind)
     safe_uri = pr.check_asset_uri(uri)
     cost = pr.clean_money(cost_usd, "cost_usd") or 0.0
@@ -509,7 +548,13 @@ def record_asset(
             current = _lock_production_row(cur, production_id)
             if shot_id:
                 _shot_in_production(cur, production_id, shot_id)
-            _charge(cur, current, production_id, cost)
+            if reservation_id:
+                from .storage_spend import settle_in_transaction
+
+                settle_in_transaction(cur, production_id, reservation_id, cost)
+                _charge_reserved(cur, production_id, cost)
+            else:
+                _charge(cur, current, production_id, cost)
             cur.execute(
                 _q("""
                 INSERT INTO production_assets (

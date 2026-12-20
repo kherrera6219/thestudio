@@ -1,0 +1,158 @@
+"""Planning the shoot: reference jobs, shot prompts and the shoot's outcome.
+
+Character and location references come first so every shot can be generated
+against them; then each shot becomes a video job. Pure: the engine that runs
+the jobs is ``studio_shoot.py``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+from .brief import ProductionBrief
+from .script import style_bible
+from .shots import slug
+
+CHARACTER_REF_ROLE: Final[str] = "character_ref"
+LOCATION_REF_ROLE: Final[str] = "location_ref"
+REFERENCE_ROLES: Final[frozenset[str]] = frozenset({CHARACTER_REF_ROLE, LOCATION_REF_ROLE})
+MAX_ATTEMPTS: Final[int] = 2  # the first take plus one retry
+MAX_PARALLEL: Final[int] = 3
+MAX_SHOT_REFERENCES: Final[int] = 3  # Veo accepts up to three reference images
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceJob:
+    """One look-development image: a character sheet or a location plate."""
+
+    subject_kind: str  # "character" or "location"
+    name: str
+    prompt: str
+
+    @property
+    def role(self) -> str:
+        return CHARACTER_REF_ROLE if self.subject_kind == "character" else LOCATION_REF_ROLE
+
+    @property
+    def subject(self) -> str:
+        return f"{self.subject_kind}:{slug(self.name)}"
+
+
+@dataclass(slots=True)
+class ShootReport:
+    """What a shoot run did, kept on the production as ``metadata.shoot``."""
+
+    status: str = "running"
+    references_made: int = 0
+    references_existing: int = 0
+    shots_generated: int = 0
+    shots_skipped: int = 0
+    takes: int = 0
+    spent_usd: float = 0.0
+    failures: list[dict[str, Any]] = field(default_factory=list)
+    decisions: list[dict[str, Any]] = field(default_factory=list)
+    stop_reason: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "references_made": self.references_made,
+            "references_existing": self.references_existing,
+            "shots_generated": self.shots_generated,
+            "shots_skipped": self.shots_skipped,
+            "takes": self.takes,
+            "spent_usd": round(self.spent_usd, 4),
+            "failures": self.failures[:100],
+            "decisions": self.decisions[:100],
+            "stop_reason": self.stop_reason,
+        }
+
+
+def reference_jobs(brief: ProductionBrief, plan: list[dict[str, Any]]) -> list[ReferenceJob]:
+    """Every character and location the shots use, once each, in first-use order."""
+    descriptions = {c.name.strip().lower(): c.description for c in brief.characters}
+    look = style_bible(brief)
+    jobs: list[ReferenceJob] = []
+    seen: set[str] = set()
+    for scene in plan:
+        for shot in scene.get("shots") or []:
+            for name in shot.get("characters") or []:
+                key = f"character:{slug(name)}"
+                if key in seen or not str(name).strip():
+                    continue
+                seen.add(key)
+                detail = descriptions.get(str(name).strip().lower(), "")
+                jobs.append(ReferenceJob(
+                    "character",
+                    str(name),
+                    f"Character reference sheet of {name}"
+                    + (f", {detail}" if detail else "")
+                    + ". Front, three-quarter and side views on a plain background, "
+                    f"consistent face and costume. Look: {look}. Original character.",
+                ))
+            location = str(shot.get("location") or "").strip()
+            key = f"location:{slug(location)}"
+            if location and key not in seen:
+                seen.add(key)
+                jobs.append(ReferenceJob(
+                    "location",
+                    location,
+                    f"Establishing reference plate of {location}, no people. Look: {look}.",
+                ))
+    return jobs
+
+
+def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
+    """The video prompt for one shot: action, camera, cast, place, look and dialogue."""
+    descriptions = {c.name.strip().lower(): c.description for c in brief.characters}
+    parts = [str(shot.get("description") or "").strip()]
+    if shot.get("camera"):
+        parts.append(f"Camera: {shot['camera']}")
+    cast = []
+    for name in shot.get("characters") or []:
+        detail = descriptions.get(str(name).strip().lower())
+        cast.append(f"{name} ({detail})" if detail else str(name))
+    if cast:
+        parts.append("Characters: " + "; ".join(cast))
+    if shot.get("location"):
+        parts.append(f"Location: {shot['location']}")
+    parts.append(f"Look: {style_bible(brief)}")
+    if shot.get("dialogue"):
+        parts.append(f'Dialogue: "{shot["dialogue"]}"')
+    return ". ".join(p for p in parts if p)[:4000]
+
+
+def shot_references(shot: dict[str, Any], references: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """The reference assets a shot should be generated against, characters first."""
+    picked: list[dict[str, Any]] = []
+    for name in shot.get("characters") or []:
+        asset = references.get(f"character:{slug(name)}")
+        if asset:
+            picked.append(asset)
+    if shot.get("location"):
+        asset = references.get(f"location:{slug(str(shot['location']))}")
+        if asset:
+            picked.append(asset)
+    return picked[:MAX_SHOT_REFERENCES]
+
+
+def shots_to_generate(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Shots still waiting for a clip; a shot left 'generating' by a crash is retried."""
+    return [
+        shot
+        for scene in plan
+        for shot in scene.get("shots") or []
+        if shot.get("status") in {"planned", "generating"}
+    ]
+
+
+def final_status(report: ShootReport, pending: int) -> str:
+    """complete, stopped_at_cap, needs_decision or partial."""
+    if report.stop_reason:
+        return "stopped_at_cap"
+    if report.decisions:
+        return "needs_decision"
+    if pending:
+        return "partial"
+    return "complete"

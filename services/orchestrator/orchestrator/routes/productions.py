@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .. import storage_productions as sp
-from .. import studio_generation, studio_intake, studio_writing
+from .. import storage_spend, studio_generation, studio_intake, studio_shoot, studio_writing
 from ..auth import AuthContext
 from ..studio import production_records as pr
 from ..studio import rights
@@ -86,6 +86,13 @@ class GenerateRequest(BaseModel):
 
 class StoryboardRequest(BaseModel):
     limit: int = Field(default=50, ge=1, le=500)
+    vault: dict[str, str] = Field(default_factory=dict)
+
+
+class ShootRequest(BaseModel):
+    max_parallel: int = Field(default=3, ge=1, le=8)
+    # Run to the end before answering (tools and tests); otherwise run in the background.
+    wait: bool = False
     vault: dict[str, str] = Field(default_factory=dict)
 
 
@@ -182,13 +189,7 @@ def _runtime_estimate(production: dict[str, Any]) -> dict[str, Any]:
 
 async def _with_vault(vault: dict[str, str], coro_fn: Callable[[], Any]) -> Any:
     """Make the caller's provider keys visible to this request's model calls only."""
-    from ..llm_delegation.config import current_vault_secrets
-
-    token = current_vault_secrets.set(dict(vault or {}))
-    try:
-        return await coro_fn()
-    finally:
-        current_vault_secrets.reset(token)
+    return await studio_generation.with_vault(vault, coro_fn)
 
 
 @router.get("/internal/productions")
@@ -645,15 +646,16 @@ async def _generate_and_record(
     pid = production["production_id"]
     try:
         registry = studio_generation.registry_for(vault)
-        estimate = registry.estimate(media)
     except LookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     try:
-        pr.check_spend(production.get("cost_cap_usd"), production.get("cost_actual_usd") or 0, estimate)
-    except pr.ProductionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    try:
-        generation = await _with_vault(vault, lambda: studio_generation.generate(registry, media))
+        return await studio_shoot.run_job(
+            request.app.state.settings, registry, pid, media, vault, role=role, shot_id=shot_id
+        )
+    except storage_spend.SpendRefused as exc:
+        raise HTTPException(
+            status_code=409, detail={"status": "over_cap", "scope": exc.scope, "message": str(exc)}
+        ) from exc
     except studio_generation.GenerationBlocked as exc:
         raise HTTPException(
             status_code=409,
@@ -666,27 +668,12 @@ async def _generate_and_record(
         ) from exc
     except ProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    result = generation.result
-    try:
-        stored = await _call(request, studio_generation.store, pid, result)
-    except RuntimeError as exc:
+    except studio_shoot.StorageUnavailable as exc:
         raise HTTPException(status_code=503, detail=f"object storage: {exc}") from exc
-    return await _call(
-        request,
-        sp.record_asset,
-        pid,
-        kind=result.kind.value,
-        uri=stored["uri"],
-        role=role,
-        shot_plan_id=shot_id,
-        content_digest=stored["digest"],
-        mime_type=result.mime_type or None,
-        duration_s=result.duration_s,
-        provider=result.provider,
-        model=result.model,
-        cost_usd=result.cost_usd,
-        metadata=studio_generation.asset_metadata(generation),
-    )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/internal/studio/providers")
@@ -774,3 +761,93 @@ async def generate_storyboard(
         "remaining": sum(1 for f in frames if f.get("status") == "planned"),
         "storyboard": frames,
     }
+
+
+def _shoot_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
+    tasks = getattr(app.state, "studio_shoots", None)
+    if tasks is None:
+        tasks = {}
+        app.state.studio_shoots = tasks
+    return tasks
+
+
+@router.post("/internal/productions/{production_id}/shoot", status_code=202)
+async def start_shoot(
+    request: Request,
+    production_id: str,
+    payload: ShootRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Generate references, then a clip per shot. Runs in the background unless ``wait``."""
+    pid = _route_id(production_id, "production_id")
+    production = _generation_guard(await _call(request, sp.get_production, pid))
+    if production["status"] == "in_review":
+        raise HTTPException(status_code=409, detail="the production is in review")
+    tasks = _shoot_tasks(request.app)
+    running = tasks.get(pid)
+    if running is not None and not running.done():
+        raise HTTPException(status_code=409, detail="a shoot is already running")
+    try:
+        studio_generation.registry_for(payload.vault)
+    except LookupError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    settings = request.app.state.settings
+
+    async def _run() -> dict[str, Any]:
+        return await studio_shoot.run_shoot(
+            settings, pid, payload.vault, max_parallel=payload.max_parallel
+        )
+
+    if payload.wait:
+        try:
+            report = await _run()
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+        except pr.ProductionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"production_id": pid, "running": False, **report}
+    task = asyncio.create_task(_run(), name=f"studio-shoot-{pid}")
+    tasks[pid] = task
+
+    def _log_failure(done: asyncio.Task[Any]) -> None:
+        if not done.cancelled() and done.exception() is not None:
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "shoot for %s failed: %s", pid, done.exception()
+            )
+
+    task.add_done_callback(_log_failure)
+    return {"production_id": pid, "running": True, "status": "started"}
+
+
+@router.get("/internal/productions/{production_id}/shoot")
+async def get_shoot(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """The last shoot report and whether a shoot is running now."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    task = _shoot_tasks(request.app).get(pid)
+    report = (production.get("metadata") or {}).get("shoot") or {}
+    return {
+        "production_id": pid,
+        "running": bool(task is not None and not task.done()),
+        **report,
+        "cost_actual_usd": production.get("cost_actual_usd"),
+        "cost_cap_usd": production.get("cost_cap_usd"),
+    }
+
+
+@router.get("/internal/studio/spend")
+async def get_studio_spend(
+    request: Request,
+    period: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """This month's settled and reserved generation spend against the monthly cap."""
+    return await _call(request, storage_spend.spend_summary, period)

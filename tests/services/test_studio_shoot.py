@@ -1,0 +1,364 @@
+"""theStudio build-out PR 6: spend reservations, the monthly cap and the shot engine."""
+from __future__ import annotations
+
+import asyncio
+import importlib
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
+sys.path.insert(0, str(ROOT / "tests" / "services"))
+
+mp = importlib.import_module("orchestrator.studio.media_providers")
+shoot_plan = importlib.import_module("orchestrator.studio.shoot")
+brief_mod = importlib.import_module("orchestrator.studio.brief")
+spend = importlib.import_module("orchestrator.storage_spend")
+sp = importlib.import_module("orchestrator.storage_productions")
+engine = importlib.import_module("orchestrator.studio_shoot")
+gen = importlib.import_module("orchestrator.studio_generation")
+llm = importlib.import_module("orchestrator.llm_delegation")
+object_store = importlib.import_module("orchestrator.object_store")
+
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
+
+BRIEF = {
+    **GOOD_BRIEF,
+    "characters": [{"name": "Pip", "description": "a folded paper boat"},
+                   {"name": "Mara", "description": "a girl in a yellow raincoat"}],
+    "locations": ["flooded street", "workshop"],
+    "platforms": ["tiktok"],
+}
+
+
+def _plan(shots: int = 4) -> list[dict]:
+    return [{"title": "One", "shots": [
+        {"id": f"s{i}", "description": f"Pip shot {i}", "duration_s": 90 / shots,
+         "style": "animation", "characters": ["Pip"] if i % 2 else ["Pip", "Mara"],
+         "location": "flooded street" if i < 2 else "workshop", "camera": "low angle",
+         "dialogue": "Home." if i == 0 else ""}
+        for i in range(shots)]}]
+
+
+def _brief():
+    return brief_mod.normalize_brief({"title": "Paper Boat", **BRIEF})[0]
+
+
+# ---------------------------------------------------------------------------
+# Pure planning
+# ---------------------------------------------------------------------------
+
+
+def test_reference_jobs_cover_each_subject_once() -> None:
+    plan = [{"shots": [{**s, "status": "planned"} for s in _plan()[0]["shots"]]}]
+    jobs = shoot_plan.reference_jobs(_brief(), plan)
+    assert [j.subject for j in jobs] == [
+        "character:pip", "character:mara", "location:flooded-street", "location:workshop"]
+    assert jobs[0].role == "character_ref" and jobs[2].role == "location_ref"
+    assert "a folded paper boat" in jobs[0].prompt and "no people" in jobs[2].prompt
+    stranger = shoot_plan.reference_jobs(_brief(), [{"shots": [{"characters": ["Zed", " "]}]}])
+    assert [j.name for j in stranger] == ["Zed"]
+
+
+def test_shot_prompt_and_references() -> None:
+    shot = _plan()[0]["shots"][0]
+    prompt = shoot_plan.shot_prompt(shot, _brief())
+    assert prompt.startswith("Pip shot 0. Camera: low angle")
+    assert "Pip (a folded paper boat)" in prompt and 'Dialogue: "Home."' in prompt
+    assert "Look: animation style" in prompt
+    refs = {"character:pip": {"asset_id": "a"}, "location:flooded-street": {"asset_id": "b"}}
+    assert [r["asset_id"] for r in shoot_plan.shot_references(shot, refs)] == ["a", "b"]
+    assert shoot_plan.shot_prompt({"description": "x", "characters": ["Zed"]}, _brief()).count(
+        "Zed") == 1
+
+
+def test_pending_shots_and_status() -> None:
+    plan = [{"shots": [{"status": "planned"}, {"status": "generating"}, {"status": "generated"}]}]
+    assert len(shoot_plan.shots_to_generate(plan)) == 2
+    report = shoot_plan.ShootReport()
+    assert shoot_plan.final_status(report, 0) == "complete"
+    assert shoot_plan.final_status(report, 2) == "partial"
+    report.decisions.append({"shot_id": "s1"})
+    assert shoot_plan.final_status(report, 0) == "needs_decision"
+    report.stop_reason = "cap"
+    assert shoot_plan.final_status(report, 0) == "stopped_at_cap"
+    assert report.to_dict()["stop_reason"] == "cap"
+
+
+# ---------------------------------------------------------------------------
+# Spend reservations against real PostgreSQL
+# ---------------------------------------------------------------------------
+
+
+def _locked(db, cap: float = 40.0, **overrides) -> str:  # noqa: F811
+    prod = sp.create_production(None, title="Paper Boat", brief=dict(BRIEF),
+                                target_runtime_s=90.0, **overrides)
+    pid = prod["production_id"]
+    sp.lock_production_brief(None, pid, cost_estimate_usd=min(10, cap), cost_cap_usd=cap)
+    sp.replace_shot_plan(None, pid, _plan())
+    return pid
+
+
+def test_reservations_hold_the_production_cap(db, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
+    pid = _locked(db, cap=10)
+    first = spend.reserve(None, pid, 6)
+    with pytest.raises(spend.SpendRefused) as info:
+        spend.reserve(None, pid, 5)
+    assert info.value.scope == "production" and "reserved" in str(info.value)
+    assert spend.release(None, first["reservation_id"])
+    assert not spend.release(None, first["reservation_id"])
+    second = spend.reserve(None, pid, 5)
+    asset = sp.record_asset(None, pid, kind="image", uri="dryrun://image/a.png", cost_usd=5.5,
+                            reservation_id=second["reservation_id"])
+    assert asset["cost_usd"] == 5.5
+    assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(5.5)
+    with pytest.raises(sp.pr.ProductionError):
+        sp.record_asset(None, pid, kind="image", uri="dryrun://image/b.png", cost_usd=1,
+                        reservation_id=second["reservation_id"])
+    summary = spend.spend_summary(None)
+    assert summary["settled_usd"] == pytest.approx(5.5) and summary["open_jobs"] == 0
+    assert summary["monthly_cap_usd"] is None and summary["remaining_usd"] is None
+
+
+def test_monthly_cap_spans_productions(db, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv(spend.MONTHLY_CAP_ENV, "8")
+    one, two = _locked(db), _locked(db)
+    spend.reserve(None, one, 5)
+    with pytest.raises(spend.SpendRefused) as info:
+        spend.reserve(None, two, 4)
+    assert info.value.scope == "monthly"
+    assert spend.reserve(None, two, 4, cap_usd=100)["status"] == "reserved"
+    summary = spend.spend_summary(None)
+    assert summary["reserved_usd"] == pytest.approx(9) and summary["remaining_usd"] == 0
+
+
+def test_reserve_guards(db, monkeypatch) -> None:  # noqa: F811
+    with pytest.raises(LookupError):
+        spend.reserve(None, "missing", 1)
+    draft = sp.create_production(None, title="Draft")["production_id"]
+    with pytest.raises(sp.pr.ProductionError):
+        spend.reserve(None, draft, 1)
+    for raw, expected in (("", None), ("abc", None), ("-1", None), ("12.5", 12.5)):
+        monkeypatch.setenv(spend.MONTHLY_CAP_ENV, raw)
+        assert spend.monthly_cap() == expected
+    assert len(spend.current_period()) == 7
+
+
+def test_set_shot_status(db) -> None:  # noqa: F811
+    pid = _locked(db)
+    sp.set_shot_status(None, pid, "s0", "generated")
+    assert sp.get_shot_plan(None, pid)[0]["shots"][0]["status"] == "generated"
+    with pytest.raises(sp.pr.ProductionError):
+        sp.set_shot_status(None, pid, "s0", "weird")
+    with pytest.raises(LookupError):
+        sp.set_shot_status(None, pid, "nope", "generated")
+
+
+# ---------------------------------------------------------------------------
+# The engine
+# ---------------------------------------------------------------------------
+
+
+class _Provider:
+    """Generates placeholder bytes; can fail or refuse on chosen prompts."""
+
+    name = "gemini"
+    model = "test"
+    kinds = frozenset(mp.MediaKind)
+
+    def __init__(self, *, fail_once=(), always_fail=(), refuse=(), cost=0.5):
+        self.fail_once = set(fail_once)
+        self.always_fail = set(always_fail)
+        self.refuse = set(refuse)
+        self.cost = cost
+        self.requests: list = []
+
+    def estimate_cost(self, _request) -> float:
+        return self.cost
+
+    async def generate(self, request):
+        self.requests.append(request)
+        for marker in list(self.fail_once):
+            if marker in request.prompt:
+                self.fail_once.discard(marker)
+                raise mp.ProviderError("transient")
+        if any(m in request.prompt for m in self.always_fail):
+            raise mp.ProviderError("broken")
+        if any(m in request.prompt for m in self.refuse):
+            raise mp.ProviderRefusal("blocked by safety")
+        mime = "image/png" if request.kind is mp.MediaKind.IMAGE else "video/mp4"
+        return mp.MediaResult(request.kind, "gemini", "test", "", request.duration_s,
+                              self.cost, content=b"bytes-" + request.prompt[:8].encode(),
+                              mime_type=mime)
+
+
+def _registry(provider):
+    registry = mp.MediaProviderRegistry()
+    registry.register(provider)
+    return registry
+
+
+@pytest.fixture
+def storage(monkeypatch):
+    stored: dict[str, bytes] = {}
+
+    def put(settings, key, body, content_type, metadata):
+        stored[key] = body
+        return {"bucket": "studio", "key": key, "etag": "e", "url": "u"}
+
+    monkeypatch.setattr(object_store, "put_object", put)
+    monkeypatch.setattr(object_store, "get_object", lambda settings, key: stored.get(key))
+    return stored
+
+
+@pytest.fixture
+def legal_clear(monkeypatch):
+    async def fake(**kwargs):
+        if kwargs["agent_id"] == "STUDIO-14-DP":
+            return None, "gemini", "g", "r"  # no rewrite: refusals escalate
+        return {"flags": []}, "gemini", "g", "r"
+
+    monkeypatch.setattr(llm, "_call_with_agent_system", fake)
+
+
+def _shoot(pid, provider, **kwargs):
+    return asyncio.run(engine.run_shoot(None, pid, {}, registry=_registry(provider), **kwargs))
+
+
+def test_shoot_makes_references_then_clips(db, storage, legal_clear) -> None:  # noqa: F811
+    pid = _locked(db)
+    provider = _Provider(fail_once=["Pip shot 2"])
+    report = _shoot(pid, provider)
+    assert report["status"] == "complete", report
+    assert report["references_made"] == 4 and report["shots_generated"] == 4
+    assert report["takes"] == 5 and report["failures"][0]["shot_id"] == "s2"
+    videos = [r for r in provider.requests if r.kind is mp.MediaKind.VIDEO]
+    assert all(r.aspect_ratio == "9:16" for r in videos)
+    assert all(len(r.options["reference_images"]) >= 2 for r in videos)
+    production = sp.get_production(None, pid)
+    assert production["status"] == "in_production"
+    assert production["cost_actual_usd"] == pytest.approx(4 * 0.5 + 4 * 0.5)
+    assert production["metadata"]["shoot"]["status"] == "complete"
+    plan = sp.get_shot_plan(None, pid)
+    assert {s["status"] for s in plan[0]["shots"]} == {"generated"}
+    takes = sp.list_takes(None, pid, "s2")
+    assert [t["status"] for t in takes] == ["failed", "succeeded"] and takes[1]["asset_id"]
+    assert spend.spend_summary(None)["open_jobs"] == 0
+    # A second run finds the references and has nothing left to shoot.
+    again = _shoot(pid, _Provider())
+    assert again["references_existing"] == 4 and again["shots_generated"] == 0
+
+
+def test_shoot_stops_at_the_cap(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
+    pid = _locked(db, cap=3.0)
+    report = _shoot(pid, _Provider(cost=0.5), max_parallel=1)
+    assert report["status"] == "stopped_at_cap" and "cap" in report["stop_reason"]
+    assert report["references_made"] == 4 and report["shots_generated"] == 2
+    production = sp.get_production(None, pid)
+    assert production["cost_actual_usd"] <= 3.0
+    statuses = [s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]]
+    assert statuses.count("generated") == 2 and statuses.count("planned") == 2
+
+
+def test_shoot_stops_in_references_at_the_cap(db, storage, legal_clear) -> None:  # noqa: F811
+    pid = _locked(db, cap=1.0)
+    report = _shoot(pid, _Provider(cost=0.5))
+    assert report["status"] == "stopped_at_cap" and report["shots_generated"] == 0
+
+
+def test_shoot_failures_and_decisions(db, storage, legal_clear) -> None:  # noqa: F811
+    pid = _locked(db)
+    provider = _Provider(always_fail=["Pip shot 1", "workshop, no people"],
+                         refuse=["Pip shot 3", "Mara, a girl"])
+    report = _shoot(pid, provider)
+    assert report["status"] == "needs_decision"
+    reasons = {d.get("shot_id") or d.get("reference") for d in report["decisions"]}
+    assert reasons == {"s3", "character:mara"}
+    failed = [f for f in report["failures"] if f.get("shot_id") == "s1"]
+    assert len(failed) == 2
+    assert any(f.get("reference") == "location:workshop" for f in report["failures"])
+    statuses = {s["id"]: s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]}
+    assert statuses == {"s0": "generated", "s1": "planned", "s2": "generated", "s3": "rejected"}
+
+
+def test_shoot_guards(db, legal_clear) -> None:  # noqa: F811
+    with pytest.raises(LookupError):
+        _shoot("missing", _Provider())
+    draft = sp.create_production(None, title="Draft")["production_id"]
+    with pytest.raises(sp.pr.ProductionError):
+        _shoot(draft, _Provider())
+    pid = sp.create_production(None, title="P", brief=dict(BRIEF))["production_id"]
+    sp.lock_production_brief(None, pid, cost_estimate_usd=1, cost_cap_usd=5)
+    with pytest.raises(sp.pr.ProductionError):
+        _shoot(pid, _Provider())
+
+
+def test_reference_images_skip_unreadable(monkeypatch) -> None:
+    def boom(settings, key):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(object_store, "get_object", boom)
+    assets = [{"uri": "s3://b/k.png"}, {"uri": "dryrun://image/x.png"}, {"uri": "s3://b"}]
+    assert engine._reference_images(None, assets) == []
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
+
+
+def _locked_via_api(client, monkeypatch, cap=40) -> str:  # noqa: F811
+    pid = client.post("/internal/productions", json={
+        "title": "Paper Boat", "brief": BRIEF}).json()["production_id"]
+
+    async def fake(**kwargs):
+        answers = {"STUDIO-03-HEAD-WRITER": {"scenes": _plan(12)},
+                   "STUDIO-04-SCRIPT-EDITOR": {"approved": True}}
+        return answers.get(kwargs["agent_id"], {"flags": []}), "gemini", "g", "r"
+
+    monkeypatch.setattr(llm, "_call_with_agent_system", fake)
+    client.post(f"/internal/productions/{pid}/rights-review", json={})
+    assert client.post(f"/internal/productions/{pid}/lock-brief",
+                       json={"cost_cap_usd": cap}).status_code == 200
+    return pid
+
+
+def test_shoot_routes(client, db, storage, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
+    monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
+    assert client.post("/internal/productions/missing/shoot", json={}).status_code == 404
+    pid = _locked_via_api(client, monkeypatch)
+    no_plan = client.post(f"/internal/productions/{pid}/shoot", json={"wait": True})
+    assert no_plan.status_code == 409
+    assert client.post(f"/internal/productions/{pid}/script", json={}).json()["status"] == "ready"
+    done = client.post(f"/internal/productions/{pid}/shoot", json={"wait": True})
+    assert done.status_code == 202 and done.json()["status"] == "complete", done.text
+    status = client.get(f"/internal/productions/{pid}/shoot").json()
+    assert status["running"] is False and status["shots_generated"] == 12
+    assert client.get("/internal/productions/missing/shoot").status_code == 404
+    started = client.post(f"/internal/productions/{pid}/shoot", json={}).json()
+    assert started["running"] is True
+    assert client.get("/internal/studio/spend").json()["open_jobs"] >= 0
+    assert client.get("/internal/studio/spend?period=2026-12").status_code == 200
+    assert client.get("/internal/studio/spend?period=bad").status_code == 422
+
+
+def test_shoot_route_without_provider(client, db, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.delenv("STUDIO_MEDIA_PROVIDER", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    pid = _locked_via_api(client, monkeypatch)
+    assert client.post(f"/internal/productions/{pid}/shoot", json={}).status_code == 503
+
+
+def test_generate_route_reports_the_cap_scope(client, db, storage, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
+    monkeypatch.setenv(spend.MONTHLY_CAP_ENV, "0")
+    pid = _locked_via_api(client, monkeypatch)
+    monkeypatch.setattr(gen, "registry_for", lambda _v: _registry(_Provider(cost=1)))
+    out = client.post(f"/internal/productions/{pid}/generate",
+                      json={"kind": "image", "prompt": "boat"})
+    assert out.status_code == 409 and out.json()["detail"]["scope"] == "monthly"
