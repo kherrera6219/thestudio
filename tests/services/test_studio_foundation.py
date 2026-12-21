@@ -58,8 +58,16 @@ def test_shot_routing_by_style_with_fallback():
 
 @pytest.mark.parametrize(
     ("runtime", "tier"),
-    [(0, "short"), (10, "short"), (65, "short"), (120, "short"), (180, "episode"),
-     (900, "episode"), (1800, "feature"), (5400, "feature")],
+    [
+        (0, "short"),
+        (10, "short"),
+        (65, "short"),
+        (120, "short"),
+        (180, "episode"),
+        (900, "episode"),
+        (1800, "feature"),
+        (5400, "feature"),
+    ],
 )
 def test_tier_for_runtime(runtime, tier):
     assert production_tiers.tier_for_runtime(runtime) == tier
@@ -95,20 +103,31 @@ def test_platform_aliases_and_ratios():
 
 
 def test_platform_overrides_only_apply_known_fields():
-    spec = platform_specs.get_platform_spec(
-        "tiktok", overrides={"max_duration_s": 600, "bogus": 1}
-    )
+    spec = platform_specs.get_platform_spec("tiktok", overrides={"max_duration_s": 600, "bogus": 1})
     assert spec.max_duration_s == 600
 
 
 def test_check_master_passes_and_reports_each_problem():
-    assert platform_specs.check_master(
-        "tiktok", width=1080, height=1920, duration_s=90, fps=30,
-        integrated_lufs=-14.3, has_captions=True,
-    ) == []
+    assert (
+        platform_specs.check_master(
+            "tiktok",
+            width=1080,
+            height=1920,
+            duration_s=90,
+            fps=30,
+            integrated_lufs=-14.3,
+            has_captions=True,
+        )
+        == []
+    )
     issues = platform_specs.check_master(
-        "tiktok", width=1920, height=1080, duration_s=0, fps=24,
-        integrated_lufs=-20, has_captions=False,
+        "tiktok",
+        width=1920,
+        height=1080,
+        duration_s=0,
+        fps=24,
+        integrated_lufs=-20,
+        has_captions=False,
     )
     assert len(issues) == 5
     capped = platform_specs.PLATFORM_SPECS["youtube"].__class__(
@@ -156,8 +175,13 @@ def test_normalize_brief_happy_path_and_defaults():
 
 def test_normalize_brief_reports_missing_and_bad_fields():
     brief, issues = brief_mod.normalize_brief(
-        {"target_runtime_s": "abc", "platforms": ["myspace"], "budget_cap_usd": "lots",
-         "content_type": "opera", "content_rules": ["No spiders"]}
+        {
+            "target_runtime_s": "abc",
+            "platforms": ["myspace"],
+            "budget_cap_usd": "lots",
+            "content_type": "opera",
+            "content_rules": ["No spiders"],
+        }
     )
     text = " ".join(issues)
     assert "title" in text and "logline" in text and "runtime" in text
@@ -193,8 +217,13 @@ def test_lock_requires_no_issues_and_approved_cost():
 def test_brief_to_sow_feeds_existing_pipeline_fields():
     brief, _ = brief_mod.normalize_brief(_raw_brief(tone="hopeful", audience="families"))
     sow = brief_mod.brief_to_sow(brief)
-    for key in ("functional_requirements", "non_functional_requirements", "deliverables",
-                "acceptance_criteria", "out_of_scope"):
+    for key in (
+        "functional_requirements",
+        "non_functional_requirements",
+        "deliverables",
+        "acceptance_criteria",
+        "out_of_scope",
+    ):
         assert isinstance(sow[key], list)
     assert sow["depth_mode"] == "SPRINT"
     assert any("Boat" in r for r in sow["functional_requirements"])
@@ -207,22 +236,45 @@ def test_brief_to_sow_feeds_existing_pipeline_fields():
 
 def _scenes():
     return [
-        shots.Scene("s1", "Flood", [
-            shots.Shot("1A", "s1", "Boat drifts", 6, characters=["Boat"], location="flooded city"),
-            shots.Shot("1B", "s1", "Wide of city", 5, location="flooded city",
-                       narration="The city went under in a night."),
-        ]),
-        shots.Scene("s2", "Reunion", [
-            shots.Shot("2A", "s2", "Girl finds boat", 8, characters=["Girl", "Boat"],
-                       dialogue="There you are."),
-        ]),
+        shots.Scene(
+            "s1",
+            "Flood",
+            [
+                shots.Shot(
+                    "1A", "s1", "Boat drifts", 6, characters=["Boat"], location="flooded city"
+                ),
+                shots.Shot(
+                    "1B",
+                    "s1",
+                    "Wide of city",
+                    5,
+                    location="flooded city",
+                    narration="The city went under in a night.",
+                ),
+            ],
+        ),
+        shots.Scene(
+            "s2",
+            "Reunion",
+            [
+                shots.Shot(
+                    "2A",
+                    "s2",
+                    "Girl finds boat",
+                    8,
+                    characters=["Girl", "Boat"],
+                    dialogue="There you are.",
+                ),
+            ],
+        ),
     ]
 
 
 def test_plan_slices_links_shots_to_their_references():
     plan = {s["id"]: s for s in shots.plan_production_slices(_scenes(), aspect_ratios=["9:16"])}
     assert set(plan["shot-1a"]["depends_on"]) == {
-        "lookdev-character-boat", "lookdev-location-flooded-city"
+        "lookdev-character-boat",
+        "lookdev-location-flooded-city",
     }
     assert plan["shot-1b"]["depends_on"] == ["lookdev-location-flooded-city"]
     assert len(plan["edit-assembly"]["depends_on"]) == 3
@@ -252,14 +304,30 @@ def test_empty_plan_and_runtime_checks():
 
 def test_cost_estimate_lines_and_budget_gate():
     rates = cost.Rates.from_mapping(
-        {"video_per_second": 0.5, "image_per_item": 0.1, "voice_per_second": 0.02,
-         "music_per_second": 0.01, "llm_flat": 1, "unknown": 9}
+        {
+            "video_per_second": 0.5,
+            "image_per_item": 0.1,
+            "voice_per_second": 0.02,
+            "music_per_second": 0.01,
+            "llm_flat": 1,
+            "unknown": 9,
+        }
     )
     est = cost.estimate_production_cost(_scenes(), rates, reference_images=3)
     assert est.shots == 3 and est.runtime_s == 19
-    assert est.lines["video"] == pytest.approx(3 * 8 * 0.5 * 1.5)  # 8 s billed per shot with references
+    assert est.lines["video"] == pytest.approx(
+        3 * 8 * 0.5 * 1.5
+    )  # 8 s billed per shot with references
     no_refs = cost.estimate_production_cost(_scenes(), rates)
-    assert no_refs.lines["video"] == pytest.approx(sum(cost.billed_clip_seconds(s.duration_s, with_references=False) for sc in _scenes() for s in sc.shots) * 0.5 * 1.5)
+    assert no_refs.lines["video"] == pytest.approx(
+        sum(
+            cost.billed_clip_seconds(s.duration_s, with_references=False)
+            for sc in _scenes()
+            for s in sc.shots
+        )
+        * 0.5
+        * 1.5
+    )
     # Only narration is synthesized; dialogue comes with the clip.
     assert est.lines["voice"] == pytest.approx(5 * 0.02, abs=0.01)
     assert est.total_usd == pytest.approx(sum(est.lines.values()))

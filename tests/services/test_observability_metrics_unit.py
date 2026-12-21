@@ -1,5 +1,6 @@
 """Unit tests for the production-lifecycle, LLM, and auth observability metrics
 added in fix/observability-critical-metrics."""
+
 from __future__ import annotations
 
 import importlib
@@ -24,7 +25,11 @@ def _counter_value(counter, **labels) -> float:
 
 
 def _gauge_value(gauge, **labels) -> float:
-    return gauge.labels(**labels)._value.get()# ---------------------------------------------------------------------------
+    return gauge.labels(
+        **labels
+    )._value.get()  # ---------------------------------------------------------------------------
+
+
 # Production lifecycle metrics
 # ---------------------------------------------------------------------------
 def test_production_transition_increments_counter_and_timestamp() -> None:
@@ -34,9 +39,7 @@ def test_production_transition_increments_counter_and_timestamp() -> None:
         to_status="brief_locked",
     )
     orchestrator_metrics.PRODUCTION_LAST_TRANSITION_TIMESTAMP.set(0)
-    orchestrator_metrics.record_production_transition(
-        from_status="draft", to_status="brief_locked"
-    )
+    orchestrator_metrics.record_production_transition(from_status="draft", to_status="brief_locked")
     after = _counter_value(
         orchestrator_metrics.PRODUCTION_TRANSITIONS_TOTAL,
         from_status="draft",
@@ -94,9 +97,6 @@ def test_active_productions_gauge_counts_open_statuses() -> None:
 def test_production_metrics_never_raise() -> None:
     orchestrator_metrics.set_active_productions([object()])  # type: ignore[list-item]
     orchestrator_metrics.record_production_transition(from_status=None, to_status="???")
-
-
-
 
 
 # ---------------------------------------------------------------------------
@@ -175,9 +175,7 @@ def test_llm_tokens_and_cost_recorded() -> None:
     )
     # gpt-5.5 is in the pricing table → cost must increase.
     assert (
-        _counter_value(
-            llm_metrics.LLM_ESTIMATED_COST_USD_TOTAL, provider="openai", model="gpt-5.5"
-        )
+        _counter_value(llm_metrics.LLM_ESTIMATED_COST_USD_TOTAL, provider="openai", model="gpt-5.5")
         > cost_before
     )
 

@@ -5,6 +5,7 @@ module adds the provider calls (through ``llm_delegation``'s routed, persona
 and safety-checked path) and the studio's configured rates. Every call has a
 deterministic fallback, so intake works with no provider key configured.
 """
+
 from __future__ import annotations
 
 import json
@@ -60,7 +61,7 @@ def studio_rates() -> Rates:
                 if key in values:
                     try:
                         values[key] = max(0.0, float(value))
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         LOGGER.warning("STUDIO_RATES_JSON %s is not a number; ignored", key)
     return Rates.from_mapping(values)
 

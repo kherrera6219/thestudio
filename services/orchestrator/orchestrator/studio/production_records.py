@@ -173,7 +173,9 @@ def parse_shot_plan(raw_scenes: Any) -> list[Scene]:
                 raise ProductionError(f"shot {shot_id} duration must be above zero")
             style = str(raw_shot.get("style") or "stylized").strip().lower()
             if style not in SHOT_STYLES:
-                raise ProductionError(f"shot {shot_id} style must be one of {', '.join(SHOT_STYLES)}")
+                raise ProductionError(
+                    f"shot {shot_id} style must be one of {', '.join(SHOT_STYLES)}"
+                )
             shots.append(
                 Shot(
                     id=shot_id,
@@ -192,11 +194,15 @@ def parse_shot_plan(raw_scenes: Any) -> list[Scene]:
         shot_count += len(shots)
         if shot_count > MAX_SHOTS:
             raise ProductionError(f"a shot plan can have at most {MAX_SHOTS} shots")
-        scenes.append(Scene(
-            id=scene_id, title=title, shots=shots,
-            chapter=clean_text(raw_scene.get("chapter"), MAX_TITLE_LEN),
-            act=clean_text(raw_scene.get("act"), MAX_TITLE_LEN),
-        ))
+        scenes.append(
+            Scene(
+                id=scene_id,
+                title=title,
+                shots=shots,
+                chapter=clean_text(raw_scene.get("chapter"), MAX_TITLE_LEN),
+                act=clean_text(raw_scene.get("act"), MAX_TITLE_LEN),
+            )
+        )
     return scenes
 
 
@@ -216,7 +222,10 @@ def scene_rows(production_id: str, scenes: list[Scene]) -> list[tuple[Any, ...]]
     """
     return [
         (
-            scoped_id(production_id, scene.id), production_id, index, scene.title,
+            scoped_id(production_id, scene.id),
+            production_id,
+            index,
+            scene.title,
             {
                 **({"chapter": scene.chapter} if scene.chapter else {}),
                 **({"act": scene.act} if scene.act else {}),

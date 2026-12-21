@@ -107,6 +107,7 @@ def _pkg() -> Any:
     """
     return importlib.import_module(__package__)
 
+
 def _retry_delay_for_response(response: httpx.Response, default_delay: float) -> float:
     retry_after = response.headers.get("Retry-After")
     if retry_after is None:
@@ -212,6 +213,8 @@ def _hard_quota_reason(response: Any) -> str:
         if message:
             return str(message).strip()[:300]
     return text.strip()[:300]
+
+
 _CODEGEN_MAX_CONTINUATIONS = 2
 
 
@@ -221,7 +224,11 @@ def _gemini_raw_text(body: dict[str, Any]) -> tuple[str, str | None]:
     if not isinstance(candidates, list) or not candidates or not isinstance(candidates[0], dict):
         return "", None
     candidate = candidates[0]
-    parts = (candidate.get("content") or {}).get("parts") if isinstance(candidate.get("content"), dict) else None
+    parts = (
+        (candidate.get("content") or {}).get("parts")
+        if isinstance(candidate.get("content"), dict)
+        else None
+    )
     text = "".join(
         str(part.get("text") or "")
         for part in (parts or [])
@@ -318,7 +325,11 @@ async def _post_with_retry(
             if attempt < max_retries:
                 LOGGER.warning(
                     "%s attempt %d/%d network error (%s) — retrying in %.1fs",
-                    call_context, attempt, max_retries, error_label, delay,
+                    call_context,
+                    attempt,
+                    max_retries,
+                    error_label,
+                    delay,
                 )
                 await pkg.asyncio.sleep(delay)
                 delay *= 2
@@ -342,6 +353,7 @@ async def _call_openai(
     # packaged Windows app, where editing .env is not an option). Read the
     # ContextVar directly from .config so it works regardless of package exports.
     from .config import current_vault_secrets
+
     vault_map = current_vault_secrets.get() or {}
     openai_api_key = vault_map.get("openai_api_key") or _pkg().OPENAI_API_KEY
     if not openai_api_key:
@@ -349,7 +361,7 @@ async def _call_openai(
     messages: list[dict[str, Any]] = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
-    
+
     # Regex to find: data:<mime>;base64,<data>
     pattern = re.compile(r"data:((?:image|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)")
     last_idx = 0
@@ -366,18 +378,15 @@ async def _call_openai(
         base64_data = re.sub(r"\s+", "", match.group(2))
 
         if mime_type.startswith("image/"):
-            openai_parts.append({
-                "type": "image_url",
-                "image_url": {
-                    "url": f"data:{mime_type};base64,{base64_data}"
+            openai_parts.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:{mime_type};base64,{base64_data}"},
                 }
-            })
+            )
             has_media = True
         else:
-            openai_parts.append({
-                "type": "text",
-                "text": f"\n[Attached file: {mime_type}]\n"
-            })
+            openai_parts.append({"type": "text", "text": f"\n[Attached file: {mime_type}]\n"})
         last_idx = end
 
     text_after = prompt[last_idx:].strip()
@@ -421,7 +430,9 @@ async def _call_openai(
         parsed["__output_tokens__"] = int(
             usage.get("output_tokens", 0) or usage.get("completion_tokens", 0) or 0
         )
-        input_details = usage.get("input_tokens_details") or usage.get("prompt_tokens_details") or {}
+        input_details = (
+            usage.get("input_tokens_details") or usage.get("prompt_tokens_details") or {}
+        )
         if isinstance(input_details, dict):
             parsed["__cached_input_tokens__"] = int(input_details.get("cached_tokens", 0) or 0)
     return parsed
@@ -506,7 +517,9 @@ async def _call_ollama(
 
 
 _ANTHROPIC_IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/gif", "image/webp"})
-_INLINE_MEDIA = re.compile(r"data:((?:image|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)")
+_INLINE_MEDIA = re.compile(
+    r"data:((?:image|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)"
+)
 
 
 def _anthropic_media_parts(prompt: str) -> list[dict[str, Any]] | None:
@@ -519,16 +532,18 @@ def _anthropic_media_parts(prompt: str) -> list[dict[str, Any]] | None:
     has_image = False
     last = 0
     for match in _INLINE_MEDIA.finditer(prompt):
-        before = prompt[last:match.start()].strip()
+        before = prompt[last : match.start()].strip()
         if before:
             parts.append({"type": "text", "text": before})
         mime = match.group(1)
         data = re.sub(r"\s+", "", match.group(2))
         if mime in _ANTHROPIC_IMAGE_TYPES:
-            parts.append({
-                "type": "image",
-                "source": {"type": "base64", "media_type": mime, "data": data},
-            })
+            parts.append(
+                {
+                    "type": "image",
+                    "source": {"type": "base64", "media_type": mime, "data": data},
+                }
+            )
             has_image = True
         else:
             parts.append({"type": "text", "text": f"[Attached file: {mime}]"})
@@ -555,6 +570,7 @@ async def _call_anthropic(
     # packaged Windows app, where editing .env is not an option). Read the
     # ContextVar directly from .config so it works regardless of package exports.
     from .config import current_vault_secrets
+
     vault_map = current_vault_secrets.get() or {}
     anthropic_api_key = vault_map.get("anthropic_api_key") or _pkg().ANTHROPIC_API_KEY
     if not anthropic_api_key:
@@ -651,12 +667,7 @@ async def _call_gemini(
         mime_type = match.group(1)
         base64_data = re.sub(r"\s+", "", match.group(2))
 
-        gemini_parts.append({
-            "inlineData": {
-                "mimeType": mime_type,
-                "data": base64_data
-            }
-        })
+        gemini_parts.append({"inlineData": {"mimeType": mime_type, "data": base64_data}})
         last_idx = end
 
     text_after = prompt[last_idx:].strip()
@@ -690,8 +701,8 @@ async def _call_gemini(
             int(model_caps.max_output_tokens or LLM_CODEGEN_MAX_OUTPUT_TOKENS),
         )
         effective_thinking = (
-            current_thinking_level.get() or LLM_CODEGEN_THINKING_LEVEL
-        ).strip().lower()
+            (current_thinking_level.get() or LLM_CODEGEN_THINKING_LEVEL).strip().lower()
+        )
         if effective_thinking not in {"minimal", "low", "medium", "high"}:
             effective_thinking = LLM_CODEGEN_THINKING_LEVEL
         payload["generationConfig"] = {
@@ -703,6 +714,7 @@ async def _call_gemini(
     # groundingMetadata naming the sources. No crawler and no new egress host —
     # this is the same endpoint every call already uses.
     from .config import GEMINI_GROUNDING_ENABLED, current_grounding_enabled
+
     grounding_requested = bool(current_grounding_enabled.get()) and GEMINI_GROUNDING_ENABLED
     if grounding_requested:
         payload["tools"] = [{"google_search": {}}]
@@ -737,9 +749,11 @@ async def _call_gemini(
     is_codegen = "codegen" in str(call_context or "").lower()
     raw_text, finish_reason = _gemini_raw_text(body)
     _initial_meta = body.get("usageMetadata") if isinstance(body, dict) else None
-    _accum_cached_tokens = int(
-        (_initial_meta or {}).get("cachedContentTokenCount", 0) or 0
-    ) if isinstance(_initial_meta, dict) else 0
+    _accum_cached_tokens = (
+        int((_initial_meta or {}).get("cachedContentTokenCount", 0) or 0)
+        if isinstance(_initial_meta, dict)
+        else 0
+    )
     if is_codegen and not isinstance(parsed, dict) and finish_reason in _TRUNCATED_FINISH_REASONS:
         # The model caps one reply (32,768 tokens for gemini-4-argon) whatever
         # maxOutputTokens says, and reports CONTINUATION / MAX_TOKENS. Ask it to
@@ -809,7 +823,11 @@ async def _call_gemini(
                     call_context,
                     len(recovered),
                 )
-                parsed = {"generated_code": recovered, "code": recovered, "_recovered_from_raw": True}
+                parsed = {
+                    "generated_code": recovered,
+                    "code": recovered,
+                    "_recovered_from_raw": True,
+                }
     if not isinstance(parsed, dict):
         # Callers fall back to deterministic output on None; without this line
         # a fallback left no trace of why.
@@ -873,7 +891,7 @@ def _extract_gemini_grounding_sources(body: dict[str, Any]) -> list[dict[str, st
 def _accepts_kwarg(func: Any, name: str) -> bool:
     try:
         sig = inspect.signature(func)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
     return any(
         param.name == name or param.kind == inspect.Parameter.VAR_KEYWORD
@@ -1001,7 +1019,6 @@ async def _call_with_recommendation(
     provider = str(recommendation.get("provider", "gemini")).strip().lower()
     model = str(recommendation.get("model", "gemini-4-neon")).strip()
 
-
     # Security Hardening: redact PII from the prompt before sending to any
     # provider. Placed here (not in _call_with_agent_system) so that ALL callers
     # benefit, including the direct _call_with_recommendation paths.
@@ -1019,6 +1036,7 @@ async def _call_with_recommendation(
         check_outbound_prompt,
         sanitize_outbound_prompt,
     )
+
     _safety_violations = check_outbound_prompt(prompt, call_context)
     if _safety_violations:
         LOGGER.warning("LLM safety outbound violations [%s]: %s", call_context, _safety_violations)
@@ -1094,10 +1112,12 @@ async def _call_with_recommendation(
             getattr(recommendation, "__settings__", None),
             str(recommendation.get("__mission_id__", "") or ""),
             str(recommendation.get("__agent_id__", "") or ""),
-            provider, model,
+            provider,
+            model,
             int(parsed.pop("__input_tokens__", 0) or 0),
             int(parsed.pop("__output_tokens__", 0) or 0),
-            True, "primary",
+            True,
+            "primary",
             **_usage_kwargs,
         )
         return parsed, provider, model, "primary"
@@ -1155,10 +1175,12 @@ async def _call_with_recommendation(
             getattr(recommendation, "__settings__", None),
             str(recommendation.get("__mission_id__", "") or ""),
             str(recommendation.get("__agent_id__", "") or ""),
-            fallback_provider, fallback_model,
+            fallback_provider,
+            fallback_model,
             int(fallback.pop("__input_tokens__", 0) or 0),
             int(fallback.pop("__output_tokens__", 0) or 0),
-            True, "fallback",
+            True,
+            "fallback",
             **_fb_usage_kwargs,
         )
         return fallback, fallback_provider, fallback_model, "fallback"
@@ -1195,4 +1217,3 @@ async def _call_with_agent_system(
         return await call_with_recommendation(**kwargs)
     finally:
         current_agent_id.reset(token)
-

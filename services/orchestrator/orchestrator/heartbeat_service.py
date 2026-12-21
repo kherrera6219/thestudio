@@ -8,6 +8,7 @@ Responsibilities
   queue depth and runtime readiness flags.
 - Write heartbeat records to storage and emit Redis stream events.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -39,16 +40,16 @@ AGENT_HEARTBEAT_STALE_SECONDS = max(
     10,
     int(os.getenv("AGENT_HEARTBEAT_STALE_SECONDS", "45")),
 )
-AGENT_AUTOFILL_NON_POD_HEARTBEATS = (
-    os.getenv("AGENT_AUTOFILL_NON_POD_HEARTBEATS", "true").strip().lower()
-    in {"1", "true", "yes", "on"}
-)
+AGENT_AUTOFILL_NON_POD_HEARTBEATS = os.getenv(
+    "AGENT_AUTOFILL_NON_POD_HEARTBEATS", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
 
 # The stale threshold must exceed a few heartbeat intervals so a slow loop iteration
 # does not make every role look stale.
 _MIN_SAFE_STALE_SECONDS = max(AGENT_HEARTBEAT_INTERVAL_SECONDS * 3, 20)
 if AGENT_HEARTBEAT_STALE_SECONDS < _MIN_SAFE_STALE_SECONDS:
     import logging as _logging
+
     _logging.getLogger(__name__).warning(
         "AGENT_HEARTBEAT_STALE_SECONDS=%d is less than 3× the orchestrator heartbeat "
         "interval (%gs); roles may appear spuriously stale. Recommend >= %d s.",
@@ -62,8 +63,9 @@ def get_process_rss_bytes() -> int:
     """Return process RSS (Resident Set Size) memory in bytes across Linux, macOS, and Windows."""
     try:
         import resource
+
         return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024)
-    except (ImportError, AttributeError):
+    except ImportError, AttributeError:
         pass
 
     if sys.platform == "win32":
@@ -104,10 +106,10 @@ def get_process_rss_bytes() -> int:
 
     return 0
 
+
 def _roster() -> tuple[AgentDefinition, ...]:
     """The live roster: the studio's 38 roles."""
     return active_roster()
-
 
 
 def probe_agent_health(agent: Any) -> dict[str, Any]:
@@ -236,9 +238,7 @@ async def _upsert_agent_heartbeat(
     )
     if emit_stream_event:
         event_type = (
-            "AGENT_STATE_CHANGED"
-            if bool(record.get("state_changed"))
-            else "AGENT_HEARTBEAT"
+            "AGENT_STATE_CHANGED" if bool(record.get("state_changed")) else "AGENT_HEARTBEAT"
         )
         try:
             await _emit_agent_telemetry_event(app, record=record, event_type=event_type)

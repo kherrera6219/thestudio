@@ -1,4 +1,5 @@
 """Text helpers for model calls: redaction, response extraction and JSON recovery."""
+
 from __future__ import annotations
 
 import json
@@ -27,11 +28,8 @@ def _clean_text(value: Any, *, max_length: int = 160, preserve_newlines: bool = 
     return text[:max_length]
 
 
-
 _FENCED_BLOCK_RE = re.compile(r"```[A-Za-z0-9_+-]*\r?\n([\s\S]*?)```")
-_JSON_CONTENT_FIELD_RE = re.compile(
-    r'"(?:content|code|generated_code)"\s*:\s*"((?:\\.|[^"\\])*)"'
-)
+_JSON_CONTENT_FIELD_RE = re.compile(r'"(?:content|code|generated_code)"\s*:\s*"((?:\\.|[^"\\])*)"')
 
 
 def extract_recovered_file_content(raw_text: str, target_path: str = "") -> str | None:
@@ -65,7 +63,17 @@ def extract_recovered_file_content(raw_text: str, target_path: str = "") -> str 
         return max(fences, key=len)
     # 3. For raw non-JSON source replies (not starting with '{' or '['), return as-is if it looks like code
     if not text.lstrip().startswith(("{", "[")):
-        code_markers = ("import ", "export ", "function ", "class ", "const ", "def ", "package ", "<!doctype", "<html")
+        code_markers = (
+            "import ",
+            "export ",
+            "function ",
+            "class ",
+            "const ",
+            "def ",
+            "package ",
+            "<!doctype",
+            "<html",
+        )
         lowered = text.lower()
         if any(marker in lowered for marker in code_markers):
             return text
@@ -79,7 +87,6 @@ _CODE_CONTROL_CHARS = "".join(
     chr(code) for code in [*list(range(32)), 127] if code not in (0x09, 0x0A, 0x0D)
 )
 _CODE_CONTROL_CHAR_PATTERN = re.compile(f"[{re.escape(_CODE_CONTROL_CHARS)}]")
-
 
 
 def _extract_openai_text(payload: dict[str, Any]) -> str | None:

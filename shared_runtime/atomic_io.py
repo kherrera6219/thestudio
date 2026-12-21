@@ -82,6 +82,7 @@ def _replace_with_retry(src: Path, dest: Path) -> None:
                 raise
             time.sleep(0.01 * (attempt + 1))
 
+
 def atomic_write_bytes(path: str | os.PathLike[str], data: bytes, *, verify: bool = True) -> None:
     """Atomically write ``data`` to ``path`` (temp → fsync → verify → replace → .bak).
 

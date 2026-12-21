@@ -22,20 +22,36 @@ MAX_PARALLEL = 4
 
 
 def _stored(assets: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
-    return [a for a in assets if a.get("kind") == kind
-            and str(a.get("uri") or "").startswith(("s3://", "dryrun://"))]
+    return [
+        a
+        for a in assets
+        if a.get("kind") == kind and str(a.get("uri") or "").startswith(("s3://", "dryrun://"))
+    ]
 
 
 async def _job(
-    settings: Any, registry: MediaProviderRegistry, production_id: str, media: MediaRequest,
-    vault: dict[str, str], *, role: str, shot_id: str | None, metadata: dict[str, Any],
+    settings: Any,
+    registry: MediaProviderRegistry,
+    production_id: str,
+    media: MediaRequest,
+    vault: dict[str, str],
+    *,
+    role: str,
+    shot_id: str | None,
+    metadata: dict[str, Any],
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """One sound job. Returns (asset, problem); exactly one is set."""
     where = {"shot_id": shot_id} if shot_id else {"cue": role}
     try:
         asset = await studio_shoot.run_job(
-            settings, registry, production_id, media, vault,
-            role=role, shot_id=shot_id, metadata=metadata,
+            settings,
+            registry,
+            production_id,
+            media,
+            vault,
+            role=role,
+            shot_id=shot_id,
+            metadata=metadata,
         )
     except storage_spend.SpendRefused as exc:
         return None, {**where, "reason": "cap", "detail": str(exc)}
@@ -62,8 +78,14 @@ async def run_sound(
     plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
     assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=5000)
     kinds = set(registry.configured_kinds())
-    report: dict[str, Any] = {"effects_made": 0, "effects_existing": 0, "score": "existing",
-                              "skipped": [], "problems": [], "spent_usd": 0.0}
+    report: dict[str, Any] = {
+        "effects_made": 0,
+        "effects_existing": 0,
+        "score": "existing",
+        "skipped": [],
+        "problems": [],
+        "spent_usd": 0.0,
+    }
 
     have = {str(a.get("shot_id")) for a in _stored(assets, "sfx") if a.get("shot_id")}
     report["effects_existing"] = len(have)
@@ -71,12 +93,19 @@ async def run_sound(
         jobs = sound.effect_jobs(plan, brief, have)
         gate = asyncio.Semaphore(MAX_PARALLEL)
 
-        async def effect(job: sound.EffectJob) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        async def effect(
+            job: sound.EffectJob,
+        ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
             async with gate:
                 return await _job(
-                    settings, registry, production_id,
+                    settings,
+                    registry,
+                    production_id,
                     MediaRequest(kind=MediaKind.SFX, prompt=job.prompt, duration_s=job.duration_s),
-                    vault, role=sound.SFX_ROLE, shot_id=job.shot_id, metadata={"cue": "effects", "gain_db": job.gain_db},
+                    vault,
+                    role=sound.SFX_ROLE,
+                    shot_id=job.shot_id,
+                    metadata={"cue": "effects", "gain_db": job.gain_db},
                 )
 
         for asset, problem in await asyncio.gather(*(effect(j) for j in jobs)):
@@ -92,10 +121,16 @@ async def run_sound(
         if MediaKind.MUSIC in kinds:
             seconds = sound.score_seconds(float(brief.target_runtime_s or 0))
             asset, problem = await _job(
-                settings, registry, production_id,
-                MediaRequest(kind=MediaKind.MUSIC, prompt=sound.score_prompt(brief),
-                             duration_s=seconds),
-                vault, role=sound.SCORE_ROLE, shot_id=None, metadata={"cue": "score"},
+                settings,
+                registry,
+                production_id,
+                MediaRequest(
+                    kind=MediaKind.MUSIC, prompt=sound.score_prompt(brief), duration_s=seconds
+                ),
+                vault,
+                role=sound.SCORE_ROLE,
+                shot_id=None,
+                metadata={"cue": "score"},
             )
             if asset is not None:
                 report["score"] = "made"

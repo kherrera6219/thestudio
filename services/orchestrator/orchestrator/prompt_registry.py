@@ -8,6 +8,7 @@ Assets are loaded from JSON files in prompt_assets/ at orchestrator startup.
 Once loaded, every LLM call that uses a registered prompt attaches the asset
 ID, version, and SHA-256 digest to the chain trace for full auditability.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -46,9 +47,7 @@ class PromptAsset:
     def render(self, **kwargs: Any) -> str:
         missing = [v for v in self.variables if v not in kwargs]
         if missing:
-            raise ValueError(
-                f"Prompt {self.prompt_id!r} missing required variables: {missing}"
-            )
+            raise ValueError(f"Prompt {self.prompt_id!r} missing required variables: {missing}")
         return self.template.format(**kwargs)
 
     def to_record(self) -> dict[str, Any]:
@@ -117,7 +116,10 @@ def load_prompt_assets(directory: Path | None = None) -> int:
 
     manifest = _load_integrity_manifest(target)
     strict = os.getenv("PROMPT_INTEGRITY_ENFORCED", "false").strip().lower() in {
-        "1", "true", "yes", "on",
+        "1",
+        "true",
+        "yes",
+        "on",
     }
 
     loaded = 0
@@ -140,7 +142,9 @@ def load_prompt_assets(directory: Path | None = None) -> int:
                 LOGGER.error(
                     "SECURITY: prompt asset %s failed integrity check "
                     "(expected sha256 %s…, got %s…); rejecting",
-                    asset.prompt_id, expected[:12], asset.sha256[:12],
+                    asset.prompt_id,
+                    expected[:12],
+                    asset.sha256[:12],
                 )
                 continue
             if expected is None and strict:
@@ -154,7 +158,9 @@ def load_prompt_assets(directory: Path | None = None) -> int:
             loaded += 1
             LOGGER.info(
                 "Loaded prompt asset %s v%s (sha256: %s…%s)",
-                asset.prompt_id, asset.version, asset.sha256[:12],
+                asset.prompt_id,
+                asset.version,
+                asset.sha256[:12],
                 ", integrity-verified" if expected is not None else "",
             )
         except (KeyError, TypeError, ValueError) as exc:

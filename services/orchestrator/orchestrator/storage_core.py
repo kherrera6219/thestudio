@@ -5,6 +5,7 @@ and the low-level JSON/datetime helpers used by every domain storage module.
 
 Do not import domain storage modules from here (would create circular imports).
 """
+
 from __future__ import annotations
 
 import json
@@ -46,9 +47,7 @@ def db_connect(settings: Settings) -> Any:
         raise RuntimeError("psycopg dependency is not installed")
     # prepare_threshold=None disables psycopg's automatic server-side prepared
     # statements, kept for parity with the pooled path.
-    return psycopg.connect(
-        settings.migration_postgres_url, autocommit=True, prepare_threshold=None
-    )
+    return psycopg.connect(settings.migration_postgres_url, autocommit=True, prepare_threshold=None)
 
 
 def init_connection_pool(settings: Settings) -> ConnectionPool:
@@ -98,9 +97,7 @@ def get_connection() -> Iterator[Any]:
     has not been initialized via ``init_connection_pool``.
     """
     if _pool is None:
-        raise RuntimeError(
-            "connection pool is not initialized; call init_connection_pool() first"
-        )
+        raise RuntimeError("connection pool is not initialized; call init_connection_pool() first")
     with _pool.connection() as conn:
         yield conn
 
@@ -147,13 +144,7 @@ class FactoryJsonEncoder(json.JSONEncoder):
 
 def factory_json_dumps(payload: Any) -> str:
     """Consistently dump JSON using the factory encoder."""
-    return json.dumps(
-        payload,
-        cls=FactoryJsonEncoder,
-        separators=(",", ":"),
-        sort_keys=True
-    )
-
+    return json.dumps(payload, cls=FactoryJsonEncoder, separators=(",", ":"), sort_keys=True)
 
 
 _DIAGNOSTIC_TABLES: tuple[str, ...] = (

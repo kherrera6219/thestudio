@@ -163,6 +163,4 @@ def test_credentials_are_read_from_environment_only(monkeypatch) -> None:
     monkeypatch.delenv("MIGRATE_SOURCE_ACCESS_KEY", raising=False)
     monkeypatch.delenv("MIGRATE_SOURCE_SECRET_KEY", raising=False)
     with pytest.raises(SystemExit, match="MIGRATE_SOURCE_ACCESS_KEY"):
-        mig.main(
-            ["--source-endpoint", "http://a", "--dest-endpoint", "http://b", "--bucket", "b"]
-        )
+        mig.main(["--source-endpoint", "http://a", "--dest-endpoint", "http://b", "--bucket", "b"])

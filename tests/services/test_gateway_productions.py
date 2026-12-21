@@ -1,4 +1,5 @@
 """Gateway routes for the studio player (build-out PR 7)."""
+
 from __future__ import annotations
 
 import importlib
@@ -51,17 +52,21 @@ def test_read_and_review_routes(api) -> None:
     assert calls[-1][1] == "/internal/productions/prod-1/masters/a1/provenance"
     done = client.post("/v1/productions/prod-1/review", json={"decision": "approve"})
     assert done.status_code == 200
-    assert calls[-1] == ("POST", "/internal/productions/prod-1/review",
-                         {"decision": "approve", "notes": "", "master_asset_id": None,
-                          "reviewer": "operator"})
+    assert calls[-1] == (
+        "POST",
+        "/internal/productions/prod-1/review",
+        {"decision": "approve", "notes": "", "master_asset_id": None, "reviewer": "operator"},
+    )
     assert client.post("/v1/productions/prod-1/review", json={"decision": "x"}).status_code == 422
 
 
 def test_asset_content_proxy(api, monkeypatch) -> None:
     client, _ = api
-    answers = {"a1": httpx.Response(200, content=b"....ftyp", headers={"content-type": "video/mp4"}),
-               "a2": httpx.Response(404, json={"detail": "asset not found"}),
-               "a3": httpx.Response(503, json={"detail": "down"})}
+    answers = {
+        "a1": httpx.Response(200, content=b"....ftyp", headers={"content-type": "video/mp4"}),
+        "a2": httpx.Response(404, json={"detail": "asset not found"}),
+        "a3": httpx.Response(503, json={"detail": "down"}),
+    }
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -70,8 +75,11 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
             raise httpx.ConnectError("refused")
         return answers[request.url.path.split("/")[-2]]
 
-    monkeypatch.setattr(gateway, "_create_internal_client",
-                        lambda timeout: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(
+        gateway,
+        "_create_internal_client",
+        lambda timeout: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
     ok = client.get("/v1/productions/p1/assets/a1/content")
     assert ok.status_code == 200 and ok.content == b"....ftyp"
     assert ok.headers["content-type"] == "video/mp4" and seen[0].headers["x-api-key"] == "internal"
@@ -86,33 +94,56 @@ def test_console_production_steps(api) -> None:
     vault = {"GEMINI_API_KEY": "sk-secret-value"}
     created = client.post("/v1/productions", json={"title": "Paper Boat"})
     assert created.status_code == 201
-    assert calls[-1] == ("POST", "/internal/productions",
-                         {"title": "Paper Boat", "tier": "short", "brief": {}})
+    assert calls[-1] == (
+        "POST",
+        "/internal/productions",
+        {"title": "Paper Boat", "tier": "short", "brief": {}},
+    )
     assert client.post("/v1/productions", json={"title": ""}).status_code == 422
 
-    client.post("/v1/productions/p1/producer",
-                json={"message": "a boat", "history": [], "vault": vault})
-    assert calls[-1] == ("POST", "/internal/productions/p1/producer",
-                         {"vault": vault, "message": "a boat", "history": []})
+    client.post(
+        "/v1/productions/p1/producer", json={"message": "a boat", "history": [], "vault": vault}
+    )
+    assert calls[-1] == (
+        "POST",
+        "/internal/productions/p1/producer",
+        {"vault": vault, "message": "a boat", "history": []},
+    )
     client.post("/v1/productions/p1/rights-review", json={"vault": vault})
     assert calls[-1] == ("POST", "/internal/productions/p1/rights-review", {"vault": vault})
     client.post("/v1/productions/p1/lock-brief", json={"cost_cap_usd": 20})
-    assert calls[-1] == ("POST", "/internal/productions/p1/lock-brief",
-                         {"cost_cap_usd": 20.0, "locked_by": "operator"})
-    client.post("/v1/productions/p1/lock-brief",
-                json={"cost_cap_usd": 20, "rights_override_note": "original story"})
+    assert calls[-1] == (
+        "POST",
+        "/internal/productions/p1/lock-brief",
+        {"cost_cap_usd": 20.0, "locked_by": "operator"},
+    )
+    client.post(
+        "/v1/productions/p1/lock-brief",
+        json={"cost_cap_usd": 20, "rights_override_note": "original story"},
+    )
     assert calls[-1][2]["rights_override_note"] == "original story"
-    assert client.post("/v1/productions/p1/lock-brief", json={"cost_cap_usd": -1}).status_code == 422
+    assert (
+        client.post("/v1/productions/p1/lock-brief", json={"cost_cap_usd": -1}).status_code == 422
+    )
     client.post("/v1/productions/p1/script", json={})
     assert calls[-1] == ("POST", "/internal/productions/p1/script", {"vault": {}})
     client.post("/v1/productions/p1/approve-estimate", json={"cost_cap_usd": 25})
-    assert calls[-1] == ("POST", "/internal/productions/p1/approve-estimate",
-                         {"cost_cap_usd": 25.0, "approved_by": "operator"})
-    assert client.post("/v1/productions/p1/approve-estimate",
-                       json={"cost_cap_usd": 0}).status_code == 422
+    assert calls[-1] == (
+        "POST",
+        "/internal/productions/p1/approve-estimate",
+        {"cost_cap_usd": 25.0, "approved_by": "operator"},
+    )
+    assert (
+        client.post("/v1/productions/p1/approve-estimate", json={"cost_cap_usd": 0}).status_code
+        == 422
+    )
     started = client.post("/v1/productions/p1/produce", json={"vault": vault})
     assert started.status_code == 202
-    assert calls[-1] == ("POST", "/internal/productions/p1/produce", {"vault": vault, "wait": False})
+    assert calls[-1] == (
+        "POST",
+        "/internal/productions/p1/produce",
+        {"vault": vault, "wait": False},
+    )
     assert client.post("/v1/productions/bad.id/produce", json={}).status_code == 400
 
 
@@ -124,9 +155,11 @@ def test_console_read_routes(api) -> None:
     assert calls[-1] == ("GET", "/internal/productions/p1/assets", None)
     client.get("/v1/productions/p1/assets?kind=video")
     assert calls[-1] == ("GET", "/internal/productions/p1/assets", {"kind": "video"})
-    for public, internal in (("/v1/studio/spend", "/internal/studio/spend"),
-                             ("/v1/studio/providers", "/internal/studio/providers"),
-                             ("/v1/studio/benchmark", "/internal/studio/benchmark")):
+    for public, internal in (
+        ("/v1/studio/spend", "/internal/studio/spend"),
+        ("/v1/studio/providers", "/internal/studio/providers"),
+        ("/v1/studio/benchmark", "/internal/studio/benchmark"),
+    ):
         assert client.get(public).status_code == 200
         assert calls[-1] == ("GET", internal, None)
     client.post("/v1/studio/benchmark", json={"label": "nightly"})
@@ -134,17 +167,25 @@ def test_console_read_routes(api) -> None:
     assert client.get("/v1/productions/p1/acts").status_code == 200
     assert calls[-1] == ("GET", "/internal/productions/p1/acts", None)
     client.post("/v1/productions/p1/acts/2/review", json={"decision": "approve"})
-    assert calls[-1] == ("POST", "/internal/productions/p1/acts/2/review",
-                         {"decision": "approve", "notes": "", "reviewer": "operator"})
-    assert client.post("/v1/productions/p1/acts/0/review",
-                       json={"decision": "approve"}).status_code == 422
+    assert calls[-1] == (
+        "POST",
+        "/internal/productions/p1/acts/2/review",
+        {"decision": "approve", "notes": "", "reviewer": "operator"},
+    )
+    assert (
+        client.post("/v1/productions/p1/acts/0/review", json={"decision": "approve"}).status_code
+        == 422
+    )
     client.post("/v1/productions/p1/cleanup", json={})
     assert calls[-1] == ("POST", "/internal/productions/p1/cleanup", {"dry_run": True})
     assert client.get("/v1/productions/p1/bible").status_code == 200
     assert calls[-1] == ("GET", "/internal/productions/p1/bible", None)
     client.get("/v1/studio/references", params={"q": "pip", "kind": "character"})
-    assert calls[-1] == ("GET", "/internal/studio/references",
-                         {"limit": 20, "q": "pip", "kind": "character"})
+    assert calls[-1] == (
+        "GET",
+        "/internal/studio/references",
+        {"limit": 20, "q": "pip", "kind": "character"},
+    )
 
 
 def test_least_privilege_and_rate_limit(monkeypatch) -> None:
@@ -152,21 +193,41 @@ def test_least_privilege_and_rate_limit(monkeypatch) -> None:
     per-key rate limit still applies to studio routes (moved from the mission tests)."""
     monkeypatch.setattr(gateway, "GATEWAY_ADMIN_BYPASS", False)
     monkeypatch.setattr(gateway, "AUTH_MODE", "api_key")
-    monkeypatch.setattr(gateway, "_gateway_api_key_roles", lambda: {
-        "read-key": {"read"}, "mutate-key": {"mutate", "read"}, "admin-key": {"admin", "mutate", "read"},
-    })
+    monkeypatch.setattr(
+        gateway,
+        "_gateway_api_key_roles",
+        lambda: {
+            "read-key": {"read"},
+            "mutate-key": {"mutate", "read"},
+            "admin-key": {"admin", "mutate", "read"},
+        },
+    )
 
     async def fake_post(path: str, *, json_body=None, params=None, timeout=4.0) -> Any:
         return {"ok": True, "path": path}
 
     monkeypatch.setattr(gateway, "_proxy_post_internal", fake_post)
     with TestClient(gateway.app) as client:
-        assert client.post("/v1/productions", json={"title": "x"},
-                           headers={"x-api-key": "read-key"}).status_code == 403
-        assert client.post("/v1/productions", json={"title": "x"},
-                           headers={"x-api-key": "mutate-key"}).status_code == 201
-        assert client.post("/v1/maintenance/backup", headers={"x-api-key": "mutate-key"}).status_code == 403
-        assert client.post("/v1/maintenance/backup", headers={"x-api-key": "admin-key"}).status_code == 200
+        assert (
+            client.post(
+                "/v1/productions", json={"title": "x"}, headers={"x-api-key": "read-key"}
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/v1/productions", json={"title": "x"}, headers={"x-api-key": "mutate-key"}
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post("/v1/maintenance/backup", headers={"x-api-key": "mutate-key"}).status_code
+            == 403
+        )
+        assert (
+            client.post("/v1/maintenance/backup", headers={"x-api-key": "admin-key"}).status_code
+            == 200
+        )
 
     monkeypatch.setattr(gateway, "API_RATE_LIMIT_PER_MINUTE", 1)
     monkeypatch.setattr(gateway, "GATEWAY_ADMIN_BYPASS", True)

@@ -102,9 +102,7 @@ def test_migrations_use_direct_url_not_pgbouncer(tmp_path: Path) -> None:
         internal_service_api_key="worker-key",
         readonly_api_key="viewer-key",
         extra_api_keys="",
-        migration_postgres_url_override=(
-            "postgresql://u:p@postgres:5432/ulr?sslmode=verify-full"
-        ),
+        migration_postgres_url_override=("postgresql://u:p@postgres:5432/ulr?sslmode=verify-full"),
     )
 
     seen_urls: list[str] = []

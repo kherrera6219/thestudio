@@ -45,9 +45,7 @@ def test_default_minio_access_key_in_production_raises(monkeypatch) -> None:
     except RuntimeError as exc:
         assert "default object-storage credentials" in str(exc)
     else:
-        raise AssertionError(
-            "expected RuntimeError for default MinIO access key in production"
-        )
+        raise AssertionError("expected RuntimeError for default MinIO access key in production")
 
 
 def test_default_minio_secret_key_in_production_raises(monkeypatch) -> None:
@@ -60,9 +58,7 @@ def test_default_minio_secret_key_in_production_raises(monkeypatch) -> None:
     except RuntimeError as exc:
         assert "default object-storage credentials" in str(exc)
     else:
-        raise AssertionError(
-            "expected RuntimeError for default MinIO secret key in production"
-        )
+        raise AssertionError("expected RuntimeError for default MinIO secret key in production")
 
 
 def test_real_minio_credentials_in_production_ok(monkeypatch) -> None:

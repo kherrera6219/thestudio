@@ -30,8 +30,10 @@ def test_parse_args_defaults(monkeypatch) -> None:
 
 def test_run_returns_zero_when_thresholds_met(monkeypatch, capsys) -> None:
     async def _send_success(_client, _base_url, _index, _semaphore, **_kwargs):
-        return [perf_smoke.Sample(status_code=201, latency_seconds=0.05),
-                perf_smoke.Sample(status_code=200, latency_seconds=0.02)]
+        return [
+            perf_smoke.Sample(status_code=201, latency_seconds=0.05),
+            perf_smoke.Sample(status_code=200, latency_seconds=0.02),
+        ]
 
     monkeypatch.setattr(perf_smoke, "_send_production_flow", _send_success)
     args = argparse.Namespace(
@@ -53,10 +55,14 @@ def test_run_returns_zero_when_thresholds_met(monkeypatch, capsys) -> None:
 def test_run_returns_one_when_success_rate_or_latency_fail(monkeypatch, capsys) -> None:
     async def _send_mixed(_client, _base_url, index, _semaphore, **_kwargs):
         if index == 0:
-            return [perf_smoke.Sample(status_code=500, latency_seconds=0.2),
-                    perf_smoke.Sample(status_code=599, latency_seconds=0.0)]
-        return [perf_smoke.Sample(status_code=201, latency_seconds=2.5),
-                perf_smoke.Sample(status_code=200, latency_seconds=2.5)]
+            return [
+                perf_smoke.Sample(status_code=500, latency_seconds=0.2),
+                perf_smoke.Sample(status_code=599, latency_seconds=0.0),
+            ]
+        return [
+            perf_smoke.Sample(status_code=201, latency_seconds=2.5),
+            perf_smoke.Sample(status_code=200, latency_seconds=2.5),
+        ]
 
     monkeypatch.setattr(perf_smoke, "_send_production_flow", _send_mixed)
     args = argparse.Namespace(

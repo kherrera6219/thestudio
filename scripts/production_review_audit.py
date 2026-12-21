@@ -193,8 +193,7 @@ def check_compose_environment_profile_controls() -> AuditResult:
         missing_items.append("docker-compose missing redis tls staging entrypoint")
     if "internal_service_api_key: ${internal_service_api_key:-}" not in compose_text:
         missing_items.append(
-            "docker-compose missing INTERNAL_SERVICE_API_KEY "
-            "wiring for internal callers"
+            "docker-compose missing INTERNAL_SERVICE_API_KEY wiring for internal callers"
         )
     if "agent_service_key_mode: strict" not in prod_compose_text:
         missing_items.append("prod overlay missing strict agent service key mode")
@@ -287,7 +286,9 @@ def check_documentation_drift_controls() -> AuditResult:
         REPO_ROOT / "docs" / "openapi" / "api-gateway.v1.json",
         REPO_ROOT / "docs" / "openapi" / "orchestrator.v1.json",
     ]
-    missing_items = [f"missing {path.relative_to(REPO_ROOT)}" for path in required_paths if not path.exists()]
+    missing_items = [
+        f"missing {path.relative_to(REPO_ROOT)}" for path in required_paths if not path.exists()
+    ]
 
     if "python scripts/validate_documentation.py" not in makefile:
         missing_items.append("make validate does not run documentation validation")
@@ -371,7 +372,9 @@ def check_mission_control_typescript_strict() -> AuditResult:
 def check_mission_control_e2e_controls() -> AuditResult:
     package_json = _read_text(REPO_ROOT / "apps" / "mission-control" / "package.json").lower()
     ci_text = _read_text(REPO_ROOT / ".github" / "workflows" / "ci.yml").lower()
-    playwright_config = _read_text(REPO_ROOT / "apps" / "mission-control" / "playwright.config.ts").lower()
+    playwright_config = _read_text(
+        REPO_ROOT / "apps" / "mission-control" / "playwright.config.ts"
+    ).lower()
     gitignore = _read_text(REPO_ROOT / ".gitignore").lower()
     e2e_dir = REPO_ROOT / "apps" / "mission-control" / "e2e"
     required_specs = [
@@ -388,8 +391,13 @@ def check_mission_control_e2e_controls() -> AuditResult:
     if "playwright install" not in ci_text:
         missing_items.append("ci workflow missing playwright browser install step")
     if 'testdir: "./e2e"' not in playwright_config or "testignore" not in playwright_config:
-        missing_items.append("mission-control Playwright config missing web e2e directory or electron exclusion")
-    if 'trace: "on-first-retry"' not in playwright_config or 'reporter: "list"' not in playwright_config:
+        missing_items.append(
+            "mission-control Playwright config missing web e2e directory or electron exclusion"
+        )
+    if (
+        'trace: "on-first-retry"' not in playwright_config
+        or 'reporter: "list"' not in playwright_config
+    ):
         missing_items.append("mission-control Playwright config missing trace/report hygiene")
     missing_specs = [spec for spec in required_specs if not (e2e_dir / spec).exists()]
     if missing_specs:
@@ -447,7 +455,7 @@ def check_release_trust_controls() -> AuditResult:
         missing_items.append("workflow tokens missing: " + ", ".join(missing_tokens))
     if not policy_path.exists():
         missing_items.append(f"missing policy file: {policy_path}")
-    if 'tags:' not in ci_text or '"v*"' not in ci_text:
+    if "tags:" not in ci_text or '"v*"' not in ci_text:
         missing_items.append("ci workflow missing release tag push trigger")
     passed = not missing_items
     return _result(
@@ -625,9 +633,7 @@ def check_slo_and_dora_controls() -> AuditResult:
     return _result(
         check_id="OBS-011",
         priority="HIGH",
-        description=(
-            "SLO burn alerts and DORA summary generation are configured"
-        ),
+        description=("SLO burn alerts and DORA summary generation are configured"),
         passed=passed,
         notes="; ".join(missing_items) if missing_items else "slo and dora controls present",
     )
@@ -700,9 +706,18 @@ def check_compliance_evidence_mapping() -> AuditResult:
 
 def check_no_committed_keys() -> AuditResult:
     import subprocess
+
     try:
-        res_pg = subprocess.run(["git", "log", "--all", "--", "deploy/postgres/certs/server.key"], capture_output=True, text=True)
-        res_rd = subprocess.run(["git", "log", "--all", "--", "deploy/redis/certs/redis.key"], capture_output=True, text=True)
+        res_pg = subprocess.run(
+            ["git", "log", "--all", "--", "deploy/postgres/certs/server.key"],
+            capture_output=True,
+            text=True,
+        )
+        res_rd = subprocess.run(
+            ["git", "log", "--all", "--", "deploy/redis/certs/redis.key"],
+            capture_output=True,
+            text=True,
+        )
         passed = not res_pg.stdout.strip() and not res_rd.stdout.strip()
         notes = "no key history traced" if passed else "key commits found in history"
     except Exception as e:
@@ -713,7 +728,7 @@ def check_no_committed_keys() -> AuditResult:
         priority="HIGH",
         description="No committed TLS key files are traced in git history",
         passed=passed,
-        notes=notes
+        notes=notes,
     )
 
 
@@ -722,13 +737,17 @@ def check_dr_drill_evidence() -> AuditResult:
     dr_files = list(evidence_dir.glob("dr_drill_phase26_*.json"))
     p17_files = list(evidence_dir.glob("phase17_dr_release_hardening_*.json"))
     passed = len(dr_files) > 0 or len(p17_files) > 0
-    notes = f"found {len(dr_files)} DR drills, {len(p17_files)} phase17 drills" if passed else "no DR drill files found"
+    notes = (
+        f"found {len(dr_files)} DR drills, {len(p17_files)} phase17 drills"
+        if passed
+        else "no DR drill files found"
+    )
     return _result(
         check_id="DR-001",
         priority="HIGH",
         description="Disaster recovery drill timed evidence file is present",
         passed=passed,
-        notes=notes
+        notes=notes,
     )
 
 
@@ -736,13 +755,17 @@ def check_prompt_assets_registry() -> AuditResult:
     prompt_dir = REPO_ROOT / "services" / "orchestrator" / "orchestrator" / "prompt_assets"
     json_files = list(prompt_dir.glob("*.json"))
     passed = len(json_files) >= 5
-    notes = f"found {len(json_files)} JSON prompt files in registry" if passed else f"found {len(json_files)} files (required >= 5)"
+    notes = (
+        f"found {len(json_files)} JSON prompt files in registry"
+        if passed
+        else f"found {len(json_files)} files (required >= 5)"
+    )
     return _result(
         check_id="AI-001",
         priority="HIGH",
         description="Prompt assets folder contains >= 5 JSON registry files",
         passed=passed,
-        notes=notes
+        notes=notes,
     )
 
 
@@ -757,13 +780,13 @@ def check_safety_evals_tests() -> AuditResult:
         notes = f"found {len(tests)} test cases in safety_evals (required >= 8)"
     else:
         notes = "test_safety_evals.py not found"
-        
+
     return _result(
         check_id="AI-002",
         priority="HIGH",
         description="test_safety_evals.py exists and contains >= 8 tests",
         passed=passed,
-        notes=notes
+        notes=notes,
     )
 
 
@@ -775,13 +798,17 @@ def check_phases_evidence() -> AuditResult:
         if not matches:
             missing.append(phase)
     passed = not missing
-    notes = "all phase 22-25 evidence present" if passed else f"missing evidence for phases: {', '.join(missing)}"
+    notes = (
+        "all phase 22-25 evidence present"
+        if passed
+        else f"missing evidence for phases: {', '.join(missing)}"
+    )
     return _result(
         check_id="PHASE-001",
         priority="HIGH",
         description="Phase 22-25 evidence files are present in docs/evidence/",
         passed=passed,
-        notes=notes
+        notes=notes,
     )
 
 

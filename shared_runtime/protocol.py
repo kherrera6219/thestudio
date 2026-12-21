@@ -137,9 +137,6 @@ def load_topics(path: Path) -> set[str]:
     stat = path.stat()
     topics = set(_read_topics_cached(str(path.resolve()), stat.st_mtime_ns, stat.st_size))
 
-
-
-
     if not topics:
         raise ProtocolValidationError("no topics configured")
     return topics

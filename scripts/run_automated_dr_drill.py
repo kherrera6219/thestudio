@@ -21,6 +21,7 @@ def run_cmd(args, check=True):
         raise RuntimeError(f"Command failed: {args}")
     return result
 
+
 def check_readyz(url):
     try:
         with urllib.request.urlopen(url, timeout=2) as response:  # nosec B310
@@ -28,8 +29,10 @@ def check_readyz(url):
     except Exception:
         return False
 
+
 def main():
     import argparse
+
     parser = argparse.ArgumentParser(description="Automated Timed DR Drill Orchestrator")
     parser.add_argument(
         "--dry-run",
@@ -56,7 +59,7 @@ def main():
     print(f"Mode: {'DRY-RUN' if is_dry_run else 'REAL RECOVERY DRILL'}")
 
     rto_start = time.time()
-    
+
     # 1. Validate service readiness before drill
     print("\n[1/5] Checking initial system readiness...")
     if is_dry_run:
@@ -72,24 +75,46 @@ def main():
     print("\n[2/5] Creating postgres backup...")
     backup_file = ""
     backup_manifest = ""
-    
+
     timestamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
     if is_dry_run:
         print("Dry-run: invoking simulated backup script...")
-        cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/backup_postgres.ps1", "-DryRun", "-Timestamp", timestamp]
+        cmd = [
+            "powershell",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/backup_postgres.ps1",
+            "-DryRun",
+            "-Timestamp",
+            timestamp,
+        ]
         run_cmd(cmd)
     else:
         print("Real-drill: invoking real backup script...")
-        cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/backup_postgres.ps1", "-Timestamp", timestamp]
+        cmd = [
+            "powershell",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/backup_postgres.ps1",
+            "-Timestamp",
+            timestamp,
+        ]
         run_cmd(cmd)
 
     # Find the backup file and manifest
     backup_dir = "backups"
-    backups = [f for f in os.listdir(backup_dir) if f.startswith(f"ulr_{timestamp}") and f.endswith(".sql")]
+    backups = [
+        f for f in os.listdir(backup_dir) if f.startswith(f"ulr_{timestamp}") and f.endswith(".sql")
+    ]
     if not backups:
         # fallback to newest
-        backups = sorted([f for f in os.listdir(backup_dir) if f.startswith("ulr_") and f.endswith(".sql")], reverse=True)
-    
+        backups = sorted(
+            [f for f in os.listdir(backup_dir) if f.startswith("ulr_") and f.endswith(".sql")],
+            reverse=True,
+        )
+
     if backups:
         backup_file = os.path.abspath(os.path.join(backup_dir, backups[0]))
         backup_manifest = backup_file + ".json"
@@ -112,7 +137,7 @@ def main():
     # 4. Perform recovery: bring compose stack back up and restore backup
     print("\n[4/5] Restoring services and importing database...")
     restore_start = time.time()
-    
+
     if is_dry_run:
         print("Dry-run: simulating compose up and postgres restore (sleeping 3s)")
         time.sleep(3)
@@ -120,24 +145,35 @@ def main():
         # Bring it up
         print("Executing: docker compose -f deploy/docker-compose.yaml up -d")
         run_cmd(["docker", "compose", "-f", "deploy/docker-compose.yaml", "up", "-d"])
-        
+
         # Wait a bit for postgres container to start accepting connections before running restore
         print("Waiting for Postgres port to open...")
         time.sleep(5)
-        
+
         # Run restore postgres. -Yes: this call is already gated behind the
         # DR drill's own --execute flag, so the operator's confirmation
         # already happened one level up — an interactive prompt here would
         # just hang this automated drill.
         print(f"Executing restore script with backup: {backup_file}")
-        run_cmd(["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/restore_postgres.ps1", "-BackupFile", backup_file, "-Yes"])
+        run_cmd(
+            [
+                "powershell",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "scripts/restore_postgres.ps1",
+                "-BackupFile",
+                backup_file,
+                "-Yes",
+            ]
+        )
 
     # 5. Measure stack recovery and verify readiness
     print("\n[5/5] Measuring time to service readiness (RTO calculation)...")
     passed = False
-    time_limit = 300 # 5 minutes timeout
+    time_limit = 300  # 5 minutes timeout
     elapsed = 0
-    
+
     while elapsed < time_limit:
         if is_dry_run:
             passed = True
@@ -145,22 +181,42 @@ def main():
         else:
             api_ready = check_readyz("http://localhost:8200/readyz")
             orchestrator_ready = check_readyz("http://localhost:8201/readyz")
-            
+
             # Also verify if postgres query works
             db_ready = False
             try:
-                db_res = run_cmd(["docker", "compose", "-f", "deploy/docker-compose.yaml", "exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "ulr", "-c", "select count(*) as missions from missions;"], check=False)
+                db_res = run_cmd(
+                    [
+                        "docker",
+                        "compose",
+                        "-f",
+                        "deploy/docker-compose.yaml",
+                        "exec",
+                        "-T",
+                        "postgres",
+                        "psql",
+                        "-U",
+                        "postgres",
+                        "-d",
+                        "ulr",
+                        "-c",
+                        "select count(*) as missions from missions;",
+                    ],
+                    check=False,
+                )
                 if db_res.returncode == 0:
                     db_ready = True
             except Exception:
                 pass
-                
+
             if api_ready and orchestrator_ready and db_ready:
                 passed = True
                 print("All health checks and DB queries are PASSING!")
                 break
-            
-            print(f"Waiting for services... (elapsed: {int(elapsed)}s) [API: {api_ready}, ORCH: {orchestrator_ready}, DB: {db_ready}]")
+
+            print(
+                f"Waiting for services... (elapsed: {int(elapsed)}s) [API: {api_ready}, ORCH: {orchestrator_ready}, DB: {db_ready}]"
+            )
             time.sleep(5)
             elapsed = time.time() - restore_start
 
@@ -192,7 +248,7 @@ def main():
         "rto_seconds": rto_seconds,
         "restore_passed": passed,
         "latest_backup": backup_file,
-        "latest_backup_manifest": backup_manifest if os.path.exists(backup_manifest) else None
+        "latest_backup_manifest": backup_manifest if os.path.exists(backup_manifest) else None,
     }
 
     with open(evidence_path, "w", encoding="utf-8") as f:
@@ -206,6 +262,7 @@ def main():
 
     # Propagate the drill outcome so callers (e.g. `make dr`, CI) fail on a failed drill.
     return 0 if passed else 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

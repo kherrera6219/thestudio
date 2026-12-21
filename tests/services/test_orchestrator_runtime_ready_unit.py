@@ -34,7 +34,9 @@ def _app(**state):
 
 def test_ready_when_redis_and_schema_succeed(monkeypatch):
     calls = []
-    monkeypatch.setattr(runtime.storage, "ensure_db_schema", lambda settings: calls.append(settings))
+    monkeypatch.setattr(
+        runtime.storage, "ensure_db_schema", lambda settings: calls.append(settings)
+    )
     fake = _FakeRedis()
     app = _app(redis=fake)
 

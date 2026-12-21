@@ -32,7 +32,13 @@ PLATFORM_SPECS: Final[dict[str, PlatformSpec]] = {
     "youtube": PlatformSpec("youtube", "YouTube", "16:9", 1920, 1080),
     "facebook": PlatformSpec("facebook", "Facebook video", "16:9", 1920, 1080),
     "film_master": PlatformSpec(
-        "film_master", "Film master", "16:9", 3840, 2160, fps=24, target_lufs=-24.0,
+        "film_master",
+        "Film master",
+        "16:9",
+        3840,
+        2160,
+        fps=24,
+        target_lufs=-24.0,
         captions_required=False,
     ),
 }
@@ -88,9 +94,7 @@ def check_master(
     if duration_s <= 0:
         issues.append(f"{spec.label}: duration must be positive")
     elif spec.max_duration_s is not None and duration_s > spec.max_duration_s:
-        issues.append(
-            f"{spec.label}: duration {duration_s:.1f}s exceeds {spec.max_duration_s}s"
-        )
+        issues.append(f"{spec.label}: duration {duration_s:.1f}s exceeds {spec.max_duration_s}s")
     if fps is not None and abs(fps - spec.fps) > 0.01:
         issues.append(f"{spec.label}: frame rate {fps:g}, expected {spec.fps}")
     if integrated_lufs is not None and abs(integrated_lufs - spec.target_lufs) > lufs_tolerance:

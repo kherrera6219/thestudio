@@ -90,7 +90,9 @@ def test_llm_recommendation_provider_and_override_branches(monkeypatch) -> None:
     # fallback, which picks up the configured OPENAI_MODEL.
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("OPENAI_MODEL", "gpt-6.1-terrea")
-    monkeypatch.setattr(agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_ops_fast"})
+    monkeypatch.setattr(
+        agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_ops_fast"}
+    )
     rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
     assert rec["provider"] == "gemini"
     assert rec["fallback_model"] == "gpt-6.1-terrea"
@@ -122,7 +124,9 @@ def test_llm_recommendation_provider_and_override_branches(monkeypatch) -> None:
     monkeypatch.setenv("LLM_PROVIDER", "")
     monkeypatch.setenv("OPENAI_API_KEY", "")
     monkeypatch.setenv("GEMINI_API_KEY", "g-test-key")
-    monkeypatch.setattr(agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_flash_high"})
+    monkeypatch.setattr(
+        agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_flash_high"}
+    )
     rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
     assert rec["provider"] == "gemini"
 
@@ -148,7 +152,9 @@ def test_llm_recommendation_provider_and_override_branches(monkeypatch) -> None:
     # Fallback rewrite leaves a non-placeholder OPENAI_MODEL untouched.
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("OPENAI_MODEL", "gpt-4.1")
-    monkeypatch.setattr(agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_ops_fast"})
+    monkeypatch.setattr(
+        agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_ops_fast"}
+    )
     rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
     assert rec["fallback_model"] == "gpt-4.1"
 
@@ -196,7 +202,9 @@ def test_llm_recommendation_ignores_incomplete_vault_override(monkeypatch) -> No
     # env-based resolution instead.
     cfg = importlib.import_module("orchestrator.llm_delegation.config")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setattr(agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_flash_high"})
+    monkeypatch.setattr(
+        agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_flash_high"}
+    )
 
     token = cfg.current_vault_secrets.set({"llm_provider": "anthropic", "llm_model": ""})
     try:

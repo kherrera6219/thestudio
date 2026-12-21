@@ -87,6 +87,9 @@ jobs:
       - name: Lint
         run: ruff check services shared_runtime tests scripts
 
+      - name: Format check
+        run: ruff format --check services shared_runtime tests scripts
+
       - name: Mission Control Lint
         run: npm run lint
         working-directory: apps/mission-control

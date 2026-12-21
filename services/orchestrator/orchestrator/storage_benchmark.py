@@ -20,7 +20,9 @@ def _row(row: Any) -> dict[str, Any]:
     return {
         "run_id": row[0],
         "label": row[1],
-        "aggregate": {"average": float(average) if isinstance(average, Decimal | float | int) else None},
+        "aggregate": {
+            "average": float(average) if isinstance(average, Decimal | float | int) else None
+        },
         "results": results,
         "models": models,
         "created_at": created.isoformat() if isinstance(created, datetime) else str(created),
@@ -46,7 +48,13 @@ def record_run(
                 VALUES (%s, %s, %s, %s::jsonb, %s::jsonb)
                 RETURNING run_id, label, average_score, results_json, models_json, created_at
                 """,
-                (run_id, str(label or "")[:120], average_score, json.dumps(results), json.dumps(models)),
+                (
+                    run_id,
+                    str(label or "")[:120],
+                    average_score,
+                    json.dumps(results),
+                    json.dumps(models),
+                ),
             )
             return _row(cur.fetchone())
 

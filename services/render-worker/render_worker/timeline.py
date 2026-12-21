@@ -129,22 +129,31 @@ def parse_spec(raw: dict[str, Any], probes: dict[str, dict[str, Any]] | None = N
         clips.append(
             Clip(
                 name=name,
-                duration_s=_num(item.get("duration_s"), f"clip {index} duration_s", low=MIN_SLOT_S, high=600),
+                duration_s=_num(
+                    item.get("duration_s"), f"clip {index} duration_s", low=MIN_SLOT_S, high=600
+                ),
                 in_s=_num(item.get("in_s", 0), f"clip {index} in_s", low=0, high=3600),
                 still=bool(item.get("still")),
                 has_audio=bool((probes.get(name) or {}).get("has_audio")),
             )
         )
     voice = tuple(
-        Cue(safe_name(v.get("name")), _num(v.get("start_s", 0), "voice start_s", low=0, high=36000),
-            _num(v.get("gain_db", 0), "voice gain_db", low=-60, high=20))
+        Cue(
+            safe_name(v.get("name")),
+            _num(v.get("start_s", 0), "voice start_s", low=0, high=36000),
+            _num(v.get("gain_db", 0), "voice gain_db", low=-60, high=20),
+        )
         for v in (raw.get("voice") or [])
         if isinstance(v, dict)
     )
     music = None
     if isinstance(raw.get("music"), dict):
         m = raw["music"]
-        music = Cue(safe_name(m.get("name")), 0.0, _num(m.get("gain_db", -16), "music gain_db", low=-60, high=20))
+        music = Cue(
+            safe_name(m.get("name")),
+            0.0,
+            _num(m.get("gain_db", -16), "music gain_db", low=-60, high=20),
+        )
     captions = tuple(
         Caption(
             _num(c.get("start_s"), "caption start_s", low=0, high=36000),
@@ -185,12 +194,16 @@ def parse_chapters(raw: Any, duration_s: float) -> tuple[Marker, ...]:
     for index, item in enumerate(raw):
         if not isinstance(item, dict):
             raise SpecError(f"chapter {index} must be an object")
-        start = _num(item.get("start_s"), f"chapter {index} start_s", low=0, high=max(0.0, duration_s))
+        start = _num(
+            item.get("start_s"), f"chapter {index} start_s", low=0, high=max(0.0, duration_s)
+        )
         if markers and start <= markers[-1].start_s:
             raise SpecError("chapter starts must increase")
         if start >= duration_s:
             raise SpecError(f"chapter {index} starts after the cut ends")
-        title = " ".join("".join(ch if ch.isprintable() else " " for ch in str(item.get("title") or "")).split())
+        title = " ".join(
+            "".join(ch if ch.isprintable() else " " for ch in str(item.get("title") or "")).split()
+        )
         markers.append(Marker(round(start, 3), title[:MAX_CHAPTER_TITLE] or f"Chapter {index + 1}"))
     return tuple(markers)
 
@@ -245,7 +258,9 @@ def srt(captions: tuple[Caption, ...] | list[Caption]) -> str:
     blocks = []
     for index, cue in enumerate(captions, start=1):
         text = cue.text.replace("\r", "").strip()
-        blocks.append(f"{index}\n{_ts(cue.start_s)} --> {_ts(max(cue.end_s, cue.start_s + 0.1))}\n{text}\n")
+        blocks.append(
+            f"{index}\n{_ts(cue.start_s)} --> {_ts(max(cue.end_s, cue.start_s + 0.1))}\n{text}\n"
+        )
     return "\n".join(blocks)
 
 
@@ -284,7 +299,9 @@ def build_command(
     w, h, fps = spec.width, spec.height, spec.fps
     for n, clip in enumerate(spec.clips):
         src = add_input(clip.name, loop_s=clip.duration_s if clip.still else None)
-        trim = f"trim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f}," if not clip.still else ""
+        trim = (
+            f"trim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f}," if not clip.still else ""
+        )
         filters.append(
             f"[{src}:v]{trim}setpts=PTS-STARTPTS,"
             f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
@@ -336,14 +353,14 @@ def build_command(
         )
         mix.append("[music]")
     if len(mix) > 1:
-        filters.append(
-            f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[amix]"
-        )
+        filters.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[amix]")
         audio_label = "amix"
     else:
         audio_label = "acat"
-    silent = not spec.voice and spec.music is None and not any(
-        c.has_audio and not c.still for c in spec.clips
+    silent = (
+        not spec.voice
+        and spec.music is None
+        and not any(c.has_audio and not c.still for c in spec.clips)
     )
     if silent:
         # loudnorm turns pure digital silence into NaN and the AAC encoder fails.
@@ -369,14 +386,33 @@ def build_command(
     argv.extend(["-map_chapters", source])
     for key, value in spec.tags.items():
         argv.extend(["-metadata", f"{key}={value}"])
-    argv.extend([
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", str(spec.crf),
-        "-pix_fmt", "yuv420p", "-r", str(fps),
-        "-c:a", "aac", "-b:a", "192k", "-ar", str(SAMPLE_RATE),
-        "-movflags", "+faststart+use_metadata_tags",
-        "-threads", str(max(1, threads)),
-        "-t", f"{spec.duration_s:.3f}",
-        "-fs", str(int(max_output_bytes)),
-        output_path,
-    ])
+    argv.extend(
+        [
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            str(spec.crf),
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            str(fps),
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-ar",
+            str(SAMPLE_RATE),
+            "-movflags",
+            "+faststart+use_metadata_tags",
+            "-threads",
+            str(max(1, threads)),
+            "-t",
+            f"{spec.duration_s:.3f}",
+            "-fs",
+            str(int(max_output_bytes)),
+            output_path,
+        ]
+    )
     return argv

@@ -1,4 +1,5 @@
 """storage_agents.py — Agent heartbeat upserts and runtime event log."""
+
 from __future__ import annotations
 
 import hashlib
@@ -527,7 +528,9 @@ def create_agent_action_event(
     return insert_agent_action_event(settings, record)
 
 
-def prune_audit_tables(settings: Settings, retention_days: int | None = None) -> list[dict[str, Any]]:
+def prune_audit_tables(
+    settings: Settings, retention_days: int | None = None
+) -> list[dict[str, Any]]:
     """Delete audit rows older than the retention window via prune_audit_tables().
 
     Calls the SECURITY DEFINER SQL function (migration V008) so retention keeps

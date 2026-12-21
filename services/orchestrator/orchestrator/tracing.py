@@ -123,8 +123,10 @@ def trace_from_carrier(
 
 def trace_operation(operation_name: str, attributes: dict[str, Any] | None = None):
     """Decorator to trace a function call with OTEL spans."""
+
     def decorator(func):
         import functools
+
         if not _enabled():
             return func
 
@@ -132,6 +134,7 @@ def trace_operation(operation_name: str, attributes: dict[str, Any] | None = Non
         def wrapper(*args, **kwargs):
             try:
                 from opentelemetry import trace
+
                 tracer = trace.get_tracer(__name__)
                 with tracer.start_as_current_span(operation_name) as span:
                     if attributes:
@@ -145,6 +148,7 @@ def trace_operation(operation_name: str, attributes: dict[str, Any] | None = Non
         async def async_wrapper(*args, **kwargs):
             try:
                 from opentelemetry import trace
+
                 tracer = trace.get_tracer(__name__)
                 with tracer.start_as_current_span(operation_name) as span:
                     if attributes:
@@ -157,6 +161,7 @@ def trace_operation(operation_name: str, attributes: dict[str, Any] | None = Non
         if inspect.iscoroutinefunction(func):
             return async_wrapper
         return wrapper
+
     return decorator
 
 

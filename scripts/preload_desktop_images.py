@@ -11,6 +11,7 @@ Usage:
     python scripts/preload_desktop_images.py --tag v0.1.0
     python scripts/preload_desktop_images.py --dry-run
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,7 +36,6 @@ SERVICE_IMAGES = [
     "render-worker",
     "mission-control",
 ]
-
 
 
 @dataclass
@@ -203,7 +203,16 @@ def preload_images(
         cand = resolve_local_candidate(pub, short, tag)
         if cand:
             _, size_mb = inspect_image(cand)
-            statuses.append(ImageStatus(name=short, published=pub, target_tag=local, cached=True, source_tag=cand, size_mb=size_mb))
+            statuses.append(
+                ImageStatus(
+                    name=short,
+                    published=pub,
+                    target_tag=local,
+                    cached=True,
+                    source_tag=cand,
+                    size_mb=size_mb,
+                )
+            )
         else:
             statuses.append(ImageStatus(name=short, published=pub, target_tag=local, cached=False))
 
@@ -253,7 +262,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser.add_argument("--registry", default=DEFAULT_REGISTRY, help="Container registry URL")
     parser.add_argument("--tag", default=default_detected_tag, help="Image version tag")
-    parser.add_argument("--check", action="store_true", help="Check local cache status without pulling")
+    parser.add_argument(
+        "--check", action="store_true", help="Check local cache status without pulling"
+    )
     parser.add_argument("--dry-run", action="store_true", help="Print actions without downloading")
 
     args = parser.parse_args(argv)

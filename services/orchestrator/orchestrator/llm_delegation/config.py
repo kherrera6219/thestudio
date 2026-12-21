@@ -13,18 +13,20 @@ LOGGER = logging.getLogger(__name__)
 # keeps only a weak reference to a task).
 _BACKGROUND_TASKS: set[Any] = set()
 
-LLM_SAFETY_BLOCK_ENABLED = (
-    os.getenv("LLM_SAFETY_BLOCK_ENABLED", "false").strip().lower()
-    in {"1", "true", "yes"}
-)
+LLM_SAFETY_BLOCK_ENABLED = os.getenv("LLM_SAFETY_BLOCK_ENABLED", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+}
 
 # OWASP LLM01 (Prompt Injection) defense. When enabled, prompts whose injection
 # risk meets PROMPT_GUARD_BLOCK_LEVEL are blocked before reaching any provider;
 # otherwise the detection is logged and the call proceeds. Default: enabled.
-PROMPT_GUARD_BLOCK_ENABLED = (
-    os.getenv("PROMPT_GUARD_BLOCK_ENABLED", "true").strip().lower()
-    in {"1", "true", "yes"}
-)
+PROMPT_GUARD_BLOCK_ENABLED = os.getenv("PROMPT_GUARD_BLOCK_ENABLED", "true").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+}
 # Minimum risk level (low < medium < high < critical) that triggers a block.
 PROMPT_GUARD_BLOCK_LEVEL = os.getenv("PROMPT_GUARD_BLOCK_LEVEL", "high").strip().lower()
 
@@ -33,10 +35,11 @@ PROMPT_GUARD_BLOCK_LEVEL = os.getenv("PROMPT_GUARD_BLOCK_LEVEL", "high").strip()
 # guess about an unfamiliar product name. It is opt-in per call site (see
 # current_grounding_enabled) and this flag is the global kill switch, because
 # grounding introduces an input channel the operator did not author.
-GEMINI_GROUNDING_ENABLED = (
-    os.getenv("GEMINI_GROUNDING_ENABLED", "true").strip().lower()
-    in {"1", "true", "yes"}
-)
+GEMINI_GROUNDING_ENABLED = os.getenv("GEMINI_GROUNDING_ENABLED", "true").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+}
 
 current_mission_id: ContextVar[str | None] = ContextVar("current_mission_id", default=None)
 current_settings: ContextVar[Any | None] = ContextVar("current_settings", default=None)
@@ -64,12 +67,29 @@ current_phase_category: ContextVar[str] = ContextVar(
 )
 
 _HIGH_THINKING_FILE_TOKENS = (
-    "simulation", "combat", "tactical", "pathfind", "ai.", "ai/",
-    "crypto", "security", "auth", "cipher", "engine", "solver", "parser",
+    "simulation",
+    "combat",
+    "tactical",
+    "pathfind",
+    "ai.",
+    "ai/",
+    "crypto",
+    "security",
+    "auth",
+    "cipher",
+    "engine",
+    "solver",
+    "parser",
 )
 _MINIMAL_THINKING_FILES = (
-    "package.json", "tsconfig.json", "vite.config", ".eslintrc", ".prettierrc",
-    "index.html", ".gitignore", "dockerfile",
+    "package.json",
+    "tsconfig.json",
+    "vite.config",
+    ".eslintrc",
+    ".prettierrc",
+    "index.html",
+    ".gitignore",
+    "dockerfile",
 )
 _LOW_THINKING_EXTS = (".md", ".txt", ".css", ".scss", ".svg", ".toml", ".yaml", ".yml")
 
@@ -83,23 +103,42 @@ def select_adaptive_thinking_level(
     kind = str(task_kind or "codegen").strip().lower()
     if kind in {"architecture", "planning", "security", "repair", "qc_research", "audit"}:
         return "high"
-    files = [str(f or "").strip().lower().replace("\\", "/") for f in (target_files or []) if str(f or "").strip()]
+    files = [
+        str(f or "").strip().lower().replace("\\", "/")
+        for f in (target_files or [])
+        if str(f or "").strip()
+    ]
     if not files:
         return LLM_CODEGEN_THINKING_LEVEL
     if any(any(tok in f for tok in _HIGH_THINKING_FILE_TOKENS) for f in files):
         return "high"
-    if all(any(f.endswith(name) or f"/{name}" in f for name in _MINIMAL_THINKING_FILES) for f in files):
+    if all(
+        any(f.endswith(name) or f"/{name}" in f for name in _MINIMAL_THINKING_FILES) for f in files
+    ):
         return "minimal"
     if all(f.endswith(_LOW_THINKING_EXTS) for f in files):
         return "low"
     return "medium"
 
+
 # Lazy import to avoid circular — resolved at call time.
 def _record_usage_event(
-    settings, mission_id, agent_id, provider, model, inp, out, succeeded, route,
-    *, thinking_tokens: int = 0, duration_ms: int = 0,
-    phase_category: str | None = None, reasoning_effort: str | None = None,
-    cached_input_tokens: int = 0, cache_write_tokens: int = 0,
+    settings,
+    mission_id,
+    agent_id,
+    provider,
+    model,
+    inp,
+    out,
+    succeeded,
+    route,
+    *,
+    thinking_tokens: int = 0,
+    duration_ms: int = 0,
+    phase_category: str | None = None,
+    reasoning_effort: str | None = None,
+    cached_input_tokens: int = 0,
+    cache_write_tokens: int = 0,
 ):
     """Fire-and-forget token usage recording. Never raises."""
     if not settings:
@@ -117,8 +156,10 @@ def _record_usage_event(
         from .metrics import record_llm_usage as _record_metric_usage
 
         _record_metric_usage(
-            provider=provider, model=model,
-            input_tokens=int(inp or 0), output_tokens=int(out or 0),
+            provider=provider,
+            model=model,
+            input_tokens=int(inp or 0),
+            output_tokens=int(out or 0),
         )
     except Exception as exc:
         LOGGER.debug("failed to record prometheus llm usage metric: %s", exc)
@@ -129,11 +170,17 @@ def _record_usage_event(
         import asyncio as _asyncio
 
         from ..llm_cost_ledger import record_llm_usage as _record
+
         coro = _record(
-            settings=settings, mission_id=mission_id, agent_id=agent_id,
-            provider=provider, model=model,
-            input_tokens=inp, output_tokens=out,
-            call_succeeded=succeeded, routing_source=route,
+            settings=settings,
+            mission_id=mission_id,
+            agent_id=agent_id,
+            provider=provider,
+            model=model,
+            input_tokens=inp,
+            output_tokens=out,
+            call_succeeded=succeeded,
+            routing_source=route,
             thinking_tokens=int(thinking_tokens or 0),
             duration_ms=int(duration_ms or 0),
             phase_category=eff_phase,
@@ -208,4 +255,3 @@ _RETRYABLE_HTTP_ERRORS = (
 # Prevents oversized or adversarially crafted context from consuming the model
 # context window or injecting rogue instructions.
 _PROMPT_CONTEXT_MAX_BYTES = 4096
-

@@ -103,7 +103,10 @@ def ingredient(asset: dict[str, Any]) -> dict[str, Any]:
 def disclosure_for(platform: str) -> dict[str, str]:
     """The AI-disclosure step for one platform."""
     key = get_platform_spec(platform).key
-    entry = DISCLOSURES.get(key) or {"label": "AI-generated", "how": "Mark the upload as AI-generated."}
+    entry = DISCLOSURES.get(key) or {
+        "label": "AI-generated",
+        "how": "Mark the upload as AI-generated.",
+    }
     return {"platform": key, **entry}
 
 
@@ -144,7 +147,9 @@ def embedded_tags(manifest: dict[str, Any]) -> dict[str, str]:
 
 def c2pa_block(manifest: dict[str, Any], tags: dict[str, str]) -> dict[str, Any]:
     """What the render worker puts in the signed C2PA claim for this master."""
-    providers = sorted({str(i.get("provider")) for i in manifest.get("ingredients") or [] if i.get("provider")})
+    providers = sorted(
+        {str(i.get("provider")) for i in manifest.get("ingredients") or [] if i.get("provider")}
+    )
     return {
         "claim_generator": CLAIM_GENERATOR,
         "version": MANIFEST_SPEC,
@@ -207,6 +212,9 @@ def check_master(master: dict[str, Any]) -> list[str]:
     signing = prov.get("c2pa") or {}
     if signing.get("error"):
         issues.append(str(signing["error"]))
-    elif signing.get("signed") and str(signing.get("validation_state") or "").lower() not in {"valid", "trusted"}:
+    elif signing.get("signed") and str(signing.get("validation_state") or "").lower() not in {
+        "valid",
+        "trusted",
+    }:
         issues.append("the C2PA signature did not validate")
     return issues

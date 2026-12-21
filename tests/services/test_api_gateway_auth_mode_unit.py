@@ -70,9 +70,7 @@ def test_require_operator_access_api_key_mode_requires_key(monkeypatch) -> None:
         raise AssertionError("expected HTTPException for missing api key")
 
     # Unknown key -> 401
-    monkeypatch.setattr(
-        api_gateway_main, "_gateway_api_key_roles", lambda: {"good-key": {"read"}}
-    )
+    monkeypatch.setattr(api_gateway_main, "_gateway_api_key_roles", lambda: {"good-key": {"read"}})
     try:
         api_gateway_main._require_operator_access(x_api_key="bad-key", authorization=None)
     except HTTPException as exc:
@@ -144,9 +142,7 @@ def test_require_operator_access_hybrid_rejects_unknown_api_key(monkeypatch) -> 
     # own hybrid-mode X-API-Key branch.
     monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "hybrid")
     monkeypatch.setattr(api_gateway_main, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
-    monkeypatch.setattr(
-        api_gateway_main, "_gateway_api_key_roles", lambda: {"good-key": {"read"}}
-    )
+    monkeypatch.setattr(api_gateway_main, "_gateway_api_key_roles", lambda: {"good-key": {"read"}})
     try:
         api_gateway_main._require_operator_access(x_api_key="not-a-real-key", authorization=None)
     except HTTPException as exc:

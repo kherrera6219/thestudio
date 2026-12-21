@@ -104,7 +104,6 @@ def _initialize_app_state(app: FastAPI) -> None:
             LOGGER.error("failed to load envelope validator at startup: %s", exc)
 
 
-
 async def _ensure_db_ready(app: FastAPI) -> tuple[bool, bool]:
     _initialize_app_state(app)
     redis_ready, db_ready = await ensure_runtime_ready(app)
@@ -318,6 +317,7 @@ async def lifespan(app: FastAPI):
     # malformed prompt-assets directory must degrade (no prompts registered)
     # rather than crash startup.
     from .prompt_registry import load_prompt_assets
+
     try:
         await asyncio.to_thread(load_prompt_assets)
     except Exception:
@@ -325,9 +325,7 @@ async def lifespan(app: FastAPI):
 
     app.state.self_heal_task = asyncio.create_task(runtime_self_heal_loop(app))
     app.state.agent_heartbeat_task = asyncio.create_task(agent_heartbeat_loop(app))
-    app.state.protocol_bus_consumer_task = asyncio.create_task(
-        protocol_bus_consumer_loop(app)
-    )
+    app.state.protocol_bus_consumer_task = asyncio.create_task(protocol_bus_consumer_loop(app))
 
     yield
 
@@ -391,9 +389,7 @@ async def _factory_error_handler(request: Request, exc: FactoryError) -> JSONRes
 
 def _request_correlation_id(request) -> str:
     header = (
-        request.headers.get("x-request-id")
-        or request.headers.get("x-correlation-id")
-        or ""
+        request.headers.get("x-request-id") or request.headers.get("x-correlation-id") or ""
     ).strip()
     if header:
         return header[:128]
@@ -439,11 +435,9 @@ async def health() -> dict[str, Any]:
             redis_ready = False
             redis_healthy = False
 
-    (qdrant_ready, neo4j_ready, object_storage_ready), jaeger_ready = (
-        await asyncio.gather(
-            probe_optional_stores(app.state.settings, only_when_enabled=True),
-            probe_jaeger_ready(),
-        )
+    (qdrant_ready, neo4j_ready, object_storage_ready), jaeger_ready = await asyncio.gather(
+        probe_optional_stores(app.state.settings, only_when_enabled=True),
+        probe_jaeger_ready(),
     )
 
     # Cross-reference the active roster against recent heartbeats so missing agents
@@ -455,9 +449,7 @@ async def health() -> dict[str, Any]:
             heartbeats = await asyncio.to_thread(
                 storage.list_agent_heartbeats, app.state.settings, limit=200
             )
-            live_ids = {
-                str(h.get("agent_id", "")) for h in heartbeats if isinstance(h, dict)
-            }
+            live_ids = {str(h.get("agent_id", "")) for h in heartbeats if isinstance(h, dict)}
             for _agent in _roster():
                 if _agent.agent_id in live_ids:
                     agents_with_heartbeat.append(_agent.agent_id)
@@ -489,7 +481,9 @@ async def health() -> dict[str, Any]:
         # case every failed-audit artifact is refused. Reported alongside rather
         # than folded into object_storage_ready so neither masks the other.
         "object_storage_object_lock_ready": object_store.object_lock_ready(app.state.settings),
-        "object_storage_endpoint": app.state.settings.object_storage_endpoint if app.state.settings.object_storage_enabled else None,
+        "object_storage_endpoint": app.state.settings.object_storage_endpoint
+        if app.state.settings.object_storage_enabled
+        else None,
         "jaeger_ready": jaeger_ready,
         "agent_heartbeat_task_running": bool(
             agent_heartbeat_task is not None and not agent_heartbeat_task.done()

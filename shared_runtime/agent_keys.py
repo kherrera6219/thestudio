@@ -9,9 +9,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-AGENT_SERVICE_KEY_ENV_PATTERN = re.compile(
-    r"^(STUDIO|AGENT)_(\d{2})_([A-Z0-9_]+)_SERVICE_API_KEY$"
-)
+AGENT_SERVICE_KEY_ENV_PATTERN = re.compile(r"^(STUDIO|AGENT)_(\d{2})_([A-Z0-9_]+)_SERVICE_API_KEY$")
 
 LOGGER = logging.getLogger(__name__)
 
@@ -50,14 +48,18 @@ def validate_key_strength(key: str, agent_id: str | None = None) -> bool:
     if len(key) < _MIN_KEY_LENGTH:
         LOGGER.warning(
             "agent key for %s is too short (%d chars; minimum %d)",
-            label, len(key), _MIN_KEY_LENGTH,
+            label,
+            len(key),
+            _MIN_KEY_LENGTH,
         )
         return False
     entropy = _shannon_entropy(key)
     if entropy < _MIN_KEY_ENTROPY:
         LOGGER.warning(
             "agent key for %s has low entropy (%.2f bits; minimum %.1f)",
-            label, entropy, _MIN_KEY_ENTROPY,
+            label,
+            entropy,
+            _MIN_KEY_ENTROPY,
         )
         return False
     return True
@@ -200,6 +202,7 @@ def service_api_key_for_agent(
     LOGGER.debug("using fallback key for agent %s", normalized_agent_id or "<none>")
     return fallback_key
 
+
 def enforce_production_service_auth_config(
     *,
     environment: str,
@@ -222,9 +225,7 @@ def enforce_production_service_auth_config(
 
     normalized_mode = key_mode.strip().lower() or "shared"
     if normalized_mode != "strict":
-        raise RuntimeError(
-            f"{service_name} requires AGENT_SERVICE_KEY_MODE=strict in production"
-        )
+        raise RuntimeError(f"{service_name} requires AGENT_SERVICE_KEY_MODE=strict in production")
 
     normalized_fallback = service_api_key.strip()
     if normalized_fallback.lower() in PLACEHOLDER_SERVICE_API_KEYS:
@@ -232,9 +233,7 @@ def enforce_production_service_auth_config(
             f"{service_name} requires a non-placeholder SERVICE_API_KEY in production"
         )
     if not validate_key_strength(normalized_fallback, "fallback"):
-        raise RuntimeError(
-            f"{service_name} requires a strong SERVICE_API_KEY in production"
-        )
+        raise RuntimeError(f"{service_name} requires a strong SERVICE_API_KEY in production")
 
     for required_agent_id in required_agent_ids:
         normalized_agent_id = normalize_agent_id(required_agent_id)

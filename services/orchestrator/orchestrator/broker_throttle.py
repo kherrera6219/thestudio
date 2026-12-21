@@ -52,7 +52,9 @@ def record_rho_throttle(
             if target == "global":
                 _THROTTLES.clear()
             return {"active": False, "agent_target": target, "action": rate_limit_action}
-        raw_cooldown = _DEFAULT_COOLDOWN_SECONDS if cooldown_seconds is None else float(cooldown_seconds)
+        raw_cooldown = (
+            _DEFAULT_COOLDOWN_SECONDS if cooldown_seconds is None else float(cooldown_seconds)
+        )
         if isinstance(metadata, dict) and metadata.get("retry_after_seconds") is not None:
             with contextlib.suppress(TypeError, ValueError):
                 raw_cooldown = max(raw_cooldown, float(metadata["retry_after_seconds"]))

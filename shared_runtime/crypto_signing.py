@@ -106,7 +106,7 @@ def verify(public_key_pem: bytes, data: bytes, signature_b64: str) -> bool:
         digest = hashlib.sha256(data).digest()
         public_key.verify(signature, digest, ec.ECDSA(Prehashed(hashes.SHA256())))
         return True
-    except (InvalidSignature, ValueError, TypeError):
+    except InvalidSignature, ValueError, TypeError:
         return False
 
 
@@ -199,6 +199,6 @@ def verify_artifact(artifact_path: str | os.PathLike[str]) -> bool:
         return False
     try:
         record = json.loads(sidecar.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
     return verify_payload(path.read_bytes(), record)

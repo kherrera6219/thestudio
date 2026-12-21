@@ -7,6 +7,7 @@ Phase 3 — Protocol Bus activation:
 
 All Redis and HTTP I/O is faked so these run offline.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -24,6 +25,7 @@ if _ORCH not in sys.path:
 # ---------------------------------------------------------------------------
 # Fake async Redis modelling protocol-bus-mcp XADD output.
 # ---------------------------------------------------------------------------
+
 
 class FakeStreamRedis:
     """Minimal async Redis supporting xread over pre-seeded streams.
@@ -68,7 +70,9 @@ class FakeStreamRedis:
 
 
 class TimeoutThenDataRedis(FakeStreamRedis):
-    def __init__(self, seeded: dict[str, list[tuple[str, dict[str, str]]]], timeout_error: Exception):
+    def __init__(
+        self, seeded: dict[str, list[tuple[str, dict[str, str]]]], timeout_error: Exception
+    ):
         super().__init__(seeded)
         self._timeout_error = timeout_error
         self._timed_out = False
@@ -170,6 +174,7 @@ def _envelope_entry(protocol: str, content: dict[str, Any], sender: str = "AGENT
 # ---------------------------------------------------------------------------
 # ProtocolBusConsumer
 # ---------------------------------------------------------------------------
+
 
 class TestProtocolBusConsumer:
     def test_dispatches_message_to_handler(self):
@@ -446,6 +451,7 @@ class TestProtocolBusConsumer:
 # Alpha producer
 # ---------------------------------------------------------------------------
 
+
 def _producer_settings() -> Any:
     s = MagicMock()
     s.protocol_bus_url = "http://protocol-bus-mcp:8090"
@@ -499,9 +505,7 @@ class TestAlphaProducer:
         assert alpha["directive_type"] == "pod_manager_delegation"
 
     def test_alpha_payload_validates_against_bus_model(self):
-        bus_path = str(
-            Path(__file__).resolve().parents[2] / "services" / "protocol-bus-mcp"
-        )
+        bus_path = str(Path(__file__).resolve().parents[2] / "services" / "protocol-bus-mcp")
         if bus_path not in sys.path:
             sys.path.insert(0, bus_path)
         from orchestrator.protocol_bus_producer import send_alpha_directive
@@ -588,9 +592,7 @@ class TestEdcpProducerHelpers:
         return json.loads(captured[0].data)
 
     def test_all_protocol_helpers_validate_against_bus_models(self):
-        bus_path = str(
-            Path(__file__).resolve().parents[2] / "services" / "protocol-bus-mcp"
-        )
+        bus_path = str(Path(__file__).resolve().parents[2] / "services" / "protocol-bus-mcp")
         if bus_path not in sys.path:
             sys.path.insert(0, bus_path)
 
@@ -666,7 +668,9 @@ def test_decode_entry_accepts_redis_bytes_keys() -> None:
         "1-0",
         {
             b"envelope": json.dumps({"protocol": "delta"}).encode(),
-            b"payload": json.dumps({"audit_result": "pass", "findings": {"mission_id": "m-1"}}).encode(),
+            b"payload": json.dumps(
+                {"audit_result": "pass", "findings": {"mission_id": "m-1"}}
+            ).encode(),
             b"sender": b"AGENT-13-PODA-AUDIT",
         },
     )

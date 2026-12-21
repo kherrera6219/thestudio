@@ -4,6 +4,7 @@ Pure functions over production records (the API shape from ``storage_productions
 The heartbeat loop and the operations views use them so the Agents page shows real
 production work instead of the software factory's missions.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -21,8 +22,7 @@ _ART: Final[frozenset[str]] = frozenset(
     {"PRODUCTION_DESIGNER", "ART_REVIEWER", "CHARACTER_DESIGNER", "ENVIRONMENT_DESIGNER"}
 )
 _CAMERA: Final[frozenset[str]] = frozenset(
-    {"DP", "CONTINUITY", "SHOT_PHOTOREAL", "SHOT_STYLIZED", "SHOT_ANIMATION", "PERFORMANCE",
-     "VFX"}
+    {"DP", "CONTINUITY", "SHOT_PHOTOREAL", "SHOT_STYLIZED", "SHOT_ANIMATION", "PERFORMANCE", "VFX"}
 )
 
 # The roles each stage of a production keeps busy, by short code.
@@ -31,21 +31,41 @@ ROLES_BY_STATUS: Final[Mapping[str, frozenset[str]]] = {
     "draft": frozenset({"PRODUCER", "LEGAL", "LINE_PRODUCER", "AUDIENCE"}),
     # Story writes the script and storyboard against the locked brief.
     "brief_locked": frozenset(
-        {"PRODUCER", "DIRECTOR", "LINE_PRODUCER", "LEGAL", "STORYBOARD", "ARCHIVIST",
-         "AUDIENCE"}
+        {"PRODUCER", "DIRECTOR", "LINE_PRODUCER", "LEGAL", "STORYBOARD", "ARCHIVIST", "AUDIENCE"}
     )
     | _STORY,
     # References, shots, voice and music, checked by continuity, QC and safety.
     "in_production": frozenset(
-        {"DIRECTOR", "LINE_PRODUCER", "LEGAL", "VOICE", "COMPOSER", "SOUND_EFFECTS",
-         "CREATIVE_QC", "SAFETY", "VERSION_KEEPER", "RENDER_WRANGLER"}
+        {
+            "DIRECTOR",
+            "LINE_PRODUCER",
+            "LEGAL",
+            "VOICE",
+            "COMPOSER",
+            "SOUND_EFFECTS",
+            "CREATIVE_QC",
+            "SAFETY",
+            "VERSION_KEEPER",
+            "RENDER_WRANGLER",
+        }
     )
     | _ART
     | _CAMERA,
     # The cut, the mix, the masters and the screening.
     "in_review": frozenset(
-        {"PRODUCER", "DIRECTOR", "POST_SUPERVISOR", "MIX_REVIEWER", "EDITOR", "COLORIST",
-         "TITLES", "TECHNICAL_QC", "CREATIVE_QC", "PACKAGER", "VERSION_KEEPER"}
+        {
+            "PRODUCER",
+            "DIRECTOR",
+            "POST_SUPERVISOR",
+            "MIX_REVIEWER",
+            "EDITOR",
+            "COLORIST",
+            "TITLES",
+            "TECHNICAL_QC",
+            "CREATIVE_QC",
+            "PACKAGER",
+            "VERSION_KEEPER",
+        }
     ),
 }
 
@@ -111,8 +131,8 @@ def work_by_role(
 
     work: dict[str, list[str]] = {}
     for agent in STUDIO_ROSTER:
-        online = is_online(agent.agent_id) if progress is None else is_online(
-            agent.agent_id, progress
+        online = (
+            is_online(agent.agent_id) if progress is None else is_online(agent.agent_id, progress)
         )
         ids = by_code.get(agent.short_code, set()) if online else set()
         work[agent.agent_id] = sorted(ids)

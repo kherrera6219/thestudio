@@ -185,6 +185,7 @@ def test_upsert_agent_heartbeat_handles_emit_failures(monkeypatch) -> None:
 
     assert record["agent_id"] == "AGENT-01-PM"
 
+
 def test_probe_agent_health_and_process_rss() -> None:
     from orchestrator.heartbeat_service import get_process_rss_bytes, probe_agent_health
 
@@ -236,27 +237,69 @@ def test_state_for_agent_branches() -> None:
     }
 
     # db_ready=False
-    assert _state_for_agent(category="executive", short_code="CEO", queue_depth=1, runtime={**runtime_base, "db_ready": False}) == "ERROR"
+    assert (
+        _state_for_agent(
+            category="executive",
+            short_code="CEO",
+            queue_depth=1,
+            runtime={**runtime_base, "db_ready": False},
+        )
+        == "ERROR"
+    )
 
     # protocol_ready=False for executive / pod_manager / pod_audit
-    assert _state_for_agent(category="executive", short_code="CEO", queue_depth=1, runtime={**runtime_base, "protocol_ready": False}) == "ERROR"
+    assert (
+        _state_for_agent(
+            category="executive",
+            short_code="CEO",
+            queue_depth=1,
+            runtime={**runtime_base, "protocol_ready": False},
+        )
+        == "ERROR"
+    )
 
     # redis_ready=False for BROKER / IS / CEO
-    assert _state_for_agent(category="support", short_code="BROKER", queue_depth=1, runtime={**runtime_base, "redis_ready": False}) == "ERROR"
-
+    assert (
+        _state_for_agent(
+            category="support",
+            short_code="BROKER",
+            queue_depth=1,
+            runtime={**runtime_base, "redis_ready": False},
+        )
+        == "ERROR"
+    )
 
     # queue_depth <= 0
-    assert _state_for_agent(category="support", short_code="ACC", queue_depth=0, runtime=runtime_base) == "IDLE"
+    assert (
+        _state_for_agent(category="support", short_code="ACC", queue_depth=0, runtime=runtime_base)
+        == "IDLE"
+    )
 
     # verifying categories
-    assert _state_for_agent(category="pod_audit", short_code="AUDA", queue_depth=2, runtime=runtime_base) == "VERIFYING"
-    assert _state_for_agent(category="support", short_code="TESTER", queue_depth=2, runtime=runtime_base) == "VERIFYING"
+    assert (
+        _state_for_agent(
+            category="pod_audit", short_code="AUDA", queue_depth=2, runtime=runtime_base
+        )
+        == "VERIFYING"
+    )
+    assert (
+        _state_for_agent(
+            category="support", short_code="TESTER", queue_depth=2, runtime=runtime_base
+        )
+        == "VERIFYING"
+    )
 
     # running categories
-    assert _state_for_agent(category="interface", short_code="PM", queue_depth=2, runtime=runtime_base) == "RUNNING"
+    assert (
+        _state_for_agent(category="interface", short_code="PM", queue_depth=2, runtime=runtime_base)
+        == "RUNNING"
+    )
 
     # active categories
-    assert _state_for_agent(category="support", short_code="HW", queue_depth=2, runtime=runtime_base) == "ACTIVE"
+    assert (
+        _state_for_agent(category="support", short_code="HW", queue_depth=2, runtime=runtime_base)
+        == "ACTIVE"
+    )
 
 
 def test_workload_for_agent_branches() -> None:
@@ -266,6 +309,7 @@ def test_workload_for_agent_branches() -> None:
     assert _workload_for_agent(category="support", state="PAUSED", queue_depth=5) == 40
     assert _workload_for_agent(category="support", state="IDLE", queue_depth=0) == 6
     assert _workload_for_agent(category="interface", state="RUNNING", queue_depth=2) == 42 + 2 * 14
+
 
 def test_heartbeat_service_upsert_direct(monkeypatch) -> None:
     app = SimpleNamespace(state=SimpleNamespace(settings=SimpleNamespace()))
@@ -278,6 +322,7 @@ def test_heartbeat_service_upsert_direct(monkeypatch) -> None:
     )
 
     calls = []
+
     async def _emit(*_args: Any, **_kwargs: Any) -> None:
         calls.append("emitted")
 
@@ -306,8 +351,10 @@ def test_agent_heartbeat_loop_iteration(monkeypatch) -> None:
     )
 
     monkeypatch.setattr("orchestrator.main._initialize_app_state", lambda _app: None)
+
     async def _mock_ensure(_app):
         return (True, True)
+
     monkeypatch.setattr(orchestrator_heartbeat, "ensure_runtime_ready", _mock_ensure)
     monkeypatch.setattr(
         orchestrator_heartbeat.storage_productions,
@@ -318,13 +365,16 @@ def test_agent_heartbeat_loop_iteration(monkeypatch) -> None:
     )
 
     upsert_calls = []
+
     async def _mock_upsert(_app, payload, emit_stream_event):
         upsert_calls.append(payload.agent_id)
         return {}
+
     monkeypatch.setattr(orchestrator_heartbeat, "_upsert_agent_heartbeat", _mock_upsert)
 
     async def _mock_sleep(_secs):
         raise asyncio.CancelledError()
+
     monkeypatch.setattr(asyncio, "sleep", _mock_sleep)
 
     with pytest.raises(asyncio.CancelledError):

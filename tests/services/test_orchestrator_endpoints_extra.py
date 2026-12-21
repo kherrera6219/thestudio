@@ -179,7 +179,9 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
         record["persona_profile"]["master_instruction"] for record in payload["agents"]
     }
     assert len(master_instructions) == 38
-    assert all(record["persona_profile"]["standards_alignment"] == [] for record in payload["agents"])
+    assert all(
+        record["persona_profile"]["standards_alignment"] == [] for record in payload["agents"]
+    )
 
     events = client.get("/internal/operations/events?limit=5", headers=headers)
     assert events.status_code == 200
@@ -207,7 +209,9 @@ def test_internal_operations_endpoints(monkeypatch) -> None:
     assert "openai" not in integration_payload["llm_provider_counts"]
     assert "anthropic" not in integration_payload["llm_provider_counts"]
     assert integration_payload["llm_provider_counts"]["gemini"] == 38
-    assert any(record["agent_id"] == "STUDIO-01-PRODUCER" for record in integration_payload["agents"])
+    assert any(
+        record["agent_id"] == "STUDIO-01-PRODUCER" for record in integration_payload["agents"]
+    )
     assert all("llm_recommendation" in record for record in integration_payload["agents"])
     assert all("persona_profile" in record for record in integration_payload["agents"])
     assert all(
@@ -231,14 +235,10 @@ def test_internal_operations_summary_survives_lane_activity_fetch_failure(monkey
     # operations summary — lane_activity should degrade to None.
     _patch_productions(monkeypatch, [])
     monkeypatch.setitem(app.state._state, "protocol_ready", True)
-    monkeypatch.setattr(
-        orchestrator_operations, "fetch_lane_activity", lambda **_: None
-    )
+    monkeypatch.setattr(orchestrator_operations, "fetch_lane_activity", lambda **_: None)
 
     client = TestClient(app)
-    response = client.get(
-        "/internal/operations/summary", headers={"x-api-key": "worker-key"}
-    )
+    response = client.get("/internal/operations/summary", headers={"x-api-key": "worker-key"})
 
     assert response.status_code == 200
     assert response.json()["lane_activity"] is None

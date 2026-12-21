@@ -126,8 +126,13 @@ def reserve(
                     (reservation_id, production_id, purpose, amount_usd, period)
                 VALUES (%s, %s, %s, %s, %s)
                 """,
-            (reservation_id, production_id, pr.clean_text(purpose, 60) or "generation",
-             amount, period),
+            (
+                reservation_id,
+                production_id,
+                pr.clean_text(purpose, 60) or "generation",
+                amount,
+                period,
+            ),
         )
     return {
         "reservation_id": reservation_id,

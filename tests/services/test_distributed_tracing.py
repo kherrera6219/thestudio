@@ -132,7 +132,9 @@ def test_distributed_trace_continuation_via_carrier(setup_clean_tracer) -> None:
         root_ctx = root_span.get_span_context()
 
     # Simulate downstream service receiving message over Redis Stream
-    with trace_from_carrier("worker_process", carrier, attributes={"worker.id": "pod-a"}) as child_span:
+    with trace_from_carrier(
+        "worker_process", carrier, attributes={"worker.id": "pod-a"}
+    ) as child_span:
         assert child_span is not None
         child_ctx = child_span.get_span_context()
 
@@ -163,7 +165,9 @@ def test_pydantic_envelopes_support_w3c_trace_fields() -> None:
 
     # Schema accepts dumped dict
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-    Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(dumped)
+    Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(
+        dumped
+    )
 
     # 2. MessageEnvelope
     msg_env = MessageEnvelope(
@@ -175,7 +179,12 @@ def test_pydantic_envelopes_support_w3c_trace_fields() -> None:
         correlation_id="corr-100",
         priority="normal",
         timestamp="2026-10-29T12:00:00Z",
-        payload={"schema_version": "v1", "logicnode_id": "node-1", "source_language": "python", "payload": {}},
+        payload={
+            "schema_version": "v1",
+            "logicnode_id": "node-1",
+            "source_language": "python",
+            "payload": {},
+        },
         traceparent="00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
     )
     msg_dump = msg_env.model_dump(mode="json")
@@ -205,7 +214,9 @@ def test_trace_operation_decorator() -> None:
         return x + 5
 
     import asyncio
+
     assert asyncio.run(my_async_fn(5)) == 10
+
 
 def test_tracing_sampling_ratio(monkeypatch) -> None:
     from orchestrator.tracing import _sampling_ratio

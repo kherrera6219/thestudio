@@ -24,8 +24,10 @@ MAX_PARALLEL = 4
 
 def _have_lines(assets: list[dict[str, Any]]) -> set[str]:
     return {
-        str(a["shot_id"]) for a in assets
-        if a.get("kind") == "voice" and a.get("role") == narration.NARRATION_ROLE
+        str(a["shot_id"])
+        for a in assets
+        if a.get("kind") == "voice"
+        and a.get("role") == narration.NARRATION_ROLE
         and a.get("shot_id")
         and str(a.get("uri") or "").startswith(("s3://", "dryrun://"))
     }
@@ -50,14 +52,23 @@ async def run_narration(
     voice = narration.narrator_voice(raw_brief)
     jobs = narration.narration_jobs(plan, brief, have, voice=voice)
     report: dict[str, Any] = {
-        "lines_made": 0, "lines_existing": len(have), "lines_planned": len(jobs) + len(have),
-        "voice": voice, "problems": [], "long_lines": [], "spent_usd": 0.0,
+        "lines_made": 0,
+        "lines_existing": len(have),
+        "lines_planned": len(jobs) + len(have),
+        "voice": voice,
+        "problems": [],
+        "long_lines": [],
+        "spent_usd": 0.0,
     }
     if jobs:
         registry = registry or studio_generation.registry_for(vault)
         if MediaKind.VOICE not in set(registry.configured_kinds()):
-            report["problems"].append({"reason": "no voice provider",
-                                       "detail": "narration needs a text-to-speech provider"})
+            report["problems"].append(
+                {
+                    "reason": "no voice provider",
+                    "detail": "narration needs a text-to-speech provider",
+                }
+            )
         else:
             shots = {str(s.get("id")): s for scene in plan for s in scene.get("shots") or []}
             gate = asyncio.Semaphore(MAX_PARALLEL)
@@ -65,10 +76,18 @@ async def run_narration(
             async def line(job: narration.NarrationJob) -> tuple[Any, Any]:
                 async with gate:
                     return await _job(
-                        settings, registry, production_id,
-                        MediaRequest(kind=MediaKind.VOICE, prompt=job.prompt,
-                                     duration_s=job.duration_s, options={"voice": job.voice}),
-                        vault, role=narration.NARRATION_ROLE, shot_id=job.shot_id,
+                        settings,
+                        registry,
+                        production_id,
+                        MediaRequest(
+                            kind=MediaKind.VOICE,
+                            prompt=job.prompt,
+                            duration_s=job.duration_s,
+                            options={"voice": job.voice},
+                        ),
+                        vault,
+                        role=narration.NARRATION_ROLE,
+                        shot_id=job.shot_id,
                         metadata={"cue": "narration", "text": job.text, "voice": job.voice},
                     )
 
@@ -81,10 +100,13 @@ async def run_narration(
                 report["spent_usd"] += float(asset.get("cost_usd") or 0)
                 shot_s = float((shots.get(job.shot_id) or {}).get("duration_s") or 0)
                 if narration.runs_long(asset.get("duration_s"), shot_s):
-                    report["long_lines"].append({
-                        "shot_id": job.shot_id, "line_s": asset.get("duration_s"),
-                        "shot_s": shot_s,
-                    })
+                    report["long_lines"].append(
+                        {
+                            "shot_id": job.shot_id,
+                            "line_s": asset.get("duration_s"),
+                            "shot_s": shot_s,
+                        }
+                    )
     report["spent_usd"] = round(report["spent_usd"], 4)
     report["status"] = "incomplete" if report["problems"] else "complete"
     await asyncio.to_thread(

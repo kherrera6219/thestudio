@@ -3,6 +3,7 @@
 theFactory's 43 software agents were removed in build-out PR 10d. The roster itself lives
 in ``studio/roster.py``; this module keeps the lookup helpers every caller uses.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

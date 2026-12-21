@@ -7,6 +7,7 @@ previously hardcoded defaults ("admin-key", "worker-key") no longer work.
 
 Coverage target: critical auth regression — settings.api_key_roles behaviour.
 """
+
 from __future__ import annotations
 
 import os
@@ -16,6 +17,7 @@ from unittest.mock import patch
 # ---------------------------------------------------------------------------
 # Orchestrator settings
 # ---------------------------------------------------------------------------
+
 
 class TestOrchestratorApiKeyHardening:
     """api_key_roles must not admit empty or default-insecure keys."""
@@ -90,6 +92,7 @@ class TestOrchestratorApiKeyHardening:
         """ORCHESTRATOR_ADMIN_API_KEY='' in env must produce an empty key and deny access."""
         with patch.dict(os.environ, {"ORCHESTRATOR_ADMIN_API_KEY": ""}):
             from services.orchestrator.orchestrator.settings import load_settings
+
             # load_settings reads env at call time
             settings = load_settings()
         assert "" not in settings.api_key_roles
@@ -99,20 +102,17 @@ class TestOrchestratorApiKeyHardening:
 # API Gateway internal key
 # ---------------------------------------------------------------------------
 
+
 class TestApiGatewayInternalKeyHardening:
     """Verify the api-gateway module no longer falls back to 'worker-key'."""
 
     def test_internal_service_api_key_default_is_empty(self):
         """When INTERNAL_SERVICE_API_KEY is unset the resolved value must be ''."""
-        env_without_key = {
-            k: v for k, v in os.environ.items() if k != "INTERNAL_SERVICE_API_KEY"
-        }
+        env_without_key = {k: v for k, v in os.environ.items() if k != "INTERNAL_SERVICE_API_KEY"}
         with patch.dict(os.environ, env_without_key, clear=True):
             # Use os.getenv directly to simulate what the module does
             result = os.getenv("INTERNAL_SERVICE_API_KEY", "")
-        assert result == "", (
-            "INTERNAL_SERVICE_API_KEY must default to '' not 'worker-key'"
-        )
+        assert result == "", "INTERNAL_SERVICE_API_KEY must default to '' not 'worker-key'"
 
     def test_compose_passes_operator_keys_to_api_gateway(self):
         """Gateway operator-route auth needs the same key env as its role map."""
@@ -124,8 +124,7 @@ class TestApiGatewayInternalKeyHardening:
 
         assert "ORCHESTRATOR_ADMIN_API_KEY: ${ORCHESTRATOR_ADMIN_API_KEY:-}" in api_gateway_block
         assert (
-            "ORCHESTRATOR_READONLY_API_KEY: ${ORCHESTRATOR_READONLY_API_KEY:-}"
-            in api_gateway_block
+            "ORCHESTRATOR_READONLY_API_KEY: ${ORCHESTRATOR_READONLY_API_KEY:-}" in api_gateway_block
         )
         assert "ORCHESTRATOR_API_KEYS: ${ORCHESTRATOR_API_KEYS:-}" in api_gateway_block
 
@@ -133,6 +132,7 @@ class TestApiGatewayInternalKeyHardening:
 # ---------------------------------------------------------------------------
 # Vault route authentication
 # ---------------------------------------------------------------------------
+
 
 class TestVaultRouteAuthentication:
     """

@@ -38,7 +38,13 @@ def config() -> dict[str, Any]:
         reason = f"unsupported RENDER_C2PA_ALG {alg!r}"
     elif not cert.is_file() or not key.is_file():
         reason = "no signing certificate mounted"
-    return {"enabled": not reason, "reason": reason, "cert_path": str(cert), "key_path": str(key), "alg": alg}
+    return {
+        "enabled": not reason,
+        "reason": reason,
+        "cert_path": str(cert),
+        "key_path": str(key),
+        "alg": alg,
+    }
 
 
 def manifest_definition(raw: dict[str, Any], title: str) -> dict[str, Any]:
@@ -114,9 +120,12 @@ def verify(path: Path) -> dict[str, Any]:
     if isinstance(results, str):
         results = json.loads(results or "{}")
     active = (results or {}).get("activeManifest") or {}
-    failures = sorted({str(f.get("code")) for f in active.get("failure") or [] if isinstance(f, dict)})
+    failures = sorted(
+        {str(f.get("code")) for f in active.get("failure") or [] if isinstance(f, dict)}
+    )
     return {
         "validation_state": state,
-        "trusted": "signingCredential.untrusted" not in failures and state.lower() in {"trusted", "valid"},
+        "trusted": "signingCredential.untrusted" not in failures
+        and state.lower() in {"trusted", "valid"},
         "failures": failures,
     }

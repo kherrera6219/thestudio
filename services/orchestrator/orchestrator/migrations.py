@@ -34,9 +34,7 @@ def _default_connect(settings: Settings) -> Any:
     # through PgBouncer: the session-level advisory lock taken in apply_migrations
     # would not survive transaction-pool backend reassignment. prepare_threshold=None
     # keeps parity with the pooled connection settings.
-    return psycopg.connect(
-        settings.migration_postgres_url, autocommit=True, prepare_threshold=None
-    )
+    return psycopg.connect(settings.migration_postgres_url, autocommit=True, prepare_threshold=None)
 
 
 def _migration_dir() -> Path:

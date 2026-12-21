@@ -25,6 +25,7 @@ theStudio build-out PR 10 removed the software-factory prompt builders, normaliz
 fallbacks and ``generate_*`` entry points; the studio calls agents through
 ``providers._call_with_agent_system``.
 """
+
 from __future__ import annotations
 
 # Re-exported transport modules so that tests which patch

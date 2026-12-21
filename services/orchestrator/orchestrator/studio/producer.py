@@ -90,40 +90,48 @@ def questions_for(issues: list[str], brief: dict[str, Any]) -> list[dict[str, An
     """Turn open brief problems into the PM-chat question shape the console renders."""
     questions: list[dict[str, Any]] = []
     if not brief.get("logline"):
-        questions.append({
-            "id": "logline",
-            "question": "What happens in it? One or two sentences is enough.",
-            "recommended_default": None,
-            "options": [],
-            "impact": "Everything else in the brief follows from the idea.",
-        })
+        questions.append(
+            {
+                "id": "logline",
+                "question": "What happens in it? One or two sentences is enough.",
+                "recommended_default": None,
+                "options": [],
+                "impact": "Everything else in the brief follows from the idea.",
+            }
+        )
     if not brief.get("target_runtime_s"):
         questions.append(tier_clarifying_question())
     if not brief.get("visual_style"):
-        questions.append({
-            "id": "visual_style",
-            "question": "What should it look like?",
-            "recommended_default": "stylized",
-            "options": list(VISUAL_STYLES),
-            "impact": "Picks the shot specialists and the video model settings.",
-        })
+        questions.append(
+            {
+                "id": "visual_style",
+                "question": "What should it look like?",
+                "recommended_default": "stylized",
+                "options": list(VISUAL_STYLES),
+                "impact": "Picks the shot specialists and the video model settings.",
+            }
+        )
     if not brief.get("content_type"):
-        questions.append({
-            "id": "content_type",
-            "question": "What kind of video is it?",
-            "recommended_default": "narrative",
-            "options": list(CONTENT_TYPES),
-            "impact": "Shapes the script structure and the pacing.",
-        })
+        questions.append(
+            {
+                "id": "content_type",
+                "question": "What kind of video is it?",
+                "recommended_default": "narrative",
+                "options": list(CONTENT_TYPES),
+                "impact": "Shapes the script structure and the pacing.",
+            }
+        )
     for issue in issues:
         if "rights" in issue.lower() or "copyright" in issue.lower() or "real" in issue.lower():
-            questions.append({
-                "id": "rights",
-                "question": issue + " How should we change it?",
-                "recommended_default": "Replace it with an original character or setting.",
-                "options": [],
-                "impact": "The studio only makes original content.",
-            })
+            questions.append(
+                {
+                    "id": "rights",
+                    "question": issue + " How should we change it?",
+                    "recommended_default": "Replace it with an original character or setting.",
+                    "options": [],
+                    "impact": "The studio only makes original content.",
+                }
+            )
     return questions
 
 
@@ -173,12 +181,14 @@ def parse_producer_response(parsed: Any) -> tuple[str, dict[str, Any], list[dict
     questions = []
     for raw in parsed.get("questions") or []:
         if isinstance(raw, dict) and str(raw.get("question") or "").strip():
-            questions.append({
-                "id": str(raw.get("id") or f"q{len(questions) + 1}")[:60],
-                "question": str(raw["question"]).strip()[:500],
-                "recommended_default": raw.get("recommended_default"),
-                "options": [str(o)[:200] for o in raw.get("options") or []][:8],
-            })
+            questions.append(
+                {
+                    "id": str(raw.get("id") or f"q{len(questions) + 1}")[:60],
+                    "question": str(raw["question"]).strip()[:500],
+                    "recommended_default": raw.get("recommended_default"),
+                    "options": [str(o)[:200] for o in raw.get("options") or []][:8],
+                }
+            )
     return reply[:MAX_MESSAGE_CHARS], updates, questions[:4]
 
 
@@ -208,10 +218,11 @@ def finish_turn(
     _, issues = normalize_brief(merged)
     open_questions = list(questions or []) or questions_for(issues, merged)
     if reply is None:
-        reply = (
-            "Here's the brief so far. "
-            + ("Answer the questions below and I'll fill in the rest." if open_questions
-               else "It's ready to lock when you approve the estimate.")
+        reply = "Here's the brief so far. " + (
+            "Answer the questions below and I'll fill in the rest."
+            if open_questions
+            else "It's ready to lock when you approve the estimate."
         )
-    return ProducerTurn(reply=reply, questions=open_questions, brief=merged, issues=issues,
-                        source=source)
+    return ProducerTurn(
+        reply=reply, questions=open_questions, brief=merged, issues=issues, source=source
+    )

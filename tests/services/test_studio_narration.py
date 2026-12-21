@@ -1,4 +1,5 @@
 """Narration: voice-over lines from the script, a narrator pass, and the mix."""
+
 from __future__ import annotations
 
 import asyncio
@@ -56,14 +57,17 @@ def test_narrator_voice_and_jobs() -> None:
     assert narration.narrator_voice({"narrator_voice": "kore"}) == "Kore"
     assert narration.narrator_voice({"narrator_voice": "Somebody"}) == narration.DEFAULT_VOICE
     assert narration.narrator_voice(None) == narration.DEFAULT_VOICE
-    plan = [{"shots": [
-        {"id": "a", "narration": "One two three four five.", "duration_s": 4},
-        {"id": "b", "narration": "  "},
-        {"id": "c", "narration": "Gone.", "status": "rejected"},
-        {"id": "d", "narration": "Done already."},
-    ]}]
-    jobs = narration.narration_jobs(plan, _brief(tone="calm", audience="kids"), {"d"},
-                                    voice="Kore")
+    plan = [
+        {
+            "shots": [
+                {"id": "a", "narration": "One two three four five.", "duration_s": 4},
+                {"id": "b", "narration": "  "},
+                {"id": "c", "narration": "Gone.", "status": "rejected"},
+                {"id": "d", "narration": "Done already."},
+            ]
+        }
+    ]
+    jobs = narration.narration_jobs(plan, _brief(tone="calm", audience="kids"), {"d"}, voice="Kore")
     assert [j.shot_id for j in jobs] == ["a"]
     assert jobs[0].prompt.endswith(": One two three four five.")
     assert "for kids" in jobs[0].prompt and "calm" in jobs[0].prompt
@@ -81,14 +85,15 @@ def test_script_carries_narration() -> None:
     scenes = records.parse_shot_plan(_narrated_plan())
     assert scenes[0].shots[0].narration.startswith("Line 0")
     assert "narration: Line 0" in script.script_text(scenes)
-    long = records.parse_shot_plan([{"shots": [{"id": "x", "description": "d", "duration_s": 2,
-                                                "narration": "word " * 20}]}])
+    long = records.parse_shot_plan(
+        [{"shots": [{"id": "x", "description": "d", "duration_s": 2, "narration": "word " * 20}]}]
+    )
     assert any("words of narration" in n for n in script.rule_notes(long, explainer))
-    silent = records.parse_shot_plan([{"shots": [{"id": "x", "description": "d",
-                                                  "duration_s": 4}]}])
+    silent = records.parse_shot_plan(
+        [{"shots": [{"id": "x", "description": "d", "duration_s": 4}]}]
+    )
     assert any("is narrated" in n for n in script.rule_notes(silent, explainer))
-    fallback = script.fallback_script(_brief(content_type="faceless_channel",
-                                             target_runtime_s=30))
+    fallback = script.fallback_script(_brief(content_type="faceless_channel", target_runtime_s=30))
     lines = [s.get("narration") for scene in fallback for s in scene["shots"]]
     assert lines and all(lines)
 
@@ -103,14 +108,28 @@ def test_fit_words_and_silent_clip_prompt() -> None:
 
 def test_render_ducks_the_score_and_captions_narration() -> None:
     plan = [{"shots": [{"id": "s0", "duration_s": 4, "narration": "The boat sets off."}]}]
-    assets = [{"asset_id": "a0", "shot_id": "s0", "kind": "video", "role": "clip",
-               "uri": "s3://b/a0.mp4", "duration_s": 8, "created_at": "1"}]
+    assets = [
+        {
+            "asset_id": "a0",
+            "shot_id": "s0",
+            "kind": "video",
+            "role": "clip",
+            "uri": "s3://b/a0.mp4",
+            "duration_s": 8,
+            "created_at": "1",
+        }
+    ]
     cut = edit.build_cut(plan, assets)
     assert edit.caption_cues(cut)[0]["text"] == "The boat sets off."
     platform = platform_specs.get_platform_spec("youtube")
     music = {"asset_id": "m", "uri": "s3://b/m.wav"}
-    line = {"asset_id": "v", "uri": "s3://b/v.wav", "shot_id": "s0", "kind": "voice",
-            "role": "narration"}
+    line = {
+        "asset_id": "v",
+        "uri": "s3://b/v.wav",
+        "shot_id": "s0",
+        "kind": "voice",
+        "role": "narration",
+    }
     narrated = edit.render_spec(cut, platform, cues=[], music=music, voice=[line])
     assert narrated["music"]["gain_db"] == -22 and narrated["voice"][0]["name"] == "v.wav"
     plain = edit.render_spec(cut, platform, cues=[], music=music, voice=[])
@@ -120,17 +139,18 @@ def test_render_ducks_the_score_and_captions_narration() -> None:
 # --- the pass against real PostgreSQL --------------------------------------------
 
 
-def test_narration_pass_makes_each_line_once(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_narration_pass_makes_each_line_once(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
-    pid = sp.create_production(None, title="Paper Boat",
-                               brief={**BRIEF, "narrator_voice": "Puck"},
-                               target_runtime_s=90.0)["production_id"]
+    pid = sp.create_production(
+        None, title="Paper Boat", brief={**BRIEF, "narrator_voice": "Puck"}, target_runtime_s=90.0
+    )["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=10, cost_cap_usd=40)
     sp.replace_shot_plan(None, pid, _narrated_plan())
     assert sp.get_shot_plan(None, pid)[0]["shots"][0]["narration"].startswith("Line 0")
     provider = _Provider(cost=0.1)
-    report = asyncio.run(studio_narration.run_narration(None, pid, {},
-                                                        registry=_registry(provider)))
+    report = asyncio.run(
+        studio_narration.run_narration(None, pid, {}, registry=_registry(provider))
+    )
     assert report["status"] == "complete" and report["lines_made"] == 3, report
     assert report["voice"] == "Puck" and report["spent_usd"] == pytest.approx(0.3)
     voices = [r for r in provider.requests if r.kind is mp.MediaKind.VOICE]
@@ -138,15 +158,17 @@ def test_narration_pass_makes_each_line_once(db, storage, legal_clear, monkeypat
     lines = sp.list_assets(None, pid, kind="voice")
     assert {a["shot_id"] for a in lines} == {"s0", "s1", "s2"}
     assert all(a["role"] == "narration" and a["metadata"]["text"] for a in lines)
-    again = asyncio.run(studio_narration.run_narration(None, pid, {},
-                                                       registry=_registry(_Provider())))
+    again = asyncio.run(
+        studio_narration.run_narration(None, pid, {}, registry=_registry(_Provider()))
+    )
     assert again["lines_existing"] == 3 and again["lines_made"] == 0
     with pytest.raises(LookupError):
-        asyncio.run(studio_narration.run_narration(None, "missing", {},
-                                                   registry=_registry(provider)))
+        asyncio.run(
+            studio_narration.run_narration(None, "missing", {}, registry=_registry(provider))
+        )
 
 
-def test_narration_problems_are_reported(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_narration_problems_are_reported(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
 
     class _VideoOnly(_Provider):
@@ -154,22 +176,25 @@ def test_narration_problems_are_reported(db, storage, legal_clear, monkeypatch) 
 
     pid = _locked(db)
     sp.replace_shot_plan(None, pid, _narrated_plan())
-    bare = asyncio.run(studio_narration.run_narration(None, pid, {},
-                                                      registry=_registry(_VideoOnly())))
+    bare = asyncio.run(
+        studio_narration.run_narration(None, pid, {}, registry=_registry(_VideoOnly()))
+    )
     assert bare["status"] == "incomplete"
     assert bare["problems"][0]["reason"] == "no voice provider"
     troubled = _Provider(refuse=["Line 1"])
-    report = asyncio.run(studio_narration.run_narration(None, pid, {},
-                                                        registry=_registry(troubled)))
+    report = asyncio.run(
+        studio_narration.run_narration(None, pid, {}, registry=_registry(troubled))
+    )
     assert report["status"] == "incomplete" and report["lines_made"] == 2
     assert [p["reason"] for p in report["problems"]] == ["refused"]
     unnarrated = _locked(db)
-    none = asyncio.run(studio_narration.run_narration(None, unnarrated, {},
-                                                      registry=_registry(_VideoOnly())))
+    none = asyncio.run(
+        studio_narration.run_narration(None, unnarrated, {}, registry=_registry(_VideoOnly()))
+    )
     assert none["status"] == "complete" and none["lines_planned"] == 0
 
 
-def test_production_run_stops_when_narration_is_missing(db, storage, monkeypatch) -> None:  # noqa: F811
+def test_production_run_stops_when_narration_is_missing(db, storage, monkeypatch) -> None:
     from test_studio_qc import _Studio, llm, studio_qc
 
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
@@ -177,10 +202,14 @@ def test_production_run_stops_when_narration_is_missing(db, storage, monkeypatch
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     pid = _locked(db)
     sp.replace_shot_plan(None, pid, _narrated_plan())
-    report = asyncio.run(studio_qc.run_production(
-        None, pid, {}, registry=_registry(_Provider(refuse=["Line 2"])), client=studio))
+    report = asyncio.run(
+        studio_qc.run_production(
+            None, pid, {}, registry=_registry(_Provider(refuse=["Line 2"])), client=studio
+        )
+    )
     assert report["status"] == "needs_decision" and studio.renders == 0, report
     assert report["narration"]["lines_made"] == 2
-    fixed = asyncio.run(studio_qc.run_production(
-        None, pid, {}, registry=_registry(_Provider()), client=studio))
+    fixed = asyncio.run(
+        studio_qc.run_production(None, pid, {}, registry=_registry(_Provider()), client=studio)
+    )
     assert fixed["status"] == "in_review" and fixed["narration"]["lines_made"] == 1, fixed

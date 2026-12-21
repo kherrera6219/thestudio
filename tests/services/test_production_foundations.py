@@ -127,9 +127,7 @@ def test_gateway_stream_state_endpoint(monkeypatch) -> None:
             super().__init__()
             self.read_calls = 0
 
-        async def xread(
-            self, **_kwargs
-        ) -> list[tuple[str, list[tuple[str, dict[str, str]]]]]:
+        async def xread(self, **_kwargs) -> list[tuple[str, list[tuple[str, dict[str, str]]]]]:
             self.read_calls += 1
             if self.read_calls == 1:
                 return [

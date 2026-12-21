@@ -11,7 +11,15 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import check_coverage_thresholds as checker
 
 
-def _write_cobertura(path: Path, *, lines_valid: int, lines_covered: int, branches_valid: int, branches_covered: int, files: dict[str, float]) -> None:
+def _write_cobertura(
+    path: Path,
+    *,
+    lines_valid: int,
+    lines_covered: int,
+    branches_valid: int,
+    branches_covered: int,
+    files: dict[str, float],
+) -> None:
     classes = []
     for filename, rate in files.items():
         classes.append(
@@ -26,7 +34,9 @@ def _write_cobertura(path: Path, *, lines_valid: int, lines_covered: int, branch
     )
 
 
-def test_line_and_branch_floors_are_reported_separately(tmp_path: Path, capsys, monkeypatch) -> None:
+def test_line_and_branch_floors_are_reported_separately(
+    tmp_path: Path, capsys, monkeypatch
+) -> None:
     report = tmp_path / "coverage.xml"
     _write_cobertura(
         report,
@@ -99,7 +109,9 @@ def test_checker_defaults_fail_line_below_80(tmp_path: Path, monkeypatch, capsys
         branches_covered=90,
         files={},
     )
-    monkeypatch.setattr(sys, "argv", ["check_coverage_thresholds.py", "--coverage-file", str(report)])
+    monkeypatch.setattr(
+        sys, "argv", ["check_coverage_thresholds.py", "--coverage-file", str(report)]
+    )
     assert checker.main() == 1
     assert "line coverage 79.00% is below threshold 80.00%" in capsys.readouterr().out
 
@@ -132,7 +144,10 @@ def test_module_floor_fails_when_global_still_passes(tmp_path: Path, monkeypatch
         ],
     )
     assert checker.main() == 1
-    assert "below threshold 80.00% for services/orchestrator/orchestrator/port_coordinator.py" in capsys.readouterr().out
+    assert (
+        "below threshold 80.00% for services/orchestrator/orchestrator/port_coordinator.py"
+        in capsys.readouterr().out
+    )
 
 
 def test_missing_required_module_fails(tmp_path: Path, monkeypatch, capsys) -> None:
@@ -157,7 +172,10 @@ def test_missing_required_module_fails(tmp_path: Path, monkeypatch, capsys) -> N
         ],
     )
     assert checker.main() == 1
-    assert "module not found in coverage report: services/orchestrator/orchestrator/sandbox_exec.py" in capsys.readouterr().out
+    assert (
+        "module not found in coverage report: services/orchestrator/orchestrator/sandbox_exec.py"
+        in capsys.readouterr().out
+    )
 
 
 def test_invalid_module_threshold_raises() -> None:

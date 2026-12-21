@@ -1,4 +1,5 @@
 """Tests for shared_runtime/pii_guard.py — Phase 2 security hardening."""
+
 from __future__ import annotations
 
 from shared_runtime.pii_guard import (

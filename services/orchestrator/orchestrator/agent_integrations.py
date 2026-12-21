@@ -26,12 +26,8 @@ _PRODUCTION_STATUS_TOPICS: Final[tuple[str, ...]] = (
 _GEMINI_TIERED_SENTINELS: Final[frozenset[str]] = frozenset(
     {"", "auto", "tiered", "gemini-4-tiered"}
 )
-_OPENAI_TIERED_SENTINELS: Final[frozenset[str]] = frozenset(
-    {"auto", "tiered", "openai-tiered"}
-)
-_CLAUDE_TIERED_SENTINELS: Final[frozenset[str]] = frozenset(
-    {"auto", "tiered", "claude-tiered"}
-)
+_OPENAI_TIERED_SENTINELS: Final[frozenset[str]] = frozenset({"auto", "tiered", "openai-tiered"})
+_CLAUDE_TIERED_SENTINELS: Final[frozenset[str]] = frozenset({"auto", "tiered", "claude-tiered"})
 _ALL_TIERED_SENTINELS: Final[frozenset[str]] = (
     _GEMINI_TIERED_SENTINELS | _OPENAI_TIERED_SENTINELS | _CLAUDE_TIERED_SENTINELS
 )
@@ -88,8 +84,7 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "mode": "thinking",
         "reasoning_effort": "low",
         "reason": (
-            "Stable low-latency profile for high-frequency "
-            "operational math and budgeting flows."
+            "Stable low-latency profile for high-frequency operational math and budgeting flows."
         ),
     },
     "openai_codegen": {
@@ -213,6 +208,8 @@ def tiered_model_for_agent(provider: str, agent_id: str) -> str:
     if norm == "anthropic":
         return claude_tiered_model_for_agent(agent_id)
     return gemini_tiered_model_for_agent(agent_id)
+
+
 def _protocols_for_agent(agent: AgentDefinition) -> list[str]:
     if agent.category == "interface":
         return ["alpha", "omega", "rho"]
@@ -261,7 +258,10 @@ def _store_bindings_for_agent(agent: AgentDefinition) -> list[dict[str, Any]]:
             "usage": ["productions, shots, takes and spend", "agent telemetry"],
         },
     ]
-    if agent.category in {"specialist", "pod_manager", "pod_audit"} or agent.short_code == "ARCHIVIST":
+    if (
+        agent.category in {"specialist", "pod_manager", "pod_audit"}
+        or agent.short_code == "ARCHIVIST"
+    ):
         stores.append(
             {
                 "name": "qdrant",
@@ -291,8 +291,10 @@ def _store_bindings_for_agent(agent: AgentDefinition) -> list[dict[str, Any]]:
 def _llm_recommendation_for_agent(agent: AgentDefinition) -> dict[str, Any]:
     import json
     import os
+
     try:
         from .llm_delegation.config import current_vault_secrets
+
         vault = current_vault_secrets.get() or {}
     except Exception:
         vault = {}
@@ -383,7 +385,9 @@ def _llm_recommendation_for_agent(agent: AgentDefinition) -> dict[str, Any]:
             "mode": "thinking",
             "thinking_level": "low" if tier_model == "claude-haiku-5-5" else "high",
             "fallback_provider": "anthropic",
-            "fallback_model": "claude-opus-5-5" if tier_model != "claude-opus-5-5" else "claude-haiku-5-5",
+            "fallback_model": "claude-opus-5-5"
+            if tier_model != "claude-opus-5-5"
+            else "claude-haiku-5-5",
             "profile": f"claude_tiered_{_tier_key_for_agent(agent.agent_id)}",
             "rank": "primary",
             "reason": f"Claude Tiered routing assigned {tier_model} for {agent.agent_id}.",

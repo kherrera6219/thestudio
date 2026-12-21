@@ -96,8 +96,7 @@ def test_send_protocol_message_returns_false_on_network_exception(monkeypatch) -
 
 def test_fetch_lane_activity_returns_none_when_bus_url_missing() -> None:
     assert (
-        protocol_bus_producer.fetch_lane_activity(settings=_settings(protocol_bus_url=""))
-        is None
+        protocol_bus_producer.fetch_lane_activity(settings=_settings(protocol_bus_url="")) is None
     )
 
 
@@ -124,9 +123,7 @@ def test_fetch_lane_activity_returns_parsed_json_on_success(monkeypatch) -> None
 
 
 def test_fetch_lane_activity_returns_none_on_http_error(monkeypatch) -> None:
-    monkeypatch.setattr(
-        protocol_bus_producer, "urlopen", lambda request, timeout: _Response(503)
-    )
+    monkeypatch.setattr(protocol_bus_producer, "urlopen", lambda request, timeout: _Response(503))
 
     assert protocol_bus_producer.fetch_lane_activity(settings=_settings()) is None
 

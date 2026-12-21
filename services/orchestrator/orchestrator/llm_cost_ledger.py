@@ -8,6 +8,7 @@ Pricing table is best-effort and may lag provider changes.  Any call whose
 model is not in the table is recorded with ``pricing_known=False`` and
 ``estimated_cost_usd=NULL``.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -24,11 +25,11 @@ from .storage_core import db_connect
 # ---------------------------------------------------------------------------
 _PRICING: dict[str, dict[str, tuple[float, float]]] = {
     "openai": {
-        "gpt-6.3-astra": (0.010, 0.030),                # T1 Flagship — $10.00/$30.00 per 1M
-        "gpt-6.2-sol": (0.005, 0.015),                  # T2 Advanced — $5.00/$15.00 per 1M
-        "gpt-6.1-terra": (0.0025, 0.010),               # T3 Production — $2.50/$10.00 per 1M
-        "gpt-6.1-terrea": (0.0025, 0.010),              # Legacy alias for gpt-6.1-terra
-        "gpt-6-luna": (0.0005, 0.002),                  # T4 Economy — $0.50/$2.00 per 1M
+        "gpt-6.3-astra": (0.010, 0.030),  # T1 Flagship — $10.00/$30.00 per 1M
+        "gpt-6.2-sol": (0.005, 0.015),  # T2 Advanced — $5.00/$15.00 per 1M
+        "gpt-6.1-terra": (0.0025, 0.010),  # T3 Production — $2.50/$10.00 per 1M
+        "gpt-6.1-terrea": (0.0025, 0.010),  # Legacy alias for gpt-6.1-terra
+        "gpt-6-luna": (0.0005, 0.002),  # T4 Economy — $0.50/$2.00 per 1M
         "gpt-5.6": (0.005, 0.015),
         "gpt-5.5": (0.005, 0.015),
         "gpt-5.3-codex": (0.010, 0.030),
@@ -40,30 +41,30 @@ _PRICING: dict[str, dict[str, tuple[float, float]]] = {
         "text-embedding-3-small": (0.00002, 0.0),
     },
     "anthropic": {
-        "claude-fable-5-2": (0.015, 0.075),             # T1 Flagship — $15.00/$75.00 per 1M
-        "claude-opus-5-5": (0.010, 0.050),              # T2 Advanced — $10.00/$50.00 per 1M
-        "claude-ops-5.5": (0.010, 0.050),               # Compatibility alias
-        "claude-opus-5.5": (0.010, 0.050),              # Compatibility alias
-        "claude-sonnet-5-5": (0.003, 0.015),            # T3 Production — $3.00/$15.00 per 1M
-        "claude-haiku-5-5": (0.0008, 0.004),            # T4 Economy — $0.80/$4.00 per 1M
+        "claude-fable-5-2": (0.015, 0.075),  # T1 Flagship — $15.00/$75.00 per 1M
+        "claude-opus-5-5": (0.010, 0.050),  # T2 Advanced — $10.00/$50.00 per 1M
+        "claude-ops-5.5": (0.010, 0.050),  # Compatibility alias
+        "claude-opus-5.5": (0.010, 0.050),  # Compatibility alias
+        "claude-sonnet-5-5": (0.003, 0.015),  # T3 Production — $3.00/$15.00 per 1M
+        "claude-haiku-5-5": (0.0008, 0.004),  # T4 Economy — $0.80/$4.00 per 1M
         "claude-opus-4-8": (0.015, 0.075),
         "claude-opus-4-7": (0.015, 0.075),
         "claude-sonnet-4-6": (0.003, 0.015),
         "claude-haiku-4-5": (0.00025, 0.00125),
     },
     "gemini": {
-        "gemini-4-carbon": (0.004, 0.020),              # T1 Flagship — $4.00/$20.00 per 1M
-        "gemini-4-neon": (0.003, 0.015),                # T2 Advanced — $3.00/$15.00 per 1M
-        "gemini-4-helium": (0.002, 0.010),              # T3 Production — $2.00/$10.00 per 1M
-        "gemini-helium": (0.002, 0.010),                # Alias for gemini-4-helium
-        "gemini-4-hydrogen": (0.0015, 0.0075),          # T4 Economy — $1.50/$7.50 per 1M
-        "gemini-4-argon": (0.00075, 0.00375),           # kept for legacy recorded events
+        "gemini-4-carbon": (0.004, 0.020),  # T1 Flagship — $4.00/$20.00 per 1M
+        "gemini-4-neon": (0.003, 0.015),  # T2 Advanced — $3.00/$15.00 per 1M
+        "gemini-4-helium": (0.002, 0.010),  # T3 Production — $2.00/$10.00 per 1M
+        "gemini-helium": (0.002, 0.010),  # Alias for gemini-4-helium
+        "gemini-4-hydrogen": (0.0015, 0.0075),  # T4 Economy — $1.50/$7.50 per 1M
+        "gemini-4-argon": (0.00075, 0.00375),  # kept for legacy recorded events
         "gemini-3.8-flash": (0.00075, 0.00375),
-        "gemini-3.7-flash": (0.00075, 0.00375),        # superseded 2026-09-27; kept for recorded events
-        "gemini-3.6-flash": (0.00075, 0.00375),        # intro price aligned with 3.7 through 2026-12-31
-        "gemini-3.5-flash": (0.00150, 0.009),          # GA May 2026 — $1.50/$9.00 per 1M
-        "gemini-3.1-pro-preview": (0.00200, 0.012),    # $2.00/$12.00 per 1M (≤200K ctx)
-        "gemini-3.1-flash-lite": (0.000075, 0.0003),   # kept for legacy recorded events
+        "gemini-3.7-flash": (0.00075, 0.00375),  # superseded 2026-09-27; kept for recorded events
+        "gemini-3.6-flash": (0.00075, 0.00375),  # intro price aligned with 3.7 through 2026-12-31
+        "gemini-3.5-flash": (0.00150, 0.009),  # GA May 2026 — $1.50/$9.00 per 1M
+        "gemini-3.1-pro-preview": (0.00200, 0.012),  # $2.00/$12.00 per 1M (≤200K ctx)
+        "gemini-3.1-flash-lite": (0.000075, 0.0003),  # kept for legacy recorded events
         "gemini-embedding-2": (0.000025, 0.0),
         "gemini-embedding-001": (0.000025, 0.0),
     },
@@ -72,8 +73,8 @@ _PRICING: dict[str, dict[str, tuple[float, float]]] = {
 # Prompt-cache rate multipliers relative to standard input rate:
 #   (cache_read_multiplier, cache_write_multiplier)
 _CACHE_MULTIPLIERS: dict[str, tuple[float, float]] = {
-    "gemini": (0.05, 1.0),      # 95% discount on cached reads
-    "openai": (0.50, 1.0),      # 50% discount on cached reads
+    "gemini": (0.05, 1.0),  # 95% discount on cached reads
+    "openai": (0.50, 1.0),  # 50% discount on cached reads
     "anthropic": (0.10, 1.25),  # 90% discount on cached reads, 1.25x on cache writes
 }
 
@@ -123,7 +124,9 @@ def estimate_cost_with_cache_breakdown(
             + cache_write * input_rate * write_mult
             + out * output_rate
         ) / 1000.0
-        uncached_cost = ((inp + cached_read + cache_write) * input_rate + out * output_rate) / 1000.0
+        uncached_cost = (
+            (inp + cached_read + cache_write) * input_rate + out * output_rate
+        ) / 1000.0
     else:
         # Gemini and OpenAI report cached tokens as a subset of input_tokens.
         effective_cached = min(cached_read, inp)
@@ -207,13 +210,24 @@ def _insert_usage_sync(
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                     """,
                 (
-                    mission_id, agent_id, provider, model,
-                    input_tokens, output_tokens, total,
-                    cost, pricing_known,
-                    call_succeeded, routing_source, created_at,
-                    int(thinking_tokens or 0), int(duration_ms or 0),
-                    str(phase_category or "general"), reasoning_effort,
-                    int(cached_input_tokens or 0), int(cache_write_tokens or 0),
+                    mission_id,
+                    agent_id,
+                    provider,
+                    model,
+                    input_tokens,
+                    output_tokens,
+                    total,
+                    cost,
+                    pricing_known,
+                    call_succeeded,
+                    routing_source,
+                    created_at,
+                    int(thinking_tokens or 0),
+                    int(duration_ms or 0),
+                    str(phase_category or "general"),
+                    reasoning_effort,
+                    int(cached_input_tokens or 0),
+                    int(cache_write_tokens or 0),
                     uncached_cost,
                 ),
             )
@@ -231,12 +245,22 @@ def _insert_usage_sync(
                         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         """,
                     (
-                        mission_id, agent_id, provider, model,
-                        input_tokens, output_tokens, total,
-                        cost, pricing_known,
-                        call_succeeded, routing_source, created_at,
-                        int(thinking_tokens or 0), int(duration_ms or 0),
-                        str(phase_category or "general"), reasoning_effort,
+                        mission_id,
+                        agent_id,
+                        provider,
+                        model,
+                        input_tokens,
+                        output_tokens,
+                        total,
+                        cost,
+                        pricing_known,
+                        call_succeeded,
+                        routing_source,
+                        created_at,
+                        int(thinking_tokens or 0),
+                        int(duration_ms or 0),
+                        str(phase_category or "general"),
+                        reasoning_effort,
                     ),
                 )
             except Exception:
@@ -251,10 +275,18 @@ def _insert_usage_sync(
                         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         """,
                     (
-                        mission_id, agent_id, provider, model,
-                        input_tokens, output_tokens, total,
-                        cost, pricing_known,
-                        call_succeeded, routing_source, created_at,
+                        mission_id,
+                        agent_id,
+                        provider,
+                        model,
+                        input_tokens,
+                        output_tokens,
+                        total,
+                        cost,
+                        pricing_known,
+                        call_succeeded,
+                        routing_source,
+                        created_at,
                     ),
                 )
 
@@ -301,10 +333,18 @@ async def record_llm_usage(
         ):
             await asyncio.to_thread(
                 _insert_usage_sync,
-                settings, mission_id, agent_id, provider, model,
-                input_tokens, output_tokens, total,
-                cost, pricing_known,
-                call_succeeded, routing_source,
+                settings,
+                mission_id,
+                agent_id,
+                provider,
+                model,
+                input_tokens,
+                output_tokens,
+                total,
+                cost,
+                pricing_known,
+                call_succeeded,
+                routing_source,
                 datetime.now(UTC),
                 int(thinking_tokens or 0),
                 int(duration_ms or 0),
@@ -317,10 +357,18 @@ async def record_llm_usage(
         else:
             await asyncio.to_thread(
                 _insert_usage_sync,
-                settings, mission_id, agent_id, provider, model,
-                input_tokens, output_tokens, total,
-                cost, pricing_known,
-                call_succeeded, routing_source,
+                settings,
+                mission_id,
+                agent_id,
+                provider,
+                model,
+                input_tokens,
+                output_tokens,
+                total,
+                cost,
+                pricing_known,
+                call_succeeded,
+                routing_source,
                 datetime.now(UTC),
             )
     except Exception:
@@ -473,15 +521,11 @@ async def get_mission_token_usage(
             raise
         rows = []
     try:
-        routing_sources = await asyncio.to_thread(
-            _fetch_routing_sources_sync, settings, mission_id
-        )
+        routing_sources = await asyncio.to_thread(_fetch_routing_sources_sync, settings, mission_id)
     except Exception:
         routing_sources = []
     try:
-        activations = await asyncio.to_thread(
-            _fetch_activation_rows_sync, settings, mission_id
-        )
+        activations = await asyncio.to_thread(_fetch_activation_rows_sync, settings, mission_id)
     except Exception:
         activations = []
 
@@ -497,11 +541,35 @@ async def get_mission_token_usage(
     for row in rows:
         if len(row) >= 14:
             (
-                agent_id, provider, model, inp, out, tot, cost, pricing_known,
-                calls, think_tok, dur_ms, cached_inp, cache_wr, uncached_c,
+                agent_id,
+                provider,
+                model,
+                inp,
+                out,
+                tot,
+                cost,
+                pricing_known,
+                calls,
+                think_tok,
+                dur_ms,
+                cached_inp,
+                cache_wr,
+                uncached_c,
             ) = row[:14]
         elif len(row) >= 11:
-            agent_id, provider, model, inp, out, tot, cost, pricing_known, calls, think_tok, dur_ms = row[:11]
+            (
+                agent_id,
+                provider,
+                model,
+                inp,
+                out,
+                tot,
+                cost,
+                pricing_known,
+                calls,
+                think_tok,
+                dur_ms,
+            ) = row[:11]
             cached_inp = 0
             cache_wr = 0
             uncached_c = cost
@@ -519,20 +587,22 @@ async def get_mission_token_usage(
             if agent_cost is not None and agent_uncached is not None
             else 0.0
         )
-        by_agent.append({
-            "agent_id": agent_id,
-            "provider": provider,
-            "model": model,
-            "input_tokens": inp or 0,
-            "output_tokens": out or 0,
-            "thinking_tokens": think_tok or 0,
-            "cached_input_tokens": cached_inp or 0,
-            "cache_write_tokens": cache_wr or 0,
-            "cache_savings_usd": agent_savings,
-            "duration_ms": dur_ms or 0,
-            "call_count": calls or 0,
-            "cost_usd": agent_cost,
-        })
+        by_agent.append(
+            {
+                "agent_id": agent_id,
+                "provider": provider,
+                "model": model,
+                "input_tokens": inp or 0,
+                "output_tokens": out or 0,
+                "thinking_tokens": think_tok or 0,
+                "cached_input_tokens": cached_inp or 0,
+                "cache_write_tokens": cache_wr or 0,
+                "cache_savings_usd": agent_savings,
+                "duration_ms": dur_ms or 0,
+                "call_count": calls or 0,
+                "cost_usd": agent_cost,
+            }
+        )
         total_input += inp or 0
         total_output += out or 0
         total_tokens += tot or 0
@@ -553,10 +623,15 @@ async def get_mission_token_usage(
         pkey = f"{provider}::{model}"
         if pkey not in by_provider:
             by_provider[pkey] = {
-                "provider": provider, "model": model,
-                "input_tokens": 0, "output_tokens": 0, "thinking_tokens": 0,
-                "cached_input_tokens": 0, "cache_write_tokens": 0,
-                "call_count": 0, "duration_ms": 0,
+                "provider": provider,
+                "model": model,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "thinking_tokens": 0,
+                "cached_input_tokens": 0,
+                "cache_write_tokens": 0,
+                "call_count": 0,
+                "duration_ms": 0,
                 "estimated_cost_usd": 0.0,
             }
         by_provider[pkey]["input_tokens"] += inp or 0
@@ -571,14 +646,12 @@ async def get_mission_token_usage(
         else:
             by_provider[pkey]["estimated_cost_usd"] = None
 
-    cache_denom = total_input + total_cached_input if any(
-        str(r.get("provider") or "").lower() == "anthropic" for r in by_agent
-    ) else total_input
-    cache_hit_pct = (
-        round((total_cached_input / cache_denom) * 100.0, 2)
-        if cache_denom > 0
-        else 0.0
+    cache_denom = (
+        total_input + total_cached_input
+        if any(str(r.get("provider") or "").lower() == "anthropic" for r in by_agent)
+        else total_input
     )
+    cache_hit_pct = round((total_cached_input / cache_denom) * 100.0, 2) if cache_denom > 0 else 0.0
     cache_savings_usd = (
         round(max(0.0, total_uncached_cost - total_cost), 6)
         if total_cost is not None and total_uncached_cost is not None
@@ -596,7 +669,9 @@ async def get_mission_token_usage(
         "total_duration_ms": total_duration_ms,
         "total_tokens": total_tokens,
         "estimated_cost_usd": round(total_cost, 6) if total_cost is not None else None,
-        "estimated_uncached_cost_usd": round(total_uncached_cost, 6) if total_uncached_cost is not None else None,
+        "estimated_uncached_cost_usd": round(total_uncached_cost, 6)
+        if total_uncached_cost is not None
+        else None,
         "estimated_cache_savings_usd": cache_savings_usd,
         "unknown_pricing_count": unknown_pricing,
         "call_count": call_count,
@@ -751,6 +826,7 @@ async def release_mission_spend_reservation(mission_id: str, reservation_id: str
 # AGENT-04-ACCOUNTANT budget warnings & cost-efficiency reporting
 # ---------------------------------------------------------------------------
 
+
 def evaluate_mission_budget_status(
     usage_summary: dict[str, Any] | None,
     *,
@@ -811,13 +887,9 @@ def build_cost_efficiency_report(
     total_cost = budget["spent_usd"]
     total_tokens = int(usage.get("total_tokens") or 0)
     call_count = int(usage.get("call_count") or 0)
-    cost_per_1k_tokens = (
-        round((total_cost / total_tokens) * 1000.0, 6) if total_tokens > 0 else 0.0
-    )
+    cost_per_1k_tokens = round((total_cost / total_tokens) * 1000.0, 6) if total_tokens > 0 else 0.0
     variance_usd = (
-        round(total_cost - float(estimated_cost_usd), 6)
-        if estimated_cost_usd is not None
-        else None
+        round(total_cost - float(estimated_cost_usd), 6) if estimated_cost_usd is not None else None
     )
     recommendations: list[str] = []
     if budget["exceeded"]:
@@ -827,9 +899,13 @@ def build_cost_efficiency_report(
             f"Mission reached {budget['pct_used']}% of cap; consider smaller slice scope or Hydrogen routing for helper steps."
         )
     if int(usage.get("unknown_pricing_count") or 0) > 0:
-        recommendations.append("One or more model calls lacked pricing metadata; update _PRICING table.")
+        recommendations.append(
+            "One or more model calls lacked pricing metadata; update _PRICING table."
+        )
     if call_count >= 20 and total_tokens > 0:
-        recommendations.append("High call count observed; check whether slice batching or cached context can reduce turns.")
+        recommendations.append(
+            "High call count observed; check whether slice batching or cached context can reduce turns."
+        )
     total_input_tokens = int(usage.get("total_input_tokens") or 0)
     total_cached_tokens = int(usage.get("total_cached_input_tokens") or 0)
     cache_hit_pct = float(usage.get("cache_hit_pct") or 0.0)
@@ -885,11 +961,11 @@ def compute_planning_effectiveness_score(
         eta_overrun_ratio = round(actual_minutes / estimated_minutes_high, 2)
         if eta_overrun_ratio > 1.0:
             eta_penalty = min(20.0, (eta_overrun_ratio - 1.0) * 10.0)
-    raw_score = 100.0 - ((1.0 - coverage_ratio) * 20.0) - integrity_penalty - rework_penalty - eta_penalty
-    score = round(max(0.0, min(100.0, raw_score)), 1)
-    thinking_vs_output = (
-        round(thinking_tokens / output_tokens, 2) if output_tokens > 0 else None
+    raw_score = (
+        100.0 - ((1.0 - coverage_ratio) * 20.0) - integrity_penalty - rework_penalty - eta_penalty
     )
+    score = round(max(0.0, min(100.0, raw_score)), 1)
+    thinking_vs_output = round(thinking_tokens / output_tokens, 2) if output_tokens > 0 else None
     return {
         "schema_version": "1.0.0",
         "agent_id": "AGENT-04-ACCOUNTANT",
@@ -902,5 +978,11 @@ def compute_planning_effectiveness_score(
         "rework_token_pct": rework_pct,
         "thinking_vs_output_ratio": thinking_vs_output,
         "eta_overrun_ratio": eta_overrun_ratio,
-        "measured_fields": ["planned_files", "delivered_files", "missing_files", "truncated_files", "thinking_tokens"],
+        "measured_fields": [
+            "planned_files",
+            "delivered_files",
+            "missing_files",
+            "truncated_files",
+            "thinking_tokens",
+        ],
     }

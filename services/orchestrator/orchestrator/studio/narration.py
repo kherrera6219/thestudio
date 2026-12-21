@@ -19,12 +19,40 @@ NARRATION_ROLE: Final[str] = "narration"
 WORDS_PER_SECOND: Final[float] = 2.5  # the script's speaking pace
 MIN_LINE_S: Final[float] = 0.5
 # Gemini TTS prebuilt voices (2026-12). The brief may name one as narrator_voice.
-GEMINI_VOICES: Final[frozenset[str]] = frozenset({
-    "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
-    "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib",
-    "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima",
-    "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat",
-})
+GEMINI_VOICES: Final[frozenset[str]] = frozenset(
+    {
+        "Zephyr",
+        "Puck",
+        "Charon",
+        "Kore",
+        "Fenrir",
+        "Leda",
+        "Orus",
+        "Aoede",
+        "Callirrhoe",
+        "Autonoe",
+        "Enceladus",
+        "Iapetus",
+        "Umbriel",
+        "Algieba",
+        "Despina",
+        "Erinome",
+        "Algenib",
+        "Rasalgethi",
+        "Laomedeia",
+        "Achernar",
+        "Alnilam",
+        "Schedar",
+        "Gacrux",
+        "Pulcherrima",
+        "Achird",
+        "Zubenelgenubi",
+        "Vindemiatrix",
+        "Sadachbia",
+        "Sadaltager",
+        "Sulafat",
+    }
+)
 DEFAULT_VOICE: Final[str] = "Charon"  # informative, even
 # A narrator over the score: the score drops further while someone is talking.
 MUSIC_GAIN_UNDER_NARRATION_DB: Final[float] = -22.0
@@ -80,8 +108,9 @@ def narration_jobs(
             text = str(shot.get("narration") or "").strip()
             if not text or sid in done or shot.get("status") == "rejected":
                 continue
-            jobs.append(NarrationJob(sid, text, line_prompt(text, brief),
-                                     spoken_seconds(text), voice))
+            jobs.append(
+                NarrationJob(sid, text, line_prompt(text, brief), spoken_seconds(text), voice)
+            )
     return jobs
 
 

@@ -197,9 +197,7 @@ def main() -> int:
     output_label = (
         output_path.relative_to(REPO_ROOT) if output_path.is_relative_to(REPO_ROOT) else output_path
     )
-    print(
-        f"wrote DORA summary to {output_label}"
-    )
+    print(f"wrote DORA summary to {output_label}")
     return 0
 
 

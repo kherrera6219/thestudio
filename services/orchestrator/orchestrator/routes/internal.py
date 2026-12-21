@@ -39,6 +39,7 @@ async def upsert_agent_heartbeat(
 async def get_prompt_registry() -> Any:
     """Return all registered versioned prompt assets."""
     from ..prompt_registry import list_prompts
+
     return {"prompts": list_prompts(), "count": len(list_prompts())}
 
 
@@ -49,6 +50,7 @@ async def create_diagnostics(
 ) -> dict[str, Any]:
     """Generate a sanitized diagnostic bundle."""
     from ..system_maintenance import get_maintenance_manager
+
     manager = get_maintenance_manager(request.app)
     path = await manager.create_diagnostic_bundle()
     return {"ok": True, "bundle_path": path}
@@ -61,9 +63,9 @@ async def trigger_backup(
 ) -> dict[str, Any]:
     """Trigger a full stateful backup."""
     from ..system_maintenance import get_maintenance_manager
+
     manager = get_maintenance_manager(request.app)
     path = await manager.run_full_backup()
     if path.startswith("ERROR"):
         raise HTTPException(status_code=500, detail=path)
     return {"ok": True, "backup_path": path}
-

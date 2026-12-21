@@ -28,12 +28,13 @@ def _request_json(
     payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     from .tracing import current_span_id, current_trace_id
+
     url = _validated_http_url(settings.qdrant_url, path, service="qdrant")
     body: bytes | None = None
     headers = {"Accept": "application/json", "Content-Type": "application/json"}
     if settings.qdrant_api_key:
         headers["api-key"] = settings.qdrant_api_key
-    
+
     trace_id = current_trace_id()
     if trace_id:
         headers["x-trace-id"] = trace_id

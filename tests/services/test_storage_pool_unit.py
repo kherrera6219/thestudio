@@ -4,6 +4,7 @@ Covers:
 - init_connection_pool / get_connection / close_connection_pool lifecycle
   (Fix 1: psycopg ConnectionPool)
 """
+
 import importlib
 import sys
 from pathlib import Path
@@ -121,9 +122,7 @@ def test_init_connection_pool_passes_configured_sizes(monkeypatch):
         return FakePool(FakeConn(FakeCursor()), **kwargs)
 
     monkeypatch.setattr(storage_core, "ConnectionPool", _factory)
-    pool = storage_core.init_connection_pool(
-        _settings(db_pool_min_size=3, db_pool_max_size=7)
-    )
+    pool = storage_core.init_connection_pool(_settings(db_pool_min_size=3, db_pool_max_size=7))
 
     assert pool is not None
     assert captured["min_size"] == 3
@@ -134,7 +133,8 @@ def test_init_connection_pool_passes_configured_sizes(monkeypatch):
 
 def test_init_connection_pool_is_idempotent(monkeypatch):
     monkeypatch.setattr(
-        storage_core, "ConnectionPool",
+        storage_core,
+        "ConnectionPool",
         lambda **kw: FakePool(FakeConn(FakeCursor()), **kw),
     )
     first = storage_core.init_connection_pool(_settings())

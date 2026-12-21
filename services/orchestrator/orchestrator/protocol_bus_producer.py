@@ -10,6 +10,7 @@ Sends remain non-raising by default. EDCP command paths can decide whether a
 ``False`` return should block their own progression once a lane becomes
 load-bearing.
 """
+
 from __future__ import annotations
 
 import json
@@ -24,18 +25,14 @@ LOGGER = logging.getLogger(__name__)
 
 def _protocol_bus_url(settings: Any) -> str | None:
     url = str(
-        getattr(settings, "protocol_bus_url", "")
-        or getattr(settings, "mcp_url", "")
-        or ""
+        getattr(settings, "protocol_bus_url", "") or getattr(settings, "mcp_url", "") or ""
     ).strip()
     return url or None
 
 
 def _protocol_bus_api_key(settings: Any) -> str:
     return str(
-        getattr(settings, "protocol_bus_api_key", "")
-        or getattr(settings, "mcp_api_key", "")
-        or ""
+        getattr(settings, "protocol_bus_api_key", "") or getattr(settings, "mcp_api_key", "") or ""
     )
 
 

@@ -61,6 +61,7 @@ def test_concurrent_writes_use_unique_temp_files(tmp_path) -> None:
     assert dest.read_text(encoding="utf-8") in payloads
     assert list(tmp_path.glob(".shared.txt.*.tmp")) == []
 
+
 def test_existing_file_preserved_on_replace_failure(tmp_path, monkeypatch) -> None:
     dest = tmp_path / "out.txt"
     atomic_io.atomic_write_text(dest, "original")

@@ -1,4 +1,5 @@
 """Knowledge-lake embedding configuration and vector generation."""
+
 from __future__ import annotations
 
 import hashlib
@@ -19,10 +20,14 @@ GEMINI_EMBEDDING_MODEL = "gemini-embedding-2"
 
 
 def embedding_config(settings: Any, *, vector_size: int) -> dict[str, Any]:
-    provider = str(
-        getattr(settings, "knowledge_embedding_provider", DEFAULT_EMBEDDING_PROVIDER)
-        or DEFAULT_EMBEDDING_PROVIDER
-    ).strip().lower()
+    provider = (
+        str(
+            getattr(settings, "knowledge_embedding_provider", DEFAULT_EMBEDDING_PROVIDER)
+            or DEFAULT_EMBEDDING_PROVIDER
+        )
+        .strip()
+        .lower()
+    )
     if provider not in {"deterministic", "openai", "gemini"}:
         provider = DEFAULT_EMBEDDING_PROVIDER
 
@@ -74,6 +79,7 @@ def _record_embedding_usage(
             pass  # no running event loop — cost ledger skipped
     except Exception as exc:
         import logging as _logging
+
         _logging.getLogger(__name__).debug("embedding cost ledger skipped: %s", exc)
 
 
@@ -183,7 +189,7 @@ def _openai_embedding(settings: Any, *, text: str, dimensions: int) -> list[floa
     try:
         with urlopen(request, timeout=timeout) as response:  # nosec B310
             body = json.loads(response.read().decode("utf-8"))
-    except (OSError, URLError, ValueError):
+    except OSError, URLError, ValueError:
         return None
 
     data = body.get("data") if isinstance(body, dict) else None
@@ -196,10 +202,9 @@ def _openai_embedding(settings: Any, *, text: str, dimensions: int) -> list[floa
     for item in first["embedding"]:
         try:
             vector.append(float(item))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
     return vector or None
-
 
 
 def _gemini_embedding(
@@ -244,7 +249,7 @@ def _gemini_embedding(
     try:
         with urlopen(request, timeout=timeout) as response:  # nosec B310
             body = json.loads(response.read().decode("utf-8"))
-    except (OSError, URLError, ValueError):
+    except OSError, URLError, ValueError:
         return None
     embedding = body.get("embedding") if isinstance(body, dict) else None
     if not isinstance(embedding, dict):
@@ -256,7 +261,7 @@ def _gemini_embedding(
     for item in values:
         try:
             vector.append(float(item))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
     return vector or None
 
@@ -282,8 +287,7 @@ def _deterministic_vector(
     vector_size: int,
 ) -> list[float]:
     seed = (
-        f"{mission_id}:{knowledge_id}:"
-        f"{json.dumps(content, sort_keys=True, separators=(',', ':'))}"
+        f"{mission_id}:{knowledge_id}:{json.dumps(content, sort_keys=True, separators=(',', ':'))}"
     ).encode()
     digest = hashlib.sha256(seed).digest()
     vector: list[float] = []

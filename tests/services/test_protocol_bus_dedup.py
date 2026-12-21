@@ -4,6 +4,7 @@ Issue #188: replay detection is wired into the /send handler (returns 409 on a
 duplicate correlation_id), and dedup/backpressure now fail closed (HTTP 503) on
 Redis errors instead of silently disabling themselves.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -29,6 +30,7 @@ from shared_runtime import protocol as protocol_guard
 # the replay guard (replay: keys) and the dedup guard (mcp:dedup: keys) read and
 # write the same key space, so replay detection holds across instances.
 # ---------------------------------------------------------------------------
+
 
 class FakeRedisWithDedup:
     """Fake Redis that supports SET NX EX and XLEN for dedup/backpressure tests."""
@@ -91,9 +93,7 @@ class FakeRedisWithDedup:
     async def xlen(self, stream: str) -> int:
         return len(self.streams.get(stream, []))
 
-    async def xrevrange(
-        self, stream: str, count: int = 50
-    ) -> list[tuple[str, dict[str, str]]]:
+    async def xrevrange(self, stream: str, count: int = 50) -> list[tuple[str, dict[str, str]]]:
         entries = self.streams.get(stream, [])
         return list(reversed(entries[-count:]))
 
@@ -121,6 +121,7 @@ def _alpha_payload(correlation_id: str | None = None) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Replay detection tests (issue #188)
 # ---------------------------------------------------------------------------
+
 
 class TestReplayDetection:
     def test_first_send_accepted(self):
@@ -183,9 +184,7 @@ class TestReplayDetection:
         with TestClient(app) as client_a:
             app.state.redis = shared_redis
             app.state.redis_ready = True
-            r1 = client_a.post(
-                "/send", headers=headers, json=_alpha_payload(correlation_id=corr)
-            )
+            r1 = client_a.post("/send", headers=headers, json=_alpha_payload(correlation_id=corr))
         assert r1.status_code == 200
         assert f"{protocol_guard.REPLAY_KEY_PREFIX}{corr}" in shared_redis._kv
 
@@ -193,9 +192,7 @@ class TestReplayDetection:
         with TestClient(app) as client_b:
             app.state.redis = shared_redis
             app.state.redis_ready = True
-            r2 = client_b.post(
-                "/send", headers=headers, json=_alpha_payload(correlation_id=corr)
-            )
+            r2 = client_b.post("/send", headers=headers, json=_alpha_payload(correlation_id=corr))
         assert r2.status_code == 409
         assert "replay detected" in r2.json().get("detail", "")
 
@@ -227,6 +224,7 @@ class TestReplayDetection:
 # ---------------------------------------------------------------------------
 # Deduplication tests (Redis SET NX EX) — must fail closed on Redis errors
 # ---------------------------------------------------------------------------
+
 
 class TestMessageDeduplication:
     def test_dedup_key_stored_in_redis(self):
@@ -294,6 +292,7 @@ class TestMessageDeduplication:
 # ---------------------------------------------------------------------------
 # Backpressure tests — fail closed on Redis errors, check ALL channels
 # ---------------------------------------------------------------------------
+
 
 class TestBackpressure:
     def test_accepts_message_below_limit(self, monkeypatch):
@@ -406,6 +405,7 @@ class TestBackpressure:
 # ---------------------------------------------------------------------------
 # Unit tests for the Redis-backed replay guard in shared_runtime.protocol
 # ---------------------------------------------------------------------------
+
 
 class TestRedisReplayGuard:
     def test_first_call_records_key_second_call_raises(self):

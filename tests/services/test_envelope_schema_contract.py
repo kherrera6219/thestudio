@@ -117,12 +117,9 @@ def _envelope_for(protocol: str) -> EventEnvelope:
 def test_event_envelope_model_matches_schema_required_fields(schema) -> None:
     schema_required = set(schema["required"])
     # model_fields keys use the alias ("schema") via the populate_by alias config.
-    model_fields = {
-        info.alias or name for name, info in EventEnvelope.model_fields.items()
-    }
+    model_fields = {info.alias or name for name, info in EventEnvelope.model_fields.items()}
     assert schema_required <= model_fields, (
-        "EventEnvelope is missing required schema fields: "
-        f"{schema_required - model_fields}"
+        f"EventEnvelope is missing required schema fields: {schema_required - model_fields}"
     )
     schema_properties = set(schema["properties"])
     assert model_fields == schema_properties, (
@@ -141,9 +138,9 @@ def test_pydantic_envelope_validates_against_json_schema(protocol, schema) -> No
     as_dict = envelope.model_dump(mode="json", by_alias=True)
 
     # Authoritative check: serialized Pydantic output passes the JSON Schema.
-    Draft202012Validator(
-        schema, format_checker=Draft202012Validator.FORMAT_CHECKER
-    ).validate(as_dict)
+    Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(
+        as_dict
+    )
 
 
 @pytest.mark.parametrize("protocol", sorted(PROTOCOL_PAYLOADS))
@@ -189,9 +186,7 @@ def test_json_schema_rejects_bad_payload_ref(schema) -> None:
 
 def test_event_schema_still_accepts_legacy_priorities(schema) -> None:
     """Backward compatibility: the pre-UPG-22 vocabulary must stay valid."""
-    validator = Draft202012Validator(
-        schema, format_checker=Draft202012Validator.FORMAT_CHECKER
-    )
+    validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
     for legacy in EVENT_PRIORITIES:
         envelope = _envelope_for("alpha").model_dump(mode="json", by_alias=True)
         envelope["priority"] = legacy
@@ -207,9 +202,7 @@ def test_bus_priority_is_representable_on_event_transport(bus_priority, schema) 
     missing — the mismatch is a latent bug the moment anything routes on
     priority across both paths.
     """
-    validator = Draft202012Validator(
-        schema, format_checker=Draft202012Validator.FORMAT_CHECKER
-    )
+    validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
     envelope = _envelope_for("alpha").model_dump(mode="json", by_alias=True)
     envelope["priority"] = bus_priority
     validator.validate(envelope)

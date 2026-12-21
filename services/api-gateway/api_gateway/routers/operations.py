@@ -42,7 +42,9 @@ def build_operations_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> list[dict[str, Any]]:
         gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
-        return await gateway_main._proxy_get_internal("/internal/operations/events", params={"limit": limit})
+        return await gateway_main._proxy_get_internal(
+            "/internal/operations/events", params={"limit": limit}
+        )
 
     @router.get("/v1/operations/agent-events")
     async def get_operations_agent_events(
@@ -51,7 +53,9 @@ def build_operations_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> list[dict[str, Any]]:
         gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
-        return await gateway_main._proxy_get_internal("/internal/operations/agent-events", params={"limit": limit})
+        return await gateway_main._proxy_get_internal(
+            "/internal/operations/agent-events", params={"limit": limit}
+        )
 
     @router.get("/v1/operations/agent-integrations")
     async def get_operations_agent_integrations(
@@ -68,7 +72,9 @@ def build_operations_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> list[dict[str, Any]]:
         gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
-        return await gateway_main._proxy_get_internal("/internal/operations/alerts", params={"limit": limit})
+        return await gateway_main._proxy_get_internal(
+            "/internal/operations/alerts", params={"limit": limit}
+        )
 
     @router.post("/v1/operations/alerts/{alert_id}/state")
     async def update_operations_alert_state(

@@ -1,4 +1,5 @@
 """theStudio build-out PR 11: multi-model routing, the provider registry and Grok Imagine."""
+
 from __future__ import annotations
 
 import asyncio
@@ -77,17 +78,33 @@ def test_plan_routes_samples_the_first_shot_of_each_scene() -> None:
     routed = routing.plan_routes(plan, ["gemini", "xai"], mode="sample")
     assert routed["a"].alternate == "xai" and routed["b"].alternate == ""
     assert routed["c"].alternate == "xai"
-    assert all(r.alternate for r in routing.plan_routes(plan, ["gemini", "xai"], mode="all").values())
+    assert all(
+        r.alternate for r in routing.plan_routes(plan, ["gemini", "xai"], mode="all").values()
+    )
     assert not any(r.alternate for r in routing.plan_routes(plan, ["gemini", "xai"]).values())
     assert routing.wants_comparison("off", first_in_scene=True) is False
 
 
 def test_pick_winner_records_and_tallies() -> None:
     takes = [
-        {"take_id": "t1", "take_number": 1, "status": "succeeded", "score": 7,
-         "provider": "gemini", "model": "veo", "asset_id": "a1"},
-        {"take_id": "t2", "take_number": 2, "status": "succeeded", "score": 7,
-         "provider": "xai", "model": "grok", "asset_id": "a2"},
+        {
+            "take_id": "t1",
+            "take_number": 1,
+            "status": "succeeded",
+            "score": 7,
+            "provider": "gemini",
+            "model": "veo",
+            "asset_id": "a1",
+        },
+        {
+            "take_id": "t2",
+            "take_number": 2,
+            "status": "succeeded",
+            "score": 7,
+            "provider": "xai",
+            "model": "grok",
+            "asset_id": "a2",
+        },
         {"take_id": "t3", "take_number": 3, "status": "failed", "score": 10},
         {"take_id": "t4", "take_number": 4, "status": "succeeded"},
     ]
@@ -99,11 +116,15 @@ def test_pick_winner_records_and_tallies() -> None:
     assert routing.pick_winner([{"status": "succeeded"}]) is None
     record = routing.comparison_record(takes, winner, shot_type="vfx")
     assert record["winner_provider"] == "xai" and len(record["entries"]) == 3
-    plan = [{"shots": [
-        {"id": "s1", "metadata": {"model_comparison": record}},
-        {"id": "s2", "metadata": {"model_comparison": {"winner_asset_id": None}}},
-        {"id": "s3"},
-    ]}]
+    plan = [
+        {
+            "shots": [
+                {"id": "s1", "metadata": {"model_comparison": record}},
+                {"id": "s2", "metadata": {"model_comparison": {"winner_asset_id": None}}},
+                {"id": "s3"},
+            ]
+        }
+    ]
     assert routing.comparison_winners(plan) == {"s1": "a2"}
     found = routing.shot_comparisons(plan)
     assert [c["shot_id"] for c in found] == ["s1"]
@@ -114,13 +135,21 @@ def test_pick_winner_records_and_tallies() -> None:
 
 def test_writer_asks_for_vfx_and_the_plan_keeps_it() -> None:
     brief = importlib.import_module("orchestrator.studio.brief")
-    prompt = script.build_writer_prompt(brief.normalize_brief({"logline": "A dragon", "title": "T"})[0])
+    prompt = script.build_writer_prompt(
+        brief.normalize_brief({"logline": "A dragon", "title": "T"})[0]
+    )
     assert '"vfx": bool' in prompt
     scenes = records.parse_shot_plan(
-        [{"id": "sc1", "title": "Open", "shots": [
-            {"id": "s1", "description": "A dragon", "duration_s": 5, "vfx": True},
-            {"id": "s2", "description": "A field", "duration_s": 5, "vfx": "yes"},
-        ]}]
+        [
+            {
+                "id": "sc1",
+                "title": "Open",
+                "shots": [
+                    {"id": "s1", "description": "A dragon", "duration_s": 5, "vfx": True},
+                    {"id": "s2", "description": "A field", "duration_s": 5, "vfx": "yes"},
+                ],
+            }
+        ]
     )
     shots = scenes[0].shots
     assert shots[0].vfx is True and shots[1].vfx is False
@@ -170,8 +199,11 @@ def _xai(handler, **kwargs):
         return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
     return xai.XaiVideoProvider(
-        api_key="xai-test", video_per_second=0.05, client_factory=factory,
-        poll_seconds=0, **kwargs,
+        api_key="xai-test",
+        video_per_second=0.05,
+        client_factory=factory,
+        poll_seconds=0,
+        **kwargs,
     )
 
 
@@ -213,17 +245,29 @@ def test_xai_posts_polls_and_downloads(monkeypatch) -> None:
     refs = [{"bytesBase64Encoded": "QUJD", "mimeType": "image/jpeg"}, {"other": 1}] + [
         {"bytesBase64Encoded": "WA=="}
     ] * 4
-    result = asyncio.run(provider.generate(_video(
-        duration_s=5.2, aspect_ratio="9:16", options={"reference_images": refs, "resolution": "1080p"},
-    )))
+    result = asyncio.run(
+        provider.generate(
+            _video(
+                duration_s=5.2,
+                aspect_ratio="9:16",
+                options={"reference_images": refs, "resolution": "1080p"},
+            )
+        )
+    )
     body = json.loads(seen[0].content)
-    assert seen[0].url.host == "api.grok.com" and seen[0].headers["authorization"] == "Bearer xai-test"
-    assert body["duration"] == 6 and body["aspect_ratio"] == "9:16" and body["resolution"] == "1080p"
+    assert (
+        seen[0].url.host == "api.grok.com" and seen[0].headers["authorization"] == "Bearer xai-test"
+    )
+    assert (
+        body["duration"] == 6 and body["aspect_ratio"] == "9:16" and body["resolution"] == "1080p"
+    )
     assert body["model"] == "grok-imagine-video-1.5"
     assert len(body["reference_images"]) == 3
     assert body["reference_images"][0]["url"] == "data:image/jpeg;base64,QUJD"
     assert result.content == MP4 and result.cost_usd == 0.3 and result.duration_s == 6
-    assert result.metadata["billed_by_provider"] is True and result.metadata["request_id"] == "req-1"
+    assert (
+        result.metadata["billed_by_provider"] is True and result.metadata["request_id"] == "req-1"
+    )
     assert result.provider == "xai" and result.mime_type == "video/mp4"
 
 
@@ -233,11 +277,14 @@ def test_xai_defaults_and_estimate(monkeypatch) -> None:
     seen: list[httpx.Request] = []
     final = {**DONE, "usage": {}, "model": None}
     provider = _xai(_flow(final, seen=seen))
-    result = asyncio.run(provider.generate(_video(duration_s=40, aspect_ratio="7:5",
-                                                  options={"resolution": "4k"})))
+    result = asyncio.run(
+        provider.generate(_video(duration_s=40, aspect_ratio="7:5", options={"resolution": "4k"}))
+    )
     body = json.loads(seen[0].content)
     assert str(seen[0].url) == "https://xai.example/v2/videos/generations"
-    assert body["duration"] == 15 and body["aspect_ratio"] == "16:9" and body["resolution"] == "720p"
+    assert (
+        body["duration"] == 15 and body["aspect_ratio"] == "16:9" and body["resolution"] == "720p"
+    )
     assert "reference_images" not in body
     assert result.model == "grok-imagine-video-1.5-lite"
     assert result.cost_usd == provider.estimate_cost(_video(duration_s=40)) == 0.75
@@ -252,15 +299,26 @@ def test_xai_defaults_and_estimate(monkeypatch) -> None:
 @pytest.mark.parametrize(
     ("final", "error"),
     [
-        ({"status": "failed", "error": {"code": "permission_denied", "message": "no"}},
-         mp.ProviderRefusal),
-        ({"status": "failed", "error": {"code": "internal_error", "message": "blocked by policy"}},
-         mp.ProviderRefusal),
-        ({"status": "failed", "error": {"code": "service_unavailable", "message": "busy"}},
-         mp.ProviderError),
+        (
+            {"status": "failed", "error": {"code": "permission_denied", "message": "no"}},
+            mp.ProviderRefusal,
+        ),
+        (
+            {
+                "status": "failed",
+                "error": {"code": "internal_error", "message": "blocked by policy"},
+            },
+            mp.ProviderRefusal,
+        ),
+        (
+            {"status": "failed", "error": {"code": "service_unavailable", "message": "busy"}},
+            mp.ProviderError,
+        ),
         ({"status": "failed"}, mp.ProviderError),
-        ({**DONE, "video": {"url": "https://files.example/v.mp4", "respect_moderation": False}},
-         mp.ProviderRefusal),
+        (
+            {**DONE, "video": {"url": "https://files.example/v.mp4", "respect_moderation": False}},
+            mp.ProviderRefusal,
+        ),
         ({**DONE, "video": {}}, mp.ProviderRefusal),
     ],
 )
@@ -304,8 +362,11 @@ def test_xai_times_out_and_http_errors() -> None:
 
         return handler
 
-    for where, words in (("generations", "request failed"), ("req-1", "poll failed"),
-                         ("files.example", "download failed")):
+    for where, words in (
+        ("generations", "request failed"),
+        ("req-1", "poll failed"),
+        ("files.example", "download failed"),
+    ):
         with pytest.raises(mp.ProviderError, match=words):
             asyncio.run(_xai(broken(where)).generate(_video()))
 
@@ -319,7 +380,9 @@ def test_registry_for_adds_xai_with_a_key(monkeypatch) -> None:
     monkeypatch.delenv("STUDIO_MEDIA_PROVIDER", raising=False)
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    assert gen.registry_for({"gemini_api_key": "g"}).provider_names(mp.MediaKind.VIDEO) == ["gemini"]
+    assert gen.registry_for({"gemini_api_key": "g"}).provider_names(mp.MediaKind.VIDEO) == [
+        "gemini"
+    ]
     both = gen.registry_for({"gemini_api_key": "g", "xai_api_key": "x"})
     assert both.provider_names(mp.MediaKind.VIDEO) == ["gemini", "xai"]
     assert both.provider_names(mp.MediaKind.IMAGE) == ["gemini"]
@@ -340,4 +403,6 @@ def test_snapshot_lists_video_providers_and_routes(monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     assert [p["provider"] for p in gen.providers_snapshot()["video_providers"]] == ["dry-run"]
     terms = providers.PROVIDER_TERMS["xai"]
-    assert terms["terms_url"].startswith("https://x.ai/") and "human-made" in terms["commercial_use"]
+    assert (
+        terms["terms_url"].startswith("https://x.ai/") and "human-made" in terms["commercial_use"]
+    )

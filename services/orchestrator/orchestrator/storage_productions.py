@@ -5,6 +5,7 @@ A production holds its brief and cost approval, an ordered shot plan
 ("take") per shot. Validation and lifecycle rules live in the pure module
 ``studio/production_records.py``; this module only reads and writes rows.
 """
+
 from __future__ import annotations
 
 import json
@@ -83,14 +84,17 @@ def create_production(
         raise pr.ProductionError("a production needs a title")
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            _q("""
+            _q(
+                """
                 INSERT INTO productions (
                     production_id, project_id, mission_id, title, tier, status,
                     target_runtime_s, brief_json, metadata_json, created_by
                 )
                 VALUES (%s, %s, %s, %s, %s, 'draft', %s, %s::jsonb, %s::jsonb, %s)
                 RETURNING {cols}
-                """, cols=_PRODUCTION_COLUMNS),
+                """,
+                cols=_PRODUCTION_COLUMNS,
+            ),
             (
                 pid,
                 project_id,
@@ -141,12 +145,16 @@ def list_productions(
     params.append(limit)
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            _q("""
+            _q(
+                """
                 SELECT {cols} FROM productions
                 {where}
                 ORDER BY updated_at DESC
                 LIMIT %s
-                """, cols=_PRODUCTION_COLUMNS, where=where),
+                """,
+                cols=_PRODUCTION_COLUMNS,
+                where=where,
+            ),
             tuple(params),
         )
         rows = cur.fetchall()
@@ -155,7 +163,10 @@ def list_productions(
 
 def _lock_production_row(cur: Any, production_id: str) -> dict[str, Any]:
     cur.execute(
-        _q("SELECT {cols} FROM productions WHERE production_id = %s FOR UPDATE", cols=_PRODUCTION_COLUMNS),
+        _q(
+            "SELECT {cols} FROM productions WHERE production_id = %s FOR UPDATE",
+            cols=_PRODUCTION_COLUMNS,
+        ),
         (production_id,),
     )
     row = cur.fetchone()
@@ -192,12 +203,15 @@ def update_production(
                         "the shot-list estimate passes the cap; approve it before production"
                     )
             if brief is not None and current["status"] != "draft":
-                raise pr.ProductionError("the brief can only change while the production is a draft")
+                raise pr.ProductionError(
+                    "the brief can only change while the production is a draft"
+                )
             new_title = pr.clean_text(title, pr.MAX_TITLE_LEN) if title is not None else None
             if title is not None and not new_title:
                 raise pr.ProductionError("a production needs a title")
             cur.execute(
-                _q("""
+                _q(
+                    """
                 UPDATE productions SET
                     title = COALESCE(%s, title),
                     status = COALESCE(%s, status),
@@ -209,7 +223,9 @@ def update_production(
                     updated_at = NOW()
                 WHERE production_id = %s
                 RETURNING {cols}
-                """, cols=_PRODUCTION_COLUMNS),
+                """,
+                    cols=_PRODUCTION_COLUMNS,
+                ),
                 (
                     new_title,
                     status,
@@ -248,7 +264,8 @@ def lock_production_brief(
             cost_cap_usd=cap,
         )
         cur.execute(
-            _q("""
+            _q(
+                """
                 UPDATE productions SET
                     status = 'brief_locked',
                     brief_locked_at = NOW(),
@@ -258,14 +275,18 @@ def lock_production_brief(
                     updated_at = NOW()
                 WHERE production_id = %s
                 RETURNING {cols}
-                """, cols=_PRODUCTION_COLUMNS),
+                """,
+                cols=_PRODUCTION_COLUMNS,
+            ),
             (
                 estimate,
                 cap,
-                json.dumps({
-                    **(metadata if isinstance(metadata, dict) else {}),
-                    "brief_locked_by": pr.clean_text(locked_by, 160) or "operator",
-                }),
+                json.dumps(
+                    {
+                        **(metadata if isinstance(metadata, dict) else {}),
+                        "brief_locked_by": pr.clean_text(locked_by, 160) or "operator",
+                    }
+                ),
                 production_id,
             ),
         )
@@ -289,20 +310,25 @@ def record_script_outcome(
     stays on the production until ``approve_estimate`` clears it. A ``None`` hold
     clears any earlier one.
     """
-    estimate = pr.clean_money(estimate_usd, "cost_estimate_usd") if estimate_usd is not None else None
+    estimate = (
+        pr.clean_money(estimate_usd, "cost_estimate_usd") if estimate_usd is not None else None
+    )
     with get_connection() as conn, conn.cursor() as cur:
         current = _lock_production_row(cur, production_id)
         if current["status"] != "brief_locked":
             raise pr.ProductionError("the script is written after the brief locks")
         cur.execute(
-            _q("""
+            _q(
+                """
                 UPDATE productions SET
                     cost_estimate_usd = COALESCE(%s, cost_estimate_usd),
                     metadata_json = (metadata_json - 'cost_hold') || %s::jsonb,
                     updated_at = NOW()
                 WHERE production_id = %s
                 RETURNING {cols}
-                """, cols=_PRODUCTION_COLUMNS),
+                """,
+                cols=_PRODUCTION_COLUMNS,
+            ),
             (
                 estimate,
                 json.dumps({**metadata, **({"cost_hold": hold} if hold else {})}),
@@ -329,9 +355,7 @@ def approve_estimate(
             raise pr.ProductionError("there is no estimate waiting for approval")
         needed = float(hold.get("estimate_usd") or 0)
         if cap is None or cap < needed:
-            raise pr.ProductionError(
-                f"the new cap must cover the ${needed:,.2f} estimate"
-            )
+            raise pr.ProductionError(f"the new cap must cover the ${needed:,.2f} estimate")
         approval = {
             "estimate_usd": needed,
             "previous_cap_usd": current.get("cost_cap_usd"),
@@ -339,14 +363,17 @@ def approve_estimate(
             "approved_by": pr.clean_text(approved_by, 160) or "operator",
         }
         cur.execute(
-            _q("""
+            _q(
+                """
                 UPDATE productions SET
                     cost_cap_usd = %s,
                     metadata_json = (metadata_json - 'cost_hold') || %s::jsonb,
                     updated_at = NOW()
                 WHERE production_id = %s
                 RETURNING {cols}
-                """, cols=_PRODUCTION_COLUMNS),
+                """,
+                cols=_PRODUCTION_COLUMNS,
+            ),
             (cap, json.dumps({"estimate_approval": approval}), production_id),
         )
         row = cur.fetchone()
@@ -417,11 +444,14 @@ def get_shot_plan(settings: Settings, production_id: str) -> list[dict[str, Any]
         )
         scene_rows = cur.fetchall()
         cur.execute(
-            _q("""
+            _q(
+                """
                 SELECT {cols} FROM production_shots
                 WHERE production_id = %s
                 ORDER BY scene_id, ordinal
-                """, cols=_SHOT_COLUMNS),
+                """,
+                cols=_SHOT_COLUMNS,
+            ),
             (production_id,),
         )
         shot_rows = cur.fetchall()
@@ -493,9 +523,7 @@ def _charge_reserved(cur: Any, production_id: str, cost: float) -> None:
         )
 
 
-def set_shot_status(
-    settings: Settings, production_id: str, shot_plan_id: str, status: str
-) -> None:
+def set_shot_status(settings: Settings, production_id: str, shot_plan_id: str, status: str) -> None:
     """Move one shot through planned, generating, generated or rejected."""
     if status not in pr.SHOT_STATUSES:
         raise pr.ProductionError(f"shot status must be one of {', '.join(pr.SHOT_STATUSES)}")
@@ -572,14 +600,17 @@ def record_asset(
         else:
             _charge(cur, current, production_id, cost)
         cur.execute(
-            _q("""
+            _q(
+                """
                 INSERT INTO production_assets (
                     asset_id, production_id, shot_id, kind, role, uri, content_digest,
                     mime_type, duration_s, width, height, provider, model, cost_usd, metadata_json
                 )
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
                 RETURNING {cols}
-                """, cols=_ASSET_COLUMNS),
+                """,
+                cols=_ASSET_COLUMNS,
+            ),
             (
                 pr.new_id("asset"),
                 production_id,
@@ -619,12 +650,16 @@ def list_assets(
     params.append(limit)
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            _q("""
+            _q(
+                """
                 SELECT {cols} FROM production_assets
                 WHERE production_id = %s {kind_clause}
                 ORDER BY created_at DESC
                 LIMIT %s
-                """, cols=_ASSET_COLUMNS, kind_clause=kind_clause),
+                """,
+                cols=_ASSET_COLUMNS,
+                kind_clause=kind_clause,
+            ),
             tuple(params),
         )
         rows = cur.fetchall()
@@ -663,14 +698,17 @@ def record_take(
         )
         take_number = int(cur.fetchone()[0])
         cur.execute(
-            _q("""
+            _q(
+                """
                 INSERT INTO production_takes (
                     take_id, production_id, shot_id, take_number, asset_id, provider, model,
                     prompt, status, cost_usd, metadata_json
                 )
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
                 RETURNING {cols}
-                """, cols=_TAKE_COLUMNS),
+                """,
+                cols=_TAKE_COLUMNS,
+            ),
             (
                 pr.new_id("take"),
                 production_id,
@@ -694,11 +732,14 @@ def list_takes(settings: Settings, production_id: str, shot_plan_id: str) -> lis
     shot_id = pr.scoped_id(production_id, shot_plan_id)
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            _q("""
+            _q(
+                """
                 SELECT {cols} FROM production_takes
                 WHERE production_id = %s AND shot_id = %s
                 ORDER BY take_number
-                """, cols=_TAKE_COLUMNS),
+                """,
+                cols=_TAKE_COLUMNS,
+            ),
             (production_id, shot_id),
         )
         rows = cur.fetchall()
@@ -709,11 +750,14 @@ def list_production_takes(settings: Settings, production_id: str) -> list[dict[s
     """Every take of a production, shot by shot (the storage policy reads them all)."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            _q("""
+            _q(
+                """
                 SELECT {cols} FROM production_takes
                 WHERE production_id = %s
                 ORDER BY shot_id, take_number
-                """, cols=_TAKE_COLUMNS),
+                """,
+                cols=_TAKE_COLUMNS,
+            ),
             (production_id,),
         )
         rows = cur.fetchall()
@@ -755,17 +799,25 @@ def list_reference_assets(
     With ``series`` only productions of that series count (recurring characters).
     Each row carries its production's title and series.
     """
-    params = (series, series, exclude_production_id, exclude_production_id,
-              max(1, min(int(limit), 2000)))
+    params = (
+        series,
+        series,
+        exclude_production_id,
+        exclude_production_id,
+        max(1, min(int(limit), 2000)),
+    )
     cols = ", ".join(f"a.{c.strip()}" for c in _ASSET_COLUMNS.split(",") if c.strip())
-    query = _q("""
+    query = _q(
+        """
         SELECT {cols}, p.title, p.brief_json->>'series' FROM production_assets a
         JOIN productions p ON p.production_id = a.production_id
         WHERE a.role IN ('character_ref', 'location_ref') AND a.uri LIKE 's3://%%'
           AND (%s = '' OR lower(p.brief_json->>'series') = lower(%s))
           AND (%s::text IS NULL OR a.production_id <> %s)
         ORDER BY a.created_at DESC LIMIT %s
-        """, cols=cols)
+        """,
+        cols=cols,
+    )
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(query, params)
         rows = cur.fetchall()
@@ -792,11 +844,14 @@ def update_take(
     safe_status = pr.check_take_status(status) if status is not None else None
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            _q("""
+            _q(
+                """
                 SELECT {cols} FROM production_takes
                 WHERE production_id = %s AND take_id = %s
                 FOR UPDATE
-                """, cols=_TAKE_COLUMNS),
+                """,
+                cols=_TAKE_COLUMNS,
+            ),
             (production_id, take_id),
         )
         existing = cur.fetchone()
@@ -832,7 +887,8 @@ def update_take(
                 (existing[2], take_id),
             )
         cur.execute(
-            _q("""
+            _q(
+                """
                 UPDATE production_takes SET
                     status = COALESCE(%s, status),
                     score = COALESCE(%s, score),
@@ -841,7 +897,9 @@ def update_take(
                     updated_at = NOW()
                 WHERE take_id = %s
                 RETURNING {cols}
-                """, cols=_TAKE_COLUMNS),
+                """,
+                cols=_TAKE_COLUMNS,
+            ),
             (
                 safe_status,
                 score,

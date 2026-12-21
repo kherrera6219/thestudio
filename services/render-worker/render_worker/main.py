@@ -88,7 +88,9 @@ def _limit_child(cpu_s: int, file_bytes: int):  # pragma: no cover - runs in the
     return apply
 
 
-def run_tool(argv: list[str], *, timeout_s: int, max_file_bytes: int, cwd: str) -> subprocess.CompletedProcess[str]:
+def run_tool(
+    argv: list[str], *, timeout_s: int, max_file_bytes: int, cwd: str
+) -> subprocess.CompletedProcess[str]:
     """Run FFmpeg or ffprobe with no shell, a clean environment and resource limits."""
     return subprocess.run(  # nosec B603
         argv,
@@ -120,8 +122,12 @@ def readyz() -> dict[str, Any]:
     if not all(found.values()):
         raise HTTPException(status_code=503, detail="ffmpeg or ffprobe missing")
     signer = c2pa_sign.config()
-    return {"status": "ready", **limits(), "c2pa_signing": signer["enabled"],
-            "c2pa_reason": signer["reason"]}
+    return {
+        "status": "ready",
+        **limits(),
+        "c2pa_signing": signer["enabled"],
+        "c2pa_reason": signer["reason"],
+    }
 
 
 def _decode_inputs(inputs: dict[str, str], max_bytes: int) -> dict[str, bytes]:
@@ -152,7 +158,12 @@ def _referenced(spec: dict[str, Any]) -> set[str]:
 
 
 def _render_in(
-    work: str, inputs_dir: Path, names: list[str], raw_spec: dict[str, Any], *, max_output_bytes: int
+    work: str,
+    inputs_dir: Path,
+    names: list[str],
+    raw_spec: dict[str, Any],
+    *,
+    max_output_bytes: int,
 ) -> tuple[dict[str, Any], Path]:
     """Probe the staged inputs, run FFmpeg and measure the master. Returns (summary, master path)."""
     found = tools()
@@ -165,7 +176,9 @@ def _render_in(
     for name in names:
         out = run_tool(
             measure.probe_command(str(inputs_dir / name), ffprobe=str(found["ffprobe"])),
-            timeout_s=60, max_file_bytes=10_000_000, cwd=work,
+            timeout_s=60,
+            max_file_bytes=10_000_000,
+            cwd=work,
         )
         probes[name] = measure.parse_probe(out.stdout)
         if not probes[name]["has_video"] and not probes[name]["has_audio"]:
@@ -189,9 +202,13 @@ def _render_in(
     output = Path(work) / "master.mp4"
     output.unlink(missing_ok=True)
     argv = timeline.build_command(
-        spec, inputs_dir=str(inputs_dir), output_path=str(output), captions_path=captions_path,
+        spec,
+        inputs_dir=str(inputs_dir),
+        output_path=str(output),
+        captions_path=captions_path,
         chapters_path=chapters_path,
-        ffmpeg=str(found["ffmpeg"]), max_output_bytes=max_output_bytes,
+        ffmpeg=str(found["ffmpeg"]),
+        max_output_bytes=max_output_bytes,
         threads=cfg["threads"],
     )
     try:
@@ -204,16 +221,25 @@ def _render_in(
     title = str(tags.get("title") or "") if isinstance(tags, dict) else ""
     raw_c2pa = raw_spec.get("c2pa")
     signing = (
-        c2pa_sign.sign_file(output, raw_c2pa, title) if isinstance(raw_c2pa, dict)
+        c2pa_sign.sign_file(output, raw_c2pa, title)
+        if isinstance(raw_c2pa, dict)
         else {"signed": False, "reason": "no c2pa block in the spec"}
     )
     probe = measure.parse_probe(
-        run_tool(measure.probe_command(str(output), ffprobe=str(found["ffprobe"])),
-                 timeout_s=60, max_file_bytes=10_000_000, cwd=work).stdout
+        run_tool(
+            measure.probe_command(str(output), ffprobe=str(found["ffprobe"])),
+            timeout_s=60,
+            max_file_bytes=10_000_000,
+            cwd=work,
+        ).stdout
     )
     loud = measure.parse_loudness(
-        run_tool(measure.loudness_command(str(output), ffmpeg=str(found["ffmpeg"])),
-                 timeout_s=cfg["timeout_s"], max_file_bytes=10_000_000, cwd=work).stderr
+        run_tool(
+            measure.loudness_command(str(output), ffmpeg=str(found["ffmpeg"])),
+            timeout_s=cfg["timeout_s"],
+            max_file_bytes=10_000_000,
+            cwd=work,
+        ).stderr
     )
     return {
         "mime_type": "video/mp4",
@@ -245,8 +271,9 @@ def render(payload: RenderRequest, x_api_key: str | None = Header(default=None))
         inputs_dir.mkdir()
         for name, body in files.items():
             (inputs_dir / name).write_bytes(body)
-        summary, output = _render_in(work, inputs_dir, list(files), payload.spec,
-                                     max_output_bytes=cfg["max_output_bytes"])
+        summary, output = _render_in(
+            work, inputs_dir, list(files), payload.spec, max_output_bytes=cfg["max_output_bytes"]
+        )
         body = output.read_bytes()
     return {"master_b64": base64.b64encode(body).decode("ascii"), **summary}
 
@@ -338,7 +365,9 @@ async def upload_input(
             async for chunk in request.stream():
                 written += len(chunk)
                 if written > cfg["max_file_bytes"] or written > room:
-                    raise HTTPException(status_code=413, detail=f"input {safe} exceeds the size limit")
+                    raise HTTPException(
+                        status_code=413, detail=f"input {safe} exceeds the size limit"
+                    )
                 out.write(chunk)
         if written == 0:
             raise HTTPException(status_code=422, detail=f"input {safe} is empty")
@@ -357,8 +386,13 @@ def render_job(
     job = _job_dir(job_id)
     _require_tools()
     names = sorted(p.name for p in (job / "in").iterdir() if p.is_file())
-    summary, output = _render_in(str(job), job / "in", names, payload.spec,
-                                 max_output_bytes=job_limits()["max_job_output_bytes"])
+    summary, output = _render_in(
+        str(job),
+        job / "in",
+        names,
+        payload.spec,
+        max_output_bytes=job_limits()["max_job_output_bytes"],
+    )
     digest = hashlib.sha256()
     with output.open("rb") as handle:
         for chunk in iter(lambda: handle.read(_CHUNK), b""):
@@ -385,7 +419,9 @@ def delete_job(job_id: str, x_api_key: str | None = Header(default=None)) -> dic
 
 
 @app.post("/keyframes")
-def keyframes(payload: KeyframeRequest, x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
+def keyframes(
+    payload: KeyframeRequest, x_api_key: str | None = Header(default=None)
+) -> dict[str, Any]:
     """Sample JPEG keyframes from one clip and measure its sound, for Creative QC."""
     _check_key(x_api_key)
     _require_tools()
@@ -397,25 +433,47 @@ def keyframes(payload: KeyframeRequest, x_api_key: str | None = Header(default=N
         clip = Path(work) / name
         clip.write_bytes(body)
         probe = measure.parse_probe(
-            run_tool(measure.probe_command(str(clip), ffprobe=str(found["ffprobe"])),
-                     timeout_s=60, max_file_bytes=10_000_000, cwd=work).stdout
+            run_tool(
+                measure.probe_command(str(clip), ffprobe=str(found["ffprobe"])),
+                timeout_s=60,
+                max_file_bytes=10_000_000,
+                cwd=work,
+            ).stdout
         )
         if not probe["has_video"]:
             raise HTTPException(status_code=422, detail=f"input {name} has no picture")
         frames = []
         for index, at in enumerate(measure.keyframe_times(probe["duration_s"], payload.count)):
             out = Path(work) / f"frame{index}.jpg"
-            run_tool(measure.frame_command(str(clip), at, str(out), max_width=payload.max_width,
-                                           ffmpeg=str(found["ffmpeg"])),
-                     timeout_s=120, max_file_bytes=20_000_000, cwd=work)
+            run_tool(
+                measure.frame_command(
+                    str(clip),
+                    at,
+                    str(out),
+                    max_width=payload.max_width,
+                    ffmpeg=str(found["ffmpeg"]),
+                ),
+                timeout_s=120,
+                max_file_bytes=20_000_000,
+                cwd=work,
+            )
             if out.exists():
-                frames.append({"at_s": at, "mime_type": "image/jpeg",
-                               "b64": base64.b64encode(out.read_bytes()).decode("ascii")})
+                frames.append(
+                    {
+                        "at_s": at,
+                        "mime_type": "image/jpeg",
+                        "b64": base64.b64encode(out.read_bytes()).decode("ascii"),
+                    }
+                )
         loud: dict[str, float | None] = {"integrated_lufs": None, "true_peak_db": None}
         if probe["has_audio"]:
             loud = measure.parse_loudness(
-                run_tool(measure.loudness_command(str(clip), ffmpeg=str(found["ffmpeg"])),
-                         timeout_s=300, max_file_bytes=10_000_000, cwd=work).stderr
+                run_tool(
+                    measure.loudness_command(str(clip), ffmpeg=str(found["ffmpeg"])),
+                    timeout_s=300,
+                    max_file_bytes=10_000_000,
+                    cwd=work,
+                ).stderr
             )
     if not frames:
         raise HTTPException(status_code=422, detail=f"no frames could be read from {name}")

@@ -98,10 +98,7 @@ async def compare_takes(
         reviews[str(take["take_id"])] = await review_shot(
             settings, production_id, shot, assets_by_id[str(take["asset_id"])], **review_args
         )
-    scored = [
-        {**take, "score": reviews[str(take["take_id"])].overall}
-        for take in takes
-    ]
+    scored = [{**take, "score": reviews[str(take["take_id"])].overall} for take in takes]
     winner = routing.pick_winner(scored)
     if winner is None:
         return None
@@ -113,17 +110,26 @@ async def compare_takes(
     review = reviews[str(winner["take_id"])]
     clip = assets_by_id[str(winner["asset_id"])]
     await asyncio.to_thread(
-        sp.merge_shot_metadata, settings, production_id, str(shot["id"]),
+        sp.merge_shot_metadata,
+        settings,
+        production_id,
+        str(shot["id"]),
         {
             "model_comparison": record,
-            "qc": {**review.to_dict(), "asset_id": clip["asset_id"],
-                   "at": record["at"], "compared": True},
+            "qc": {
+                **review.to_dict(),
+                "asset_id": clip["asset_id"],
+                "at": record["at"],
+                "compared": True,
+            },
         },
     )
     return clip, review, record
 
 
-async def _take_for(settings: Any, production_id: str, shot_id: str, asset_id: str) -> dict[str, Any] | None:
+async def _take_for(
+    settings: Any, production_id: str, shot_id: str, asset_id: str
+) -> dict[str, Any] | None:
     takes = await asyncio.to_thread(sp.list_takes, settings, production_id, shot_id)
     return next((t for t in takes if t.get("asset_id") == asset_id), None)
 
@@ -141,11 +147,13 @@ async def review_shot(
 ) -> rules.ShotReview:
     """Sample keyframes, ask Creative QC, and record the verdict on the take and the shot."""
     data = await asyncio.to_thread(studio_render.load_bytes, settings, str(clip["uri"]))
-    sampled = await client.keyframes({
-        "name": edit.input_name(clip["asset_id"], clip["uri"]),
-        "data": base64.b64encode(data).decode("ascii"),
-        "count": 3,
-    })
+    sampled = await client.keyframes(
+        {
+            "name": edit.input_name(clip["asset_id"], clip["uri"]),
+            "data": base64.b64encode(data).decode("ascii"),
+            "count": 3,
+        }
+    )
     refs = plan.shot_references(shot, references)[:MAX_REFERENCE_IMAGES]
     images = await asyncio.to_thread(studio_shoot._reference_images, settings, refs)
     labels = [str((r.get("metadata") or {}).get("subject") or r.get("role")) for r in refs]
@@ -153,7 +161,10 @@ async def review_shot(
         brief,
         shot,
         frames=list(sampled.get("frames") or []),
-        references=[(label, img["mimeType"], img["bytesBase64Encoded"]) for label, img in zip(labels, images, strict=False)],
+        references=[
+            (label, img["mimeType"], img["bytesBase64Encoded"])
+            for label, img in zip(labels, images, strict=False)
+        ],
         neighbours=neighbours,
     )
     raw, model = await studio_intake._call_json(CREATIVE_QC_AGENT_ID, prompt, "studio creative qc")
@@ -164,15 +175,27 @@ async def review_shot(
         notes = "; ".join(review.issues) or review.verdict
         await asyncio.to_thread(
             functools.partial(
-                sp.update_take, settings, production_id, take["take_id"],
-                score=review.overall, review_notes=f"QC {review.verdict}: {notes}"[:1000],
+                sp.update_take,
+                settings,
+                production_id,
+                take["take_id"],
+                score=review.overall,
+                review_notes=f"QC {review.verdict}: {notes}"[:1000],
             )
         )
     await asyncio.to_thread(
-        sp.merge_shot_metadata, settings, production_id, str(shot["id"]),
-        {"qc": {**review.to_dict(), "asset_id": clip["asset_id"],
+        sp.merge_shot_metadata,
+        settings,
+        production_id,
+        str(shot["id"]),
+        {
+            "qc": {
+                **review.to_dict(),
+                "asset_id": clip["asset_id"],
                 "has_audio": sound.get("has_audio"),
-                "at": datetime.now(UTC).isoformat()}},
+                "at": datetime.now(UTC).isoformat(),
+            }
+        },
     )
     return review
 
@@ -217,9 +240,13 @@ async def run_qc(
                 continue
             if shot.get("status") not in REVIEWABLE or sid not in clips:
                 continue
-            neighbours = descriptions[max(0, index - 1):index] + descriptions[index + 1:index + 2]
+            neighbours = (
+                descriptions[max(0, index - 1) : index] + descriptions[index + 1 : index + 2]
+            )
             review_args = {
-                "brief": brief, "references": references, "neighbours": neighbours,
+                "brief": brief,
+                "references": references,
+                "neighbours": neighbours,
                 "client": client,
             }
             compared = None
@@ -234,47 +261,61 @@ async def run_qc(
                 review = compared[1]
                 comparisons[sid] = compared[2]
             else:
-                review = await review_shot(
-                    settings, production_id, shot, clips[sid], **review_args
-                )
+                review = await review_shot(settings, production_id, shot, clips[sid], **review_args)
             final[sid] = review
             if review.verdict == rules.ESCALATE:
                 decisions.append({"shot_id": sid, "reason": "safety", "issues": review.issues})
-                await asyncio.to_thread(sp.set_shot_status, settings, production_id, sid, "rejected")
+                await asyncio.to_thread(
+                    sp.set_shot_status, settings, production_id, sid, "rejected"
+                )
             elif review.verdict == rules.REDO:
                 to_redo.append((shot, review))
             elif review.verdict == rules.UNREVIEWED and not unreviewed_allowed():
                 # No model could look at the shot: a person decides, QC never passes it blind.
-                decisions.append({
-                    "shot_id": sid, "reason": "not reviewed",
-                    "issues": ["Creative QC's model could not review this shot"],
-                })
+                decisions.append(
+                    {
+                        "shot_id": sid,
+                        "reason": "not reviewed",
+                        "issues": ["Creative QC's model could not review this shot"],
+                    }
+                )
         if not to_redo:
             break
         if round_number >= max_redos:
             for shot, review in to_redo:
-                decisions.append({"shot_id": str(shot["id"]), "reason": "still failing after a redo",
-                                  "issues": review.issues})
+                decisions.append(
+                    {
+                        "shot_id": str(shot["id"]),
+                        "reason": "still failing after a redo",
+                        "issues": review.issues,
+                    }
+                )
             break
         for shot, review in to_redo:
             sid = str(shot["id"])
             redos[sid] = redos.get(sid, 0) + 1
             patch: dict[str, Any] = {
-                "qc_feedback": rules.redo_feedback(review), "qc_redos": redos[sid],
+                "qc_feedback": rules.redo_feedback(review),
+                "qc_redos": redos[sid],
             }
             earlier = comparisons.get(sid) or (shot.get("metadata") or {}).get("model_comparison")
             if isinstance(earlier, dict) and earlier.get("winner_asset_id"):
                 # The redo replaces the winning clip; the winning model stays.
                 patch["model_comparison"] = {**earlier, "winner_asset_id": None}
             await asyncio.to_thread(
-                sp.merge_shot_metadata, settings, production_id, sid, patch,
+                sp.merge_shot_metadata,
+                settings,
+                production_id,
+                sid,
+                patch,
             )
             await asyncio.to_thread(sp.set_shot_status, settings, production_id, sid, "planned")
         shoot = await studio_shoot.run_shoot(settings, production_id, vault, registry=registry)
         shoots.append({k: shoot.get(k) for k in ("status", "shots_generated", "stop_reason")})
         if shoot.get("status") == "stopped_at_cap":
-            decisions.append({"reason": "stopped at the cap during redos",
-                              "detail": shoot.get("stop_reason")})
+            decisions.append(
+                {"reason": "stopped at the cap during redos", "detail": shoot.get("stop_reason")}
+            )
             break
         pending = {str(shot["id"]) for shot, _ in to_redo}
     report = {
@@ -312,39 +353,60 @@ async def run_production(
     async def finish(status: str) -> dict[str, Any]:
         report = {"status": status, "finished_at": datetime.now(UTC).isoformat(), **steps}
         await asyncio.to_thread(
-            functools.partial(sp.update_production, settings, production_id,
-                              metadata={"pipeline": report})
+            functools.partial(
+                sp.update_production, settings, production_id, metadata={"pipeline": report}
+            )
         )
         return report
 
     shoot = await studio_shoot.run_shoot(settings, production_id, vault, registry=registry)
-    steps["shoot"] = {k: shoot.get(k) for k in ("status", "shots_generated", "references_made",
-                                                 "decisions", "stop_reason")}
+    steps["shoot"] = {
+        k: shoot.get(k)
+        for k in ("status", "shots_generated", "references_made", "decisions", "stop_reason")
+    }
     if shoot.get("status") != "complete":
         return await finish(f"shoot_{shoot.get('status')}")
     qc_report = await run_qc(settings, production_id, vault, client=client, registry=registry)
-    steps["qc"] = {k: qc_report.get(k) for k in ("status", "counts", "averages", "redos", "decisions")}
+    steps["qc"] = {
+        k: qc_report.get(k) for k in ("status", "counts", "averages", "redos", "decisions")
+    }
     if qc_report["status"] != "passed":
         return await finish("needs_decision")
     voice_report = await studio_narration.run_narration(
         settings, production_id, vault, registry=registry
     )
-    steps["narration"] = {k: voice_report.get(k) for k in (
-        "status", "lines_made", "lines_existing", "voice", "problems", "long_lines")}
+    steps["narration"] = {
+        k: voice_report.get(k)
+        for k in ("status", "lines_made", "lines_existing", "voice", "problems", "long_lines")
+    }
     if voice_report.get("status") != "complete":
         # A narrated shot without its line: a person decides before the render.
         return await finish("needs_decision")
     sound_report = await studio_sound.run_sound(settings, production_id, vault, registry=registry)
-    steps["sound"] = {k: sound_report.get(k) for k in (
-        "effects_made", "effects_existing", "score", "skipped", "problems")}
+    steps["sound"] = {
+        k: sound_report.get(k)
+        for k in ("effects_made", "effects_existing", "score", "skipped", "problems")
+    }
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
-    brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[0]
+    brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[
+        0
+    ]
     if episode.uses_chapters(brief):
         steps["thumbnail"] = await studio_package.make_thumbnail(
             settings, production_id, vault, registry=registry
         )
     render_report = await studio_render.run_render(settings, production_id, client=client)
-    steps["render"] = {k: render_report.get(k) for k in (
-        "status", "duration_s", "masters", "chapters", "chapter_lines", "chapter_issues", "cutdowns",
-    ) if k in render_report}
+    steps["render"] = {
+        k: render_report.get(k)
+        for k in (
+            "status",
+            "duration_s",
+            "masters",
+            "chapters",
+            "chapter_lines",
+            "chapter_issues",
+            "cutdowns",
+        )
+        if k in render_report
+    }
     return await finish(render_report["status"])

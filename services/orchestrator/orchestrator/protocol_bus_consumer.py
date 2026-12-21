@@ -23,6 +23,7 @@ into each stream entry:
 Handlers must be ``async`` and accept that single dict. A handler raising is
 logged and swallowed — one bad message must never tear down the lane loop.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -43,6 +44,7 @@ except ModuleNotFoundError:
 
     class RedisResponseError(Exception):
         pass
+
 
 # Handler signature: async def handler(message: dict[str, Any]) -> None
 Handler = Callable[[dict[str, Any]], Awaitable[None]]
@@ -76,9 +78,7 @@ class ProtocolBusConsumer:
         self.redis = redis_client
         self.agent_id = agent_id
         self.handlers = {
-            proto: handler
-            for proto, handler in handlers.items()
-            if proto in self.PROTOCOLS
+            proto: handler for proto, handler in handlers.items() if proto in self.PROTOCOLS
         }
         self.block_ms = block_ms
         self.count = count
@@ -110,9 +110,7 @@ class ProtocolBusConsumer:
             self.use_consumer_group,
         )
         try:
-            await asyncio.gather(
-                *(self._consume_lane(proto) for proto in self.handlers)
-            )
+            await asyncio.gather(*(self._consume_lane(proto) for proto in self.handlers))
         finally:
             self._running = False
 
@@ -145,9 +143,7 @@ class ProtocolBusConsumer:
                 )
                 continue
             except Exception as exc:
-                LOGGER.warning(
-                    "ProtocolBusConsumer xread failed on lane %s: %s", protocol, exc
-                )
+                LOGGER.warning("ProtocolBusConsumer xread failed on lane %s: %s", protocol, exc)
                 # Back off briefly so a persistent Redis error does not hot-loop.
                 await asyncio.sleep(1.0)
                 continue
@@ -269,9 +265,7 @@ class ProtocolBusConsumer:
             return False
 
     @staticmethod
-    def _decode_entry(
-        channel: str, entry_id: str, fields: dict[str, Any]
-    ) -> dict[str, Any] | None:
+    def _decode_entry(channel: str, entry_id: str, fields: dict[str, Any]) -> dict[str, Any] | None:
         normalized: dict[str, Any] = {}
         for key, value in (fields or {}).items():
             text_key = key.decode("utf-8", errors="replace") if isinstance(key, bytes) else str(key)

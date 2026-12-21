@@ -1,4 +1,5 @@
 """Signed C2PA Content Credentials on masters (render worker + provenance record)."""
+
 from __future__ import annotations
 
 import base64
@@ -49,17 +50,34 @@ def test_config_reasons(tmp_path, monkeypatch) -> None:
 
 
 def test_manifest_definition_is_generative_and_trimmed() -> None:
-    raw = {"claim_generator": "theStudio", "version": "v1", "production_id": "p1", "platform": "tiktok",
-           "provenance_sha256": "abc", "providers": ["gemini", "xai", 3], "other": "dropped"}
+    raw = {
+        "claim_generator": "theStudio",
+        "version": "v1",
+        "production_id": "p1",
+        "platform": "tiktok",
+        "provenance_sha256": "abc",
+        "providers": ["gemini", "xai", 3],
+        "other": "dropped",
+    }
     body = c2pa_sign.manifest_definition(raw, "")
     assert body["title"] == "master.mp4"
     action = body["assertions"][0]["data"]["actions"][0]
-    assert action["action"] == "c2pa.created" and action["digitalSourceType"].endswith("trainedAlgorithmicMedia")
+    assert action["action"] == "c2pa.created" and action["digitalSourceType"].endswith(
+        "trainedAlgorithmicMedia"
+    )
     studio = body["assertions"][1]["data"]
-    assert studio == {"production_id": "p1", "platform": "tiktok", "provenance_sha256": "abc",
-                      "providers": ["gemini", "xai", "3"], "ai_generated": True,
-                      "contains_real_footage": False}
-    assert "providers" not in c2pa_sign.manifest_definition({"providers": "x"}, "t")["assertions"][1]["data"]
+    assert studio == {
+        "production_id": "p1",
+        "platform": "tiktok",
+        "provenance_sha256": "abc",
+        "providers": ["gemini", "xai", "3"],
+        "ai_generated": True,
+        "contains_real_footage": False,
+    }
+    assert (
+        "providers"
+        not in c2pa_sign.manifest_definition({"providers": "x"}, "t")["assertions"][1]["data"]
+    )
 
 
 def test_cert_script_refuses_to_overwrite(tmp_path) -> None:
@@ -85,13 +103,17 @@ def test_signing_failure_leaves_the_file(tmp_path, signer) -> None:
 
 @needs_c2pa
 @needs_ffmpeg
-def test_worker_signs_the_master(media, signer) -> None:  # noqa: F811
+def test_worker_signs_the_master(media, signer) -> None:
     api = TestClient(worker.app)
     assert api.get("/readyz").json()["c2pa_signing"] is True
-    spec = {"width": 320, "height": 568, "fps": 24,
-            "clips": [{"name": "silent.mp4", "duration_s": 1}],
-            "metadata": {"title": "Signed short", "ai_generated": "true"},
-            "c2pa": {"claim_generator": "theStudio", "production_id": "p1", "providers": ["gemini"]}}
+    spec = {
+        "width": 320,
+        "height": 568,
+        "fps": 24,
+        "clips": [{"name": "silent.mp4", "duration_s": 1}],
+        "metadata": {"title": "Signed short", "ai_generated": "true"},
+        "c2pa": {"claim_generator": "theStudio", "production_id": "p1", "providers": ["gemini"]},
+    }
     inputs = {"silent.mp4": base64.b64encode(media["silent.mp4"]).decode()}
     out = api.post("/render", json={"spec": spec, "inputs": inputs})
     assert out.status_code == 200, out.text
@@ -103,31 +125,57 @@ def test_worker_signs_the_master(media, signer) -> None:  # noqa: F811
     master.write_bytes(base64.b64decode(out.json()["master_b64"]))
     with c2pa_sign.c2pa.Reader(str(master)) as reader:
         assert "trainedAlgorithmicMedia" in reader.json()
-    unsigned = api.post("/render", json={"spec": {k: v for k, v in spec.items() if k != "c2pa"},
-                                         "inputs": inputs})
+    unsigned = api.post(
+        "/render", json={"spec": {k: v for k, v in spec.items() if k != "c2pa"}, "inputs": inputs}
+    )
     assert unsigned.json()["c2pa"] == {"signed": False, "reason": "no c2pa block in the spec"}
 
 
 def test_provenance_records_signing() -> None:
-    draft = provenance.ingredients_manifest({"production_id": "p1", "title": "T"}, "tiktok",
-                                            [{"kind": "video", "provider": "gemini"},
-                                             {"kind": "music", "provider": "gemini"}])
+    draft = provenance.ingredients_manifest(
+        {"production_id": "p1", "title": "T"},
+        "tiktok",
+        [{"kind": "video", "provider": "gemini"}, {"kind": "music", "provider": "gemini"}],
+    )
     tags = provenance.embedded_tags(draft)
     block = provenance.c2pa_block(draft, tags)
-    assert block["providers"] == ["gemini"] and block["provenance_sha256"] == tags["provenance_sha256"]
-    signed = provenance.final_manifest(draft, master_sha256="sha256:x", embedded=tags,
-                                       c2pa={"signed": True, "alg": "es256", "validation_state": "Valid",
-                                             "trusted": False, "failures": ["signingCredential.untrusted"],
-                                             "extra": 1})
+    assert (
+        block["providers"] == ["gemini"] and block["provenance_sha256"] == tags["provenance_sha256"]
+    )
+    signed = provenance.final_manifest(
+        draft,
+        master_sha256="sha256:x",
+        embedded=tags,
+        c2pa={
+            "signed": True,
+            "alg": "es256",
+            "validation_state": "Valid",
+            "trusted": False,
+            "failures": ["signingCredential.untrusted"],
+            "extra": 1,
+        },
+    )
     assert signed["c2pa_signed"] is True and "extra" not in signed["c2pa"]
-    assert provenance.final_manifest(draft, master_sha256="x", embedded=tags)["c2pa"] == {"signed": False}
+    assert provenance.final_manifest(draft, master_sha256="x", embedded=tags)["c2pa"] == {
+        "signed": False
+    }
 
     def issues(record: dict) -> list[str]:
-        prov = {"manifest_sha256": "m", "ai_generated": True, "disclosure": {"x": 1}, "c2pa": record}
-        return provenance.check_master({"metadata": {"provenance": prov,
-                                                     "measurements": {"tags": {"ai_generated": "true"}}}})
+        prov = {
+            "manifest_sha256": "m",
+            "ai_generated": True,
+            "disclosure": {"x": 1},
+            "c2pa": record,
+        }
+        return provenance.check_master(
+            {"metadata": {"provenance": prov, "measurements": {"tags": {"ai_generated": "true"}}}}
+        )
 
     assert issues(signed["c2pa"]) == []
     assert issues({"signed": False, "reason": "no signing certificate mounted"}) == []
-    assert issues({"signed": False, "error": "C2PA signing failed: boom"}) == ["C2PA signing failed: boom"]
-    assert issues({"signed": True, "validation_state": "Invalid"}) == ["the C2PA signature did not validate"]
+    assert issues({"signed": False, "error": "C2PA signing failed: boom"}) == [
+        "C2PA signing failed: boom"
+    ]
+    assert issues({"signed": True, "validation_state": "Invalid"}) == [
+        "the C2PA signature did not validate"
+    ]

@@ -1,4 +1,5 @@
 """Staged render jobs: long films travel one file at a time, and the master comes back as a file."""
+
 from __future__ import annotations
 
 import asyncio
@@ -38,7 +39,10 @@ def test_job_lifecycle_and_limits(jobs, monkeypatch) -> None:
     opened = jobs.post("/jobs")
     assert opened.status_code == 201 and opened.json()["max_job_bytes"] == 40_000_000_000
     job = opened.json()["job_id"]
-    assert jobs.put(f"/jobs/{job}/inputs/a.mp4", content=b"abc").json() == {"name": "a.mp4", "bytes": 3}
+    assert jobs.put(f"/jobs/{job}/inputs/a.mp4", content=b"abc").json() == {
+        "name": "a.mp4",
+        "bytes": 3,
+    }
     assert jobs.put(f"/jobs/{job}/inputs/a.mp4", content=b"abcd").json()["bytes"] == 4  # replaced
     assert jobs.put(f"/jobs/{job}/inputs/..%2Fx", content=b"a").status_code in (404, 422)
     assert jobs.put(f"/jobs/{job}/inputs/bad name", content=b"a").status_code == 422
@@ -62,8 +66,12 @@ def test_jobs_need_the_key_and_tools(jobs, monkeypatch) -> None:
     assert jobs.post("/jobs").status_code == 401
     job = jobs.post("/jobs", headers={"x-api-key": "k" * 32}).json()["job_id"]
     monkeypatch.setattr(worker, "tools", lambda: {"ffmpeg": None, "ffprobe": None})
-    assert jobs.post(f"/jobs/{job}/render", json={"spec": {}},
-                     headers={"x-api-key": "k" * 32}).status_code == 503
+    assert (
+        jobs.post(
+            f"/jobs/{job}/render", json={"spec": {}}, headers={"x-api-key": "k" * 32}
+        ).status_code
+        == 503
+    )
 
 
 def test_old_jobs_are_swept(jobs) -> None:
@@ -77,23 +85,34 @@ def test_old_jobs_are_swept(jobs) -> None:
 
 
 @needs_ffmpeg
-def test_staged_render_through_the_client(jobs, media, tmp_path) -> None:  # noqa: F811
+def test_staged_render_through_the_client(jobs, media, tmp_path) -> None:
     client = render.HttpRenderClient("http://render", transport=httpx.ASGITransport(app=worker.app))
-    spec = {"width": 540, "height": 960, "fps": 30,
-            "clips": [{"name": "talk.mp4", "duration_s": 2}, {"name": "silent.mp4", "duration_s": 1.5}],
-            "music": {"name": "score.wav"}}
-    store = {"s3://b/talk.mp4": media["talk.mp4"], "s3://b/silent.mp4": media["silent.mp4"],
-             "s3://b/score.wav": media["score.wav"]}
+    spec = {
+        "width": 540,
+        "height": 960,
+        "fps": 30,
+        "clips": [{"name": "talk.mp4", "duration_s": 2}, {"name": "silent.mp4", "duration_s": 1.5}],
+        "music": {"name": "score.wav"},
+    }
+    store = {
+        "s3://b/talk.mp4": media["talk.mp4"],
+        "s3://b/silent.mp4": media["silent.mp4"],
+        "s3://b/score.wav": media["score.wav"],
+    }
     out = tmp_path / "master.mp4"
-    result = asyncio.run(client.render_staged(
-        spec, {Path(uri).name: uri for uri in store}, store.__getitem__, str(out)))
+    result = asyncio.run(
+        client.render_staged(
+            spec, {Path(uri).name: uri for uri in store}, store.__getitem__, str(out)
+        )
+    )
     body = out.read_bytes()
     assert body[4:8] == b"ftyp" and result["sha256"] == hashlib.sha256(body).hexdigest()
     assert result["measurements"]["duration_s"] == pytest.approx(3.5, abs=0.1)
     assert list(worker.jobs_root().iterdir()) == []  # the job was removed
     with pytest.raises(render.RenderFailed, match="missing inputs"):
-        asyncio.run(client.render_staged(spec, {"talk.mp4": "s3://b/talk.mp4"},
-                                         store.__getitem__, str(out)))
+        asyncio.run(
+            client.render_staged(spec, {"talk.mp4": "s3://b/talk.mp4"}, store.__getitem__, str(out))
+        )
     assert list(worker.jobs_root().iterdir()) == []
 
 
@@ -161,7 +180,8 @@ def test_object_store_put_file(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(object_store, "ensure_bucket", lambda s: None)
     monkeypatch.setattr(object_store, "_s3_client", lambda s: _S3())
     monkeypatch.setattr(object_store, "_object_url", lambda s, key: f"u/{key}")
-    stored = object_store.put_file(settings, "k", "/tmp/f", content_type="video/mp4",
-                                   metadata={"production": "p"})
+    stored = object_store.put_file(
+        settings, "k", "/tmp/f", content_type="video/mp4", metadata={"production": "p"}
+    )
     assert stored == {"bucket": "studio", "key": "k", "etag": "", "url": "u/k"}
     assert calls[0][3] == {"ContentType": "video/mp4", "Metadata": {"production": "p"}}

@@ -1,4 +1,5 @@
 """theStudio build-out PR 8b: provenance and AI labels."""
+
 from __future__ import annotations
 
 import asyncio
@@ -32,7 +33,9 @@ from test_studio_shoot import _locked, _Provider, _registry, storage  # noqa: F4
 def test_asset_provenance_and_disclosures() -> None:
     record = prov.asset_provenance("gemini", "veo", prompt="a boat", generated_at="t")
     assert record["ai_generated"] and record["terms_url"].startswith("https://ai.google.dev")
-    assert record["terms_checked_on"] == "2026-12-20" and record["prompt_sha256"].startswith("sha256:")
+    assert record["terms_checked_on"] == "2026-12-20" and record["prompt_sha256"].startswith(
+        "sha256:"
+    )
     assert prov.asset_provenance("other", "m")["terms_url"] == ""
     assert prov.disclosure_for("shorts")["label"] == "Altered or synthetic content"
     assert prov.disclosure_for("tiktok")["label"] == "AI-generated content"
@@ -44,33 +47,78 @@ def test_asset_provenance_and_disclosures() -> None:
 
 def test_manifest_tags_and_checks(monkeypatch) -> None:
     sources = [
-        {"asset_id": "a1", "kind": "video", "role": "clip", "shot_id": "s1", "provider": "gemini",
-         "model": "veo", "content_digest": "sha256:1", "metadata": {}},
-        {"asset_id": "a2", "kind": "image", "role": "character_ref", "provider": None, "model": None,
-         "metadata": {"provenance": {"provider": "gemini", "model": "imagen", "terms_url": "u",
-                                     "terms_checked_on": "d"}}},
+        {
+            "asset_id": "a1",
+            "kind": "video",
+            "role": "clip",
+            "shot_id": "s1",
+            "provider": "gemini",
+            "model": "veo",
+            "content_digest": "sha256:1",
+            "metadata": {},
+        },
+        {
+            "asset_id": "a2",
+            "kind": "image",
+            "role": "character_ref",
+            "provider": None,
+            "model": None,
+            "metadata": {
+                "provenance": {
+                    "provider": "gemini",
+                    "model": "imagen",
+                    "terms_url": "u",
+                    "terms_checked_on": "d",
+                }
+            },
+        },
     ]
-    draft = prov.ingredients_manifest({"production_id": "p", "title": "Paper Boat"}, "tiktok", sources)
+    draft = prov.ingredients_manifest(
+        {"production_id": "p", "title": "Paper Boat"}, "tiktok", sources
+    )
     assert draft["ai_generated"] and not draft["contains_real_footage"] and not draft["c2pa_signed"]
-    assert draft["ingredients"][1] == {"asset_id": "a2", "kind": "image", "role": "character_ref",
-                                       "shot_id": None, "provider": "gemini", "model": "imagen",
-                                       "terms_url": "u", "terms_checked_on": "d", "content_digest": None}
+    assert draft["ingredients"][1] == {
+        "asset_id": "a2",
+        "kind": "image",
+        "role": "character_ref",
+        "shot_id": None,
+        "provider": "gemini",
+        "model": "imagen",
+        "terms_url": "u",
+        "terms_checked_on": "d",
+        "content_digest": None,
+    }
     assert prov.manifest_digest(draft) == prov.manifest_digest(json.loads(json.dumps(draft)))
     tags = prov.embedded_tags(draft)
     assert tags["ai_generated"] == "true" and tags["provenance_sha256"] in tags["comment"]
     final = prov.final_manifest(draft, master_sha256="sha256:m", embedded=tags, created_at="t")
-    assert final["ingredients_sha256"] == prov.manifest_digest(draft) and final["master_sha256"] == "sha256:m"
-    good = {"metadata": {"provenance": {"manifest_sha256": "x", "ai_generated": True,
-                                        "disclosure": draft["disclosure"],
-                                        "ingredients": draft["ingredients"]},
-                         "measurements": {"tags": {"ai_generated": "TRUE"}}}}
+    assert (
+        final["ingredients_sha256"] == prov.manifest_digest(draft)
+        and final["master_sha256"] == "sha256:m"
+    )
+    good = {
+        "metadata": {
+            "provenance": {
+                "manifest_sha256": "x",
+                "ai_generated": True,
+                "disclosure": draft["disclosure"],
+                "ingredients": draft["ingredients"],
+            },
+            "measurements": {"tags": {"ai_generated": "TRUE"}},
+        }
+    }
     assert prov.check_master(good) == []
     assert len(prov.check_master({})) == 4
-    bad = {"metadata": {"provenance": {**good["metadata"]["provenance"],
-                                       "ingredients": [{"provider": ""}]},
-                        "measurements": {"tags": {}}}}
-    assert prov.check_master(bad) == ["the file does not carry the ai_generated tag",
-                                      "an ingredient has no provider"]
+    bad = {
+        "metadata": {
+            "provenance": {**good["metadata"]["provenance"], "ingredients": [{"provider": ""}]},
+            "measurements": {"tags": {}},
+        }
+    }
+    assert prov.check_master(bad) == [
+        "the file does not carry the ai_generated tag",
+        "an ingredient has no provider",
+    ]
 
 
 def test_generation_metadata_carries_provenance() -> None:
@@ -82,8 +130,12 @@ def test_generation_metadata_carries_provenance() -> None:
 
 
 def test_worker_tags() -> None:
-    raw = {"width": 64, "height": 64, "clips": [{"name": "a.mp4", "duration_s": 1}],
-           "metadata": {"title": "T", "comment": "line\none\x00", "ai_generated": "true"}}
+    raw = {
+        "width": 64,
+        "height": 64,
+        "clips": [{"name": "a.mp4", "duration_s": 1}],
+        "metadata": {"title": "T", "comment": "line\none\x00", "ai_generated": "true"},
+    }
     spec = timeline.parse_spec(raw)
     assert spec.tags == {"title": "T", "comment": "line one", "ai_generated": "true"}
     argv = timeline.build_command(spec, inputs_dir="i", output_path="o")
@@ -97,7 +149,7 @@ def test_worker_tags() -> None:
     assert measure.parse_probe('{"format":{"tags":"x"}}')["tags"] == {}
 
 
-def test_render_records_provenance_and_approval_needs_it(db, storage, monkeypatch) -> None:  # noqa: F811
+def test_render_records_provenance_and_approval_needs_it(db, storage, monkeypatch) -> None:
     studio = _Studio()
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     pid = _locked(db)
@@ -117,22 +169,36 @@ def test_render_records_provenance_and_approval_needs_it(db, storage, monkeypatc
     assert done["status"] == "delivered"
 
 
-def test_approval_refuses_masters_without_provenance(db, storage, monkeypatch, client) -> None:  # noqa: F811
+def test_approval_refuses_masters_without_provenance(db, storage, monkeypatch, client) -> None:
     pid = _locked(db)
     sp.update_production(None, pid, status="in_production")
     sp.update_production(None, pid, status="in_review")
     with pytest.raises(sp.pr.ProductionError, match="no master"):
         studio_render.record_review(None, pid, decision="approve")
-    sp.record_asset(None, pid, kind="master", uri="s3://studio/m.mp4", role="tiktok",
-                    metadata={"measurements": {"tags": {}}})
+    sp.record_asset(
+        None,
+        pid,
+        kind="master",
+        uri="s3://studio/m.mp4",
+        role="tiktok",
+        metadata={"measurements": {"tags": {}}},
+    )
     with pytest.raises(sp.pr.ProductionError, match="tiktok master is not ready"):
         studio_render.record_review(None, pid, decision="approve")
-    assert client.post(f"/internal/productions/{pid}/review", json={"decision": "approve"}).status_code == 409
+    assert (
+        client.post(f"/internal/productions/{pid}/review", json={"decision": "approve"}).status_code
+        == 409
+    )
     master = sp.list_assets(None, pid, kind="master")[0]
-    assert client.get(f"/internal/productions/{pid}/masters/{master['asset_id']}/provenance").status_code == 404
+    assert (
+        client.get(
+            f"/internal/productions/{pid}/masters/{master['asset_id']}/provenance"
+        ).status_code
+        == 404
+    )
 
 
-def test_provenance_route(client, db, storage, monkeypatch) -> None:  # noqa: F811
+def test_provenance_route(client, db, storage, monkeypatch) -> None:
     studio = _Studio()
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     pid = _locked(db)
@@ -143,10 +209,20 @@ def test_provenance_route(client, db, storage, monkeypatch) -> None:  # noqa: F8
     assert out.status_code == 200 and out.json()["manifest"]["spec"] == prov.MANIFEST_SPEC
     key = master["metadata"]["provenance"]["manifest_uri"].split("/", 3)[3]
     storage.pop(key)
-    assert client.get(f"/internal/productions/{pid}/masters/{master['asset_id']}/provenance").status_code == 404
+    assert (
+        client.get(
+            f"/internal/productions/{pid}/masters/{master['asset_id']}/provenance"
+        ).status_code
+        == 404
+    )
 
     def down(settings, key):
         raise RuntimeError("down")
 
     monkeypatch.setattr(importlib.import_module("orchestrator.object_store"), "get_object", down)
-    assert client.get(f"/internal/productions/{pid}/masters/{master['asset_id']}/provenance").status_code == 503
+    assert (
+        client.get(
+            f"/internal/productions/{pid}/masters/{master['asset_id']}/provenance"
+        ).status_code
+        == 503
+    )

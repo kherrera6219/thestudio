@@ -129,6 +129,7 @@ def reset_circuit_breakers() -> None:
     _provider_failures.clear()
     _provider_open_until.clear()
 
+
 def _record_provider_health(
     *,
     provider: str,
@@ -330,4 +331,3 @@ async def run_provider_preflight(
         }
     )
     return deepcopy(_PROVIDER_PREFLIGHT_STATE)
-

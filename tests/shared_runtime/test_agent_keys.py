@@ -1,4 +1,5 @@
 """Unit coverage for shared agent service-key resolution."""
+
 from __future__ import annotations
 
 import json

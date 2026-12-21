@@ -40,7 +40,9 @@ def _used_clips(settings: Any, production_id: str) -> dict[str, str]:
     return studio_render._selected_assets(settings, production_id, plan)
 
 
-def _plan(settings: Any, production_id: str, now: datetime) -> tuple[dict[str, Any], rules.CleanupPlan]:
+def _plan(
+    settings: Any, production_id: str, now: datetime
+) -> tuple[dict[str, Any], rules.CleanupPlan]:
     production = sp.get_production(settings, production_id)
     if production is None:
         raise LookupError("production not found")
@@ -81,7 +83,10 @@ async def run_cleanup(
                 await asyncio.to_thread(object_store.delete_object, settings, key)
             await asyncio.to_thread(
                 lambda i=item: sp.mark_asset_purged(
-                    settings, production_id, str(i["asset_id"]), reason=str(i["reason"]),
+                    settings,
+                    production_id,
+                    str(i["asset_id"]),
+                    reason=str(i["reason"]),
                     purged_at=now.isoformat(),
                 )
             )
@@ -92,9 +97,14 @@ async def run_cleanup(
     report.update(purged=purged, errors=errors, cleaned_at=now.isoformat())
     await asyncio.to_thread(
         lambda: sp.update_production(
-            settings, production_id,
-            metadata={"storage": {k: report[k] for k in (
-                "purged", "errors", "cleaned_at", "purge_bytes", "kept", "waiting")}},
+            settings,
+            production_id,
+            metadata={
+                "storage": {
+                    k: report[k]
+                    for k in ("purged", "errors", "cleaned_at", "purge_bytes", "kept", "waiting")
+                }
+            },
         )
     )
     return report

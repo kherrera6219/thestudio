@@ -168,10 +168,14 @@ def test_s3_client_builds_boto_configuration(monkeypatch) -> None:
     botocore_config_module = ModuleType("botocore.config")
     botocore_config_module.Config = _FakeConfig
 
-    monkeypatch.setattr(object_store.importlib, "import_module", lambda name: {
-        "boto3": boto3_module,
-        "botocore.config": botocore_config_module,
-    }[name])
+    monkeypatch.setattr(
+        object_store.importlib,
+        "import_module",
+        lambda name: {
+            "boto3": boto3_module,
+            "botocore.config": botocore_config_module,
+        }[name],
+    )
 
     client = object_store._s3_client(
         _settings(
@@ -268,9 +272,7 @@ def test_ensure_bucket_falls_back_when_backend_rejects_object_lock(monkeypatch) 
     assert object_store.object_lock_ready(settings) is False
 
 
-def test_ensure_bucket_reports_missing_object_lock_on_existing_bucket(
-    monkeypatch, caplog
-) -> None:
+def test_ensure_bucket_reports_missing_object_lock_on_existing_bucket(monkeypatch, caplog) -> None:
     _reset_bucket_state()
     # The regression this guards: a bucket created before Object Lock was
     # requested already exists, so head_bucket succeeds and create_bucket is
@@ -334,7 +336,10 @@ def test_bucket_has_object_lock_classifies_error_codes() -> None:
             error.response = {"Error": {"Code": self.code}}
             raise error
 
-    assert object_store._bucket_has_object_lock(_Client("ObjectLockConfigurationNotFoundError"), "b") is False
+    assert (
+        object_store._bucket_has_object_lock(_Client("ObjectLockConfigurationNotFoundError"), "b")
+        is False
+    )
     assert object_store._bucket_has_object_lock(_Client("NotImplemented"), "b") is False
     assert object_store._bucket_has_object_lock(_Client("AccessDenied"), "b") is None
     assert object_store._bucket_has_object_lock(_Client("InvalidAccessKeyId"), "b") is None
@@ -540,8 +545,7 @@ def test_object_storage_ready_returns_false_when_disabled() -> None:
         == 0
     )
     assert (
-        data_plane_metrics.OPTIONAL_ADAPTER_READY.labels(adapter="object_storage")._value.get()
-        == 0
+        data_plane_metrics.OPTIONAL_ADAPTER_READY.labels(adapter="object_storage")._value.get() == 0
     )
 
 
@@ -554,8 +558,7 @@ def test_object_storage_ready_returns_false_on_errors(monkeypatch) -> None:
 
     assert object_store.object_storage_ready(_settings()) is False
     assert (
-        data_plane_metrics.OPTIONAL_ADAPTER_READY.labels(adapter="object_storage")._value.get()
-        == 0
+        data_plane_metrics.OPTIONAL_ADAPTER_READY.labels(adapter="object_storage")._value.get() == 0
     )
 
 
@@ -567,6 +570,5 @@ def test_object_storage_ready_sets_ready_on_success(monkeypatch) -> None:
         == 1
     )
     assert (
-        data_plane_metrics.OPTIONAL_ADAPTER_READY.labels(adapter="object_storage")._value.get()
-        == 1
+        data_plane_metrics.OPTIONAL_ADAPTER_READY.labels(adapter="object_storage")._value.get() == 1
     )

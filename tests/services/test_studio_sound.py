@@ -1,4 +1,5 @@
 """The sound pass: ElevenLabs effects under each shot, a score, and how both are mixed."""
+
 from __future__ import annotations
 
 import asyncio
@@ -40,8 +41,9 @@ from test_studio_shoot import (  # noqa: F401
 
 
 def _brief(**overrides):
-    return brief_mod.normalize_brief({"title": "Paper Boat", **BRIEF, "tone": "hopeful",
-                                      **overrides})[0]
+    return brief_mod.normalize_brief(
+        {"title": "Paper Boat", **BRIEF, "tone": "hopeful", **overrides}
+    )[0]
 
 
 # ---------------------------------------------------------------------------
@@ -50,17 +52,28 @@ def _brief(**overrides):
 
 
 def test_effect_jobs_and_prompts() -> None:
-    plan = [{"shots": [
-        {"id": "s0", "description": "Pip sails", "location": "flooded street", "duration_s": 6,
-         "dialogue": "Home."},
-        {"id": "s1", "description": "storm", "duration_s": 45},
-        {"id": "s2", "description": "gone", "duration_s": 4, "status": "rejected"},
-        {"id": "s3", "description": "blink", "duration_s": 0.2},
-        {"id": "s4", "description": "done", "duration_s": 3},
-    ]}]
+    plan = [
+        {
+            "shots": [
+                {
+                    "id": "s0",
+                    "description": "Pip sails",
+                    "location": "flooded street",
+                    "duration_s": 6,
+                    "dialogue": "Home.",
+                },
+                {"id": "s1", "description": "storm", "duration_s": 45},
+                {"id": "s2", "description": "gone", "duration_s": 4, "status": "rejected"},
+                {"id": "s3", "description": "blink", "duration_s": 0.2},
+                {"id": "s4", "description": "done", "duration_s": 3},
+            ]
+        }
+    ]
     jobs = sound.effect_jobs(plan, _brief(), have={"s4"})
     assert [(j.shot_id, j.duration_s, j.gain_db) for j in jobs] == [
-        ("s0", 6.0, sound.SFX_UNDER_DIALOGUE_GAIN_DB), ("s1", 30.0, sound.SFX_GAIN_DB)]
+        ("s0", 6.0, sound.SFX_UNDER_DIALOGUE_GAIN_DB),
+        ("s1", 30.0, sound.SFX_GAIN_DB),
+    ]
     assert "Setting: flooded street." in jobs[0].prompt and "Mood: hopeful." in jobs[0].prompt
     assert "No music, no speech" in jobs[1].prompt and "Setting" not in jobs[1].prompt
     assert "No vocals, no lyrics" in sound.score_prompt(_brief())
@@ -69,42 +82,110 @@ def test_effect_jobs_and_prompts() -> None:
 
 
 def test_render_spec_mixes_effects_under_the_picture() -> None:
-    cut = edit.Cut(items=[edit.CutItem("s0", "a0", "s3://b/a0.mp4", 4.0),
-                          edit.CutItem("s1", "a1", "s3://b/a1.mp4", 3.0)])
+    cut = edit.Cut(
+        items=[
+            edit.CutItem("s0", "a0", "s3://b/a0.mp4", 4.0),
+            edit.CutItem("s1", "a1", "s3://b/a1.mp4", 3.0),
+        ]
+    )
     platform = platform_specs.get_platform_spec("youtube")
-    spec = edit.render_spec(cut, platform, cues=[], voice=[
-        {"asset_id": "v", "uri": "s3://b/v.wav", "shot_id": "s0", "kind": "voice"},
-        {"asset_id": "x", "uri": "s3://b/x.mp3", "shot_id": "s1", "kind": "sfx",
-         "metadata": {"gain_db": -16}},
-        {"asset_id": "y", "uri": "s3://b/y.mp3", "shot_id": "s0", "kind": "sfx",
-         "metadata": {"gain_db": "loud"}},
-    ])
+    spec = edit.render_spec(
+        cut,
+        platform,
+        cues=[],
+        voice=[
+            {"asset_id": "v", "uri": "s3://b/v.wav", "shot_id": "s0", "kind": "voice"},
+            {
+                "asset_id": "x",
+                "uri": "s3://b/x.mp3",
+                "shot_id": "s1",
+                "kind": "sfx",
+                "metadata": {"gain_db": -16},
+            },
+            {
+                "asset_id": "y",
+                "uri": "s3://b/y.mp3",
+                "shot_id": "s0",
+                "kind": "sfx",
+                "metadata": {"gain_db": "loud"},
+            },
+        ],
+    )
     assert spec["voice"] == [
         {"name": "v.wav", "start_s": 0.0},
         {"name": "x.mp3", "start_s": 4.0, "gain_db": -16.0},
         {"name": "y.mp3", "start_s": 0.0, "gain_db": -8.0},
     ]
-    music, cues = render._audio_beds([
-        {"asset_id": "m", "kind": "music", "uri": "s3://b/m.wav", "created_at": "1"},
-        {"asset_id": "x1", "kind": "sfx", "uri": "s3://b/x1.mp3", "shot_id": "s1", "created_at": "1"},
-        {"asset_id": "x2", "kind": "sfx", "uri": "s3://b/x2.mp3", "shot_id": "s1", "created_at": "2"},
-        {"asset_id": "v1", "kind": "voice", "uri": "s3://b/v1.wav", "shot_id": "s1", "created_at": "1"},
-        {"asset_id": "d", "kind": "sfx", "uri": "dryrun://x", "shot_id": "s0", "created_at": "3"},
-    ], cut)
+    music, cues = render._audio_beds(
+        [
+            {"asset_id": "m", "kind": "music", "uri": "s3://b/m.wav", "created_at": "1"},
+            {
+                "asset_id": "x1",
+                "kind": "sfx",
+                "uri": "s3://b/x1.mp3",
+                "shot_id": "s1",
+                "created_at": "1",
+            },
+            {
+                "asset_id": "x2",
+                "kind": "sfx",
+                "uri": "s3://b/x2.mp3",
+                "shot_id": "s1",
+                "created_at": "2",
+            },
+            {
+                "asset_id": "v1",
+                "kind": "voice",
+                "uri": "s3://b/v1.wav",
+                "shot_id": "s1",
+                "created_at": "1",
+            },
+            {
+                "asset_id": "d",
+                "kind": "sfx",
+                "uri": "dryrun://x",
+                "shot_id": "s0",
+                "created_at": "3",
+            },
+        ],
+        cut,
+    )
     assert music["asset_id"] == "m" and {c["asset_id"] for c in cues} == {"x2", "v1"}
 
 
 def test_worker_repeats_a_short_score() -> None:
-    probes = {n: {"has_video": n.endswith(".mp4"), "has_audio": True, "duration_s": 3.0}
-              for n in ("a.mp4", "m.wav", "x.mp3")}
-    spec = timeline.parse_spec({"width": 640, "height": 360, "fps": 24,
-                                "clips": [{"name": "a.mp4", "duration_s": 3}],
-                                "voice": [{"name": "x.mp3", "start_s": 0, "gain_db": -8}],
-                                "music": {"name": "m.wav"}}, probes)
-    argv = timeline.build_command(spec, inputs_dir="/in", output_path="/o.mp4", captions_path=None,
-                                  ffmpeg="ffmpeg", max_output_bytes=10, threads=1)
+    probes = {
+        n: {"has_video": n.endswith(".mp4"), "has_audio": True, "duration_s": 3.0}
+        for n in ("a.mp4", "m.wav", "x.mp3")
+    }
+    spec = timeline.parse_spec(
+        {
+            "width": 640,
+            "height": 360,
+            "fps": 24,
+            "clips": [{"name": "a.mp4", "duration_s": 3}],
+            "voice": [{"name": "x.mp3", "start_s": 0, "gain_db": -8}],
+            "music": {"name": "m.wav"},
+        },
+        probes,
+    )
+    argv = timeline.build_command(
+        spec,
+        inputs_dir="/in",
+        output_path="/o.mp4",
+        captions_path=None,
+        ffmpeg="ffmpeg",
+        max_output_bytes=10,
+        threads=1,
+    )
     music_at = argv.index("/in/m.wav")
-    assert argv[music_at - 5:music_at] == ["-stream_loop", "-1", "-protocol_whitelist", "file", "-i"]
+    assert argv[music_at - 5 : music_at] == [
+        "-stream_loop",
+        "-1",
+        "-protocol_whitelist",
+        "file",
+        "-i",
+    ]
     assert "-stream_loop" not in argv[: argv.index("/in/x.mp3")]
     graph = argv[argv.index("-filter_complex") + 1]
     assert "volume=-8dB[voice0]" in graph
@@ -117,8 +198,11 @@ def test_worker_repeats_a_short_score() -> None:
 
 def _eleven(handler, **kwargs):
     return eleven.ElevenLabsSfxProvider(
-        api_key="sk-test", sfx_per_second=0.01,
-        client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)), **kwargs)
+        api_key="sk-test",
+        sfx_per_second=0.01,
+        client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        **kwargs,
+    )
 
 
 def test_elevenlabs_generates_an_effect(monkeypatch) -> None:
@@ -129,25 +213,38 @@ def test_elevenlabs_generates_an_effect(monkeypatch) -> None:
         return httpx.Response(200, content=b"ID3audio", headers={"character-cost": "240"})
 
     provider = _eleven(handler)
-    request = mp.MediaRequest(kind=mp.MediaKind.SFX, prompt="rain on paper", duration_s=45,
-                              options={"prompt_influence": 3, "loop": True})
+    request = mp.MediaRequest(
+        kind=mp.MediaKind.SFX,
+        prompt="rain on paper",
+        duration_s=45,
+        options={"prompt_influence": 3, "loop": True},
+    )
     result = asyncio.run(provider.generate(request))
     body = json.loads(seen[0].content)
     assert seen[0].url.path == "/v1/sound-generation"
     assert seen[0].url.params["output_format"] == "mp3_44100_128"
     assert seen[0].headers["xi-api-key"] == "sk-test"
-    assert body == {"text": "rain on paper", "duration_seconds": 30.0, "prompt_influence": 1.0,
-                    "loop": True, "model_id": "eleven_text_to_sound_v3"}
+    assert body == {
+        "text": "rain on paper",
+        "duration_seconds": 30.0,
+        "prompt_influence": 1.0,
+        "loop": True,
+        "model_id": "eleven_text_to_sound_v3",
+    }
     assert result.content == b"ID3audio" and result.mime_type == "audio/mpeg"
     assert result.cost_usd == pytest.approx(0.3) and result.metadata["billed_characters"] == "240"
     assert provider.estimate_cost(mp.MediaRequest(kind=mp.MediaKind.SFX, prompt="x")) == 0.05
-    odd = mp.MediaRequest(kind=mp.MediaKind.SFX, prompt="x", duration_s=0.1,
-                          options={"prompt_influence": "bad"})
+    odd = mp.MediaRequest(
+        kind=mp.MediaKind.SFX, prompt="x", duration_s=0.1, options={"prompt_influence": "bad"}
+    )
     asyncio.run(provider.generate(odd))
     assert json.loads(seen[-1].content)["duration_seconds"] == 0.5
     assert json.loads(seen[-1].content)["prompt_influence"] == eleven.DEFAULT_PROMPT_INFLUENCE
-    for fmt, mime in (("wav_44100", "audio/wav"), ("opus_48000_64", "audio/ogg"),
-                      ("pcm_16000", "application/octet-stream")):
+    for fmt, mime in (
+        ("wav_44100", "audio/wav"),
+        ("opus_48000_64", "audio/ogg"),
+        ("pcm_16000", "application/octet-stream"),
+    ):
         monkeypatch.setenv("STUDIO_ELEVENLABS_SFX_FORMAT", fmt)
         assert asyncio.run(provider.generate(odd)).mime_type == mime
     monkeypatch.setenv("STUDIO_ELEVENLABS_BASE_URL", "https://eu.example/v1/")
@@ -197,7 +294,7 @@ def test_registry_adds_effects_with_a_key(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_sound_pass_makes_effects_and_a_score(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_sound_pass_makes_effects_and_a_score(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
     pid = _locked(db)
     provider = _Provider(cost=0.25)
@@ -219,7 +316,7 @@ def test_sound_pass_makes_effects_and_a_score(db, storage, legal_clear, monkeypa
         asyncio.run(studio_sound.run_sound(None, "missing", {}, registry=_registry(provider)))
 
 
-def test_sound_pass_never_stops_the_production(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_sound_pass_never_stops_the_production(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
 
     class _VideoOnly(_Provider):
@@ -228,7 +325,10 @@ def test_sound_pass_never_stops_the_production(db, storage, legal_clear, monkeyp
     pid = _locked(db)
     bare = asyncio.run(studio_sound.run_sound(None, pid, {}, registry=_registry(_VideoOnly())))
     assert bare["effects_made"] == 0 and bare["score"] == "missing"
-    assert any("ElevenLabs" in s for s in bare["skipped"]) and "score: no music provider" in bare["skipped"]
+    assert (
+        any("ElevenLabs" in s for s in bare["skipped"])
+        and "score: no music provider" in bare["skipped"]
+    )
 
     troubled = _Provider(always_fail=["moment: Pip shot 1"], refuse=["Original instrumental"])
     report = asyncio.run(studio_sound.run_sound(None, pid, {}, registry=_registry(troubled)))
@@ -237,6 +337,7 @@ def test_sound_pass_never_stops_the_production(db, storage, legal_clear, monkeyp
     assert report["score"] == "missing"
 
     capped = _locked(db, cap=0.6)
-    tight = asyncio.run(studio_sound.run_sound(None, capped, {},
-                                               registry=_registry(_Provider(cost=0.5))))
+    tight = asyncio.run(
+        studio_sound.run_sound(None, capped, {}, registry=_registry(_Provider(cost=0.5)))
+    )
     assert any(p["reason"] == "cap" for p in tight["problems"])

@@ -11,6 +11,7 @@ LOGGER = logging.getLogger(__name__)
 def _get_metric(name: str):
     return REGISTRY._names_to_collectors.get(name)
 
+
 # Using a helper to avoid "Duplicated timeseries" error in tests
 REQUEST_COUNTER = _get_metric("orchestrator_http_requests_total") or Counter(
     "orchestrator_http_requests_total",

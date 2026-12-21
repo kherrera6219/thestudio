@@ -55,7 +55,7 @@ def _run_docker(docker_bin: str, args: list[str]) -> list[str]:
             check=False,
             timeout=20,
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return []
     if result.returncode != 0:
         return []

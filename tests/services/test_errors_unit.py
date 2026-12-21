@@ -46,9 +46,17 @@ def test_to_dict_has_standard_shape() -> None:
     err = _make()
     d = err.to_dict()
     for key in (
-        "error_id", "error_code", "severity", "category", "component",
-        "operation", "user_message", "developer_message", "recovery_action",
-        "timestamp", "correlation_id",
+        "error_id",
+        "error_code",
+        "severity",
+        "category",
+        "component",
+        "operation",
+        "user_message",
+        "developer_message",
+        "recovery_action",
+        "timestamp",
+        "correlation_id",
     ):
         assert key in d
     assert d["error_code"] == "FACTORY-STORAGE-001"
