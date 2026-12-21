@@ -1,241 +1,171 @@
-# Step 02 — Environment Configuration, Secrets and Model Fleet Setup
+# Step 02 — Environment and Secrets
 
-Document version: 2026.12.12  
-Last updated: 2026-12-12  
-Status: Canonical  
-Audience: Operators, DevOps engineers, and developers
+Document version: 2026.12.21
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Operators and developers
 
-This step creates `.env` from `.env.example`, replaces every `CHANGE_ME_*` placeholder with cryptographically random 32-byte (64-hex-character) values, wires matching credential pairs correctly, and configures your LLM provider route.
-
----
-
-## 1. Critical `.env` Formatting Rule (Read Before Editing)
-
-**Never add inline `#` comments on variable lines inside `.env`.**
-
-Docker Compose's `env_file` parser treats everything after `=` as part of the value string. Writing `ENVIRONMENT=development# local` silently sets `ENVIRONMENT` to `"development# local"`, breaking environment checks with no error message. Always place comments on their own `#` line **above** an assignment. `scripts/check_env.py` enforces this rule and will refuse malformed lines before startup.
-
-Also note for `SANDBOX_WORKSPACE_HOST_ROOT`: keep it **commented out** unless explicitly overriding it; an empty assignment (`SANDBOX_WORKSPACE_HOST_ROOT=`) overrides Docker Compose's `<compose-dir>/../.sandbox-workspace` default and mounts an empty directory.
+This step creates `.env` from `.env.example`, replaces every `CHANGE_ME_*` placeholder with
+a random secret, and picks the text model provider. Media provider keys (Gemini, xAI,
+ElevenLabs) go in the console vault in Step 05, not in `.env`.
 
 ---
 
-## 2. Create `.env` and Auto-Populate Cryptographic Secrets
+## 1. One rule before you edit `.env`
 
-Start from the checked-in template:
+**Never put a `#` comment on the same line as a value.** Docker Compose reads everything
+after `=` as the value, so `ENVIRONMENT=development # local` sets `ENVIRONMENT` to
+`development # local`. Put comments on their own line. `scripts/check_env.py` refuses such
+lines.
+
+## 2. Create `.env` and fill in the secrets
 
 ```powershell
-Copy-Item .env.example .env
+Copy-Item .env.example .env      # Windows
+cp .env.example .env             # macOS / Linux
 ```
 
-Now generate unique random 32-byte (`64` hex character) secrets. Crucially, several variables form **secret families** that **must match each other** across connection strings and callers:
+Some secrets must match each other:
 
-| Secret Family | Variables That Must Share the Exact Same Value | Why |
+| Family | Variables that must share one value | Why |
 |---|---|---|
-| **Postgres Password** | `POSTGRES_PASSWORD`, password inside `POSTGRES_URL`, password inside `MIGRATION_POSTGRES_URL`, password inside `LANGGRAPH_CHECKPOINTER_POSTGRES_URL` | PostgreSQL container, PgBouncer (`:5432`), and direct Alembic/schema migrations must authenticate identically |
-| **Redis Password** | `REDIS_PASSWORD`, password inside `REDIS_URL` | Redis server (`requirepass`) and `rediss://` clients must match |
-| **Internal Service / Operator Key** | `INTERNAL_SERVICE_API_KEY`, primary key prefix in `ORCHESTRATOR_API_KEYS=<key>=mutate,read` | Mission Control & API Gateway call Orchestrator with `INTERNAL_SERVICE_API_KEY` and Orchestrator checks `ORCHESTRATOR_API_KEYS` |
-| **Protocol Bus Key** | `MCP_API_KEY` (and `PROTOCOL_BUS_API_KEY` if set explicitly) | `protocol-bus-mcp` enforces `MCP_API_KEY`; Orchestrator falls back to `MCP_API_KEY` automatically if `PROTOCOL_BUS_API_KEY` is blank |
-| **Object Store Credentials** | `OBJECT_STORAGE_ACCESS_KEY=factory-object-store` and `OBJECT_STORAGE_SECRET_KEY` | SeaweedFS (`object-store`) and Orchestrator read the same env pair |
-| **Mission Control AES-256 Vault Key** | `MISSION_CONTROL_ADMIN_KEY` | Must be **exactly 64 hex characters** (32 bytes) because Mission Control also uses it to AES-256-GCM encrypt `.thefactory/vault.json` |
-| **Grafana Password** | `GRAFANA_ADMIN_PASSWORD` (and non-default `GRAFANA_ADMIN_USER`, e.g., `factory-admin`) | Required by optional monitoring compose stack |
+| PostgreSQL | `POSTGRES_PASSWORD` and the password inside `POSTGRES_URL` and `MIGRATION_POSTGRES_URL` | PostgreSQL, PgBouncer and migrations log in with the same password |
+| Redis | `REDIS_PASSWORD` and the password inside `REDIS_URL` | Redis `requirepass` and every client |
+| Internal service key | `INTERNAL_SERVICE_API_KEY` and the key before `=mutate,read` in `ORCHESTRATOR_API_KEYS` | The console and the gateway call the orchestrator with it |
+| Protocol bus | `MCP_API_KEY` (and `PROTOCOL_BUS_API_KEY` if you set it) | The orchestrator falls back to `MCP_API_KEY` when `PROTOCOL_BUS_API_KEY` is empty |
+| Console vault | `MISSION_CONTROL_ADMIN_KEY` | Must be exactly 64 hex characters: it is the AES-256-GCM key for the vault file |
 
-You can populate **every** `CHANGE_ME_*` placeholder safely in one pass using this self-contained script (matching all secret families automatically while leaving your LLM keys blank for Section 3):
+This script fills every placeholder with a fresh 32-byte hex secret and keeps the families
+in step. Save it outside the repository (for example as `fill_env.py` in your home folder)
+and run it from the repository root:
 
-**Windows (PowerShell):**
-```powershell
-$envPath = Resolve-Path ".env"
-$content = Get-Content $envPath -Raw
-
-function New-Hex32 {
-  $bytes = New-Object byte[] 32
-  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-  ([System.BitConverter]::ToString($bytes)).Replace("-", "").ToLowerInvariant()
-}
-
-$families = @{
-  pg       = New-Hex32
-  redis    = New-Hex32
-  neo4j    = New-Hex32
-  obj      = New-Hex32
-  grafana  = New-Hex32
-  internal = New-Hex32
-  mcAdmin  = New-Hex32
-  mcSess   = New-Hex32
-  vault    = New-Hex32
-  orchAdm  = New-Hex32
-  orchRo   = New-Hex32
-  podA     = New-Hex32
-  podB     = New-Hex32
-  podC     = New-Hex32
-  podD     = New-Hex32
-  audit    = New-Hex32
-  mcp      = New-Hex32
-  hmac     = New-Hex32
-  rateHmac = New-Hex32
-}
-
-$lines = $content -split "`r?`n" | ForEach-Object {
-  $line = $_
-  if ($line -match '^\s*#' -or $line -notmatch '=') { return $line }
-  $k, $v = $line -split '=', 2
-  switch ($k) {
-    'POSTGRES_PASSWORD'                  { "POSTGRES_PASSWORD=$($families.pg)" }
-    'POSTGRES_URL'                       { "POSTGRES_URL=postgresql://postgres:$($families.pg)@postgres:5432/ulr?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt" }
-    'MIGRATION_POSTGRES_URL'             { "MIGRATION_POSTGRES_URL=postgresql://postgres:$($families.pg)@postgres:5432/ulr?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt" }
-    'LANGGRAPH_CHECKPOINTER_POSTGRES_URL'{ "LANGGRAPH_CHECKPOINTER_POSTGRES_URL=postgresql://postgres:$($families.pg)@postgres:5432/ulr?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt" }
-    'REDIS_PASSWORD'                     { "REDIS_PASSWORD=$($families.redis)" }
-    'REDIS_URL'                          { "REDIS_URL=rediss://:$($families.redis)@redis:6380/0?ssl_cert_reqs=required&ssl_ca_certs=deploy/.local/redis-certs/ca.crt" }
-    'NEO4J_PASSWORD'                     { "NEO4J_PASSWORD=$($families.neo4j)" }
-    'OBJECT_STORAGE_SECRET_KEY'          { "OBJECT_STORAGE_SECRET_KEY=$($families.obj)" }
-    'GRAFANA_ADMIN_USER'                 { "GRAFANA_ADMIN_USER=factory-admin" }
-    'GRAFANA_ADMIN_PASSWORD'             { "GRAFANA_ADMIN_PASSWORD=$($families.grafana)" }
-    'MISSION_CONTROL_ADMIN_KEY'          { "MISSION_CONTROL_ADMIN_KEY=$($families.mcAdmin)" }
-    'MISSION_CONTROL_SESSION_SECRET'     { "MISSION_CONTROL_SESSION_SECRET=$($families.mcSess)" }
-    'VAULT_ADMIN_KEY'                    { "VAULT_ADMIN_KEY=$($families.vault)" }
-    'ORCHESTRATOR_ADMIN_API_KEY'         { "ORCHESTRATOR_ADMIN_API_KEY=$($families.orchAdm)" }
-    'ORCHESTRATOR_READONLY_API_KEY'      { "ORCHESTRATOR_READONLY_API_KEY=$($families.orchRo)" }
-    'INTERNAL_SERVICE_API_KEY'           { "INTERNAL_SERVICE_API_KEY=$($families.internal)" }
-    'ORCHESTRATOR_API_KEYS'              { "ORCHESTRATOR_API_KEYS=$($families.internal)=mutate,read" }
-    'POD_A_SERVICE_API_KEY'              { "POD_A_SERVICE_API_KEY=$($families.podA)" }
-    'POD_B_SERVICE_API_KEY'              { "POD_B_SERVICE_API_KEY=$($families.podB)" }
-    'POD_C_SERVICE_API_KEY'              { "POD_C_SERVICE_API_KEY=$($families.podC)" }
-    'POD_D_SERVICE_API_KEY'              { "POD_D_SERVICE_API_KEY=$($families.podD)" }
-    'AUDIT_SERVICE_API_KEY'              { "AUDIT_SERVICE_API_KEY=$($families.audit)" }
-    'MCP_API_KEY'                        { "MCP_API_KEY=$($families.mcp)" }
-    'APPROVAL_HMAC_SECRET'               { "APPROVAL_HMAC_SECRET=$($families.hmac)" }
-    'RATE_LIMIT_HMAC_KEY'                { "RATE_LIMIT_HMAC_KEY=$($families.rateHmac)" }
-    default                              { $line }
-  }
-}
-
-[System.IO.File]::WriteAllText($envPath, ($lines -join "`n") + "`n", (New-Object System.Text.UTF8Encoding $false))
-```
-
-**macOS / Linux (Bash):**
-Use Python cleanly via `.venv/bin/python`:
-```bash
-cp .env.example .env
-.venv/bin/python - <<'PY'
+```python
 import secrets
 from pathlib import Path
 
 fam = {k: secrets.token_hex(32) for k in [
-    "pg", "redis", "neo4j", "obj", "grafana", "internal", "mcAdmin",
-    "mcSess", "vault", "orchAdm", "orchRo", "podA", "podB", "podC",
-    "podD", "audit", "mcp", "hmac", "rateHmac"
+    "pg", "redis", "neo4j", "obj", "grafana", "internal", "mc_admin", "mc_session",
+    "vault", "orch_admin", "orch_ro", "mcp", "approval", "rate", "render",
 ]}
+pg_url = (f"postgresql://postgres:{fam['pg']}@postgres:5432/ulr"
+          "?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt")
 overrides = {
     "POSTGRES_PASSWORD": fam["pg"],
-    "POSTGRES_URL": f"postgresql://postgres:{fam['pg']}@postgres:5432/ulr?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt",
-    "MIGRATION_POSTGRES_URL": f"postgresql://postgres:{fam['pg']}@postgres:5432/ulr?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt",
-    "LANGGRAPH_CHECKPOINTER_POSTGRES_URL": f"postgresql://postgres:{fam['pg']}@postgres:5432/ulr?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt",
+    "POSTGRES_URL": pg_url,
+    "MIGRATION_POSTGRES_URL": pg_url,
     "REDIS_PASSWORD": fam["redis"],
-    "REDIS_URL": f"rediss://:{fam['redis']}@redis:6380/0?ssl_cert_reqs=required&ssl_ca_certs=deploy/.local/redis-certs/ca.crt",
+    "REDIS_URL": (f"rediss://:{fam['redis']}@redis:6380/0"
+                  "?ssl_cert_reqs=required&ssl_ca_certs=deploy/.local/redis-certs/ca.crt"),
     "NEO4J_PASSWORD": fam["neo4j"],
     "OBJECT_STORAGE_SECRET_KEY": fam["obj"],
-    "GRAFANA_ADMIN_USER": "factory-admin",
+    "GRAFANA_ADMIN_USER": "studio-admin",
     "GRAFANA_ADMIN_PASSWORD": fam["grafana"],
-    "MISSION_CONTROL_ADMIN_KEY": fam["mcAdmin"],
-    "MISSION_CONTROL_SESSION_SECRET": fam["mcSess"],
+    "MISSION_CONTROL_ADMIN_KEY": fam["mc_admin"],
+    "MISSION_CONTROL_SESSION_SECRET": fam["mc_session"],
     "VAULT_ADMIN_KEY": fam["vault"],
-    "ORCHESTRATOR_ADMIN_API_KEY": fam["orchAdm"],
-    "ORCHESTRATOR_READONLY_API_KEY": fam["orchRo"],
+    "ORCHESTRATOR_ADMIN_API_KEY": fam["orch_admin"],
+    "ORCHESTRATOR_READONLY_API_KEY": fam["orch_ro"],
     "INTERNAL_SERVICE_API_KEY": fam["internal"],
     "ORCHESTRATOR_API_KEYS": f"{fam['internal']}=mutate,read",
-    "POD_A_SERVICE_API_KEY": fam["podA"],
-    "POD_B_SERVICE_API_KEY": fam["podB"],
-    "POD_C_SERVICE_API_KEY": fam["podC"],
-    "POD_D_SERVICE_API_KEY": fam["podD"],
-    "AUDIT_SERVICE_API_KEY": fam["audit"],
     "MCP_API_KEY": fam["mcp"],
-    "APPROVAL_HMAC_SECRET": fam["hmac"],
-    "RATE_LIMIT_HMAC_KEY": fam["rateHmac"],
+    "APPROVAL_HMAC_SECRET": fam["approval"],
+    "RATE_LIMIT_HMAC_KEY": fam["rate"],
+    "RENDER_WORKER_API_KEY": fam["render"],
 }
-env_path = Path(".env")
+path = Path(".env")
 out = []
-for raw in env_path.read_text(encoding="utf-8").splitlines():
-    if "=" in raw and not raw.lstrip().startswith("#"):
-        k, _ = raw.split("=", 1)
-        if k.strip() in overrides:
-            out.append(f"{k.strip()}={overrides[k.strip()]}")
-            continue
-    out.append(raw)
-env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
-PY
+for raw in path.read_text(encoding="utf-8").splitlines():
+    key = raw.split("=", 1)[0].strip()
+    if "=" in raw and not raw.lstrip().startswith("#") and key in overrides:
+        out.append(f"{key}={overrides[key]}")
+    else:
+        out.append(raw)
+path.write_text("\n".join(out) + "\n", encoding="utf-8")
 ```
 
----
+```powershell
+.\.venv\Scripts\python $HOME\fill_env.py     # Windows
+.venv/bin/python ~/fill_env.py               # macOS / Linux
+```
 
-## 3. Configure Your LLM Provider & Gemini 4 Role-Tiered Fleet
+## 3. Text model provider
 
-Edit `.env` to add your API key(s) for your chosen provider (or configure them later in Mission Control **Settings → API Key Vault Slots**, which stores secrets encrypted on disk and injects them out-of-band per mission):
+Writing, review, QC and the Producer chat use the text model provider in `LLM_PROVIDER`.
+You can also change it later in **Settings → Primary LLM Provider**. The key can go in
+`.env` or, better, in the console vault (Step 05).
 
-### Option A — Default: Google Gemini 4 Role-Tiered Routing (`gemini-4-tiered`)
+### Default: Gemini, tiered by role
 
 ```env
 LLM_PROVIDER=gemini
-GEMINI_API_KEY=AIza...your-google-ai-studio-key...
 GEMINI_MODEL=gemini-4-tiered
-GEMINI_THINKING_LEVEL=high
-LLM_CODEGEN_MAX_OUTPUT_TOKENS=65536
-LLM_CODEGEN_THINKING_LEVEL=medium
 KNOWLEDGE_EMBEDDING_PROVIDER=gemini
 ```
 
-With `GEMINI_MODEL=gemini-4-tiered`, the Orchestrator routes all 43 agents automatically by responsibility:
-- **`gemini-4-carbon`** (`5` agents): `AGENT-02-CEO`, `AGENT-05-SECURITY`, `AGENT-08-COMPLIANCE`, `AGENT-41-RQCA`, `AGENT-42-DESIGNER` (32,768 output cap, deepest reasoning)
-- **`gemini-4-neon`** (`27` agents): `AGENT-01-PM`, `AGENT-10-TESTER`, `AGENT-39-DEPABS`, `AGENT-43-AUDIO`, 4 Pod Managers, and all 19 Language Specialists (65,536 output cap)
-- **`gemini-4-hydrogen`** (`11` agents): 4 Pod QC/Auditors, `AGENT-03-BROKER`, `AGENT-04-ACCOUNTANT`, `AGENT-06-IS`, `AGENT-07-VC`, `AGENT-09-HW`, `AGENT-11-DEPLOY`, `AGENT-40-TESTDATA` (65,536 output cap, fast/low cost)
+With `gemini-4-tiered`, each studio role gets a model by its tier in
+`studio/roster.py` (`STUDIO_MODEL_TIER`):
 
-### Option B — OpenAI or Anthropic
+| Tier | Model | Roles |
+|---|---|---|
+| flagship (8) | `gemini-4-carbon` | Director, Script Editor, Art Reviewer, Continuity Reviewer, Mix Reviewer, Legal and Clearances, Safety, Creative QC |
+| advanced (17) | `gemini-4-neon` | Producer, Head Writer and the writers, Production Designer and the designers, Storyboard Artist, Director of Photography, shot specialists, Performance, VFX, Editor |
+| economy (13) | `gemini-4-hydrogen` | Post Supervisor, Voice, Composer, Sound Effects, Colorist, Titles, Line Producer, Archivist, Version Keeper, Render Wrangler, Technical QC, Packager, Audience Analyst |
+
+The same Gemini API key also drives the media adapters (Veo, Imagen, Gemini TTS, Lyria).
+
+### OpenAI or Anthropic for text
 
 ```env
 LLM_PROVIDER=openai
-OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-6.1-terrea
-OPENAI_REASONING_EFFORT=high
 ```
-Or for Anthropic Claude:
+
 ```env
 LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=sk-ant-...
 ANTHROPIC_MODEL=claude-opus-5-5
 ```
 
-### Option C — 100% Air-Gapped Local LLM (Ollama / vLLM)
+Media generation still needs a Gemini key (or `STUDIO_MEDIA_PROVIDER=dry-run`).
+
+### Local text model
 
 ```env
 LLM_PROVIDER=ollama
 OLLAMA_BASE_URL=http://host.docker.internal:11434
 KNOWLEDGE_EMBEDDING_PROVIDER=none
 ```
-> When running Ollama on the host workstation alongside containerized services on Docker Desktop, use `http://host.docker.internal:11434`.
 
----
+Only the text roles run locally; video, image, voice and music generation have no local
+provider.
 
-## 4. Validate `.env` Before Building Containers
+## 4. Studio settings worth knowing now
 
-Run the built-in validator to confirm zero unresolved `CHANGE_ME_*` placeholders, zero stray inline comments, valid secret lengths, and valid config combinations:
+These are near the end of `.env.example`; most are commented out until you need them. The full list is in
+[`../SETTINGS_REFERENCE.md`](../SETTINGS_REFERENCE.md).
 
-**Windows:**
+| Setting | Default | What it does |
+|---|---|---|
+| `STUDIO_MEDIA_PROVIDER` | `gemini` | `dry-run` makes placeholder media at no cost |
+| `STUDIO_MONTHLY_CAP_USD` | unset (no monthly cap) | Most the studio may spend in a calendar month |
+| `STUDIO_COMPARE_TAKES` | `off` | `sample` or `all` makes alternate takes on a second video model for Creative QC to compare |
+| `STUDIO_VIDEO_ROUTES` | dialogue, photoreal, stylized on Gemini; long, VFX, animation on xAI | Which video model gets which shot type (xAI only with an xAI key) |
+| `RENDER_WORKER_API_KEY` | placeholder | Shared by the orchestrator and the render worker (the script above fills it) |
+
+## 5. Check `.env`
+
 ```powershell
-.\.venv\Scripts\python scripts/check_env.py
+.\.venv\Scripts\python scripts/check_env.py      # Windows
+.venv/bin/python scripts/check_env.py            # macOS / Linux
 ```
 
-**macOS / Linux:**
-```bash
-.venv/bin/python scripts/check_env.py
-```
+It must print `env OK`. It fails on leftover `CHANGE_ME_*` values, inline comments, short
+secrets and families that do not match.
 
-If `scripts/check_env.py` exits non-zero, fix the reported line in `.env` before continuing. You can also pass `--check-deps` to check host Python dependency versions (`./.venv/Scripts/python scripts/check_env.py --check-deps`).
+## Checklist
 
----
+- [ ] `.env` created, no `CHANGE_ME_*` left
+- [ ] PostgreSQL, Redis and internal-service families match
+- [ ] `LLM_PROVIDER` chosen
+- [ ] `scripts/check_env.py` prints `env OK`
 
-## Checklist Before Proceeding
-
-- [ ] `.env` created from `.env.example` with unique random 64-hex secrets (zero `CHANGE_ME_*` left)
-- [ ] Postgres, Redis, and Internal Service (`INTERNAL_SERVICE_API_KEY` ↔ `ORCHESTRATOR_API_KEYS`) secret families match
-- [ ] Desired `LLM_PROVIDER` and API key (or Ollama local route) configured
-- [ ] `scripts/check_env.py` exits `0`
-
-**Next step:** [Step 03 — Mutual-TLS Certificates & Offline Sandbox Test-Runner Images](03-tls-certificates-and-sandbox-images.md)
+**Next step:** [Step 03 — TLS certificates](03-tls-certificates.md)

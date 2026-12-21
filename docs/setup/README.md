@@ -1,48 +1,52 @@
-# theFactory Enterprise Setup Guide
+# theStudio Setup Guide
 
-Document version: 2026.12.18  
-Last updated: 2026-12-18  
-Status: Canonical  
-Audience: Operators, DevOps engineers, application developers, and security reviewers
+Document version: 2026.12.21
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Operators, developers, and anyone installing theStudio
 
-Welcome to the official end-to-end setup guide for **theFactory (Holy Grail Refinery)** — starting from the moment you clone or pull the repository from GitHub (`git clone https://github.com/kherrera6219/theFactory.git`).
-
-Every step in this folder is derived directly from live runtime configuration (`.env.example`, `deploy/docker-compose.yaml`, `Makefile`, `scripts/`, and `apps/mission-control/`) and validated against both the containerized Docker stack and the packaged Windows desktop application.
-
----
-
-## Choose Your Deployment Track
-
-| Track | Topology / Packaging | Agents & Execution | Recommended Use Case | Minimum Specs |
-|---|---|---|---|---|
-| **Track A: Docker Condensed Stack** *(Recommended Default)* | `deploy/docker-compose.yaml` (`TOPOLOGY_MODE=condensed`) | 1 shared Pod Worker per paradigm (`Pod A/B/C/D`), synthesized ring heartbeats, full data plane & sandbox runner | Local engineering, live evaluation, CI/staging, single-workstation manufacturing | 16 GB RAM (32 GB recommended), 8 CPU cores, 40 GB disk |
-| **Track B: Windows Desktop App** | Electron 42 + NSIS Installer (`theFactory-MissionControl-Setup-2.1.0.exe`) | Bundled Mission Control + automatic `backend.env` secret generation + tray orchestration over Docker Desktop | End-user / operator workstation on Windows 10/11 | Windows 10/11 x64, 16 GB RAM, Docker Desktop (WSL 2) |
-| **Track C: Full-Dedicated 43-Agent Fleet** | `deploy/docker-compose.yaml` + `deploy/docker-compose.full-dedicated-agents.yaml` (`--profile full-dedicated-agents`) | Dedicated isolated container per agent (worker/specialist/audit/manager containers + infra) | High-isolation enterprise topology validation & scale testing | 32–64 GB RAM, 12+ CPU cores, 60 GB disk |
-| **Track D: 100% Air-Gapped Local LLM** | Track A or Track C with `LLM_PROVIDER=ollama` & `KNOWLEDGE_EMBEDDING_PROVIDER=none` | Local Ollama / vLLM inference (`qwen2.5-coder:7b` default), zero external LLM egress | Regulated / offline networks with no external API access | Same + GPU / local VRAM for Ollama/vLLM |
-
-> **LLM Default Across All Tracks (`2026-12-18`):** **Gemini 4 Role-Tiered Routing (`GEMINI_MODEL=gemini-4-tiered`)** routes each of the 43 agents according to its job: **`gemini-4-carbon`** (`5` deep-reasoning agents, incl. `AGENT-42-DESIGNER`), **`gemini-4-neon`** (`27` coding/testing/PM/pod-manager/audio agents, incl. `AGENT-43-AUDIO`, 65K output), and **`gemini-4-hydrogen`** (`11` fast audit/knowledge/ops agents). Explicit single-model overrides and multi-provider routing (`gpt-6.1-terrea`, `claude-opus-5-5`, Ollama) remain selectable in `.env` and Mission Control **Settings**.
+This folder takes you from a fresh clone of `kherrera6219/thestudio` to a finished first
+video. Every command here comes from the checked-in configuration (`.env.example`,
+`deploy/docker-compose.yaml`, `Makefile`, `scripts/` and `apps/mission-control/`).
 
 ---
 
-## Sequential Setup Steps
+## Choose how to run it
 
-Follow these guides in order from a clean GitHub checkout:
-
-| Step | Guide | What You Will Accomplish | Typical Time |
+| Track | What runs | Use it for | Minimum machine |
 |---|---|---|---|
-| **01** | [01 — Prerequisites & Clone from GitHub](01-prerequisites-and-clone.md) | Verify OS/Docker/Python/Node tooling, clone `kherrera6219/theFactory`, initialize `.venv`, install Python & Next.js dependencies | 5–10 min |
-| **02** | [02 — Environment & Secrets Configuration](02-environment-and-secrets.md) | Create `.env`, generate 32-byte (64-hex) secrets, wire matched credential families, configure Gemini 4 Tiered / OpenAI / Anthropic / Ollama keys, pass `check_env.py` | 5 min |
-| **03** | [03 — TLS Certificates & Sandbox Images](03-tls-certificates-and-sandbox-images.md) | Mint mutual-TLS certificates for PostgreSQL & Redis and build the 10 digest-pinned offline test-runner Docker images (`--profile sandbox-images`) | 5–15 min |
-| **04** | [04 — Launch & Verify the Stack](04-launch-and-verify-stack.md) | Start Condensed or Full-Dedicated containers, verify `/readyz`, inspect live 43-agent tiering (`5/27/11`), check topology, and safely stop without losing volumes | 3–8 min |
-| **05** | [05 — First Production](05-first-production.md) | Put provider keys in the vault, make a no-cost dry run, then the first real production with a spend cap | 20–40 min |
-| **06** | [06 — Windows Desktop App Build & Install](06-windows-desktop-build-and-install.md) | Package `theFactory-MissionControl-Setup-2.1.0.exe`, perform clean per-user NSIS install, inspect `%APPDATA%` layout, and upgrade safely | 5–10 min |
-| **07** | [07 — Verification Gates & Troubleshooting](07-verification-gates-and-troubleshooting.md) | Run enterprise CI/quality checks (`ruff`, `pytest`, `validate_documentation.py`, `export_openapi.py`, Vitest, Playwright) and diagnose common issues | Reference |
+| **A: Docker stack** (default) | `deploy/docker-compose.yaml`, Compose project `thestudio` | Development, evaluation and everyday use | 16 GB RAM, 4 cores, 30 GB free disk |
+| **B: Windows desktop app** | `theStudio Console` (Electron) starts the same services under the Compose project `thestudio-app` | A workstation that should start the studio from the Start menu or tray | Windows 10/11 x64, 16 GB RAM, Docker Desktop on WSL 2 |
+
+Both tracks need cloud API keys for generation. Writing and review can also run on a local
+model (Ollama or vLLM), but video, images, voice and music need a cloud provider.
+
+## Steps
+
+| Step | Guide | What you do | Time |
+|---|---|---|---|
+| **01** | [Prerequisites and clone](01-prerequisites-and-clone.md) | Check Docker, Python 3.14 and Node 24, clone, set up `.venv` and the console's packages | 10 min |
+| **02** | [Environment and secrets](02-environment-and-secrets.md) | Create `.env`, generate secrets, choose the text model provider, pass `check_env.py` | 5 min |
+| **03** | [TLS certificates](03-tls-certificates.md) | Make the local PostgreSQL and Redis certificates | 2 min |
+| **04** | [Launch and verify](04-launch-and-verify-stack.md) | Start the stack, check health and the roster, stop without losing data | 5 to 10 min |
+| **05** | [First production](05-first-production.md) | Put provider keys in the vault, dry run at no cost, then a real video under a cap | 20 to 40 min |
+| **06** | [Windows desktop app](06-windows-desktop-build-and-install.md) | Build and install `theStudio Console` | 10 min |
+| **07** | [Checks and troubleshooting](07-verification-gates-and-troubleshooting.md) | Run the repository checks and fix common problems | Reference |
 
 ---
 
-## Companion Canonical Documentation
+## Running next to theFactory
 
-- **System Architecture & Service Map**: [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
-- **Developer Onboarding & Contribution Rules**: [`../DEVELOPER_ONBOARDING_GUIDE.md`](../DEVELOPER_ONBOARDING_GUIDE.md) and [`../../CONTRIBUTING.md`](../../CONTRIBUTING.md)
-- **Model Routing Matrix & Promotion Governance**: [`../AGENT_LLM_PROVIDER_MODEL_MATRIX_2026-03-02.md`](../AGENT_LLM_PROVIDER_MODEL_MATRIX_2026-03-02.md) and [`../MODEL_PROMOTION_GOVERNANCE.md`](../MODEL_PROMOTION_GOVERNANCE.md)
-- **Production Operations & DR Playbooks**: [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md)
+theStudio is set up to run on the same machine as theFactory without touching it: its own
+Compose projects (`thestudio`, `thestudio-app`), its own desktop app id
+(`com.thestudio.console`), its own images (`thestudio-*`) and host ports shifted by 100
+(console 3200, gateway 8200, orchestrator 8201, protocol bus 8202, dashboard 8280,
+PostgreSQL 5533, Redis 6480, Qdrant 6434, Neo4j 7574 and 7787, object store 9100,
+Jaeger 16786).
+
+## Related documents
+
+- [Architecture](../ARCHITECTURE.md)
+- [Developer onboarding](../DEVELOPER_ONBOARDING_GUIDE.md) and [contributing](../../CONTRIBUTING.md)
+- [Settings reference](../SETTINGS_REFERENCE.md)
+- [Operations runbook](../OPERATIONS_RUNBOOK.md) and [DR playbook](../DEPLOYMENT_DR_PLAYBOOK.md)
