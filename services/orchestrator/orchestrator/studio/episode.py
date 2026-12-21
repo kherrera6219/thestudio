@@ -14,7 +14,7 @@ import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from .brief import ProductionBrief
 from .edit import Cut, CutItem
@@ -328,8 +328,9 @@ def render_markers(chapters: Sequence[Chapter]) -> list[dict[str, Any]]:
 
 def _score(shot: Mapping[str, Any]) -> float:
     qc = (shot.get("metadata") or {}).get("qc") or {}
+    overall: Any = qc.get("overall")
     try:
-        return float(qc.get("overall"))
+        return float(overall)
     except TypeError, ValueError:
         return 0.0
 
@@ -394,7 +395,7 @@ def thumbnail_shot(plan: Sequence[Mapping[str, Any]]) -> Mapping[str, Any] | Non
     if not shots:
         return None
     best = max(shots, key=_score)
-    return best if _score(best) > 0 else shots[0]
+    return cast("Mapping[str, Any] | None", best if _score(best) > 0 else shots[0])
 
 
 def thumbnail_prompt(brief: ProductionBrief, shot: Mapping[str, Any] | None) -> str:

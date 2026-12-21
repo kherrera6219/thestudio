@@ -11,7 +11,7 @@ from .settings import Settings
 try:
     import psycopg
 except ModuleNotFoundError:
-    psycopg = None
+    psycopg = None  # type: ignore[assignment]  # optional import
 
 
 # Fixed advisory-lock id so concurrent orchestrator boots serialize on apply_migrations()

@@ -8,7 +8,7 @@ answer 400 or 409, missing records 404.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -197,7 +197,7 @@ def _route_id(raw: str, label: str) -> str:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-async def _call(request: Request, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+async def _call[T](request: Request, fn: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     """Run a storage call off the event loop and map rule errors to HTTP answers."""
     import orchestrator.main as _main
 
@@ -241,7 +241,7 @@ def _runtime_estimate(production: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def _with_vault(vault: dict[str, str], coro_fn: Callable[[], Any]) -> Any:
+async def _with_vault[T](vault: dict[str, str], coro_fn: Callable[[], Awaitable[T]]) -> T:
     """Make the caller's provider keys visible to this request's model calls only."""
     return await studio_generation.with_vault(vault, coro_fn)
 
@@ -416,7 +416,7 @@ async def lock_brief(
     current = await _call(request, sp.get_production, pid)
     if current is None:
         raise HTTPException(status_code=404, detail="production not found")
-    _, issues = _brief_review(current["brief"], current["title"], current["tier"])
+    _normalized, issues = _brief_review(current["brief"], current["title"], current["tier"])
     issues = [issue for issue in issues if not _is_rights_phrase(issue)]
     review = rights.review_from_dict(current["metadata"].get("rights_review"))
     rights_problems = rights.lock_blockers(

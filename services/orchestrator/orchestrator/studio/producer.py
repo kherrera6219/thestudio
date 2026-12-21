@@ -177,8 +177,9 @@ def parse_producer_response(parsed: Any) -> tuple[str, dict[str, Any], list[dict
     reply = str(parsed.get("reply") or "").strip()
     if not reply:
         return None
-    updates = parsed.get("brief_updates") if isinstance(parsed.get("brief_updates"), dict) else {}
-    questions = []
+    raw_updates = parsed.get("brief_updates")
+    updates: dict[str, Any] = raw_updates if isinstance(raw_updates, dict) else {}
+    questions: list[dict[str, Any]] = []
     for raw in parsed.get("questions") or []:
         if isinstance(raw, dict) and str(raw.get("question") or "").strip():
             questions.append(

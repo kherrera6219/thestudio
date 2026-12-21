@@ -5,6 +5,7 @@ import logging
 import os
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, suppress
 from typing import Any
@@ -18,7 +19,7 @@ from shared_runtime.logging_config import configure_logging
 
 from . import neo4j_store, object_store, qdrant_store, storage
 from .agent_registry import AgentDefinition, active_roster
-from .auth import require_roles
+from .auth import AuthContext, require_roles
 from .data_plane_metrics import observe_optional_adapter_mirror_write
 
 # Heartbeat synthesis lives in heartbeat_service. main.py kept its own stale
@@ -48,12 +49,18 @@ configure_logging("orchestrator")
 LOGGER = logging.getLogger(__name__)
 
 SETTINGS = load_settings()
-MUTATION_AUTH = require_roles(SETTINGS, {"mutate", "admin", "worker"})
-INTERNAL_AUTH = require_roles(SETTINGS, {"internal", "admin", "worker"})
-READ_AUTH = require_roles(SETTINGS, {"read", "mutate", "admin", "worker", "internal"})
-MUTATION_AUTH_DEP = Depends(MUTATION_AUTH)
-INTERNAL_AUTH_DEP = Depends(INTERNAL_AUTH)
-READ_AUTH_DEP = Depends(READ_AUTH)
+MUTATION_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"mutate", "admin", "worker"}
+)
+INTERNAL_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"internal", "admin", "worker"}
+)
+READ_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"read", "mutate", "admin", "worker", "internal"}
+)
+MUTATION_AUTH_DEP: Any = Depends(MUTATION_AUTH)
+INTERNAL_AUTH_DEP: Any = Depends(INTERNAL_AUTH)
+READ_AUTH_DEP: Any = Depends(READ_AUTH)
 
 
 def _roster() -> tuple[AgentDefinition, ...]:
@@ -214,7 +221,8 @@ async def _handle_rho_traffic_control(message: dict[str, Any]) -> None:
     """Rho lane handler: apply AGENT-03-BROKER rate-limit/throttle directives."""
     from .broker_throttle import record_rho_throttle
 
-    payload = message.get("payload") if isinstance(message.get("payload"), dict) else {}
+    raw_payload = message.get("payload")
+    payload: dict[str, Any] = raw_payload if isinstance(raw_payload, dict) else {}
     action = str(payload.get("rate_limit_action") or "").strip()
     target = str(payload.get("agent_target") or "global").strip() or "global"
     meta = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
@@ -242,14 +250,14 @@ async def protocol_bus_consumer_loop(app: FastAPI) -> None:
     resilient: it waits for the async Redis client to be ready and restarts on
     transient failures without crashing the lifespan.
     """
-    from .protocol_bus_consumer import ProtocolBusConsumer
+    from .protocol_bus_consumer import Handler, ProtocolBusConsumer
 
     settings = app.state.settings
     if not getattr(settings, "protocol_bus_consumer_enabled", True):
         LOGGER.info("Protocol Bus consumer disabled via PROTOCOL_BUS_CONSUMER_ENABLED")
         return
 
-    handlers = {
+    handlers: dict[str, Handler] = {
         # Rho activates AGENT-03-BROKER concurrency backoff on HTTP 429 bursts.
         "rho": _handle_rho_traffic_control,
     }
@@ -277,9 +285,9 @@ async def protocol_bus_consumer_loop(app: FastAPI) -> None:
             # errored out); loop back to re-establish after a short pause.
             await asyncio.sleep(2.0)
         except asyncio.CancelledError:
-            consumer = getattr(app.state, "protocol_bus_consumer", None)
-            if consumer is not None:
-                consumer.stop()
+            running = getattr(app.state, "protocol_bus_consumer", None)
+            if running is not None:
+                running.stop()
             raise
         except Exception:
             LOGGER.exception("protocol bus consumer loop iteration failed")

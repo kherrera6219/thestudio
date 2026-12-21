@@ -20,7 +20,7 @@ import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from . import storage_productions as sp
 from .studio import edit, episode, feature, provenance, routing
@@ -113,7 +113,7 @@ class HttpRenderClient:
                                 digest.update(chunk)
                     if result.get("sha256") and result["sha256"] != digest.hexdigest():
                         raise RenderFailed("the downloaded master does not match the rendered one")
-                    return result
+                    return cast("dict[str, Any]", result)
                 finally:
                     try:
                         await client.delete(job, headers=headers)
@@ -136,7 +136,7 @@ class HttpRenderClient:
         except httpx.HTTPError as exc:
             raise RenderUnavailable(f"render worker unreachable: {exc}") from exc
         _raise_for(response)
-        return response.json()
+        return cast("dict[str, Any]", response.json())
 
 
 def _raise_for(response: Any) -> None:
@@ -445,7 +445,12 @@ async def run_render(
     used = [by_id[asset_id] for asset_id, _ in sources if asset_id in by_id]
     used += [a for a in assets if a.get("role") in shoot_rules.REFERENCE_ROLES]
     ingredients = list({a["asset_id"]: a for a in used}.values())
-    common = {"inputs": inputs, "cache": {}, "ingredients": ingredients, "music": music}
+    common: dict[str, Any] = {
+        "inputs": inputs,
+        "cache": {},
+        "ingredients": ingredients,
+        "music": music,
+    }
     chapters: list[episode.Chapter] = []
     if chaptered:
         chapters = episode.youtube_chapters(episode.chapters_for_cut(plan, cut))

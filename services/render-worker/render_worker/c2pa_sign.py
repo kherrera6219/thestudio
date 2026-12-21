@@ -19,7 +19,7 @@ from typing import Any
 try:  # pragma: no cover - exercised by whichever branch is installed
     import c2pa
 except ImportError:  # pragma: no cover
-    c2pa = None  # type: ignore[assignment]
+    c2pa = None
 
 DEFAULT_CERT_PATH = "/run/c2pa/chain.pem"
 DEFAULT_KEY_PATH = "/run/c2pa/key.pem"

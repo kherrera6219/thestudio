@@ -31,10 +31,6 @@ class MissionCreate(BaseModel):
     global_style_directives: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
-    @classmethod
-    def __get_validators__(cls):
-        yield from super().__get_validators__()
-
     def model_post_init(self, __context: Any) -> None:
         # `metadata["vault"]` is stripped into Redis by `split_vault()` before
         # persistence, so it must not consume the persisted metadata budget

@@ -243,7 +243,7 @@ async def run_qc(
             neighbours = (
                 descriptions[max(0, index - 1) : index] + descriptions[index + 1 : index + 2]
             )
-            review_args = {
+            review_args: dict[str, Any] = {
                 "brief": brief,
                 "references": references,
                 "neighbours": neighbours,
@@ -388,6 +388,8 @@ async def run_production(
         for k in ("effects_made", "effects_existing", "score", "skipped", "problems")
     }
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
+    if production is None:
+        raise LookupError(f"production {production_id} not found")
     brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[
         0
     ]

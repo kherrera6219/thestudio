@@ -166,7 +166,8 @@ def parse_shot_plan(raw_scenes: Any) -> list[Scene]:
             if not description:
                 raise ProductionError(f"shot {shot_id} needs a description")
             try:
-                duration = float(raw_shot.get("duration_s"))
+                raw_duration: Any = raw_shot.get("duration_s")
+                duration = float(raw_duration)
             except (TypeError, ValueError) as exc:
                 raise ProductionError(f"shot {shot_id} needs a duration in seconds") from exc
             if not math.isfinite(duration) or duration <= 0:

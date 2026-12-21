@@ -21,7 +21,7 @@ def upsert_agent_heartbeat(
     workload_pct: int,
     active_mission_ids: list[str],
     metadata: dict[str, Any],
-    last_heartbeat: str,
+    last_heartbeat: str | datetime,
 ) -> dict[str, Any]:
     """Insert or update one agent heartbeat and log state changes atomically."""
     normalized_mission_ids = [
@@ -500,30 +500,33 @@ def create_agent_action_event(
     blob_ref: str | None = None,
 ) -> dict[str, Any]:
     """Build and persist an agent action event from primitive fields."""
-    record = AgentActionEventRecord(
-        event_id=event_id or f"aevt-{uuid.uuid4()}",
-        project_id=project_id,
-        mission_id=mission_id,
-        agent_id=agent_id,
-        service_name=service_name,
-        event_type=event_type,
-        status=status,
-        object_type=object_type,
-        object_id=object_id,
-        tool_name=tool_name,
-        trace_id=trace_id,
-        span_id=span_id,
-        correlation_id=correlation_id,
-        parent_event_id=parent_event_id,
-        started_at=started_at,
-        ended_at=ended_at,
-        duration_ms=_event_duration_ms(started_at, ended_at),
-        payload_summary=_normalize_payload_summary(payload_summary),
-        content_sha256=content_sha256,
-        blob_ref=blob_ref,
-        prev_event_digest_sha256=None,
-        event_digest_sha256="pending",
-        created_at=ended_at or started_at,
+    # model_validate: timestamps may arrive as ISO strings, which pydantic parses.
+    record = AgentActionEventRecord.model_validate(
+        {
+            "event_id": event_id or f"aevt-{uuid.uuid4()}",
+            "project_id": project_id,
+            "mission_id": mission_id,
+            "agent_id": agent_id,
+            "service_name": service_name,
+            "event_type": event_type,
+            "status": status,
+            "object_type": object_type,
+            "object_id": object_id,
+            "tool_name": tool_name,
+            "trace_id": trace_id,
+            "span_id": span_id,
+            "correlation_id": correlation_id,
+            "parent_event_id": parent_event_id,
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "duration_ms": _event_duration_ms(started_at, ended_at),
+            "payload_summary": _normalize_payload_summary(payload_summary),
+            "content_sha256": content_sha256,
+            "blob_ref": blob_ref,
+            "prev_event_digest_sha256": None,
+            "event_digest_sha256": "pending",
+            "created_at": ended_at or started_at,
+        }
     )
     return insert_agent_action_event(settings, record)
 

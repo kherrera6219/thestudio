@@ -203,7 +203,7 @@ def _studio_fields(agent: AgentDefinition) -> dict[str, Any]:
 def _build_operations_agents_snapshot(
     *,
     generated_at: datetime,
-    runtime: dict[str, bool],
+    runtime: Mapping[str, bool | None],
     productions: list[dict[str, Any]],
     agent_heartbeats: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -553,7 +553,7 @@ async def update_operations_alert_state(
 
     app = request.app
     _main._initialize_app_state(app)
-    redis_ready, _ = await _main.ensure_runtime_ready(app)
+    redis_ready, _db_ready = await _main.ensure_runtime_ready(app)
     redis_client = getattr(app.state, "redis", None)
     if not redis_ready or redis_client is None:
         raise HTTPException(status_code=503, detail="redis is not available to persist alert state")

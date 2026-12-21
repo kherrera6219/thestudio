@@ -9,7 +9,7 @@ import os
 import re
 import time
 import uuid
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -276,7 +276,7 @@ async def _post_with_retry(
                     quota_reason,
                 )
                 _LAST_QUOTA_EXHAUSTED.set(quota_reason)
-                return response
+                return cast("httpx.Response | None", response)
             # Retry on 429 and 5xx responses only.
             if response.status_code == 429 or response.status_code >= 500:
                 if response.status_code == 429:
@@ -304,7 +304,7 @@ async def _post_with_retry(
                     await pkg.asyncio.sleep(retry_delay)
                     delay *= 2
                     continue
-            return response
+            return cast("httpx.Response | None", response)
         except _RETRYABLE_HTTP_ERRORS as exc:
             # str() of an httpx timeout is empty, which logged "network error ()"
             # and hid that every attempt was a timeout. Always name the type.
@@ -365,7 +365,7 @@ async def _call_openai(
     # Regex to find: data:<mime>;base64,<data>
     pattern = re.compile(r"data:((?:image|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)")
     last_idx = 0
-    openai_parts = []
+    openai_parts: list[dict[str, Any]] = []
     has_media = False
 
     for match in pattern.finditer(prompt):
@@ -656,7 +656,7 @@ async def _call_gemini(
     # Parse prompt for base64 parts
     pattern = re.compile(r"data:((?:image|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)")
     last_idx = 0
-    gemini_parts = []
+    gemini_parts: list[dict[str, Any]] = []
 
     for match in pattern.finditer(prompt):
         start, end = match.span()
@@ -955,7 +955,7 @@ async def _call_provider(
             kwargs["system_prompt"] = system_prompt
         if max_tokens is not None and _accepts_kwarg(func, "max_tokens"):
             kwargs["max_tokens"] = max_tokens
-        return await func(model, prompt, **kwargs)
+        return cast("dict[str, Any] | None", await func(model, prompt, **kwargs))
 
     pkg = _pkg()
     started = time.perf_counter()
@@ -1061,7 +1061,7 @@ async def _call_with_recommendation(
             kwargs["system_prompt"] = system_prompt
         if max_tokens is not None and _accepts_kwarg(call_provider, "max_tokens"):
             kwargs["max_tokens"] = max_tokens
-        return await call_provider(**kwargs)
+        return cast("dict[str, Any] | None", await call_provider(**kwargs))
 
     # Circuit breaker: skip the primary provider entirely while its circuit is
     # open, routing straight to the fallback instead of issuing a doomed call.
@@ -1214,6 +1214,8 @@ async def _call_with_agent_system(
             kwargs["system_prompt"] = _system_prompt_for_agent(agent_id)
         if max_tokens is not None and _accepts_kwarg(call_with_recommendation, "max_tokens"):
             kwargs["max_tokens"] = max_tokens
-        return await call_with_recommendation(**kwargs)
+        return cast(
+            "tuple[dict[str, Any] | None, str, str, str]", await call_with_recommendation(**kwargs)
+        )
     finally:
         current_agent_id.reset(token)

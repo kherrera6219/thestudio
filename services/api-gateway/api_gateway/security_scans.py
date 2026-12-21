@@ -47,8 +47,8 @@ def build_sensitive_input_scan(payload: MissionCreate) -> dict[str, Any]:
         {"field": field, "pii_type": pii_type, "match_count": count}
         for (field, pii_type), count in sorted(field_counts.items())
     ]
-    pii_types = sorted({field["pii_type"] for field in fields})
-    total_matches = sum(field["match_count"] for field in fields)
+    pii_types = sorted({pii_type for _field, pii_type in field_counts})
+    total_matches = sum(field_counts.values())
     return {
         "schema_version": "sensitive_input_scan.v1",
         "scanner": "shared_runtime.pii_guard",

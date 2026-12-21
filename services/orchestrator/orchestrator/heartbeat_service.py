@@ -18,6 +18,7 @@ import os
 import sys
 import time
 import uuid
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -351,7 +352,7 @@ def _state_for_agent(
     category: str,
     short_code: str,
     queue_depth: int,
-    runtime: dict[str, bool],
+    runtime: Mapping[str, bool | None],
 ) -> str:
     if not runtime["db_ready"]:
         return "ERROR"

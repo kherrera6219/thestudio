@@ -6,7 +6,7 @@ import tarfile
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from shared_runtime.atomic_io import atomic_write_json
 
@@ -135,4 +135,4 @@ class MaintenanceManager:
 def get_maintenance_manager(app: Any) -> MaintenanceManager:
     if not hasattr(app.state, "maintenance_manager"):
         app.state.maintenance_manager = MaintenanceManager(app.state.settings)
-    return app.state.maintenance_manager
+    return cast("MaintenanceManager", app.state.maintenance_manager)

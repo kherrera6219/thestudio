@@ -38,11 +38,11 @@ try:
     from redis.exceptions import ResponseError as RedisResponseError
     from redis.exceptions import TimeoutError as RedisTimeoutError
 except ModuleNotFoundError:
-
-    class RedisTimeoutError(Exception):
+    # Stand-ins when redis isn't installed (unit tests without the client).
+    class RedisTimeoutError(Exception):  # type: ignore[no-redef]
         pass
 
-    class RedisResponseError(Exception):
+    class RedisResponseError(Exception):  # type: ignore[no-redef]
         pass
 
 

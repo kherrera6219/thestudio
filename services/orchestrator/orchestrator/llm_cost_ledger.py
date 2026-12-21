@@ -15,7 +15,7 @@ import asyncio
 import inspect
 import weakref
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from .storage_core import db_connect
 
@@ -401,7 +401,7 @@ def _fetch_usage_rows_sync(settings: Any, mission_id: str) -> list:
                     """,
                 (mission_id,),
             )
-            return cur.fetchall()
+            return cast("list[Any]", cur.fetchall())
         except Exception:
             conn.rollback()
             try:
@@ -424,7 +424,7 @@ def _fetch_usage_rows_sync(settings: Any, mission_id: str) -> list:
                         """,
                     (mission_id,),
                 )
-                return cur.fetchall()
+                return cast("list[Any]", cur.fetchall())
             except Exception:
                 conn.rollback()
                 cur.execute(
@@ -444,7 +444,7 @@ def _fetch_usage_rows_sync(settings: Any, mission_id: str) -> list:
                         """,
                     (mission_id,),
                 )
-                return cur.fetchall()
+                return cast("list[Any]", cur.fetchall())
 
 
 def _fetch_routing_sources_sync(settings: Any, mission_id: str) -> list[str]:

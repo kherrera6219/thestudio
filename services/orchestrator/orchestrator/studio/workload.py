@@ -180,5 +180,5 @@ def activity_events(productions: Iterable[Mapping[str, Any]], limit: int) -> lis
         for production in productions
         if production_id(production)
     ]
-    events.sort(key=lambda event: event["ts"], reverse=True)
+    events.sort(key=lambda event: event["ts"] or "", reverse=True)
     return events[: max(0, int(limit))]

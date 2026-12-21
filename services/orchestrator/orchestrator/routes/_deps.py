@@ -5,12 +5,14 @@ from __future__ import annotations
 # import resolves correctly.  Tests patch orchestrator.main.INTERNAL_AUTH /
 # orchestrator.main.MUTATION_AUTH and FastAPI's dependency_overrides uses
 # the callable object as the key, so both must refer to the same objects.
+from typing import Any
+
 from fastapi import Depends
 
 # Lazy re-export so other modules can do: from .routes._deps import INTERNAL_AUTH_DEP
 # The actual callables come from ..main to ensure object identity with test overrides.
 from ..main import INTERNAL_AUTH, MUTATION_AUTH, READ_AUTH
 
-MUTATION_AUTH_DEP = Depends(MUTATION_AUTH)
-INTERNAL_AUTH_DEP = Depends(INTERNAL_AUTH)
-READ_AUTH_DEP = Depends(READ_AUTH)
+MUTATION_AUTH_DEP: Any = Depends(MUTATION_AUTH)
+INTERNAL_AUTH_DEP: Any = Depends(INTERNAL_AUTH)
+READ_AUTH_DEP: Any = Depends(READ_AUTH)

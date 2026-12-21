@@ -29,7 +29,7 @@ configure_logging("protocol-bus-mcp")
 try:
     import redis.asyncio as redis
 except ModuleNotFoundError:
-    redis = None
+    redis = None  # type: ignore[assignment]  # optional import
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 MCP_PORT = int(os.getenv("MCP_PORT", "8090"))

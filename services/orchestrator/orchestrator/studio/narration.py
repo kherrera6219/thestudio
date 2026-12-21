@@ -116,4 +116,4 @@ def narration_jobs(
 
 def runs_long(asset_seconds: float | None, shot_seconds: float, *, slack_s: float = 0.5) -> bool:
     """A generated line longer than its shot spills into the next one."""
-    return bool(asset_seconds) and float(asset_seconds) > float(shot_seconds) + slack_s
+    return bool(asset_seconds) and float(asset_seconds or 0) > float(shot_seconds) + slack_s

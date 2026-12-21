@@ -154,7 +154,7 @@ def release(settings: Settings, reservation_id: str) -> bool:
                 """,
             (reservation_id,),
         )
-        return cur.rowcount == 1
+        return bool(cur.rowcount == 1)
 
 
 def settle_in_transaction(

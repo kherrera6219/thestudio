@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from typing import Any
+from typing import Any, cast
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -137,7 +137,7 @@ def fetch_lane_activity(*, settings: Any, timeout: float = 3.0) -> dict[str, Any
                     resp.status,
                 )
                 return None
-            return json.loads(resp.read().decode("utf-8"))
+            return cast("dict[str, Any] | None", json.loads(resp.read().decode("utf-8")))
     except (URLError, TimeoutError, ValueError) as exc:
         LOGGER.warning("protocol_bus_producer: lane-stats fetch failed: %s", exc)
         return None

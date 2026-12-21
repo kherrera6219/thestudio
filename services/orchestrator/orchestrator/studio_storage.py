@@ -82,13 +82,12 @@ async def run_cleanup(
                 key = studio_render._key_of(uri)
                 await asyncio.to_thread(object_store.delete_object, settings, key)
             await asyncio.to_thread(
-                lambda i=item: sp.mark_asset_purged(
-                    settings,
-                    production_id,
-                    str(i["asset_id"]),
-                    reason=str(i["reason"]),
-                    purged_at=now.isoformat(),
-                )
+                sp.mark_asset_purged,
+                settings,
+                production_id,
+                str(item["asset_id"]),
+                reason=str(item["reason"]),
+                purged_at=now.isoformat(),
             )
             purged.append(str(item["asset_id"]))
         except Exception as exc:

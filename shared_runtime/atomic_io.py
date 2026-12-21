@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -47,7 +48,7 @@ def file_lock(lock_path: str | os.PathLike[str]) -> Iterator[None]:
     target = Path(lock_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     with _path_lock(target), open(target, "a+b") as fh:
-        if os.name == "nt":
+        if sys.platform == "win32":
             import msvcrt
 
             fh.seek(0, os.SEEK_END)
@@ -77,7 +78,7 @@ def _replace_with_retry(src: Path, dest: Path) -> None:
             os.replace(src, dest)
             return
         except PermissionError as exc:
-            is_windows_sharing_violation = os.name == "nt" and exc.winerror in {5, 32}
+            is_windows_sharing_violation = getattr(exc, "winerror", None) in {5, 32}
             if not is_windows_sharing_violation or attempt == 9:
                 raise
             time.sleep(0.01 * (attempt + 1))

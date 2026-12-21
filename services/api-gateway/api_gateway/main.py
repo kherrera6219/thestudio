@@ -8,7 +8,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlparse
 
 import httpx
@@ -71,15 +71,16 @@ try:
     import redis.asyncio as redis
     from redis.exceptions import ConnectionError as _RedisConnectionError
 except ModuleNotFoundError:
-    redis = None
-    _RedisConnectionError = type(None)  # never matched; keeps except clauses uniform
+    # Optional imports: the gateway runs without redis/jwt in minimal setups.
+    redis = None  # type: ignore[assignment]
+    _RedisConnectionError = type(None)  # type: ignore[assignment,misc]  # never matched
 
 try:
     import jwt
     from jwt import PyJWKClient
 except ModuleNotFoundError:
-    jwt = None
-    PyJWKClient = None
+    jwt = None  # type: ignore[assignment]
+    PyJWKClient = None  # type: ignore[assignment,misc]
 
 ORCHESTRATOR_URL = os.getenv("ORCHESTRATOR_URL", "http://orchestrator:8001")
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
@@ -944,7 +945,7 @@ def _custom_openapi() -> dict[str, Any]:
     return schema
 
 
-app.openapi = _custom_openapi
+app.openapi = _custom_openapi  # type: ignore[method-assign]  # FastAPI's documented override
 
 
 def _request_correlation_id(request: Request) -> str:
@@ -1381,8 +1382,11 @@ async def create_gateway_diagnostics(
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> dict[str, Any]:
     _require_admin_access(x_api_key=x_api_key, authorization=authorization)
-    return await _proxy_post_internal(
-        "/internal/maintenance/diagnostics", params={"mission_id": mission_id}
+    return cast(
+        "dict[str, Any]",
+        await _proxy_post_internal(
+            "/internal/maintenance/diagnostics", params={"mission_id": mission_id}
+        ),
     )
 
 
@@ -1392,4 +1396,4 @@ async def trigger_gateway_backup(
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> dict[str, Any]:
     _require_admin_access(x_api_key=x_api_key, authorization=authorization)
-    return await _proxy_post_internal("/internal/maintenance/backup")
+    return cast("dict[str, Any]", await _proxy_post_internal("/internal/maintenance/backup"))

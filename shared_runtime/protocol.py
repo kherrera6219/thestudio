@@ -6,7 +6,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from re import Pattern
-from typing import Any
+from typing import Any, cast
 
 from jsonschema import Draft202012Validator
 from jsonschema import ValidationError as JSONSchemaValidationError
@@ -109,7 +109,7 @@ def parse_date_time(value: str) -> datetime:
 @lru_cache(maxsize=16)
 def _read_event_schema_cached(resolved_path: str, mtime_ns: int, size: int) -> dict[str, Any]:
     _ = (mtime_ns, size)
-    return json.loads(Path(resolved_path).read_text(encoding="utf-8"))
+    return cast("dict[str, Any]", json.loads(Path(resolved_path).read_text(encoding="utf-8")))
 
 
 def load_event_schema(path: Path) -> dict[str, Any]:

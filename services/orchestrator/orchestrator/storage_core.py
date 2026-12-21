@@ -13,7 +13,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 try:
     import psycopg
@@ -115,7 +115,7 @@ def _to_iso(value: Any) -> str:
 
 def _json_to_dict(value: Any) -> dict[str, Any]:
     if isinstance(value, str):
-        return json.loads(value or "{}")
+        return cast("dict[str, Any]", json.loads(value or "{}"))
     if isinstance(value, dict):
         return value
     return {}

@@ -17,7 +17,7 @@ from .settings import Settings
 try:
     import redis.asyncio as redis
 except ModuleNotFoundError:  # pragma: no cover - redis is a runtime dependency
-    redis = None
+    redis = None  # type: ignore[assignment]  # optional import
 
 LOGGER = logging.getLogger(__name__)
 SELF_HEAL_INTERVAL_SECONDS = 2.0

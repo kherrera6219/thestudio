@@ -20,8 +20,9 @@ import hashlib
 import json
 import logging
 import os
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from . import studio_intake
 from .studio import rights
@@ -93,7 +94,7 @@ class Generation:
         return self.final_prompt != self.prompt
 
 
-async def with_vault(vault: dict[str, str] | None, coro_fn: Any) -> Any:
+async def with_vault[T](vault: dict[str, str] | None, coro_fn: Callable[[], Awaitable[T]]) -> T:
     """Make the caller's provider keys visible to this task's model calls only."""
     from .llm_delegation.config import current_vault_secrets
 
@@ -157,7 +158,7 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
         registry.register(
             ElevenLabsSfxProvider(api_key=effects, sfx_per_second=rates.sfx_per_second)
         )
-    return registry
+    return cast("MediaProviderRegistry", registry)
 
 
 def providers_snapshot() -> dict[str, Any]:

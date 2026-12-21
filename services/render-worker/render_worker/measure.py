@@ -76,6 +76,8 @@ def parse_probe(stdout: str) -> dict[str, Any]:
     fmt = fmt if isinstance(fmt, dict) else {}
     duration = None
     for source in (fmt.get("duration"), (video or {}).get("duration")):
+        if source is None:
+            continue
         try:
             duration = round(float(source), 3)
             break
@@ -83,6 +85,7 @@ def parse_probe(stdout: str) -> dict[str, Any]:
             continue
     chapters = data.get("chapters") if isinstance(data, dict) else None
     chapters = chapters if isinstance(chapters, list) else []
+    fmt_tags = fmt.get("tags")
     return {
         "chapters": [
             {
@@ -103,7 +106,7 @@ def parse_probe(stdout: str) -> dict[str, Any]:
         "format": fmt.get("format_name"),
         "tags": {
             str(k).lower(): str(v)[:500]
-            for k, v in (fmt.get("tags") if isinstance(fmt.get("tags"), dict) else {}).items()
+            for k, v in (fmt_tags if isinstance(fmt_tags, dict) else {}).items()
         },
     }
 
