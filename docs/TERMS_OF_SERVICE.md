@@ -1,76 +1,68 @@
-# Terms of Service — theFactory
+# Terms of Service — theStudio
 
-Document version: 2026.10.26  
-Last updated: 2026-10-26  
-Status: Canonical  
-Audience: Operators, maintainers, and legal reviewers
+Document version: 2026.12.21
+Last updated: 2026-12-21
+Status: Draft; legal review required
+Audience: Operators, users, and legal reviewers
 
-## 1. Scope
+These terms govern use of theStudio: the self-hosted software, this repository, and any
+environment where an operator runs it. If you run theStudio for an organization, you
+confirm you may accept these terms for it.
 
-These Terms of Service govern use of theFactory, including the self-hosted software, the repository contents, and any environments where the platform is deployed by an operator.
+## 1. Licence
 
-If you deploy or operate theFactory for an organization, you represent that you have authority to accept these terms on that organization’s behalf.
+Use of theStudio is subject to the MIT License ([../LICENSE](../LICENSE)) and
+[LICENSE_STRATEGY.md](LICENSE_STRATEGY.md).
 
-## 2. License and Permitted Use
+## 2. Acceptable use
 
-Use of theFactory is subject to the open-source MIT License in the repository root ([LICENSE](../LICENSE)) and the licensing strategy described in [LICENSE_STRATEGY.md](LICENSE_STRATEGY.md).
+You may use theStudio to plan, generate and deliver original AI-generated video.
 
-You may use theFactory to:
-- run AI-assisted mission orchestration workloads
-- develop and test integrations against the documented APIs
-- operate self-hosted environments for internal business purposes
+You may not use it to:
+- depict real, identifiable people, or imitate a real person's voice;
+- reproduce copyrighted characters, footage, music, lyrics, brands or logos you have no
+  rights to;
+- make content that is illegal, sexual content involving minors, or content meant to
+  deceive people about real events;
+- present AI-generated output as human-made or as real footage, or remove its provenance
+  data or AI labels;
+- break the terms of the AI providers you connect.
 
-You may not use theFactory to:
-- violate law or regulation
-- process data you are not authorized to control
-- bypass security controls, rate limits, or access restrictions
-- interfere with other operators, systems, or third-party providers
+theStudio's rights checks and Creative QC try to catch these, but they are automated and
+can miss things. The operator and the person publishing are responsible for what is
+published.
 
-## 3. Operator Responsibilities
+## 3. Operator responsibilities
 
-Because theFactory is self-hosted, the operator is responsible for:
-- configuring secure infrastructure, storage, backups, and access controls
-- managing API keys, certificates, and rotation policies
-- reviewing and approving any LLM provider usage
-- defining retention, deletion, and incident-response policies
-- complying with privacy, export, employment, and sector-specific regulations that apply to their workloads
+theStudio is self-hosted, so the operator is responsible for access control, secrets,
+backups, provider accounts and their costs, and compliance with the laws and platform
+rules where content is published.
 
-## 4. AI and Third-Party Services
+## 4. Third-party providers
 
-theFactory can integrate with third-party AI providers, data systems, and observability services. Those services are governed by their own terms, pricing, retention policies, and data-processing commitments.
+theStudio calls third-party AI services (for example Google Gemini, xAI and ElevenLabs).
+Their terms, pricing, content policies, output ownership and data handling apply. Check
+that each provider allows your intended commercial use. Provider charges are yours, even
+when theStudio's spend caps are set; caps limit theStudio's own requests, not the
+provider's billing.
 
-Operators are responsible for verifying that their chosen providers are acceptable for the data they submit through theFactory.
+## 5. Output
 
-## 5. Availability and Support
+Generated output may be inaccurate, flawed or unsuitable. Review every master before
+publishing. Ownership of output is governed by each provider's terms and the law where you
+are; theStudio makes no claim to your output.
 
-theFactory is provided on an `as-is` basis unless a separate support or service-level agreement says otherwise. Repository maintainers may change, improve, deprecate, or remove features at any time.
+## 6. No warranty
 
-Operational support, response times, and maintenance windows are defined by the operator or by any separate support agreement, not by the existence of this repository alone.
+theStudio is provided "as is", without warranty, as stated in the MIT License. The
+maintainers may change or remove features at any time.
 
-## 6. Security and Responsible Use
+## 7. Liability
 
-You must:
-- keep credentials and certificates confidential
-- apply updates and security patches in a timely manner
-- report suspected vulnerabilities through the process described in [`SECURITY.md`](../SECURITY.md)
-- avoid submitting prompts, payloads, or code that you are not authorized to disclose to configured external services
+To the extent the law allows, the maintainers are not liable for damages, provider
+charges, or claims arising from content made with theStudio.
 
-## 7. Disclaimers
+## 8. Changes
 
-theFactory is an orchestration and operator platform. It can produce incomplete, unsafe, or incorrect output, especially when external models or integrations fail or return low-quality results.
-
-Operators must validate outputs before using them in production, compliance, security, financial, or safety-sensitive workflows.
-
-## 8. Limitation of Liability
-
-To the maximum extent allowed by law, repository maintainers and contributors are not liable for indirect, incidental, consequential, special, or exemplary damages arising from use of theFactory.
-
-Nothing in this document limits liability that cannot legally be limited.
-
-## 9. Changes
-
-These terms may be updated as the platform changes. Material changes should be tracked in repository history and referenced from the documentation index.
-
-## 10. Contact
-
-Security issues should be reported using the process in [`SECURITY.md`](../SECURITY.md). Other questions should be routed through the repository maintainers or the operator support channel for the environment you are using.
+These terms may change with new versions of the repository. The version in the release you
+run applies to that release.

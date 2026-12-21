@@ -1,21 +1,22 @@
-# Accessibility Statement — Mission Control and theFactory
+# Accessibility Statement — theStudio Console
 
-Document version: 2026.03.29  
-Last updated: 2026-03-29  
+Document version: 2026.12.21
+Last updated: 2026-12-21
 Status: Draft; accessibility review required  
 Audience: Operators, users, accessibility reviewers, and legal reviewers
 
 ## 1. Commitment
 
-theFactory aims to provide an operator experience that is usable with keyboard navigation, screen readers, reduced-motion preferences, and common browser zoom levels. This statement covers the repository’s current Mission Control UI and the documented local operator workflows.
+theStudio aims to provide an operator experience that is usable with keyboard navigation, screen readers, reduced-motion preferences, and common browser zoom levels. This statement covers the console (web and desktop) and the documented operator workflows.
 
 ## 2. Current Accessibility Baseline
 
 The current UI includes:
-- semantic navigation landmarks in the Mission Control shell
+- semantic navigation landmarks in the console shell
 - visible focus styles for interactive controls
 - reduced-motion handling in the global stylesheet
-- accessible status and alert messaging on key mission views
+- accessible status and alert messaging on the production and screening pages
+- automated axe checks on the agents, settings and studio pages in the Playwright suite
 - keyboard support for the global shortcuts dialog
 
 ## 3. Known Limitations
@@ -25,10 +26,12 @@ The following areas still need improvement:
 - broader screen-reader validation across complex data tables
 - stronger consistency in tokenized visual styling across every page
 - more explicit accessibility review of newly added features before release
+- captions in masters come from the script's dialogue, timed per shot rather than to the audio; check them before publishing
+- the screening player's keyboard controls depend on the browser's native video controls
 
 ## 4. Operator Responsibilities
 
-Because theFactory is self-hosted, the operator is responsible for:
+Because theStudio is self-hosted, the operator is responsible for:
 - deploying supported browser and OS combinations for end users
 - maintaining any custom themes, branding, or downstream forks in an accessible way
 - testing integrated auth and reverse-proxy layers for keyboard and screen-reader compatibility
@@ -50,4 +53,4 @@ Accessibility issues should be triaged alongside other release-blocking defects.
 - verification in keyboard-only navigation
 - regression coverage where practical
 
-This statement should be reviewed whenever Mission Control navigation, design tokens, or major workflows change.
+This statement should be reviewed whenever console navigation, design tokens, or major workflows change.

@@ -1,38 +1,37 @@
 # Data Classification Policy
 
-Document version: 2026.07.03
-Last updated: 2026-07-03
+Document version: 2026.12.21
+Last updated: 2026-12-21
 Status: Canonical
 Audience: Operators, developers, maintainers, and security reviewers
 
-This document was rewritten on 2026-07-03 — the previous version described a 4-level `PUBLIC`/`INTERNAL`/`CONFIDENTIAL`/`RESTRICTED` taxonomy with an elaborate retention/access-control matrix that had no relationship to the actual code. The real classification enum, its actual usage, and its actual (much thinner) enforcement are described below.
+## What the code does today
 
-## The Real Classification Enum
+theFactory tagged each mission with a `DataClassification` (`TIER_0_PUBLIC`,
+`TIER_1_INTERNAL`, `TIER_2_SENSITIVE`, `TIER_3_REGULATED`) and blocked delivery of
+regulated missions on failed security checks. That enforcement lived in the software
+pipeline and was removed with it. The enum and the `data_classification` fields remain on
+the leftover mission models (`orchestrator/models.py`, `api_gateway/schemas.py`) but
+**nothing in theStudio sets or reads them**, and productions carry no classification.
+theFactory's version of this policy is in
+[archive/factory-era/DATA_CLASSIFICATION_POLICY.md](archive/factory-era/DATA_CLASSIFICATION_POLICY.md).
 
-`services/orchestrator/orchestrator/models.py`'s `DataClassification` enum defines exactly four values:
+## How to treat theStudio's data
 
-```python
-class DataClassification(str, Enum):
-    tier_0_public = "TIER_0_PUBLIC"
-    tier_1_internal = "TIER_1_INTERNAL"
-    tier_2_sensitive = "TIER_2_SENSITIVE"
-    tier_3_regulated = "TIER_3_REGULATED"
-```
+| Class | Data | Handling |
+|---|---|---|
+| Secret | Provider API keys, service keys, `.env`, TLS and C2PA private keys | Vault or secret store only; never in logs, chat, commits or prompts. The PII and secret scans redact key-shaped strings before text prompts leave |
+| Internal | Briefs, Producer chat, scripts, reviews and notes, spend records, unreleased media | Access through the console or API keys only; back up with the database and object store |
+| Public once released | Approved masters, thumbnails, provenance manifests | Published by a person; keep the provenance data and AI labels |
 
-## Where It's Set and Read
+Regulated personal data (health, financial, children's data) has no place in theStudio:
+the content rules forbid real people, and briefs should describe fictional characters. If
+an organization needs formal tiers, they must be enforced outside the code (access
+control on the host, provider choice, retention) until a production-level classification
+is built.
 
-- A mission's `data_classification` is set on `mission.metadata["data_classification"]`, typically by the api-gateway when it detects sensitive content in the intake prompt (`_build_sensitive_input_scan` in `services/api-gateway/api_gateway/main.py`) — it sets `"TIER_2_SENSITIVE"` on detection and defaults to `"TIER_1_INTERNAL"` otherwise.
-- **Fixed 2026-07-03:** the api-gateway previously wrote the invented string `"TIER_2_RESTRICTED"`, which didn't match the orchestrator's actual enum value `"TIER_2_SENSITIVE"` — `security_compliance.py`'s classification-based checks (below) never recognized an api-gateway-tagged "restricted" mission as anything other than an unrecognized/blank classification, since those checks only match the literal enum strings. The api-gateway now writes `"TIER_2_SENSITIVE"` directly.
-- `security_compliance.py`'s `_check_data_classification()` and `_requires_blocking_context()` read `metadata["data_classification"]` (or `mission_charter["data_classification"]`) and only special-case `TIER_3_REGULATED`/`REGULATED`:
-  - `_check_data_classification()` marks the check `manual_review` (non-blocking on its own) when the classification is regulated, `pass` otherwise.
-  - `_requires_blocking_context()` returns `True` for a regulated classification (or `depth_mode == "REGULATED"`), which forces the security-compliance report to block delivery on any failed required check **regardless of** the `mission_security_compliance_enforcement_enabled` setting (see `SECURITY_COMPLIANCE_MODULE.md`).
-- `TIER_0_PUBLIC`, `TIER_1_INTERNAL`, and `TIER_2_SENSITIVE` have no distinct enforcement behavior today beyond that regulated-vs-not-regulated split — there is no separate access-control matrix, retention policy, or per-tier handling automation implemented in code for those three tiers.
+## Related
 
-## What This Means in Practice
-
-The classification system as actually implemented is a single binary gate — "is this mission regulated, yes or no" — not a four-tier handling framework. If your organization needs the richer retention/access-control/incident-response policy that a prior version of this document described, that policy needs to be built (or enforced procedurally outside the codebase); it is not something the current code does for you.
-
-## Related Docs
-
-- `SECURITY_COMPLIANCE_MODULE.md` — the gate that actually reads this classification
-- `SENSITIVE_CODE_HANDLING_POLICY.md` — the detection heuristics that set `TIER_2_SENSITIVE` on the api-gateway side
+- [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
+- [LLM_SAFETY_AND_DOCUMENT_PARSER.md](LLM_SAFETY_AND_DOCUMENT_PARSER.md)
+- [../SECURITY.md](../SECURITY.md)

@@ -30,6 +30,9 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 - [ ] Decide whether to use Qdrant and Neo4j (bible search, continuity graph) or remove them.
 - [ ] Get a C2PA certificate from a trusted issuer for published masters.
 - [ ] Set `PGBOUNCER_HOST_PORT=5534` in `.env.example`.
+- [ ] Add media models to the model inventory the promotion gate reads; two defaults are
+      preview models.
+- [ ] Let the protocol bus accept `STUDIO-NN-…` sender ids (it only accepts `AGENT-NN-…`).
 
 ## Later
 
