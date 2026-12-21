@@ -1,14 +1,13 @@
 # OpenTelemetry Tracing
 
-Document version: 2026.06.13
-Last updated: 2026-06-27
+Document version: 2026.12.21
+Last updated: 2026-12-21
 Status: Canonical
+Audience: Developers, Operators
 
 **Code file:** `services/orchestrator/orchestrator/tracing.py`  
-**Audience:** Developers, Operators  
-**Last reviewed:** 2026-06-11
 
-This document covers the OpenTelemetry (OTEL) distributed tracing integration for the orchestrator service — how it is configured, how spans are created, and how to instrument new code.
+This document covers the OpenTelemetry (OTEL) tracing in theStudio's orchestrator (the gateway and dashboard use the same helper, and protocol-bus-mcp has its own `protocol_bus/tracing.py`) — how it is configured, how spans are created, and how to instrument new code.
 
 ---
 
@@ -40,7 +39,7 @@ The sampler is `ParentBased(root=TraceIdRatioBased(ratio))`. This means:
 - **Root spans** (no incoming trace context) are sampled at the configured ratio
 - **Child spans** (with an incoming `traceparent` header) inherit the parent's sampling decision regardless of the local ratio
 
-The default of 10% is intentional for production — full trace capture at high mission throughput would produce significant storage volume. Set `OTEL_SAMPLING_RATIO=1.0` in local development or staging.
+The default of 10% is intentional for production — full trace capture under load would produce significant storage volume. Set `OTEL_SAMPLING_RATIO=1.0` in local development or staging.
 
 ### FastAPI Auto-Instrumentation
 
@@ -82,7 +81,7 @@ Used to correlate structured log lines with Jaeger/Tempo traces:
 ```python
 from .tracing import current_trace_id
 
-logger.info("mission dispatched", extra={"trace_id": current_trace_id()})
+logger.info("shot submitted", extra={"trace_id": current_trace_id()})
 ```
 
 ---
@@ -100,12 +99,12 @@ Decorator that wraps a sync or async function in a named OTEL span. Automaticall
 ```python
 from .tracing import trace_operation
 
-@trace_operation("mission.dispatch", attributes={"component": "runtime"})
-async def dispatch_mission(mission_id: str) -> None:
+@trace_operation("studio.shoot", attributes={"component": "shot_engine"})
+async def shoot(production_id: str) -> None:
     ...
 
-@trace_operation("logicnode.extract")
-def extract_logicnodes(source: str) -> list:
+@trace_operation("studio.qc.score")
+def score_take(take: dict) -> float:
     ...
 ```
 
@@ -133,10 +132,10 @@ To correlate Prometheus/structured log lines with Jaeger traces, inject `current
 
 ```python
 logger.info(
-    "phase transition complete",
+    "production pass complete",
     extra={
-        "mission_id": mission_id,
-        "phase": phase_name,
+        "production_id": production_id,
+        "pass": pass_name,
         "trace_id": current_trace_id(),
         "span_id": current_span_id(),
     }
@@ -149,12 +148,15 @@ Grafana Loki and similar log aggregators can then link log lines directly to the
 
 ## Instrumenting New Code
 
+No studio module uses `@trace_operation` yet; today's spans are the automatic FastAPI
+request spans. The examples below are the patterns to use when adding them.
+
 Three patterns cover all use cases:
 
 **1. Instrument an entire function (preferred)**
 ```python
-@trace_operation("pod.worker.run", attributes={"pod": "A", "language": "python"})
-async def run_pod_worker(mission_id: str) -> dict:
+@trace_operation("studio.render.master", attributes={"tier": "short"})
+async def render_master(production_id: str) -> dict:
     ...
 ```
 
@@ -163,9 +165,9 @@ async def run_pod_worker(mission_id: str) -> dict:
 from opentelemetry import trace
 
 tracer = trace.get_tracer(__name__)
-with tracer.start_as_current_span("logicnode.batch_insert") as span:
-    span.set_attribute("count", len(nodes))
-    await store.insert_many(nodes)
+with tracer.start_as_current_span("studio.takes.store") as span:
+    span.set_attribute("count", len(takes))
+    await store_takes(takes)
 ```
 
 **3. Log correlation only (no new span)**

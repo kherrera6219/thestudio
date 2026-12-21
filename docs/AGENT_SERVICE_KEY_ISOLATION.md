@@ -1,78 +1,53 @@
-# Agent Service Key Isolation
+# Role Service Keys
 
-Document version: 2026.04.15  
-Last updated: 2026-04-15  
-Status: Canonical  
+Document version: 2026.12.21
+Last updated: 2026-12-21
+Status: Canonical
 Audience: Maintainers, operators, and security reviewers
 
-## Purpose
+theFactory gave each of its worker containers its own service key, so one compromised
+worker couldn't act as another. theStudio runs all 38 roles inside the orchestrator, so no
+role calls the orchestrator over HTTP and **no role sends a service key today**. The key
+machinery is kept so an external worker (for example a future out-of-process render or
+review service) can get a scoped identity. theFactory's version of this document is at
+[archive/factory-era/AGENT_SERVICE_KEY_ISOLATION_FACTORY_2026-04-15.md](archive/factory-era/AGENT_SERVICE_KEY_ISOLATION_FACTORY_2026-04-15.md).
 
-Internal worker mutations to orchestrator can now use agent-scoped control-plane keys instead of a
-single shared `worker-key`.
+Not to be confused with **provider keys** (Gemini, xAI, ElevenLabs, OpenAI, Anthropic),
+which are stored per role slot in the console vault as `STUDIO-NN-…-API-KEY`; see
+[setup/02-environment-and-secrets.md](setup/02-environment-and-secrets.md).
 
-## Canonical Env Pattern
+## How keys are configured
 
-- `AGENT_<NN>_<CODE>_SERVICE_API_KEY`
-- Examples:
-  - `AGENT_10_TESTER_SERVICE_API_KEY`
-  - `AGENT_14_PYTHON_SERVICE_API_KEY`
-  - `AGENT_30_PODD_MGR_SERVICE_API_KEY`
+`shared_runtime/agent_keys.configured_agent_service_key_map` collects keys from three
+places, keeping only ids in the studio roster:
 
-Runtime services also support:
+| Source | Example |
+|---|---|
+| One variable per role | `STUDIO_02_DIRECTOR_SERVICE_API_KEY=…` |
+| A mapping | `AGENT_SERVICE_API_KEYS=STUDIO-02-DIRECTOR=key-a;STUDIO-26-EDITOR=key-b` |
+| A key file | `AGENT_SERVICE_KEY_FILE=/run/secrets/agent-keys.env` |
 
-- `AGENT_SERVICE_KEY_MODE=shared|strict`
-- `AGENT_SERVICE_API_KEYS=AGENT-14-PYTHON=key-a;AGENT-15-JAVASCRIPT=key-b`
+Generate a local, git-ignored file with a strong key per role:
 
-`shared` falls back to the service-level key when an agent-specific key is missing. `strict`
-rejects the mutation path if the active agent has no dedicated key.
+```bash
+python scripts/generate_agent_service_keys.py      # writes .env.agent-service-keys.local
+```
 
-## Current Runtime Behavior
+## What a key can do
 
-- `pod-worker` resolves the active mission `agent_id` and selects the matching dedicated key for
-  `/internal/pod-assignment`, `/internal/logicnodes`, and `/internal/knowledge`.
-- `audit-worker` uses `WORKER_AGENT_ID` and the matching dedicated key for
-  `/internal/audit-reports`.
-- Orchestrator automatically accepts configured agent-scoped service keys with
-  `worker, mutate, internal, read` roles.
-- `pod-worker` and `audit-worker` now recreate their Redis consumer groups after a Redis restart,
-  so strict dedicated workers recover without a manual container restart.
+The orchestrator adds every configured role key to its key map with the roles `worker`,
+`mutate`, `internal` and `read` (`Settings.api_key_roles`). The key does not yet bind the
+caller to that role's own work; any role key can call any internal route.
 
-## Compose Profiles
+## Modes
 
-- Base compose keeps `AGENT_SERVICE_KEY_MODE=shared` for safe local startup.
-- `deploy/docker-compose.prod.yaml` sets worker services to `AGENT_SERVICE_KEY_MODE=strict`.
-- `deploy/docker-compose.full-dedicated-agents.yaml` now binds each dedicated runtime container to
-  its own `AGENT_<NN>_<CODE>_SERVICE_API_KEY` value.
+`AGENT_SERVICE_KEY_MODE` is `shared` (default) or `strict`. The production overlay sets
+`strict`. Today the orchestrator only logs a security warning when production runs in
+`shared` mode. `enforce_production_service_auth_config` in `agent_keys.py`, which fails
+closed on shared mode, placeholder keys or weak keys, is not called by any service yet.
 
-## Local Key Provisioning
+## Key strength
 
-- Generate a local ignored env file:
-  - `python scripts/generate_agent_service_keys.py`
-- Default output:
-  - `.env.agent-service-keys.local`
-- Generated env entries include:
-  - `AGENT_SERVICE_KEY_MODE`
-  - `INTERNAL_SERVICE_API_KEY`
-  - `AGENT_<NN>_<CODE>_SERVICE_API_KEY` for every canonical agent
-- Use it with the strict full dedicated stack:
-  - `docker compose --env-file .env.agent-service-keys.local -f deploy/docker-compose.yaml -f deploy/docker-compose.full-dedicated-agents.yaml --profile full-dedicated-agents up -d --build`
-
-## Live Qualification Evidence
-
-- Strict full-dedicated qualification passed on 2026-03-09:
-  - `docs/evidence/mission_artifact_qualification_full_dedicated_strict_2026-03-09.json`
-  - `docs/evidence/dedicated_agent_canary_full_dedicated_strict_2026-03-09.json`
-- Strict full-dedicated qualification was refreshed on 2026-04-15 after the dedicated Go/Haskell/OCaml worker addition and gateway internal-auth wiring fix:
-  - `docs/evidence/mission_artifact_qualification_full_dedicated_local_2026-04-15.json`
-  - `docs/evidence/dedicated_agent_canary_full_dedicated_local_2026-04-15.json`
-- The current full dedicated topology provisions all dedicated worker groups, including:
-  - `dedicated-workers-podA`
-  - `dedicated-workers-podB`
-  - `dedicated-workers-podC`
-  - `dedicated-workers-podD`
-  - `dedicated-agent-14-python` through `dedicated-agent-38-ocaml`
-
-## Remaining Work
-
-- Rotate and revoke agent service keys through Vault-backed automation.
-- Add qualification evidence that exercises key revocation and recovery end-to-end.
+`validate_key_strength` warns on keys that are too short or have low entropy, and a list
+of placeholder values (`change-me`, `dev-key` and the like) is rejected wherever the production
+check runs. Use the generator script or `openssl rand -hex 32`.

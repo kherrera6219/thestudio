@@ -23,7 +23,8 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 - [ ] Let the console set `brief.series` so episodes can join a series without the API.
 - [ ] Rename the remaining theFactory names (gateway OpenAPI title, tray labels,
       `FACTORY_IMAGE_TAG`, `factory.log`, alert and dashboard files, `thefactory_common`,
-      `FactoryError`, `.env.example` comments).
+      `FactoryError`, the `factory_*` metric names, the `mission-audit-artifacts` bucket
+      name, `.env.example` comments).
 - [ ] Drop the leftover mission tables with a migration.
 - [ ] Delete the stale Trivy code-scanning configurations for removed services.
 - [ ] Decide whether to use Qdrant and Neo4j (bible search, continuity graph) or remove them.

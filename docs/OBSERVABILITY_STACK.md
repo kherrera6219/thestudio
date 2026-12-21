@@ -97,7 +97,7 @@ is left from theFactory).
 
 `api-gateway`, `orchestrator` and `dashboard` call `configure_tracing(app, service_name=…)`
 and `protocol-bus-mcp` has its own `protocol_bus/tracing.py`. Spans go over OTLP to Jaeger
-(`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4317`). The render worker is not traced.
+(`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4318/v1/traces`). The render worker is not traced.
 Open `http://localhost:16786`, pick a service and find the request by time or by its
 correlation id. Details: [TRACING.md](TRACING.md).
 

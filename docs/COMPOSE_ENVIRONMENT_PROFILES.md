@@ -51,8 +51,8 @@ Running the base file alone recreates services without the overlay's settings.
 - Redis uses TLS with `ssl_cert_reqs=required`; PgBouncer connects to Postgres with
   `verify-full`.
 - Compose files carry no live secrets. Keys come from `.env`, the shell, or a secret
-  manager. The orchestrator refuses to start with the default object-store credentials
-  outside dev.
+  manager. With `ENVIRONMENT=production` the orchestrator refuses to start with the
+  default object-store credentials.
 - Local TLS material comes from `scripts/generate_dev_tls_certs.sh` (or `.ps1`) and
   `scripts/generate_postgres_tls_certs.py`; no private keys are tracked.
 

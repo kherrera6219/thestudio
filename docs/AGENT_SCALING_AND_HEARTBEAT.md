@@ -1,54 +1,73 @@
-# Agent Scaling and Heartbeat
+# Role Heartbeats and Workload
 
-Document version: 2026.07.03
-Last updated: 2026-07-03
+Document version: 2026.12.21
+Last updated: 2026-12-21
 Status: Canonical
-Audience: Operators, developers
+Audience: Developers, Operators
 
-This document was rewritten on 2026-07-03 — the previous version described `AgentScaler`/`HeartbeatService` classes, a Redis-TTL-keyed dead-agent state machine, and config keys (`SCALING_POLL_INTERVAL_SEC`, `HEARTBEAT_TTL_SEC`, etc.) that never existed. Both real modules are function-based, not class-based, and simpler than previously documented.
+How the 38 studio roles report what they are doing. The roles are not separate
+processes: they all run inside the orchestrator, so their heartbeats are synthesized from
+production state. theFactory's per-agent scaling (pod-worker replicas claiming
+partitions) was removed with the software pipeline; its notes are archived at
+[archive/factory-era/AGENT_SCALING_AND_HEARTBEAT_FACTORY.md](archive/factory-era/AGENT_SCALING_AND_HEARTBEAT_FACTORY.md).
 
-## Agent Scaling — `services/orchestrator/orchestrator/agent_scaling.py`
+## The heartbeat loop
 
-Feature-flagged via `agent_scaling_enabled` (`AGENT_SCALING_ENABLED`, default `false`). When enabled, the pod-manager stage of Mission Flow v2 (`_prepare_specialist_plan` in `phases_build.py`) evaluates the workload and records a `ScalingDecision` in mission metadata; pod-worker replicas then claim individual partitions and execute in parallel, merged before the QC/audit gate.
+`heartbeat_service.agent_heartbeat_loop(app)` starts with the orchestrator and runs every
+`AGENT_HEARTBEAT_INTERVAL_SECONDS` (default 5, minimum 2). Each pass:
 
-Key functions and types:
+1. Reads open productions from storage and updates the `studio_productions_active` gauge.
+2. Asks `studio/workload.work_by_role(productions)` which roles are busy on which
+   productions.
+3. Builds one heartbeat per role (`_build_non_pod_heartbeat_payloads`) with its state,
+   queue depth (number of productions), workload percentage and up to 25 production ids,
+   and upserts it into the agent heartbeat table.
+4. Emits an `agent.heartbeat` or `agent.state.changed` event envelope onto the Redis
+   stream `STATE_STREAM` when the protocol validator and Redis are ready (see
+   [PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md)).
 
-```python
-SCALABLE_AGENT_IDS: frozenset[str]        # the 19 coding specialist agents (Pods A-D)
-ABSOLUTE_MAX_INSTANCES: Final[int] = 8    # hard ceiling regardless of config
+Set `AGENT_AUTOFILL_NON_POD_HEARTBEATS=false` to turn synthesized heartbeats off. External
+callers can still post a heartbeat to `POST /internal/agents/heartbeat`.
 
-def is_scalable_agent(agent_id: str) -> bool: ...
-def compute_scaling_decision(*, agent_id, workload_items, max_instances=4, items_per_instance=3) -> ScalingDecision: ...
-def partition_workload(items, instance_count) -> tuple[WorkPartition, ...]: ...
-def merge_partition_results(...) -> MergedResult: ...
-def all_partitions_complete(...) -> bool: ...
-def record_partition_result(...) -> None: ...
-```
+## Which roles are busy
 
-- `compute_scaling_decision()` is a pure function: given a workload item list and the configured `agent_scaling_max_instances`/`agent_scaling_items_per_instance` settings, it decides an `instance_count` (capped at `ABSOLUTE_MAX_INSTANCES = 8`) and splits the items into `WorkPartition`s via `partition_workload()`. If the agent isn't in `SCALABLE_AGENT_IDS` or the workload is small enough to fit in one instance, it returns a single-instance decision.
-- The `ScalingDecision` is embedded into mission metadata via `embed_scaling_decision()`. `_prepare_specialist_plan` guards against re-computing it on re-entry (checking whether `metadata["scaling_decision"]` already exists) — recomputing would mint fresh random `partition_id`s and orphan already-emitted partition work.
-- Pod-worker replicas report back via `record_partition_result()`; `all_partitions_complete()` and `merge_partition_results()` combine them once every partition has reported.
+`studio/workload.py` maps a production's status to the roles that work on it:
 
-There is no separate `AgentScaler` class, no scaling-poll-interval setting, and no `SCALING_*` env vars — the whole mechanism is driven by the pod-manager phase handler calling these functions directly.
+| Production status | Busy roles |
+|---|---|
+| `draft` | Producer, Legal, Line Producer, Audience |
+| `brief_locked` | Producer, Director, Line Producer, Legal, Storyboard, Archivist, Audience, and the Story department |
+| `in_production` | Director, Line Producer, Legal, Voice, Composer, Sound Effects, Creative QC, Safety, Version Keeper, Render Wrangler, and the Art and Camera departments |
+| `in_review` | Producer, Director, Post Supervisor, Mix Reviewer, Editor, Colorist, Titles, Technical QC, Creative QC, Packager, Version Keeper |
 
-## Agent Heartbeat — `services/orchestrator/orchestrator/heartbeat_service.py`
+A production whose last run stopped for a decision (`needs_decision`,
+`shoot_needs_decision`, `shoot_stopped_at_cap`, `shoot_partial`) or that waits for
+screening counts as **waiting on you**, not as work for the roles. The operations summary
+lists those production ids, and the console shows them.
 
-Two distinct heartbeat sources feed the same storage table (`agent_heartbeats`):
+Roles whose build-out PR has not landed would show as offline; with `BUILD_PROGRESS` at 11
+in `studio/roster.py`, all 38 are online.
 
-1. **Real per-agent heartbeats** — pod-worker and agent-runtime processes call `POST /internal/agents/heartbeat` directly with their own state.
-2. **Autofill for non-pod agents** — `agent_heartbeat_loop(app)`, a background task started at orchestrator startup, runs every `AGENT_HEARTBEAT_INTERVAL_SECONDS` (default `5`, floor `2`) and synthesizes heartbeats for every agent in `AGENT_REGISTRY` whose `category` is `interface`/`executive`/`support` (i.e. agents that don't run as their own pod-worker process and so have no other way to report state). This can be disabled via `AGENT_AUTOFILL_NON_POD_HEARTBEATS` (default `true`).
+## State and workload
 
-For the autofill path:
-- `_build_non_pod_heartbeat_payloads()` derives each agent's `queue_depth` from mission counts relevant to its role (active missions for interface/executive agents, verified missions for the Tester, complete missions for Deploy, systems-language missions for the Hardware-awareness agent).
-- `_state_for_agent()` derives a deterministic `state` (`ERROR`/`PAUSED`/`IDLE`/`VERIFYING`/`RUNNING`/`ACTIVE`) from `queue_depth` plus runtime readiness flags (`db_ready`, `protocol_ready`, `redis_ready`, `consumer_running`) — e.g. any agent reports `ERROR` if the database isn't ready, `PAUSED` if the orchestrator's own consumer loop isn't running.
-- `_workload_for_agent()` derives a `workload_pct` (0-100) from `state` and `queue_depth` via per-category multipliers — this is a display heuristic, not a measured load metric.
-- Every upsert triggers `_emit_agent_telemetry_event()`, which validates and publishes an `agent.heartbeat`/`agent.state.changed` envelope onto the `alpha` Protocol Bus stream (topic derived from event type) — but only when the app's envelope validator, Redis client, and both `protocol_ready`/`redis_ready` flags are available; otherwise it silently skips emission (heartbeat storage still happens either way).
+| State | When |
+|---|---|
+| `ERROR` | The database is not ready, or the protocol bus is not ready for the Director, department heads and reviewers |
+| `IDLE` | No productions |
+| `VERIFYING` | Department reviewers (Script Editor, Art Reviewer, Continuity, Mix Reviewer) with work |
+| `RUNNING` | Producer, Director and department heads with work |
+| `ACTIVE` | Everyone else with work |
 
-`AGENT_HEARTBEAT_STALE_SECONDS` (default `45`, floor `10`) is the threshold used elsewhere to decide whether a stored heartbeat is stale. The module itself validates at import time that this is at least 3× `AGENT_HEARTBEAT_INTERVAL_SECONDS` (and at least 20s), logging a warning if not, since agent-runtime's own heartbeat interval defaults to 15s (vs. the orchestrator's 5s) — a stale threshold shorter than 3× the longest real interval would make legitimately-alive pod/specialist agents appear spuriously stale.
+The workload percentage starts from a base per state and adds a per-category amount per
+production, capped at 100. It is an indicator for the Agents page, not a scheduler input.
 
-There is no separate `HeartbeatService` class, no per-agent `.tick()` method, no Redis TTL keys, and no DEGRADED/DEAD state machine beyond the `state` values listed above.
+## Staleness
 
-## Related Docs
+`AGENT_HEARTBEAT_STALE_SECONDS` (default 45, minimum 10) is when a stored heartbeat counts
+as stale. At import the module warns if it is under 3× the interval or under 20 s.
 
-- `RUNTIME_AND_AGENT_BASE.md` — the runtime execution engine that hosts `agent_heartbeat_loop` as one of its background tasks
-- `MISSION_FLOW_V2.md` — where `compute_scaling_decision`/`_prepare_specialist_plan` fit into the mission lifecycle
+## Related
+
+- [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md#heartbeats-and-workload)
+- `services/orchestrator/orchestrator/studio/workload.py`
+- `services/orchestrator/orchestrator/heartbeat_service.py`
