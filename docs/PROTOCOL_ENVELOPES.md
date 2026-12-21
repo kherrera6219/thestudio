@@ -1,36 +1,28 @@
 # Protocol Envelopes
 
-Document version: 2026.12.18
-Last updated: 2026-12-18
+Document version: 2026.12.21
+Last updated: 2026-12-21
 Status: Canonical
 Audience: Maintainers, AI coding agents, and anyone building a bus consumer
 
-theFactory runs **two envelope transports**. They are not variants of one design —
-they carry different fields, use different priority vocabularies, and correlate
-differently. This document states both contracts explicitly, because the
-divergence was previously undocumented and is a live hazard for anyone writing a
-consumer (audit §4.8, closed by UPG-22).
-
-**Read this before building any Protocol Bus consumer**, including the Phase 6
-EDCP Delta consumer.
-
----
+theStudio has **two envelope transports**, inherited from theFactory. They carry
+different fields, use different priority vocabularies and correlate differently. Most of
+the traffic they were built for (missions, pods, specialists) went away with the software
+pipeline; this document says what still flows and what the contracts are.
 
 ## 1. The two transports at a glance
 
 | | **Event envelope** | **Bus message envelope** |
 |---|---|---|
 | Schema | `schemas/event.envelope.schema.json` | `MessageEnvelope` in `services/protocol-bus-mcp/protocol_bus/mcp_server.py` |
-| Written by | `EnvelopeValidator.build_state_envelope` / `parse_intake_envelope` (`orchestrator/protocol.py`), `phases_intake.py` | `POST /send` on protocol-bus-mcp, called via `orchestrator/protocol_bus_producer.py` |
-| Validated by | `shared_runtime.protocol.validate_envelope` — used by orchestrator, api-gateway, pod-worker, audit-worker, agent-runtime | Pydantic models, `extra="forbid"`, `strict=True` |
-| Carries | Mission **state transitions** and intake | The **six protocol lanes** (alpha, beta, delta, sigma, omega, rho) |
-| Transport | Redis streams, topic from `protocol/topics.yaml` | Redis streams, channel resolved per protocol/recipient |
-| Priority | `NORMAL` \| `HIGH` (canonical), plus the bus vocabulary accepted additively | `low` \| `normal` \| `high` \| `critical` |
-| Delivery | Validated on read; a failure raises `ProtocolValidationError` | Fire-and-forget from the producer's side |
+| Written by | `heartbeat_service.py` (role heartbeats and state changes) | `POST /send` on protocol-bus-mcp, through `orchestrator/protocol_bus_producer.py` |
+| Validated by | `shared_runtime.protocol.validate_envelope` and `EnvelopeValidator` (`orchestrator/protocol.py`) | Pydantic models, `extra="forbid"`, `strict=True` |
+| Carries today | `agent.heartbeat` and `agent.state.changed` telemetry | Rho lane traffic-control messages |
+| Transport | Redis stream `STATE_STREAM` (default name `missions.state`, left from theFactory) | Redis streams per protocol lane |
+| Priority | `NORMAL` \| `HIGH`, plus the bus vocabulary accepted additively | `low` \| `normal` \| `high` \| `critical` |
 
-Neither matches design Doc 07 §2, whose envelope (`ttl`, `metadata.mission_id`,
-`metadata.retry_count`, `metadata.trace_id`) was **Superseded** —
-see [ADR_DESIGN_RECONCILIATION_2026-08-01.md](ADR_DESIGN_RECONCILIATION_2026-08-01.md) row 5.
+Production status changes are **not** sent on either transport. They are rows in the
+production events table, read by the gateway's SSE stream and the console.
 
 ---
 
@@ -44,9 +36,9 @@ Required fields, all of them (`additionalProperties: false`):
 | `topic` | Must be a member of `protocol/topics.yaml`. Enforced outside the schema |
 | `timestamp` | RFC 3339, **timezone required** — enforced explicitly, not only by `format` |
 | `producer` | `settings.producer_name` |
-| `correlation_id` | **The bare `mission_id`.** See §4 |
+| `correlation_id` | The role id for heartbeat telemetry (see §4) |
 | `payload_ref` | Must match `^registry://` |
-| `schema` | e.g. `missions.state.v1`, `missions.intake.v1`, `missions.partition.v1` |
+| `schema` | `agents.telemetry.v1` for the only envelopes written today |
 | `priority` | See §3 |
 
 The envelope carries **no payload** — only a `payload_ref` pointing at where the
@@ -58,7 +50,7 @@ The two transports historically disagreed, and the event schema rejected the
 bus's vocabulary outright. That was **a live failure mode, not a cosmetic
 mismatch**: `DEFAULT_EVENT_PRIORITY` is operator-settable and was written through
 unvalidated, so setting it to `normal` — the natural thing to type, since the bus
-`/send` API uses lowercase — made **every mission state envelope fail
+`/send` API uses lowercase — made **every state envelope fail
 validation**.
 
 The fix is additive in both directions:
@@ -104,71 +96,31 @@ is authoritative — this document reconciles representation, not semantics.
 
 ---
 
-## 4. The correlation contract — read this carefully
+## 4. Correlation
 
-**The two transports do not share a correlation value, and cannot be joined by
-equality.**
+| Transport | `correlation_id` |
+|---|---|
+| Event envelope (heartbeats) | The role id, e.g. `STUDIO-02-DIRECTOR` |
+| Bus (any lane) | Whatever the producer passes, or `{protocol}-{uuid4}` when none is given |
 
-| Transport | `correlation_id` | Example |
-|---|---|---|
-| Event envelope | The **bare** `mission_id` | `mission-ac933664-bda8-4acf-b265-10171c2ccdf6` |
-| Bus — Alpha | `alpha-{mission_id}-{pod_manager_agent_id}` | `alpha-mission-ac93…-AGENT-12-PODA-MGR` |
-| Bus — Delta | `delta-{mission_id}-{pod_name}` | `delta-mission-ac93…-Pod A` |
-| Bus — Beta | `beta-{mission_id}-{logicnode_id}` | `beta-mission-ac93…-node-17` |
-| Bus — Omega | `omega-{mission_id}` | `omega-mission-ac93…` |
-| Bus — default | `{protocol}-{uuid4}` when no `correlation_id` is passed | `sigma-3f9a…` |
+On the bus, `correlation_id` is also the **replay-rejection key** and the
+**deduplication key** (`mcp:dedup:{correlation_id}`). Two messages with the same value
+inside the dedup window: the second gets **409** and is dropped. Any new producer must
+make each emission's id distinct (for example `{lane}-{production_id}-{step}`), and a
+consumer that wants a production's traffic must parse the id or carry the production id in
+the payload, not match by equality.
 
-### Why the bus value is composite — do not "simplify" it
+## 5. Lanes in use
 
-On the bus, `correlation_id` is **not only a correlation key**. It is also:
-
-1. the **replay-rejection key** (`mcp_server.py:624` → `protocol_guard.check_replay`), and
-2. the **deduplication key** (`mcp_server.py:650`, `mcp:dedup:{correlation_id}`).
-
-If a bus producer sent the bare `mission_id`, the *second* Alpha emission for that
-mission would be seen as a replay of the first and **silently dropped** within the
-TTL window. The qualifier suffix is what makes each emission distinct. Changing
-these to a bare `mission_id` would introduce message loss, not tidier correlation.
-
-### How to actually correlate
-
-To find bus traffic for a mission, match on the **embedded** `mission_id`
-(substring or prefix parse), not equality:
-
-```python
-# Correct
-bus_events = [e for e in events if mission_id in e["correlation_id"]]
-
-# Wrong — matches nothing on the bus transport
-bus_events = [e for e in events if e["correlation_id"] == mission_id]
-```
-
-> **Note for the Phase 6 EDCP Delta consumer.** A consumer that looks up a mission
-> by `correlation_id == mission_id` will find nothing and appear to work (no
-> matches, no error). Parse the `delta-{mission_id}-{pod_name}` form, or pass an
-> explicit mission reference in the payload.
-
-Design Doc 07 §2 put `mission_id` in `metadata.mission_id` — a dedicated field
-distinct from the correlation/idempotency key. That was the better design; it was
-not built, and this document records the built behaviour rather than the intended
-one.
-
----
-
-## 5. Live 6-Lane Support Ring Integration (2026-12-18)
-
-All six Protocol Bus lanes carry live, collision-free traffic (distinct `correlation_id` prefixes to respect `protocol-bus-mcp` `409` replay deduplication):
-
-| Lane | Prefix / Pattern | Producers | Consumer / Effect |
+| Lane | Producer | Consumer | Effect |
 |---|---|---|---|
-| **Alpha (α)** | `alpha-{mission_id}-...` | `AGENT-02-CEO` | Executive → Pod Manager delegation |
-| **Beta (β)** | `beta-{mission_id}-wave-{idx}`, `beta-{mission_id}-audio-design` | Specialists (`sliced_execution.py`), `AGENT-43-AUDIO` | Wave completion & audio brief publication |
-| **Delta (δ)** | `delta-{mission_id}-{pod}`, `delta-{mission_id}-security-qc`, `delta-{mission_id}-visual-qc` | Pod Auditors, `AGENT-05-SECURITY`, `AGENT-42-DESIGNER` | `main.py` `_handle_delta_audit_verdict` routes pod verdicts to `delta_audit_gate` and isolates Support Ring verdicts under `support_delta_verdicts` |
-| **Sigma (σ)** | `sigma-{mission_id}-standards`, `knowledge_ready` | `AGENT-06-IS` | `main.py` `_handle_sigma_knowledge_ready` confirms PostgreSQL + mirrored Qdrant/Milvus Knowledge Lake |
-| **Omega (ω)** | `omega-{mission_id}`, `omega-{mission_id}-visual-design` | `AGENT-01-PM`, `AGENT-42-DESIGNER` | User-intent handoff & visual/UX blueprint broadcast |
-| **Rho (ρ)** | `rho-{uuid}` | `AGENT-03-BROKER` (`providers.py` on HTTP `429`) | `main.py` `_handle_rho_traffic_control` updates `broker_throttle.py` to dynamically scale down parallel DAG-wave slice concurrency |
+| Rho (ρ) | `llm_delegation/providers.py` on an HTTP 429 from a text provider | Orchestrator's protocol bus consumer (`main.py`, `_handle_rho_traffic_control`) | `broker_throttle.py` lowers concurrency for a while |
 
----
+The other lanes (alpha, beta, delta, sigma, omega) still exist on the bus and have
+producer helpers in `protocol_bus_producer.py`, but nothing in theStudio sends on them.
+The orchestrator subscribes as `AGENT-03-BROKER`, an identity left from theFactory's
+roster. The operations summary (`/internal/operations/summary`, `lane_activity`) and the console's
+protocol bus page show per-lane activity.
 
 ## 6. Invariants — do not weaken
 
@@ -184,9 +136,9 @@ All six Protocol Bus lanes carry live, collision-free traffic (distinct `correla
 
 ## 7. Related
 
-- [ADR_DESIGN_RECONCILIATION_2026-08-01.md](ADR_DESIGN_RECONCILIATION_2026-08-01.md) — row 5, why the Doc 07 envelope is Superseded
-- [UPGRADE_RECONCILIATION_PLAN_2026-08-01.md](UPGRADE_RECONCILIATION_PLAN_2026-08-01.md) — UPG-22
-- [PROTOCOL_BUS_PROGRAM_ROADMAP.md](PROTOCOL_BUS_PROGRAM_ROADMAP.md) — the four-stage bus programme
-- [EDCP_PHASE_PLAN.md](EDCP_PHASE_PLAN.md) — consumers and control-flow inversion
+- [runbooks/protocol_bus_incident_runbook.md](runbooks/protocol_bus_incident_runbook.md)
+- [SCHEMA_REGISTRY_AND_VERSIONING.md](SCHEMA_REGISTRY_AND_VERSIONING.md)
 - Contract tests: `tests/services/test_envelope_schema_contract.py`,
   `tests/services/test_envelope_priority_normalisation_unit.py`
+- theFactory's version of this document, with the mission and pod lane map:
+  [archive/factory-era/PROTOCOL_ENVELOPES_FACTORY_2026-12-18.md](archive/factory-era/PROTOCOL_ENVELOPES_FACTORY_2026-12-18.md)

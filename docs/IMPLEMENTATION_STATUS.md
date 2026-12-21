@@ -28,16 +28,16 @@ which returns placeholder media at no cost.
 
 | Area | State | Where |
 |---|---|---|
-| Producer intake and brief lock | Done, with runtime estimate and rights review at lock | `studio/brief.py`, `studio_brief.py` |
-| Script, Script Editor review, storyboard, shot list re-estimate | Done | `studio_script.py` |
-| Media providers: Gemini (Veo, Imagen, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound | Adapters done; live calls only tested with mocks | `studio/providers/` |
-| Prompt rights checks, refusal rewrite | Done, fail closed unless `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS` | `studio_generate.py` |
-| Shot engine, spend reservations, monthly cap | Done | `studio_shoot.py`, `storage_spend.py` |
-| Creative QC with redos | Done, fail closed unless `STUDIO_ALLOW_UNREVIEWED_QC` | `studio_qc.py` |
-| Narration and sound passes | Done | `studio_narration.py`, `studio_sound.py` |
-| Render worker, masters, cutdowns, chapters, thumbnails | Done; FFmpeg on internal `render-net` | `services/render-worker/` |
-| Provenance manifest, AI labels, C2PA signing | Done; the local test certificate is valid but not trusted by viewers | `studio_provenance.py`, `deploy/c2pa/` |
-| Screening, review, approval, delivery | Done | `studio_review.py`, console `/screening` |
+| Producer intake and brief lock | Done, with runtime estimate and rights review at lock | `studio/brief.py`, `studio/producer.py`, `studio_intake.py` |
+| Script, Script Editor review, storyboard, shot list re-estimate | Done | `studio/script.py`, `studio_writing.py` |
+| Media providers: Gemini (Veo, Imagen, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound | Adapters done; live calls only tested with mocks | `studio/providers/`, `studio_generation.py` |
+| Prompt rights checks, refusal rewrite | Done, fail closed unless `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS` | `studio/rights.py`, `studio_generation.py` |
+| Shot engine, spend reservations, monthly cap | Done | `studio/shoot.py`, `studio_shoot.py`, `storage_spend.py` |
+| Creative QC with redos | Done, fail closed unless `STUDIO_ALLOW_UNREVIEWED_QC` | `studio/qc.py`, `studio_qc.py` |
+| Narration and sound passes | Done | `studio_narration.py`, `studio_sound.py`, `studio/sound.py` |
+| Render worker, masters, cutdowns, chapters, thumbnails | Done; FFmpeg on internal `render-net` | `services/render-worker/`, `studio_render.py`, `studio_package.py` |
+| Provenance manifest, AI labels, C2PA signing | Done; the local test certificate is valid but not trusted by viewers | `studio/provenance.py`, `deploy/c2pa/` |
+| Screening, review, approval, delivery | Done | `studio_render.py`, console `/screening` |
 | Episodes and series reuse | Done; series is set through the API only | `studio/episode.py`, `studio/bible.py` |
 | Features (acts, trailer) | Done | `studio/feature.py` |
 | Console (web and Windows desktop) | Done | `apps/mission-control/` |
