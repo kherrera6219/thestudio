@@ -1,11 +1,11 @@
 # Documentation Standards
 
-Document version: 2026.03.29  
-Last updated: 2026-03-29  
+Document version: 2026.12.21
+Last updated: 2026-12-21
 Status: Canonical  
 Audience: Operators, developers, maintainers, and auditors
 
-This document defines the documentation standard for theFactory. It is the source of truth for how repository documentation is structured, versioned, reviewed, archived, and kept aligned with the live application.
+This document defines the documentation standard for theStudio. It is the source of truth for how repository documentation is structured, versioned, reviewed, archived, and kept aligned with the live application.
 
 ## Standards Basis
 
@@ -22,7 +22,7 @@ The documentation system follows these primary external references:
 
 ## Documentation Model
 
-theFactory uses a Diataxis-aligned information architecture:
+theStudio uses a Diataxis-aligned information architecture:
 
 - Explanation:
   - architecture, diagrams, data flows, standards, roadmap, release posture
@@ -95,7 +95,7 @@ The canonical diagram set for a production application must include:
 - trust-boundary or identity/access diagram
 - data-flow diagrams for critical paths
 
-For theFactory, the minimum current diagram set is:
+For theStudio, the minimum current diagram set is:
 
 - `ARCHITECTURE_DIAGRAMS.md`
 - `ARCHITECTURE_DATA_FLOWS.md`

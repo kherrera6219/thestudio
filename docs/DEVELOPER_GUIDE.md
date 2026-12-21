@@ -1,94 +1,80 @@
 # Developer Guide
 
-Document version: 2026.08.17  
-Last updated: 2026-08-17  
-Status: Canonical  
+Document version: 2026.12.21
+Last updated: 2026-12-21
+Status: Canonical
 Audience: Engineers and maintainers
 
-This guide is the developer-facing starting point for working in theFactory repository. It complements [DEVELOPER_ONBOARDING_GUIDE.md](DEVELOPER_ONBOARDING_GUIDE.md) by focusing on day-to-day engineering workflow instead of first-day setup only.
+Day-to-day engineering in the theStudio repository. First-day setup is in
+[DEVELOPER_ONBOARDING_GUIDE.md](DEVELOPER_ONBOARDING_GUIDE.md); rules for AI coding agents
+are in [../AGENTS.md](../AGENTS.md).
 
-## Start Here
-
-Read these in order:
+## Read first
 
 1. [../README.md](../README.md)
 2. [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)
-3. [ARCHITECTURE.md](ARCHITECTURE.md)
-4. [ARCHITECTURE_DATA_FLOWS.md](ARCHITECTURE_DATA_FLOWS.md)
-5. [REPOSITORY_BUILD_MAP_2026-06-13.md](REPOSITORY_BUILD_MAP_2026-06-13.md)
-6. [DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md)
-7. [TESTING_QUALITY_GATES.md](TESTING_QUALITY_GATES.md)
+3. [ARCHITECTURE.md](ARCHITECTURE.md) and [ARCHITECTURE_DATA_FLOWS.md](ARCHITECTURE_DATA_FLOWS.md)
+4. [TESTING_QUALITY_GATES.md](TESTING_QUALITY_GATES.md)
+5. [DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md)
 
-## Core Engineering Workflow
+## Workflow
 
-### 1. Run the local stack
+1. Run the stack: `make up` (see [setup/04-launch-and-verify-stack.md](setup/04-launch-and-verify-stack.md)).
+   Keep `STUDIO_MEDIA_PROVIDER=dry-run` while developing so nothing is billed.
+2. Change code with its tests. Studio logic goes in the pure `studio/` package; I/O goes
+   in the `studio_*` service modules and `storage_*` modules.
+3. Validate:
 
-```powershell
-docker compose -f deploy/docker-compose.yaml up -d
-```
+   ```bash
+   make validate      # ruff, docs, OpenAPI drift
+   make test          # pytest with coverage floors
+   make test-ui       # console lint and unit tests
+   make audit         # production audit
+   ```
 
-### 2. Validate your changes
+4. If you changed gateway routes, run `python scripts/export_openapi.py`, then
+   `npm run gen:api` in `apps/mission-control` (after `npm ci`), and commit both results.
+5. If you added or moved files, regenerate the build map with
+   `python scripts/generate_build_map.py` and delete the old `REPOSITORY_BUILD_MAP_*.md`.
+6. Update the docs in the same change: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)
+   for shipped behaviour, [SETTINGS_REFERENCE.md](SETTINGS_REFERENCE.md) for new settings,
+   [ROUTES_REFERENCE.md](ROUTES_REFERENCE.md) for routes, and the [CHANGELOG](../CHANGELOG.md).
 
-```powershell
-make test
-# line ≥80%, branch ≥70%, mixed ≥80%; every critical file ≥80%
-make test-ui
-make test-ui-e2e
-```
+## Where things are
 
-### 3. Regenerate and validate docs when structure changes
+| Path | What |
+|---|---|
+| `apps/mission-control/` | The console (Next.js 16) and the Electron desktop app |
+| `services/api-gateway/` | Public API, auth, rate limits, SSE |
+| `services/orchestrator/orchestrator/studio/` | Pure studio domain: brief, roster, script, shots, cost, rights, QC, episodes, features, providers |
+| `services/orchestrator/orchestrator/studio_*.py` | Studio passes that call models, storage and the render worker |
+| `services/orchestrator/orchestrator/storage_*.py`, `migrations/` | PostgreSQL access and SQL migrations |
+| `services/render-worker/` | FFmpeg assembly, masters, C2PA signing |
+| `services/protocol-bus-mcp/`, `services/dashboard/` | Protocol bus and status dashboard |
+| `shared_runtime/` | Code shared by the Python services |
+| `deploy/` | Compose files, monitoring, Postgres and Redis config, C2PA signer |
+| `schemas/`, `protocol/` | JSON schemas and the bus topic list |
+| `scripts/` | Operational, audit and generator scripts |
+| `tests/` | Python tests (`services`, `scripts`, `eval`, `security`, `shared_runtime`) |
 
-```powershell
-python scripts/generate_build_map.py
-python scripts/validate_documentation.py
-```
+The full tree is in the generated `docs/REPOSITORY_BUILD_MAP_<date>.md`.
 
-### 4. Update evidence when release-critical behavior changes
+## Changes that need extra care
 
-- add or update the relevant phase or qualification note under `docs/evidence/`
-- update `IMPLEMENTATION_STATUS.md` when shipped defaults or release blockers change
-- update `README.md` when commands, topology, or operator-visible behavior changes
+These need docs, tests and a clear PR description before merge:
 
-## Repository Landmarks
+- Anything that spends money: spend reservations, caps, cost estimates, provider calls.
+- Rights checks, Creative QC and their fail-closed behaviour.
+- Provenance, AI labels and C2PA signing.
+- Auth, keys, the vault and secret handling.
+- Migrations (never edit an applied `V0NN_*.sql`; add a new one).
+- Backup, restore and DR procedures.
+- Anything that changes theStudio's isolation from theFactory (ports, Compose project and
+  network names, app id, image names).
 
-- `apps/mission-control/`
-  - Next.js operator console
-- `services/`
-  - backend services and workers
-- `deploy/`
-  - compose stack and deployment assets
-- `protocol/` and `schemas/`
-  - contract and envelope definitions
-- `tests/`
-  - backend, security, script, and eval coverage
-- `docs/`
-  - canonical documentation and archive
+## Related
 
-For the full tree, use [REPOSITORY_BUILD_MAP_2026-06-13.md](REPOSITORY_BUILD_MAP_2026-06-13.md).
-
-## Documentation Expectations
-
-- Follow [DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md).
-- Treat docs as part of the same change set as code.
-- Archive superseded planning artifacts instead of leaving them mixed into the live docs root.
-- Keep commands runnable and examples truthful to the current codebase.
-
-## Release-Critical Areas
-
-These changes require documentation and evidence updates before merge:
-
-- auth or secret-handling behavior
-- mission lifecycle or approval persistence behavior
-- build artifact contract or completion gating
-- LLM routing, prompt-safety, or eval behavior
-- backup, restore, or DR procedures
-- operator-facing Mission Control workflows
-
-## Related References
-
-- [DEVELOPER_ONBOARDING_GUIDE.md](DEVELOPER_ONBOARDING_GUIDE.md)
 - [TESTING_QUALITY_GATES.md](TESTING_QUALITY_GATES.md)
 - [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md)
-- [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)
 - [RELEASE_TRUST_PROMOTION_GATE.md](RELEASE_TRUST_PROMOTION_GATE.md)
 - [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md)

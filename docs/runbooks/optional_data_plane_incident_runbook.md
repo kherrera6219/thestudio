@@ -1,12 +1,12 @@
 # Incident Runbook — Optional Data-Plane (Neo4j / Object Storage)
 
-Document version: 2026.10.26  
-Last updated: 2026-10-26  
+Document version: 2026.12.21
+Last updated: 2026-12-21
 Status: Canonical  
 Audience: Operators, developers, maintainers, and auditors
 
 **Applies to:** Alerts `Neo4jAdapterNotReady`, `ObjectStorageAdapterNotReady`, `Neo4jMirrorWriteErrorRateHigh`, `ObjectStorageMirrorWriteErrorRateHigh`, `Neo4jMirrorWriteLatencyP95High`, `ObjectStorageMirrorWriteLatencyP95High`
-**Impact:** Optional — core mission flow is unaffected when these adapters are down. Only graph queries and artifact retention are degraded.
+**Impact:** Neo4j: none for productions today (studio code does not use it). Object storage: **high** for theStudio, because shots, takes, renders and masters live there; with it down, `/produce` and screening fail with 503 until it is back.
 
 ---
 
@@ -76,7 +76,7 @@ curl http://localhost:9100/status
 
 Common causes:
 - `object-store` container not started or unhealthy
-- Stale `OBJECT_STORAGE_ENDPOINT=http://minio:9000` in `.env` (must be `http://object-store:8333`; see `docs/OBJECT_STORE_MIGRATION.md`)
+- Stale `OBJECT_STORAGE_ENDPOINT=http://minio:9000` in `.env` (should be `http://object-store:9000`; see `docs/OBJECT_STORE_MIGRATION.md`)
 - Bad credentials (check `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY`)
 
 ---
@@ -108,7 +108,7 @@ The orchestrator re-checks adapter readiness on startup. The health endpoint sho
 NEO4J_ENABLED=false docker compose -f deploy/docker-compose.yaml up -d orchestrator
 ```
 
-Core mission flow will continue; only graph-dependent features degrade.
+Productions continue; nothing in theStudio reads Neo4j yet.
 
 ---
 
@@ -153,4 +153,4 @@ If adapter does not recover within 30 minutes of container restart:
 
 - Alert config: `deploy/monitoring/prometheus/rules/thefactory-alerts.yml`
 - Metrics reference: `docs/OBSERVABILITY_STACK.md`
-- Live qualification: `tests/services/test_live_neo4j_minio_disruption.py`
+- Live qualification: `make test-live-extended` (`tests/services/test_live_production_flow_integration.py`)
