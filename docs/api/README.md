@@ -1,11 +1,11 @@
 # API Reference
 
-Document version: 2026.03.29  
-Last updated: 2026-03-29  
-Status: Canonical  
+Document version: 2026.12.21
+Last updated: 2026-12-21
+Status: Canonical
 Audience: Integrators, developers, operators, and auditors
 
-`theFactory` ships two primary HTTP APIs backed by FastAPI:
+theStudio ships two primary HTTP APIs backed by FastAPI:
 
 - API Gateway: `http://localhost:8200`
 - Orchestrator internal API: `http://localhost:8201`
@@ -41,34 +41,31 @@ python scripts/export_openapi.py --check
 `make validate` runs the non-mutating check so route/spec drift fails before
 merge.
 
-## Main Gateway Surfaces
+## Main gateway surfaces
 
-- `POST /v1/missions`
-- `GET /v1/missions`
-- `GET /v1/missions/{mission_id}`
-- `GET /v1/missions/{mission_id}/build-artifacts`
-- `GET /v1/missions/{mission_id}/build-artifacts/{artifact_id}`
-- `POST /v1/missions/{mission_id}/state`
-- `GET /v1/stream/state`
-- `GET /v1/operations/summary`
-- `GET /v1/operations/agents`
-- `GET /v1/operations/logicnodes`
-- `GET /v1/operations/projects`
+- Productions: `/v1/productions`, `/v1/productions/{id}` and its steps (`/producer`,
+  `/rights-review`, `/lock-brief`, `/script`, `/approve-estimate`, `/produce`, `/review`,
+  `/acts`, `/masters`, `/assets`, `/bible`, `/cleanup`)
+- Studio: `/v1/studio/providers`, `/v1/studio/spend`, `/v1/studio/references`,
+  `/v1/studio/benchmark`
+- Operations: `/v1/operations/summary`, `/agents`, `/agent-integrations`, `/agent-events`,
+  `/events`, `/alerts`
+- Live: `/v1/stream/state`
+- Maintenance: `/v1/maintenance/backup`, `/v1/maintenance/diagnostics`
 
-## Auth Modes
+The full list is in [../ROUTES_REFERENCE.md](../ROUTES_REFERENCE.md).
 
-The gateway supports:
+## Auth modes
 
-- `api_key`
-- `hybrid`
-- `oidc`
-
-See [../API_INTEGRATION_GUIDE.md](../API_INTEGRATION_GUIDE.md) and [../ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md](../ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) for integration details and route protection expectations.
+The gateway supports `api_key`, `hybrid` and `oidc`. See
+[../API_INTEGRATION_GUIDE.md](../API_INTEGRATION_GUIDE.md) and
+[../ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md](../ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md).
 
 ## Notes
 
-- Mutation routes are rate-limited and idempotency-aware.
-- Internal orchestration routes require explicit service credentials.
-- Gateway and orchestrator routes accept `x-request-id` or `x-correlation-id` and echo the resolved value as `X-Correlation-Id`.
-- Review-based Mission Control flows use local Next.js API routes first, then forward validated bundles and durable approval records into orchestrator-backed runtime storage.
-- Source-bundle missions now expose a real stored build/package artifact contract through both gateway and orchestrator APIs.
+- Writes are rate-limited per key.
+- Orchestrator `/internal/*` routes need service credentials.
+- Gateway and orchestrator routes accept `x-request-id` or `x-correlation-id` and echo the
+  value as `X-Correlation-Id`.
+- After a gateway route change, run `python scripts/export_openapi.py` and then
+  `npm --prefix apps/mission-control run gen:api` so the console's generated types match.

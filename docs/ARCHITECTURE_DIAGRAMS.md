@@ -160,7 +160,6 @@ flowchart TB
         MW["middleware.py\nrequest ids, security headers, CORS"]
         Auth["auth\nAUTH_MODE: api_key | hybrid | oidc"]
         Rate["rate limits\nper-minute read and write limits"]
-        Scan["security_scans.py\nprompt-injection and PII screening"]
         Prod["routers/productions.py\n/v1/productions*, /v1/studio/*"]
         Ops["routers/operations.py\n/v1/operations/*"]
         Sys["routers/system.py\nhealth, readyz, metrics, maintenance"]
@@ -171,7 +170,6 @@ flowchart TB
 
     Client --> MW --> Auth --> Rate
     Rate --> Prod & Ops & Sys & SSE
-    Prod --> Scan
     Prod -->|INTERNAL_SERVICE_API_KEY| Orch
     Ops --> Orch
     SSE --> Redis
@@ -358,10 +356,10 @@ flowchart TB
         Vault["Console vault\nAES-256-GCM, MISSION_CONTROL_ADMIN_KEY"]
     end
     subgraph Edge["Gateway boundary"]
-        GW["api-gateway\nAPI key / OIDC, rate limits,\nprompt and PII screening"]
+        GW["api-gateway\nAPI key / OIDC roles, rate limits"]
     end
     subgraph Core["Service boundary (internal service key)"]
-        Orch["orchestrator\nrights screen on brief, script, every prompt"]
+        Orch["orchestrator\nrights screen on brief, script, every prompt;\nPII redaction and safety checks on text model calls"]
         Bus["protocol-bus-mcp\nMCP_API_KEY"]
     end
     subgraph Isolated["render-net (no route out)"]

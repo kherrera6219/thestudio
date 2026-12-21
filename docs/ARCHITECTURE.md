@@ -78,9 +78,9 @@ studio stack never shares a network, or service names like `postgres`, with theF
 
 ### API gateway (`services/api-gateway`)
 
-The public front door. It authenticates (`AUTH_MODE` = `api_key`, `hybrid` or `oidc`),
-rate-limits, screens input for prompt injection, and forwards to the orchestrator's
-`/internal/*` routes with `INTERNAL_SERVICE_API_KEY`. Routers: `productions.py`
+The public front door. It authenticates (`AUTH_MODE` = `api_key`, `hybrid` or `oidc`; reads
+need the `read` role and writes the `mutate` role), rate-limits, and forwards to the
+orchestrator's `/internal/*` routes with `INTERNAL_SERVICE_API_KEY`. Routers: `productions.py`
 (`/v1/productions*`, `/v1/studio/*`), `operations.py` (`/v1/operations/*`) and `system.py`
 (health, metrics, maintenance). It also serves the server-sent event stream
 `/v1/stream/state` from Redis. Model-backed studio steps (Producer, script, benchmark) wait
@@ -251,8 +251,8 @@ unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 - **Containers:** non-root, `no-new-privileges`, all capabilities dropped.
 - **Rendering:** FFmpeg isolated on a network with no route out; argument lists are built,
   never shell strings.
-- **Content:** rights screening of brief, script and every prompt; prompt and PII guards on
-  model input.
+- **Content:** rights screening of brief, script and every prompt; PII redaction and an
+  outbound safety check on every text model call (`llm_delegation`, `llm_safety.py`).
 - **Provenance:** manifest, embedded tag, optional C2PA signature, platform AI labels.
 
 More: [SECURITY_COMPLIANCE_MODULE.md](SECURITY_COMPLIANCE_MODULE.md) and
