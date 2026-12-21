@@ -152,7 +152,7 @@
     "@typescript/typescript6": "6.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
-    "electron": "^45.8.1",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "0.28.2",
     "eslint": "^10.17.0",
