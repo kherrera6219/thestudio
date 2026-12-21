@@ -25,7 +25,7 @@ PROMPT_ASSETS_DIR = Path(__file__).resolve().parent / "prompt_assets"
 # rejected (fail-closed) rather than registered — tamper detection per Security §9.
 PROMPT_MANIFEST_PATH = PROMPT_ASSETS_DIR / "manifest.json"
 
-_REGISTRY: dict[str, "PromptAsset"] = {}
+_REGISTRY: dict[str, PromptAsset] = {}
 
 
 @dataclass(frozen=True)

@@ -27,9 +27,9 @@ from jsonschema import ValidationError as JSONSchemaValidationError
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "protocol-bus-mcp"))
 
-from protocol_bus.mcp_server import EventEnvelope, _validate_protocol_payload  # noqa: E402
+from protocol_bus.mcp_server import EventEnvelope, _validate_protocol_payload
 
-from shared_runtime.protocol import (  # noqa: E402
+from shared_runtime.protocol import (
     BUS_PRIORITIES,
     EVENT_PRIORITIES,
     ProtocolValidationError,

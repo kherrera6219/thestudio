@@ -25,8 +25,8 @@ gen = importlib.import_module("orchestrator.studio_generation")
 render = importlib.import_module("orchestrator.studio_render")
 object_store = importlib.import_module("orchestrator.object_store")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
-from test_studio_shoot import (  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
+from test_studio_shoot import (  # noqa: F401
     BRIEF,
     _locked,
     _plan,
@@ -117,7 +117,7 @@ def test_plan_cleanup_waits_out_retention_and_protects_shared_files() -> None:
     done = rules.plan_cleanup({"status": "delivered"}, assets, [], {"s1": "used"}, policy, now=NOW)
     assert {p["asset_id"] for p in done.purge} == {"old-loser", "new-loser", "odd-date", "t-old"}
     assert done.to_dict()["purge_count"] == 4 and done.waiting == 0
-    naive = _asset("naive", created=datetime(2026, 1, 1))
+    naive = _asset("naive", created=datetime(2026, 1, 1))  # noqa: DTZ001 - naive input is the case under test
     assert rules._created(naive) == datetime(2026, 1, 1, tzinfo=UTC)
     assert rules.plan_cleanup({"status": "draft"}, [], [], {}, policy).purge == []
 

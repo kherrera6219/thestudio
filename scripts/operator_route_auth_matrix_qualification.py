@@ -244,7 +244,7 @@ async def _wait_ready(
                     break
             except Exception as exc:
                 all_passed = False
-                last_error = f"{url} failed: {repr(exc)}"
+                last_error = f"{url} failed: {exc!r}"
                 break
         if all_passed:
             return ReadinessProbe(

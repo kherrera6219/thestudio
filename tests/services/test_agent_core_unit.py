@@ -154,7 +154,7 @@ def test_llm_recommendation_provider_and_override_branches(monkeypatch) -> None:
 
     # Vault lookup failure is swallowed and falls back to an empty vault.
     class _RaisingVar:
-        def get(self):  # noqa: ANN201 - test stub
+        def get(self):
             raise RuntimeError("vault unavailable")
 
     monkeypatch.setattr(cfg, "current_vault_secrets", _RaisingVar())

@@ -210,8 +210,8 @@ def ffmetadata(chapters: tuple[Marker, ...] | list[Marker], duration_s: float) -
         lines += [
             "[CHAPTER]",
             "TIMEBASE=1/1000",
-            f"START={int(round(marker.start_s * 1000))}",
-            f"END={int(round(end * 1000))}",
+            f"START={round(marker.start_s * 1000)}",
+            f"END={round(end * 1000)}",
             f"title={_meta_escape(marker.title)}",
         ]
     return "\n".join(lines) + "\n"
@@ -233,7 +233,7 @@ def parse_tags(raw: Any) -> dict[str, str]:
 
 
 def _ts(seconds: float) -> str:
-    millis = int(round(seconds * 1000))
+    millis = round(seconds * 1000)
     hours, rest = divmod(millis, 3_600_000)
     minutes, rest = divmod(rest, 60_000)
     secs, ms = divmod(rest, 1000)
@@ -320,7 +320,7 @@ def build_command(
     mix = ["[acat]"]
     for n, cue in enumerate(spec.voice):
         src = add_input(cue.name)
-        delay = int(round(cue.start_s * 1000))
+        delay = round(cue.start_s * 1000)
         filters.append(
             f"[{src}:a]aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,"
             f"adelay={delay}|{delay},volume={cue.gain_db:g}dB[voice{n}]"

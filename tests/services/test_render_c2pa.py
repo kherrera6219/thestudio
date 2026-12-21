@@ -20,7 +20,7 @@ c2pa_sign = importlib.import_module("render_worker.c2pa_sign")
 provenance = importlib.import_module("orchestrator.studio.provenance")
 make_cert = importlib.import_module("make_c2pa_cert")
 
-from test_studio_render import media, needs_ffmpeg  # noqa: E402,F401
+from test_studio_render import media, needs_ffmpeg  # noqa: F401
 
 needs_c2pa = pytest.mark.skipif(c2pa_sign.c2pa is None, reason="c2pa-python is not installed")
 

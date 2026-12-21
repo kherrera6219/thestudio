@@ -24,8 +24,8 @@ sp = importlib.import_module("orchestrator.storage_productions")
 spend = importlib.import_module("orchestrator.storage_spend")
 studio_narration = importlib.import_module("orchestrator.studio_narration")
 
-from test_studio_productions import client, db, pg_dsn  # noqa: E402,F401
-from test_studio_shoot import (  # noqa: E402,F401
+from test_studio_productions import client, db, pg_dsn  # noqa: F401
+from test_studio_shoot import (  # noqa: F401
     BRIEF,
     _locked,
     _plan,

@@ -99,7 +99,7 @@ def live_stack_required() -> bool:
 
 def skip_or_fail(reason: str) -> None:
     """Skip the run, or fail it when the caller declared verification mandatory."""
-    import pytest  # noqa: PLC0415 -- keeps this module importable outside pytest
+    import pytest
 
     message = (
         f"{reason} NOTHING WAS VERIFIED by this run. Set LIVE_STACK_REQUIRED=1 to "

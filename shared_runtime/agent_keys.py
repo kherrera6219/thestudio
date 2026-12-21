@@ -5,8 +5,9 @@ import logging
 import math
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 AGENT_SERVICE_KEY_ENV_PATTERN = re.compile(
     r"^(STUDIO|AGENT)_(\d{2})_([A-Z0-9_]+)_SERVICE_API_KEY$"

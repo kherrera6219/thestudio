@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def run_cmd(args, check=True):
@@ -47,7 +47,7 @@ def main():
     args = parser.parse_args()
     is_dry_run = not args.execute
 
-    started_dt = datetime.now(timezone.utc)
+    started_dt = datetime.now(UTC)
     started_str = started_dt.isoformat()
     print("=========================================================")
     print("  theFactory -- Automated Disaster Recovery Timed Drill  ")
@@ -73,22 +73,22 @@ def main():
     backup_file = ""
     backup_manifest = ""
     
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
     if is_dry_run:
         print("Dry-run: invoking simulated backup script...")
-        cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/backup_postgres.ps1", "-DryRun", "-Timestamp", timestamp]  # noqa: E501
+        cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/backup_postgres.ps1", "-DryRun", "-Timestamp", timestamp]
         run_cmd(cmd)
     else:
         print("Real-drill: invoking real backup script...")
-        cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/backup_postgres.ps1", "-Timestamp", timestamp]  # noqa: E501
+        cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/backup_postgres.ps1", "-Timestamp", timestamp]
         run_cmd(cmd)
 
     # Find the backup file and manifest
     backup_dir = "backups"
-    backups = [f for f in os.listdir(backup_dir) if f.startswith(f"ulr_{timestamp}") and f.endswith(".sql")]  # noqa: E501
+    backups = [f for f in os.listdir(backup_dir) if f.startswith(f"ulr_{timestamp}") and f.endswith(".sql")]
     if not backups:
         # fallback to newest
-        backups = sorted([f for f in os.listdir(backup_dir) if f.startswith("ulr_") and f.endswith(".sql")], reverse=True)  # noqa: E501
+        backups = sorted([f for f in os.listdir(backup_dir) if f.startswith("ulr_") and f.endswith(".sql")], reverse=True)
     
     if backups:
         backup_file = os.path.abspath(os.path.join(backup_dir, backups[0]))
@@ -130,7 +130,7 @@ def main():
         # already happened one level up — an interactive prompt here would
         # just hang this automated drill.
         print(f"Executing restore script with backup: {backup_file}")
-        run_cmd(["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/restore_postgres.ps1", "-BackupFile", backup_file, "-Yes"])  # noqa: E501
+        run_cmd(["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/restore_postgres.ps1", "-BackupFile", backup_file, "-Yes"])
 
     # 5. Measure stack recovery and verify readiness
     print("\n[5/5] Measuring time to service readiness (RTO calculation)...")
@@ -149,7 +149,7 @@ def main():
             # Also verify if postgres query works
             db_ready = False
             try:
-                db_res = run_cmd(["docker", "compose", "-f", "deploy/docker-compose.yaml", "exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "ulr", "-c", "select count(*) as missions from missions;"], check=False)  # noqa: E501
+                db_res = run_cmd(["docker", "compose", "-f", "deploy/docker-compose.yaml", "exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "ulr", "-c", "select count(*) as missions from missions;"], check=False)
                 if db_res.returncode == 0:
                     db_ready = True
             except Exception:
@@ -160,12 +160,12 @@ def main():
                 print("All health checks and DB queries are PASSING!")
                 break
             
-            print(f"Waiting for services... (elapsed: {int(elapsed)}s) [API: {api_ready}, ORCH: {orchestrator_ready}, DB: {db_ready}]")  # noqa: E501
+            print(f"Waiting for services... (elapsed: {int(elapsed)}s) [API: {api_ready}, ORCH: {orchestrator_ready}, DB: {db_ready}]")
             time.sleep(5)
             elapsed = time.time() - restore_start
 
     rto_seconds = round(time.time() - rto_start, 2)
-    ended_dt = datetime.now(timezone.utc)
+    ended_dt = datetime.now(UTC)
     ended_str = ended_dt.isoformat()
 
     print(f"\nDR Recovery Drill Complete. Recovery Time (RTO): {rto_seconds} seconds.")

@@ -5,9 +5,10 @@ import os
 import re
 import time
 import uuid
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, AsyncIterator
+from typing import Any
 from urllib.parse import urlparse
 
 import httpx
@@ -354,10 +355,10 @@ _POD_B_LANGUAGES = {"go", "rust", "c", "cpp", "zig"}
 _POD_C_LANGUAGES = {"java", "csharp", "kotlin", "scala"}
 _POD_D_LANGUAGES = {"matlab", "r", "julia", "mathematica", "haskell", "ocaml"}
 POD_MANAGER_BY_LANGUAGE: dict[str, str] = {
-    **{language: "AGENT-12-PODA-MGR" for language in _POD_A_LANGUAGES},
-    **{language: "AGENT-18-PODB-MGR" for language in _POD_B_LANGUAGES},
-    **{language: "AGENT-24-PODC-MGR" for language in _POD_C_LANGUAGES},
-    **{language: "AGENT-30-PODD-MGR" for language in _POD_D_LANGUAGES},
+    **dict.fromkeys(_POD_A_LANGUAGES, "AGENT-12-PODA-MGR"),
+    **dict.fromkeys(_POD_B_LANGUAGES, "AGENT-18-PODB-MGR"),
+    **dict.fromkeys(_POD_C_LANGUAGES, "AGENT-24-PODC-MGR"),
+    **dict.fromkeys(_POD_D_LANGUAGES, "AGENT-30-PODD-MGR"),
 }
 
 
@@ -837,7 +838,7 @@ def _openapi_tag_for_path(path: str) -> str:
         return "operations"
     if path.startswith("/v1/maintenance"):
         return "maintenance"
-    if path.startswith("/v1/builder") or path.startswith("/v1/pm"):
+    if path.startswith(("/v1/builder", "/v1/pm")):
         return "builder"
     if path.startswith("/v1/missions") and any(
         path.endswith(suffix) or f"/{suffix}" in path
@@ -1028,7 +1029,7 @@ async def _auth_failure_metrics_handler(request: Request, exc: HTTPException):
                 reason=_classify_auth_failure_reason(exc.status_code, str(exc.detail)),
                 route_prefix=_route_prefix(request.url.path),
             ).inc()
-        except Exception:  # noqa: BLE001
+        except Exception:
             LOGGER.warning("failed to record auth failure metric", exc_info=True)
     return JSONResponse(
         status_code=exc.status_code,

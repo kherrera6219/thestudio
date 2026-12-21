@@ -198,7 +198,7 @@ def test_brief_to_sow_feeds_existing_pipeline_fields():
         assert isinstance(sow[key], list)
     assert sow["depth_mode"] == "SPRINT"
     assert any("Boat" in r for r in sow["functional_requirements"])
-    assert any("Tone: hopeful" == r for r in sow["non_functional_requirements"])
+    assert any(r == "Tone: hopeful" for r in sow["non_functional_requirements"])
     assert sow["production_brief"]["title"] == "Paper Moon"
 
 

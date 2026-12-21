@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import check_coverage_thresholds as checker  # noqa: E402
+import check_coverage_thresholds as checker
 
 
 def _write_cobertura(path: Path, *, lines_valid: int, lines_covered: int, branches_valid: int, branches_covered: int, files: dict[str, float]) -> None:

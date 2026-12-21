@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
-from orchestrator.settings import load_settings  # noqa: E402
+from orchestrator.settings import load_settings
 
 
 def _base_env(monkeypatch) -> None:

@@ -9,6 +9,9 @@ from urllib.error import URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+# Fire-and-forget cost-ledger writes, held until they finish.
+_BACKGROUND_TASKS: set[Any] = set()
+
 DEFAULT_EMBEDDING_PROVIDER = "deterministic"
 DEFAULT_EMBEDDING_MODEL = "deterministic-hash-v1"
 OPENAI_EMBEDDING_MODEL = "text-embedding-3-large"
@@ -50,7 +53,7 @@ def _record_embedding_usage(
         try:
             loop = asyncio.get_running_loop()
             if loop.is_running():
-                loop.create_task(
+                task = loop.create_task(
                     record_llm_usage(
                         settings=settings,
                         mission_id=mission_id,
@@ -63,6 +66,10 @@ def _record_embedding_usage(
                         routing_source="knowledge-lake-embedding",
                     )
                 )
+                # Keep a strong reference until done; the loop only holds a
+                # weak one, so an unreferenced task can be collected mid-run.
+                _BACKGROUND_TASKS.add(task)
+                task.add_done_callback(_BACKGROUND_TASKS.discard)
         except RuntimeError:
             pass  # no running event loop — cost ledger skipped
     except Exception as exc:
@@ -277,7 +284,7 @@ def _deterministic_vector(
     seed = (
         f"{mission_id}:{knowledge_id}:"
         f"{json.dumps(content, sort_keys=True, separators=(',', ':'))}"
-    ).encode("utf-8")
+    ).encode()
     digest = hashlib.sha256(seed).digest()
     vector: list[float] = []
     while len(vector) < vector_size:

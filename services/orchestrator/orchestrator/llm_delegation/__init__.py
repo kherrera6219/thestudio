@@ -30,9 +30,9 @@ from __future__ import annotations
 # Re-exported transport modules so that tests which patch
 # ``llm_delegation.httpx`` / ``llm_delegation.asyncio`` reach the live call
 # sites in ``providers`` (which resolve them through the package — issue #186).
-import asyncio  # noqa: F401
+import asyncio
 
-import httpx  # noqa: F401
+import httpx
 
 from .agents import (
     DEFAULT_AGENT_ID,
@@ -110,17 +110,19 @@ __all__ = [
     "ANTHROPIC_BASE_URL",
     "ANTHROPIC_TIMEOUT_SECONDS",
     "ANTHROPIC_VERSION",
+    "CIRCUIT_OPEN_SECONDS",
+    "CIRCUIT_OPEN_THRESHOLD",
     "DEFAULT_AGENT_ID",
     "GEMINI_API_KEY",
     "GEMINI_BASE_URL",
     "GEMINI_TIMEOUT_SECONDS",
     "LLM_SAFETY_BLOCK_ENABLED",
-    "ModelCapabilities",
     "OPENAI_API_KEY",
     "OPENAI_BASE_URL",
     "OPENAI_TIMEOUT_SECONDS",
     "PROMPT_GUARD_BLOCK_ENABLED",
     "PROMPT_GUARD_BLOCK_LEVEL",
+    "ModelCapabilities",
     "check_user_input",
     "confirm_capabilities_from_preflight",
     "current_agent_id",
@@ -136,6 +138,4 @@ __all__ = [
     "record_success",
     "reset_circuit_breakers",
     "reset_preflight_confirmations",
-    "CIRCUIT_OPEN_SECONDS",
-    "CIRCUIT_OPEN_THRESHOLD",
 ]

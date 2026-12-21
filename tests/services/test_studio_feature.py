@@ -22,9 +22,9 @@ writing = importlib.import_module("orchestrator.studio_writing")
 render = importlib.import_module("orchestrator.studio_render")
 llm = importlib.import_module("orchestrator.llm_delegation")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
-from test_studio_qc import _Studio  # noqa: E402
-from test_studio_shoot import storage  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
+from test_studio_qc import _Studio
+from test_studio_shoot import storage  # noqa: F401
 
 FEATURE = {
     **GOOD_BRIEF,

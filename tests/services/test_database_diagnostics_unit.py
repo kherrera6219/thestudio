@@ -38,7 +38,7 @@ class _Cursor:
     def fetchall(self) -> Any:
         return list(self.estimates)
 
-    def __enter__(self) -> "_Cursor":
+    def __enter__(self) -> _Cursor:
         return self
 
     def __exit__(self, *a: Any) -> bool:

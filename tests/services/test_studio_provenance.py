@@ -24,9 +24,9 @@ studio_render = importlib.import_module("orchestrator.studio_render")
 llm = importlib.import_module("orchestrator.llm_delegation")
 studio_shoot = importlib.import_module("orchestrator.studio_shoot")
 
-from test_studio_productions import client, db, pg_dsn  # noqa: E402,F401
-from test_studio_qc import _Studio  # noqa: E402
-from test_studio_shoot import _locked, _Provider, _registry, storage  # noqa: E402,F401
+from test_studio_productions import client, db, pg_dsn  # noqa: F401
+from test_studio_qc import _Studio
+from test_studio_shoot import _locked, _Provider, _registry, storage  # noqa: F401
 
 
 def test_asset_provenance_and_disclosures() -> None:

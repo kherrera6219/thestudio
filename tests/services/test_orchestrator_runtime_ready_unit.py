@@ -10,8 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
-from orchestrator import protocol as orchestrator_protocol  # noqa: E402
-from orchestrator import runtime  # noqa: E402
+from orchestrator import protocol as orchestrator_protocol
+from orchestrator import runtime
 
 
 class _FakeRedis:

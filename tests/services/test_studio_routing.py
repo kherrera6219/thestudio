@@ -107,7 +107,7 @@ def test_pick_winner_records_and_tallies() -> None:
     assert routing.comparison_winners(plan) == {"s1": "a2"}
     found = routing.shot_comparisons(plan)
     assert [c["shot_id"] for c in found] == ["s1"]
-    assert routing.tally_wins(found + [{"winner_provider": "xai", "winner_model": "grok"}]) == {
+    assert routing.tally_wins([*found, {"winner_provider": "xai", "winner_model": "grok"}]) == {
         "xai/grok": {"vfx": 1, "unknown": 1}
     }
 

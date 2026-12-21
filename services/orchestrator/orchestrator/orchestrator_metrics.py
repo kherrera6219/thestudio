@@ -81,7 +81,7 @@ def record_production_transition(*, from_status: str | None, to_status: str) -> 
         PRODUCTION_LAST_TRANSITION_TIMESTAMP.set(time.time())
         if to_status in _PRODUCTION_OUTCOMES:
             PRODUCTION_OUTCOMES_TOTAL.labels(outcome=to_status).inc()
-    except Exception:  # noqa: BLE001
+    except Exception:
         LOGGER.warning("failed to record production transition metric", exc_info=True)
 
 
@@ -95,5 +95,5 @@ def set_active_productions(productions: list[dict]) -> None:
                 counts[status] += 1
         for status, count in counts.items():
             PRODUCTIONS_ACTIVE.labels(status=status).set(count)
-    except Exception:  # noqa: BLE001
+    except Exception:
         LOGGER.warning("failed to set the active productions metric", exc_info=True)

@@ -29,11 +29,11 @@ def _reset_circuit_breakers():
 
 def test_extract_decision_payload_parses_json_block() -> None:
     parsed = llm_delegation._extract_decision_payload(
-        (
+        
             "text before "
             "{\"pod_manager_agent_id\":\"AGENT-12-PODA-MGR\","
             "\"specialist_agent_id\":\"AGENT-14-PYTHON\"}"
-        )
+        
     )
     assert parsed is not None
     assert parsed["pod_manager_agent_id"] == "AGENT-12-PODA-MGR"
@@ -44,11 +44,11 @@ def test_extract_decision_payload_ignores_a_second_unrelated_json_block() -> Non
     # '}' in the whole response, merging this into one unparseable blob and
     # discarding an otherwise valid decision object.
     parsed = llm_delegation._extract_decision_payload(
-        (
+        
             'Note: the expected format looks like {"example": "value"}. '
             'Decision: {"pod_manager_agent_id":"AGENT-12-PODA-MGR",'
             '"specialist_agent_id":"AGENT-14-PYTHON"}'
-        )
+        
     )
     assert parsed is not None
     assert parsed["pod_manager_agent_id"] == "AGENT-12-PODA-MGR"
@@ -304,7 +304,7 @@ def test_call_with_recommendation_skips_cross_provider_fallback_when_pinned(monk
         return None  # primary (gemini) fails
 
     monkeypatch.setattr(llm_delegation, "_call_provider", _call_provider)
-    parsed, provider, model, route = asyncio.run(
+    parsed, _provider, _model, route = asyncio.run(
         llm_delegation._call_with_recommendation(
             recommendation={
                 "provider": "gemini",
@@ -333,7 +333,7 @@ def test_call_with_recommendation_allows_fallback_when_provider_is_auto(monkeypa
         return {"ok": True}
 
     monkeypatch.setattr(llm_delegation, "_call_provider", _call_provider)
-    parsed, provider, model, route = asyncio.run(
+    parsed, provider, _model, route = asyncio.run(
         llm_delegation._call_with_recommendation(
             recommendation={
                 "provider": "gemini",
@@ -629,7 +629,7 @@ def test_circuit_breaker_skips_open_primary_and_uses_fallback(monkeypatch) -> No
         return {"specialist_agent_id": "AGENT-14-PYTHON"}
 
     monkeypatch.setattr(llm_delegation, "_call_provider", _call_provider)
-    parsed, provider, model, route = asyncio.run(
+    parsed, provider, _model, route = asyncio.run(
         llm_delegation._call_with_recommendation(
             recommendation={
                 "provider": "anthropic",

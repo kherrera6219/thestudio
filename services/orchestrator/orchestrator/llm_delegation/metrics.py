@@ -72,7 +72,7 @@ def record_llm_request(
             LLM_REQUEST_DURATION_SECONDS.labels(
                 provider=provider or "unknown", model=model or "unknown"
             ).observe(max(0.0, duration_seconds))
-    except Exception:  # noqa: BLE001
+    except Exception:
         LOGGER.warning("failed to record llm request metric", exc_info=True)
 
 
@@ -101,5 +101,5 @@ def record_llm_usage(
         cost, pricing_known = _estimate_cost(provider, model, input_tokens, output_tokens)
         if pricing_known and cost:
             LLM_ESTIMATED_COST_USD_TOTAL.labels(provider=prov, model=mod).inc(cost)
-    except Exception:  # noqa: BLE001
+    except Exception:
         LOGGER.warning("failed to record llm usage metric", exc_info=True)

@@ -86,7 +86,7 @@ async def run_cleanup(
                 )
             )
             purged.append(str(item["asset_id"]))
-        except Exception as exc:  # noqa: BLE001 - one stuck file must not stop the rest
+        except Exception as exc:
             LOGGER.warning("could not purge %s: %s", item["asset_id"], exc)
             errors.append({"asset_id": str(item["asset_id"]), "error": str(exc)[:300]})
     report.update(purged=purged, errors=errors, cleaned_at=now.isoformat())

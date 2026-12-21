@@ -22,12 +22,12 @@ sys.path.insert(0, str(ROOT / "shared_runtime"))
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 sys.path.insert(0, str(ROOT / "services" / "protocol-bus-mcp"))
 
-from protocol_bus.mcp_server import (  # noqa: E402
+from protocol_bus.mcp_server import (
     EventEnvelope,
     MessageEnvelope,
     SendMessageRequest,
 )
-from thefactory_common.tracing import (  # noqa: E402
+from thefactory_common.tracing import (
     extract_envelope_trace_context,
     extract_w3c_trace_context,
     inject_envelope_trace_context,
@@ -37,7 +37,7 @@ from thefactory_common.tracing import (  # noqa: E402
 # Re-enable for unit tests of orchestrator.tracing
 os.environ["OTEL_TRACING_ENABLED"] = "true"
 
-from orchestrator.tracing import (  # noqa: E402
+from orchestrator.tracing import (
     current_span_id,
     current_trace_id,
     trace_from_carrier,

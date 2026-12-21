@@ -22,7 +22,7 @@ gen = importlib.import_module("orchestrator.studio_generation")
 llm = importlib.import_module("orchestrator.llm_delegation")
 object_store = importlib.import_module("orchestrator.object_store")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
 
 BRIEF = {
     **GOOD_BRIEF,

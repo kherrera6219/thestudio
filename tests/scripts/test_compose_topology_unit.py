@@ -26,7 +26,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from compose_topology import (  # noqa: E402
+from compose_topology import (
     CONDENSED,
     FULL_DEDICATED,
     NONE,

@@ -53,7 +53,7 @@ class FakeCursor:
             return self.fetchall_results.pop(0)
         return []
 
-    def __enter__(self) -> "FakeCursor":
+    def __enter__(self) -> FakeCursor:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -67,7 +67,7 @@ class FakeConn:
     def cursor(self) -> FakeCursor:
         return self._cursor
 
-    def __enter__(self) -> "FakeConn":
+    def __enter__(self) -> FakeConn:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -272,7 +272,7 @@ def test_apply_migrations_serializes_concurrent_calls() -> None:
         def fetchall(self) -> Any:
             return []
 
-        def __enter__(self) -> "LockingCursor":
+        def __enter__(self) -> LockingCursor:
             return self
 
         def __exit__(self, exc_type, exc, tb) -> bool:

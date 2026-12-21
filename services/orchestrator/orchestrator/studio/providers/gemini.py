@@ -342,7 +342,7 @@ class GeminiMediaProvider:
     ) -> tuple[bytes, str, dict[str, Any]]:
         prompt = request.prompt
         if request.duration_s:
-            prompt = f"{prompt}\nLength: about {int(round(request.duration_s))} seconds. Instrumental."
+            prompt = f"{prompt}\nLength: about {round(request.duration_s)} seconds. Instrumental."
         body: dict[str, Any] = {"model": self.model, "input": prompt}
         if self.model.startswith("lyria-3.5"):
             body["response_format"] = {"type": "audio"}

@@ -276,7 +276,9 @@ async def _render_master(
                     data = await asyncio.to_thread(load_bytes, settings, uri)
                     cache[name] = base64.b64encode(data).decode("ascii")
             result = await client.render({"spec": spec, "inputs": {n: cache[n] for n in sources}})
-            Path(master_path).write_bytes(base64.b64decode(result["master_b64"]))
+            await asyncio.to_thread(
+                Path(master_path).write_bytes, base64.b64decode(result["master_b64"])
+            )
         stored = await asyncio.to_thread(
             _put_file, settings, production_id, "master", master_path, "video/mp4", "mp4"
         )

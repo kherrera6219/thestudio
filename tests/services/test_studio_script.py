@@ -20,7 +20,7 @@ writing = importlib.import_module("orchestrator.studio_writing")
 intake = importlib.import_module("orchestrator.studio_intake")
 llm = importlib.import_module("orchestrator.llm_delegation")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
 
 BRIEF_DICT = {
     "title": "Paper Boat",

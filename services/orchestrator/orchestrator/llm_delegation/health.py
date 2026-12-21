@@ -311,7 +311,7 @@ async def run_provider_preflight(
 
     configured_count = sum(1 for item in providers.values() if item["configured"])
     ready_count = sum(1 for item in providers.values() if item["ready"])
-    from .capabilities import confirm_capabilities_from_preflight  # noqa: PLC0415
+    from .capabilities import confirm_capabilities_from_preflight
 
     confirmed_caps = confirm_capabilities_from_preflight({"providers": providers})
     for prov_name, prov_entry in providers.items():

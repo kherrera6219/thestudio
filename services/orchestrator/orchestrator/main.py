@@ -213,7 +213,7 @@ ORCHESTRATOR_BUS_AGENT_ID = "AGENT-03-BROKER"
 
 async def _handle_rho_traffic_control(message: dict[str, Any]) -> None:
     """Rho lane handler: apply AGENT-03-BROKER rate-limit/throttle directives."""
-    from .broker_throttle import record_rho_throttle  # noqa: PLC0415
+    from .broker_throttle import record_rho_throttle
 
     payload = message.get("payload") if isinstance(message.get("payload"), dict) else {}
     action = str(payload.get("rate_limit_action") or "").strip()
@@ -243,7 +243,7 @@ async def protocol_bus_consumer_loop(app: FastAPI) -> None:
     resilient: it waits for the async Redis client to be ready and restarts on
     transient failures without crashing the lifespan.
     """
-    from .protocol_bus_consumer import ProtocolBusConsumer  # noqa: PLC0415
+    from .protocol_bus_consumer import ProtocolBusConsumer
 
     settings = app.state.settings
     if not getattr(settings, "protocol_bus_consumer_enabled", True):
@@ -317,7 +317,7 @@ async def lifespan(app: FastAPI):
     # Load versioned prompt assets into registry. Non-fatal: a missing or
     # malformed prompt-assets directory must degrade (no prompts registered)
     # rather than crash startup.
-    from .prompt_registry import load_prompt_assets  # noqa: PLC0415
+    from .prompt_registry import load_prompt_assets
     try:
         await asyncio.to_thread(load_prompt_assets)
     except Exception:

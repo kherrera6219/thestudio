@@ -257,7 +257,7 @@ class EventEnvelope(BaseModel):
     tracestate: str | None = None
 
     @model_validator(mode="after")
-    def _validate_timestamp(self) -> "EventEnvelope":
+    def _validate_timestamp(self) -> EventEnvelope:
         _parse_datetime(self.timestamp)
         return self
 
@@ -278,7 +278,7 @@ class MessageEnvelope(BaseModel):
     tracestate: str | None = None
 
     @model_validator(mode="after")
-    def _validate_timestamp(self) -> "MessageEnvelope":
+    def _validate_timestamp(self) -> MessageEnvelope:
         _parse_datetime(self.timestamp)
         return self
 

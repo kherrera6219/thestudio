@@ -25,7 +25,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from force_stop import build_teardown_commands, parse_args  # noqa: E402
+from force_stop import build_teardown_commands, parse_args
 
 MAKEFILE = ROOT / "Makefile"
 

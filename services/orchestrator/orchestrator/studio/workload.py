@@ -121,7 +121,7 @@ def work_by_role(
 
 def backlog(productions: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Counts by status, plus the productions that wait on the operator and why."""
-    counts = {status: 0 for status in (*ACTIVE_STATUSES, "delivered", "cancelled")}
+    counts = dict.fromkeys((*ACTIVE_STATUSES, "delivered", "cancelled"), 0)
     waiting: list[dict[str, str]] = []
     for production in productions:
         status = production_status(production)

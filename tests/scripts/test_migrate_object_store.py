@@ -17,7 +17,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import migrate_object_store as mig  # noqa: E402
+import migrate_object_store as mig
 
 
 class _ClientError(Exception):

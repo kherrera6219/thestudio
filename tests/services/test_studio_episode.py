@@ -29,10 +29,10 @@ timeline = importlib.import_module("render_worker.timeline")
 measure = importlib.import_module("render_worker.measure")
 worker = importlib.import_module("render_worker.main")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
-from test_studio_qc import _Studio  # noqa: E402
-from test_studio_render import _b64, _worker_client, media, needs_ffmpeg  # noqa: E402,F401
-from test_studio_shoot import _Provider, _registry, storage  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
+from test_studio_qc import _Studio
+from test_studio_render import _b64, _worker_client, media, needs_ffmpeg  # noqa: F401
+from test_studio_shoot import _Provider, _registry, storage  # noqa: F401
 
 EPISODE = {
     **GOOD_BRIEF,

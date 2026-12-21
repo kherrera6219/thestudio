@@ -9,6 +9,10 @@ import httpx
 
 LOGGER = logging.getLogger(__name__)
 
+# Fire-and-forget cost-ledger writes, held until they finish (the event loop
+# keeps only a weak reference to a task).
+_BACKGROUND_TASKS: set[Any] = set()
+
 LLM_SAFETY_BLOCK_ENABLED = (
     os.getenv("LLM_SAFETY_BLOCK_ENABLED", "false").strip().lower()
     in {"1", "true", "yes"}
@@ -91,7 +95,7 @@ def select_adaptive_thinking_level(
     return "medium"
 
 # Lazy import to avoid circular — resolved at call time.
-def _record_usage_event(  # noqa: PLR0913
+def _record_usage_event(
     settings, mission_id, agent_id, provider, model, inp, out, succeeded, route,
     *, thinking_tokens: int = 0, duration_ms: int = 0,
     phase_category: str | None = None, reasoning_effort: str | None = None,
@@ -110,7 +114,7 @@ def _record_usage_event(  # noqa: PLR0913
     # Prometheus token/cost metrics are independent of the per-mission DB
     # ledger and must be recorded even when mission_id is unknown.
     try:
-        from .metrics import record_llm_usage as _record_metric_usage  # noqa: PLC0415
+        from .metrics import record_llm_usage as _record_metric_usage
 
         _record_metric_usage(
             provider=provider, model=model,
@@ -122,9 +126,9 @@ def _record_usage_event(  # noqa: PLR0913
     if not mission_id:
         return
     try:
-        import asyncio as _asyncio  # noqa: PLC0415
+        import asyncio as _asyncio
 
-        from ..llm_cost_ledger import record_llm_usage as _record  # noqa: PLC0415
+        from ..llm_cost_ledger import record_llm_usage as _record
         coro = _record(
             settings=settings, mission_id=mission_id, agent_id=agent_id,
             provider=provider, model=model,
@@ -139,7 +143,9 @@ def _record_usage_event(  # noqa: PLR0913
         )
         try:
             loop = _asyncio.get_running_loop()
-            loop.create_task(coro)
+            task = loop.create_task(coro)
+            _BACKGROUND_TASKS.add(task)
+            task.add_done_callback(_BACKGROUND_TASKS.discard)
         except RuntimeError:
             # No running loop: close the coroutine so it is not left un-awaited.
             coro.close()

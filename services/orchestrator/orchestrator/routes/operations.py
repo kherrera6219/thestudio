@@ -350,7 +350,7 @@ async def _list_productions(app: Any) -> list[dict[str, Any]]:
             app.state.settings,
             limit=PRODUCTION_SCAN_LIMIT,
         )
-    except Exception as exc:  # noqa: BLE001 - feed stays up; cause is logged
+    except Exception as exc:
         LOGGER.warning("failed to list productions: %s", type(exc).__name__)
         return []
 

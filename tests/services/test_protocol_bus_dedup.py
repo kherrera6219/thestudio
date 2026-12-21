@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "services" / "protocol-bus-mcp"))
 mcp_main = importlib.import_module("protocol_bus.mcp_server")
 app = mcp_main.app
 
-from shared_runtime import protocol as protocol_guard  # noqa: E402
+from shared_runtime import protocol as protocol_guard
 
 # ---------------------------------------------------------------------------
 # Extended FakeRedis — adds set() NX/EX and xlen() for dedup/backpressure tests.

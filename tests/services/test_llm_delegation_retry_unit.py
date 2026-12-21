@@ -13,7 +13,7 @@ class _ResponseContext:
     def __init__(self, responses: list[httpx.Response]) -> None:
         self._responses = responses
 
-    async def __aenter__(self) -> "_ResponseContext":
+    async def __aenter__(self) -> _ResponseContext:
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> bool:
@@ -109,7 +109,7 @@ class _RaisingContext:
         self._exc = exc
         self._calls = calls
 
-    async def __aenter__(self) -> "_RaisingContext":
+    async def __aenter__(self) -> _RaisingContext:
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> bool:

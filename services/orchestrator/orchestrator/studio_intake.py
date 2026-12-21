@@ -82,7 +82,7 @@ async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any
             call_context=call_context,
             agent_id=agent_id,
         )
-    except Exception:  # noqa: BLE001 - a provider failure falls back, never breaks intake
+    except Exception:
         LOGGER.warning("%s model call failed; using fallback", call_context, exc_info=True)
         return None, ""
     return parsed, f"{provider}/{model}" if parsed is not None else ""

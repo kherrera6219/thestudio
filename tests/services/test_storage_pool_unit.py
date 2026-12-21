@@ -58,7 +58,7 @@ class FakeCursor:
         self.executemany_calls.append((query, seq))
         self.rowcount = len(seq)
 
-    def __enter__(self) -> "FakeCursor":
+    def __enter__(self) -> FakeCursor:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -73,7 +73,7 @@ class FakeConn:
     def cursor(self) -> FakeCursor:
         return self._cursor
 
-    def __enter__(self) -> "FakeConn":
+    def __enter__(self) -> FakeConn:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -164,9 +164,8 @@ def test_close_connection_pool_closes_and_clears(monkeypatch):
 
     storage_core.close_connection_pool()
     assert pool.closed
-    with pytest.raises(RuntimeError):
-        with storage_core.get_connection():
-            pass
+    with pytest.raises(RuntimeError), storage_core.get_connection():
+        pass
 
 
 def test_init_connection_pool_raises_without_dependency(monkeypatch):

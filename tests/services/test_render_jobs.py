@@ -24,7 +24,7 @@ render = importlib.import_module("orchestrator.studio_render")
 object_store = importlib.import_module("orchestrator.object_store")
 studio_storage = importlib.import_module("orchestrator.studio_storage")
 
-from test_studio_render import media, needs_ffmpeg  # noqa: E402,F401
+from test_studio_render import media, needs_ffmpeg  # noqa: F401
 
 
 @pytest.fixture
@@ -154,7 +154,7 @@ def test_object_store_put_file(tmp_path, monkeypatch) -> None:
     calls = []
 
     class _S3:
-        def upload_file(self, filename, bucket, key, ExtraArgs):  # noqa: N803 - boto3 name
+        def upload_file(self, filename, bucket, key, ExtraArgs):
             calls.append((filename, bucket, key, ExtraArgs))
 
     settings = SimpleNamespace(object_storage_bucket="studio")

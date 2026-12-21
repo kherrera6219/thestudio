@@ -34,7 +34,7 @@ def _request_json(
 ) -> dict[str, Any]:
     from .tracing import current_span_id, current_trace_id
     url = _validated_http_url(settings.neo4j_url, path, service="neo4j")
-    auth = f"{settings.neo4j_username}:{settings.neo4j_password}".encode("utf-8")
+    auth = f"{settings.neo4j_username}:{settings.neo4j_password}".encode()
     token = base64.b64encode(auth).decode("ascii")
     body = factory_json_dumps(payload).encode("utf-8")
     headers = {

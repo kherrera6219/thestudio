@@ -76,7 +76,7 @@ class TestRedactPii:
         assert len(matches) >= 1
 
     def test_redacts_ssn(self):
-        redacted, matches = redact_pii("SSN: 123-45-6789")
+        redacted, _matches = redact_pii("SSN: 123-45-6789")
         assert "123-45-6789" not in redacted
         assert "[REDACTED-SSN]" in redacted
 

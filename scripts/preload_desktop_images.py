@@ -20,9 +20,9 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
 
 DEFAULT_REGISTRY = "ghcr.io/kherrera6219"
 DEFAULT_TAG = "v0.1.0"

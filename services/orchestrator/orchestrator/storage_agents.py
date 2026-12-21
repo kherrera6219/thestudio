@@ -147,10 +147,9 @@ def upsert_agent_heartbeat(
 
 def get_agent_heartbeat(settings: Settings, agent_id: str) -> dict[str, Any] | None:
     """Return the latest stored heartbeat for one agent, if present."""
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT
                     agent_id,
                     state,
@@ -163,9 +162,9 @@ def get_agent_heartbeat(settings: Settings, agent_id: str) -> dict[str, Any] | N
                 FROM agent_runtime_heartbeats
                 WHERE agent_id = %s
                 """,
-                (agent_id,),
-            )
-            row = cur.fetchone()
+            (agent_id,),
+        )
+        row = cur.fetchone()
 
     if row is None:
         return None
@@ -185,10 +184,9 @@ def get_agent_heartbeat(settings: Settings, agent_id: str) -> dict[str, Any] | N
 
 def list_agent_heartbeats(settings: Settings, limit: int) -> list[dict[str, Any]]:
     """Return recent agent heartbeats ordered by heartbeat timestamp."""
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT
                     agent_id,
                     state,
@@ -202,9 +200,9 @@ def list_agent_heartbeats(settings: Settings, limit: int) -> list[dict[str, Any]
                 ORDER BY last_heartbeat DESC
                 LIMIT %s
                 """,
-                (limit,),
-            )
-            rows = cur.fetchall()
+            (limit,),
+        )
+        rows = cur.fetchall()
 
     return [
         {
@@ -225,10 +223,9 @@ def list_agent_heartbeats(settings: Settings, limit: int) -> list[dict[str, Any]
 
 def list_recent_agent_events(settings: Settings, limit: int) -> list[dict[str, Any]]:
     """Return recent agent runtime state-change events."""
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT
                     id,
                     agent_id,
@@ -241,9 +238,9 @@ def list_recent_agent_events(settings: Settings, limit: int) -> list[dict[str, A
                 ORDER BY created_at DESC
                 LIMIT %s
                 """,
-                (limit,),
-            )
-            rows = cur.fetchall()
+            (limit,),
+        )
+        rows = cur.fetchall()
 
     return [
         {
@@ -539,8 +536,7 @@ def prune_audit_tables(settings: Settings, retention_days: int | None = None) ->
     """
     days = retention_days if retention_days is not None else settings.audit_retention_days
     days = max(1, int(days))
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT table_name, rows_deleted FROM prune_audit_tables(%s)", (days,))
-            rows = cur.fetchall()
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT table_name, rows_deleted FROM prune_audit_tables(%s)", (days,))
+        rows = cur.fetchall()
     return [{"table_name": str(row[0]), "rows_deleted": int(row[1])} for row in rows]

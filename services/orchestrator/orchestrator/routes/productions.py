@@ -1022,7 +1022,7 @@ async def start_render(
     async def _background() -> dict[str, Any]:
         try:
             return await _run()
-        except Exception as exc:  # noqa: BLE001 - recorded for GET /render
+        except Exception as exc:
             failure = {"status": "failed", "error": str(exc)[:500]}
             await asyncio.to_thread(
                 lambda: sp.update_production(settings, pid, metadata={"render": failure})
@@ -1104,7 +1104,7 @@ async def get_asset_content(
         )
     except pr.ProductionError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001 - storage outage
+    except Exception as exc:
         raise HTTPException(status_code=503, detail="object storage unavailable") from exc
     return Response(
         content=body,
@@ -1136,7 +1136,7 @@ async def get_master_provenance(
         )
     except pr.ProductionError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001 - storage outage
+    except Exception as exc:
         raise HTTPException(status_code=503, detail="object storage unavailable") from exc
     return {"manifest_sha256": record.get("manifest_sha256"), "manifest": json.loads(body)}
 
@@ -1207,7 +1207,7 @@ async def _start(
     async def _background() -> Any:
         try:
             return await run()
-        except Exception as exc:  # noqa: BLE001 - recorded for the GET route
+        except Exception as exc:
             failure = {"status": "failed", "error": str(exc)[:500]}
             await asyncio.to_thread(
                 lambda: sp.update_production(settings, pid, metadata={name: failure})

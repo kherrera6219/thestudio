@@ -69,7 +69,7 @@ class FakeCursor:
             return self.fetchall_results.pop(0)
         return []
 
-    def __enter__(self) -> "FakeCursor":
+    def __enter__(self) -> FakeCursor:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -77,7 +77,7 @@ class FakeCursor:
 
 
 class _FakeTxn:
-    def __enter__(self) -> "_FakeTxn":
+    def __enter__(self) -> _FakeTxn:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -91,11 +91,11 @@ class FakeConn:
     def cursor(self) -> FakeCursor:
         return self._cursor
 
-    def transaction(self) -> "_FakeTxn":
+    def transaction(self) -> _FakeTxn:
         self._cursor.transaction_calls += 1
         return _FakeTxn()
 
-    def __enter__(self) -> "FakeConn":
+    def __enter__(self) -> FakeConn:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:

@@ -99,7 +99,7 @@ def sign_file(path: Path, raw: dict[str, Any], title: str) -> dict[str, Any]:
             with path.open("rb") as src, signed_path.open("w+b") as dst:
                 builder.sign(signer, "video/mp4", src, dst)
         state = verify(signed_path)
-    except Exception as exc:  # noqa: BLE001 - surfaced to the orchestrator as an issue
+    except Exception as exc:
         signed_path.unlink(missing_ok=True)
         return {"signed": False, "error": f"C2PA signing failed: {str(exc)[:300]}"}
     signed_path.replace(path)

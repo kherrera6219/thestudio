@@ -199,7 +199,7 @@ def chapter_brief(brief: ProductionBrief, plan: ChapterPlan) -> ProductionBrief:
     """The brief one chapter is written from: its runtime, with the chapter as synopsis."""
     return replace(
         brief,
-        target_runtime_s=max(1, int(round(plan.runtime_s))),
+        target_runtime_s=max(1, round(plan.runtime_s)),
         synopsis=f"{plan.title}: {plan.summary}".strip(),
     )
 

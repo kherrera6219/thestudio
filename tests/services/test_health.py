@@ -8,9 +8,9 @@ sys.path.append(str(ROOT / "services" / "api-gateway"))
 sys.path.append(str(ROOT / "services" / "orchestrator"))
 sys.path.append(str(ROOT / "services" / "dashboard"))
 
-from api_gateway.main import app as api_app  # noqa: E402
-from dashboard.main import app as dashboard_app  # noqa: E402
-from orchestrator.main import app as orchestrator_app  # noqa: E402
+from api_gateway.main import app as api_app
+from dashboard.main import app as dashboard_app
+from orchestrator.main import app as orchestrator_app
 
 
 def test_api_gateway_health() -> None:

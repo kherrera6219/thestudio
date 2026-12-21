@@ -53,13 +53,12 @@ def record_run(
 
 def list_runs(settings: Settings, *, limit: int = 20) -> list[dict[str, Any]]:
     """Recent benchmark runs, newest first."""
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT run_id, label, average_score, results_json, models_json, created_at
                 FROM studio_benchmark_runs ORDER BY created_at DESC, run_id DESC LIMIT %s
                 """,
-                (max(1, min(int(limit), 200)),),
-            )
-            return [_row(r) for r in cur.fetchall()]
+            (max(1, min(int(limit), 200)),),
+        )
+        return [_row(r) for r in cur.fetchall()]

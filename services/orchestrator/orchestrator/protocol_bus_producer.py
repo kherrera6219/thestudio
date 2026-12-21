@@ -17,7 +17,7 @@ import logging
 import uuid
 from typing import Any
 from urllib.error import URLError
-from urllib.request import Request, urlopen  # noqa: S310 — only http/https; patched in tests
+from urllib.request import Request, urlopen
 
 LOGGER = logging.getLogger(__name__)
 

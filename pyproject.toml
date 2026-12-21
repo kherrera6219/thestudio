@@ -25,11 +25,26 @@ line-length = 100
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B"]
-ignore = ["E501"]
+# E/F/I/B: errors, pyflakes, import order, bugbear. UP: modern syntax for the
+# target Python. RUF: ruff's own checks (incl. unused noqa). ASYNC: blocking
+# calls in async code. C4/PIE/SIM: simpler comprehensions and conditionals.
+# DTZ: timezone-aware datetimes. LOG: logging misuse.
+select = ["E", "F", "I", "B", "UP", "RUF", "ASYNC", "C4", "PIE", "SIM", "DTZ", "LOG"]
+ignore = [
+    "E501",
+    # (str, Enum) -> StrEnum changes str(member) from "Cls.NAME" to the value;
+    # these enums are persisted and logged, so keep the explicit mixin.
+    "UP042",
+    # Typographic dashes and the multiplication sign in text are intentional.
+    "RUF001", "RUF002", "RUF003",
+    # A `timeout` argument on async helpers is the existing API shape.
+    "ASYNC109",
+    # Nested if/with/try kept where a comment explains each level.
+    "SIM102", "SIM105", "SIM117",
+]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["E402"]
+"tests/**" = ["E402", "RUF012"]
 # Re-export façades: submodule symbols are intentionally surfaced on the
 # package namespace for backward-compatible imports and test monkeypatching.
 "services/orchestrator/orchestrator/llm_delegation/__init__.py" = ["F401"]

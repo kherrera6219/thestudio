@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / "services" / "api-gateway"))
 sys.path.append(str(ROOT / "services" / "orchestrator"))
 
-import api_gateway.main as api_gateway_main  # noqa: E402
+import api_gateway.main as api_gateway_main
 
 api_app = api_gateway_main.app
 

@@ -30,6 +30,7 @@ would land in shell history and process listings):
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -75,7 +76,7 @@ def _error_code(exc: Exception) -> str:
 def bucket_lock_enabled(client, bucket: str) -> bool:
     try:
         response = client.get_object_lock_configuration(Bucket=bucket)
-    except Exception as exc:  # noqa: BLE001 - any S3 error means "no usable lock"
+    except Exception as exc:
         if _error_code(exc) or "ObjectLock" in str(exc):
             return False
         raise
@@ -87,7 +88,7 @@ def ensure_destination_bucket(client, bucket: str, *, require_lock: bool, execut
     try:
         client.head_bucket(Bucket=bucket)
         exists = True
-    except Exception:  # noqa: BLE001
+    except Exception:
         exists = False
     if not exists:
         if not execute:
@@ -127,13 +128,11 @@ def _lock_state(client, bucket: str, key: str, head: dict[str, Any]) -> dict[str
         try:
             retention = client.get_object_retention(Bucket=bucket, Key=key)["Retention"]
             mode, until = retention.get("Mode"), retention.get("RetainUntilDate")
-        except Exception:  # noqa: BLE001 - no retention configured
+        except Exception:
             pass
     if hold is None:
-        try:
+        with contextlib.suppress(Exception):
             hold = client.get_object_legal_hold(Bucket=bucket, Key=key)["LegalHold"]["Status"]
-        except Exception:  # noqa: BLE001 - no legal hold configured
-            pass
     return {"mode": mode, "until": until, "legal_hold": hold}
 
 
@@ -168,7 +167,7 @@ def migrate(
 
             try:
                 existing = dest.get_object(Bucket=dest_bucket, Key=key)["Body"].read()
-            except Exception:  # noqa: BLE001 - absent at destination
+            except Exception:
                 existing = None
             if existing is not None and _sha256(existing) == digest:
                 report.skipped_identical.append(key)
@@ -204,7 +203,7 @@ def migrate(
             if lock["mode"] in _LOCKED_MODES and copied_lock["mode"] != lock["mode"]:
                 raise RuntimeError("verification failed: retention mode did not survive the copy")
             report.copied.append(key)
-        except Exception as exc:  # noqa: BLE001 - recorded per key, never swallowed
+        except Exception as exc:
             report.failed[key] = f"{type(exc).__name__}: {exc}"
     return report
 

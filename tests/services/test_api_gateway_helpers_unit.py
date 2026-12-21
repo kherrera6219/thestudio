@@ -456,7 +456,7 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
         def __init__(self, responses: dict[str, Any]) -> None:
             self._responses = responses
 
-        async def __aenter__(self) -> "_RedirectClient":
+        async def __aenter__(self) -> _RedirectClient:
             return self
 
         async def __aexit__(self, *_args: Any) -> None:
@@ -565,7 +565,7 @@ def test_mission_create_excludes_transient_vault_from_metadata_4096_cap() -> Non
         )
 
     # Oversized vault payload over 16384 bytes is rejected separately.
-    with pytest.raises(ValueError, match="metadata.vault exceeds maximum allowed size of 16384 bytes"):
+    with pytest.raises(ValueError, match=r"metadata\.vault exceeds maximum allowed size of 16384 bytes"):
         api_gateway_main.MissionCreate(
             prompt="Build a tactical strategy game",
             metadata={"vault": {"blob": "v" * 16500}},

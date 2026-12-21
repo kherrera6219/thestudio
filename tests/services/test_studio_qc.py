@@ -31,8 +31,8 @@ llm = importlib.import_module("orchestrator.llm_delegation")
 worker = importlib.import_module("render_worker.main")
 measure = importlib.import_module("render_worker.measure")
 
-from test_studio_productions import client, db, pg_dsn  # noqa: E402,F401
-from test_studio_shoot import BRIEF, _locked, _Provider, _registry, storage  # noqa: E402,F401
+from test_studio_productions import client, db, pg_dsn  # noqa: F401
+from test_studio_shoot import BRIEF, _locked, _Provider, _registry, storage  # noqa: F401
 
 GOOD = {"brief_match": 8, "continuity": 8, "visual_quality": 8, "safety": 10}
 
@@ -135,11 +135,11 @@ def test_worker_keyframes(tmp_path) -> None:
     import subprocess
 
     clip = tmp_path / "c.mp4"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",  # noqa: S603,S607
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
                     "testsrc=size=640x360:rate=24", "-f", "lavfi", "-i", "sine", "-t", "2",
                     "-shortest", "-pix_fmt", "yuv420p", str(clip)], check=True)
     tone = tmp_path / "t.wav"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine",  # noqa: S603,S607
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine",
                     "-t", "1", str(tone)], check=True)
     api = TestClient(worker.app)
     out = api.post("/keyframes", json={"name": "c.mp4", "data": base64.b64encode(clip.read_bytes()).decode(),

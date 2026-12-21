@@ -23,8 +23,8 @@ gen = importlib.import_module("orchestrator.studio_generation")
 rights = importlib.import_module("orchestrator.studio.rights")
 providers = importlib.import_module("orchestrator.llm_delegation.providers")
 
-from test_studio_productions import client, db, pg_dsn  # noqa: E402,F401
-from test_studio_shoot import (  # noqa: E402,F401
+from test_studio_productions import client, db, pg_dsn  # noqa: F401
+from test_studio_shoot import (  # noqa: F401
     _locked,
     _Provider,
     _registry,
@@ -89,7 +89,7 @@ def test_paid_job_settles_when_storage_fails(db, legal_clear, monkeypatch) -> No
     assert summary["open_jobs"] == 0 and summary["settled_usd"] == pytest.approx(0.7)
 
 
-def test_lost_provider_job_is_charged_and_unpaid_failure_released(  # noqa: F811
+def test_lost_provider_job_is_charged_and_unpaid_failure_released(
     db, legal_clear, storage, monkeypatch,  # noqa: F811
 ) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
@@ -109,7 +109,7 @@ def test_lost_provider_job_is_charged_and_unpaid_failure_released(  # noqa: F811
 
 def test_one_job_holds_a_production() -> None:
     class _App:
-        class state:  # noqa: N801 - mimics app.state
+        class state:
             pass
 
     app = _App()

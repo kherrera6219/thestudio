@@ -409,10 +409,7 @@ def _llm_recommendation_for_agent(agent: AgentDefinition) -> dict[str, Any]:
     elif llm_provider == "gemini":
         use_openai = False
     else:
-        if openai_key and not gemini_key:
-            use_openai = True
-        else:
-            use_openai = False
+        use_openai = bool(openai_key and not gemini_key)
 
     if use_openai:
         profile_key = _AGENT_LLM_PROFILE_MAP.get(agent.agent_id, "openai_exec")

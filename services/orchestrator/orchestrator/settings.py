@@ -175,13 +175,12 @@ def load_settings() -> Settings:
             "share one identity. Set AGENT_SERVICE_KEY_MODE=strict so each agent "
             "authenticates with its own dedicated service key."
         )
-    if is_production:
-        if not any([admin_key, readonly_key, internal_key, extra_keys.strip()]):
-            raise RuntimeError(
-                "ENVIRONMENT=production requires at least one of "
-                "ORCHESTRATOR_ADMIN_API_KEY, ORCHESTRATOR_READONLY_API_KEY, "
-                "INTERNAL_SERVICE_API_KEY, or ORCHESTRATOR_API_KEYS to be set"
-            )
+    if is_production and not any([admin_key, readonly_key, internal_key, extra_keys.strip()]):
+        raise RuntimeError(
+            "ENVIRONMENT=production requires at least one of "
+            "ORCHESTRATOR_ADMIN_API_KEY, ORCHESTRATOR_READONLY_API_KEY, "
+            "INTERNAL_SERVICE_API_KEY, or ORCHESTRATOR_API_KEYS to be set"
+        )
 
     object_storage_access_key = os.getenv("OBJECT_STORAGE_ACCESS_KEY", "")
     object_storage_secret_key = os.getenv("OBJECT_STORAGE_SECRET_KEY", "")

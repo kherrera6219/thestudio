@@ -1,3 +1,4 @@
+import contextlib
 import importlib
 import json
 import sys
@@ -68,10 +69,8 @@ def test_existing_file_preserved_on_replace_failure(tmp_path, monkeypatch) -> No
         raise OSError("replace failed")
 
     monkeypatch.setattr(atomic_io.os, "replace", _boom)
-    try:
+    with contextlib.suppress(OSError):
         atomic_io.atomic_write_text(dest, "new")
-    except OSError:
-        pass
     # Original content survives a failed replace.
     assert dest.read_text(encoding="utf-8") == "original"
     # Temp file is cleaned up.

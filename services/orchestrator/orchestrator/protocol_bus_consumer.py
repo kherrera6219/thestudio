@@ -28,7 +28,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any, ClassVar
 
 LOGGER = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ class ProtocolBusConsumer:
     to read pending entries for the stable consumer first, then new entries.
     """
 
-    PROTOCOLS = ["alpha", "beta", "delta", "sigma", "omega", "rho"]
+    PROTOCOLS: ClassVar[list[str]] = ["alpha", "beta", "delta", "sigma", "omega", "rho"]
 
     def __init__(
         self,
@@ -162,8 +163,8 @@ class ProtocolBusConsumer:
     async def _consume_lane_grouped(self, protocol: str, channels: list[str]) -> None:
         handler = self.handlers[protocol]
         await self._ensure_consumer_groups(channels)
-        pending_streams = {channel: "0" for channel in channels}
-        new_streams = {channel: ">" for channel in channels}
+        pending_streams = dict.fromkeys(channels, "0")
+        new_streams = dict.fromkeys(channels, ">")
         while self._running:
             try:
                 records = await self.redis.xreadgroup(

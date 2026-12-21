@@ -193,11 +193,10 @@ def _insert_usage_sync(
     Falls back gracefully through V014 -> V013 -> pre-V013 column lists if a
     migration has not yet been applied to a running database.
     """
-    with db_connect(settings) as conn:
-        with conn.cursor() as cur:
-            try:
-                cur.execute(
-                    """
+    with db_connect(settings) as conn, conn.cursor() as cur:
+        try:
+            cur.execute(
+                """
                     INSERT INTO llm_usage_events
                         (mission_id, agent_id, provider, model,
                          input_tokens, output_tokens, total_tokens,
@@ -207,22 +206,22 @@ def _insert_usage_sync(
                          cached_input_tokens, cache_write_tokens, uncached_cost_usd)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                     """,
-                    (
-                        mission_id, agent_id, provider, model,
-                        input_tokens, output_tokens, total,
-                        cost, pricing_known,
-                        call_succeeded, routing_source, created_at,
-                        int(thinking_tokens or 0), int(duration_ms or 0),
-                        str(phase_category or "general"), reasoning_effort,
-                        int(cached_input_tokens or 0), int(cache_write_tokens or 0),
-                        uncached_cost,
-                    ),
-                )
-            except Exception:  # noqa: BLE001
-                conn.rollback()
-                try:
-                    cur.execute(
-                        """
+                (
+                    mission_id, agent_id, provider, model,
+                    input_tokens, output_tokens, total,
+                    cost, pricing_known,
+                    call_succeeded, routing_source, created_at,
+                    int(thinking_tokens or 0), int(duration_ms or 0),
+                    str(phase_category or "general"), reasoning_effort,
+                    int(cached_input_tokens or 0), int(cache_write_tokens or 0),
+                    uncached_cost,
+                ),
+            )
+        except Exception:
+            conn.rollback()
+            try:
+                cur.execute(
+                    """
                         INSERT INTO llm_usage_events
                             (mission_id, agent_id, provider, model,
                              input_tokens, output_tokens, total_tokens,
@@ -231,19 +230,19 @@ def _insert_usage_sync(
                              thinking_tokens, duration_ms, phase_category, reasoning_effort)
                         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         """,
-                        (
-                            mission_id, agent_id, provider, model,
-                            input_tokens, output_tokens, total,
-                            cost, pricing_known,
-                            call_succeeded, routing_source, created_at,
-                            int(thinking_tokens or 0), int(duration_ms or 0),
-                            str(phase_category or "general"), reasoning_effort,
-                        ),
-                    )
-                except Exception:  # noqa: BLE001
-                    conn.rollback()
-                    cur.execute(
-                        """
+                    (
+                        mission_id, agent_id, provider, model,
+                        input_tokens, output_tokens, total,
+                        cost, pricing_known,
+                        call_succeeded, routing_source, created_at,
+                        int(thinking_tokens or 0), int(duration_ms or 0),
+                        str(phase_category or "general"), reasoning_effort,
+                    ),
+                )
+            except Exception:
+                conn.rollback()
+                cur.execute(
+                    """
                         INSERT INTO llm_usage_events
                             (mission_id, agent_id, provider, model,
                              input_tokens, output_tokens, total_tokens,
@@ -251,13 +250,13 @@ def _insert_usage_sync(
                              call_succeeded, routing_source, created_at)
                         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         """,
-                        (
-                            mission_id, agent_id, provider, model,
-                            input_tokens, output_tokens, total,
-                            cost, pricing_known,
-                            call_succeeded, routing_source, created_at,
-                        ),
-                    )
+                    (
+                        mission_id, agent_id, provider, model,
+                        input_tokens, output_tokens, total,
+                        cost, pricing_known,
+                        call_succeeded, routing_source, created_at,
+                    ),
+                )
 
 
 async def record_llm_usage(
@@ -324,17 +323,16 @@ async def record_llm_usage(
                 call_succeeded, routing_source,
                 datetime.now(UTC),
             )
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass  # Cost tracking failure must never break mission flow
 
 
 def _fetch_usage_rows_sync(settings: Any, mission_id: str) -> list:
     """Synchronous DB read — called via asyncio.to_thread."""
-    with db_connect(settings) as conn:
-        with conn.cursor() as cur:
-            try:
-                cur.execute(
-                    """
+    with db_connect(settings) as conn, conn.cursor() as cur:
+        try:
+            cur.execute(
+                """
                     SELECT
                         agent_id, provider, model,
                         SUM(input_tokens)::int                  AS input_tokens,
@@ -353,14 +351,14 @@ def _fetch_usage_rows_sync(settings: Any, mission_id: str) -> list:
                     GROUP BY agent_id, provider, model
                     ORDER BY SUM(total_tokens) DESC
                     """,
-                    (mission_id,),
-                )
-                return cur.fetchall()
-            except Exception:  # noqa: BLE001
-                conn.rollback()
-                try:
-                    cur.execute(
-                        """
+                (mission_id,),
+            )
+            return cur.fetchall()
+        except Exception:
+            conn.rollback()
+            try:
+                cur.execute(
+                    """
                         SELECT
                             agent_id, provider, model,
                             SUM(input_tokens)::int            AS input_tokens,
@@ -376,13 +374,13 @@ def _fetch_usage_rows_sync(settings: Any, mission_id: str) -> list:
                         GROUP BY agent_id, provider, model
                         ORDER BY SUM(total_tokens) DESC
                         """,
-                        (mission_id,),
-                    )
-                    return cur.fetchall()
-                except Exception:  # noqa: BLE001
-                    conn.rollback()
-                    cur.execute(
-                        """
+                    (mission_id,),
+                )
+                return cur.fetchall()
+            except Exception:
+                conn.rollback()
+                cur.execute(
+                    """
                         SELECT
                             agent_id, provider, model,
                             SUM(input_tokens)::int   AS input_tokens,
@@ -396,31 +394,29 @@ def _fetch_usage_rows_sync(settings: Any, mission_id: str) -> list:
                         GROUP BY agent_id, provider, model
                         ORDER BY SUM(total_tokens) DESC
                         """,
-                        (mission_id,),
-                    )
-                    return cur.fetchall()
+                    (mission_id,),
+                )
+                return cur.fetchall()
 
 
 def _fetch_routing_sources_sync(settings: Any, mission_id: str) -> list[str]:
-    with db_connect(settings) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with db_connect(settings) as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT DISTINCT routing_source
                 FROM llm_usage_events
                 WHERE mission_id = %s AND routing_source IS NOT NULL
                 ORDER BY routing_source
                 """,
-                (mission_id,),
-            )
-            return [str(row[0]) for row in cur.fetchall() if row and row[0]]
+            (mission_id,),
+        )
+        return [str(row[0]) for row in cur.fetchall() if row and row[0]]
 
 
 def _fetch_activation_rows_sync(settings: Any, mission_id: str) -> list[dict[str, Any]]:
-    with db_connect(settings) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with db_connect(settings) as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT agent_id, provider, model, input_tokens, output_tokens,
                        total_tokens, estimated_cost_usd, pricing_known,
                        call_succeeded, routing_source, created_at
@@ -428,42 +424,42 @@ def _fetch_activation_rows_sync(settings: Any, mission_id: str) -> list[dict[str
                 WHERE mission_id = %s
                 ORDER BY created_at ASC
                 """,
-                (mission_id,),
+            (mission_id,),
+        )
+        activations: list[dict[str, Any]] = []
+        for row in cur.fetchall():
+            (
+                agent_id,
+                provider,
+                model,
+                inp,
+                out,
+                tot,
+                cost,
+                pricing_known,
+                call_succeeded,
+                routing_source,
+                created_at,
+            ) = row
+            activations.append(
+                {
+                    "agent_id": agent_id,
+                    "provider": provider,
+                    "model": model,
+                    "input_tokens": int(inp or 0),
+                    "output_tokens": int(out or 0),
+                    "total_tokens": int(tot or 0),
+                    "cost_usd": float(cost) if cost is not None else None,
+                    "pricing_known": bool(pricing_known),
+                    "call_succeeded": bool(call_succeeded),
+                    "source": str(routing_source) if routing_source else None,
+                    "routing_source": routing_source,
+                    "created_at": created_at.isoformat()
+                    if hasattr(created_at, "isoformat")
+                    else (str(created_at) if created_at else None),
+                }
             )
-            activations: list[dict[str, Any]] = []
-            for row in cur.fetchall():
-                (
-                    agent_id,
-                    provider,
-                    model,
-                    inp,
-                    out,
-                    tot,
-                    cost,
-                    pricing_known,
-                    call_succeeded,
-                    routing_source,
-                    created_at,
-                ) = row
-                activations.append(
-                    {
-                        "agent_id": agent_id,
-                        "provider": provider,
-                        "model": model,
-                        "input_tokens": int(inp or 0),
-                        "output_tokens": int(out or 0),
-                        "total_tokens": int(tot or 0),
-                        "cost_usd": float(cost) if cost is not None else None,
-                        "pricing_known": bool(pricing_known),
-                        "call_succeeded": bool(call_succeeded),
-                        "source": str(routing_source) if routing_source else None,
-                        "routing_source": routing_source,
-                        "created_at": created_at.isoformat()
-                        if hasattr(created_at, "isoformat")
-                        else (str(created_at) if created_at else None),
-                    }
-                )
-            return activations
+        return activations
 
 
 async def get_mission_token_usage(
@@ -472,7 +468,7 @@ async def get_mission_token_usage(
     """Return aggregated token usage summary for a mission."""
     try:
         rows = await asyncio.to_thread(_fetch_usage_rows_sync, settings, mission_id)
-    except Exception:  # noqa: BLE001
+    except Exception:
         if raise_on_error:
             raise
         rows = []
@@ -480,13 +476,13 @@ async def get_mission_token_usage(
         routing_sources = await asyncio.to_thread(
             _fetch_routing_sources_sync, settings, mission_id
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         routing_sources = []
     try:
         activations = await asyncio.to_thread(
             _fetch_activation_rows_sync, settings, mission_id
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         activations = []
 
     by_agent: list[dict[str, Any]] = []
@@ -722,7 +718,7 @@ async def try_reserve_mission_spend(
                 )
             else:
                 usage = await get_mission_token_usage(settings=settings, mission_id=mid)
-        except Exception:  # noqa: BLE001
+        except Exception:
             return False, "ledger_unavailable"
         actual = usage.get("estimated_cost_usd") if isinstance(usage, dict) else None
         if actual is None:

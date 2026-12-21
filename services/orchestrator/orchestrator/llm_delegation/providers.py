@@ -133,24 +133,22 @@ async def _send_rho_traffic_control(
     can filter this shadow telemetry, and lets the producer mint a fresh
     correlation_id so distinct rate-limit events are each recorded, not deduped.
     """
-    import asyncio  # noqa: PLC0415
+    import asyncio
 
-    from ..broker_throttle import record_rho_throttle  # noqa: PLC0415
-    from ..protocol_bus_emissions import (  # noqa: PLC0415
+    from ..broker_throttle import record_rho_throttle
+    from ..protocol_bus_emissions import (
         EMISSION_KEY,
         PBLA_TRAFFIC_TELEMETRY,
     )
-    from ..protocol_bus_producer import send_rho_control  # noqa: PLC0415
-    from ..settings import load_settings  # noqa: PLC0415
+    from ..protocol_bus_producer import send_rho_control
+    from ..settings import load_settings
 
-    try:
+    with contextlib.suppress(Exception):
         record_rho_throttle(
             rate_limit_action=rate_limit_action,
             agent_target=agent_target,
             metadata=metadata,
         )
-    except Exception:  # noqa: BLE001
-        pass
 
     try:
         await asyncio.to_thread(
@@ -202,7 +200,7 @@ def _hard_quota_reason(response: Any) -> str:
     """The provider's message when a 429 means the account is out of quota, else ''."""
     try:
         text = str(response.text or "")
-    except Exception:  # noqa: BLE001 - a body we cannot read is not a quota signal
+    except Exception:
         return ""
     lowered = text.lower()
     if not any(marker in lowered for marker in _HARD_QUOTA_MARKERS):
@@ -725,7 +723,7 @@ async def _call_gemini(
         _body = ""
         try:
             _body = response.text[:300]
-        except Exception:  # noqa: BLE001
+        except Exception:
             _body = "<unreadable body>"
         LOGGER.warning("%s gemini status=%s body=%s", call_context, response.status_code, _body)
         return None
@@ -968,7 +966,7 @@ async def _call_provider(
         if isinstance(result, dict) and (
             "__input_tokens__" in result or "__output_tokens__" in result
         ):
-            result["__duration_ms__"] = int(round(elapsed_seconds * 1000))
+            result["__duration_ms__"] = round(elapsed_seconds * 1000)
         try:
             _record_provider_health(
                 provider=normalized or "openai",
@@ -1017,7 +1015,7 @@ async def _call_with_recommendation(
         prompt = redacted_prompt
 
     # Safety envelope — scan outbound prompt before any LLM call
-    from ..llm_safety import (  # noqa: PLC0415
+    from ..llm_safety import (
         check_outbound_prompt,
         sanitize_outbound_prompt,
     )
@@ -1026,7 +1024,7 @@ async def _call_with_recommendation(
         LOGGER.warning("LLM safety outbound violations [%s]: %s", call_context, _safety_violations)
         if LLM_SAFETY_BLOCK_ENABLED:
             return None, provider, model, "blocked_safety"
-        prompt = sanitize_outbound_prompt(prompt)  # noqa: PLW2901
+        prompt = sanitize_outbound_prompt(prompt)
 
     async def _provider_call(
         *,

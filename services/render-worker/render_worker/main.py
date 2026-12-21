@@ -98,7 +98,7 @@ def run_tool(argv: list[str], *, timeout_s: int, max_file_bytes: int, cwd: str) 
         text=True,
         timeout=timeout_s,
         check=False,
-        preexec_fn=_limit_child(timeout_s * max(1, limits()["threads"]), max_file_bytes),  # noqa: PLW1509
+        preexec_fn=_limit_child(timeout_s * max(1, limits()["threads"]), max_file_bytes),
     )
 
 

@@ -147,7 +147,7 @@ async def run_job(
                         settings, production_id, rid, paid, note=note,
                     )
                 )
-            except Exception:  # noqa: BLE001 - keep the original error; the sweeper retries
+            except Exception:
                 LOGGER.warning("could not settle paid job %s", rid, exc_info=True)
         raise
 
@@ -226,7 +226,7 @@ def _reference_images(settings: Any, assets: list[dict[str, Any]]) -> list[dict[
         key = uri.split("/", 3)[3] if uri.count("/") >= 3 else ""
         try:
             data = object_store.get_object(settings, key) if key else None
-        except Exception:  # noqa: BLE001 - a missing reference only weakens the shot
+        except Exception:
             LOGGER.warning("could not load reference %s", uri, exc_info=True)
             data = None
         if data:

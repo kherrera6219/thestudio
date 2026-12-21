@@ -28,8 +28,8 @@ sp = importlib.import_module("orchestrator.storage_productions")
 spend = importlib.import_module("orchestrator.storage_spend")
 timeline = importlib.import_module("render_worker.timeline")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
-from test_studio_shoot import (  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
+from test_studio_shoot import (  # noqa: F401
     BRIEF,
     _locked,
     _Provider,
