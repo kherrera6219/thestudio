@@ -1,5 +1,7 @@
 import ast
+import importlib.util
 import re
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -170,6 +172,18 @@ def validate_architecture_diagram_drift() -> list[str]:
     return errors
 
 
+def validate_document_index() -> list[str]:
+    """Run the numbering, history and master-index checks from generate_doc_index.py."""
+    module_path = REPO_ROOT / "scripts" / "generate_doc_index.py"
+    spec = importlib.util.spec_from_file_location("generate_doc_index", module_path)
+    if spec is None or spec.loader is None:
+        return [f"cannot load {module_path.relative_to(REPO_ROOT)}"]
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return list(module.check(REPO_ROOT))
+
+
 def main() -> int:
     failures: list[str] = []
 
@@ -191,6 +205,7 @@ def main() -> int:
 
     failures.extend(validate_migration_guide())
     failures.extend(validate_architecture_diagram_drift())
+    failures.extend(validate_document_index())
 
     if failures:
         print("documentation validation failed:")
@@ -204,6 +219,7 @@ def main() -> int:
     print(f"validated_docstring_files={len(public_docstring_targets())}")
     print("validated_migration_guide=1")
     print("validated_architecture_diagram_sets=3")
+    print("validated_document_index=1")
     return 0
 
 

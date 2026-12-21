@@ -1,7 +1,8 @@
 # Code of Conduct
 
-Document version: 2026.04.14  
-Last updated: 2026-04-14  
+Document number: TS-8.06  
+Document version: 2.0  
+Last updated: 2026-12-21  
 Status: Canonical
 
 ## Our Commitment

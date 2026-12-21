@@ -1,3 +1,10 @@
+<!--
+Document number: TS-0.01
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Everyone
+-->
 <div align="center">
 
 # theStudio

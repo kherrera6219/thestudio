@@ -1,7 +1,8 @@
 # Step 05 — First Production
 
-Document version: 2026.12.20  
-Last updated: 2026-12-20  
+Document number: TS-1.06  
+Document version: 2.0  
+Last updated: 2026-12-21  
 Status: Canonical  
 Audience: Operators
 

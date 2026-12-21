@@ -1,0 +1,101 @@
+# Document History
+
+Document number: TS-0.03
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Everyone who edits documentation
+
+The change record for every numbered document. Each time a document's version changes, add a
+row here with the same number, version and date as the document's header;
+`python scripts/generate_doc_index.py --check` (run by `scripts/validate_documentation.py`)
+fails when a document's current version has no row. The rules for numbers and versions are in
+[DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md#numbering-and-version-control).
+
+Version 1.x of these documents belonged to theFactory; those texts are in git history and,
+where replaced, in [archive/factory-era/](archive/factory-era/README.md).
+
+Add new rows at the top of the table.
+
+| No. | Version | Date | Document | Change |
+|---|---|---|---|---|
+| TS-0.01 | 2.0 | 2026-12-21 | README.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.02 | 2.0 | 2026-12-21 | docs/DOCUMENTATION_INDEX.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.03 | 2.0 | 2026-12-21 | docs/DOCUMENT_HISTORY.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.04 | 2.0 | 2026-12-21 | docs/README.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.05 | 2.0 | 2026-12-21 | docs/00_PRODUCT_OVERVIEW.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.06 | 2.0 | 2026-12-21 | docs/HANDOFF_CURRENT.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.07 | 2.0 | 2026-12-21 | docs/IMPLEMENTATION_STATUS.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.08 | 2.0 | 2026-12-21 | docs/CURRENT_TODO.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.09 | 2.0 | 2026-12-21 | docs/STUDIO_FOUNDATION.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.10 | 2.0 | 2026-12-21 | CHANGELOG.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-0.11 | 2.0 | 2026-12-21 | MIGRATION.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.01 | 2.0 | 2026-12-21 | docs/setup/README.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.02 | 2.0 | 2026-12-21 | docs/setup/01-prerequisites-and-clone.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.03 | 2.0 | 2026-12-21 | docs/setup/02-environment-and-secrets.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.04 | 2.0 | 2026-12-21 | docs/setup/03-tls-certificates.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.05 | 2.0 | 2026-12-21 | docs/setup/04-launch-and-verify-stack.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.06 | 2.0 | 2026-12-21 | docs/setup/05-first-production.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.07 | 2.0 | 2026-12-21 | docs/setup/06-windows-desktop-build-and-install.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.08 | 2.0 | 2026-12-21 | docs/setup/07-verification-gates-and-troubleshooting.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.09 | 2.0 | 2026-12-21 | docs/user/GETTING_STARTED.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.10 | 2.0 | 2026-12-21 | docs/user/OPERATOR_GUIDE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.11 | 2.0 | 2026-12-21 | docs/ELECTRON_INSTALLER.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-1.12 | 2.0 | 2026-12-21 | apps/mission-control/README.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-2.01 | 2.0 | 2026-12-21 | docs/ARCHITECTURE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-2.02 | 2.0 | 2026-12-21 | docs/ARCHITECTURE_DATA_FLOWS.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-2.03 | 2.0 | 2026-12-21 | docs/ARCHITECTURE_DIAGRAMS.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-2.04 | 2.0 | 2026-12-21 | docs/diagrams/README.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-3.01 | 2.0 | 2026-12-21 | docs/API_INTEGRATION_GUIDE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-3.02 | 2.0 | 2026-12-21 | docs/api/README.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-3.03 | 2.0 | 2026-12-21 | docs/ROUTES_REFERENCE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-3.04 | 2.0 | 2026-12-21 | docs/SETTINGS_REFERENCE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-3.05 | 2.0 | 2026-12-21 | docs/ERROR_CODES.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-3.06 | 2.0 | 2026-12-21 | docs/MODELS_AND_DOMAIN_SCHEMA.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-3.07 | 2.0 | 2026-12-21 | docs/SCHEMA_REGISTRY_AND_VERSIONING.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-3.08 | 2.0 | 2026-12-21 | docs/PROTOCOL_ENVELOPES.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.01 | 2.0 | 2026-12-21 | docs/ORCHESTRATOR_MAIN.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.02 | 2.0 | 2026-12-21 | docs/STORAGE_LAYER.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.03 | 2.0 | 2026-12-21 | docs/SUPPORTING_MODULES.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.04 | 2.0 | 2026-12-21 | docs/LLM_DELEGATION.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.05 | 2.0 | 2026-12-21 | docs/LLM_SAFETY_AND_DOCUMENT_PARSER.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.06 | 2.0 | 2026-12-21 | docs/PROMPT_REGISTRY_AND_ASSETS.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.07 | 2.0 | 2026-12-21 | docs/KNOWLEDGE_LAKE_AND_EMBEDDINGS.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.08 | 2.0 | 2026-12-21 | docs/AGENT_SCALING_AND_HEARTBEAT.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.09 | 2.0 | 2026-12-21 | docs/AGENT_SERVICE_KEY_ISOLATION.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.10 | 2.0 | 2026-12-21 | docs/METRICS_SOURCE_MODULES.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-4.11 | 2.0 | 2026-12-21 | docs/TRACING.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.01 | 2.0 | 2026-12-21 | docs/OPERATIONS_RUNBOOK.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.02 | 2.0 | 2026-12-21 | docs/DEPLOYMENT_DR_PLAYBOOK.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.03 | 2.0 | 2026-12-21 | docs/OBSERVABILITY_STACK.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.04 | 2.0 | 2026-12-21 | docs/COMPOSE_ENVIRONMENT_PROFILES.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.05 | 2.0 | 2026-12-21 | docs/OBJECT_STORE_MIGRATION.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.06 | 2.0 | 2026-12-21 | docs/runbooks/dr_validation_runbook.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.07 | 2.0 | 2026-12-21 | docs/runbooks/optional_data_plane_incident_runbook.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.08 | 2.0 | 2026-12-21 | docs/runbooks/protocol_bus_incident_runbook.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.09 | 2.0 | 2026-12-21 | docs/runbooks/qualification_matrix_runbook.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-5.10 | 2.0 | 2026-12-21 | deploy/c2pa/README.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.01 | 2.0 | 2026-12-21 | CONTRIBUTING.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.02 | 2.0 | 2026-12-21 | AGENTS.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.03 | 2.0 | 2026-12-21 | docs/DEVELOPER_GUIDE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.04 | 2.0 | 2026-12-21 | docs/DEVELOPER_ONBOARDING_GUIDE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.05 | 2.0 | 2026-12-21 | docs/TESTING_QUALITY_GATES.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.06 | 2.0 | 2026-12-21 | docs/DOCUMENTATION_STANDARDS.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.07 | 2.0 | 2026-12-21 | docs/DIAGRAM_STANDARDS.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.08 | 2.0 | 2026-12-21 | docs/codex/DEFINITION_OF_DONE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.09 | 2.0 | 2026-12-21 | docs/codex/REVIEW_CHECKLIST.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.10 | 2.0 | 2026-12-21 | docs/RELEASE_TRUST_PROMOTION_GATE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-6.11 | 2.0 | 2026-12-21 | docs/MODEL_PROMOTION_GOVERNANCE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-7.01 | 2.0 | 2026-12-21 | SECURITY.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-7.02 | 2.0 | 2026-12-21 | docs/SECURITY_COMPLIANCE_MODULE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-7.03 | 2.0 | 2026-12-21 | docs/ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-7.04 | 2.0 | 2026-12-21 | docs/DATA_CLASSIFICATION_POLICY.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-7.05 | 2.0 | 2026-12-21 | docs/COMPLIANCE_EVIDENCE_MAPPING.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-7.06 | 2.0 | 2026-12-21 | docs/SECURITY_ALERT_REMEDIATION.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-7.07 | 2.0 | 2026-12-21 | docs/PRODUCTION_STANDARDS_REFERENCES.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-8.01 | 2.0 | 2026-12-21 | docs/PRIVACY_POLICY.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-8.02 | 2.0 | 2026-12-21 | docs/TERMS_OF_SERVICE.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-8.03 | 2.0 | 2026-12-21 | docs/ACCESSIBILITY_STATEMENT.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-8.04 | 2.0 | 2026-12-21 | docs/LICENSE_STRATEGY.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-8.05 | 2.0 | 2026-12-21 | CLA.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
+| TS-8.06 | 2.0 | 2026-12-21 | CODE_OF_CONDUCT.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |

@@ -1,6 +1,7 @@
 # Step 02 — Environment and Secrets
 
-Document version: 2026.12.21
+Document number: TS-1.03
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: Operators and developers

@@ -1,5 +1,10 @@
 # C2PA signer
 
+Document number: TS-5.10
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+
 The render worker signs every master with Content Credentials when this folder
 holds `chain.pem` (signer certificate, then its CA) and `key.pem` (the signer's
 private key). It is mounted read-only at `/run/c2pa`.

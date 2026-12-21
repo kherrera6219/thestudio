@@ -1,5 +1,10 @@
 # Contributor License Agreement (CLA)
 
+Document number: TS-8.05
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+
 **theStudio — Contributor License Agreement**
 
 Version 1.1 | Effective Date: 2026-10-26 (project renamed to theStudio 2026-12-21; terms unchanged)

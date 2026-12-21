@@ -1,6 +1,7 @@
 # Storage Layer Reference
 
-Document version: 2026.12.21
+Document number: TS-4.02
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: Developers and maintainers

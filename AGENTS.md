@@ -1,5 +1,10 @@
 # AGENTS.md — theStudio
 
+Document number: TS-6.02
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+
 > Last validated: 2026-12-21 (documentation rewrite). theStudio is an AI movie studio: a user
 > brings an idea to the Producer, locks a brief with a cost estimate and a spend cap, and the
 > studio writes, generates, edits, checks and delivers a finished video. Start with

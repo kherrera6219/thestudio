@@ -1,6 +1,7 @@
 # Compliance Evidence Mapping
 
-Document version: 2026.12.21  
+Document number: TS-7.05  
+Document version: 2.0  
 Last updated: 2026-12-21
 Status: Canonical  
 Audience: Maintainers, auditors, and compliance reviewers

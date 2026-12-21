@@ -1,5 +1,10 @@
 # Security Policy
 
+Document number: TS-7.01
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+
 theStudio (AI movie studio). Applies to `kherrera6219/thestudio`.
 
 ## Supported Versions

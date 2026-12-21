@@ -1,6 +1,7 @@
 # Implementation Status
 
-Document version: 2026.12.21
+Document number: TS-0.07
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors

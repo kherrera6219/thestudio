@@ -1,7 +1,7 @@
 # Repository Build Map
 
 Document version: 2026.12.21
-Generated at: 2026-12-21T06:34:27+00:00
+Generated at: 2026-12-21T10:54:27+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
@@ -14,8 +14,8 @@ This map is generated from the current filesystem so it can be reproduced and re
 
 ## Summary
 
-- Directories included: `144`
-- Files included: `1094`
+- Directories included: `146`
+- Files included: `1131`
 
 ## Tree
 
@@ -31,11 +31,30 @@ thestudio
 │   │   ├── live-stack-gate.yml
 │   │   ├── qualification.yml
 │   │   ├── release.yml
-│   │   ├── restore-full-readme.yml
 │   │   └── security.yml
 │   ├── CODEOWNERS
 │   ├── dependabot.yml
 │   └── PULL_REQUEST_TEMPLATE.md
+├── .mypy_cache
+│   ├── 3.14
+│   │   ├── cache.0.db
+│   │   ├── cache.1.db
+│   │   ├── cache.10.db
+│   │   ├── cache.11.db
+│   │   ├── cache.12.db
+│   │   ├── cache.13.db
+│   │   ├── cache.14.db
+│   │   ├── cache.15.db
+│   │   ├── cache.2.db
+│   │   ├── cache.3.db
+│   │   ├── cache.4.db
+│   │   ├── cache.5.db
+│   │   ├── cache.6.db
+│   │   ├── cache.7.db
+│   │   ├── cache.8.db
+│   │   └── cache.9.db
+│   ├── .gitignore
+│   └── CACHEDIR.TAG
 ├── apps
 │   └── mission-control
 │       ├── app
@@ -142,7 +161,8 @@ thestudio
 │       │   │   ├── studio.test.ts
 │       │   │   ├── studio.ts
 │       │   │   ├── types.ts
-│       │   │   └── use-last-refreshed.ts
+│       │   │   ├── use-last-refreshed.ts
+│       │   │   └── use-load-data.ts
 │       │   ├── unlock
 │       │   │   └── page.tsx
 │       │   ├── error.tsx
@@ -184,6 +204,7 @@ thestudio
 │       ├── scripts
 │       │   ├── build-electron.mjs
 │       │   ├── capture_readme_screenshots.mjs
+│       │   ├── eslint.mjs
 │       │   ├── gen-api.mjs
 │       │   ├── run-npm-exec-clean-env.mjs
 │       │   └── sync-design-tokens.mjs
@@ -191,7 +212,9 @@ thestudio
 │       ├── .env.example
 │       ├── .gitignore
 │       ├── .npmrc
+│       ├── .nvmrc
 │       ├── Dockerfile
+│       ├── eslint.config.mjs
 │       ├── lighthouserc.json
 │       ├── next-env.d.ts
 │       ├── next.config.mjs
@@ -576,7 +599,9 @@ thestudio
 │   │   │   ├── reviews
 │   │   │   │   └── theFactory_Deep_Code_Review_2026-08-18.md
 │   │   │   ├── runbooks
-│   │   │   │   └── dedicated_agent_canary_runbook.md
+│   │   │   │   ├── dedicated_agent_canary_runbook.md
+│   │   │   │   ├── dr_validation_runbook.md
+│   │   │   │   └── qualification_matrix_runbook.md
 │   │   │   ├── screenshots
 │   │   │   │   ├── 01-home.png
 │   │   │   │   ├── 02-chat.png
@@ -602,17 +627,21 @@ thestudio
 │   │   │   ├── AGENT_LLM_PROVIDER_MODEL_MATRIX_2026-03-02.md
 │   │   │   ├── AGENT_PERSONA_STANDARDS_EVIDENCE_2026-03-02.md
 │   │   │   ├── AGENT_RUNTIME_SPLIT_PLAN.md
+│   │   │   ├── AGENT_SCALING_AND_HEARTBEAT_FACTORY.md
+│   │   │   ├── AGENT_SERVICE_KEY_ISOLATION_FACTORY_2026-04-15.md
 │   │   │   ├── APPLICATION_INTELLIGENCE_MAP.md
 │   │   │   ├── BLUEPRINT_MAP.md
 │   │   │   ├── CANARY_BUILD_ARTIFACT_REGRESSION.md
 │   │   │   ├── CHAT_TO_MISSION_FINDINGS_2026-08-12.md
 │   │   │   ├── CURRENT_TODO_FACTORY_2026-12-19.md
+│   │   │   ├── DATA_CLASSIFICATION_POLICY.md
 │   │   │   ├── DEMO_MISSION_SETUP.md
 │   │   │   ├── DEPENDENCY_ABSORPTION_DOCTRINE.md
 │   │   │   ├── DESIGN_TRACEABILITY.md
 │   │   │   ├── DESIGN_VS_BUILD_AUDIT_2026-08-01.md
 │   │   │   ├── EDCP_PHASE_PLAN.md
 │   │   │   ├── ELECTRON_INSTALLER_FACTORY_2026-12-12.md
+│   │   │   ├── ERROR_CODES_FACTORY.md
 │   │   │   ├── EXPANDED_AGENT_ROSTER_PLAN.md
 │   │   │   ├── FULL_APP_CODE_REVIEW_FINDINGS_2026-07-05.md
 │   │   │   ├── FUTURE_FEATURES_2026-12-12.md
@@ -624,18 +653,23 @@ thestudio
 │   │   │   ├── LIVE_E2E_VALIDATION_2026-12-16.md
 │   │   │   ├── LOCAL_FIRST_COMPLIANCE_PLAN.md
 │   │   │   ├── LOGICNODE_SCHEMA.md
+│   │   │   ├── MISSION_CONTROL_README_FACTORY.md
 │   │   │   ├── MISSION_FLOW_V2.md
 │   │   │   ├── MISSION_TAXONOMY.md
+│   │   │   ├── PRIVACY_POLICY.md
 │   │   │   ├── PROJECT_CONTINUITY_BUS.md
 │   │   │   ├── PROTOCOL_BUS_PROGRAM_ROADMAP.md
+│   │   │   ├── PROTOCOL_ENVELOPES_FACTORY_2026-12-18.md
 │   │   │   ├── README.md
 │   │   │   ├── REPO_ZIP_IMPORT_MIGRATION_PLAN.md
 │   │   │   ├── REPOSITORY_BUILD_MAP_2026-06-13.md
 │   │   │   ├── RUNTIME_AND_AGENT_BASE.md
 │   │   │   ├── RUNTIME_QC_AND_TEST_ENVIRONMENTS.md
+│   │   │   ├── SECURITY_COMPLIANCE_MODULE.md
 │   │   │   ├── SEMANTIC_BUS_PLAN.md
 │   │   │   ├── SENSITIVE_CODE_HANDLING_POLICY.md
 │   │   │   ├── TEN_OUT_OF_TEN_ENTERPRISE_PLAN.md
+│   │   │   ├── TERMS_OF_SERVICE.md
 │   │   │   ├── theFactory_Audit_2026-12-12.md
 │   │   │   ├── UPGRADE_RECONCILIATION_PLAN_2026-08-01.md
 │   │   │   ├── WHAT_THEFACTORY_IS_AND_IS_NOT.md
@@ -833,6 +867,7 @@ thestudio
 │   ├── DEVELOPER_GUIDE.md
 │   ├── DEVELOPER_ONBOARDING_GUIDE.md
 │   ├── DIAGRAM_STANDARDS.md
+│   ├── DOCUMENT_HISTORY.md
 │   ├── DOCUMENTATION_INDEX.md
 │   ├── DOCUMENTATION_STANDARDS.md
 │   ├── ELECTRON_INSTALLER.md
@@ -856,6 +891,7 @@ thestudio
 │   ├── PROTOCOL_ENVELOPES.md
 │   ├── README.md
 │   ├── RELEASE_TRUST_PROMOTION_GATE.md
+│   ├── REPOSITORY_BUILD_MAP_2026-12-21.md
 │   ├── ROUTES_REFERENCE.md
 │   ├── SCHEMA_REGISTRY_AND_VERSIONING.md
 │   ├── SECURITY_ALERT_REMEDIATION.md
@@ -899,6 +935,7 @@ thestudio
 │   ├── generate_build_map.py
 │   ├── generate_dev_tls_certs.ps1
 │   ├── generate_dev_tls_certs.sh
+│   ├── generate_doc_index.py
 │   ├── generate_postgres_tls_certs.py
 │   ├── generate_prompt_manifest.py
 │   ├── make_c2pa_cert.py
@@ -918,7 +955,6 @@ thestudio
 │   ├── qualification_gate_summary.py
 │   ├── reliability_qualification.ps1
 │   ├── reliability_qualification.py
-│   ├── restore_full_readme.py
 │   ├── restore_postgres.ps1
 │   ├── rotate_secrets.sh
 │   ├── run_automated_dr_drill.py
@@ -1137,6 +1173,7 @@ thestudio
 │   │   ├── test_export_agent_model_inventory.py
 │   │   ├── test_force_stop_volume_safety.py
 │   │   ├── test_generate_agent_service_keys.py
+│   │   ├── test_generate_doc_index.py
 │   │   ├── test_manage_topology.py
 │   │   ├── test_migrate_object_store.py
 │   │   ├── test_operator_route_auth_matrix_qualification.py
@@ -1239,10 +1276,12 @@ thestudio
 ├── .editorconfig
 ├── .env.enterprise.example
 ├── .env.example
+├── .git-blame-ignore-revs
 ├── .gitattributes
 ├── .gitignore
 ├── .gitleaks.toml
 ├── .pre-commit-config.yaml
+├── .python-version
 ├── .trivyignore
 ├── AGENTS.md
 ├── CHANGELOG.md

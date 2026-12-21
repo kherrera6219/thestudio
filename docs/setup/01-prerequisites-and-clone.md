@@ -1,6 +1,7 @@
 # Step 01 — Prerequisites and Clone
 
-Document version: 2026.12.21
+Document number: TS-1.02
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: Operators and developers

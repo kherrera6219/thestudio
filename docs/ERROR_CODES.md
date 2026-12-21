@@ -1,6 +1,7 @@
 # theStudio — Error Codes
 
-Document version: 2026.12.21
+Document number: TS-3.05
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: Developers, operators, and support

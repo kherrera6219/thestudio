@@ -1,6 +1,7 @@
 # Step 07 — Checks and Troubleshooting
 
-Document version: 2026.12.21
+Document number: TS-1.08
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: Developers, reviewers, and operators

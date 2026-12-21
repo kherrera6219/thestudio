@@ -1,6 +1,7 @@
 # Accessibility Statement — theStudio Console
 
-Document version: 2026.12.21
+Document number: TS-8.03
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Draft; accessibility review required  
 Audience: Operators, users, accessibility reviewers, and legal reviewers

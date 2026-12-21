@@ -1,6 +1,7 @@
 # theStudio Foundation
 
-Document version: 2026.12.21
+Document number: TS-0.09
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents

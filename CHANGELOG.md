@@ -1,5 +1,10 @@
 # Changelog
 
+Document number: TS-0.10
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+
 All notable changes to this project are documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
@@ -12,6 +17,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - New references: `docs/SECURITY_COMPLIANCE_MODULE.md` lists the studio's content, money and platform controls; `MIGRATION.md` has a theFactory → theStudio section; `docs/CURRENT_TODO.md` lists the factory-era names still in code (metric names, bucket, stream, tray labels).
 - Fix: the Compose network `hgr-network` no longer has a fixed name. theStudio and theFactory both named it `hgr-network`, so running both stacks on one machine put their containers on one network where `postgres`, `redis` and `orchestrator` could resolve to either stack.
 - `scripts/validate_documentation.py` checks the roster diagram against `studio/roster.py` instead of factory agent ids; `scripts/generate_build_map.py` writes a dated theStudio build map.
+- Numbered master index and document version control: every current document carries `Document number: TS-<section>.<nn>` and `Document version: <major>.<minor>` (2.0 for this rewrite; 1.x was theFactory). `scripts/generate_doc_index.py` builds the numbered table of contents in `docs/DOCUMENTATION_INDEX.md`; `docs/DOCUMENT_HISTORY.md` records every version, and the docs validator fails on a stale index, a duplicate number or a version without a history row. Rules in `docs/DOCUMENTATION_STANDARDS.md`.
 
 ### Modern code standards (2026-12-21)
 

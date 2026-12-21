@@ -1,6 +1,7 @@
 # theStudio Documentation Index
 
-Document version: 2026.12.21
+Document number: TS-0.02
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: All contributors
@@ -10,108 +11,164 @@ The map of theStudio's current documentation. theFactory-era documents are kept 
 [archive/](archive/); run evidence lives in [evidence/](evidence/). None of those describe
 the current app.
 
-## Start here
+## How to use this index
 
-| Document | What it is |
+Every current document has a number, `TS-<section>.<nn>`, and a version, `<major>.<minor>`,
+in its header. The table of contents below is generated from those headers by
+`python scripts/generate_doc_index.py`, and `scripts/validate_documentation.py` fails when it
+is out of date, when two documents share a number, or when a version has no entry in
+[DOCUMENT_HISTORY.md](DOCUMENT_HISTORY.md). The rules are in
+[DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md#numbering-and-version-control).
+
+New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to TS-1.06
+(setup through the first production), then TS-2.01 (architecture).
+
+| Section | Covers |
 |---|---|
-| [../README.md](../README.md) | What theStudio is, quick start |
-| [00_PRODUCT_OVERVIEW.md](00_PRODUCT_OVERVIEW.md) | The product: brief to delivered video, roles, content rules |
-| [HANDOFF_CURRENT.md](HANDOFF_CURRENT.md) | Where things stand and where to look first |
-| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | What works, known gaps |
-| [CURRENT_TODO.md](CURRENT_TODO.md) | Open work |
-| [STUDIO_FOUNDATION.md](STUDIO_FOUNDATION.md) | How the studio was carved out of theFactory |
-| [../AGENTS.md](../AGENTS.md) | Rules for AI coding agents working in this repo |
+| 0 | Overview, status and change records |
+| 1 | Setup and use |
+| 2 | Architecture |
+| 3 | API and reference |
+| 4 | Service internals |
+| 5 | Operations and runbooks |
+| 6 | Development and quality |
+| 7 | Security and compliance |
+| 8 | Policies and legal |
 
-## Setup and use
+## Table of contents
 
-| Document | What it is |
-|---|---|
-| [setup/README.md](setup/README.md) | Setup guide overview |
-| [setup/01-prerequisites-and-clone.md](setup/01-prerequisites-and-clone.md) | Tools and clone |
-| [setup/02-environment-and-secrets.md](setup/02-environment-and-secrets.md) | `.env`, secrets, provider keys |
-| [setup/03-tls-certificates.md](setup/03-tls-certificates.md) | Local TLS for Redis, Postgres, object store |
-| [setup/04-launch-and-verify-stack.md](setup/04-launch-and-verify-stack.md) | Start and check the stack |
-| [setup/05-first-production.md](setup/05-first-production.md) | First dry run, then first paid production |
-| [setup/06-windows-desktop-build-and-install.md](setup/06-windows-desktop-build-and-install.md) | Build and install the desktop app |
-| [setup/07-verification-gates-and-troubleshooting.md](setup/07-verification-gates-and-troubleshooting.md) | Checks and fixes |
-| [user/GETTING_STARTED.md](user/GETTING_STARTED.md) | First steps in the console |
-| [user/OPERATOR_GUIDE.md](user/OPERATOR_GUIDE.md) | Productions, money and holds, screening, episodes, features |
-| [ELECTRON_INSTALLER.md](ELECTRON_INSTALLER.md) | How the Windows app and installer work |
+<!-- BEGIN GENERATED INDEX: run `python scripts/generate_doc_index.py` -->
 
-## Architecture and reference
+### 0. Overview, status and change records
 
-| Document | What it is |
-|---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Services, domain layer, production end to end |
-| [ARCHITECTURE_DATA_FLOWS.md](ARCHITECTURE_DATA_FLOWS.md) | Brief, run, spend, render, keys, identity, observability flows |
-| [ARCHITECTURE_DIAGRAMS.md](ARCHITECTURE_DIAGRAMS.md) | All diagrams, generated from [diagrams/](diagrams/README.md) |
-| [API_INTEGRATION_GUIDE.md](API_INTEGRATION_GUIDE.md) | Using the gateway API |
-| [api/README.md](api/README.md) | OpenAPI contracts |
-| [ROUTES_REFERENCE.md](ROUTES_REFERENCE.md) | Every gateway and orchestrator route |
-| [SETTINGS_REFERENCE.md](SETTINGS_REFERENCE.md) | Environment variables |
-| [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md) | Orchestrator startup, background tasks, middleware |
-| [STORAGE_LAYER.md](STORAGE_LAYER.md) | Database, migrations, storage modules |
-| [MODELS_AND_DOMAIN_SCHEMA.md](MODELS_AND_DOMAIN_SCHEMA.md) | Brief, statuses, roster, request bodies |
-| [SUPPORTING_MODULES.md](SUPPORTING_MODULES.md) | Orchestrator modules outside the studio layer |
-| [LLM_DELEGATION.md](LLM_DELEGATION.md) | Text model calls |
-| [LLM_SAFETY_AND_DOCUMENT_PARSER.md](LLM_SAFETY_AND_DOCUMENT_PARSER.md) | Outbound safety checks |
-| [PROMPT_REGISTRY_AND_ASSETS.md](PROMPT_REGISTRY_AND_ASSETS.md) | Versioned prompts |
-| [PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md) | Protocol bus messages |
-| [SCHEMA_REGISTRY_AND_VERSIONING.md](SCHEMA_REGISTRY_AND_VERSIONING.md) | JSON schemas and versioning |
-| [KNOWLEDGE_LAKE_AND_EMBEDDINGS.md](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md) | Qdrant, Neo4j and embeddings (not used by studio code yet) |
-| [OBJECT_STORE_MIGRATION.md](OBJECT_STORE_MIGRATION.md) | Object store and the MinIO to SeaweedFS move |
-| [AGENT_SCALING_AND_HEARTBEAT.md](AGENT_SCALING_AND_HEARTBEAT.md) | Role heartbeats and workload |
-| [AGENT_SERVICE_KEY_ISOLATION.md](AGENT_SERVICE_KEY_ISOLATION.md) | Per-role service keys |
-| [ERROR_CODES.md](ERROR_CODES.md) | Error codes and HTTP mapping |
-| [METRICS_SOURCE_MODULES.md](METRICS_SOURCE_MODULES.md) | Every metric and where it is defined |
-| [TRACING.md](TRACING.md) | OpenTelemetry and Jaeger |
+| No. | Document | Version | Last updated | Status |
+|---|---|---|---|---|
+| TS-0.01 | [theStudio](../README.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.02 | [theStudio Documentation Index](DOCUMENTATION_INDEX.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.03 | [Document History](DOCUMENT_HISTORY.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.04 | [theStudio Docs](README.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.05 | [Product Overview](00_PRODUCT_OVERVIEW.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
-## Operations
+### 1. Setup and use
 
-| Document | What it is |
-|---|---|
-| [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) | Daily checks, stuck productions, recovery |
-| [DEPLOYMENT_DR_PLAYBOOK.md](DEPLOYMENT_DR_PLAYBOOK.md) | Deploy, roll back, back up, restore |
-| [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.md) | Metrics, alerts, traces, logs |
-| [COMPOSE_ENVIRONMENT_PROFILES.md](COMPOSE_ENVIRONMENT_PROFILES.md) | Compose files, networks, dev/staging/prod |
-| [runbooks/dr_validation_runbook.md](runbooks/dr_validation_runbook.md) | DR drill |
-| [runbooks/optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) | Neo4j and object store alerts |
-| [runbooks/protocol_bus_incident_runbook.md](runbooks/protocol_bus_incident_runbook.md) | Protocol bus incidents |
-| [runbooks/qualification_matrix_runbook.md](runbooks/qualification_matrix_runbook.md) | Weekly qualification |
+| No. | Document | Version | Last updated | Status |
+|---|---|---|---|---|
+| TS-1.01 | [theStudio Setup Guide](setup/README.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.02 | [Step 01 — Prerequisites and Clone](setup/01-prerequisites-and-clone.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.03 | [Step 02 — Environment and Secrets](setup/02-environment-and-secrets.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.04 | [Step 03 — TLS Certificates](setup/03-tls-certificates.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.05 | [Step 04 — Launch and Verify the Stack](setup/04-launch-and-verify-stack.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.08 | [Step 07 — Checks and Troubleshooting](setup/07-verification-gates-and-troubleshooting.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.0 | 2026-12-21 | Canonical |
 
-## Development and quality
+### 2. Architecture
 
-| Document | What it is |
-|---|---|
-| [DEVELOPER_ONBOARDING_GUIDE.md](DEVELOPER_ONBOARDING_GUIDE.md) | First day as a contributor |
-| [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) | Day-to-day development |
-| [TESTING_QUALITY_GATES.md](TESTING_QUALITY_GATES.md) | Tests, coverage, CI |
-| [codex/DEFINITION_OF_DONE.md](codex/DEFINITION_OF_DONE.md) | When a change is done |
-| [codex/REVIEW_CHECKLIST.md](codex/REVIEW_CHECKLIST.md) | Review checklist |
-| [DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md) | How docs are written and checked |
-| [DIAGRAM_STANDARDS.md](DIAGRAM_STANDARDS.md) | How diagrams are written and checked |
-| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution rules |
-| [../MIGRATION.md](../MIGRATION.md) | Breaking changes and how to migrate |
-| [../CHANGELOG.md](../CHANGELOG.md) | Release history |
+| No. | Document | Version | Last updated | Status |
+|---|---|---|---|---|
+| TS-2.01 | [Architecture — theStudio](ARCHITECTURE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-2.02 | [Architecture Data Flows](ARCHITECTURE_DATA_FLOWS.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-2.03 | [Architecture Diagrams](ARCHITECTURE_DIAGRAMS.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-2.04 | [theStudio Diagrams](diagrams/README.md) | 2.0 | 2026-12-21 | Canonical |
 
-## Security, release and policy
+### 3. API and reference
 
-| Document | What it is |
-|---|---|
-| [../SECURITY.md](../SECURITY.md) | Reporting vulnerabilities, security model |
-| [ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) | Why API keys plus OIDC |
-| [SECURITY_COMPLIANCE_MODULE.md](SECURITY_COMPLIANCE_MODULE.md) | Security controls |
-| [SECURITY_ALERT_REMEDIATION.md](SECURITY_ALERT_REMEDIATION.md) | Handling scanner alerts |
-| [COMPLIANCE_EVIDENCE_MAPPING.md](COMPLIANCE_EVIDENCE_MAPPING.md) | Controls mapped to evidence |
-| [DATA_CLASSIFICATION_POLICY.md](DATA_CLASSIFICATION_POLICY.md) | Data classes and handling |
-| [RELEASE_TRUST_PROMOTION_GATE.md](RELEASE_TRUST_PROMOTION_GATE.md) | Release gate |
-| [MODEL_PROMOTION_GOVERNANCE.md](MODEL_PROMOTION_GOVERNANCE.md) | Changing default models |
-| [PRODUCTION_STANDARDS_REFERENCES.md](PRODUCTION_STANDARDS_REFERENCES.md) | External standards referenced |
-| [PRIVACY_POLICY.md](PRIVACY_POLICY.md), [TERMS_OF_SERVICE.md](TERMS_OF_SERVICE.md), [ACCESSIBILITY_STATEMENT.md](ACCESSIBILITY_STATEMENT.md), [LICENSE_STRATEGY.md](LICENSE_STRATEGY.md) | Policies |
+| No. | Document | Version | Last updated | Status |
+|---|---|---|---|---|
+| TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-3.02 | [API Reference](api/README.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-3.07 | [Schema Registry and Versioning](SCHEMA_REGISTRY_AND_VERSIONING.md) | 2.0 | 2026-12-21 | Canonical (Governance) |
+| TS-3.08 | [Protocol Envelopes](PROTOCOL_ENVELOPES.md) | 2.0 | 2026-12-21 | Canonical |
 
-## Generated
+### 4. Service internals
 
-| Document | What it is |
-|---|---|
-| `REPOSITORY_BUILD_MAP_<date>.md` | File-by-file map, generated by `python scripts/generate_build_map.py` |
-| [openapi/](openapi/) | Exported OpenAPI specs (`python scripts/export_openapi.py`) |
+| No. | Document | Version | Last updated | Status |
+|---|---|---|---|---|
+| TS-4.01 | [Orchestrator Service — `main.py` Reference](ORCHESTRATOR_MAIN.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.02 | [Storage Layer Reference](STORAGE_LAYER.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.03 | [Supporting Modules Reference](SUPPORTING_MODULES.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.04 | [LLM Delegation Layer](LLM_DELEGATION.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.05 | [LLM Safety Checks](LLM_SAFETY_AND_DOCUMENT_PARSER.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.06 | [Prompt Registry and Prompt Assets](PROMPT_REGISTRY_AND_ASSETS.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.07 | [Qdrant, Neo4j and Embeddings](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.08 | [Role Heartbeats and Workload](AGENT_SCALING_AND_HEARTBEAT.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.09 | [Role Service Keys](AGENT_SERVICE_KEY_ISOLATION.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.10 | [Metrics Source Modules Reference](METRICS_SOURCE_MODULES.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-4.11 | [OpenTelemetry Tracing](TRACING.md) | 2.0 | 2026-12-21 | Canonical |
+
+### 5. Operations and runbooks
+
+| No. | Document | Version | Last updated | Status |
+|---|---|---|---|---|
+| TS-5.01 | [Operations Runbook](OPERATIONS_RUNBOOK.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-5.02 | [Deployment, Backup & Disaster Recovery Playbook](DEPLOYMENT_DR_PLAYBOOK.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-5.03 | [Observability Stack](OBSERVABILITY_STACK.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-5.04 | [Compose Environment Profiles](COMPOSE_ENVIRONMENT_PROFILES.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-5.05 | [Object store: MinIO → SeaweedFS](OBJECT_STORE_MIGRATION.md) | 2.0 | 2026-12-21 | Implemented (compose default); local data migration is an operator step |
+| TS-5.06 | [Disaster Recovery Validation Runbook](runbooks/dr_validation_runbook.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-5.07 | [Incident Runbook — Optional Data-Plane (Neo4j / Object Storage)](runbooks/optional_data_plane_incident_runbook.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-5.08 | [Incident Runbook — Protocol Bus](runbooks/protocol_bus_incident_runbook.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-5.09 | [Qualification Matrix Runbook](runbooks/qualification_matrix_runbook.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-5.10 | [C2PA signer](../deploy/c2pa/README.md) | 2.0 | 2026-12-21 | Canonical |
+
+### 6. Development and quality
+
+| No. | Document | Version | Last updated | Status |
+|---|---|---|---|---|
+| TS-6.01 | [Contributing to theStudio](../CONTRIBUTING.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.02 | [AGENTS.md — theStudio](../AGENTS.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.03 | [Developer Guide](DEVELOPER_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.04 | [Developer Onboarding Guide](DEVELOPER_ONBOARDING_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.06 | [Documentation Standards](DOCUMENTATION_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.07 | [Diagram Standards](DIAGRAM_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.08 | [Definition of Done — theStudio](codex/DEFINITION_OF_DONE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.09 | [PR Review Checklist — theStudio](codex/REVIEW_CHECKLIST.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.10 | [Release Trust and Promotion Gate](RELEASE_TRUST_PROMOTION_GATE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.11 | [Model Promotion Governance](MODEL_PROMOTION_GOVERNANCE.md) | 2.0 | 2026-12-21 | Canonical |
+
+### 7. Security and compliance
+
+| No. | Document | Version | Last updated | Status |
+|---|---|---|---|---|
+| TS-7.01 | [Security Policy](../SECURITY.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-7.02 | [Security and Compliance Controls](SECURITY_COMPLIANCE_MODULE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-7.03 | [ADR - Security Model: API Keys vs JWT/OIDC (2026-03-04)](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) | 2.0 | 2026-12-21 | Accepted |
+| TS-7.04 | [Data Classification Policy](DATA_CLASSIFICATION_POLICY.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-7.05 | [Compliance Evidence Mapping](COMPLIANCE_EVIDENCE_MAPPING.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-7.06 | [Security alert remediation (2026-08-21)](SECURITY_ALERT_REMEDIATION.md) | 2.0 | 2026-12-21 | Historical |
+| TS-7.07 | [Production Standards References](PRODUCTION_STANDARDS_REFERENCES.md) | 2.0 | 2026-12-21 | Canonical |
+
+### 8. Policies and legal
+
+| No. | Document | Version | Last updated | Status |
+|---|---|---|---|---|
+| TS-8.01 | [Privacy Policy — theStudio](PRIVACY_POLICY.md) | 2.0 | 2026-12-21 | Draft; legal review required |
+| TS-8.02 | [Terms of Service — theStudio](TERMS_OF_SERVICE.md) | 2.0 | 2026-12-21 | Draft; legal review required |
+| TS-8.03 | [Accessibility Statement — theStudio Console](ACCESSIBILITY_STATEMENT.md) | 2.0 | 2026-12-21 | Draft; accessibility review required |
+| TS-8.04 | [License Strategy](LICENSE_STRATEGY.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-8.05 | [Contributor License Agreement (CLA)](../CLA.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-8.06 | [Code of Conduct](../CODE_OF_CONDUCT.md) | 2.0 | 2026-12-21 | Canonical |
+
+### Generated (unnumbered)
+
+- [REPOSITORY_BUILD_MAP_2026-12-21.md](REPOSITORY_BUILD_MAP_2026-12-21.md)
+
+<!-- END GENERATED INDEX -->
+
+Also generated, not numbered: the OpenAPI specs in [openapi/](openapi/)
+(`python scripts/export_openapi.py`).

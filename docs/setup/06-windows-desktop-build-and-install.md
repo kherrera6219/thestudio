@@ -1,6 +1,7 @@
 # Step 06 — Windows Desktop App
 
-Document version: 2026.12.21
+Document number: TS-1.07
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: Windows operators and release engineers

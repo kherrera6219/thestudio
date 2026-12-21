@@ -1,6 +1,7 @@
 # Security alert remediation (2026-08-21)
 
-Document version: 2026.12.21
+Document number: TS-7.06
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Historical
 Audience: Maintainers and security reviewers

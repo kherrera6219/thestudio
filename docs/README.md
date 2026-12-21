@@ -1,6 +1,7 @@
 # theStudio Docs
 
-Document version: 2026.12.21
+Document number: TS-0.04
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors

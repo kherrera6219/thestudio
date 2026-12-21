@@ -1,6 +1,7 @@
 # Object store: MinIO → SeaweedFS
 
-Document version: 2026.12.21
+Document number: TS-5.05
+Document version: 2.0
 Last updated: 2026-12-21
 Status: Implemented (compose default); local data migration is an operator step
 Audience: Maintainers and operators
