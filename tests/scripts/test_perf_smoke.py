@@ -30,9 +30,10 @@ def test_parse_args_defaults(monkeypatch) -> None:
 
 def test_run_returns_zero_when_thresholds_met(monkeypatch, capsys) -> None:
     async def _send_success(_client, _base_url, _index, _semaphore, **_kwargs):
-        return perf_smoke.Sample(status_code=200, latency_seconds=0.05)
+        return [perf_smoke.Sample(status_code=201, latency_seconds=0.05),
+                perf_smoke.Sample(status_code=200, latency_seconds=0.02)]
 
-    monkeypatch.setattr(perf_smoke, "_send_mission", _send_success)
+    monkeypatch.setattr(perf_smoke, "_send_production_flow", _send_success)
     args = argparse.Namespace(
         base_url="http://localhost:8200",
         requests=5,
@@ -52,10 +53,12 @@ def test_run_returns_zero_when_thresholds_met(monkeypatch, capsys) -> None:
 def test_run_returns_one_when_success_rate_or_latency_fail(monkeypatch, capsys) -> None:
     async def _send_mixed(_client, _base_url, index, _semaphore, **_kwargs):
         if index == 0:
-            return perf_smoke.Sample(status_code=500, latency_seconds=0.2)
-        return perf_smoke.Sample(status_code=200, latency_seconds=2.5)
+            return [perf_smoke.Sample(status_code=500, latency_seconds=0.2),
+                    perf_smoke.Sample(status_code=599, latency_seconds=0.0)]
+        return [perf_smoke.Sample(status_code=201, latency_seconds=2.5),
+                perf_smoke.Sample(status_code=200, latency_seconds=2.5)]
 
-    monkeypatch.setattr(perf_smoke, "_send_mission", _send_mixed)
+    monkeypatch.setattr(perf_smoke, "_send_production_flow", _send_mixed)
     args = argparse.Namespace(
         base_url="http://localhost:8200",
         requests=3,
@@ -71,3 +74,25 @@ def test_run_returns_one_when_success_rate_or_latency_fail(monkeypatch, capsys) 
     assert exit_code == 1
     assert "FAIL: success rate" in output
     assert "FAIL: p95" in output
+
+
+def test_production_flow_creates_then_reads() -> None:
+    import httpx
+
+    seen: list[tuple[str, str, str | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, request.headers.get("X-API-Key")))
+        if request.method == "POST":
+            return httpx.Response(201, json={"production_id": "prod-1"})
+        return httpx.Response(200, json={"production_id": "prod-1"})
+
+    async def flow():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await perf_smoke._send_production_flow(
+                client, "http://gw", 3, asyncio.Semaphore(1), api_key="k"
+            )
+
+    samples = asyncio.run(flow())
+    assert [s.status_code for s in samples] == [201, 200]
+    assert seen == [("POST", "/v1/productions", "k"), ("GET", "/v1/productions/prod-1", "k")]

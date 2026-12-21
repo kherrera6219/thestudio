@@ -10,7 +10,7 @@ force-stop:
 topology:
 	@python scripts/compose_topology.py
 
-.PHONY: check-env up down down-wipe up-condensed down-condensed down-condensed-wipe validate lint test test-ui test-ui-e2e test-fast test-live-extended eval-ai audit phase13-smoke promotion-gate release-evidence-verify qualification-summary dora-metrics compose-validate sweep openapi predeploy backup backup-verify dr dr-ps1 perf reliability oidc-matrix monitor-up monitor-down monitor-down-wipe agent-keys tls-certs prune-audit
+.PHONY: check-env up down down-wipe up-condensed down-condensed down-condensed-wipe validate lint test test-ui test-ui-e2e test-fast test-live-extended eval-ai audit promotion-gate release-evidence-verify qualification-summary dora-metrics compose-validate sweep openapi predeploy backup backup-verify dr dr-ps1 perf reliability oidc-matrix monitor-up monitor-down monitor-down-wipe agent-keys tls-certs prune-audit
 # validate: full pre-merge gate — lint + schema check + pytest + UI lint/test
 
 up: check-env tls-certs
@@ -119,9 +119,6 @@ eval:
 
 audit:
 	python scripts/production_review_audit.py
-
-phase13-smoke:
-	python scripts/phase13_smoke.py
 
 promotion-gate:
 	python scripts/export_agent_model_inventory.py \

@@ -917,6 +917,7 @@ def row_to_shot(row: Any) -> dict[str, Any]:
         "dialogue": row[9],
         "characters": _json_to_list(row[10]),
         "vfx": metadata.get("vfx") is True,
+        "narration": str(metadata.get("narration") or ""),
         "status": row[11],
         "selected_take_id": row[12],
         "metadata": metadata,

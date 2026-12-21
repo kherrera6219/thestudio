@@ -126,6 +126,9 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     parts.append(f"Look: {style_bible(brief)}")
     if shot.get("dialogue"):
         parts.append(f'Dialogue: "{shot["dialogue"]}"')
+    elif shot.get("narration"):
+        # The narrator is added in post; the clip itself carries no speech.
+        parts.append("No one speaks on screen; ambient sound only")
     feedback = str((shot.get("metadata") or {}).get("qc_feedback") or "").strip()
     if feedback:
         # Creative QC sent the last take back (build-out PR 8): say what to fix.

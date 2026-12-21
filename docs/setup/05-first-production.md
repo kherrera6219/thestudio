@@ -114,5 +114,8 @@ Files signed with the local signer show as valid but from an untrusted signer. S
 | A prompt is refused | The studio rewrites refused prompts once; read the shot's notes and change the brief. |
 | No master | `docker compose -f deploy/docker-compose.yaml logs render-worker orchestrator`. |
 | Placeholder media in a real run | `STUDIO_MEDIA_PROVIDER` is still `dry-run`. |
+| Shots held with "Legal's model could not review the prompt" | A text model key (Gemini, OpenAI or Claude) is missing or failing. Fix it, or set `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS=1` to accept the phrase screen alone. |
+| QC stops with "not reviewed" | Creative QC's model could not look at the shot. Fix the text model key, or set `STUDIO_ALLOW_UNREVIEWED_QC=1`. |
+| "the studio is already working on this production" | Another step (a run, shoot, render or storyboard) is still going. Wait for it to finish. |
 
 **Next step:** [Step 06 — Windows Desktop Build & Install](06-windows-desktop-build-and-install.md)

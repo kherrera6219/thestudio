@@ -33,6 +33,9 @@ class Shot:
     dialogue: str = ""
     camera: str = ""
     vfx: bool = False
+    # A voice-over line over the shot (explainers, faceless videos), spoken by a
+    # narrator the studio generates with text-to-speech, not by the video model.
+    narration: str = ""
 
 
 @dataclass(slots=True)

@@ -28,7 +28,13 @@ from . import storage_spend, studio_generation
 from .studio import bible, routing
 from .studio import shoot as plan
 from .studio.brief import normalize_brief
-from .studio.media_providers import MediaKind, MediaProviderRegistry, MediaRequest, ProviderError
+from .studio.media_providers import (
+    MediaKind,
+    MediaProviderRegistry,
+    MediaRequest,
+    ProviderCharged,
+    ProviderError,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -78,20 +84,35 @@ async def run_job(
     shot_id: str | None = None,
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Reserve, generate, store and record one asset. Releases the reservation on failure."""
+    """Reserve, generate, store and record one asset.
+
+    The reservation is released only when nothing was bought: a rights block,
+    a refusal, or a provider error before the provider took the job. Once the
+    provider has billed (a result came back, or a job it accepted was lost),
+    the cost settles against the caps even when storing or recording fails.
+    """
     estimate = registry.estimate(media)
     reservation = await asyncio.to_thread(
         storage_spend.reserve, settings, production_id, estimate, purpose=role
     )
+    rid = reservation["reservation_id"]
+    paid: float | None = None
     try:
-        generation = await studio_generation.with_vault(vault, lambda: studio_generation.generate(registry, media))
+        try:
+            generation = await studio_generation.with_vault(
+                vault, lambda: studio_generation.generate(registry, media)
+            )
+        except ProviderCharged as exc:
+            paid = exc.cost_usd
+            raise
+        result = generation.result
+        paid = float(result.cost_usd or 0)
         try:
             stored = await asyncio.to_thread(
-                studio_generation.store, settings, production_id, generation.result
+                studio_generation.store, settings, production_id, result
             )
         except RuntimeError as exc:
             raise StorageUnavailable(str(exc)) from exc
-        result = generation.result
         return await asyncio.to_thread(
             lambda: sp.record_asset(
                 settings,
@@ -111,11 +132,23 @@ async def run_job(
                     "bytes": int(stored.get("bytes") or 0),
                     **(metadata or {}),
                 },
-                reservation_id=reservation["reservation_id"],
+                reservation_id=rid,
             )
         )
-    except BaseException:
-        await asyncio.to_thread(storage_spend.release, settings, reservation["reservation_id"])
+    except BaseException as exc:
+        if paid is None:
+            await asyncio.to_thread(storage_spend.release, settings, rid)
+        else:
+            note = type(exc).__name__
+            try:
+                await asyncio.to_thread(
+                    functools.partial(
+                        storage_spend.settle_without_asset,
+                        settings, production_id, rid, paid, note=note,
+                    )
+                )
+            except Exception:  # noqa: BLE001 - keep the original error; the sweeper retries
+                LOGGER.warning("could not settle paid job %s", rid, exc_info=True)
         raise
 
 
@@ -225,6 +258,10 @@ async def run_shoot(
         raise LookupError("production not found")
     if production["status"] not in SHOOTABLE_STATUSES:
         raise sp.pr.ProductionError("the shoot starts after the brief locks")
+    # Money held by jobs that died with an earlier process counts, then frees the cap.
+    await asyncio.to_thread(
+        functools.partial(storage_spend.settle_interrupted, settings, production_id=production_id)
+    )
     shot_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
     if not shot_plan:
         raise sp.pr.ProductionError("write the script before the shoot")

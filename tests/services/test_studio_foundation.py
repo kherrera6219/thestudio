@@ -209,7 +209,8 @@ def _scenes():
     return [
         shots.Scene("s1", "Flood", [
             shots.Shot("1A", "s1", "Boat drifts", 6, characters=["Boat"], location="flooded city"),
-            shots.Shot("1B", "s1", "Wide of city", 5, location="flooded city"),
+            shots.Shot("1B", "s1", "Wide of city", 5, location="flooded city",
+                       narration="The city went under in a night."),
         ]),
         shots.Scene("s2", "Reunion", [
             shots.Shot("2A", "s2", "Girl finds boat", 8, characters=["Girl", "Boat"],
@@ -256,8 +257,11 @@ def test_cost_estimate_lines_and_budget_gate():
     )
     est = cost.estimate_production_cost(_scenes(), rates, reference_images=3)
     assert est.shots == 3 and est.runtime_s == 19
-    assert est.lines["video"] == pytest.approx(19 * 0.5 * 1.5)
-    assert est.lines["voice"] == pytest.approx(8 * 0.02, abs=0.01)
+    assert est.lines["video"] == pytest.approx(3 * 8 * 0.5 * 1.5)  # 8 s billed per shot with references
+    no_refs = cost.estimate_production_cost(_scenes(), rates)
+    assert no_refs.lines["video"] == pytest.approx(sum(cost.billed_clip_seconds(s.duration_s, with_references=False) for sc in _scenes() for s in sc.shots) * 0.5 * 1.5)
+    # Only narration is synthesized; dialogue comes with the clip.
+    assert est.lines["voice"] == pytest.approx(5 * 0.02, abs=0.01)
     assert est.total_usd == pytest.approx(sum(est.lines.values()))
     assert cost.check_budget(est, 100) == []
     assert "exceeds" in cost.check_budget(est, 1)[0]

@@ -62,6 +62,19 @@ class ProviderError(RuntimeError):
     """The provider failed for another reason (network, quota, bad answer)."""
 
 
+class ProviderCharged(ProviderError):
+    """The provider took the job and may bill it, but no usable result came back.
+
+    For example a long-running video job that did not finish before the poll
+    gave up, or a finished clip whose download failed. The job's cost is
+    charged, not released, so a retry cannot quietly pay twice past the caps.
+    """
+
+    def __init__(self, message: str, *, cost_usd: float) -> None:
+        super().__init__(message)
+        self.cost_usd = max(0.0, float(cost_usd or 0))
+
+
 @runtime_checkable
 class MediaProvider(Protocol):
     name: str

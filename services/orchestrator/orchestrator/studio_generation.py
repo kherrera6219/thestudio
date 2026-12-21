@@ -41,6 +41,9 @@ LOGGER = logging.getLogger(__name__)
 
 REWRITER_AGENT_ID: Final[str] = "STUDIO-14-DP"
 PROVIDER_ENV: Final[str] = "STUDIO_MEDIA_PROVIDER"
+# A prompt goes to a paid provider only after Legal's model has read it. With
+# this set, the phrase screen alone is enough when no model can review.
+PHRASE_ONLY_ENV: Final[str] = "STUDIO_ALLOW_PHRASE_ONLY_PROMPTS"
 SUPPORTED_PROVIDERS: Final[tuple[str, ...]] = ("gemini", "dry-run")
 _EXTENSIONS: Final[dict[str, str]] = {
     "image/png": "png",
@@ -52,10 +55,17 @@ _EXTENSIONS: Final[dict[str, str]] = {
 
 
 class GenerationBlocked(RuntimeError):
-    """Legal flagged the prompt; nothing was generated or charged."""
+    """Legal flagged the prompt, or could not review it; nothing was generated or charged."""
 
     def __init__(self, review: rights.RightsReview) -> None:
-        super().__init__("the prompt did not clear the rights review")
+        if review.flags or review.phrase_flags:
+            message = "the prompt did not clear the rights review"
+        else:
+            message = (
+                "Legal's model could not review the prompt, so it was held "
+                f"(set {PHRASE_ONLY_ENV}=1 to allow the phrase screen alone)"
+            )
+        super().__init__(message)
         self.review = review
 
 
@@ -221,8 +231,21 @@ async def review_prompt(prompt: str) -> rights.RightsReview:
     )
 
 
+def phrase_only_allowed() -> bool:
+    """Whether a prompt may go out on the phrase screen alone.
+
+    Dry runs generate placeholders and spend nothing, so they never wait for a
+    model review; real providers do unless ``STUDIO_ALLOW_PHRASE_ONLY_PROMPTS``.
+    """
+    if provider_name() == "dry-run":
+        return True
+    return os.getenv(PHRASE_ONLY_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _blocks(review: rights.RightsReview) -> bool:
-    return bool(review.flags or review.phrase_flags)
+    if review.flags or review.phrase_flags:
+        return True
+    return review.checked_by != rights.CHECKED_BY_MODEL and not phrase_only_allowed()
 
 
 def _rewrite_prompt_text(prompt: str, reason: str) -> str:

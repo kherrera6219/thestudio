@@ -2,7 +2,6 @@ import type {
   GatewayHealth,
   LiveStateStreamEvent,
   ProductionActivityEvent,
-  MissionRecord,
   OperationsAgentIntegrationsSnapshot,
   OperationsAgentsSnapshot,
   OperationsAlertRecord,
@@ -295,10 +294,6 @@ export function parseLiveStateStreamMessage(raw: string): LiveStateStreamEvent |
   }
 }
 
-export async function listMissions(limit: number): Promise<MissionRecord[]> {
-  return fetchJson<MissionRecord[]>(missionApiUrl(`/v1/missions?limit=${limit}`));
-}
-
 export type MissionOutputFolderStatus = {
   missionId: string;
   path: string;
@@ -539,6 +534,8 @@ export type StudioShot = {
   duration_s: number | null;
   status: string;
   dialogue: string;
+  /** Voice-over spoken by the narrator over this shot (explainers, faceless videos). */
+  narration?: string;
   characters: string[];
   metadata: { qc?: { verdict?: string; overall?: number | null; issues?: string[] }; qc_redos?: number };
 };

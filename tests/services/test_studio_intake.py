@@ -32,7 +32,7 @@ def test_runtime_estimate_prices_every_line() -> None:
     )
     est = cost.estimate_from_runtime(90, rates, characters=2, locations=1)
     assert est.shots == 15 and est.runtime_s == 90
-    assert est.lines["video"] == pytest.approx(16.2)
+    assert est.lines["video"] == pytest.approx(15 * 8 * 0.12 * 1.5)  # 8 s billed per shot with references
     assert est.lines["reference_images"] == pytest.approx(8 * 0.04)
     assert est.lines["storyboard"] == pytest.approx(0.6)
     assert est.lines["quality_review"] == pytest.approx(1.35)
@@ -278,10 +278,11 @@ def test_producer_chat_rights_and_lock_routes(client, db, monkeypatch) -> None: 
     too_low = client.post(f"/internal/productions/{pid}/lock-brief", json={"cost_cap_usd": 5})
     assert too_low.status_code == 409
     locked = client.post(f"/internal/productions/{pid}/lock-brief",
-                         json={"cost_cap_usd": 30, "cost_estimate_usd": 25})
+                         json={"cost_cap_usd": 40, "cost_estimate_usd": 25})
     assert locked.status_code == 200, locked.text
     data = locked.json()
-    assert data["status"] == "brief_locked" and data["cost_estimate_usd"] == 25.0
+    # The studio keeps the higher of the given and the computed estimate.
+    assert data["status"] == "brief_locked" and data["cost_estimate_usd"] >= 25.0
     assert data["metadata"]["estimate_at_lock"]["basis"] == "runtime"
     assert client.post(f"/internal/productions/{pid}/producer",
                        json={"message": "more"}).status_code == 409

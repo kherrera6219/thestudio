@@ -780,8 +780,34 @@ async def generate_storyboard(
         p in {"tiktok", "youtube_shorts", "instagram_reels"}
         for p in (production.get("brief") or {}).get("platforms") or []
     ) else "16:9"
-    made = 0
     failures: list[dict[str, Any]] = []
+    _claim(request.app, pid, "storyboard")
+    try:
+        await _make_storyboard_frames(request, production, payload, frames, aspect, failures)
+    finally:
+        _release_claim(request.app, pid, "storyboard")
+    made = sum(1 for f in frames if f.pop("_made_now", False))
+    script["storyboard"] = frames
+    await _call(request, sp.update_production, pid, metadata={"script": script})
+    return {
+        "production_id": pid,
+        "generated": made,
+        "failed": failures,
+        "remaining": sum(1 for f in frames if f.get("status") == "planned"),
+        "storyboard": frames,
+    }
+
+
+async def _make_storyboard_frames(
+    request: Request,
+    production: dict[str, Any],
+    payload: StoryboardRequest,
+    frames: list[dict[str, Any]],
+    aspect: str,
+    failures: list[dict[str, Any]],
+) -> None:
+    """Generate up to ``payload.limit`` planned frames; marks each frame made now."""
+    made = 0
     for frame in frames:
         if frame.get("status") != "planned" or made >= payload.limit:
             continue
@@ -800,19 +826,48 @@ async def generate_storyboard(
             continue
         frame["status"] = "generated"
         frame["asset_id"] = asset["asset_id"]
+        frame["_made_now"] = True
         production["cost_actual_usd"] = (production.get("cost_actual_usd") or 0) + (
             asset.get("cost_usd") or 0
         )
         made += 1
-    script["storyboard"] = frames
-    await _call(request, sp.update_production, pid, metadata={"script": script})
-    return {
-        "production_id": pid,
-        "generated": made,
-        "failed": failures,
-        "remaining": sum(1 for f in frames if f.get("status") == "planned"),
-        "storyboard": frames,
-    }
+
+
+def _busy(app: Any) -> dict[str, str]:
+    """Which job holds each production right now (one at a time per production)."""
+    busy = getattr(app.state, "studio_busy", None)
+    if busy is None:
+        busy = {}
+        app.state.studio_busy = busy
+    return busy
+
+
+def _claim(app: Any, pid: str, job: str) -> None:
+    """Hold the production for one job, or answer 409 if another job holds it.
+
+    Shoots, QC, production runs, renders, storyboards and media cleanup all
+    claim the same hold, so two of them can never generate (and pay for) the
+    same shots at once.
+    """
+    busy = _busy(app)
+    holder = busy.get(pid)
+    if holder is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"the studio is already working on this production ({holder})",
+        )
+    busy[pid] = job
+
+
+def _release_claim(app: Any, pid: str, job: str) -> None:
+    busy = _busy(app)
+    if busy.get(pid) == job:
+        busy.pop(pid, None)
+
+
+def _claim_task(app: Any, pid: str, job: str, task: asyncio.Task[Any]) -> None:
+    """Keep the hold until a background job's task ends."""
+    task.add_done_callback(lambda _done: _release_claim(app, pid, job))
 
 
 def _shoot_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
@@ -836,14 +891,12 @@ async def start_shoot(
     if production["status"] == "in_review":
         raise HTTPException(status_code=409, detail="the production is in review")
     tasks = _shoot_tasks(request.app)
-    running = tasks.get(pid)
-    if running is not None and not running.done():
-        raise HTTPException(status_code=409, detail="a shoot is already running")
     try:
         studio_generation.registry_for(payload.vault)
     except LookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     settings = request.app.state.settings
+    _claim(request.app, pid, "shoot")
 
     async def _run() -> dict[str, Any]:
         return await studio_shoot.run_shoot(
@@ -857,9 +910,12 @@ async def start_shoot(
             raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
         except pr.ProductionError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+        finally:
+            _release_claim(request.app, pid, "shoot")
         return {"production_id": pid, "running": False, **report}
     task = asyncio.create_task(_run(), name=f"studio-shoot-{pid}")
     tasks[pid] = task
+    _claim_task(request.app, pid, "shoot", task)
 
     def _log_failure(done: asyncio.Task[Any]) -> None:
         if not done.cancelled() and done.exception() is not None:
@@ -902,6 +958,7 @@ async def get_studio_spend(
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
     """This month's settled and reserved generation spend against the monthly cap."""
+    await _call(request, storage_spend.settle_interrupted)
     return await _call(request, storage_spend.spend_summary, period)
 
 
@@ -931,9 +988,6 @@ async def start_render(
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
     tasks = _render_tasks(request.app)
-    running = tasks.get(pid)
-    if running is not None and not running.done():
-        raise HTTPException(status_code=409, detail="a render is already running")
     try:
         client = studio_render.default_client()
     except studio_render.RenderUnavailable as exc:
@@ -946,6 +1000,7 @@ async def start_render(
         )
 
     if payload.wait:
+        _claim(request.app, pid, "render")
         try:
             report = await _run()
         except LookupError as exc:
@@ -956,6 +1011,8 @@ async def start_render(
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except studio_render.RenderFailed as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
+        finally:
+            _release_claim(request.app, pid, "render")
         return {"production_id": pid, "running": False, **report}
     if production["status"] not in {"in_production", "in_review"}:
         raise HTTPException(
@@ -972,7 +1029,9 @@ async def start_render(
             )
             return failure
 
+    _claim(request.app, pid, "render")
     tasks[pid] = asyncio.create_task(_background(), name=f"studio-render-{pid}")
+    _claim_task(request.app, pid, "render", tasks[pid])
     return {"production_id": pid, "running": True, "status": "started"}
 
 
@@ -1128,9 +1187,7 @@ async def _start(
     request: Request, pid: str, wait: bool, name: str, run: Callable[[], Any]
 ) -> dict[str, Any]:
     tasks = _pipeline_tasks(request.app)
-    running = tasks.get(pid)
-    if running is not None and not running.done():
-        raise HTTPException(status_code=409, detail="the studio is already working on this production")
+    _claim(request.app, pid, name)
     if wait:
         try:
             report = await run()
@@ -1142,6 +1199,8 @@ async def _start(
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except studio_render.RenderFailed as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
+        finally:
+            _release_claim(request.app, pid, name)
         return {"production_id": pid, "running": False, **report}
     settings = request.app.state.settings
 
@@ -1156,6 +1215,7 @@ async def _start(
             return failure
 
     tasks[pid] = asyncio.create_task(_background(), name=f"studio-{name}-{pid}")
+    _claim_task(request.app, pid, name, tasks[pid])
     return {"production_id": pid, "running": True, "status": "started"}
 
 
@@ -1286,6 +1346,8 @@ async def cleanup_production_media(
 
     pid = _route_id(production_id, "production_id")
     await _main._ensure_db_ready(request.app)
+    if not payload.dry_run:
+        _claim(request.app, pid, "cleanup")
     try:
         return await studio_storage.run_cleanup(
             request.app.state.settings, pid, dry_run=payload.dry_run
@@ -1294,6 +1356,9 @@ async def cleanup_production_media(
         raise HTTPException(status_code=404, detail="production not found") from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    finally:
+        if not payload.dry_run:
+            _release_claim(request.app, pid, "cleanup")
 
 
 @router.get("/internal/productions/{production_id}/bible")

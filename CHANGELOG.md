@@ -6,6 +6,23 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Narration: a narrator for explainers and faceless videos (2026-12-20)
+
+- Shots carry a `narration` line (voice-over), kept in the shot's metadata. The Head Writer gives nearly every shot one for explainers and faceless channels and may use it elsewhere; the Script Editor checks that each line fits its shot and that a narrated type has narration, and Legal reads it with the script. Without a writing model the fallback script narrates the logline and beats.
+- A narration pass (`studio/narration.py`, `studio_narration.py`) runs after Creative QC: one Gemini TTS line per narrated shot in one narrator voice (the brief's `narrator_voice`, one of Gemini's prebuilt voices, or Charon), each reserved, reviewed and charged like any job. A missing line stops the production run for a person before the render; lines that run past their shot are reported.
+- The render places each line at its shot's start, captions narration like dialogue, and lowers the score to -22 dB under a narrator. Shots with narration and no dialogue ask the video model for no on-screen speech.
+- The shot-list estimate prices voice on narrated seconds (dialogue comes with the clip). The console's shot board shows narrator lines.
+
+### Fixes from the code review: spend accuracy and fail-closed checks (2026-12-20)
+
+- Veo clips that send reference images are billed as 8 s; the estimate, the reservation, the recorded cost and the clip length now use 8 s too (`providers/gemini.py` `video_seconds`), and the shot-list and runtime estimates price billed clip lengths (`cost.billed_clip_seconds`).
+- A job the provider already billed is charged even when it leaves no asset: storing or recording fails, or a long-running Veo or Grok job is lost after it was accepted (`ProviderCharged`, `storage_spend.settle_without_asset`). Only jobs nothing was bought for release their reservation.
+- One job per production: shoots, QC, production runs, renders, storyboards and media cleanup share one hold, so a shoot started from the console during a production run answers 409 instead of generating the same shots twice.
+- Reservations left open by a job that died (restart, crash) settle at their reserved amount after 30 minutes, when the next shoot starts or the spend summary is read, and their running takes are marked failed (`storage_spend.settle_interrupted`).
+- A prompt goes to a paid provider only after Legal's model has read it; the phrase screen alone holds the prompt for a person unless `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS=1` (dry runs are exempt).
+- Creative QC no longer passes shots it could not review: each one becomes a decision unless `STUDIO_ALLOW_UNREVIEWED_QC=1` (dry runs are exempt). Claude now receives QC keyframes and references as image blocks.
+- CI: the Performance Smoke gate creates and reads productions instead of calling the removed missions API (red since PR 10c). The Locust profile and reliability qualification do the same; dead mission scripts (`phase13_smoke.py`, `prove_end_state_live.py`, `prove_remaining_live.py`, `language_coverage_batch.py`) and the console's unused `listMissions` are removed.
+
 ### First production guide (2026-12-20)
 
 - `docs/setup/05-first-production.md` replaces the old first-mission guide: API keys, the console vault, spend caps, a no-cost dry run, the first real production and signed Content Credentials.
