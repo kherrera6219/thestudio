@@ -20,7 +20,7 @@ import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from . import storage_productions as sp
 from .studio import edit, episode, feature, provenance, routing
@@ -52,8 +52,9 @@ class RenderClient(Protocol):
 class HttpRenderClient:
     """Posts jobs to the render worker over HTTP."""
 
-    def __init__(self, base_url: str, *, api_key: str = "", timeout_s: float = 1900.0,
-                 transport: Any = None) -> None:
+    def __init__(
+        self, base_url: str, *, api_key: str = "", timeout_s: float = 1900.0, transport: Any = None
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout_s = timeout_s
@@ -83,16 +84,22 @@ class HttpRenderClient:
 
         headers = {"x-api-key": self.api_key} if self.api_key else {}
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as client:
+            async with httpx.AsyncClient(
+                timeout=self.timeout_s, transport=self.transport
+            ) as client:
                 opened = await client.post(f"{self.base_url}/jobs", headers=headers)
                 _raise_for(opened)
                 job = f"{self.base_url}/jobs/{opened.json()['job_id']}"
                 try:
                     for name, uri in sources.items():
                         data = await asyncio.to_thread(load, uri)
-                        sent = await client.put(f"{job}/inputs/{name}", content=data, headers=headers)
+                        sent = await client.put(
+                            f"{job}/inputs/{name}", content=data, headers=headers
+                        )
                         _raise_for(sent)
-                    rendered = await client.post(f"{job}/render", json={"spec": spec}, headers=headers)
+                    rendered = await client.post(
+                        f"{job}/render", json={"spec": spec}, headers=headers
+                    )
                     _raise_for(rendered)
                     result = rendered.json()
                     digest = hashlib.sha256()
@@ -106,7 +113,7 @@ class HttpRenderClient:
                                 digest.update(chunk)
                     if result.get("sha256") and result["sha256"] != digest.hexdigest():
                         raise RenderFailed("the downloaded master does not match the rendered one")
-                    return result
+                    return cast("dict[str, Any]", result)
                 finally:
                     try:
                         await client.delete(job, headers=headers)
@@ -120,12 +127,16 @@ class HttpRenderClient:
 
         headers = {"x-api-key": self.api_key} if self.api_key else {}
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as client:
-                response = await client.post(f"{self.base_url}{path}", json=payload, headers=headers)
+            async with httpx.AsyncClient(
+                timeout=self.timeout_s, transport=self.transport
+            ) as client:
+                response = await client.post(
+                    f"{self.base_url}{path}", json=payload, headers=headers
+                )
         except httpx.HTTPError as exc:
             raise RenderUnavailable(f"render worker unreachable: {exc}") from exc
         _raise_for(response)
-        return response.json()
+        return cast("dict[str, Any]", response.json())
 
 
 def _raise_for(response: Any) -> None:
@@ -162,7 +173,9 @@ def load_bytes(settings: Any, uri: str) -> bytes:
     return data
 
 
-def _put(settings: Any, production_id: str, kind: str, body: bytes, mime: str, ext: str) -> dict[str, Any]:
+def _put(
+    settings: Any, production_id: str, kind: str, body: bytes, mime: str, ext: str
+) -> dict[str, Any]:
     from . import object_store, studio_storage
 
     try:
@@ -171,17 +184,23 @@ def _put(settings: Any, production_id: str, kind: str, body: bytes, mime: str, e
         raise RenderFailed(str(exc)) from exc
     digest = hashlib.sha256(body).hexdigest()
     key = f"productions/{production_id}/{kind}/{digest[:24]}.{ext}"
-    stored = object_store.put_object(settings, key, body, content_type=mime,
-                                     metadata={"production": production_id})
-    return {"uri": f"s3://{stored['bucket']}/{stored['key']}", "digest": f"sha256:{digest}",
-            "bytes": len(body)}
+    stored = object_store.put_object(
+        settings, key, body, content_type=mime, metadata={"production": production_id}
+    )
+    return {
+        "uri": f"s3://{stored['bucket']}/{stored['key']}",
+        "digest": f"sha256:{digest}",
+        "bytes": len(body),
+    }
 
 
 # Files up to this size are uploaded in one request; larger masters go multipart.
 _INLINE_PUT_BYTES = 256 * 1024 * 1024
 
 
-def _put_file(settings: Any, production_id: str, kind: str, path: str, mime: str, ext: str) -> dict[str, Any]:
+def _put_file(
+    settings: Any, production_id: str, kind: str, path: str, mime: str, ext: str
+) -> dict[str, Any]:
     """Store a file from disk without reading a large one into memory."""
     from . import object_store, studio_storage
 
@@ -197,13 +216,19 @@ def _put_file(settings: Any, production_id: str, kind: str, path: str, mime: str
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     key = f"productions/{production_id}/{kind}/{digest.hexdigest()[:24]}.{ext}"
-    stored = object_store.put_file(settings, key, path, content_type=mime,
-                                   metadata={"production": production_id})
-    return {"uri": f"s3://{stored['bucket']}/{stored['key']}",
-            "digest": f"sha256:{digest.hexdigest()}", "bytes": size}
+    stored = object_store.put_file(
+        settings, key, path, content_type=mime, metadata={"production": production_id}
+    )
+    return {
+        "uri": f"s3://{stored['bucket']}/{stored['key']}",
+        "digest": f"sha256:{digest.hexdigest()}",
+        "bytes": size,
+    }
 
 
-def _selected_assets(settings: Any, production_id: str, plan: list[dict[str, Any]]) -> dict[str, str]:
+def _selected_assets(
+    settings: Any, production_id: str, plan: list[dict[str, Any]]
+) -> dict[str, str]:
     """The clip each shot uses: your selected take, else its model comparison's winner."""
     chosen: dict[str, str] = routing.comparison_winners(plan)
     for scene in plan:
@@ -217,10 +242,15 @@ def _selected_assets(settings: Any, production_id: str, plan: list[dict[str, Any
     return chosen
 
 
-def _audio_beds(assets: list[dict[str, Any]], cut: edit.Cut) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+def _audio_beds(
+    assets: list[dict[str, Any]], cut: edit.Cut
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     real = [a for a in assets if str(a.get("uri") or "").startswith("s3://")]
-    music = max((a for a in real if a.get("kind") == "music"),
-                key=lambda a: str(a.get("created_at") or ""), default=None)
+    music = max(
+        (a for a in real if a.get("kind") == "music"),
+        key=lambda a: str(a.get("created_at") or ""),
+        default=None,
+    )
     shots = {i.shot_id for i in cut.items}
     # The newest voice line and the newest sound effect of each shot in the cut.
     latest: dict[tuple[str, str], dict[str, Any]] = {}
@@ -268,7 +298,9 @@ async def _render_master(
     with tempfile.TemporaryDirectory(prefix="studio-master-") as scratch:
         master_path = str(Path(scratch) / "master.mp4")
         if staged is not None:
-            result = await staged(spec, sources, functools.partial(load_bytes, settings), master_path)
+            result = await staged(
+                spec, sources, functools.partial(load_bytes, settings), master_path
+            )
         else:
             cache = cache if cache is not None else {}
             for name, uri in sources.items():
@@ -276,7 +308,9 @@ async def _render_master(
                     data = await asyncio.to_thread(load_bytes, settings, uri)
                     cache[name] = base64.b64encode(data).decode("ascii")
             result = await client.render({"spec": spec, "inputs": {n: cache[n] for n in sources}})
-            Path(master_path).write_bytes(base64.b64decode(result["master_b64"]))
+            await asyncio.to_thread(
+                Path(master_path).write_bytes, base64.b64decode(result["master_b64"])
+            )
         stored = await asyncio.to_thread(
             _put_file, settings, production_id, "master", master_path, "video/mp4", "mp4"
         )
@@ -308,23 +342,37 @@ async def _render_master(
     caption_asset = None
     if result.get("captions_srt"):
         srt = str(result["captions_srt"]).encode("utf-8")
-        saved = await asyncio.to_thread(_put, settings, production_id, "caption", srt,
-                                        "application/x-subrip", "srt")
+        saved = await asyncio.to_thread(
+            _put, settings, production_id, "caption", srt, "application/x-subrip", "srt"
+        )
         caption_asset = await asyncio.to_thread(
             functools.partial(
-                sp.record_asset, settings, production_id, kind="caption", uri=saved["uri"],
-                role=role, content_digest=saved["digest"],
+                sp.record_asset,
+                settings,
+                production_id,
+                kind="caption",
+                uri=saved["uri"],
+                role=role,
+                content_digest=saved["digest"],
                 mime_type="application/x-subrip",
                 metadata={"platform": platform.key, "bytes": saved["bytes"]},
             )
         )
     asset = await asyncio.to_thread(
         functools.partial(
-            sp.record_asset, settings, production_id, kind="master", uri=stored["uri"],
+            sp.record_asset,
+            settings,
+            production_id,
+            kind="master",
+            uri=stored["uri"],
             role=role,
-            content_digest=stored["digest"], mime_type="video/mp4",
-            duration_s=measurements.get("duration_s"), width=measurements.get("width"),
-            height=measurements.get("height"), provider="render-worker", model="ffmpeg",
+            content_digest=stored["digest"],
+            mime_type="video/mp4",
+            duration_s=measurements.get("duration_s"),
+            width=measurements.get("width"),
+            height=measurements.get("height"),
+            provider="render-worker",
+            model="ffmpeg",
             cost_usd=0,
             metadata={
                 "platform": platform.key,
@@ -381,7 +429,9 @@ async def run_render(
         raise ProductionError("nothing to render: no shot has a stored clip or frame")
     if cut.gaps and not allow_gaps:
         raise ProductionError(f"shots without footage: {', '.join(cut.gaps)}")
-    brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[0]
+    brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[
+        0
+    ]
     chaptered = episode.uses_chapters(brief)
     music, voice = _audio_beds(assets, cut)
     # Input name -> stored uri. Files are read when a master needs them, one at a time.
@@ -395,26 +445,46 @@ async def run_render(
     used = [by_id[asset_id] for asset_id, _ in sources if asset_id in by_id]
     used += [a for a in assets if a.get("role") in shoot_rules.REFERENCE_ROLES]
     ingredients = list({a["asset_id"]: a for a in used}.values())
-    common = {"inputs": inputs, "cache": {}, "ingredients": ingredients, "music": music}
+    common: dict[str, Any] = {
+        "inputs": inputs,
+        "cache": {},
+        "ingredients": ingredients,
+        "music": music,
+    }
     chapters: list[episode.Chapter] = []
     if chaptered:
         chapters = episode.youtube_chapters(episode.chapters_for_cut(plan, cut))
     markers = episode.render_markers(chapters) if len(chapters) > 1 else None
     masters: list[dict[str, Any]] = []
     for platform in edit.masters_for(platforms):
-        masters.append(await _render_master(
-            settings, production, client, cut, platform, role=platform.key,
-            voice=voice, chapters=markers, **common,
-        ))
+        masters.append(
+            await _render_master(
+                settings,
+                production,
+                client,
+                cut,
+                platform,
+                role=platform.key,
+                voice=voice,
+                chapters=markers,
+                **common,
+            )
+        )
     cutdowns: list[dict[str, Any]] = []
     if chaptered:
         vertical = get_platform_spec(episode.CUTDOWN_PLATFORM)
         for plan_cut in episode.plan_cutdowns(plan, cut):
             shots = {i.shot_id for i in plan_cut.cut.items}
             summary = await _render_master(
-                settings, production, client, plan_cut.cut, vertical, role=plan_cut.key,
+                settings,
+                production,
+                client,
+                plan_cut.cut,
+                vertical,
+                role=plan_cut.key,
                 voice=[v for v in voice if v.get("shot_id") in shots],
-                extra_metadata={"cutdown": plan_cut.to_dict()}, **common,
+                extra_metadata={"cutdown": plan_cut.to_dict()},
+                **common,
             )
             cutdowns.append({**summary, "label": plan_cut.label})
     acts: list[feature.Act] = []
@@ -422,29 +492,45 @@ async def run_render(
     trailer: dict[str, Any] | None = None
     if feature.uses_acts(brief):
         # Each act is its own master for its screening, then a trailer from the first acts.
-        wide = next((m for m in edit.masters_for(platforms) if m.width >= m.height),
-                    edit.masters_for(platforms)[0])
+        wide = next(
+            (m for m in edit.masters_for(platforms) if m.width >= m.height),
+            edit.masters_for(platforms)[0],
+        )
         acts = feature.acts_for_cut(plan, cut)
         for act in acts:
             inside = feature.act_chapters(chapters, act)
             shots = set(act.shot_ids)
             summary = await _render_master(
-                settings, production, client, feature.act_cut(cut, act), wide, role=act.role,
+                settings,
+                production,
+                client,
+                feature.act_cut(cut, act),
+                wide,
+                role=act.role,
                 voice=[v for v in voice if v.get("shot_id") in shots],
                 chapters=episode.render_markers(inside) if len(inside) > 1 else None,
-                extra_metadata={"act": act.to_dict()}, **common,
+                extra_metadata={"act": act.to_dict()},
+                **common,
             )
             act_masters.append({**summary, "act": act.number, "title": act.title})
         planned = feature.plan_trailer(plan, cut, acts)
         if planned is not None:
             shots = {i.shot_id for i in planned.cut.items}
             summary = await _render_master(
-                settings, production, client, planned.cut, wide, role=feature.TRAILER_ROLE,
+                settings,
+                production,
+                client,
+                planned.cut,
+                wide,
+                role=feature.TRAILER_ROLE,
                 voice=[v for v in voice if v.get("shot_id") in shots],
-                extra_metadata={"trailer": planned.to_dict()}, **common,
+                extra_metadata={"trailer": planned.to_dict()},
+                **common,
             )
             trailer = {**summary, **planned.to_dict()}
-    passed = all(m["passed"] for m in masters + cutdowns + act_masters + ([trailer] if trailer else []))
+    passed = all(
+        m["passed"] for m in masters + cutdowns + act_masters + ([trailer] if trailer else [])
+    )
     report: dict[str, Any] = {
         "status": "in_review" if passed else "failed_technical_check",
         "rendered_at": datetime.now(UTC).isoformat(),
@@ -459,12 +545,15 @@ async def run_render(
         report["chapter_issues"] = episode.chapter_issues(chapters)
         report["cutdowns"] = cutdowns
     if acts:
-        report["acts"] = [{**a.to_dict(), "master": m} for a, m in zip(acts, act_masters, strict=True)]
+        report["acts"] = [
+            {**a.to_dict(), "master": m} for a, m in zip(acts, act_masters, strict=True)
+        ]
         report["trailer"] = trailer
     target = "in_review" if passed and production["status"] == "in_production" else None
     await asyncio.to_thread(
-        lambda: sp.update_production(settings, production_id, status=target,
-                                     metadata={"render": report})
+        lambda: sp.update_production(
+            settings, production_id, status=target, metadata={"render": report}
+        )
     )
     return report
 
@@ -481,7 +570,9 @@ def _require_publishable(settings: Any, production_id: str) -> None:
     for role, master in newest.items():
         problems = provenance.check_master(master)
         if problems:
-            raise ProductionError(f"the {role} master is not ready to publish: {'; '.join(problems)}")
+            raise ProductionError(
+                f"the {role} master is not ready to publish: {'; '.join(problems)}"
+            )
 
 
 def record_review(
@@ -516,8 +607,9 @@ def record_review(
     }
     history = list((production.get("metadata") or {}).get("reviews") or [])
     history.append(entry)
-    return sp.update_production(settings, production_id, status=target,
-                                metadata={"reviews": history[-50:]})
+    return sp.update_production(
+        settings, production_id, status=target, metadata={"reviews": history[-50:]}
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -582,7 +674,8 @@ def record_act_review(
     history = list((production.get("metadata") or {}).get("act_reviews") or [])
     history.append(entry)
     updated = sp.update_production(
-        settings, production_id,
+        settings,
+        production_id,
         status=target if decision == "changes" else None,
         metadata={"act_reviews": history[-200:]},
     )

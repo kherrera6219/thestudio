@@ -56,7 +56,7 @@ We will acknowledge receipt within **48 hours** and aim to provide an initial as
 - All service containers run as non-root user `appuser` (uid 10001).
 - `no-new-privileges:true` enforced via `security_opt` in Docker Compose.
 - All Linux capabilities dropped by default (`cap_drop: ALL`).
-- Images based on `python:3.11-slim` (minimal attack surface).
+- Images based on `python:3.14-slim-trixie` (minimal attack surface).
 
 ### CI/CD Security Pipeline
 

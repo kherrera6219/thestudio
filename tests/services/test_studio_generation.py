@@ -1,4 +1,5 @@
 """theStudio build-out PR 5: Gemini media adapters, prompt rights checks, refusals, storage."""
+
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +27,7 @@ intake = importlib.import_module("orchestrator.studio_intake")
 llm = importlib.import_module("orchestrator.llm_delegation")
 object_store = importlib.import_module("orchestrator.object_store")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
 
 RATES = intake.studio_rates()
 PNG = b"\x89PNG fake"
@@ -42,8 +43,12 @@ def _factory(handler):
 
 def _provider(kind, handler, **kwargs):
     return gemini.GeminiMediaProvider(
-        kind, api_key="test-key", rates=RATES, client_factory=_factory(handler),
-        poll_seconds=0, **kwargs,
+        kind,
+        api_key="test-key",
+        rates=RATES,
+        client_factory=_factory(handler),
+        poll_seconds=0,
+        **kwargs,
     )
 
 
@@ -63,10 +68,18 @@ def test_imagen_request_and_result() -> None:
         seen["url"] = str(req.url)
         seen["key"] = req.headers["x-goog-api-key"]
         seen["body"] = json.loads(req.content)
-        return httpx.Response(200, json={"predictions": [
-            {"bytesBase64Encoded": base64.b64encode(PNG).decode(), "mimeType": "image/png"}]})
+        return httpx.Response(
+            200,
+            json={
+                "predictions": [
+                    {"bytesBase64Encoded": base64.b64encode(PNG).decode(), "mimeType": "image/png"}
+                ]
+            },
+        )
 
-    result = _run(_provider(mp.MediaKind.IMAGE, handler), prompt="a paper boat", aspect_ratio="9:16")
+    result = _run(
+        _provider(mp.MediaKind.IMAGE, handler), prompt="a paper boat", aspect_ratio="9:16"
+    )
     assert seen["url"].endswith("/models/imagen-4.0-generate-001:predict")
     assert seen["key"] == "test-key"
     assert seen["body"]["parameters"] == {"sampleCount": 1, "aspectRatio": "9:16"}
@@ -129,11 +142,18 @@ def _veo_handler(final: dict, polls: list):
 
 def test_veo_polls_then_downloads() -> None:
     calls: list = []
-    final = {"done": True, "response": {"generateVideoResponse": {"generatedSamples": [
-        {"video": {"uri": "https://files.example/video.mp4"}}]}}}
+    final = {
+        "done": True,
+        "response": {
+            "generateVideoResponse": {
+                "generatedSamples": [{"video": {"uri": "https://files.example/video.mp4"}}]
+            }
+        },
+    }
     provider = _provider(mp.MediaKind.VIDEO, _veo_handler(final, calls))
-    result = _run(provider, prompt="boat", duration_s=5, aspect_ratio="9:16",
-                  options={"resolution": "1080p"})
+    result = _run(
+        provider, prompt="boat", duration_s=5, aspect_ratio="9:16", options={"resolution": "1080p"}
+    )
     body = calls[0]
     assert body["parameters"]["durationSeconds"] == "6"
     assert body["parameters"]["resolution"] == "720p"  # 1080p needs 8 s
@@ -145,24 +165,44 @@ def test_veo_polls_then_downloads() -> None:
 
 def test_veo_reference_images_force_eight_seconds() -> None:
     calls: list = []
-    final = {"done": True, "response": {"generateVideoResponse": {"generatedSamples": [
-        {"video": {"uri": "https://files.example/video.mp4"}}]}}}
+    final = {
+        "done": True,
+        "response": {
+            "generateVideoResponse": {
+                "generatedSamples": [{"video": {"uri": "https://files.example/video.mp4"}}]
+            }
+        },
+    }
     provider = _provider(mp.MediaKind.VIDEO, _veo_handler(final, calls))
-    _run(provider, prompt="boat", duration_s=4,
-         options={"reference_images": [{"bytesBase64Encoded": "AA==", "mimeType": "image/png"}]})
+    _run(
+        provider,
+        prompt="boat",
+        duration_s=4,
+        options={"reference_images": [{"bytesBase64Encoded": "AA==", "mimeType": "image/png"}]},
+    )
     params = calls[0]["parameters"]
     assert params["durationSeconds"] == "8" and params["personGeneration"] == "allow_adult"
     assert calls[0]["instances"][0]["referenceImages"][0]["referenceType"] == "asset"
 
 
-@pytest.mark.parametrize(("final", "error"), [
-    ({"done": True, "error": {"message": "blocked by safety filters"}}, mp.ProviderRefusal),
-    ({"done": True, "error": {"message": "internal"}}, mp.ProviderError),
-    ({"done": True, "response": {"generateVideoResponse": {
-        "raiMediaFilteredReasons": ["celebrity"]}}}, mp.ProviderRefusal),
-    ({"done": True, "response": {"generateVideoResponse": {"generatedSamples": [{}]}}},
-     mp.ProviderError),
-])
+@pytest.mark.parametrize(
+    ("final", "error"),
+    [
+        ({"done": True, "error": {"message": "blocked by safety filters"}}, mp.ProviderRefusal),
+        ({"done": True, "error": {"message": "internal"}}, mp.ProviderError),
+        (
+            {
+                "done": True,
+                "response": {"generateVideoResponse": {"raiMediaFilteredReasons": ["celebrity"]}},
+            },
+            mp.ProviderRefusal,
+        ),
+        (
+            {"done": True, "response": {"generateVideoResponse": {"generatedSamples": [{}]}}},
+            mp.ProviderError,
+        ),
+    ],
+)
 def test_veo_failures(final, error) -> None:
     with pytest.raises(error):
         _run(_provider(mp.MediaKind.VIDEO, _veo_handler(final, [])), prompt="x")
@@ -191,12 +231,32 @@ def test_tts_wraps_pcm_as_wav() -> None:
 
     def handler(req):
         seen["body"] = json.loads(req.content)
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [
-            {"inlineData": {"mimeType": "audio/L16;rate=24000",
-                            "data": base64.b64encode(pcm).decode()}}]}}]})
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "inlineData": {
+                                        "mimeType": "audio/L16;rate=24000",
+                                        "data": base64.b64encode(pcm).decode(),
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
 
-    result = _run(_provider(mp.MediaKind.VOICE, handler), prompt="Hello", duration_s=1,
-                  options={"voice": "Puck"})
+    result = _run(
+        _provider(mp.MediaKind.VOICE, handler),
+        prompt="Hello",
+        duration_s=1,
+        options={"voice": "Puck"},
+    )
     voice = seen["body"]["generationConfig"]["speechConfig"]["voiceConfig"]
     assert voice["prebuiltVoiceConfig"]["voiceName"] == "Puck"
     assert result.mime_type == "audio/wav" and result.duration_s == 1.0
@@ -204,14 +264,16 @@ def test_tts_wraps_pcm_as_wav() -> None:
         assert wav.getframerate() == 24000 and wav.getnframes() == 24000
 
 
-@pytest.mark.parametrize("answer", [
-    {"promptFeedback": {"blockReason": "SAFETY"}},
-    {"candidates": [{"content": {"parts": [{"text": "no"}]}, "finishReason": "SAFETY"}]},
-])
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"promptFeedback": {"blockReason": "SAFETY"}},
+        {"candidates": [{"content": {"parts": [{"text": "no"}]}, "finishReason": "SAFETY"}]},
+    ],
+)
 def test_tts_without_audio_is_a_refusal(answer) -> None:
     with pytest.raises(mp.ProviderRefusal):
-        _run(_provider(mp.MediaKind.VOICE, lambda _r: httpx.Response(200, json=answer)),
-             prompt="x")
+        _run(_provider(mp.MediaKind.VOICE, lambda _r: httpx.Response(200, json=answer)), prompt="x")
 
 
 def test_lyria_reads_audio_step() -> None:
@@ -220,11 +282,21 @@ def test_lyria_reads_audio_step() -> None:
     def handler(req):
         seen["url"] = str(req.url)
         seen["body"] = json.loads(req.content)
-        return httpx.Response(200, json={"steps": [
-            {"type": "user_input"},
-            {"type": "model_output", "content": [
-                {"type": "text", "text": "structure"},
-                {"type": "audio", "data": base64.b64encode(b"RIFFwav").decode()}]}]})
+        return httpx.Response(
+            200,
+            json={
+                "steps": [
+                    {"type": "user_input"},
+                    {
+                        "type": "model_output",
+                        "content": [
+                            {"type": "text", "text": "structure"},
+                            {"type": "audio", "data": base64.b64encode(b"RIFFwav").decode()},
+                        ],
+                    },
+                ]
+            },
+        )
 
     result = _run(_provider(mp.MediaKind.MUSIC, handler), prompt="gentle piano", duration_s=60)
     assert seen["url"].endswith("/interactions")
@@ -234,8 +306,10 @@ def test_lyria_reads_audio_step() -> None:
     assert result.content == b"RIFFwav" and result.mime_type == "audio/wav"
     assert result.cost_usd == pytest.approx(60 * RATES.music_per_second)
     with pytest.raises(mp.ProviderRefusal):
-        _run(_provider(mp.MediaKind.MUSIC, lambda _r: httpx.Response(200, json={"steps": []})),
-             prompt="x")
+        _run(
+            _provider(mp.MediaKind.MUSIC, lambda _r: httpx.Response(200, json={"steps": []})),
+            prompt="x",
+        )
 
 
 def test_adapter_guards_and_config(monkeypatch) -> None:
@@ -276,8 +350,17 @@ class _Scripted:
         self.prompts.append(request.prompt)
         if len(self.prompts) <= self.refusals:
             raise mp.ProviderRefusal("blocked by safety")
-        return mp.MediaResult(request.kind, "gemini", "test", "", None, 0.04, {"a": 1},
-                              content=PNG, mime_type="image/png")
+        return mp.MediaResult(
+            request.kind,
+            "gemini",
+            "test",
+            "",
+            None,
+            0.04,
+            {"a": 1},
+            content=PNG,
+            mime_type="image/png",
+        )
 
 
 def _registry(provider):
@@ -303,8 +386,9 @@ def test_clean_prompt_generates(monkeypatch) -> None:
     fake, calls = _llm({"STUDIO-30-LEGAL": {"flags": []}})
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     provider = _Scripted(0)
-    out = asyncio.run(gen.generate(_registry(provider),
-                                   mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="a boat")))
+    out = asyncio.run(
+        gen.generate(_registry(provider), mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="a boat"))
+    )
     assert not out.rewritten and out.rights_reviews[0]["clear"]
     assert calls == ["STUDIO-30-LEGAL"]
 
@@ -314,25 +398,33 @@ def test_flagged_prompt_is_blocked(monkeypatch) -> None:
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     provider = _Scripted(0)
     with pytest.raises(gen.GenerationBlocked):
-        asyncio.run(gen.generate(_registry(provider),
-                                 mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="x")))
+        asyncio.run(
+            gen.generate(_registry(provider), mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="x"))
+        )
     assert provider.prompts == []
     # The phrase screen blocks even with no model.
     monkeypatch.setattr(llm, "_call_with_agent_system", _llm({})[0])
     with pytest.raises(gen.GenerationBlocked):
-        asyncio.run(gen.generate(_registry(provider), mp.MediaRequest(
-            kind=mp.MediaKind.IMAGE, prompt="a celebrity waves")))
+        asyncio.run(
+            gen.generate(
+                _registry(provider),
+                mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="a celebrity waves"),
+            )
+        )
 
 
 def test_refusal_is_rewritten_once(monkeypatch) -> None:
-    fake, calls = _llm({
-        "STUDIO-30-LEGAL": {"flags": []},
-        "STUDIO-14-DP": {"prompt": "a calmer paper boat scene"},
-    })
+    fake, calls = _llm(
+        {
+            "STUDIO-30-LEGAL": {"flags": []},
+            "STUDIO-14-DP": {"prompt": "a calmer paper boat scene"},
+        }
+    )
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     provider = _Scripted(1)
-    out = asyncio.run(gen.generate(_registry(provider),
-                                   mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="boat")))
+    out = asyncio.run(
+        gen.generate(_registry(provider), mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="boat"))
+    )
     assert out.rewritten and out.final_prompt == "a calmer paper boat scene"
     assert provider.prompts == ["boat", "a calmer paper boat scene"]
     assert out.refusals == ["blocked by safety"] and len(out.rights_reviews) == 2
@@ -345,8 +437,11 @@ def test_second_refusal_escalates(monkeypatch) -> None:
     fake, _ = _llm({"STUDIO-30-LEGAL": {"flags": []}, "STUDIO-14-DP": {"prompt": "softer"}})
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     with pytest.raises(gen.GenerationEscalated) as info:
-        asyncio.run(gen.generate(_registry(_Scripted(2)),
-                                 mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="boat")))
+        asyncio.run(
+            gen.generate(
+                _registry(_Scripted(2)), mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="boat")
+            )
+        )
     assert info.value.prompts == ["boat", "softer"] and len(info.value.reasons) == 2
 
 
@@ -354,16 +449,24 @@ def test_no_rewrite_escalates_and_flagged_rewrite_blocks(monkeypatch) -> None:
     fake, _ = _llm({"STUDIO-30-LEGAL": {"flags": []}, "STUDIO-14-DP": {"prompt": "boat"}})
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     with pytest.raises(gen.GenerationEscalated):
-        asyncio.run(gen.generate(_registry(_Scripted(1)),
-                                 mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="boat")))
-    fake, _ = _llm({
-        "STUDIO-30-LEGAL": [{"flags": []}, {"flags": [{"kind": "brand", "name": "Acme"}]}],
-        "STUDIO-14-DP": {"prompt": "an Acme boat"},
-    })
+        asyncio.run(
+            gen.generate(
+                _registry(_Scripted(1)), mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="boat")
+            )
+        )
+    fake, _ = _llm(
+        {
+            "STUDIO-30-LEGAL": [{"flags": []}, {"flags": [{"kind": "brand", "name": "Acme"}]}],
+            "STUDIO-14-DP": {"prompt": "an Acme boat"},
+        }
+    )
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     with pytest.raises(gen.GenerationBlocked):
-        asyncio.run(gen.generate(_registry(_Scripted(1)),
-                                 mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="boat")))
+        asyncio.run(
+            gen.generate(
+                _registry(_Scripted(1)), mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="boat")
+            )
+        )
 
 
 def test_registry_selection_and_snapshot(monkeypatch) -> None:
@@ -391,14 +494,18 @@ def test_store_puts_bytes_in_object_storage(monkeypatch) -> None:
         return {"bucket": "studio", "key": key, "etag": "e", "url": "http://x"}
 
     monkeypatch.setattr(object_store, "put_object", fake_put)
-    result = mp.MediaResult(mp.MediaKind.VIDEO, "gemini", "veo", "", 6.0, 0.72,
-                            content=MP4, mime_type="video/mp4")
+    result = mp.MediaResult(
+        mp.MediaKind.VIDEO, "gemini", "veo", "", 6.0, 0.72, content=MP4, mime_type="video/mp4"
+    )
     stored = gen.store(object(), "prod-1", result)
     assert seen["key"].startswith("productions/prod-1/video/") and seen["key"].endswith(".mp4")
     assert stored["uri"] == f"s3://studio/{seen['key']}" and stored["digest"].startswith("sha256:")
     dry = mp.MediaResult(mp.MediaKind.IMAGE, "dry-run", "p", "dryrun://image/a.png", None, 0)
-    assert gen.store(object(), "p", dry) == {"uri": "dryrun://image/a.png", "digest": None,
-                                             "bytes": 0}
+    assert gen.store(object(), "p", dry) == {
+        "uri": "dryrun://image/a.png",
+        "digest": None,
+        "bytes": 0,
+    }
     assert gen.object_key("p", "x", "ab" * 20, "text/odd").endswith(".bin")
 
 
@@ -407,52 +514,77 @@ def test_store_puts_bytes_in_object_storage(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _locked(client, monkeypatch, cap: float = 40) -> str:  # noqa: F811
-    pid = client.post("/internal/productions", json={
-        "title": "Paper Boat", "brief": {**GOOD_BRIEF, "platforms": ["tiktok"]}}).json()[
-        "production_id"]
+def _locked(client, monkeypatch, cap: float = 40) -> str:
+    pid = client.post(
+        "/internal/productions",
+        json={"title": "Paper Boat", "brief": {**GOOD_BRIEF, "platforms": ["tiktok"]}},
+    ).json()["production_id"]
     fake, _ = _llm({"STUDIO-30-LEGAL": {"flags": []}})
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     client.post(f"/internal/productions/{pid}/rights-review", json={})
-    assert client.post(f"/internal/productions/{pid}/lock-brief",
-                       json={"cost_cap_usd": cap}).status_code == 200
+    assert (
+        client.post(
+            f"/internal/productions/{pid}/lock-brief", json={"cost_cap_usd": cap}
+        ).status_code
+        == 200
+    )
     return pid
 
 
-def test_generate_route_records_an_asset(client, db, monkeypatch) -> None:  # noqa: F811
+def test_generate_route_records_an_asset(client, db, monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     assert client.get("/internal/studio/providers").json()["provider"] == "dry-run"
     draft = client.post("/internal/productions", json={"title": "D"}).json()["production_id"]
-    assert client.post(f"/internal/productions/{draft}/generate",
-                       json={"kind": "image", "prompt": "x"}).status_code == 409
-    assert client.post("/internal/productions/missing/generate",
-                       json={"kind": "image", "prompt": "x"}).status_code == 404
+    assert (
+        client.post(
+            f"/internal/productions/{draft}/generate", json={"kind": "image", "prompt": "x"}
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            "/internal/productions/missing/generate", json={"kind": "image", "prompt": "x"}
+        ).status_code
+        == 404
+    )
     pid = _locked(client, monkeypatch)
-    made = client.post(f"/internal/productions/{pid}/generate", json={
-        "kind": "voice", "prompt": "Hello there", "duration_s": 3, "voice": "Puck",
-        "resolution": "720p", "role": "dialogue"})
+    made = client.post(
+        f"/internal/productions/{pid}/generate",
+        json={
+            "kind": "voice",
+            "prompt": "Hello there",
+            "duration_s": 3,
+            "voice": "Puck",
+            "resolution": "720p",
+            "role": "dialogue",
+        },
+    )
     assert made.status_code == 201, made.text
     asset = made.json()
     assert asset["provider"] == "dry-run" and asset["uri"].startswith("dryrun://voice/")
     assert asset["metadata"]["rights_reviews"][0]["clear"]
-    flagged = client.post(f"/internal/productions/{pid}/generate",
-                          json={"kind": "image", "prompt": "a celebrity smiles"})
+    flagged = client.post(
+        f"/internal/productions/{pid}/generate",
+        json={"kind": "image", "prompt": "a celebrity smiles"},
+    )
     assert flagged.status_code == 409 and flagged.json()["detail"]["status"] == "rights_blocked"
 
 
-def test_generate_route_maps_provider_failures(client, db, monkeypatch) -> None:  # noqa: F811
+def test_generate_route_maps_provider_failures(client, db, monkeypatch) -> None:
     pid = _locked(client, monkeypatch)
     monkeypatch.delenv("STUDIO_MEDIA_PROVIDER", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    no_key = client.post(f"/internal/productions/{pid}/generate",
-                         json={"kind": "image", "prompt": "boat"})
+    no_key = client.post(
+        f"/internal/productions/{pid}/generate", json={"kind": "image", "prompt": "boat"}
+    )
     assert no_key.status_code == 503
 
     monkeypatch.setattr(gen, "registry_for", lambda _v: _registry(_Scripted(5)))
     fake, _ = _llm({"STUDIO-30-LEGAL": {"flags": []}, "STUDIO-14-DP": {"prompt": "softer"}})
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
-    escalated = client.post(f"/internal/productions/{pid}/generate",
-                            json={"kind": "image", "prompt": "boat"})
+    escalated = client.post(
+        f"/internal/productions/{pid}/generate", json={"kind": "image", "prompt": "boat"}
+    )
     assert escalated.status_code == 422 and escalated.json()["detail"]["status"] == "escalated"
 
     class _Broken(_Scripted):
@@ -460,35 +592,58 @@ def test_generate_route_maps_provider_failures(client, db, monkeypatch) -> None:
             raise mp.ProviderError("quota")
 
     monkeypatch.setattr(gen, "registry_for", lambda _v: _registry(_Broken(0)))
-    assert client.post(f"/internal/productions/{pid}/generate",
-                       json={"kind": "image", "prompt": "boat"}).status_code == 502
+    assert (
+        client.post(
+            f"/internal/productions/{pid}/generate", json={"kind": "image", "prompt": "boat"}
+        ).status_code
+        == 502
+    )
 
     def no_storage(*_a, **_k):
         raise RuntimeError("object storage is disabled")
 
     monkeypatch.setattr(gen, "registry_for", lambda _v: _registry(_Scripted(0)))
     monkeypatch.setattr(object_store, "put_object", no_storage)
-    assert client.post(f"/internal/productions/{pid}/generate",
-                       json={"kind": "image", "prompt": "boat"}).status_code == 503
+    assert (
+        client.post(
+            f"/internal/productions/{pid}/generate", json={"kind": "image", "prompt": "boat"}
+        ).status_code
+        == 503
+    )
 
     class _Pricey(_Scripted):
         def estimate_cost(self, _request) -> float:
             return 1000.0
 
     monkeypatch.setattr(gen, "registry_for", lambda _v: _registry(_Pricey(0)))
-    over = client.post(f"/internal/productions/{pid}/generate",
-                       json={"kind": "image", "prompt": "boat"})
+    over = client.post(
+        f"/internal/productions/{pid}/generate", json={"kind": "image", "prompt": "boat"}
+    )
     assert over.status_code == 409
 
 
-def test_storyboard_generation(client, db, monkeypatch) -> None:  # noqa: F811
+def test_storyboard_generation(client, db, monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     pid = _locked(client, monkeypatch)
-    assert client.post(f"/internal/productions/{pid}/storyboard/generate",
-                       json={}).status_code == 409
-    script = {"scenes": [{"title": "One", "shots": [
-        {"description": f"Pip shot {i}", "duration_s": 7.5, "style": "animation",
-         "characters": ["Pip"]} for i in range(12)]}]}
+    assert (
+        client.post(f"/internal/productions/{pid}/storyboard/generate", json={}).status_code == 409
+    )
+    script = {
+        "scenes": [
+            {
+                "title": "One",
+                "shots": [
+                    {
+                        "description": f"Pip shot {i}",
+                        "duration_s": 7.5,
+                        "style": "animation",
+                        "characters": ["Pip"],
+                    }
+                    for i in range(12)
+                ],
+            }
+        ]
+    }
 
     async def fake(**kwargs):
         answers = {"STUDIO-03-HEAD-WRITER": script, "STUDIO-04-SCRIPT-EDITOR": {"approved": True}}
@@ -496,8 +651,9 @@ def test_storyboard_generation(client, db, monkeypatch) -> None:  # noqa: F811
 
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     assert client.post(f"/internal/productions/{pid}/script", json={}).json()["status"] == "ready"
-    first = client.post(f"/internal/productions/{pid}/storyboard/generate",
-                        json={"limit": 5}).json()
+    first = client.post(
+        f"/internal/productions/{pid}/storyboard/generate", json={"limit": 5}
+    ).json()
     assert first["generated"] == 5 and first["remaining"] == 7
     rest = client.post(f"/internal/productions/{pid}/storyboard/generate", json={}).json()
     assert rest["generated"] == 7 and rest["remaining"] == 0
@@ -506,12 +662,23 @@ def test_storyboard_generation(client, db, monkeypatch) -> None:  # noqa: F811
     assert sum(1 for a in items if a["role"] == "storyboard") == 12
 
 
-def test_storyboard_generation_records_failures(client, db, monkeypatch) -> None:  # noqa: F811
+def test_storyboard_generation_records_failures(client, db, monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     pid = _locked(client, monkeypatch)
-    script = {"scenes": [{"title": "One", "shots": [
-        {"description": "Pip shot zero" if i == 0 else f"Pip sails {i}", "duration_s": 7.5}
-        for i in range(12)]}]}
+    script = {
+        "scenes": [
+            {
+                "title": "One",
+                "shots": [
+                    {
+                        "description": "Pip shot zero" if i == 0 else f"Pip sails {i}",
+                        "duration_s": 7.5,
+                    }
+                    for i in range(12)
+                ],
+            }
+        ]
+    }
 
     async def fake(**kwargs):
         answers = {"STUDIO-03-HEAD-WRITER": script, "STUDIO-04-SCRIPT-EDITOR": {"approved": True}}
@@ -520,8 +687,9 @@ def test_storyboard_generation_records_failures(client, db, monkeypatch) -> None
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     assert client.post(f"/internal/productions/{pid}/script", json={}).json()["status"] == "ready"
     # The prompt screen flags one frame; that frame fails and the run carries on.
-    monkeypatch.setattr(gen, "screen_text_for_rights",
-                        lambda text, subject: ["flag"] if "shot zero" in text else [])
+    monkeypatch.setattr(
+        gen, "screen_text_for_rights", lambda text, subject: ["flag"] if "shot zero" in text else []
+    )
     board = client.post(f"/internal/productions/{pid}/storyboard/generate", json={}).json()
     assert board["generated"] == 11 and board["failed"][0]["status"] == 409
     assert board["storyboard"][0]["status"] == "failed"
@@ -534,14 +702,22 @@ def test_storyboard_generation_records_failures(client, db, monkeypatch) -> None
 @pytest.mark.parametrize("kind", ["image", "voice", "music", "video"])
 def test_live_gemini_adapter_generates_a_real_asset(kind: str) -> None:
     provider = gemini.GeminiMediaProvider(
-        mp.MediaKind(kind), api_key=os.environ["GEMINI_API_KEY"], rates=RATES)
+        mp.MediaKind(kind), api_key=os.environ["GEMINI_API_KEY"], rates=RATES
+    )
     prompts = {
         "image": "A folded paper boat on a rain-soaked street at dusk, watercolor style",
         "voice": "Every boat finds its way home.",
         "music": "A gentle, hopeful piano cue for a short film",
         "video": "A folded paper boat drifts down a flooded street at dusk, animated",
     }
-    result = asyncio.run(provider.generate(mp.MediaRequest(
-        kind=mp.MediaKind(kind), prompt=prompts[kind], duration_s=4 if kind == "video" else 10)))
+    result = asyncio.run(
+        provider.generate(
+            mp.MediaRequest(
+                kind=mp.MediaKind(kind),
+                prompt=prompts[kind],
+                duration_s=4 if kind == "video" else 10,
+            )
+        )
+    )
     assert result.content and len(result.content) > 1000
     assert result.cost_usd > 0

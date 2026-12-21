@@ -219,9 +219,10 @@ def test_parse_datetime_and_recipient_helpers() -> None:
     with pytest.raises(ValueError):
         mcp_main._parse_datetime("2026-03-01T00:00:00")
     assert mcp_main._normalized_recipients(" AGENT-01-PM ") == ["AGENT-01-PM"]
-    assert mcp_main._normalized_recipients(
-        ["AGENT-01-PM", "AGENT-01-PM", "broadcast"]
-    ) == ["AGENT-01-PM", "broadcast"]
+    assert mcp_main._normalized_recipients(["AGENT-01-PM", "AGENT-01-PM", "broadcast"]) == [
+        "AGENT-01-PM",
+        "broadcast",
+    ]
     with pytest.raises(mcp_main.HTTPException):
         mcp_main._normalized_recipients(["A"])
     with pytest.raises(mcp_main.HTTPException):
@@ -281,7 +282,12 @@ def test_dlq_endpoint_validation_and_success() -> None:
         app.state.redis = FakeRedis()
         app.state.redis_ready = True
         assert client.get("/dlq", params={"protocol": "alpha"}).status_code == 401
-        assert client.get("/dlq", params={"protocol": "alpha"}, headers={"x-api-key": "wrong"}).status_code == 403
+        assert (
+            client.get(
+                "/dlq", params={"protocol": "alpha"}, headers={"x-api-key": "wrong"}
+            ).status_code
+            == 403
+        )
 
         response = client.get("/dlq", params={"protocol": "invalid"}, headers=auth_headers)
         assert response.status_code == 422
@@ -295,7 +301,7 @@ def test_dlq_endpoint_validation_and_success() -> None:
         asyncio.run(
             app.state.redis.xadd(
                 "dlq:alpha",
-                {"error": "boom", "payload": "{\"a\":1}", "ts": "2026-03-01T00:00:00+00:00"},
+                {"error": "boom", "payload": '{"a":1}', "ts": "2026-03-01T00:00:00+00:00"},
             )
         )
         response = client.get("/dlq", params={"protocol": "alpha"}, headers=auth_headers)
@@ -700,6 +706,7 @@ def test_protocol_bus_module_import_fallback_without_redis(monkeypatch) -> None:
         if name == "redis.asyncio":
             raise ModuleNotFoundError(name)
         if name == "prometheus_client":
+
             def _counter(*_args, **_kwargs):
                 return _DummyMetric()
 
@@ -770,6 +777,7 @@ def test_protocol_bus_module_import_accepts_explicit_api_key_without_warning(mon
 
     def _patched_import(name, globals=None, locals=None, fromlist=(), level=0):
         if name == "prometheus_client":
+
             def _counter(*_args, **_kwargs):
                 return _DummyMetric()
 

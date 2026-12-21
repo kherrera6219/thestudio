@@ -24,6 +24,7 @@ import {
 import { formatDateTime } from "../../lib/format";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
 import { timelineSegments, type TimelineSegment } from "../../lib/studio";
+import { useLoadData } from "../../lib/use-load-data";
 
 const SCREENING_STATUSES = ["in_review", "in_production", "delivered"] as const;
 
@@ -75,18 +76,24 @@ export default function ScreeningPage() {
     }
   }, []);
 
-  useEffect(() => {
-    void loadProductions();
-  }, [loadProductions]);
+  useLoadData(loadProductions);
+
+  // Clear the previous production's results as soon as the selection changes
+  // (during render, so they never paint next to the new selection).
+  const [shownId, setShownId] = useState(selectedId);
+  if (selectedId !== shownId) {
+    setShownId(selectedId);
+    setMasters(null);
+    setActionError(null);
+    setTimeline([]);
+    setActs(null);
+  }
 
   useEffect(() => {
     if (!selectedId) {
-      setMasters(null);
       return;
     }
     let cancelled = false;
-    setActionError(null);
-    setTimeline([]);
     getStudioProduction(selectedId)
       .then((detail) => {
         if (!cancelled) {
@@ -94,7 +101,6 @@ export default function ScreeningPage() {
         }
       })
       .catch(() => undefined);
-    setActs(null);
     getStudioActs(selectedId)
       .then((payload) => {
         if (!cancelled) {
@@ -321,6 +327,9 @@ export default function ScreeningPage() {
               )}
               {masters.thumbnail && (
                 <figure className="screening-thumbnail">
+                  {/* The asset route is behind operator auth and already serves a sized
+                      thumbnail, so next/image optimization adds nothing here. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={studioAssetUrl(masters.production_id, masters.thumbnail.asset_id)}
                     alt="Episode thumbnail"

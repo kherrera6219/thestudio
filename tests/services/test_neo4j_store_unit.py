@@ -146,12 +146,8 @@ def test_request_json_returns_empty_for_blank_or_non_dict_response(monkeypatch) 
     bodies = iter([b"", b"[]"])
     monkeypatch.setattr(neo4j_store, "urlopen", lambda *_args, **_kwargs: _Response(next(bodies)))
 
-    assert (
-        neo4j_store._request_json(_settings(), "/db/neo4j/tx/commit", {"statements": []}) == {}
-    )
-    assert (
-        neo4j_store._request_json(_settings(), "/db/neo4j/tx/commit", {"statements": []}) == {}
-    )
+    assert neo4j_store._request_json(_settings(), "/db/neo4j/tx/commit", {"statements": []}) == {}
+    assert neo4j_store._request_json(_settings(), "/db/neo4j/tx/commit", {"statements": []}) == {}
 
 
 def test_execute_cypher_raises_for_neo4j_errors(monkeypatch) -> None:
@@ -309,9 +305,7 @@ def test_list_mission_graph_filters_invalid_row_shapes(monkeypatch) -> None:
 
 def test_neo4j_ready_returns_false_when_disabled() -> None:
     assert neo4j_store.neo4j_ready(_settings(neo4j_enabled=False)) is False
-    assert (
-        data_plane_metrics.OPTIONAL_ADAPTER_ENABLED.labels(adapter="neo4j")._value.get() == 0
-    )
+    assert data_plane_metrics.OPTIONAL_ADAPTER_ENABLED.labels(adapter="neo4j")._value.get() == 0
     assert data_plane_metrics.OPTIONAL_ADAPTER_READY.labels(adapter="neo4j")._value.get() == 0
 
 

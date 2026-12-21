@@ -6,7 +6,7 @@ import tarfile
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from shared_runtime.atomic_io import atomic_write_json
 
@@ -48,9 +48,13 @@ def _resolve_writable_root(raw_root: str | None = None) -> Path:
         candidate.mkdir(parents=True, exist_ok=True)
         if os.access(candidate, os.W_OK):
             return candidate
-        LOGGER.warning("Maintenance data root %s is not writable; falling back to temp dir", candidate)
+        LOGGER.warning(
+            "Maintenance data root %s is not writable; falling back to temp dir", candidate
+        )
     except OSError as exc:
-        LOGGER.warning("Maintenance data root %s unavailable (%s); falling back to temp dir", candidate, exc)
+        LOGGER.warning(
+            "Maintenance data root %s unavailable (%s); falling back to temp dir", candidate, exc
+        )
     return _fallback_maintenance_root()
 
 
@@ -64,7 +68,11 @@ class MaintenanceManager:
             self.backup_dir.mkdir(parents=True, exist_ok=True)
             self.diag_dir.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            LOGGER.warning("Failed to prepare maintenance subdirs under %s (%s); using fallback", self.base_dir, exc)
+            LOGGER.warning(
+                "Failed to prepare maintenance subdirs under %s (%s); using fallback",
+                self.base_dir,
+                exc,
+            )
             self.base_dir = _fallback_maintenance_root()
             self.backup_dir = self.base_dir / "backups"
             self.diag_dir = self.base_dir / "diagnostics"
@@ -111,7 +119,7 @@ class MaintenanceManager:
         # Note: In a containerized environment, we target the mounted volumes
         timestamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
         backup_file = self.backup_dir / f"factory-full-backup-{timestamp}.tar.gz"
-        
+
         # In this implementation, we assume volumes are mapped to /data/stores
         # (Postgres, Qdrant, etc.)
         stores_dir = self.base_dir / "stores"
@@ -120,10 +128,11 @@ class MaintenanceManager:
 
         with tarfile.open(backup_file, "w:gz") as tar:
             tar.add(stores_dir, arcname="stores")
-            
+
         return str(backup_file)
+
 
 def get_maintenance_manager(app: Any) -> MaintenanceManager:
     if not hasattr(app.state, "maintenance_manager"):
         app.state.maintenance_manager = MaintenanceManager(app.state.settings)
-    return app.state.maintenance_manager
+    return cast("MaintenanceManager", app.state.maintenance_manager)

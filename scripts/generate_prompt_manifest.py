@@ -15,7 +15,10 @@ from pathlib import Path
 
 ASSETS_DIR = (
     Path(__file__).resolve().parent.parent
-    / "services" / "orchestrator" / "orchestrator" / "prompt_assets"
+    / "services"
+    / "orchestrator"
+    / "orchestrator"
+    / "prompt_assets"
 )
 MANIFEST_PATH = ASSETS_DIR / "manifest.json"
 

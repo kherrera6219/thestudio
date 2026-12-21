@@ -117,6 +117,7 @@ def test_openai_embedding_uses_dimensions_and_vector(monkeypatch) -> None:
 # Gemini happy path
 # ---------------------------------------------------------------------------
 
+
 def test_gemini_embedding_happy_path(monkeypatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     requests: list[dict] = []
@@ -132,11 +133,13 @@ def test_gemini_embedding_happy_path(monkeypatch) -> None:
             return json.dumps({"embedding": {"values": [0.5, 0.6, 0.7]}}).encode()
 
     def _fake_urlopen(request, timeout: float):
-        requests.append({
-            "url": request.full_url,
-            "body": json.loads(request.data.decode()),
-            "timeout": timeout,
-        })
+        requests.append(
+            {
+                "url": request.full_url,
+                "body": json.loads(request.data.decode()),
+                "timeout": timeout,
+            }
+        )
         return _FakeResponse()
 
     monkeypatch.setattr(knowledge_embeddings, "urlopen", _fake_urlopen)
@@ -259,6 +262,8 @@ def test_knowledge_embedding_api_key_overrides_openai_env(monkeypatch) -> None:
     )
 
     assert len(captured_headers) == 1
-    auth = captured_headers[0].get("Authorization") or captured_headers[0].get("authorization") or ""
+    auth = (
+        captured_headers[0].get("Authorization") or captured_headers[0].get("authorization") or ""
+    )
     assert "dedicated-openai-key" in auth
     assert "global-openai-key" not in auth

@@ -17,17 +17,17 @@ def test_make_error_code_format() -> None:
     assert errors.make_error_code(ErrorCategory.IMPORT_EXPORT, 7) == "FACTORY-IMPORT_EXPORT-007"
 
 
-def _make(**overrides) -> "FactoryError":
-    base = dict(
-        category=ErrorCategory.STORAGE,
-        component="WorkspaceService",
-        operation="OpenWorkspace",
-        user_message="The workspace could not be opened.",
-        developer_message="file locked",
-        recovery_action="Close other apps and retry.",
-        severity=ErrorSeverity.RECOVERABLE,
-        code_number=1,
-    )
+def _make(**overrides) -> FactoryError:
+    base = {
+        "category": ErrorCategory.STORAGE,
+        "component": "WorkspaceService",
+        "operation": "OpenWorkspace",
+        "user_message": "The workspace could not be opened.",
+        "developer_message": "file locked",
+        "recovery_action": "Close other apps and retry.",
+        "severity": ErrorSeverity.RECOVERABLE,
+        "code_number": 1,
+    }
     base.update(overrides)
     return FactoryError(**base)
 
@@ -46,9 +46,17 @@ def test_to_dict_has_standard_shape() -> None:
     err = _make()
     d = err.to_dict()
     for key in (
-        "error_id", "error_code", "severity", "category", "component",
-        "operation", "user_message", "developer_message", "recovery_action",
-        "timestamp", "correlation_id",
+        "error_id",
+        "error_code",
+        "severity",
+        "category",
+        "component",
+        "operation",
+        "user_message",
+        "developer_message",
+        "recovery_action",
+        "timestamp",
+        "correlation_id",
     ):
         assert key in d
     assert d["error_code"] == "FACTORY-STORAGE-001"
@@ -102,7 +110,7 @@ def test_wrap_unexpected() -> None:
     assert wrapped.error_code == "FACTORY-UNEXPECTED-001"
     assert wrapped.severity is ErrorSeverity.CRITICAL
     assert wrapped.correlation_id == "corr-1"
-    assert "ValueError: bad value" == wrapped.developer_message
+    assert wrapped.developer_message == "ValueError: bad value"
 
 
 def test_wrap_unexpected_sanitizes_exception_text() -> None:

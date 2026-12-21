@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from fastapi import Header, HTTPException
@@ -26,7 +27,9 @@ def _match_api_key(candidate: str, api_key_roles: dict[str, set[str]]) -> set[st
     return matched
 
 
-def require_roles(settings: Settings, allowed_roles: set[str]):
+def require_roles(
+    settings: Settings, allowed_roles: set[str]
+) -> Callable[..., Awaitable[AuthContext]]:
     api_key_roles = settings.api_key_roles
 
     async def _dependency(x_api_key: str | None = Header(default=None)) -> AuthContext:

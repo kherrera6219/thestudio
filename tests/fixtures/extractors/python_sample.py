@@ -2,7 +2,6 @@
 
 This file must NOT be edited without updating the expected values in the golden test.
 """
-from typing import Optional
 
 
 class DataProcessor:
@@ -22,7 +21,7 @@ class DataProcessor:
 class AuditLogger(DataProcessor):
     """Extends DataProcessor with audit trail."""
 
-    def log_event(self, event_type: str, payload: Optional[dict] = None) -> None:
+    def log_event(self, event_type: str, payload: dict | None = None) -> None:
         pass
 
 

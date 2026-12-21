@@ -26,7 +26,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from compose_topology import (  # noqa: E402
+from compose_topology import (
     CONDENSED,
     FULL_DEDICATED,
     NONE,
@@ -86,9 +86,7 @@ def test_start_app_invokes_the_guard_before_bringing_the_stack_up() -> None:
     for up_command in ("make up-condensed", "make up"):
         up_index = script.find(up_command)
         assert up_index != -1
-        assert guard_index < up_index, (
-            f"topology guard must run before `{up_command}`"
-        )
+        assert guard_index < up_index, f"topology guard must run before `{up_command}`"
 
 
 def test_start_app_aborts_rather_than_warning() -> None:

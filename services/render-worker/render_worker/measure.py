@@ -13,16 +13,38 @@ _PEAK = re.compile(r"Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS")
 def probe_command(path: str, *, ffprobe: str = "ffprobe") -> list[str]:
     """The ffprobe argv for ``path`` (JSON streams and format)."""
     return [
-        ffprobe, "-v", "error", "-protocol_whitelist", "file",
-        "-print_format", "json", "-show_streams", "-show_format", "-show_chapters", path,
+        ffprobe,
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        "file",
+        "-print_format",
+        "json",
+        "-show_streams",
+        "-show_format",
+        "-show_chapters",
+        path,
     ]
 
 
 def loudness_command(path: str, *, ffmpeg: str = "ffmpeg") -> list[str]:
     """The FFmpeg argv that prints the EBU R128 summary for ``path``."""
     return [
-        ffmpeg, "-nostdin", "-hide_banner", "-nostats", "-protocol_whitelist", "file",
-        "-i", path, "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-",
+        ffmpeg,
+        "-nostdin",
+        "-hide_banner",
+        "-nostats",
+        "-protocol_whitelist",
+        "file",
+        "-i",
+        path,
+        "-map",
+        "0:a:0",
+        "-af",
+        "ebur128=peak=true",
+        "-f",
+        "null",
+        "-",
     ]
 
 
@@ -54,13 +76,16 @@ def parse_probe(stdout: str) -> dict[str, Any]:
     fmt = fmt if isinstance(fmt, dict) else {}
     duration = None
     for source in (fmt.get("duration"), (video or {}).get("duration")):
+        if source is None:
+            continue
         try:
             duration = round(float(source), 3)
             break
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
     chapters = data.get("chapters") if isinstance(data, dict) else None
     chapters = chapters if isinstance(chapters, list) else []
+    fmt_tags = fmt.get("tags")
     return {
         "chapters": [
             {
@@ -81,7 +106,7 @@ def parse_probe(stdout: str) -> dict[str, Any]:
         "format": fmt.get("format_name"),
         "tags": {
             str(k).lower(): str(v)[:500]
-            for k, v in (fmt.get("tags") if isinstance(fmt.get("tags"), dict) else {}).items()
+            for k, v in (fmt_tags if isinstance(fmt_tags, dict) else {}).items()
         },
     }
 
@@ -89,7 +114,7 @@ def parse_probe(stdout: str) -> dict[str, Any]:
 def parse_loudness(stderr: str) -> dict[str, float | None]:
     """Read integrated loudness and true peak from the ebur128 summary."""
     text = stderr or ""
-    summary = text[text.rfind("Summary:"):] if "Summary:" in text else text
+    summary = text[text.rfind("Summary:") :] if "Summary:" in text else text
     lufs = _LUFS.findall(summary)
     peak = _PEAK.findall(summary)
     return {
@@ -98,12 +123,30 @@ def parse_loudness(stderr: str) -> dict[str, float | None]:
     }
 
 
-def frame_command(path: str, at_s: float, out: str, *, max_width: int = 512, ffmpeg: str = "ffmpeg") -> list[str]:
+def frame_command(
+    path: str, at_s: float, out: str, *, max_width: int = 512, ffmpeg: str = "ffmpeg"
+) -> list[str]:
     """The FFmpeg argv that saves one JPEG frame of ``path`` at ``at_s`` seconds."""
     return [
-        ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-        "-ss", f"{max(0.0, at_s):.3f}", "-protocol_whitelist", "file", "-i", path,
-        "-frames:v", "1", "-vf", f"scale='min({int(max_width)},iw)':-2", "-q:v", "4", out,
+        ffmpeg,
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-ss",
+        f"{max(0.0, at_s):.3f}",
+        "-protocol_whitelist",
+        "file",
+        "-i",
+        path,
+        "-frames:v",
+        "1",
+        "-vf",
+        f"scale='min({int(max_width)},iw)':-2",
+        "-q:v",
+        "4",
+        out,
     ]
 
 

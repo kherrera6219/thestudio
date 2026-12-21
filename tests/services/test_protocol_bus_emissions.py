@@ -6,6 +6,7 @@ consumers (``orchestrator/main.py``) filter on them. Pinning the values here
 makes any rename a deliberate, reviewed change rather than a silent drift that
 would let PBLA shadow telemetry be mistaken for a load-bearing command/reply.
 """
+
 from __future__ import annotations
 
 import sys
@@ -15,7 +16,7 @@ _ORCH = str(Path(__file__).resolve().parents[2] / "services" / "orchestrator")
 if _ORCH not in sys.path:
     sys.path.insert(0, _ORCH)
 
-from orchestrator import protocol_bus_emissions as pbe  # noqa: E402
+from orchestrator import protocol_bus_emissions as pbe
 
 
 def test_discriminator_values_are_pinned() -> None:
@@ -30,13 +31,16 @@ def test_discriminator_values_are_pinned() -> None:
 
 
 def test_pbla_emissions_contains_all_four() -> None:
-    assert pbe.PBLA_EMISSIONS == frozenset(
-        {
-            pbe.PBLA_POD_AUDIT_TELEMETRY,
-            pbe.PBLA_DELIVERY_HANDOFF,
-            pbe.PBLA_SPECIALIST_RESULT,
-            pbe.PBLA_TRAFFIC_TELEMETRY,
-        }
+    assert (
+        frozenset(
+            {
+                pbe.PBLA_POD_AUDIT_TELEMETRY,
+                pbe.PBLA_DELIVERY_HANDOFF,
+                pbe.PBLA_SPECIALIST_RESULT,
+                pbe.PBLA_TRAFFIC_TELEMETRY,
+            }
+        )
+        == pbe.PBLA_EMISSIONS
     )
     assert len(pbe.PBLA_EMISSIONS) == 4
 

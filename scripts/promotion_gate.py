@@ -145,7 +145,7 @@ def _evaluate_qualification_summary(
 
     suites = qualification_summary.get("suites")
     if not isinstance(suites, dict):
-        return reasons + ["qualification summary missing suites object"]
+        return [*reasons, "qualification summary missing suites object"]
 
     for suite_name, suite_policy in (gates.get("suites") or {}).items():
         if not isinstance(suite_policy, dict) or not bool(suite_policy.get("required", False)):

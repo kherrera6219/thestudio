@@ -62,9 +62,8 @@ def _s3_client(settings: Settings):
         raise RuntimeError(
             "object storage credentials are required when OBJECT_STORAGE_ENABLED=true"
         )
-    if (
-        settings.object_storage_require_tls
-        and not settings.object_storage_endpoint.startswith("https://")
+    if settings.object_storage_require_tls and not settings.object_storage_endpoint.startswith(
+        "https://"
     ):
         raise RuntimeError(
             "OBJECT_STORAGE_REQUIRE_TLS=true requires an https OBJECT_STORAGE_ENDPOINT"
@@ -553,7 +552,8 @@ def delete_object(settings: Settings, key: str) -> bool:
         try:
             listed = client.list_object_versions(Bucket=bucket, Prefix=key)
             versions = [
-                v for group in ("Versions", "DeleteMarkers")
+                v
+                for group in ("Versions", "DeleteMarkers")
                 for v in (listed.get(group) or [] if isinstance(listed, dict) else [])
                 if v.get("Key") == key and v.get("VersionId") not in (None, "", "null")
             ]

@@ -63,9 +63,7 @@ def verify_agent_message(
             return False
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         message = f"{agent_id}:{timestamp_str}:{body}"
-        expected = hmac.new(
-            agent_secret.encode(), message.encode(), hashlib.sha256
-        ).hexdigest()
+        expected = hmac.new(agent_secret.encode(), message.encode(), hashlib.sha256).hexdigest()
         return hmac.compare_digest(provided_sig, expected)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False

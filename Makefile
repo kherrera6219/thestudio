@@ -59,6 +59,8 @@ monitor-down-wipe:
 
 validate:
 	ruff check services shared_runtime tests scripts
+	ruff format --check services shared_runtime tests scripts
+	mypy
 	python scripts/validate_documentation.py
 	python scripts/export_openapi.py --check
 	python scripts/validate_schemas.py
@@ -67,6 +69,8 @@ validate:
 
 lint:
 	ruff check services shared_runtime tests scripts
+	ruff format --check services shared_runtime tests scripts
+	mypy
 
 test:
 	pytest --cov=services --cov=shared_runtime --cov-report=term-missing --cov-report=xml --cov-fail-under=80

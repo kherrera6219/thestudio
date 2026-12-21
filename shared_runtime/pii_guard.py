@@ -8,11 +8,12 @@ This module provides:
 
 Patterns are regex-based; no external API calls are made.
 """
+
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,15 +33,41 @@ class PiiMatch:
 _PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     # (pii_type, compiled_pattern, placeholder)
     ("SSN", re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[REDACTED-SSN]"),
-    ("CREDIT_CARD", re.compile(r"\b(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6011\d{12})\b"), "[REDACTED-CC]"),  # noqa: E501
-    ("EMAIL", re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"), "[REDACTED-EMAIL]"),  # noqa: E501
-    ("PHONE_US", re.compile(r"\b(?:\+1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"), "[REDACTED-PHONE]"),  # noqa: E501
+    (
+        "CREDIT_CARD",
+        re.compile(r"\b(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6011\d{12})\b"),
+        "[REDACTED-CC]",
+    ),
+    (
+        "EMAIL",
+        re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
+        "[REDACTED-EMAIL]",
+    ),
+    (
+        "PHONE_US",
+        re.compile(r"\b(?:\+1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"),
+        "[REDACTED-PHONE]",
+    ),
     ("PHONE_INTL", re.compile(r"\+\d{1,3}[-.\s]?\d{2,4}[-.\s]?\d{4,10}\b"), "[REDACTED-PHONE]"),
-    ("JWT_TOKEN", re.compile(r"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\b"), "[REDACTED-JWT]"),  # noqa: E501
+    (
+        "JWT_TOKEN",
+        re.compile(r"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\b"),
+        "[REDACTED-JWT]",
+    ),
     ("API_KEY_HEX", re.compile(r"\b[a-f0-9]{32,64}\b"), "[REDACTED-KEY]"),
     ("API_KEY_B64", re.compile(r"\b[A-Za-z0-9+/]{40,}={0,2}\b"), "[REDACTED-KEY]"),
-    ("PASSWORD_KV", re.compile(r"(?i)(?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*\S+"), "[REDACTED-CREDENTIAL]"),  # noqa: E501
-    ("IP_ADDRESS", re.compile(r"\b(?:25[0-5]|2[0-4]\d|1\d{2}|\d{1,2})(?:\.(?:25[0-5]|2[0-4]\d|1\d{2}|\d{1,2})){3}\b"), "[REDACTED-IP]"),  # noqa: E501
+    (
+        "PASSWORD_KV",
+        re.compile(r"(?i)(?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*\S+"),
+        "[REDACTED-CREDENTIAL]",
+    ),
+    (
+        "IP_ADDRESS",
+        re.compile(
+            r"\b(?:25[0-5]|2[0-4]\d|1\d{2}|\d{1,2})(?:\.(?:25[0-5]|2[0-4]\d|1\d{2}|\d{1,2})){3}\b"
+        ),
+        "[REDACTED-IP]",
+    ),
 ]
 
 _DATA_URI_RE = re.compile(
@@ -69,7 +96,7 @@ def _is_source_file_path_match(text: str, match: re.Match[str]) -> bool:
     token = match.group(0)
     if "+" in token or "=" in token or token.count("/") < 2:
         return False
-    tail = text[match.end():match.end() + 64]
+    tail = text[match.end() : match.end() + 64]
     return bool(_FILE_PATH_TAIL_RE.match(tail))
 
 
@@ -89,12 +116,14 @@ def detect_pii(text: str) -> list[PiiMatch]:
                 continue
             if pii_type == "API_KEY_B64" and _is_source_file_path_match(text, m):
                 continue
-            matches.append(PiiMatch(
-                pii_type=pii_type,
-                start=m.start(),
-                end=m.end(),
-                placeholder=placeholder,
-            ))
+            matches.append(
+                PiiMatch(
+                    pii_type=pii_type,
+                    start=m.start(),
+                    end=m.end(),
+                    placeholder=placeholder,
+                )
+            )
     # Sort by start position, longest match wins on overlap
     matches.sort(key=lambda m: (m.start, -(m.end - m.start)))
     return _deduplicate_matches(matches)
@@ -123,7 +152,7 @@ def redact_pii(text: str) -> tuple[str, list[PiiMatch]]:
     parts: list[str] = []
     cursor = 0
     for match in matches:
-        parts.append(text[cursor:match.start])
+        parts.append(text[cursor : match.start])
         parts.append(match.placeholder)
         cursor = match.end
     parts.append(text[cursor:])
@@ -172,7 +201,7 @@ def safe_context_json_redact(context: dict[str, Any]) -> dict[str, Any]:
     1. Strip fields that should never reach the LLM (prompt, source_code, chain_trace)
     2. Redact any PII remaining in allowed fields
     """
-    return _redact_context_value(context, depth=0, seen=set())
+    return cast("dict[str, Any]", _redact_context_value(context, depth=0, seen=set()))
 
 
 def _redact_context_value(value: Any, *, depth: int, seen: set[int]) -> Any:
@@ -204,10 +233,7 @@ def _redact_context_value(value: Any, *, depth: int, seen: set[int]) -> Any:
             return "[REDACTED-CYCLE]"
         seen.add(object_id)
         try:
-            return [
-                _redact_context_value(item, depth=depth + 1, seen=seen)
-                for item in value
-            ]
+            return [_redact_context_value(item, depth=depth + 1, seen=seen) for item in value]
         finally:
             seen.remove(object_id)
 

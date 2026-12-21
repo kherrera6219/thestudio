@@ -5,13 +5,15 @@ and the low-level JSON/datetime helpers used by every domain storage module.
 
 Do not import domain storage modules from here (would create circular imports).
 """
+
 from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import Any, Iterator
+from typing import Any, cast
 
 try:
     import psycopg
@@ -45,9 +47,7 @@ def db_connect(settings: Settings) -> Any:
         raise RuntimeError("psycopg dependency is not installed")
     # prepare_threshold=None disables psycopg's automatic server-side prepared
     # statements, kept for parity with the pooled path.
-    return psycopg.connect(
-        settings.migration_postgres_url, autocommit=True, prepare_threshold=None
-    )
+    return psycopg.connect(settings.migration_postgres_url, autocommit=True, prepare_threshold=None)
 
 
 def init_connection_pool(settings: Settings) -> ConnectionPool:
@@ -97,9 +97,7 @@ def get_connection() -> Iterator[Any]:
     has not been initialized via ``init_connection_pool``.
     """
     if _pool is None:
-        raise RuntimeError(
-            "connection pool is not initialized; call init_connection_pool() first"
-        )
+        raise RuntimeError("connection pool is not initialized; call init_connection_pool() first")
     with _pool.connection() as conn:
         yield conn
 
@@ -117,7 +115,7 @@ def _to_iso(value: Any) -> str:
 
 def _json_to_dict(value: Any) -> dict[str, Any]:
     if isinstance(value, str):
-        return json.loads(value or "{}")
+        return cast("dict[str, Any]", json.loads(value or "{}"))
     if isinstance(value, dict):
         return value
     return {}
@@ -146,13 +144,7 @@ class FactoryJsonEncoder(json.JSONEncoder):
 
 def factory_json_dumps(payload: Any) -> str:
     """Consistently dump JSON using the factory encoder."""
-    return json.dumps(
-        payload,
-        cls=FactoryJsonEncoder,
-        separators=(",", ":"),
-        sort_keys=True
-    )
-
+    return json.dumps(payload, cls=FactoryJsonEncoder, separators=(",", ":"), sort_keys=True)
 
 
 _DIAGNOSTIC_TABLES: tuple[str, ...] = (
@@ -188,7 +180,7 @@ def get_database_diagnostics(settings: Settings) -> dict[str, Any]:
         except Exception as exc:
             logger.debug("failed to read db pool stats: %s", exc)
 
-    table_counts: dict[str, int] = {name: 0 for name in _DIAGNOSTIC_TABLES}
+    table_counts: dict[str, int] = dict.fromkeys(_DIAGNOSTIC_TABLES, 0)
     latest_migration_version = "011"
     migration_count = 11
     try:
@@ -200,48 +192,47 @@ def get_database_diagnostics(settings: Settings) -> dict[str, Any]:
         logger.debug("failed to load migration scripts for diagnostics: %s", exc)
 
     try:
-        with get_connection() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     SELECT version, COUNT(*) OVER () AS total_count
                     FROM schema_migrations
                     ORDER BY version DESC
                     LIMIT 1
                     """
-                )
-                mig_row = cur.fetchone()
-                if mig_row:
-                    latest_migration_version = str(mig_row[0])
-                    migration_count = int(mig_row[1])
+            )
+            mig_row = cur.fetchone()
+            if mig_row:
+                latest_migration_version = str(mig_row[0])
+                migration_count = int(mig_row[1])
 
-                cur.execute(
-                    """
+            cur.execute(
+                """
                     SELECT relname, reltuples::bigint
                     FROM pg_class
                     WHERE relname = ANY(%s)
                     """,
-                    (list(_DIAGNOSTIC_TABLES),),
-                )
-                estimates: dict[str, int] = {}
-                for row in cur.fetchall() or []:
-                    if row and len(row) >= 2:
-                        estimates[str(row[0])] = int(row[1])
-                # reltuples is only refreshed by ANALYZE/autovacuum, so a young
-                # install reported 0 artifacts and 0 knowledge rows while holding
-                # dozens. Count exactly unless a table is genuinely large; -1
-                # means "never analyzed", which is treated as small.
-                for name in _DIAGNOSTIC_TABLES:
-                    if name not in estimates:
-                        continue
-                    estimate = estimates[name]
-                    if estimate < _EXACT_COUNT_THRESHOLD:
-                        # Table names come from the fixed _DIAGNOSTIC_TABLES allowlist.
-                        cur.execute(f"SELECT COUNT(*) FROM {name}")  # noqa: S608  # nosec B608
-                        count_row = cur.fetchone()
-                        table_counts[name] = int(count_row[0]) if count_row else 0
-                    else:
-                        table_counts[name] = estimate
+                (list(_DIAGNOSTIC_TABLES),),
+            )
+            estimates: dict[str, int] = {}
+            for row in cur.fetchall() or []:
+                if row and len(row) >= 2:
+                    estimates[str(row[0])] = int(row[1])
+            # reltuples is only refreshed by ANALYZE/autovacuum, so a young
+            # install reported 0 artifacts and 0 knowledge rows while holding
+            # dozens. Count exactly unless a table is genuinely large; -1
+            # means "never analyzed", which is treated as small.
+            for name in _DIAGNOSTIC_TABLES:
+                if name not in estimates:
+                    continue
+                estimate = estimates[name]
+                if estimate < _EXACT_COUNT_THRESHOLD:
+                    # Table names come from the fixed _DIAGNOSTIC_TABLES allowlist.
+                    cur.execute(f"SELECT COUNT(*) FROM {name}")  # nosec B608
+                    count_row = cur.fetchone()
+                    table_counts[name] = int(count_row[0]) if count_row else 0
+                else:
+                    table_counts[name] = estimate
     except Exception as exc:
         logger.debug("failed to query table row counts for diagnostics: %s", exc)
 

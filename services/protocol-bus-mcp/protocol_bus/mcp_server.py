@@ -29,7 +29,7 @@ configure_logging("protocol-bus-mcp")
 try:
     import redis.asyncio as redis
 except ModuleNotFoundError:
-    redis = None
+    redis = None  # type: ignore[assignment]  # optional import
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 MCP_PORT = int(os.getenv("MCP_PORT", "8090"))
@@ -58,9 +58,11 @@ MAX_RECIPIENTS = int(os.getenv("MAX_RECIPIENTS", "32"))
 # X-Agent-Signature header is verified against a per-agent secret resolved from
 # AGENT_HMAC_SECRET_{SHORT_CODE} env vars (SHORT_CODE = agent id minus the AGENT-
 # prefix, dashes → underscores; e.g. AGENT-31-PYTHON → AGENT_HMAC_SECRET_31_PYTHON).
-AGENT_HMAC_SIGNING_ENABLED = (
-    os.getenv("AGENT_HMAC_SIGNING_ENABLED", "false").strip().lower()
-    in ("1", "true", "yes", "on")
+AGENT_HMAC_SIGNING_ENABLED = os.getenv("AGENT_HMAC_SIGNING_ENABLED", "false").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
 )
 AGENT_HMAC_MAX_AGE_SECONDS = int(os.getenv("AGENT_HMAC_MAX_AGE_SECONDS", "60"))
 
@@ -72,10 +74,11 @@ def _agent_hmac_secret(agent_id: str) -> str | None:
     """
     short_code = agent_id.strip().upper()
     if short_code.startswith("AGENT-"):
-        short_code = short_code[len("AGENT-"):]
+        short_code = short_code[len("AGENT-") :]
     env_name = f"AGENT_HMAC_SECRET_{short_code.replace('-', '_')}"
     secret = os.getenv(env_name, "").strip()
     return secret or None
+
 
 LOGGER = logging.getLogger(__name__)
 AGENT_ID_PATTERN = re.compile(r"^AGENT-\d{2}-[A-Z0-9-]+$")
@@ -115,12 +118,10 @@ MESSAGES_REPLAYED = Counter(
 )
 # 2026 best practice: backpressure threshold — 503 when queue exceeds limit
 BACKPRESSURE_QUEUE_LIMIT = int(os.getenv("MCP_BACKPRESSURE_LIMIT", "10000"))
+
+
 def _message_dedup_ttl_seconds() -> int:
-    raw = (
-        os.getenv("MCP_DEDUP_TTL_SECONDS")
-        or os.getenv("MESSAGE_DEDUP_TTL_SECONDS")
-        or "300"
-    )
+    raw = os.getenv("MCP_DEDUP_TTL_SECONDS") or os.getenv("MESSAGE_DEDUP_TTL_SECONDS") or "300"
     return int(raw)
 
 
@@ -257,7 +258,7 @@ class EventEnvelope(BaseModel):
     tracestate: str | None = None
 
     @model_validator(mode="after")
-    def _validate_timestamp(self) -> "EventEnvelope":
+    def _validate_timestamp(self) -> EventEnvelope:
         _parse_datetime(self.timestamp)
         return self
 
@@ -278,7 +279,7 @@ class MessageEnvelope(BaseModel):
     tracestate: str | None = None
 
     @model_validator(mode="after")
-    def _validate_timestamp(self) -> "MessageEnvelope":
+    def _validate_timestamp(self) -> MessageEnvelope:
         _parse_datetime(self.timestamp)
         return self
 
@@ -673,9 +674,7 @@ async def send_message(
         # A Redis failure during replay detection must fail closed (503) —
         # silently skipping the guard would let replays through unnoticed.
         LOGGER.error("protocol-bus-mcp: replay check failed: %s", exc)
-        raise HTTPException(
-            status_code=503, detail="Replay detection service unavailable"
-        ) from exc
+        raise HTTPException(status_code=503, detail="Replay detection service unavailable") from exc
 
     # 2026 best practice: message deduplication via Redis SET NX EX.
     # A Redis failure here must fail closed (503) — silently skipping the dedup
@@ -720,19 +719,17 @@ async def send_message(
                 depths = await pipe.execute()
             queue_depths = dict(zip(channels, depths, strict=True))
         else:
-            queue_depths = {
-                channel: await redis_client.xlen(channel) for channel in channels
-            }
+            queue_depths = {channel: await redis_client.xlen(channel) for channel in channels}
     except Exception as exc:
         LOGGER.error("protocol-bus-mcp: backpressure check failed: %s", exc)
-        raise HTTPException(
-            status_code=503, detail="Backpressure service unavailable"
-        ) from exc
+        raise HTTPException(status_code=503, detail="Backpressure service unavailable") from exc
     for channel, queue_depth in queue_depths.items():
         if queue_depth > BACKPRESSURE_QUEUE_LIMIT:
             LOGGER.warning(
                 "protocol-bus-mcp: backpressure triggered channel=%s queue_depth=%d limit=%d",
-                channel, queue_depth, BACKPRESSURE_QUEUE_LIMIT,
+                channel,
+                queue_depth,
+                BACKPRESSURE_QUEUE_LIMIT,
             )
             raise HTTPException(
                 status_code=503,

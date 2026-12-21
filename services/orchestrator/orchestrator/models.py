@@ -56,7 +56,7 @@ class MissionState(str, Enum):
     queued = "QUEUED"
     # v2 intermediate states (feature-flagged via MISSION_FLOW_V2_ENABLED)
     pm_intake = "PM_INTAKE"
-    fetch = "FETCH"              # Phase 8: IS Agent knowledge-lake preload
+    fetch = "FETCH"  # Phase 8: IS Agent knowledge-lake preload
     ceo_delegated = "CEO_DELEGATED"
     pod_assigned = "POD_ASSIGNED"
     specialist_assigned = "SPECIALIST_ASSIGNED"
@@ -216,7 +216,6 @@ VALID_TRANSITIONS: dict[MissionState, set[MissionState]] = {
         MissionState.running,
         MissionState.failed,
     },
-
     # V2-only routing chain
     MissionState.pm_intake: {
         MissionState.fetch,
@@ -236,7 +235,6 @@ VALID_TRANSITIONS: dict[MissionState, set[MissionState]] = {
     MissionState.ceo_delegated: {MissionState.pod_assigned, MissionState.failed},
     MissionState.pod_assigned: {MissionState.specialist_assigned, MissionState.failed},
     MissionState.specialist_assigned: {MissionState.running, MissionState.failed},
-
     # V1: queued → gating → running; V2: ... → running → gating → fusion
     # Both directions are valid; the active engine determines the path used.
     MissionState.gating: {MissionState.running, MissionState.fusion, MissionState.failed},
@@ -247,7 +245,6 @@ VALID_TRANSITIONS: dict[MissionState, set[MissionState]] = {
         MissionState.verified,
         MissionState.failed,
     },
-
     # Shared terminal path
     MissionState.fusion: {MissionState.verified, MissionState.failed},
     MissionState.verified: {MissionState.complete, MissionState.failed},
@@ -262,6 +259,7 @@ VALID_TRANSITIONS: dict[MissionState, set[MissionState]] = {
 
 class MissionAttachment(BaseModel):
     """Refers to a file stored in object storage as mission context."""
+
     file_id: str
     filename: str
     content_type: str
@@ -270,6 +268,7 @@ class MissionAttachment(BaseModel):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     object_key: str | None = None  # explicit object-storage key for the file bytes
     content: str | None = None  # extracted document text, populated during intake
+
 
 class MissionRecord(BaseModel):
     mission_id: str

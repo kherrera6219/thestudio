@@ -4,10 +4,11 @@ Internal routes (orchestrator-to-console, like the project decision routes).
 Reads need ``INTERNAL_AUTH``; writes need ``MUTATION_AUTH``. Rule violations
 answer 400 or 409, missing records 404.
 """
+
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -127,13 +128,17 @@ class ReviewRequest(BaseModel):
 
 class ProduceRequest(BaseModel):
     wait: bool = False
-    vault: dict[str, str] = Field(default_factory=dict, description="per-request provider keys; never stored")
+    vault: dict[str, str] = Field(
+        default_factory=dict, description="per-request provider keys; never stored"
+    )
 
 
 class BenchmarkRequest(BaseModel):
     label: str = Field(default="", max_length=120)
     keys: list[str] = Field(default_factory=list, max_length=20)
-    vault: dict[str, str] = Field(default_factory=dict, description="per-request provider keys; never stored")
+    vault: dict[str, str] = Field(
+        default_factory=dict, description="per-request provider keys; never stored"
+    )
 
 
 class ShootRequest(BaseModel):
@@ -192,7 +197,7 @@ def _route_id(raw: str, label: str) -> str:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-async def _call(request: Request, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+async def _call[T](request: Request, fn: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     """Run a storage call off the event loop and map rule errors to HTTP answers."""
     import orchestrator.main as _main
 
@@ -206,7 +211,9 @@ async def _call(request: Request, fn: Callable[..., Any], *args: Any, **kwargs: 
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-def _brief_review(raw_brief: dict[str, Any], title: str, tier: str) -> tuple[dict[str, Any], list[str]]:
+def _brief_review(
+    raw_brief: dict[str, Any], title: str, tier: str
+) -> tuple[dict[str, Any], list[str]]:
     """Normalize a submitted brief and collect what the Producer still has to resolve."""
     if not raw_brief:
         return {}, ["no brief yet"]
@@ -234,7 +241,7 @@ def _runtime_estimate(production: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def _with_vault(vault: dict[str, str], coro_fn: Callable[[], Any]) -> Any:
+async def _with_vault[T](vault: dict[str, str], coro_fn: Callable[[], Awaitable[T]]) -> T:
     """Make the caller's provider keys visible to this request's model calls only."""
     return await studio_generation.with_vault(vault, coro_fn)
 
@@ -364,7 +371,7 @@ async def producer_message(
     runtime = turn.brief.get("target_runtime_s")
     try:
         runtime_value = float(runtime) if runtime not in (None, "") else None
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         runtime_value = None
     updated = await _call(
         request,
@@ -409,7 +416,7 @@ async def lock_brief(
     current = await _call(request, sp.get_production, pid)
     if current is None:
         raise HTTPException(status_code=404, detail="production not found")
-    _, issues = _brief_review(current["brief"], current["title"], current["tier"])
+    _normalized, issues = _brief_review(current["brief"], current["title"], current["tier"])
     issues = [issue for issue in issues if not _is_rights_phrase(issue)]
     review = rights.review_from_dict(current["metadata"].get("rights_review"))
     rights_problems = rights.lock_blockers(
@@ -776,10 +783,14 @@ async def generate_storyboard(
     frames = [dict(f) for f in script.get("storyboard") or [] if isinstance(f, dict)]
     if not frames:
         raise HTTPException(status_code=409, detail="write the script before the storyboard")
-    aspect = "9:16" if any(
-        p in {"tiktok", "youtube_shorts", "instagram_reels"}
-        for p in (production.get("brief") or {}).get("platforms") or []
-    ) else "16:9"
+    aspect = (
+        "9:16"
+        if any(
+            p in {"tiktok", "youtube_shorts", "instagram_reels"}
+            for p in (production.get("brief") or {}).get("platforms") or []
+        )
+        else "16:9"
+    )
     failures: list[dict[str, Any]] = []
     _claim(request.app, pid, "storyboard")
     try:
@@ -814,8 +825,12 @@ async def _make_storyboard_frames(
         media = MediaRequest(kind=MediaKind.IMAGE, prompt=str(frame["prompt"]), aspect_ratio=aspect)
         try:
             asset = await _generate_and_record(
-                request, production, media, payload.vault,
-                role="storyboard", shot_id=str(frame["shot_id"]),
+                request,
+                production,
+                media,
+                payload.vault,
+                role="storyboard",
+                shot_id=str(frame["shot_id"]),
             )
         except HTTPException as exc:
             frame["status"] = "failed"
@@ -921,9 +936,7 @@ async def start_shoot(
         if not done.cancelled() and done.exception() is not None:
             import logging
 
-            logging.getLogger(__name__).warning(
-                "shoot for %s failed: %s", pid, done.exception()
-            )
+            logging.getLogger(__name__).warning("shoot for %s failed: %s", pid, done.exception())
 
     task.add_done_callback(_log_failure)
     return {"production_id": pid, "running": True, "status": "started"}
@@ -1022,7 +1035,7 @@ async def start_render(
     async def _background() -> dict[str, Any]:
         try:
             return await _run()
-        except Exception as exc:  # noqa: BLE001 - recorded for GET /render
+        except Exception as exc:
             failure = {"status": "failed", "error": str(exc)[:500]}
             await asyncio.to_thread(
                 lambda: sp.update_production(settings, pid, metadata={"render": failure})
@@ -1066,9 +1079,13 @@ async def list_masters(
     masters.sort(key=lambda a: str(a.get("created_at") or ""), reverse=True)
     images = await _call(request, sp.list_assets, pid, kind="image")
     thumbnails = sorted(
-        (a for a in images if a.get("role") == "thumbnail"
-         and not str(a.get("uri") or "").startswith("dryrun://")),
-        key=lambda a: str(a.get("created_at") or ""), reverse=True,
+        (
+            a
+            for a in images
+            if a.get("role") == "thumbnail" and not str(a.get("uri") or "").startswith("dryrun://")
+        ),
+        key=lambda a: str(a.get("created_at") or ""),
+        reverse=True,
     )
     meta = production.get("metadata") or {}
     return {
@@ -1104,7 +1121,7 @@ async def get_asset_content(
         )
     except pr.ProductionError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001 - storage outage
+    except Exception as exc:
         raise HTTPException(status_code=503, detail="object storage unavailable") from exc
     return Response(
         content=body,
@@ -1136,7 +1153,7 @@ async def get_master_provenance(
         )
     except pr.ProductionError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001 - storage outage
+    except Exception as exc:
         raise HTTPException(status_code=503, detail="object storage unavailable") from exc
     return {"manifest_sha256": record.get("manifest_sha256"), "manifest": json.loads(body)}
 
@@ -1207,7 +1224,7 @@ async def _start(
     async def _background() -> Any:
         try:
             return await run()
-        except Exception as exc:  # noqa: BLE001 - recorded for the GET route
+        except Exception as exc:
             failure = {"status": "failed", "error": str(exc)[:500]}
             await asyncio.to_thread(
                 lambda: sp.update_production(settings, pid, metadata={name: failure})
@@ -1236,10 +1253,15 @@ async def start_qc(
     registry, client = _clients(payload.vault)
     settings = request.app.state.settings
     return await _start(
-        request, pid, payload.wait, "qc",
+        request,
+        pid,
+        payload.wait,
+        "qc",
         lambda: _with_vault(
             payload.vault,
-            lambda: studio_qc.run_qc(settings, pid, payload.vault, client=client, registry=registry),
+            lambda: studio_qc.run_qc(
+                settings, pid, payload.vault, client=client, registry=registry
+            ),
         ),
     )
 
@@ -1259,7 +1281,10 @@ async def start_production_run(
     registry, client = _clients(payload.vault)
     settings = request.app.state.settings
     return await _start(
-        request, pid, payload.wait, "pipeline",
+        request,
+        pid,
+        payload.wait,
+        "pipeline",
         lambda: _with_vault(
             payload.vault,
             lambda: studio_qc.run_production(
@@ -1412,7 +1437,8 @@ async def search_studio_references(
                 "score": None,
             }
             for a in candidates
-            if not kind or str((a.get("metadata") or {}).get("subject") or "").startswith(f"{kind}:")
+            if not kind
+            or str((a.get("metadata") or {}).get("subject") or "").startswith(f"{kind}:")
         ][:limit]
     return {"query": q, "series": series.strip(), "results": results}
 

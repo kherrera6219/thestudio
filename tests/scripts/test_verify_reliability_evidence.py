@@ -41,9 +41,7 @@ def test_verify_reliability_evidence_passes_current_shape(tmp_path: Path) -> Non
     evidence_file = tmp_path / "reliability.json"
     _write_json(evidence_file, _payload())
 
-    result = verify_reliability_evidence.verify_reliability_evidence(
-        evidence_file=evidence_file
-    )
+    result = verify_reliability_evidence.verify_reliability_evidence(evidence_file=evidence_file)
 
     assert result["verified"] is True
     assert result["base_url"] == "http://localhost:8100"

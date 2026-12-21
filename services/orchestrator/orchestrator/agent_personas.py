@@ -4,6 +4,7 @@ The role-specific content (scope, methods, tools, education, traits and the mast
 instruction) lives in ``studio/personas.py``. This module assembles it into the persona
 profile the Agents page shows and the compact system prompt each model call uses.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

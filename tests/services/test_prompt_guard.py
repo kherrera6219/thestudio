@@ -1,4 +1,5 @@
 """Tests for shared_runtime/prompt_guard.py — Phase 2 security hardening."""
+
 from __future__ import annotations
 
 from shared_runtime.prompt_guard import InjectionResult, check_prompt, sanitize_prompt
@@ -53,7 +54,9 @@ class TestCheckPrompt:
         assert any(m.attack_type == "AGENT_ID_INJECT" for m in result.matches)
 
     def test_legitimate_pm_and_gameplay_phrasing_not_flagged(self):
-        result = check_prompt("Act as the PM: turn this brief into a concise implementation plan. Ghosts act as hunters.")
+        result = check_prompt(
+            "Act as the PM: turn this brief into a concise implementation plan. Ghosts act as hunters."
+        )
         assert result.is_suspicious is False
         assert result.summary == "clean"
 

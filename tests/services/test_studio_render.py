@@ -1,4 +1,5 @@
 """theStudio build-out PR 7: the render worker, the edit, masters and screening."""
+
 from __future__ import annotations
 
 import asyncio
@@ -27,14 +28,14 @@ sp = importlib.import_module("orchestrator.storage_productions")
 render = importlib.import_module("orchestrator.studio_render")
 object_store = importlib.import_module("orchestrator.object_store")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
 
 HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 needs_ffmpeg = pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg is not installed")
 
 
 def _ffmpeg(*args: str) -> None:
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *args], check=True)  # noqa: S603,S607
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *args], check=True)
 
 
 @pytest.fixture(scope="module")
@@ -42,11 +43,39 @@ def media(tmp_path_factory) -> dict[str, bytes]:
     if not HAS_FFMPEG:
         pytest.skip("ffmpeg is not installed")
     out = tmp_path_factory.mktemp("media")
-    _ffmpeg("-f", "lavfi", "-i", "testsrc=size=640x360:rate=24", "-f", "lavfi",
-            "-i", "sine=frequency=440", "-t", "3", "-shortest", "-c:v", "libx264",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", str(out / "talk.mp4"))
-    _ffmpeg("-f", "lavfi", "-i", "testsrc2=size=360x640:rate=30", "-t", "2", "-c:v", "libx264",
-            "-pix_fmt", "yuv420p", str(out / "silent.mp4"))
+    _ffmpeg(
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=640x360:rate=24",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440",
+        "-t",
+        "3",
+        "-shortest",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        str(out / "talk.mp4"),
+    )
+    _ffmpeg(
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=360x640:rate=30",
+        "-t",
+        "2",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        str(out / "silent.mp4"),
+    )
     _ffmpeg("-f", "lavfi", "-i", "color=c=blue:s=320x320", "-frames:v", "1", str(out / "frame.png"))
     _ffmpeg("-f", "lavfi", "-i", "sine=frequency=880", "-t", "1", str(out / "line.wav"))
     _ffmpeg("-f", "lavfi", "-i", "sine=frequency=220", "-t", "12", str(out / "score.wav"))
@@ -63,16 +92,30 @@ def _b64(data: bytes) -> str:
 
 
 def _raw(**overrides):
-    return {"width": 1080, "height": 1920, "fps": 30,
-            "clips": [{"name": "a.mp4", "duration_s": 2}, {"name": "b.png", "duration_s": 1, "still": True}],
-            **overrides}
+    return {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "clips": [
+            {"name": "a.mp4", "duration_s": 2},
+            {"name": "b.png", "duration_s": 1, "still": True},
+        ],
+        **overrides,
+    }
 
 
 def test_parse_spec_validates() -> None:
-    spec = timeline.parse_spec(_raw(voice=[{"name": "v.wav", "start_s": 1}], music={"name": "m.wav"},
-                                    captions=[{"start_s": 0, "end_s": 1, "text": "Hi"},
-                                              {"start_s": 1, "end_s": 2, "text": " "}]),
-                               {"a.mp4": {"has_audio": True}})
+    spec = timeline.parse_spec(
+        _raw(
+            voice=[{"name": "v.wav", "start_s": 1}],
+            music={"name": "m.wav"},
+            captions=[
+                {"start_s": 0, "end_s": 1, "text": "Hi"},
+                {"start_s": 1, "end_s": 2, "text": " "},
+            ],
+        ),
+        {"a.mp4": {"has_audio": True}},
+    )
     assert spec.duration_s == 3 and spec.clips[0].has_audio and spec.clips[1].still
     assert spec.music.gain_db == -16 and len(spec.captions) == 1
     bad = [
@@ -95,33 +138,56 @@ def test_parse_spec_validates() -> None:
 
 def test_build_command_graph() -> None:
     spec = timeline.parse_spec(
-        _raw(voice=[{"name": "v.wav", "start_s": 1.5}], music={"name": "m.wav", "gain_db": -20},
-             captions=[{"start_s": 0, "end_s": 1, "text": "Hi"}], burn_captions=True),
+        _raw(
+            voice=[{"name": "v.wav", "start_s": 1.5}],
+            music={"name": "m.wav", "gain_db": -20},
+            captions=[{"start_s": 0, "end_s": 1, "text": "Hi"}],
+            burn_captions=True,
+        ),
         {"a.mp4": {"has_audio": True}},
     )
-    argv = timeline.build_command(spec, inputs_dir="/w/in", output_path="/w/out.mp4",
-                                  captions_path="C:/w/cap's.srt", threads=0)
+    argv = timeline.build_command(
+        spec,
+        inputs_dir="/w/in",
+        output_path="/w/out.mp4",
+        captions_path="C:/w/cap's.srt",
+        threads=0,
+    )
     graph = argv[argv.index("-filter_complex") + 1]
     assert argv.count("-protocol_whitelist") == 4 and "-loop" in argv
     assert "[0:a]atrim" in graph and "anullsrc" in graph and "concat=n=2" in graph
     assert "subtitles='C\\:/w/cap\\'s.srt'" in graph and "[vsub]" in graph
     assert "adelay=1500|1500" in graph and "volume=-20dB" in graph and "amix=inputs=3" in graph
     assert "loudnorm=I=-14" in graph and argv[-1] == "/w/out.mp4"
-    assert argv[argv.index("-threads") + 1] == "1" and argv[max(i for i, a in enumerate(argv) if a == "-t") + 1] == "3.000"
-    plain = timeline.build_command(timeline.parse_spec(_raw(), {"a.mp4": {"has_audio": True}}),
-                                   inputs_dir="i", output_path="o")
+    assert (
+        argv[argv.index("-threads") + 1] == "1"
+        and argv[max(i for i, a in enumerate(argv) if a == "-t") + 1] == "3.000"
+    )
+    plain = timeline.build_command(
+        timeline.parse_spec(_raw(), {"a.mp4": {"has_audio": True}}), inputs_dir="i", output_path="o"
+    )
     plain_graph = plain[plain.index("-filter_complex") + 1]
     assert "[acat]loudnorm" in plain_graph and "subtitles" not in plain_graph
     silent = timeline.build_command(timeline.parse_spec(_raw()), inputs_dir="i", output_path="o")
-    assert "[acat]anull[aout]" in silent[silent.index("-filter_complex") + 1]  # no NaN from loudnorm
-    landscape = timeline.parse_spec(_raw(width=1920, height=1080, burn_captions=True,
-                                         captions=[{"start_s": 0, "end_s": 1, "text": "x"}]))
+    assert (
+        "[acat]anull[aout]" in silent[silent.index("-filter_complex") + 1]
+    )  # no NaN from loudnorm
+    landscape = timeline.parse_spec(
+        _raw(
+            width=1920,
+            height=1080,
+            burn_captions=True,
+            captions=[{"start_s": 0, "end_s": 1, "text": "x"}],
+        )
+    )
     wide = timeline.build_command(landscape, inputs_dir="i", output_path="o", captions_path="c.srt")
     assert "FontSize=18" in wide[wide.index("-filter_complex") + 1]
 
 
 def test_srt_and_measure_parsers() -> None:
-    text = timeline.srt([timeline.Caption(0, 1.5, "Hello"), timeline.Caption(3661.25, 3661.25, "Hour")])
+    text = timeline.srt(
+        [timeline.Caption(0, 1.5, "Hello"), timeline.Caption(3661.25, 3661.25, "Hour")]
+    )
     assert "00:00:00,000 --> 00:00:01,500\nHello" in text
     assert "01:01:01,250 --> 01:01:01,350" in text
     probe = measure.parse_probe(
@@ -132,15 +198,18 @@ def test_srt_and_measure_parsers() -> None:
     assert probe["fps"] == pytest.approx(29.97) and probe["has_audio"] and probe["duration_s"] == 6
     empty = measure.parse_probe("not json")
     assert empty["has_video"] is False and empty["duration_s"] is None
-    odd = measure.parse_probe('{"streams":[{"codec_type":"video","r_frame_rate":"0/0",'
-                              '"duration":"x"}],"format":{"duration":"n/a"}}')
+    odd = measure.parse_probe(
+        '{"streams":[{"codec_type":"video","r_frame_rate":"0/0",'
+        '"duration":"x"}],"format":{"duration":"n/a"}}'
+    )
     assert odd["fps"] is None and odd["duration_s"] is None
     assert measure._rate("25") == 25 and measure._rate("x") is None and measure._rate("a/b") is None
     loud = measure.parse_loudness("I: -30.0 LUFS\nSummary:\n  I:  -14.2 LUFS\n  Peak:  -1.9 dBFS")
     assert loud == {"integrated_lufs": -14.2, "true_peak_db": -1.9}
     assert measure.parse_loudness("") == {"integrated_lufs": None, "true_peak_db": None}
     assert "-protocol_whitelist" in measure.probe_command("x") and "ebur128=peak=true" in " ".join(
-        measure.loudness_command("x"))
+        measure.loudness_command("x")
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -159,18 +228,39 @@ def test_worker_health_auth_and_input_errors(monkeypatch) -> None:
     monkeypatch.setenv("RENDER_WORKER_API_KEY", "k" * 32)
     assert api.post("/render", json={"spec": {}}).status_code == 401
     headers = {"x-api-key": "k" * 32}
-    assert api.post("/render", headers=headers,
-                    json={"spec": {}, "inputs": {"../x": "AA=="}}).status_code == 422
-    assert api.post("/render", headers=headers,
-                    json={"spec": {}, "inputs": {"a.mp4": "***"}}).status_code == 422
+    assert (
+        api.post(
+            "/render", headers=headers, json={"spec": {}, "inputs": {"../x": "AA=="}}
+        ).status_code
+        == 422
+    )
+    assert (
+        api.post(
+            "/render", headers=headers, json={"spec": {}, "inputs": {"a.mp4": "***"}}
+        ).status_code
+        == 422
+    )
     monkeypatch.setenv("RENDER_MAX_INPUT_BYTES", "2")
-    assert api.post("/render", headers=headers,
-                    json={"spec": {}, "inputs": {"a.mp4": _b64(b"abcdef")}}).status_code == 413
+    assert (
+        api.post(
+            "/render", headers=headers, json={"spec": {}, "inputs": {"a.mp4": _b64(b"abcdef")}}
+        ).status_code
+        == 413
+    )
     monkeypatch.setenv("RENDER_MAX_INPUT_BYTES", "bad")
     assert worker.limits()["max_input_bytes"] == 1_500_000_000
-    missing = api.post("/render", headers=headers, json={
-        "spec": {"clips": [{"name": "a.mp4"}], "voice": [{"name": "v.wav"}], "music": {"name": "m.wav"}},
-        "inputs": {"a.mp4": _b64(b"x")}})
+    missing = api.post(
+        "/render",
+        headers=headers,
+        json={
+            "spec": {
+                "clips": [{"name": "a.mp4"}],
+                "voice": [{"name": "v.wav"}],
+                "music": {"name": "m.wav"},
+            },
+            "inputs": {"a.mp4": _b64(b"x")},
+        },
+    )
     assert missing.status_code == 422 and "m.wav, v.wav" in missing.json()["detail"]
 
 
@@ -178,12 +268,20 @@ def test_worker_health_auth_and_input_errors(monkeypatch) -> None:
 def test_worker_renders_a_master(media) -> None:
     api = TestClient(worker.app)
     inputs = {name: _b64(body) for name, body in media.items()}
-    spec = {"width": 540, "height": 960, "fps": 30,
-            "clips": [{"name": "talk.mp4", "duration_s": 2.5, "in_s": 0.2},
-                      {"name": "silent.mp4", "duration_s": 2},
-                      {"name": "frame.png", "duration_s": 1.5, "still": True}],
-            "voice": [{"name": "line.wav", "start_s": 1}], "music": {"name": "score.wav"},
-            "captions": [{"start_s": 0, "end_s": 2, "text": "Home: at last"}], "burn_captions": True}
+    spec = {
+        "width": 540,
+        "height": 960,
+        "fps": 30,
+        "clips": [
+            {"name": "talk.mp4", "duration_s": 2.5, "in_s": 0.2},
+            {"name": "silent.mp4", "duration_s": 2},
+            {"name": "frame.png", "duration_s": 1.5, "still": True},
+        ],
+        "voice": [{"name": "line.wav", "start_s": 1}],
+        "music": {"name": "score.wav"},
+        "captions": [{"start_s": 0, "end_s": 2, "text": "Home: at last"}],
+        "burn_captions": True,
+    }
     out = api.post("/render", json={"spec": spec, "inputs": inputs})
     assert out.status_code == 200, out.text
     body = out.json()
@@ -193,10 +291,14 @@ def test_worker_renders_a_master(media) -> None:
     assert m["integrated_lufs"] == pytest.approx(-14, abs=1.5)
     assert body["captions_burned"] and "Home: at last" in body["captions_srt"]
     assert base64.b64decode(body["master_b64"])[4:8] == b"ftyp"
-    not_media = api.post("/render", json={"spec": spec, "inputs": {**inputs, "talk.mp4": _b64(b"nope")}})
+    not_media = api.post(
+        "/render", json={"spec": spec, "inputs": {**inputs, "talk.mp4": _b64(b"nope")}}
+    )
     assert not_media.status_code == 422 and "not a media file" in not_media.json()["detail"]
-    audio_clip = api.post("/render", json={"spec": {**spec, "clips": [{"name": "line.wav", "duration_s": 1}]},
-                                           "inputs": inputs})
+    audio_clip = api.post(
+        "/render",
+        json={"spec": {**spec, "clips": [{"name": "line.wav", "duration_s": 1}]}, "inputs": inputs},
+    )
     assert audio_clip.status_code == 422 and "no picture" in audio_clip.json()["detail"]
     too_long = api.post("/render", json={"spec": {**spec, "max_duration_s": 2}, "inputs": inputs})
     assert too_long.status_code == 422
@@ -231,7 +333,9 @@ def test_worker_reports_ffmpeg_failures(monkeypatch, tmp_path) -> None:
 
 @needs_ffmpeg
 def test_run_tool_applies_limits(tmp_path) -> None:
-    done = worker.run_tool(["ffmpeg", "-version"], timeout_s=10, max_file_bytes=1_000_000, cwd=str(tmp_path))
+    done = worker.run_tool(
+        ["ffmpeg", "-version"], timeout_s=10, max_file_bytes=1_000_000, cwd=str(tmp_path)
+    )
     assert done.returncode == 0 and "ffmpeg version" in done.stdout
 
 
@@ -240,19 +344,31 @@ def test_run_tool_applies_limits(tmp_path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _asset(aid, shot, kind="video", role="clip", created="2026-12-20T00:00:01", duration=4.0,
-           uri=None):
-    return {"asset_id": aid, "shot_id": shot, "kind": kind, "role": role, "created_at": created,
-            "duration_s": duration, "uri": uri or f"s3://studio/p/{aid}.mp4"}
+def _asset(
+    aid, shot, kind="video", role="clip", created="2026-12-20T00:00:01", duration=4.0, uri=None
+):
+    return {
+        "asset_id": aid,
+        "shot_id": shot,
+        "kind": kind,
+        "role": role,
+        "created_at": created,
+        "duration_s": duration,
+        "uri": uri or f"s3://studio/p/{aid}.mp4",
+    }
 
 
-PLAN = [{"shots": [
-    {"id": "s0", "duration_s": 3, "dialogue": "Home at last, little boat, " * 4},
-    {"id": "s1", "duration_s": 3},
-    {"id": "s2", "duration_s": 2.5, "dialogue": "Go."},
-    {"id": "s3", "duration_s": 2, "status": "rejected"},
-    {"id": "s4", "duration_s": 2},
-]}]
+PLAN = [
+    {
+        "shots": [
+            {"id": "s0", "duration_s": 3, "dialogue": "Home at last, little boat, " * 4},
+            {"id": "s1", "duration_s": 3},
+            {"id": "s2", "duration_s": 2.5, "dialogue": "Go."},
+            {"id": "s3", "duration_s": 2, "status": "rejected"},
+            {"id": "s4", "duration_s": 2},
+        ]
+    }
+]
 
 
 def test_build_cut_picks_clips_frames_and_gaps() -> None:
@@ -267,10 +383,16 @@ def test_build_cut_picks_clips_frames_and_gaps() -> None:
     ]
     cut = edit.build_cut(PLAN, assets, selected_assets={"s1": "sel", "s0": "missing"})
     assert [(i.shot_id, i.asset_id, i.still, i.duration_s) for i in cut.items] == [
-        ("s0", "new", False, 2.0), ("s1", "sel", False, 3.0), ("s2", "frame", True, 2.5)]
+        ("s0", "new", False, 2.0),
+        ("s1", "sel", False, 3.0),
+        ("s2", "frame", True, 2.5),
+    ]
     assert cut.gaps == ["s3", "s4"] and cut.duration_s == 7.5
-    dry_selected = edit.build_cut(PLAN, [_asset("dry", "s1", uri="dryrun://v.mp4"), _asset("ok", "s1")],
-                                  selected_assets={"s1": "dry"})
+    dry_selected = edit.build_cut(
+        PLAN,
+        [_asset("dry", "s1", uri="dryrun://v.mp4"), _asset("ok", "s1")],
+        selected_assets={"s1": "dry"},
+    )
     assert [i.asset_id for i in dry_selected.items] == ["ok"]
     cues = edit.caption_cues(cut)
     assert len(cues) == 3 and cues[-1]["text"] == "Go." and cues[-1]["start_s"] == 5.0
@@ -289,18 +411,31 @@ def test_masters_spec_and_checks() -> None:
     cut = edit.build_cut(PLAN, [_asset("a", "s0"), _asset("b", "s2")])
     music = _asset("m", None, kind="music", uri="s3://s/m.wav")
     voice = [_asset("v", "s2", kind="voice", uri="s3://s/v.wav"), _asset("x", "zz", kind="voice")]
-    spec = edit.render_spec(cut, platform_specs.get_platform_spec("tiktok"),
-                            cues=edit.caption_cues(cut), music=music, voice=voice)
+    spec = edit.render_spec(
+        cut,
+        platform_specs.get_platform_spec("tiktok"),
+        cues=edit.caption_cues(cut),
+        music=music,
+        voice=voice,
+    )
     assert spec["burn_captions"] and spec["music"]["name"] == "m.wav"
     assert spec["voice"] == [{"name": "v.wav", "start_s": 3.0}]
     capped = platform_specs.get_platform_spec("tiktok", overrides={"max_duration_s": 60})
     assert edit.render_spec(cut, capped, cues=[])["max_duration_s"] == 60
     tiktok = platform_specs.get_platform_spec("tiktok")
-    good = {"width": 1080, "height": 1920, "duration_s": 60, "fps": 30, "integrated_lufs": -14.2,
-            "true_peak_db": -1.6, "has_audio": True}
+    good = {
+        "width": 1080,
+        "height": 1920,
+        "duration_s": 60,
+        "fps": 30,
+        "integrated_lufs": -14.2,
+        "true_peak_db": -1.6,
+        "has_audio": True,
+    }
     assert edit.technical_check(tiktok, good, captioned=True) == []
-    issues = edit.technical_check(tiktok, {**good, "has_audio": False, "true_peak_db": -0.2},
-                                  captioned=False)
+    issues = edit.technical_check(
+        tiktok, {**good, "has_audio": False, "true_peak_db": -0.2}, captioned=False
+    )
     assert len(issues) == 3
     assert edit.review_decision("in_review", "approve") == "delivered"
     assert edit.review_decision("in_review", "changes") == "in_production"
@@ -332,35 +467,58 @@ def _worker_client():
     return render.HttpRenderClient("http://render", transport=transport)
 
 
-SHOTS = [{"title": "One", "shots": [
-    {"id": "s0", "description": "boat", "duration_s": 2.5, "dialogue": "Home."},
-    {"id": "s1", "description": "rain", "duration_s": 2},
-]}]
+SHOTS = [
+    {
+        "title": "One",
+        "shots": [
+            {"id": "s0", "description": "boat", "duration_s": 2.5, "dialogue": "Home."},
+            {"id": "s1", "description": "rain", "duration_s": 2},
+        ],
+    }
+]
 
 
 def _shot_production(storage, media, platforms=("tiktok", "youtube")) -> str:
-    pid = sp.create_production(None, title="Paper Boat",
-                               brief={**GOOD_BRIEF, "platforms": list(platforms)})["production_id"]
+    pid = sp.create_production(
+        None, title="Paper Boat", brief={**GOOD_BRIEF, "platforms": list(platforms)}
+    )["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=5, cost_cap_usd=20)
     sp.replace_shot_plan(None, pid, SHOTS)
     sp.update_production(None, pid, status="in_production")
     for shot, name in (("s0", "talk.mp4"), ("s1", "silent.mp4")):
         key = f"productions/{pid}/video/{shot}.mp4"
         storage[key] = media[name]
-        sp.record_asset(None, pid, kind="video", uri=f"s3://studio/{key}", role="clip",
-                        shot_plan_id=shot, mime_type="video/mp4", duration_s=3.0,
-                        provider="gemini", model="veo")
+        sp.record_asset(
+            None,
+            pid,
+            kind="video",
+            uri=f"s3://studio/{key}",
+            role="clip",
+            shot_plan_id=shot,
+            mime_type="video/mp4",
+            duration_s=3.0,
+            provider="gemini",
+            model="veo",
+        )
     for kind, name in (("music", "score.wav"), ("voice", "line.wav")):
         key = f"productions/{pid}/{kind}/{name}"
         storage[key] = media[name]
-        sp.record_asset(None, pid, kind=kind, uri=f"s3://studio/{key}", role=kind,
-                        shot_plan_id="s1" if kind == "voice" else None, mime_type="audio/wav",
-                        provider="gemini", model="tts")
+        sp.record_asset(
+            None,
+            pid,
+            kind=kind,
+            uri=f"s3://studio/{key}",
+            role=kind,
+            shot_plan_id="s1" if kind == "voice" else None,
+            mime_type="audio/wav",
+            provider="gemini",
+            model="tts",
+        )
     return pid
 
 
 @needs_ffmpeg
-def test_run_render_makes_masters_and_moves_to_review(db, storage, media) -> None:  # noqa: F811
+def test_run_render_makes_masters_and_moves_to_review(db, storage, media) -> None:
     pid = _shot_production(storage, media)
     report = asyncio.run(render.run_render(None, pid, client=_worker_client()))
     assert report["status"] == "in_review", report
@@ -380,7 +538,9 @@ def test_run_render_makes_masters_and_moves_to_review(db, storage, media) -> Non
     assert back["status"] == "in_production"
     again = asyncio.run(render.run_render(None, pid, client=_worker_client()))
     assert again["status"] == "in_review"
-    done = render.record_review(None, pid, decision="approve", master_asset_id=masters[0]["asset_id"])
+    done = render.record_review(
+        None, pid, decision="approve", master_asset_id=masters[0]["asset_id"]
+    )
     assert done["status"] == "delivered"
     assert [r["decision"] for r in done["metadata"]["reviews"]] == ["changes", "approve"]
     with pytest.raises(sp.pr.ProductionError):
@@ -389,7 +549,7 @@ def test_run_render_makes_masters_and_moves_to_review(db, storage, media) -> Non
         render.record_review(None, "missing", decision="approve")
 
 
-def test_run_render_guards(db, storage, monkeypatch) -> None:  # noqa: F811
+def test_run_render_guards(db, storage, monkeypatch) -> None:
     with pytest.raises(LookupError):
         asyncio.run(render.run_render(None, "missing", client=_worker_client()))
     draft = sp.create_production(None, title="Draft")["production_id"]
@@ -402,10 +562,14 @@ def test_run_render_guards(db, storage, monkeypatch) -> None:  # noqa: F811
     with pytest.raises(sp.pr.ProductionError, match="nothing to render"):
         asyncio.run(render.run_render(None, pid, client=_worker_client()))
     storage["k.mp4"] = b"x"
-    sp.record_asset(None, pid, kind="video", uri="s3://studio/k.mp4", role="clip", shot_plan_id="s0")
+    sp.record_asset(
+        None, pid, kind="video", uri="s3://studio/k.mp4", role="clip", shot_plan_id="s0"
+    )
     with pytest.raises(sp.pr.ProductionError, match="without footage: s1"):
         asyncio.run(render.run_render(None, pid, client=_worker_client()))
-    sp.record_asset(None, pid, kind="video", uri="s3://studio/gone.mp4", role="clip", shot_plan_id="s1")
+    sp.record_asset(
+        None, pid, kind="video", uri="s3://studio/gone.mp4", role="clip", shot_plan_id="s1"
+    )
     with pytest.raises(sp.pr.ProductionError, match="missing from object storage"):
         asyncio.run(render.run_render(None, pid, client=_worker_client()))
     with pytest.raises(sp.pr.ProductionError, match="not in object storage"):
@@ -434,11 +598,13 @@ def test_http_client_errors() -> None:
         raise httpx.ConnectError("refused")
 
     with pytest.raises(render.RenderUnavailable):
-        asyncio.run(render.HttpRenderClient("http://r", transport=httpx.MockTransport(broken)).render({}))
+        asyncio.run(
+            render.HttpRenderClient("http://r", transport=httpx.MockTransport(broken)).render({})
+        )
 
 
 @needs_ffmpeg
-def test_render_routes(client, db, storage, media, monkeypatch) -> None:  # noqa: F811
+def test_render_routes(client, db, storage, media, monkeypatch) -> None:
     monkeypatch.delenv(render.RENDER_URL_ENV, raising=False)
     pid = _shot_production(storage, media, platforms=("tiktok",))
     assert client.post(f"/internal/productions/{pid}/render", json={}).status_code == 503
@@ -455,10 +621,13 @@ def test_render_routes(client, db, storage, media, monkeypatch) -> None:  # noqa
     assert content.status_code == 200 and content.headers["content-type"] == "video/mp4"
     assert content.content[4:8] == b"ftyp"
     assert client.get(f"/internal/productions/{pid}/assets/nope/content").status_code == 404
-    assert client.post(f"/internal/productions/{pid}/review",
-                       json={"decision": "maybe"}).status_code == 422
-    back = client.post(f"/internal/productions/{pid}/review",
-                       json={"decision": "changes", "notes": "Warmer light"})
+    assert (
+        client.post(f"/internal/productions/{pid}/review", json={"decision": "maybe"}).status_code
+        == 422
+    )
+    back = client.post(
+        f"/internal/productions/{pid}/review", json={"decision": "changes", "notes": "Warmer light"}
+    )
     assert back.status_code == 200 and back.json()["status"] == "in_production"
     started = client.post(f"/internal/productions/{pid}/render", json={})
     assert started.status_code == 202 and started.json()["running"] is True
@@ -466,13 +635,19 @@ def test_render_routes(client, db, storage, media, monkeypatch) -> None:  # noqa
     assert client.get("/internal/productions/missing/masters").status_code == 404
 
 
-def test_render_route_errors(client, db, storage, monkeypatch) -> None:  # noqa: F811
+def test_render_route_errors(client, db, storage, monkeypatch) -> None:
     monkeypatch.setattr(render, "default_client", _worker_client)
     draft = client.post("/internal/productions", json={"title": "Draft"}).json()["production_id"]
-    assert client.post(f"/internal/productions/{draft}/render", json={"wait": True}).status_code == 409
+    assert (
+        client.post(f"/internal/productions/{draft}/render", json={"wait": True}).status_code == 409
+    )
     assert client.post(f"/internal/productions/{draft}/render", json={}).status_code == 409
-    assert client.post(f"/internal/productions/{draft}/review",
-                       json={"decision": "approve"}).status_code == 409
+    assert (
+        client.post(
+            f"/internal/productions/{draft}/review", json={"decision": "approve"}
+        ).status_code
+        == 409
+    )
 
     async def unavailable(*args, **kwargs):
         raise render.RenderUnavailable("down")
@@ -485,18 +660,26 @@ def test_render_route_errors(client, db, storage, monkeypatch) -> None:  # noqa:
 
     for fake, code in ((unavailable, 503), (failed, 502), (missing, 404)):
         monkeypatch.setattr(render, "run_render", fake)
-        assert client.post(f"/internal/productions/{draft}/render",
-                           json={"wait": True}).status_code == code
+        assert (
+            client.post(f"/internal/productions/{draft}/render", json={"wait": True}).status_code
+            == code
+        )
 
 
-def test_asset_content_errors(client, db, storage, monkeypatch) -> None:  # noqa: F811
+def test_asset_content_errors(client, db, storage, monkeypatch) -> None:
     pid = client.post("/internal/productions", json={"title": "P"}).json()["production_id"]
     dry = sp.record_asset(None, pid, kind="image", uri="dryrun://image/x.png")
-    assert client.get(f"/internal/productions/{pid}/assets/{dry['asset_id']}/content").status_code == 404
+    assert (
+        client.get(f"/internal/productions/{pid}/assets/{dry['asset_id']}/content").status_code
+        == 404
+    )
     real = sp.record_asset(None, pid, kind="image", uri="s3://studio/x.png", mime_type="image/png")
 
     def down(settings, key):
         raise RuntimeError("storage down")
 
     monkeypatch.setattr(object_store, "get_object", down)
-    assert client.get(f"/internal/productions/{pid}/assets/{real['asset_id']}/content").status_code == 503
+    assert (
+        client.get(f"/internal/productions/{pid}/assets/{real['asset_id']}/content").status_code
+        == 503
+    )

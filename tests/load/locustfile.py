@@ -22,8 +22,12 @@ class ProductionLoadUser(HttpUser):
     def create_and_read_production(self) -> None:
         create = self.client.post(
             "/v1/productions",
-            json={"title": "Load test production", "tier": "short", "target_runtime_s": 60,
-                  "metadata": {"source": "locust"}},
+            json={
+                "title": "Load test production",
+                "tier": "short",
+                "target_runtime_s": 60,
+                "metadata": {"source": "locust"},
+            },
         )
         if create.status_code >= 400:
             return

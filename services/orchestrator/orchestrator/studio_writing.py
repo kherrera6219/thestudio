@@ -129,7 +129,8 @@ async def _draft_feature(
     for a_index, act in enumerate(acts):
         for q_index, plan in enumerate(act.sequences):
             raw, source, used = await _draft_raw(
-                episode.chapter_brief(brief, plan), notes,
+                episode.chapter_brief(brief, plan),
+                notes,
                 context=feature.sequence_context(acts, a_index, q_index),
             )
             sources.add(source)
@@ -137,7 +138,9 @@ async def _draft_feature(
                 models.append(used)
             raw_scenes += feature.tag_sequence(raw, a_index, q_index, act.title, plan.title)
     scenes = parse_shot_plan(raw_scenes)
-    source = "model" if sources == {"model"} else ("fallback" if sources == {"fallback"} else "mixed")
+    source = (
+        "model" if sources == {"model"} else ("fallback" if sources == {"fallback"} else "mixed")
+    )
     return sc.fit_to_runtime(scenes, brief.target_runtime_s), source, models[0] if models else ""
 
 
@@ -150,7 +153,8 @@ async def _draft_episode(
     models: list[str] = []
     for index, plan in enumerate(outline):
         raw, source, used = await _draft_raw(
-            episode.chapter_brief(brief, plan), notes,
+            episode.chapter_brief(brief, plan),
+            notes,
             context=episode.chapter_context(outline, index),
         )
         sources.add(source)
@@ -158,7 +162,9 @@ async def _draft_episode(
             models.append(used)
         raw_scenes += episode.tag_chapter(raw, index, plan.title)
     scenes = parse_shot_plan(raw_scenes)
-    source = "model" if sources == {"model"} else ("fallback" if sources == {"fallback"} else "mixed")
+    source = (
+        "model" if sources == {"model"} else ("fallback" if sources == {"fallback"} else "mixed")
+    )
     return sc.fit_to_runtime(scenes, brief.target_runtime_s), source, models[0] if models else ""
 
 

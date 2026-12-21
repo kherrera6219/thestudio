@@ -34,9 +34,7 @@ def test_rir_examples_match_schemas() -> None:
         Resource.from_contents(fn_schema, default_specification=DRAFT202012),
     )
     module_errors = sorted(
-        Draft202012Validator(module_schema, registry=registry).iter_errors(
-            module_example
-        ),
+        Draft202012Validator(module_schema, registry=registry).iter_errors(module_example),
         key=lambda error: list(error.path),
     )
     fn_errors = sorted(

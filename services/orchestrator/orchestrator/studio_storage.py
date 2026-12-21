@@ -40,7 +40,9 @@ def _used_clips(settings: Any, production_id: str) -> dict[str, str]:
     return studio_render._selected_assets(settings, production_id, plan)
 
 
-def _plan(settings: Any, production_id: str, now: datetime) -> tuple[dict[str, Any], rules.CleanupPlan]:
+def _plan(
+    settings: Any, production_id: str, now: datetime
+) -> tuple[dict[str, Any], rules.CleanupPlan]:
     production = sp.get_production(settings, production_id)
     if production is None:
         raise LookupError("production not found")
@@ -80,21 +82,28 @@ async def run_cleanup(
                 key = studio_render._key_of(uri)
                 await asyncio.to_thread(object_store.delete_object, settings, key)
             await asyncio.to_thread(
-                lambda i=item: sp.mark_asset_purged(
-                    settings, production_id, str(i["asset_id"]), reason=str(i["reason"]),
-                    purged_at=now.isoformat(),
-                )
+                sp.mark_asset_purged,
+                settings,
+                production_id,
+                str(item["asset_id"]),
+                reason=str(item["reason"]),
+                purged_at=now.isoformat(),
             )
             purged.append(str(item["asset_id"]))
-        except Exception as exc:  # noqa: BLE001 - one stuck file must not stop the rest
+        except Exception as exc:
             LOGGER.warning("could not purge %s: %s", item["asset_id"], exc)
             errors.append({"asset_id": str(item["asset_id"]), "error": str(exc)[:300]})
     report.update(purged=purged, errors=errors, cleaned_at=now.isoformat())
     await asyncio.to_thread(
         lambda: sp.update_production(
-            settings, production_id,
-            metadata={"storage": {k: report[k] for k in (
-                "purged", "errors", "cleaned_at", "purge_bytes", "kept", "waiting")}},
+            settings,
+            production_id,
+            metadata={
+                "storage": {
+                    k: report[k]
+                    for k in ("purged", "errors", "cleaned_at", "purge_bytes", "kept", "waiting")
+                }
+            },
         )
     )
     return report

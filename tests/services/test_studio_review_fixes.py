@@ -1,5 +1,6 @@
 """Fixes from the 2026-12-20 code review: spend accuracy, one job per production,
 interrupted jobs, and checks that hold instead of passing when their model fails."""
+
 from __future__ import annotations
 
 import asyncio
@@ -23,8 +24,8 @@ gen = importlib.import_module("orchestrator.studio_generation")
 rights = importlib.import_module("orchestrator.studio.rights")
 providers = importlib.import_module("orchestrator.llm_delegation.providers")
 
-from test_studio_productions import client, db, pg_dsn  # noqa: E402,F401
-from test_studio_shoot import (  # noqa: E402,F401
+from test_studio_productions import client, db, pg_dsn  # noqa: F401
+from test_studio_shoot import (  # noqa: F401
     _locked,
     _Provider,
     _registry,
@@ -43,8 +44,9 @@ REF = {"bytesBase64Encoded": "AA==", "mimeType": "image/png"}
 
 def test_veo_estimate_matches_the_billed_length() -> None:
     plain = mp.MediaRequest(kind=mp.MediaKind.VIDEO, prompt="x", duration_s=4)
-    with_refs = mp.MediaRequest(kind=mp.MediaKind.VIDEO, prompt="x", duration_s=4,
-                                options={"reference_images": [REF]})
+    with_refs = mp.MediaRequest(
+        kind=mp.MediaKind.VIDEO, prompt="x", duration_s=4, options={"reference_images": [REF]}
+    )
     assert gemini.video_seconds(plain) == 4 and gemini.video_seconds(with_refs) == 8
     provider = gemini.GeminiMediaProvider(mp.MediaKind.VIDEO, api_key="k", rates=RATES)
     assert provider.estimate_cost(plain) == pytest.approx(2.0)
@@ -72,7 +74,7 @@ class _Charged(_Provider):
         return await super().generate(request)
 
 
-def test_paid_job_settles_when_storage_fails(db, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_paid_job_settles_when_storage_fails(db, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
     pid = _locked(db)
 
@@ -82,15 +84,21 @@ def test_paid_job_settles_when_storage_fails(db, legal_clear, monkeypatch) -> No
     monkeypatch.setattr(gen, "store", refuse)
     media = mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="Pip")
     with pytest.raises(engine.StorageUnavailable):
-        asyncio.run(engine.run_job(None, _registry(_Provider(cost=0.7)), pid, media, {},
-                                   role="character_ref"))
+        asyncio.run(
+            engine.run_job(
+                None, _registry(_Provider(cost=0.7)), pid, media, {}, role="character_ref"
+            )
+        )
     assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(0.7)
     summary = spend.spend_summary(None)
     assert summary["open_jobs"] == 0 and summary["settled_usd"] == pytest.approx(0.7)
 
 
-def test_lost_provider_job_is_charged_and_unpaid_failure_released(  # noqa: F811
-    db, legal_clear, storage, monkeypatch,  # noqa: F811
+def test_lost_provider_job_is_charged_and_unpaid_failure_released(
+    db,
+    legal_clear,
+    storage,
+    monkeypatch,
 ) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
     pid = _locked(db)
@@ -109,7 +117,7 @@ def test_lost_provider_job_is_charged_and_unpaid_failure_released(  # noqa: F811
 
 def test_one_job_holds_a_production() -> None:
     class _App:
-        class state:  # noqa: N801 - mimics app.state
+        class state:
             pass
 
     app = _App()
@@ -128,7 +136,7 @@ def test_one_job_holds_a_production() -> None:
 # --- 4. Interrupted jobs close ----------------------------------------------------
 
 
-def test_interrupted_reservations_count_then_close(db, monkeypatch) -> None:  # noqa: F811
+def test_interrupted_reservations_count_then_close(db, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
     pid = _locked(db, cap=10)
     spend.reserve(None, pid, 6)

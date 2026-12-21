@@ -36,7 +36,9 @@ class EffectJob:
 
 def effect_prompt(shot: Mapping[str, Any], brief: ProductionBrief) -> str:
     """What the effects model is asked for one shot: what is heard, never music or speech."""
-    parts = [f"Sound effects and ambience for this moment: {str(shot.get('description') or '').strip()}"]
+    parts = [
+        f"Sound effects and ambience for this moment: {str(shot.get('description') or '').strip()}"
+    ]
     location = str(shot.get("location") or "").strip()
     if location:
         parts.append(f"Setting: {location}.")
@@ -62,8 +64,14 @@ def effect_jobs(
             seconds = float(shot.get("duration_s") or 0)
             if seconds < EFFECT_MIN_S:
                 continue
-            jobs.append(EffectJob(sid, effect_prompt(shot, brief),
-                                  round(min(EFFECT_MAX_S, seconds), 2), effect_gain(shot)))
+            jobs.append(
+                EffectJob(
+                    sid,
+                    effect_prompt(shot, brief),
+                    round(min(EFFECT_MAX_S, seconds), 2),
+                    effect_gain(shot),
+                )
+            )
     return jobs
 
 
@@ -71,7 +79,7 @@ def score_prompt(brief: ProductionBrief) -> str:
     """The score's prompt: an original instrumental bed in the production's mood."""
     mood = brief.tone or "warm"
     return (
-        f"Original instrumental film score for \"{brief.title}\": {brief.logline} "
+        f'Original instrumental film score for "{brief.title}": {brief.logline} '
         f"Mood: {mood}. Style to fit {brief.visual_style} visuals and a "
         f"{brief.content_type} piece. Sits under dialogue, builds gently, ends cleanly. "
         "No vocals, no lyrics, no existing melodies."

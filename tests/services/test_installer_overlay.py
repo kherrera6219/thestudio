@@ -29,7 +29,8 @@ def test_installer_overlay_replaces_every_build_context() -> None:
     base = _services(BASE)
     overlay = _services(OVERLAY)
     built = {
-        name for name, spec in base.items()
+        name
+        for name, spec in base.items()
         if "build" in spec and "sandbox-images" not in (spec.get("profiles") or [])
     }
     assert built, "expected services built from source in the base compose file"
@@ -54,8 +55,13 @@ def test_release_publishes_every_image_the_installed_app_pulls() -> None:
         for spec in _services(OVERLAY).values()
     }
     stack_source = FACTORY_STACK.read_text(encoding="utf-8")
-    service = set(re.findall(r'^\s+"([a-z0-9-]+)",$', stack_source.split("SERVICE_IMAGES")[1]
-                             .split("] as const")[0], re.MULTILINE))
+    service = set(
+        re.findall(
+            r'^\s+"([a-z0-9-]+)",$',
+            stack_source.split("SERVICE_IMAGES")[1].split("] as const")[0],
+            re.MULTILINE,
+        )
+    )
 
     assert service, "factory-stack.ts lists no service images"
     missing = sorted((overlay_images | service) - published)

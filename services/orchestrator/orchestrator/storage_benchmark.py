@@ -20,7 +20,9 @@ def _row(row: Any) -> dict[str, Any]:
     return {
         "run_id": row[0],
         "label": row[1],
-        "aggregate": {"average": float(average) if isinstance(average, Decimal | float | int) else None},
+        "aggregate": {
+            "average": float(average) if isinstance(average, Decimal | float | int) else None
+        },
         "results": results,
         "models": models,
         "created_at": created.isoformat() if isinstance(created, datetime) else str(created),
@@ -46,20 +48,25 @@ def record_run(
                 VALUES (%s, %s, %s, %s::jsonb, %s::jsonb)
                 RETURNING run_id, label, average_score, results_json, models_json, created_at
                 """,
-                (run_id, str(label or "")[:120], average_score, json.dumps(results), json.dumps(models)),
+                (
+                    run_id,
+                    str(label or "")[:120],
+                    average_score,
+                    json.dumps(results),
+                    json.dumps(models),
+                ),
             )
             return _row(cur.fetchone())
 
 
 def list_runs(settings: Settings, *, limit: int = 20) -> list[dict[str, Any]]:
     """Recent benchmark runs, newest first."""
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT run_id, label, average_score, results_json, models_json, created_at
                 FROM studio_benchmark_runs ORDER BY created_at DESC, run_id DESC LIMIT %s
                 """,
-                (max(1, min(int(limit), 200)),),
-            )
-            return [_row(r) for r in cur.fetchall()]
+            (max(1, min(int(limit), 200)),),
+        )
+        return [_row(r) for r in cur.fetchall()]

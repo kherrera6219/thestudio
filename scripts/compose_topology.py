@@ -48,14 +48,14 @@ NONE = "none"
 
 def _run_docker(docker_bin: str, args: list[str]) -> list[str]:
     try:
-        result = subprocess.run(  # noqa: S603
+        result = subprocess.run(
             [docker_bin, *args],
             capture_output=True,
             text=True,
             check=False,
             timeout=20,
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return []
     if result.returncode != 0:
         return []

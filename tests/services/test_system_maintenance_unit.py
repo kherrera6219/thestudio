@@ -8,7 +8,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
-from orchestrator.system_maintenance import MaintenanceManager  # noqa: E402
+from orchestrator.system_maintenance import MaintenanceManager
 
 
 def _read_bundle_json(bundle_path: str, member_name: str) -> dict:

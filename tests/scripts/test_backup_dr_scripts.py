@@ -1,3 +1,4 @@
+import contextlib
 import shutil
 import subprocess
 import uuid
@@ -83,7 +84,5 @@ def test_dr_drill_dry_run_executes_without_runtime_dependencies() -> None:
         _cleanup_backup_artifacts(backup_path, backups_dir)
         (reports_dir / "dr-drill-latest.json").unlink(missing_ok=True)
         if not reports_existed and reports_dir.exists():
-            try:
+            with contextlib.suppress(OSError):
                 reports_dir.rmdir()
-            except OSError:
-                pass

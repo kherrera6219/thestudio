@@ -92,10 +92,7 @@ def _single_token_errors(path: Path, text: str) -> list[str]:
 def _legacy_auth_mode_warnings(path: Path, text: str) -> list[str]:
     keys = {key for _, key, _ in _assignments(text)}
     if "GATEWAY_AUTH_MODE" in keys:
-        return [
-            f"{path.name}: GATEWAY_AUTH_MODE is not read by the gateway; "
-            "use AUTH_MODE."
-        ]
+        return [f"{path.name}: GATEWAY_AUTH_MODE is not read by the gateway; use AUTH_MODE."]
     return []
 
 

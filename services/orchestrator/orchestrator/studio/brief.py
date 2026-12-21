@@ -105,7 +105,7 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
 
     try:
         runtime = int(float(raw.get("target_runtime_s") or 0))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         runtime = 0
     if runtime <= 0:
         issues.append("A target runtime in seconds is needed.")
@@ -120,9 +120,7 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
     if runtime < tier_spec.min_runtime_s or (
         tier_spec.max_runtime_s is not None and runtime >= tier_spec.max_runtime_s
     ):
-        issues.append(
-            f"A {runtime}s runtime does not fit the {tier_spec.label} tier."
-        )
+        issues.append(f"A {runtime}s runtime does not fit the {tier_spec.label} tier.")
 
     platforms = []
     for key in _str_list(raw.get("platforms")) or list(DEFAULT_PLATFORMS):
@@ -149,7 +147,7 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
     budget = raw.get("budget_cap_usd")
     try:
         budget_cap = float(budget) if budget not in (None, "") else None
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         budget_cap = None
         issues.append("The budget cap must be a number.")
 
@@ -238,7 +236,9 @@ def screen_text_for_rights(text: str, *, subject: str = "text") -> list[str]:
     return flags
 
 
-def lock_brief(brief: ProductionBrief, issues: list[str], *, cost_approved: bool) -> ProductionBrief:
+def lock_brief(
+    brief: ProductionBrief, issues: list[str], *, cost_approved: bool
+) -> ProductionBrief:
     """Lock the brief once nothing is open and the cost estimate is approved."""
     if issues:
         raise ValueError("Brief has open issues: " + "; ".join(issues))

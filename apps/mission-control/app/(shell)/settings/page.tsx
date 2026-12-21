@@ -28,6 +28,7 @@ import {
   modelOptionFor,
   type ModelOption,
 } from "./model-options";
+import { useLoadData } from "../../lib/use-load-data";
 
 
 type VaultSlotRecord = {
@@ -144,7 +145,7 @@ export default function SettingsPage() {
   const [snapshot, setSnapshot] = useState<OperationsAgentIntegrationsSnapshot | null>(null);
   const [vaultSlots, setVaultSlots] = useState<VaultSlotRecord[]>([]);
   const [vaultLoaded, setVaultLoaded] = useState(false);
-  const [selectedSlotId, setSelectedSlotId] = useState<string>("");
+  const [chosenSlotId, setSelectedSlotId] = useState<string>("");
   const [selectedModel, setSelectedModel] = useState<ModelOption["model"]>(DEFAULT_MODEL_OPTION.model);
   const [slotSecretInput, setSlotSecretInput] = useState("");
   const [slotLoading, setSlotLoading] = useState(false);
@@ -211,9 +212,7 @@ export default function SettingsPage() {
     await Promise.allSettled([vaultRequest, integrationsRequest]);
   }
 
-  useEffect(() => {
-    void loadVaultAndAgents();
-  }, []);
+  useLoadData(loadVaultAndAgents);
 
   const rows = useMemo<SlotRow[]>(() => {
     const slotMap = new Map<string, VaultSlotRecord>();
@@ -310,11 +309,8 @@ export default function SettingsPage() {
     return [...agentRows, ...extraSlots].sort((left, right) => left.slotId.localeCompare(right.slotId));
   }, [snapshot, vaultLoaded, vaultSlots]);
 
-  useEffect(() => {
-    if (!selectedSlotId && rows.length > 0) {
-      setSelectedSlotId(rows[0].slotId);
-    }
-  }, [rows, selectedSlotId]);
+  // Until the operator picks a slot, the first row is selected.
+  const selectedSlotId = chosenSlotId || rows[0]?.slotId || "";
 
   const selectedSlot = useMemo(
     () => rows.find((row) => row.slotId === selectedSlotId) ?? null,

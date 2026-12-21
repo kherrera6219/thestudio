@@ -21,7 +21,7 @@ class _FakeRequest:
         self.headers = headers or {}
 
 
-def _call_handler(err: "FactoryError", headers: dict[str, str] | None = None):
+def _call_handler(err: FactoryError, headers: dict[str, str] | None = None):
     request = _FakeRequest(headers)
     return asyncio.run(orchestrator_main._factory_error_handler(request, err))
 
@@ -51,7 +51,7 @@ def test_handler_returns_user_payload_only() -> None:
 
 
 def test_handler_severity_status_mapping() -> None:
-    def _status(sev: "ErrorSeverity") -> int:
+    def _status(sev: ErrorSeverity) -> int:
         err = FactoryError(
             category=ErrorCategory.VALIDATION,
             code_number=1,

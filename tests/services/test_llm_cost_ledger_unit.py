@@ -82,13 +82,31 @@ def test_estimate_cost_gemini_3_7_flash() -> None:
 def test_record_llm_usage_inserts(monkeypatch) -> None:
     captured: dict[str, Any] = {}
 
-    def _fake_insert(settings, mission_id, agent_id, provider, model,
-                     input_tokens, output_tokens, total, cost, pricing_known,
-                     call_succeeded, routing_source, created_at) -> None:
+    def _fake_insert(
+        settings,
+        mission_id,
+        agent_id,
+        provider,
+        model,
+        input_tokens,
+        output_tokens,
+        total,
+        cost,
+        pricing_known,
+        call_succeeded,
+        routing_source,
+        created_at,
+    ) -> None:
         captured.update(
-            mission_id=mission_id, agent_id=agent_id, provider=provider,
-            model=model, total=total, cost=cost, pricing_known=pricing_known,
-            call_succeeded=call_succeeded, routing_source=routing_source,
+            mission_id=mission_id,
+            agent_id=agent_id,
+            provider=provider,
+            model=model,
+            total=total,
+            cost=cost,
+            pricing_known=pricing_known,
+            call_succeeded=call_succeeded,
+            routing_source=routing_source,
         )
 
     monkeypatch.setattr(ledger, "_insert_usage_sync", _fake_insert)
@@ -144,9 +162,7 @@ def test_get_mission_token_usage_aggregates(monkeypatch) -> None:
     ]
     monkeypatch.setattr(ledger, "_fetch_usage_rows_sync", lambda settings, mid: rows)
 
-    result = asyncio.run(
-        ledger.get_mission_token_usage(settings=object(), mission_id="mission-1")
-    )
+    result = asyncio.run(ledger.get_mission_token_usage(settings=object(), mission_id="mission-1"))
 
     assert result["mission_id"] == "mission-1"
     assert result["total_input_tokens"] == 800
@@ -166,9 +182,7 @@ def test_get_mission_token_usage_unknown_pricing(monkeypatch) -> None:
     ]
     monkeypatch.setattr(ledger, "_fetch_usage_rows_sync", lambda settings, mid: rows)
 
-    result = asyncio.run(
-        ledger.get_mission_token_usage(settings=object(), mission_id="mission-2")
-    )
+    result = asyncio.run(ledger.get_mission_token_usage(settings=object(), mission_id="mission-2"))
 
     assert result["estimated_cost_usd"] is None
     assert result["unknown_pricing_count"] == 1
@@ -189,9 +203,7 @@ def test_get_mission_token_usage_includes_routing_sources(monkeypatch) -> None:
 def test_get_mission_token_usage_empty(monkeypatch) -> None:
     monkeypatch.setattr(ledger, "_fetch_usage_rows_sync", lambda settings, mid: [])
 
-    result = asyncio.run(
-        ledger.get_mission_token_usage(settings=object(), mission_id="mission-3")
-    )
+    result = asyncio.run(ledger.get_mission_token_usage(settings=object(), mission_id="mission-3"))
 
     assert result["total_tokens"] == 0
     assert result["call_count"] == 0
@@ -205,9 +217,7 @@ def test_get_mission_token_usage_db_error_returns_empty(monkeypatch) -> None:
 
     monkeypatch.setattr(ledger, "_fetch_usage_rows_sync", _boom)
 
-    result = asyncio.run(
-        ledger.get_mission_token_usage(settings=object(), mission_id="mission-4")
-    )
+    result = asyncio.run(ledger.get_mission_token_usage(settings=object(), mission_id="mission-4"))
 
     # Falls back to empty aggregation rather than raising.
     assert result["total_tokens"] == 0

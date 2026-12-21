@@ -122,7 +122,7 @@ def _created(asset: Mapping[str, Any]) -> datetime | None:
         return raw if raw.tzinfo else raw.replace(tzinfo=UTC)
     try:
         parsed = datetime.fromisoformat(str(raw))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
@@ -176,7 +176,11 @@ def unused_assets(
                 keep.add(str(asset["asset_id"]))
     for take in takes:
         asset_id = str(take.get("asset_id") or "")
-        if take.get("status") in DROPPED_TAKE_STATUSES and asset_id and asset_id not in used_clips.values():
+        if (
+            take.get("status") in DROPPED_TAKE_STATUSES
+            and asset_id
+            and asset_id not in used_clips.values()
+        ):
             unused[asset_id] = f"{take.get('status')} take"
     return {asset_id: why for asset_id, why in unused.items() if asset_id not in keep}
 
@@ -197,8 +201,7 @@ def plan_cleanup(
     unused = unused_assets(assets, takes, used_clips)
     by_id = {str(a["asset_id"]): a for a in assets}
     kept_uris = {
-        str(a.get("uri")) for a in assets
-        if _stored(a) and str(a["asset_id"]) not in unused
+        str(a.get("uri")) for a in assets if _stored(a) and str(a["asset_id"]) not in unused
     }
     plan = CleanupPlan(kept=sum(1 for a in assets if _stored(a)) - len(unused))
     for asset_id, reason in sorted(unused.items()):
@@ -210,15 +213,17 @@ def plan_cleanup(
             plan.waiting += 1
             continue
         uri = str(asset.get("uri"))
-        plan.purge.append({
-            "asset_id": asset_id,
-            "kind": asset.get("kind"),
-            "role": asset.get("role"),
-            "shot_id": asset.get("shot_id"),
-            "uri": uri,
-            "reason": reason,
-            "bytes": int((asset.get("metadata") or {}).get("bytes") or 0),
-            # The row goes; the file stays while a kept asset still points at it.
-            "delete_object": uri not in kept_uris,
-        })
+        plan.purge.append(
+            {
+                "asset_id": asset_id,
+                "kind": asset.get("kind"),
+                "role": asset.get("role"),
+                "shot_id": asset.get("shot_id"),
+                "uri": uri,
+                "reason": reason,
+                "bytes": int((asset.get("metadata") or {}).get("bytes") or 0),
+                # The row goes; the file stays while a kept asset still points at it.
+                "delete_object": uri not in kept_uris,
+            }
+        )
     return plan

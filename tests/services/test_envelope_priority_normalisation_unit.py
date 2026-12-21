@@ -26,8 +26,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
-from orchestrator.models import MissionRecord, MissionState  # noqa: E402
-from orchestrator.protocol import EnvelopeValidator, ProtocolValidationError  # noqa: E402
+from orchestrator.models import MissionRecord, MissionState
+from orchestrator.protocol import EnvelopeValidator, ProtocolValidationError
 
 
 class _StubSettings:
@@ -38,7 +38,7 @@ class _StubSettings:
         self.producer_name = "orchestrator"
         self.intake_topic = "mission.intake.requested"
 
-    def topic_for_state(self, state: str) -> str:  # noqa: D102
+    def topic_for_state(self, state: str) -> str:
         return f"mission.state.{state.lower()}"
 
 

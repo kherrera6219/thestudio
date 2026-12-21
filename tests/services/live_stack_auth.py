@@ -73,6 +73,7 @@ def resolve_internal_service_api_key() -> str:
 # "a non-verifying run reads as green" failure this module was created to stop,
 # reached through timeouts instead of credentials.
 
+
 def http_timeout_seconds() -> float:
     """Per-request timeout for live-stack calls."""
     return float(os.getenv("LIVE_HTTP_TIMEOUT_SECONDS", "30.0"))
@@ -99,7 +100,7 @@ def live_stack_required() -> bool:
 
 def skip_or_fail(reason: str) -> None:
     """Skip the run, or fail it when the caller declared verification mandatory."""
-    import pytest  # noqa: PLC0415 -- keeps this module importable outside pytest
+    import pytest
 
     message = (
         f"{reason} NOTHING WAS VERIFIED by this run. Set LIVE_STACK_REQUIRED=1 to "

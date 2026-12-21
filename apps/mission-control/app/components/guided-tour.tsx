@@ -165,8 +165,11 @@ export function GuidedTour() {
   }, [measureTarget]);
 
   // Re-measure whenever step changes.
+  // Measured on the next frame, after the step's target has laid out.
   useEffect(() => {
-    if (visible) measureTarget(stepIndex);
+    if (!visible) return undefined;
+    const id = requestAnimationFrame(() => measureTarget(stepIndex));
+    return () => cancelAnimationFrame(id);
   }, [stepIndex, visible, measureTarget]);
 
   // Card has tabIndex={-1} plus an onKeyDown handler for Escape/Arrow/Enter,
@@ -220,7 +223,6 @@ export function GuidedTour() {
 
   const step = STEPS[stepIndex];
   const vw = typeof window !== "undefined" ? window.innerWidth : 1440;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 900;
 
   // Spotlight: four strips surrounding the target (or full-screen if no target).
   const r = targetRect ?? { top: 0, left: 0, right: vw, bottom: 0, width: vw, height: 0 };

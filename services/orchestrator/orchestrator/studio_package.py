@@ -30,8 +30,11 @@ LOGGER = logging.getLogger(__name__)
 
 
 def _newest(assets: list[dict[str, Any]], role: str) -> dict[str, Any] | None:
-    found = [a for a in assets if a.get("role") == role
-             and not str(a.get("uri") or "").startswith("dryrun://")]
+    found = [
+        a
+        for a in assets
+        if a.get("role") == role and not str(a.get("uri") or "").startswith("dryrun://")
+    ]
     return max(found, key=lambda a: str(a.get("created_at") or ""), default=None)
 
 
@@ -39,18 +42,30 @@ def _fallback(
     settings: Any, production_id: str, assets: list[dict[str, Any]], shot_id: str, reason: str
 ) -> dict[str, Any] | None:
     """Reuse the shot's storyboard frame (or any frame) as the thumbnail."""
-    frames = [a for a in assets if a.get("kind") == "image" and a.get("role") == "storyboard"
-              and str(a.get("uri") or "").startswith("s3://")]
+    frames = [
+        a
+        for a in assets
+        if a.get("kind") == "image"
+        and a.get("role") == "storyboard"
+        and str(a.get("uri") or "").startswith("s3://")
+    ]
     frame = next((a for a in frames if a.get("shot_id") == shot_id), None) or (
         frames[0] if frames else None
     )
     if frame is None:
         return None
     return sp.record_asset(
-        settings, production_id, kind="image", uri=frame["uri"], role=episode.THUMBNAIL_ROLE,
-        shot_plan_id=frame.get("shot_id"), content_digest=frame.get("content_digest"),
-        mime_type=frame.get("mime_type"), provider=frame.get("provider"),
-        model=frame.get("model"), cost_usd=0,
+        settings,
+        production_id,
+        kind="image",
+        uri=frame["uri"],
+        role=episode.THUMBNAIL_ROLE,
+        shot_plan_id=frame.get("shot_id"),
+        content_digest=frame.get("content_digest"),
+        mime_type=frame.get("mime_type"),
+        provider=frame.get("provider"),
+        model=frame.get("model"),
+        cost_usd=0,
         metadata={"source": "storyboard", "from_asset_id": frame["asset_id"], "reason": reason},
     )
 
@@ -71,7 +86,9 @@ async def make_thumbnail(
     existing = _newest(assets, episode.THUMBNAIL_ROLE)
     if existing is not None and not force:
         return {"status": "existing", "asset_id": existing["asset_id"]}
-    brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[0]
+    brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[
+        0
+    ]
     plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
     shot = episode.thumbnail_shot(plan)
     shot_id = str((shot or {}).get("id") or "")
@@ -88,8 +105,14 @@ async def make_thumbnail(
     try:
         registry = registry or studio_generation.registry_for(vault)
         asset = await studio_shoot.run_job(
-            settings, registry, production_id, media, vault, role=episode.THUMBNAIL_ROLE,
-            shot_id=shot_id or None, metadata={"source": "generated", "from_shot": shot_id},
+            settings,
+            registry,
+            production_id,
+            media,
+            vault,
+            role=episode.THUMBNAIL_ROLE,
+            shot_id=shot_id or None,
+            metadata={"source": "generated", "from_shot": shot_id},
         )
         return {"status": "generated", "asset_id": asset["asset_id"], "shot_id": shot_id}
     except storage_spend.SpendRefused as exc:

@@ -84,7 +84,9 @@ async def _send_mission(
     async with semaphore:
         started = time.perf_counter()
         try:
-            response = await client.post(f"{base_url}/v1/productions", json=payload, headers=headers)
+            response = await client.post(
+                f"{base_url}/v1/productions", json=payload, headers=headers
+            )
             latency = time.perf_counter() - started
             return MissionSample(status_code=response.status_code, latency_seconds=latency)
         except Exception as exc:
@@ -332,8 +334,7 @@ def _build_report(
         failure_reasons.append(f"p95 {p95:.3f}s above threshold {args.max_p95_seconds:.3f}s")
     if readiness_failures > args.max_readiness_failures:
         failure_reasons.append(
-            "readiness failures "
-            f"{readiness_failures} above threshold {args.max_readiness_failures}"
+            f"readiness failures {readiness_failures} above threshold {args.max_readiness_failures}"
         )
     if max_consecutive > args.max_consecutive_readiness_failures:
         failure_reasons.append(
@@ -457,10 +458,7 @@ def _print_report(report: dict) -> None:
         f"{report['readiness_checks_total']} total, {report['readiness_failures_total']} failed"
     )
     if report["readiness_failure_counts_by_endpoint"]:
-        print(
-            "Readiness failures by endpoint: "
-            f"{report['readiness_failure_counts_by_endpoint']}"
-        )
+        print(f"Readiness failures by endpoint: {report['readiness_failure_counts_by_endpoint']}")
     print(f"Max consecutive readiness failures: {report['max_consecutive_readiness_failures']}")
     print(
         "Recovery probe: "
@@ -489,9 +487,12 @@ def _write_report(path: Path, report: dict) -> None:
 
 
 async def run(args: argparse.Namespace) -> int:
-    mission_samples, readiness_samples, recovery_result, injection_result = (
-        await collect_qualification_data(args)
-    )
+    (
+        mission_samples,
+        readiness_samples,
+        recovery_result,
+        injection_result,
+    ) = await collect_qualification_data(args)
     report = _build_report(
         args=args,
         mission_samples=mission_samples,

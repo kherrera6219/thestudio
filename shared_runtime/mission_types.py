@@ -151,9 +151,7 @@ def normalize_depth_mode(value: Any, *, default_if_empty: str = "STANDARD") -> s
     return folded
 
 
-def normalize_data_classification(
-    value: Any, *, default_if_empty: str = "TIER_1_INTERNAL"
-) -> str:
+def normalize_data_classification(value: Any, *, default_if_empty: str = "TIER_1_INTERNAL") -> str:
     """Return an official data classification or raise ``UnknownMissionTypeError``.
 
     Empty / omitted values become ``default_if_empty`` (TIER_1_INTERNAL). An

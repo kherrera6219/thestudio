@@ -151,9 +151,12 @@ def test_prompt_input_scan_records_attack_types_without_values() -> None:
     assert first == second
     assert first["has_prompt_injection_risk"] is True
     assert first["max_risk_level"] == "critical"
-    assert {"ROLE_OVERRIDE", "PROMPT_EXTRACTION", "DELIMITER_SYSTEM_TAG", "JAILBREAK_KEYWORD"} <= set(
-        first["attack_types"]
-    )
+    assert {
+        "ROLE_OVERRIDE",
+        "PROMPT_EXTRACTION",
+        "DELIMITER_SYSTEM_TAG",
+        "JAILBREAK_KEYWORD",
+    } <= set(first["attack_types"])
     serialized = json.dumps(first)
     assert "Ignore all previous instructions" not in serialized
     assert "Override" not in serialized
@@ -171,9 +174,7 @@ def test_dependency_status_covers_http_and_redis_failure_paths(monkeypatch) -> N
         async def get(self, _url: str) -> _FakeResponse:
             return _FakeResponse(503)
 
-    redis_client = SimpleNamespace(
-        ping=lambda: (_ for _ in ()).throw(RuntimeError("ping failed"))
-    )
+    redis_client = SimpleNamespace(ping=lambda: (_ for _ in ()).throw(RuntimeError("ping failed")))
     monkeypatch.setattr(api_gateway_main.httpx, "AsyncClient", lambda *args, **kwargs: _Client())
     monkeypatch.setitem(api_gateway_main.app.state._state, "redis", redis_client)
     monkeypatch.setitem(api_gateway_main.app.state._state, "redis_ready", True)
@@ -456,7 +457,7 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
         def __init__(self, responses: dict[str, Any]) -> None:
             self._responses = responses
 
-        async def __aenter__(self) -> "_RedirectClient":
+        async def __aenter__(self) -> _RedirectClient:
             return self
 
         async def __aexit__(self, *_args: Any) -> None:
@@ -466,10 +467,14 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
             calls.append((url, kwargs))
             return self._responses[url]
 
-    monkeypatch.setattr(api_gateway_main, "_require_internal_service_api_key", lambda: "internal-key")
+    monkeypatch.setattr(
+        api_gateway_main, "_require_internal_service_api_key", lambda: "internal-key"
+    )
     monkeypatch.setattr(api_gateway_main, "ORCHESTRATOR_URL", "http://orchestrator:8001")
 
-    internal_url = "http://orchestrator:8001/internal/missions/m1/build-artifacts/generated-code-output"
+    internal_url = (
+        "http://orchestrator:8001/internal/missions/m1/build-artifacts/generated-code-output"
+    )
     obj_url = "http://object-store:9000/mission-audit-artifacts/m1/output.json?X-Amz-Signature=abc"
     external_url = "https://cdn.example.com/presigned/output.json"
 
@@ -483,7 +488,10 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
         ),
         obj_url: SimpleNamespace(
             status_code=200,
-            headers={"content-type": "application/json", "content-disposition": 'attachment; filename="output.json"'},
+            headers={
+                "content-type": "application/json",
+                "content-disposition": 'attachment; filename="output.json"',
+            },
             content=b'{"artifact_id":"generated-code-output"}',
         ),
     }
@@ -493,7 +501,9 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
         lambda timeout=4.0: _RedirectClient(responses_internal),
     )
     proxied = asyncio.run(
-        api_gateway_main._proxy_get_internal("/internal/missions/m1/build-artifacts/generated-code-output")
+        api_gateway_main._proxy_get_internal(
+            "/internal/missions/m1/build-artifacts/generated-code-output"
+        )
     )
     assert proxied.status_code == 200
     assert proxied.body == b'{"artifact_id":"generated-code-output"}'
@@ -515,7 +525,9 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
         lambda timeout=4.0: _RedirectClient(responses_external),
     )
     ext_resp = asyncio.run(
-        api_gateway_main._proxy_get_internal("/internal/missions/m1/build-artifacts/generated-code-output")
+        api_gateway_main._proxy_get_internal(
+            "/internal/missions/m1/build-artifacts/generated-code-output"
+        )
     )
     assert ext_resp.status_code == 302
     assert ext_resp.headers.get("location") == external_url
@@ -526,7 +538,9 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
             status_code=204,
             headers={},
             content=b"",
-            json=lambda: (_ for _ in ()).throw(AssertionError("should not call json() on empty body")),
+            json=lambda: (_ for _ in ()).throw(
+                AssertionError("should not call json() on empty body")
+            ),
         ),
     }
     monkeypatch.setattr(
@@ -535,7 +549,9 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
         lambda timeout=4.0: _RedirectClient(responses_empty),
     )
     empty_resp = asyncio.run(
-        api_gateway_main._proxy_get_internal("/internal/missions/m1/build-artifacts/generated-code-output")
+        api_gateway_main._proxy_get_internal(
+            "/internal/missions/m1/build-artifacts/generated-code-output"
+        )
     )
     assert empty_resp.status_code == 204
     assert empty_resp.body == b""
@@ -565,7 +581,9 @@ def test_mission_create_excludes_transient_vault_from_metadata_4096_cap() -> Non
         )
 
     # Oversized vault payload over 16384 bytes is rejected separately.
-    with pytest.raises(ValueError, match="metadata.vault exceeds maximum allowed size of 16384 bytes"):
+    with pytest.raises(
+        ValueError, match=r"metadata\.vault exceeds maximum allowed size of 16384 bytes"
+    ):
         api_gateway_main.MissionCreate(
             prompt="Build a tactical strategy game",
             metadata={"vault": {"blob": "v" * 16500}},

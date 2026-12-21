@@ -85,7 +85,9 @@ def build_cut(
             if chosen is None:
                 cut.gaps.append(sid)
                 continue
-            planned = float(shot.get("duration_s") or 0) or float(chosen.get("duration_s") or 0) or 3.0
+            planned = (
+                float(shot.get("duration_s") or 0) or float(chosen.get("duration_s") or 0) or 3.0
+            )
             available = float(chosen.get("duration_s") or 0)
             duration = min(planned, available) if (available and not still) else planned
             cut.items.append(
@@ -110,17 +112,19 @@ def caption_cues(cut: Cut) -> list[dict[str, Any]]:
         if item.dialogue:
             lines = textwrap.wrap(item.dialogue, CAPTION_LINE_CHARS) or [item.dialogue]
             chunks = [
-                "\n".join(lines[i:i + CAPTION_MAX_LINES])
+                "\n".join(lines[i : i + CAPTION_MAX_LINES])
                 for i in range(0, len(lines), CAPTION_MAX_LINES)
             ]
             span = item.duration_s / len(chunks)
             for n, chunk in enumerate(chunks):
                 start = clock + n * span
-                cues.append({
-                    "start_s": round(start, 3),
-                    "end_s": round(start + span - 0.05, 3),
-                    "text": chunk,
-                })
+                cues.append(
+                    {
+                        "start_s": round(start, 3),
+                        "end_s": round(start + span - 0.05, 3),
+                        "text": chunk,
+                    }
+                )
         clock += item.duration_s
     return cues
 
@@ -182,8 +186,10 @@ def render_spec(
     )
     if music:
         # The score sits lower still under a narrator, so every word stays clear.
-        spec["music"] = {"name": input_name(music["asset_id"], music["uri"]),
-                         "gain_db": -22 if narrated else -16}
+        spec["music"] = {
+            "name": input_name(music["asset_id"], music["uri"]),
+            "gain_db": -22 if narrated else -16,
+        }
     lines = [
         {
             "name": input_name(v["asset_id"], v["uri"]),
@@ -202,11 +208,13 @@ def render_spec(
 def _gain(asset: dict[str, Any]) -> float:
     try:
         return float((asset.get("metadata") or {}).get("gain_db", -8.0))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return -8.0
 
 
-def technical_check(platform: PlatformSpec, measurements: dict[str, Any], *, captioned: bool) -> list[str]:
+def technical_check(
+    platform: PlatformSpec, measurements: dict[str, Any], *, captioned: bool
+) -> list[str]:
     """Problems with a rendered master, measured by the worker; empty means it passes."""
     issues = check_master(
         platform.key,

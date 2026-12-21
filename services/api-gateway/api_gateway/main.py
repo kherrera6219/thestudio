@@ -5,9 +5,10 @@ import os
 import re
 import time
 import uuid
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, AsyncIterator
+from typing import Any, cast
 from urllib.parse import urlparse
 
 import httpx
@@ -70,15 +71,16 @@ try:
     import redis.asyncio as redis
     from redis.exceptions import ConnectionError as _RedisConnectionError
 except ModuleNotFoundError:
-    redis = None
-    _RedisConnectionError = type(None)  # never matched; keeps except clauses uniform
+    # Optional imports: the gateway runs without redis/jwt in minimal setups.
+    redis = None  # type: ignore[assignment]
+    _RedisConnectionError = type(None)  # type: ignore[assignment,misc]  # never matched
 
 try:
     import jwt
     from jwt import PyJWKClient
 except ModuleNotFoundError:
-    jwt = None
-    PyJWKClient = None
+    jwt = None  # type: ignore[assignment]
+    PyJWKClient = None  # type: ignore[assignment,misc]
 
 ORCHESTRATOR_URL = os.getenv("ORCHESTRATOR_URL", "http://orchestrator:8001")
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
@@ -112,15 +114,17 @@ OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").strip()
 OIDC_SHARED_SECRET = os.getenv("OIDC_SHARED_SECRET", "").strip()
 OIDC_REQUIRED_ROLE = os.getenv("OIDC_REQUIRED_ROLE", "mutate").strip().lower() or "mutate"
 OIDC_OPERATOR_ROLE = os.getenv("OIDC_OPERATOR_ROLE", "observe").strip().lower() or "observe"
-OIDC_ENFORCE_OPERATOR_ROUTES = (
-    os.getenv("OIDC_ENFORCE_OPERATOR_ROUTES", "true").strip().lower()
-    in {"1", "true", "yes", "on"}
-)
+OIDC_ENFORCE_OPERATOR_ROUTES = os.getenv(
+    "OIDC_ENFORCE_OPERATOR_ROUTES", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
 # DANGER: when true, ALL operator-route authorization is disabled. Defaults to "false";
 # set true only for local dev debugging. A startup warning is logged if enabled in production.
-GATEWAY_ADMIN_BYPASS: bool = (
-    os.getenv("GATEWAY_ADMIN_BYPASS", "false").strip().lower() in {"1", "true", "yes", "on"}
-)
+GATEWAY_ADMIN_BYPASS: bool = os.getenv("GATEWAY_ADMIN_BYPASS", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 OIDC_ROLE_CLAIMS = tuple(
     claim.strip()
     for claim in os.getenv("OIDC_ROLE_CLAIMS", "roles,role,permissions").split(",")
@@ -187,9 +191,12 @@ RATE_LIMIT_HMAC_KEY = _RATE_LIMIT_HMAC_RAW.encode()
 # trusted reverse proxy stripping/overwriting the header before it reaches
 # this service -- otherwise any anonymous caller can set a fresh random value
 # per request and trivially bypass IP-based rate limiting.
-GATEWAY_TRUST_PROXY_HEADERS = (
-    os.getenv("GATEWAY_TRUST_PROXY_HEADERS", "false").strip().lower() in {"1", "true", "yes", "on"}
-)
+GATEWAY_TRUST_PROXY_HEADERS = os.getenv("GATEWAY_TRUST_PROXY_HEADERS", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 LIVE_STREAM_BLOCK_MS = int(os.getenv("LIVE_STREAM_BLOCK_MS", "5000"))
 LIVE_STREAM_KEEPALIVE_SECONDS = float(os.getenv("LIVE_STREAM_KEEPALIVE_SECONDS", "15"))
 LIVE_STREAM_COUNT = int(os.getenv("LIVE_STREAM_COUNT", "50"))
@@ -249,7 +256,6 @@ ALLOWED_LLM_MODELS: dict[str, str] = {
     "gemini-3.8-flash": "gemini",
     "gemini-3.7-flash": "gemini",
 }
-
 
 
 def _registered_prometheus_collector(name: str) -> Any | None:
@@ -354,10 +360,10 @@ _POD_B_LANGUAGES = {"go", "rust", "c", "cpp", "zig"}
 _POD_C_LANGUAGES = {"java", "csharp", "kotlin", "scala"}
 _POD_D_LANGUAGES = {"matlab", "r", "julia", "mathematica", "haskell", "ocaml"}
 POD_MANAGER_BY_LANGUAGE: dict[str, str] = {
-    **{language: "AGENT-12-PODA-MGR" for language in _POD_A_LANGUAGES},
-    **{language: "AGENT-18-PODB-MGR" for language in _POD_B_LANGUAGES},
-    **{language: "AGENT-24-PODC-MGR" for language in _POD_C_LANGUAGES},
-    **{language: "AGENT-30-PODD-MGR" for language in _POD_D_LANGUAGES},
+    **dict.fromkeys(_POD_A_LANGUAGES, "AGENT-12-PODA-MGR"),
+    **dict.fromkeys(_POD_B_LANGUAGES, "AGENT-18-PODB-MGR"),
+    **dict.fromkeys(_POD_C_LANGUAGES, "AGENT-24-PODC-MGR"),
+    **dict.fromkeys(_POD_D_LANGUAGES, "AGENT-30-PODD-MGR"),
 }
 
 
@@ -396,12 +402,12 @@ def _client_identifier(request: Request) -> str:
         # HMAC-SHA256 is intentional here: this is a rate-limit bucket key, not password storage.
         # Fast, deterministic, keyed hashing is required — bcrypt/argon2 would break rate limiting
         # (non-deterministic salts) and add unacceptable per-request latency.
-        digest = hmac.digest(
-            RATE_LIMIT_HMAC_KEY, api_key.encode("utf-8"), "sha256"
-        ).hex()
+        digest = hmac.digest(RATE_LIMIT_HMAC_KEY, api_key.encode("utf-8"), "sha256").hex()
         return f"api-key:{digest}"
 
-    forwarded_for = request.headers.get("x-forwarded-for", "") if GATEWAY_TRUST_PROXY_HEADERS else ""
+    forwarded_for = (
+        request.headers.get("x-forwarded-for", "") if GATEWAY_TRUST_PROXY_HEADERS else ""
+    )
     if forwarded_for:
         client_ip = forwarded_for.split(",")[0].strip()
     else:
@@ -727,9 +733,7 @@ def _require_reader_access(
         if bearer_token:
             claims = _decode_oidc_token(bearer_token)
             if not _claim_includes_required_role(claims, "read"):
-                raise HTTPException(
-                    status_code=403, detail="insufficient oidc role for endpoint"
-                )
+                raise HTTPException(status_code=403, detail="insufficient oidc role for endpoint")
             return
         if x_api_key:
             _require_api_key_role(x_api_key, "read")
@@ -817,11 +821,26 @@ async def lifespan(app: FastAPI):
 
 
 _OPENAPI_TAGS = [
-    {"name": "system", "description": "Liveness, readiness, and Prometheus metrics. Public, unauthenticated."},
-    {"name": "missions", "description": "Mission lifecycle: create, inspect, stream state, and retrieve artifacts."},
-    {"name": "mission-evidence", "description": "Per-mission audit reports, build artifacts, knowledge, and logic nodes."},
-    {"name": "operations", "description": "Operator/console aggregate views across all missions and agents."},
-    {"name": "builder", "description": "Builder and PM authoring endpoints (feature contracts, previews)."},
+    {
+        "name": "system",
+        "description": "Liveness, readiness, and Prometheus metrics. Public, unauthenticated.",
+    },
+    {
+        "name": "missions",
+        "description": "Mission lifecycle: create, inspect, stream state, and retrieve artifacts.",
+    },
+    {
+        "name": "mission-evidence",
+        "description": "Per-mission audit reports, build artifacts, knowledge, and logic nodes.",
+    },
+    {
+        "name": "operations",
+        "description": "Operator/console aggregate views across all missions and agents.",
+    },
+    {
+        "name": "builder",
+        "description": "Builder and PM authoring endpoints (feature contracts, previews).",
+    },
     {"name": "maintenance", "description": "Operator maintenance actions (diagnostics, backups)."},
 ]
 
@@ -837,14 +856,21 @@ def _openapi_tag_for_path(path: str) -> str:
         return "operations"
     if path.startswith("/v1/maintenance"):
         return "maintenance"
-    if path.startswith("/v1/builder") or path.startswith("/v1/pm"):
+    if path.startswith(("/v1/builder", "/v1/pm")):
         return "builder"
     if path.startswith("/v1/missions") and any(
         path.endswith(suffix) or f"/{suffix}" in path
         for suffix in (
-            "audit-reports", "audit-artifacts", "audit-events", "build-artifacts",
-            "knowledge", "knowledge-graph", "logicnodes", "token-usage",
-            "chain-trace", "pod-assignment",
+            "audit-reports",
+            "audit-artifacts",
+            "audit-events",
+            "build-artifacts",
+            "knowledge",
+            "knowledge-graph",
+            "logicnodes",
+            "token-usage",
+            "chain-trace",
+            "pod-assignment",
         )
     ):
         return "mission-evidence"
@@ -919,14 +945,12 @@ def _custom_openapi() -> dict[str, Any]:
     return schema
 
 
-app.openapi = _custom_openapi
+app.openapi = _custom_openapi  # type: ignore[method-assign]  # FastAPI's documented override
 
 
 def _request_correlation_id(request: Request) -> str:
     header = (
-        request.headers.get("x-request-id")
-        or request.headers.get("x-correlation-id")
-        or ""
+        request.headers.get("x-request-id") or request.headers.get("x-correlation-id") or ""
     ).strip()
     if header:
         return header[:128]
@@ -956,7 +980,7 @@ async def _request_metrics_and_audit(request: Request, call_next):
         REQUEST_COUNTER.labels(method=method, path=path, status_code=status_code).inc()
         REQUEST_LATENCY.labels(method=method, path=path).observe(elapsed_ms / 1000)
         # Structured audit log — no secrets, no bodies
-        _client_ip = (request.client.host if request.client else "unknown")
+        _client_ip = request.client.host if request.client else "unknown"
         LOGGER.info(
             "audit",
             extra={
@@ -971,24 +995,27 @@ async def _request_metrics_and_audit(request: Request, call_next):
         )
 
 
-
 @app.middleware("http")
 async def _security_hardening_headers(request: Request, call_next):
     """Inject high-integrity enterprise security headers (OWASP 2026)."""
     response = await call_next(request)
-    
+
     # 2026 Enterprise baseline headers
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["X-XSS-Protection"] = "0" # Disabled in favor of strict CSP
+    response.headers["X-XSS-Protection"] = "0"  # Disabled in favor of strict CSP
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response.headers["Permissions-Policy"] = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+    response.headers["Permissions-Policy"] = (
+        "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+    )
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
-    
+
     # Strict Transport Security (HSTS) if not on plain HTTP dev
     if ENVIRONMENT != "development":
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains; preload"
+        )
 
     return response
 
@@ -1028,7 +1055,7 @@ async def _auth_failure_metrics_handler(request: Request, exc: HTTPException):
                 reason=_classify_auth_failure_reason(exc.status_code, str(exc.detail)),
                 route_prefix=_route_prefix(request.url.path),
             ).inc()
-        except Exception:  # noqa: BLE001
+        except Exception:
             LOGGER.warning("failed to record auth failure metric", exc_info=True)
     return JSONResponse(
         status_code=exc.status_code,
@@ -1127,12 +1154,14 @@ def _health_payload(dependency_status: dict[str, bool]) -> dict[str, Any]:
         "oidc_enforce_operator_routes": OIDC_ENFORCE_OPERATOR_ROUTES,
     }
 
+
 app.include_router(
     build_system_router(
         dependency_status_fn=_dependency_status,
         health_payload_fn=_health_payload,
     )
 )
+
 
 @app.get("/v1/stream/state")
 async def stream_state_events(
@@ -1170,8 +1199,6 @@ async def stream_state_events(
         last_event_id=last_event_id,
     )
     return StreamingResponse(generator, media_type="text/event-stream", headers=headers)
-
-
 
 
 def _create_internal_client(timeout: float = 4.0) -> httpx.AsyncClient:
@@ -1346,6 +1373,8 @@ async def _proxy_get_internal(path: str, *, params: dict[str, Any] | None = None
 
 app.include_router(build_operations_router())
 app.include_router(build_productions_router())
+
+
 @app.post("/v1/maintenance/diagnostics")
 async def create_gateway_diagnostics(
     mission_id: str | None = Query(default=None),
@@ -1353,7 +1382,12 @@ async def create_gateway_diagnostics(
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> dict[str, Any]:
     _require_admin_access(x_api_key=x_api_key, authorization=authorization)
-    return await _proxy_post_internal("/internal/maintenance/diagnostics", params={"mission_id": mission_id})
+    return cast(
+        "dict[str, Any]",
+        await _proxy_post_internal(
+            "/internal/maintenance/diagnostics", params={"mission_id": mission_id}
+        ),
+    )
 
 
 @app.post("/v1/maintenance/backup")
@@ -1362,5 +1396,4 @@ async def trigger_gateway_backup(
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> dict[str, Any]:
     _require_admin_access(x_api_key=x_api_key, authorization=authorization)
-    return await _proxy_post_internal("/internal/maintenance/backup")
-
+    return cast("dict[str, Any]", await _proxy_post_internal("/internal/maintenance/backup"))

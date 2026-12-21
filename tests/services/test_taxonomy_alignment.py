@@ -27,7 +27,7 @@ def test_taxonomy_contains_exact_20_languages() -> None:
 
 
 def test_all_four_pods_are_represented() -> None:
-    pods = {pod for pod in ParadigmPod}
+    pods = set(ParadigmPod)
     mapped_pods = set(LANGUAGE_TO_POD_MAP.values())
     assert pods == mapped_pods
     assert len(POD_MANAGER_MAP) == 4

@@ -55,7 +55,13 @@ HTTP_TIMEOUT: Final[float] = 120.0
 
 _REFUSAL_CODES: Final[frozenset[str]] = frozenset({"permission_denied"})
 _REFUSAL_WORDS: Final[tuple[str, ...]] = (
-    "moderation", "safety", "policy", "prohibited", "not allowed", "violat", "blocked",
+    "moderation",
+    "safety",
+    "policy",
+    "prohibited",
+    "not allowed",
+    "violat",
+    "blocked",
 )
 
 ClientFactory = Callable[[], httpx.AsyncClient]

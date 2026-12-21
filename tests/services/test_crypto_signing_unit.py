@@ -64,7 +64,9 @@ def test_sign_payload_and_verify_payload_dict() -> None:
     assert "signature" in record and "public_key_pem" in record
     assert signing.verify_payload(payload, record) is True
     # Key reordering must still verify (canonical, sort_keys).
-    assert signing.verify_payload({"artifact": "code.py", "digest": "abc", "mission_id": "m-1"}, record)
+    assert signing.verify_payload(
+        {"artifact": "code.py", "digest": "abc", "mission_id": "m-1"}, record
+    )
 
 
 def test_verify_payload_rejects_mutation() -> None:
@@ -78,6 +80,7 @@ def test_verify_payload_rejects_malformed_record() -> None:
     assert signing.verify_payload({"a": 1}, {}) is False
     assert signing.verify_payload({"a": 1}, "not-a-dict") is False
     assert signing.verify_payload({"a": 1}, {"algorithm": "wrong"}) is False
+
 
 def test_verify_payload_requires_digest() -> None:
     key = signing.generate_signing_key()
@@ -133,9 +136,7 @@ def test_load_or_create_signing_key_persists_and_reloads(tmp_path) -> None:
     assert signing.verify(signing.public_key_to_pem(key1), data, sig) is True
 
 
-def test_mounted_signing_key_loads_existing_pem_without_modifying_it(
-    tmp_path, monkeypatch
-) -> None:
+def test_mounted_signing_key_loads_existing_pem_without_modifying_it(tmp_path, monkeypatch) -> None:
     keypath = tmp_path / "mounted-signing-key.pem"
     expected_key = signing.generate_signing_key()
     pem = signing.private_key_to_pem(expected_key)
@@ -150,9 +151,7 @@ def test_mounted_signing_key_loads_existing_pem_without_modifying_it(
     assert signing.verify(signing.public_key_to_pem(expected_key), data, signature)
 
 
-def test_mounted_signing_key_supports_rotation_without_restart(
-    tmp_path, monkeypatch
-) -> None:
+def test_mounted_signing_key_supports_rotation_without_restart(tmp_path, monkeypatch) -> None:
     keypath = tmp_path / "mounted-signing-key.pem"
     first_key = signing.generate_signing_key()
     second_key = signing.generate_signing_key()
@@ -194,9 +193,7 @@ def test_raw_pem_is_rejected_without_mounted_source(tmp_path, monkeypatch) -> No
 # sign_artifact / verify_artifact (file-on-disk signing)
 # ---------------------------------------------------------------------------
 def test_sign_artifact_roundtrip(tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv(
-        "ARTIFACT_SIGNING_KEY_PATH", str(tmp_path / "keys" / "artifact.key")
-    )
+    monkeypatch.setenv("ARTIFACT_SIGNING_KEY_PATH", str(tmp_path / "keys" / "artifact.key"))
     artifact = tmp_path / "out.rir.module.json"
     artifact.write_text('{"a": 1}\n', encoding="utf-8")
     record = signing.sign_artifact(artifact)
@@ -207,9 +204,7 @@ def test_sign_artifact_roundtrip(tmp_path, monkeypatch) -> None:
 
 
 def test_verify_artifact_detects_tampering(tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv(
-        "ARTIFACT_SIGNING_KEY_PATH", str(tmp_path / "keys" / "artifact.key")
-    )
+    monkeypatch.setenv("ARTIFACT_SIGNING_KEY_PATH", str(tmp_path / "keys" / "artifact.key"))
     artifact = tmp_path / "out.json"
     artifact.write_text("original", encoding="utf-8")
     signing.sign_artifact(artifact)
@@ -226,9 +221,7 @@ def test_verify_artifact_missing_sidecar_returns_false(tmp_path) -> None:
 def test_verify_artifact_malformed_sidecar_returns_false(tmp_path) -> None:
     artifact = tmp_path / "a.json"
     artifact.write_text("x", encoding="utf-8")
-    (tmp_path / ("a.json" + signing.SIGNATURE_SUFFIX)).write_text(
-        "not json", encoding="utf-8"
-    )
+    (tmp_path / ("a.json" + signing.SIGNATURE_SUFFIX)).write_text("not json", encoding="utf-8")
     assert signing.verify_artifact(artifact) is False
 
 

@@ -29,7 +29,6 @@ RUNTIME = {
 }
 
 
-
 @pytest.fixture
 def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("LLM_PROVIDER", "OPENAI_API_KEY", "GEMINI_MODEL", "OPENAI_MODEL"):
@@ -132,9 +131,7 @@ def test_integrations_snapshot_reports_the_studio_roster() -> None:
 
 
 def test_studio_heartbeats_cover_every_role() -> None:
-    payloads = heartbeat_service._build_non_pod_heartbeat_payloads(
-        runtime=RUNTIME, productions=[]
-    )
+    payloads = heartbeat_service._build_non_pod_heartbeat_payloads(runtime=RUNTIME, productions=[])
     assert {p.agent_id for p in payloads} == set(roster.STUDIO_ROSTER_BY_ID)
     for payload in payloads:
         assert payload.queue_depth == 0
@@ -175,6 +172,11 @@ def test_operations_snapshot_shows_the_studio_roster() -> None:
     assert editor["runtime_class"] == "synthesized_heartbeat"
     assert editor["live_health_probe"] is False
     assert set(snapshot["pod_counts"]) == {
-        "User Interface", "Executive", "Story", "Art and Look", "Camera and Shots",
-        "Sound and Post", "Support Ring",
+        "User Interface",
+        "Executive",
+        "Story",
+        "Art and Look",
+        "Camera and Shots",
+        "Sound and Post",
+        "Support Ring",
     }

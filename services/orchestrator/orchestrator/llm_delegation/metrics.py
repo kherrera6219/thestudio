@@ -7,6 +7,7 @@ and the token-usage recorder (``config._record_usage_event``).
 
 All recording helpers are non-fatal: observability must never break a mission.
 """
+
 from __future__ import annotations
 
 import logging
@@ -26,14 +27,11 @@ LLM_REQUESTS_TOTAL = _get_metric("factory_llm_requests_total") or Counter(
     ("provider", "model", "agent_id", "status"),  # success | error | timeout | rate_limited
 )
 
-LLM_REQUEST_DURATION_SECONDS = (
-    _get_metric("factory_llm_request_duration_seconds")
-    or Histogram(
-        "factory_llm_request_duration_seconds",
-        "LLM API request duration",
-        ("provider", "model"),
-        buckets=(0.5, 1, 2, 5, 10, 30, 60, 120),
-    )
+LLM_REQUEST_DURATION_SECONDS = _get_metric("factory_llm_request_duration_seconds") or Histogram(
+    "factory_llm_request_duration_seconds",
+    "LLM API request duration",
+    ("provider", "model"),
+    buckets=(0.5, 1, 2, 5, 10, 30, 60, 120),
 )
 
 LLM_TOKENS_TOTAL = _get_metric("factory_llm_tokens_total") or Counter(
@@ -42,13 +40,10 @@ LLM_TOKENS_TOTAL = _get_metric("factory_llm_tokens_total") or Counter(
     ("provider", "model", "token_type"),  # prompt | completion
 )
 
-LLM_ESTIMATED_COST_USD_TOTAL = (
-    _get_metric("factory_llm_estimated_cost_usd_total")
-    or Counter(
-        "factory_llm_estimated_cost_usd_total",
-        "Estimated total LLM cost in USD",
-        ("provider", "model"),
-    )
+LLM_ESTIMATED_COST_USD_TOTAL = _get_metric("factory_llm_estimated_cost_usd_total") or Counter(
+    "factory_llm_estimated_cost_usd_total",
+    "Estimated total LLM cost in USD",
+    ("provider", "model"),
 )
 
 
@@ -72,7 +67,7 @@ def record_llm_request(
             LLM_REQUEST_DURATION_SECONDS.labels(
                 provider=provider or "unknown", model=model or "unknown"
             ).observe(max(0.0, duration_seconds))
-    except Exception:  # noqa: BLE001
+    except Exception:
         LOGGER.warning("failed to record llm request metric", exc_info=True)
 
 
@@ -88,18 +83,16 @@ def record_llm_usage(
         prov = provider or "unknown"
         mod = model or "unknown"
         if input_tokens:
-            LLM_TOKENS_TOTAL.labels(
-                provider=prov, model=mod, token_type="prompt"
-            ).inc(input_tokens)
+            LLM_TOKENS_TOTAL.labels(provider=prov, model=mod, token_type="prompt").inc(input_tokens)
         if output_tokens:
-            LLM_TOKENS_TOTAL.labels(
-                provider=prov, model=mod, token_type="completion"
-            ).inc(output_tokens)
+            LLM_TOKENS_TOTAL.labels(provider=prov, model=mod, token_type="completion").inc(
+                output_tokens
+            )
 
         from ..llm_cost_ledger import _estimate_cost
 
         cost, pricing_known = _estimate_cost(provider, model, input_tokens, output_tokens)
         if pricing_known and cost:
             LLM_ESTIMATED_COST_USD_TOTAL.labels(provider=prov, model=mod).inc(cost)
-    except Exception:  # noqa: BLE001
+    except Exception:
         LOGGER.warning("failed to record llm usage metric", exc_info=True)

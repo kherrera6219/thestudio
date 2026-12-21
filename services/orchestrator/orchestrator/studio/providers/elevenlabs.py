@@ -46,7 +46,13 @@ DEFAULT_PROMPT_INFLUENCE: Final[float] = 0.4
 HTTP_TIMEOUT: Final[float] = 120.0
 
 _REFUSAL_WORDS: Final[tuple[str, ...]] = (
-    "moderation", "safety", "policy", "prohibited", "not allowed", "violat", "blocked",
+    "moderation",
+    "safety",
+    "policy",
+    "prohibited",
+    "not allowed",
+    "violat",
+    "blocked",
 )
 
 ClientFactory = Callable[[], httpx.AsyncClient]
@@ -113,7 +119,7 @@ class ElevenLabsSfxProvider:
         seconds = effect_seconds(request.duration_s)
         try:
             influence = float(request.options.get("prompt_influence", DEFAULT_PROMPT_INFLUENCE))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             influence = DEFAULT_PROMPT_INFLUENCE
         body = {
             "text": request.prompt,

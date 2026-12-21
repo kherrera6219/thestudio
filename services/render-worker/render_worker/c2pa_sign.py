@@ -19,7 +19,7 @@ from typing import Any
 try:  # pragma: no cover - exercised by whichever branch is installed
     import c2pa
 except ImportError:  # pragma: no cover
-    c2pa = None  # type: ignore[assignment]
+    c2pa = None
 
 DEFAULT_CERT_PATH = "/run/c2pa/chain.pem"
 DEFAULT_KEY_PATH = "/run/c2pa/key.pem"
@@ -38,7 +38,13 @@ def config() -> dict[str, Any]:
         reason = f"unsupported RENDER_C2PA_ALG {alg!r}"
     elif not cert.is_file() or not key.is_file():
         reason = "no signing certificate mounted"
-    return {"enabled": not reason, "reason": reason, "cert_path": str(cert), "key_path": str(key), "alg": alg}
+    return {
+        "enabled": not reason,
+        "reason": reason,
+        "cert_path": str(cert),
+        "key_path": str(key),
+        "alg": alg,
+    }
 
 
 def manifest_definition(raw: dict[str, Any], title: str) -> dict[str, Any]:
@@ -99,7 +105,7 @@ def sign_file(path: Path, raw: dict[str, Any], title: str) -> dict[str, Any]:
             with path.open("rb") as src, signed_path.open("w+b") as dst:
                 builder.sign(signer, "video/mp4", src, dst)
         state = verify(signed_path)
-    except Exception as exc:  # noqa: BLE001 - surfaced to the orchestrator as an issue
+    except Exception as exc:
         signed_path.unlink(missing_ok=True)
         return {"signed": False, "error": f"C2PA signing failed: {str(exc)[:300]}"}
     signed_path.replace(path)
@@ -114,9 +120,12 @@ def verify(path: Path) -> dict[str, Any]:
     if isinstance(results, str):
         results = json.loads(results or "{}")
     active = (results or {}).get("activeManifest") or {}
-    failures = sorted({str(f.get("code")) for f in active.get("failure") or [] if isinstance(f, dict)})
+    failures = sorted(
+        {str(f.get("code")) for f in active.get("failure") or [] if isinstance(f, dict)}
+    )
     return {
         "validation_state": state,
-        "trusted": "signingCredential.untrusted" not in failures and state.lower() in {"trusted", "valid"},
+        "trusted": "signingCredential.untrusted" not in failures
+        and state.lower() in {"trusted", "valid"},
         "failures": failures,
     }

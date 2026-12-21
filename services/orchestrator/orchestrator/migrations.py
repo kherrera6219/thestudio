@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .settings import Settings
 
 try:
     import psycopg
 except ModuleNotFoundError:
-    psycopg = None
+    psycopg = None  # type: ignore[assignment]  # optional import
 
 
 # Fixed advisory-lock id so concurrent orchestrator boots serialize on apply_migrations()
@@ -33,9 +34,7 @@ def _default_connect(settings: Settings) -> Any:
     # through PgBouncer: the session-level advisory lock taken in apply_migrations
     # would not survive transaction-pool backend reassignment. prepare_threshold=None
     # keeps parity with the pooled connection settings.
-    return psycopg.connect(
-        settings.migration_postgres_url, autocommit=True, prepare_threshold=None
-    )
+    return psycopg.connect(settings.migration_postgres_url, autocommit=True, prepare_threshold=None)
 
 
 def _migration_dir() -> Path:
@@ -81,15 +80,14 @@ def apply_migrations(
     directory = migrations_dir or _migration_dir()
     scripts = _load_migrations(directory)
 
-    with connector(settings) as conn:
-        with conn.cursor() as cur:
-            # Serialize concurrent migration runs. The lock is held for the duration of
-            # the migration work and released in the finally block (also released on
-            # connection close, but we release explicitly to free it promptly).
-            cur.execute("SELECT pg_advisory_lock(%s)", (MIGRATION_ADVISORY_LOCK_ID,))
-            try:
-                cur.execute(
-                    """
+    with connector(settings) as conn, conn.cursor() as cur:
+        # Serialize concurrent migration runs. The lock is held for the duration of
+        # the migration work and released in the finally block (also released on
+        # connection close, but we release explicitly to free it promptly).
+        cur.execute("SELECT pg_advisory_lock(%s)", (MIGRATION_ADVISORY_LOCK_ID,))
+        try:
+            cur.execute(
+                """
                     CREATE TABLE IF NOT EXISTS schema_migrations (
                         version TEXT PRIMARY KEY,
                         name TEXT NOT NULL,
@@ -97,28 +95,28 @@ def apply_migrations(
                         applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     );
                     """
-                )
-                cur.execute("SELECT version, checksum FROM schema_migrations")
-                applied_rows = cur.fetchall() or []
-                applied_checksums = {row[0]: row[1] for row in applied_rows}
+            )
+            cur.execute("SELECT version, checksum FROM schema_migrations")
+            applied_rows = cur.fetchall() or []
+            applied_checksums = {row[0]: row[1] for row in applied_rows}
 
-                for script in scripts:
-                    existing_checksum = applied_checksums.get(script.version)
-                    if existing_checksum is not None:
-                        if existing_checksum != script.checksum:
-                            raise RuntimeError(
-                                "migration checksum mismatch for "
-                                f"version {script.version} ({script.name})"
-                            )
-                        continue
+            for script in scripts:
+                existing_checksum = applied_checksums.get(script.version)
+                if existing_checksum is not None:
+                    if existing_checksum != script.checksum:
+                        raise RuntimeError(
+                            "migration checksum mismatch for "
+                            f"version {script.version} ({script.name})"
+                        )
+                    continue
 
-                    cur.execute(script.sql)
-                    cur.execute(
-                        """
+                cur.execute(script.sql)
+                cur.execute(
+                    """
                         INSERT INTO schema_migrations (version, name, checksum)
                         VALUES (%s, %s, %s)
                         """,
-                        (script.version, script.name, script.checksum),
-                    )
-            finally:
-                cur.execute("SELECT pg_advisory_unlock(%s)", (MIGRATION_ADVISORY_LOCK_ID,))
+                    (script.version, script.name, script.checksum),
+                )
+        finally:
+            cur.execute("SELECT pg_advisory_unlock(%s)", (MIGRATION_ADVISORY_LOCK_ID,))
