@@ -106,7 +106,7 @@ PR 10e.
 | `services/orchestrator/orchestrator/studio/` | **High** | Pure domain rules; every rule has tests in `tests/services/test_studio_*.py`. |
 | `services/render-worker/` | **High** | Network isolation and FFmpeg argument building. |
 | `services/orchestrator/orchestrator/main.py` | **High** | Lifespan, health and readiness. Heartbeats live in `heartbeat_service.py`. |
-| `shared/schemas/` | **High** | Schema changes break all services. |
+| `schemas/` and `shared_runtime/` | **High** | Schema changes break all services. |
 | `services/api-gateway/` | **Medium** | Auth modes, key isolation, rate limiting. |
 | `services/protocol-bus-mcp/` | **Medium** | Do not rename streams without updating all consumers. |
 | `apps/mission-control/` | **Medium** | The console must match backend behaviour. |
