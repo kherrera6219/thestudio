@@ -10,13 +10,14 @@ assignees: []
 <!-- One-sentence description of what went wrong. -->
 
 ## Affected component
-<!-- Which service/module is broken? e.g. orchestrator, api-gateway, mission-control -->
+<!-- Which service/module is broken? e.g. orchestrator, api-gateway, render-worker, console -->
 
 - [ ] orchestrator
 - [ ] render-worker
 - [ ] api-gateway
 - [ ] protocol-bus-mcp
-- [ ] mission-control (frontend)
+- [ ] console (apps/mission-control, web and desktop)
+- [ ] media provider (Gemini, xAI, ElevenLabs)
 - [ ] deploy / CI
 
 ## Steps to reproduce

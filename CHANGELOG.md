@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Documentation rewritten for theStudio (2026-12-21)
+
+- Every reference, guide, runbook and policy in `docs/` and the root documents (README, AGENTS, CONTRIBUTING, SECURITY, MIGRATION, CLA, Code of Conduct) now describes the movie studio: productions, the 38-role roster, the render worker, media providers, spend controls, provenance and the theStudio ports. theFactory-era copies are kept in `docs/archive/factory-era/`.
+- New references: `docs/SECURITY_COMPLIANCE_MODULE.md` lists the studio's content, money and platform controls; `MIGRATION.md` has a theFactory → theStudio section; `docs/CURRENT_TODO.md` lists the factory-era names still in code (metric names, bucket, stream, tray labels).
+- Fix: the Compose network `hgr-network` no longer has a fixed name. theStudio and theFactory both named it `hgr-network`, so running both stacks on one machine put their containers on one network where `postgres`, `redis` and `orchestrator` could resolve to either stack.
+- `scripts/validate_documentation.py` checks the roster diagram against `studio/roster.py` instead of factory agent ids; `scripts/generate_build_map.py` writes a dated theStudio build map.
+
 ### Narration: a narrator for explainers and faceless videos (2026-12-20)
 
 - Shots carry a `narration` line (voice-over), kept in the shot's metadata. The Head Writer gives nearly every shot one for explainers and faceless channels and may use it elsewhere; the Script Editor checks that each line fits its shot and that a narrated type has narration, and Legal reads it with the script. Without a writing model the fallback script narrates the logline and beats.

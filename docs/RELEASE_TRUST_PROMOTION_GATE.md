@@ -1,13 +1,13 @@
 # Release Trust and Promotion Gate
 
-Document version: 2026.03.29  
-Last updated: 2026-03-29  
+Document version: 2026.12.21  
+Last updated: 2026-12-21  
 Status: Canonical  
 Audience: Maintainers, release owners, and auditors
 
 ## Purpose
 
-Define and enforce signed release-trust controls so promotions fail closed unless provenance attestation and policy checks pass.
+Define and enforce signed release-trust controls so theStudio promotions fail closed unless provenance attestation and policy checks pass.
 
 ## Controls Implemented
 
@@ -41,8 +41,9 @@ Define and enforce signed release-trust controls so promotions fail closed unles
    - `scripts/export_agent_model_inventory.py`
    - `scripts/qualification_gate_summary.py`
    - `scripts/verify_release_evidence.py`
-   - `.github/workflows/qualification.yml` (weekly qualification cadence)
-   - `scripts/mission_artifact_qualification.py` (chain-of-command evidence)
+   - `.github/workflows/qualification.yml` (weekly qualification: schema validation, operator route auth matrix, qualification and DORA summaries)
+
+theFactory also fed mission-artifact and dedicated-agent canary evidence into this gate. Those scripts were removed with the software pipeline; theStudio has no production-level release evidence yet (a benchmark run of the test briefs, `studio_benchmark.py`, is the closest equivalent and is not wired into the gate).
 
 ## Evidence Artifacts
 
@@ -70,8 +71,6 @@ Define and enforce signed release-trust controls so promotions fail closed unles
   - `python scripts/export_agent_model_inventory.py`
 - Rebuild qualification summary locally:
   - `make qualification-summary`
-- Generate live mission artifact evidence locally:
-  - `python scripts/mission_artifact_qualification.py`
 - Run release-trust script tests:
   - `python -m pytest tests/scripts/test_promotion_gate.py`
 

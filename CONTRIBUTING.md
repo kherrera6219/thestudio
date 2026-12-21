@@ -1,10 +1,10 @@
-# Contributing to theFactory
+# Contributing to theStudio
 
-Document version: 2026.12.12  
-Last updated: 2026-12-12  
+Document version: 2026.12.21  
+Last updated: 2026-12-21  
 Status: Canonical
 
-Thank you for contributing to theFactory (HolyGrail Multi-Agent Software Refinery).
+Thank you for contributing to theStudio, an AI movie studio that turns a brief into a finished, provenance-labelled video. theStudio began as a copy of theFactory and is now a separate project: do not send changes to `kherrera6219/theFactory` from here.
 
 ---
 
@@ -26,8 +26,9 @@ Thank you for contributing to theFactory (HolyGrail Multi-Agent Software Refiner
 
 | Tool | Version |
 |------|---------|
-| Python | 3.11+ |
-| Node.js | 22+ |
+| Python | 3.14 |
+| Node.js | 24 |
+| FFmpeg | Only for render-worker tests outside Docker |
 | Docker | 24+ |
 | Docker Compose | v2 |
 | Git | 2.40+ |
@@ -36,12 +37,12 @@ Thank you for contributing to theFactory (HolyGrail Multi-Agent Software Refiner
 
 ## Local Setup
 
-> For full step-by-step installation instructions (including PowerShell secret generation, TLS certs, offline sandbox images, and Windows Desktop packaging), see [`docs/setup/README.md`](docs/setup/README.md).
+> For full step-by-step installation instructions (including PowerShell secret generation, TLS certs, provider keys and Windows desktop packaging), see [`docs/setup/README.md`](docs/setup/README.md).
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/kherrera6219/theFactory.git
-cd theFactory
+git clone https://github.com/kherrera6219/thestudio.git
+cd thestudio
 
 # 2. Copy environment file and replace all CHANGE_ME_* values (see docs/setup/02-environment-and-secrets.md)
 cp .env.example .env
@@ -49,15 +50,15 @@ python scripts/check_env.py
 
 # 3. Install Python dev & core service dependencies in a virtual environment
 python -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt -r services/api-gateway/requirements.txt -r services/orchestrator/requirements.txt
+.venv/bin/pip install -r requirements-dev.txt -r services/api-gateway/requirements.txt -r services/orchestrator/requirements.txt -r services/render-worker/requirements.txt
 
-# 4. Install Mission Control dependencies
+# 4. Install console dependencies
 npm --prefix apps/mission-control ci
 
-# 5. Generate local mTLS certificates
+# 5. Generate local TLS certificates
 make tls-certs
 
-# 6. Start the condensed stack
+# 6. Start the stack (console on http://localhost:3200)
 docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build --wait
 
 # 7. Run validation & test suites
@@ -85,7 +86,7 @@ Types:
   security  — security-only fix
 
 Examples:
-  feat/langgraph-v2-checkpointer
+  feat/narration-voice-picker
   fix/vault-auth-missing
   docs/developer-onboarding-guide
   security/harden-api-keys
@@ -108,7 +109,7 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
 **Examples:**
 
 ```
-feat(orchestrator): add mission-flow v2 specialist_assigned phase
+feat(orchestrator): add act-level screening for features
 
 fix(api-gateway): remove hardcoded worker-key default
 
@@ -120,7 +121,7 @@ BREAKING CHANGE: /api/vault now requires x-vault-admin-key header
 ```
 
 - **Subject**: 72 characters max, present tense, no period
-- **Scope**: service name (`orchestrator`, `api-gateway`, `mission-control`, etc.)
+- **Scope**: service name (`orchestrator`, `api-gateway`, `render-worker`, `console`, etc.)
 - **Body**: explain _why_ the change is made, not _what_
 
 ---
@@ -143,6 +144,8 @@ BREAKING CHANGE: /api/vault now requires x-vault-admin-key header
 - [ ] Secrets removed or replaced with env variable references
 - [ ] Breaking API contract changes documented in PR description
 - [ ] Relevant docs updated
+- [ ] Gateway route changes regenerated with `npm run gen:api` in `apps/mission-control`
+- [ ] No real people, copyrighted characters or third-party media added to test briefs or fixtures
 
 ---
 
@@ -153,7 +156,7 @@ The CI pipeline enforces:
 | Gate | Tool | Threshold |
 |------|------|-----------|
 | Python lint | `ruff` | Zero errors |
-| TypeScript lint | `tsc --noEmit` | Zero errors |
+| TypeScript lint | `npm run lint` (tsc, then ESLint) | Zero errors |
 | Python tests | `pytest` | line ≥80%, branch ≥70%, mixed ≥80% |
 | Critical module coverage | `check_coverage_thresholds.py` | Every critical file ≥80% (some protocol files 90–100%) |
 | SAST | `bandit` | Zero high/critical |
@@ -174,7 +177,7 @@ pytest
 # With coverage report
 pytest --cov=services --cov-report=term-missing
 
-# TypeScript unit tests
+# Console unit tests
 cd apps/mission-control && npm test
 
 # E2E tests (requires running stack)
@@ -193,7 +196,8 @@ All tests must pass before merging. Do not write tests that assert buggy behavio
 
 ## Security
 
-- **Never commit secrets** — all credentials belong in `.env` (gitignored) or a secret manager
+- **Never commit secrets** — credentials belong in `.env` (gitignored) or the console vault; never commit TLS or C2PA private keys
+- **Never use real provider keys in tests** — media tests default to `STUDIO_MEDIA_PROVIDER=dry-run`; live tests need `STUDIO_LIVE_MEDIA_TESTS=1`
 - **All API keys** must be generated with `openssl rand -hex 32` — no human-readable values
 - **Report vulnerabilities** via the process described in [SECURITY.md](SECURITY.md)
 - **Sign release tags** — release tags must be GPG-signed
@@ -208,4 +212,4 @@ This project follows the [Contributor Covenant](https://www.contributor-covenant
 
 ## License & Contributions
 
-By contributing to theFactory, you agree that your contributions will be licensed under the project's [MIT License](LICENSE). For attribution, representation, and copyright licensing details, please review [CLA.md](CLA.md).
+By contributing to theStudio, you agree that your contributions will be licensed under the project's [MIT License](LICENSE). For attribution, representation, and copyright licensing details, please review [CLA.md](CLA.md).

@@ -1,11 +1,11 @@
 # Production Standards References
 
-Document version: 2026.03.29  
-Last updated: 2026-03-29  
+Document version: 2026.12.21  
+Last updated: 2026-12-21  
 Status: Canonical  
 Audience: Maintainers, auditors, security reviewers, and technical leads
 
-Official external standards and primary-source guidance used to drive completion planning, production hardening, AI governance, and release qualification for theFactory.
+Official external standards and primary-source guidance used to drive completion planning, production hardening, AI governance, and release qualification for theStudio. Most entries were collected for theFactory and still apply to the shared platform; the media, provenance and provider sections were added for theStudio.
 
 ## Security and Secure SDLC
 
@@ -58,6 +58,20 @@ Official external standards and primary-source guidance used to drive completion
   - https://docs.github.com/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review
 - GitHub secret scanning
   - https://docs.github.com/code-security/secret-scanning/introduction/about-secret-scanning
+
+## Media Provenance and AI Disclosure
+
+- C2PA technical specification (Content Credentials)
+  - https://c2pa.org/specifications/
+- c2pa-python (used by the render worker to sign masters)
+  - https://opensource.contentauthenticity.org/docs/c2pa-python/
+
+## Media Production
+
+- EBU R 128 loudness normalisation
+  - https://tech.ebu.ch/publications/r128
+- FFmpeg documentation
+  - https://ffmpeg.org/documentation.html
 
 ## Observability and Reliability
 
@@ -121,3 +135,13 @@ Official external standards and primary-source guidance used to drive completion
   - https://ai.google.dev/gemini-api/docs/models
 - Gemini thinking guide
   - https://ai.google.dev/gemini-api/docs/thinking
+- Gemini API video generation (Veo)
+  - https://ai.google.dev/gemini-api/docs/video
+- Gemini API image generation (Imagen)
+  - https://ai.google.dev/gemini-api/docs/imagen
+- Gemini API speech generation (TTS)
+  - https://ai.google.dev/gemini-api/docs/speech-generation
+- xAI API documentation (Grok Imagine)
+  - https://docs.x.ai/
+- ElevenLabs API documentation (sound effects)
+  - https://elevenlabs.io/docs

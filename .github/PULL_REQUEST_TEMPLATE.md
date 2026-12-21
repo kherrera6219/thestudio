@@ -24,7 +24,7 @@
 
 - [ ] Unit tests added / updated
 - [ ] Integration tests pass (`pytest`)
-- [ ] TypeScript tests pass (`npm test` in apps/mission-control)
+- [ ] TypeScript tests pass (`npm test` in apps/mission-control, the console)
 - [ ] Manually tested against local stack (`docker compose up`)
 - [ ] Relevant edge cases covered
 

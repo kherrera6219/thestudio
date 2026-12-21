@@ -1,8 +1,8 @@
 # Contributor License Agreement (CLA)
 
-**theFactory — Contributor License Agreement**
+**theStudio — Contributor License Agreement**
 
-Version 1.1 | Effective Date: 2026-10-26
+Version 1.1 | Effective Date: 2026-10-26 (project renamed to theStudio 2026-12-21; terms unchanged)
 Copyright Holder: Kevin Eloy Herrera ("Author")
 
 ---
@@ -11,7 +11,7 @@ Copyright Holder: Kevin Eloy Herrera ("Author")
 
 This Contributor License Agreement ("Agreement") clarifies the intellectual
 property rights granted by contributors to the Author in connection with any
-contribution made to theFactory (the "Project"). This Agreement protects both
+contribution made to theStudio (the "Project"). This Agreement protects both
 you (the contributor) and the Author, and ensures that the Project and all
 contributions remain fully available under permissive open-source terms (MIT
 License) without restriction.
@@ -29,7 +29,7 @@ Agreement**.
   the Author for inclusion in the Project.
 - **"You"** (or **"Contributor"**) means the individual or legal entity
   submitting a Contribution.
-- **"Author"** means Kevin Eloy Herrera, the copyright holder of theFactory.
+- **"Author"** means Kevin Eloy Herrera, the copyright holder of theStudio.
 
 ---
 
@@ -85,7 +85,7 @@ Contribution with the Project.
 
 ## 5. Open Source Licensing Acknowledgment
 
-You understand and agree that the Author licenses theFactory — including
+You understand and agree that the Author licenses theStudio — including
 your Contribution — under the **MIT License** described in `LICENSE`.
 Your Contribution will be licensed and distributed under the MIT open-source
 license, and may be used, modified, and sublicensed freely in accordance
@@ -124,5 +124,5 @@ States, without regard to its conflict of law provisions.
 
 ---
 
-*By submitting a contribution to theFactory, you confirm that you have read
+*By submitting a contribution to theStudio, you confirm that you have read
 this Agreement and agree to its terms.*

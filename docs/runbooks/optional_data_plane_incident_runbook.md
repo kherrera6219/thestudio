@@ -70,8 +70,8 @@ docker compose -f deploy/docker-compose.yaml ps object-store
 # Check object-store logs
 docker compose -f deploy/docker-compose.yaml logs object-store --tail 100
 
-# Test SeaweedFS S3 health endpoint (mapped to host port 9000, internal 8333)
-curl http://localhost:9100/status
+# Test the SeaweedFS S3 health endpoint (host port 9100, internal 9000)
+curl http://localhost:9100/healthz
 ```
 
 Common causes:

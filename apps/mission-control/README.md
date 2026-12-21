@@ -1,165 +1,94 @@
-# Mission Control
+# theStudio Console
 
-Document version: 2026.06.14
-Last updated: 2026-06-14
+Document version: 2026.12.21
+Last updated: 2026-12-21
 Status: Canonical
 
-Mission Control is the Next.js operator console for theFactory.
-
-It is designed for local-first Windows operation and provides real-time visibility into missions, agents, protocol-bus activity, and runtime controls.
+The console is theStudio's Next.js 16 operator app, also packaged as the Electron desktop
+app "theStudio Console". The folder keeps theFactory's name (`apps/mission-control`) and
+several identifiers still say "Mission Control" or "factory"; the product is the studio
+console.
 
 ## Responsibilities
 
-- Display global runtime and mission health.
-- Provide mission operations and status workflows.
-- Visualize 41-agent topology and telemetry.
-- Render full agent persona profiles with governance evidence.
-- Surface protocol bus and artifact-level observability.
-- Manage local runtime preferences, vault-backed integration secrets, and
-  per-slot model metadata for the approved 3-model catalog.
-- Surface agent model keys and Knowledge Embedding Key setup paths. Local Mission
-  Control starts unlocked; the internal service key is stack configuration, not
-  a user-facing vault row.
+- Talk to the Producer, lock the brief and approve the estimate.
+- Show the script and shot board, run the production and watch the cost meter.
+- Screen cuts (shot timeline, AI label) and approve or send notes.
+- Show the 38-role crew, protocol bus activity, alerts, audit log and data-plane status.
+- Store provider keys in the encrypted vault (Gemini, per-role keys, `XAI-API-KEY` for Grok
+  Imagine, `ELEVENLABS-API-KEY` for sound effects).
 
 ## Run Locally
 
-1. Install dependencies:
-   - `npm install`
-2. Set environment:
-   - `.env.local` (or inherited root env) with `NEXT_PUBLIC_API_BASE_URL`
-   - `ORCHESTRATOR_INTERNAL_BASE_URL` for durable review approval persistence
-   - `INTERNAL_SERVICE_API_KEY` matching the orchestrator internal service key
-   - `APPROVAL_HMAC_SECRET` for signed approval records and launch-time integrity checks
-   - `OPERATOR_SESSION_BYPASS=true` for the default local unlocked operator console
-3. Start dev server:
-   - `npm run dev`
-4. Build production bundle:
-   - `npm run build`
-5. Start the server build:
-   - `npm run start`
-6. Lint:
-   - `npm run lint`
+```bash
+npm ci
+npm run dev        # http://localhost:3200 against the gateway on :8200
+npm run lint       # tsc, then ESLint
+npm test           # Vitest
+npm run test:e2e   # Playwright, needs a running stack
+```
 
-`npm run dev`, `npm run build`, and `npm run start` set
-`NEXT_BUILD_TARGET=docker`, which keeps server routes such as
-`/api/gateway/[...path]`, `/api/vault`, and `/api/pm/feature-contract`
-available. Electron packaging (`npm run electron:package`) sets
-`NEXT_BUILD_TARGET=electron`, which produces Next's `standalone` server; the
-desktop app spawns it on an ephemeral localhost port, so the same server routes
-work there. There is no static export build any more.
+`npm run dev`, `npm run build` and `npm run start` set `NEXT_BUILD_TARGET=docker`, which
+keeps the server routes (`/api/gateway/[...path]`, `/api/vault`, `/api/session/*`).
+`npm run electron:package` sets `NEXT_BUILD_TARGET=electron` and builds Next's standalone
+server, which the desktop app starts on localhost port 47731. After a gateway route change,
+run `npm run gen:api` to regenerate the typed client.
+
+## Pages
+
+| Route | What it does |
+|---|---|
+| `/` | Studio overview: production counts, cuts waiting to be screened, runtime health |
+| `/dashboard` | Redirects to `/` |
+| `/productions` | Productions list, monthly spend and a new production |
+| `/productions/detail?id=…` | Producer chat, brief, rights check, brief lock, script and shot board, estimate approval, the production run, cost meter and asset library |
+| `/screening` | Screening room with a shot timeline, AI label, approve or notes |
+| `/agents` | Studio crew grid with persona detail (some labels still say "mission") |
+| `/protocol-bus` | Protocol and event monitor |
+| `/alerts` | System alerts |
+| `/audit` | Activity log |
+| `/databases` | Data-plane status |
+| `/settings` | Runtime, vault slots and studio media providers |
+
+Series and feature-film options are API-only for now; see
+[docs/API_INTEGRATION_GUIDE.md](../../docs/API_INTEGRATION_GUIDE.md).
+
+## Server Routes
+
+| Route | Purpose |
+|---|---|
+| `/api/gateway/[...path]` | Proxies to the gateway with the server-side key, with SSRF, traversal and origin guards |
+| `/api/vault` | GET slot metadata, POST a slot secret with provider and model, DELETE a slot |
+| `/api/vault/test` | Check a provider key |
+| `/api/session/unlock`, `/api/session/logout` | Operator session for locked deployments |
 
 ## Environment
 
-- `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8200`)
-- `ORCHESTRATOR_INTERNAL_BASE_URL` (default `http://localhost:8201`)
-- `INTERNAL_SERVICE_API_KEY` (required for internal service-to-service calls and review approval persistence)
-- `APPROVAL_HMAC_SECRET` (required for review approval signing and verification)
-- `APPROVAL_TTL_SECONDS` (default `86400`)
-- `OPERATOR_SESSION_BYPASS` (default `true` in the local Docker profile; keeps Mission Control unlocked from startup)
-- `MISSION_CONTROL_BYPASS_AUTH` (legacy alias for the same local bypass behavior)
-- `MISSION_CONTROL_ALLOWED_HOSTS` (comma-separated hostnames, no port, accepted in addition to `localhost` / `127.0.0.1` / `[::1]`; while the bypass is on any other `Host` gets `421`)
-- `MISSION_CONTROL_ADMIN_KEY` (optional only when running a locked deployment profile)
-- `MISSION_CONTROL_SESSION_SECRET` (optional signing secret for locked deployment profiles)
-- `MISSION_CONTROL_SESSION_TTL_SECONDS` (default `28800`)
-- `MISSION_CONTROL_SESSION_SECURE` (`true` for HTTPS production deployments)
-- `VAULT_ADMIN_KEY` (optional break-glass header auth for scripted `/api/vault` access)
-- Vault model metadata:
-  - Supported UI model routes: `gpt-6.1-terrea`, `claude-opus-5-5` (`claude-ops-5.5` / `claude-opus-5.5` accepted as compatibility aliases),
-    `gemini-4-argon`
-  - Runtime default: all 41 agents use `gemini-4-argon` with high thinking
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_API_BASE_URL` | Gateway URL (default `http://localhost:8200`) |
+| `OPERATOR_SESSION_BYPASS` | `true` in the local profile: console starts unlocked (`MISSION_CONTROL_BYPASS_AUTH` is a legacy alias) |
+| `MISSION_CONTROL_ALLOWED_HOSTS` | Extra hostnames accepted besides loopback; under the bypass any other `Host` gets `421` |
+| `MISSION_CONTROL_ADMIN_KEY` | Vault encryption key (64 hex chars, AES-256-GCM) and admin key for locked profiles |
+| `MISSION_CONTROL_SESSION_SECRET`, `MISSION_CONTROL_SESSION_TTL_SECONDS`, `MISSION_CONTROL_SESSION_SECURE` | Operator session signing, lifetime and secure cookies |
+| `VAULT_ADMIN_KEY` | Break-glass `x-vault-admin-key` header for scripted `/api/vault` access |
+| `VAULT_DATA_PATH` | Local vault file (default `~/.thefactory/vault.json`) |
+| `VAULT_SLOT_TTL_DAYS`, `VAULT_SLOT_ROTATION_WARNING_DAYS`, `VAULT_ENFORCE_SLOT_TTL` | Key expiry and rotation warnings |
+| `VAULT_ADDR` with `VAULT_TOKEN` or `VAULT_ROLE_ID` and `VAULT_SECRET_ID`; `VAULT_NAMESPACE`, `VAULT_KV_MOUNT`, `VAULT_KV_PREFIX` | Optional HashiCorp Vault KV backend instead of the local file |
 
-- Required vault slots for local mission testing:
-  - Agent API key slots (`AGENT-01-PM-API-KEY` through `AGENT-41-RQCA-API-KEY`)
-    for the approved 3-model catalog.
-  - `KNOWLEDGE-EMBEDDING-API-KEY`: tracks the key intended for semantic
-    knowledge-lake embeddings; mirror this value to
-    `KNOWLEDGE_EMBEDDING_API_KEY` in the orchestrator container environment
-- Optional HashiCorp Vault KV backend:
-  - `VAULT_ADDR`
-  - `VAULT_TOKEN` or `VAULT_ROLE_ID` + `VAULT_SECRET_ID`
-  - `VAULT_NAMESPACE`
-  - `VAULT_KV_MOUNT` (default `secret`)
-  - `VAULT_KV_PREFIX` (default `thefactory/mission-control`)
+## Security Notes
 
-Mission Control expects Gateway routes under:
-
-- `/v1/*` for mission and operations endpoints.
-
-## Key Routes
-
-- `/`: studio overview (production counts, cuts waiting to be screened, runtime health).
-- `/dashboard`: redirects to `/`.
-- `/productions`: productions list, monthly spend and a new production.
-- `/productions/detail?id=…`: Producer chat, brief, rights check, brief lock, script and shot board, estimate approval, the production run, cost meter and asset library.
-- `/screening`: screening room with a shot timeline, AI label and approve or notes.
-- `/agents`: studio crew grid with persona detail.
-- `/protocol-bus`: protocol/event monitor.
-- `/alerts`: system alerts.
-- `/audit`: activity log.
-- `/databases`: data-plane status.
-- `/settings`: runtime, vault slots and studio media providers.
-
-The software-factory pages (Chat, Missions, Mission History, Builder, Repo Import,
-Projects, LogicNodes, Performance) were removed in theStudio build-out PR 10.
-
-## Agent Persona UI
-
-Agent detail includes:
-
-- Runtime telemetry (state, queue, workload, missions).
-- Runtime class:
-  - `WORKER` means the agent runs through the shared pod-worker runtime.
-  - `MANAGED` means the orchestrator manages the control/support role and emits
-    its heartbeat. This is expected for interface, executive, and support agents
-    in the default condensed local topology.
-- 8-part persona structure:
-  - job role
-  - education/certifications
-  - traits/skills
-  - methods/procedures
-  - tools
-  - master instruction
-  - protocol profile
-  - API configuration
-- Governance extension fields:
-  - standards alignment mappings
-  - evidence source links and verification dates
-
-## Local API Routes (Server Side)
-
-- `/api/vault`:
-  - GET vault slot metadata
-  - POST save slot secret plus provider/model metadata
-  - DELETE clear slot
-- `/api/vault/test`:
-  - validate provider key formats or test checks
-- `/api/review/approve`:
-  - persist review approvals through orchestrator-backed durable storage before mission launch
-- `/api/review/verify`:
-  - re-validate approval integrity and expiry before the mission launch call is sent
-- `/api/operator/mission-state`:
-  - safely forward mission state transitions using server-side key resolution
-
-## Security and Accessibility Notes
-
-- TypeScript strict mode is enabled.
-- A Content-Security-Policy is enforced via a `<meta http-equiv>` tag in the root layout (`app/layout.tsx`). The meta tag dates from the old static Electron export, where `next.config.mjs` `headers()` was ignored; both Docker and the desktop standalone server now also send the `next.config.mjs` security headers.
-- API consumption uses timeout-based request guards and resilient parsing.
-- Mission Control local operation starts unlocked through `OPERATOR_SESSION_BYPASS=true`.
-  Locked deployment profiles can disable bypass and require a signed operator session.
-- `proxy.ts` (Next 16 proxy, logic in `app/lib/server/request-origin-guard.ts`) runs before every route:
-  non-loopback `Host` under the bypass -> `421`; `Sec-Fetch-Site: cross-site|same-site`
-  (except top-level page navigations) or a foreign `Origin` on unsafe methods -> `403`.
-  This keeps the unlocked local console from being driven by other web pages via
-  DNS rebinding or CSRF.
-- Review approvals fail closed if the orchestrator internal base URL, service API key, or approval HMAC secret is missing.
-- Accessibility includes semantic tables, captions, skip-navigation support, and keyboard focus visibility.
-- Local operation mode intentionally avoids external account-login and operator-unlock requirements.
+- TypeScript strict mode; CSP from `app/layout.tsx` and security headers from
+  `next.config.mjs`.
+- `proxy.ts` (logic in `app/lib/server/request-origin-guard.ts`) runs before every route:
+  non-loopback `Host` under the bypass gets `421`; cross-site requests and foreign `Origin`
+  headers on unsafe methods get `403`. This stops other web pages from driving the unlocked
+  local console through DNS rebinding or CSRF.
+- The desktop app sends a per-launch random `X-Desktop-Auth` token to its embedded server.
+- The vault file is written with `0o600` permissions in a `0o700` folder.
 
 ## Related Backend Endpoints
 
-- `GET /v1/operations/agents`
-- `GET /v1/operations/agent-integrations`
-- `GET /v1/operations/summary`
 - `GET/POST /v1/productions` and the `/v1/productions/{id}/...` steps
 - `GET /v1/studio/spend`, `GET /v1/studio/providers`, `GET/POST /v1/studio/benchmark`
+- `GET /v1/operations/agents`, `/v1/operations/agent-integrations`, `/v1/operations/summary`
