@@ -10,8 +10,8 @@ const originalOverrides = Object.fromEntries(OVERRIDE_VARS.map((name) => [name, 
 
 async function loadPreflight() {
   vi.resetModules();
-  const module = await import("./vault");
-  return module.preflightProviderCall;
+  const vault = await import("./vault");
+  return vault.preflightProviderCall;
 }
 
 beforeEach(() => {

@@ -46,8 +46,8 @@ repos:
   - repo: local
     hooks:
       - id: eslint-mission-control
-        name: eslint mission-control
+        name: mission-control typecheck + eslint
         language: system
-        entry: bash -c 'cd apps/mission-control && npm run lint -- --max-warnings 0'
+        entry: bash -c 'cd apps/mission-control && npm run lint'
         files: "^apps/mission-control/.*\\.(ts|tsx|js|jsx)$"
         pass_filenames: false

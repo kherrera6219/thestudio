@@ -22,6 +22,7 @@ import type {
   ProtocolBusLaneActivitySnapshot,
   ProtocolBusLaneName,
 } from "../../lib/types";
+import { useLoadData } from "../../lib/use-load-data";
 
 const LANE_ORDER: ProtocolBusLaneName[] = ["alpha", "beta", "delta", "sigma", "omega", "rho"];
 const LANE_ACTIVITY_REFRESH_MS = 15_000;
@@ -32,8 +33,15 @@ const SPARKLINE_H = 40;
 
 /** 5E — SVG sparkline showing events/sec over the last 60 seconds. */
 function BusSparkline({ events }: { events: BusEventRecord[] }) {
+  // Clock read once per second, so the line keeps sliding even when no new
+  // events arrive (and render stays pure).
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const buckets = useMemo(() => {
-    const now = Date.now();
     const counts = new Array<number>(SPARKLINE_BUCKETS).fill(0);
     for (const ev of events) {
       const age = Math.floor((now - new Date(ev.ts).getTime()) / 1000);
@@ -42,7 +50,7 @@ function BusSparkline({ events }: { events: BusEventRecord[] }) {
       }
     }
     return counts;
-  }, [events]);
+  }, [events, now]);
 
   const max = Math.max(...buckets, 1);
   const points = buckets
@@ -55,12 +63,11 @@ function BusSparkline({ events }: { events: BusEventRecord[] }) {
 
   const messagesPerSecond = useMemo(() => {
     if (events.length === 0) return 0;
-    const now = Date.now();
     const recent = events.filter(
       (ev) => now - new Date(ev.ts).getTime() <= 10_000,
     ).length;
     return Math.round((recent / 10) * 10) / 10;
-  }, [events]);
+  }, [events, now]);
 
   return (
     <div className="bus-sparkline-wrap">
@@ -203,11 +210,7 @@ export default function ProtocolBusPage() {
     }
   }, []);
 
-  useEffect(() => {
-    void loadLaneActivity();
-    const intervalId = window.setInterval(() => void loadLaneActivity(), LANE_ACTIVITY_REFRESH_MS);
-    return () => window.clearInterval(intervalId);
-  }, [loadLaneActivity]);
+  useLoadData(loadLaneActivity, { intervalMs: LANE_ACTIVITY_REFRESH_MS });
 
   const loadEvents = useCallback(async () => {
     try {
@@ -228,9 +231,7 @@ export default function ProtocolBusPage() {
     }
   }, []);
 
-  useEffect(() => {
-    void loadEvents();
-  }, [loadEvents]);
+  useLoadData(loadEvents);
 
   useEffect(() => {
     const toggleLive = () => setIsLive((current) => !current);
@@ -241,8 +242,9 @@ export default function ProtocolBusPage() {
   }, []);
 
   useEffect(() => {
+    // While paused the badge shows PAUSED from isLive, so the transport mode
+    // is left as it was; resuming sets it again below.
     if (!isLive) {
-      setTransportMode("paused");
       return;
     }
 

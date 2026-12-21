@@ -14,6 +14,7 @@ import {
 import { formatDateTime } from "../../lib/format";
 import { useLastRefreshed } from "../../lib/use-last-refreshed";
 import type { AgentRuntimeClass, OperationsAgentRecord, OperationsAgentsSnapshot } from "../../lib/types";
+import { useLoadData } from "../../lib/use-load-data";
 
 const POLL_INTERVAL_MS = 2000;
 const STREAM_REFRESH_DEBOUNCE_MS = 500;
@@ -97,9 +98,7 @@ export default function AgentsPage() {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useLoadData(load);
 
   useEffect(() => {
     const startPollingFallback = () => {
@@ -198,11 +197,16 @@ export default function AgentsPage() {
     };
   }, [load]);
 
-  useEffect(() => {
+  // Scroll the log back to the top when the agent or level filter changes
+  // (reset during render, so the old offset never paints for the new list).
+  const logViewKey = `${selectedAgent?.agent_id ?? ""}|${logLevel}`;
+  const [lastLogViewKey, setLastLogViewKey] = useState(logViewKey);
+  if (logViewKey !== lastLogViewKey) {
+    setLastLogViewKey(logViewKey);
     setAgentLogScrollTop(0);
-  }, [selectedAgent?.agent_id, logLevel]);
+  }
 
-  const agents = snapshot?.agents ?? [];
+  const agents = useMemo(() => snapshot?.agents ?? [], [snapshot]);
 
   const tiers = useMemo(() => {
     const discovered = new Set<string>();
