@@ -4,6 +4,9 @@
   "license": "MIT",
   "private": true,
   "main": "dist/electron/electron/main.js",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "tokens:sync": "node scripts/sync-design-tokens.mjs",
     "dev": "npm run tokens:sync && cross-env NEXT_BUILD_TARGET=docker next dev -p 3200",

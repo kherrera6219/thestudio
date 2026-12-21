@@ -26,8 +26,8 @@ Thank you for contributing to theFactory (HolyGrail Multi-Agent Software Refiner
 
 | Tool | Version |
 |------|---------|
-| Python | 3.11+ |
-| Node.js | 22+ |
+| Python | 3.14+ |
+| Node.js | 24+ |
 | Docker | 24+ |
 | Docker Compose | v2 |
 | Git | 2.40+ |

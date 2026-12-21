@@ -2,7 +2,7 @@
 name = "thestudio"
 version = "2.2.0"
 description = "theStudio: AI movie studio built on the theFactory platform"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 license = { text = "MIT" }
 
 [tool.pytest.ini_options]
@@ -22,7 +22,7 @@ asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B"]
@@ -44,7 +44,7 @@ skip_covered = true
 fail_under = 80
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.14"
 strict = false
 warn_return_any = true
 warn_unused_configs = true

@@ -25,9 +25,9 @@ Audience: Contributors, maintainers, and new developers
 | Tool | Version | Notes |
 |------|---------|-------|
 | Docker Desktop | Latest | Windows with Compose v2 built in |
-| Python | 3.11+ | For backend development and scripts |
-| Node.js | 20+ | For Mission Control frontend |
-| npm | 10+ | Bundled with Node.js 20 |
+| Python | 3.14+ | For backend development and scripts |
+| Node.js | 24+ | For Mission Control frontend |
+| npm | 10+ | Bundled with Node.js 24 |
 | Git | Any | With access to this repository |
 | PowerShell | 5.1+ | For operational scripts (Windows built-in) |
 | `make` | Any | Via Git Bash, WSL, or install via `winget install GnuWin32.Make` |

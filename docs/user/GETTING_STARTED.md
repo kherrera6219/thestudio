@@ -14,8 +14,8 @@ This guide is for operators and developers using Mission Control to submit, revi
 ## Prerequisites
 
 - Docker Desktop with Compose support
-- Python 3.11 or newer
-- Node.js 20 or newer
+- Python 3.14 or newer
+- Node.js 24 or newer
 - a populated `.env` file derived from [`.env.example`](../../.env.example)
 
 ## Start The Stack

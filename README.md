@@ -7,7 +7,7 @@
 *theStudio turns a plain-language idea into finished, platform-ready video, from short-form clips for TikTok, YouTube Shorts and Facebook up to episodes and full films. A Producer agent shapes the idea into a locked brief and budget, then specialist departments write, design, generate, edit and score it, with quality gates between every stage.*
 
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.14%2B-blue)](pyproject.toml)
 
 </div>
 
