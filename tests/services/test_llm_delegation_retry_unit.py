@@ -13,7 +13,7 @@ class _ResponseContext:
     def __init__(self, responses: list[httpx.Response]) -> None:
         self._responses = responses
 
-    async def __aenter__(self) -> "_ResponseContext":
+    async def __aenter__(self) -> _ResponseContext:
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> bool:
@@ -109,7 +109,7 @@ class _RaisingContext:
         self._exc = exc
         self._calls = calls
 
-    async def __aenter__(self) -> "_RaisingContext":
+    async def __aenter__(self) -> _RaisingContext:
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> bool:
@@ -188,7 +188,9 @@ def test_post_with_retry_does_not_retry_an_exhausted_account_quota(monkeypatch) 
 
     message = "Your project has exceeded its monthly spending cap. Please go to AI Studio."
     responses = [_quota_response(message)]
-    monkeypatch.setattr(llm_delegation.httpx, "AsyncClient", lambda timeout: _ResponseContext(responses))
+    monkeypatch.setattr(
+        llm_delegation.httpx, "AsyncClient", lambda timeout: _ResponseContext(responses)
+    )
 
     async def _no_sleep(_delay: float) -> None:
         raise AssertionError("a quota refusal must not be retried")
@@ -221,7 +223,9 @@ def test_ordinary_rate_limit_is_not_a_quota_refusal() -> None:
     openai_style = httpx.Response(
         429,
         request=httpx.Request("POST", "https://example.test"),
-        json={"error": {"code": "insufficient_quota", "message": "You exceeded your current quota."}},
+        json={
+            "error": {"code": "insufficient_quota", "message": "You exceeded your current quota."}
+        },
     )
     assert providers._hard_quota_reason(openai_style) == "You exceeded your current quota."
 

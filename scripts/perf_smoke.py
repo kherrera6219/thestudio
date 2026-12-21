@@ -87,7 +87,6 @@ async def run(args: argparse.Namespace) -> int:
         else:
             samples.extend(flow)
 
-
     latencies: list[float] = []
     status_counts: dict[int, int] = {}
     errors = 0
@@ -119,9 +118,7 @@ async def run(args: argparse.Namespace) -> int:
     failed = False
     if success_rate < args.min_success_rate:
         threshold = f"{args.min_success_rate:.2f}%"
-        print(
-            f"FAIL: success rate {success_rate:.2f}% is below threshold {threshold}"
-        )
+        print(f"FAIL: success rate {success_rate:.2f}% is below threshold {threshold}")
         failed = True
     if p95 > args.max_p95_seconds:
         print(f"FAIL: p95 {p95:.3f}s is above threshold {args.max_p95_seconds:.3f}s")
@@ -150,7 +147,9 @@ def parse_args() -> argparse.Namespace:
         default=default_api_key,
         help="X-API-Key header for gateway authentication (defaults to ORCHESTRATOR_ADMIN_API_KEY env var)",
     )
-    parser.add_argument("--requests", type=int, default=40, help="Productions to create (two requests each)")
+    parser.add_argument(
+        "--requests", type=int, default=40, help="Productions to create (two requests each)"
+    )
     parser.add_argument("--concurrency", type=int, default=10, help="Concurrent workers")
     parser.add_argument("--timeout-seconds", type=float, default=10.0, help="HTTP timeout")
     parser.add_argument(
@@ -166,7 +165,6 @@ def parse_args() -> argparse.Namespace:
         help="Maximum p95 response time in seconds",
     )
     return parser.parse_args()
-
 
 
 if __name__ == "__main__":

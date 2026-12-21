@@ -6,6 +6,7 @@ import Link from "next/link";
 import { listOperationsAlerts } from "../lib/api-client";
 import { formatDateTime } from "../lib/format";
 import type { OperationsAlertRecord } from "../lib/types";
+import { useLoadData } from "../lib/use-load-data";
 
 const POLL_INTERVAL_MS = 30_000;
 const ALERT_FETCH_LIMIT = 50;
@@ -59,11 +60,7 @@ export function NotificationBell() {
     }
   }
 
-  useEffect(() => {
-    void load();
-    const interval = window.setInterval(() => void load(), POLL_INTERVAL_MS);
-    return () => window.clearInterval(interval);
-  }, []);
+  useLoadData(load, { intervalMs: POLL_INTERVAL_MS });
 
   // Close drawer on outside click.
   useEffect(() => {

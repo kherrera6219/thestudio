@@ -3,6 +3,7 @@ test_preload_desktop_images.py
 
 Unit tests for standalone desktop image pre-warming and caching tool.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

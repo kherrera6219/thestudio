@@ -11,7 +11,6 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## Now
 
-- [ ] Merge PR #106 (Python 3.14, Node 24, ruff, mypy and ESLint upgrades).
 - [ ] Merge the documentation rewrite for theStudio.
 - [ ] Enter the Gemini key (and optionally xAI and ElevenLabs) in the console vault.
 - [ ] Do a dry-run production end to end on the installed desktop app.

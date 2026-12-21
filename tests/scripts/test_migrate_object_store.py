@@ -17,7 +17,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import migrate_object_store as mig  # noqa: E402
+import migrate_object_store as mig
 
 
 class _ClientError(Exception):
@@ -163,6 +163,4 @@ def test_credentials_are_read_from_environment_only(monkeypatch) -> None:
     monkeypatch.delenv("MIGRATE_SOURCE_ACCESS_KEY", raising=False)
     monkeypatch.delenv("MIGRATE_SOURCE_SECRET_KEY", raising=False)
     with pytest.raises(SystemExit, match="MIGRATE_SOURCE_ACCESS_KEY"):
-        mig.main(
-            ["--source-endpoint", "http://a", "--dest-endpoint", "http://b", "--bucket", "b"]
-        )
+        mig.main(["--source-endpoint", "http://a", "--dest-endpoint", "http://b", "--bucket", "b"])

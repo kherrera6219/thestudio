@@ -174,7 +174,8 @@ def plan_routes(
 def pick_winner(takes: Sequence[Mapping[str, Any]]) -> Mapping[str, Any] | None:
     """The best-scored succeeded take; ties go to the earlier take. None without scores."""
     scored = [
-        t for t in takes
+        t
+        for t in takes
         if t.get("status") in {"succeeded", "selected"} and isinstance(t.get("score"), int | float)
     ]
     if not scored:

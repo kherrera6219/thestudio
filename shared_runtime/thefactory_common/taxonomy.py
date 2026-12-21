@@ -88,9 +88,7 @@ LANGUAGE_TO_POD_MAP: Final[dict[SupportedLanguage, ParadigmPod]] = {
     SupportedLanguage.OCAML: ParadigmPod.POD_D,
 }
 
-ALL_SUPPORTED_LANGUAGES: Final[frozenset[str]] = frozenset(
-    lang.value for lang in SupportedLanguage
-)
+ALL_SUPPORTED_LANGUAGES: Final[frozenset[str]] = frozenset(lang.value for lang in SupportedLanguage)
 
 
 def get_pod_for_language(language: str | SupportedLanguage | None) -> str | None:
@@ -101,7 +99,7 @@ def get_pod_for_language(language: str | SupportedLanguage | None) -> str | None
     try:
         lang_enum = SupportedLanguage(normalized)
         return LANGUAGE_TO_POD_MAP[lang_enum].value
-    except (ValueError, KeyError):
+    except ValueError, KeyError:
         return None
 
 

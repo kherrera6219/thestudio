@@ -123,9 +123,7 @@ def _build_operational_alerts(
                 "title": "Redis unavailable",
                 "source": "orchestrator-runtime",
                 "created_at": now,
-                "recommendation": (
-                    "Restore Redis connectivity before starting new productions."
-                ),
+                "recommendation": ("Restore Redis connectivity before starting new productions."),
             }
         )
     if not db_ready:
@@ -137,9 +135,7 @@ def _build_operational_alerts(
                 "title": "Postgres unavailable",
                 "source": "orchestrator-runtime",
                 "created_at": now,
-                "recommendation": (
-                    "Restore database access before productions can move forward."
-                ),
+                "recommendation": ("Restore database access before productions can move forward."),
             }
         )
     if not protocol_ready:
@@ -191,7 +187,6 @@ def _roster() -> tuple[AgentDefinition, ...]:
     return active_roster()
 
 
-
 def _studio_fields(agent: AgentDefinition) -> dict[str, Any]:
     """Model tier and build status for a studio role; nothing for factory agents."""
     from ..studio import roster as studio_roster_module
@@ -208,7 +203,7 @@ def _studio_fields(agent: AgentDefinition) -> dict[str, Any]:
 def _build_operations_agents_snapshot(
     *,
     generated_at: datetime,
-    runtime: dict[str, bool],
+    runtime: Mapping[str, bool | None],
     productions: list[dict[str, Any]],
     agent_heartbeats: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -350,7 +345,7 @@ async def _list_productions(app: Any) -> list[dict[str, Any]]:
             app.state.settings,
             limit=PRODUCTION_SCAN_LIMIT,
         )
-    except Exception as exc:  # noqa: BLE001 - feed stays up; cause is logged
+    except Exception as exc:
         LOGGER.warning("failed to list productions: %s", type(exc).__name__)
         return []
 
@@ -369,7 +364,7 @@ async def get_operations_summary(
     production_backlog = workload.backlog(productions)
 
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
-    
+
     # Optional adapter, observability, lane, and DB diagnostics probes run concurrently with bounds
     (
         (qdrant_ready, neo4j_ready, object_storage_ready),
@@ -427,8 +422,8 @@ async def get_operations_agents(
     _main._initialize_app_state(app)
     redis_ready, db_ready = await _main.ensure_runtime_ready(app)
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
-    qdrant_ready, neo4j_ready, object_storage_ready = (
-        await _main.probe_optional_stores(app.state.settings, only_when_enabled=False)
+    qdrant_ready, neo4j_ready, object_storage_ready = await _main.probe_optional_stores(
+        app.state.settings, only_when_enabled=False
     )
 
     productions: list[dict[str, Any]] = []
@@ -558,7 +553,7 @@ async def update_operations_alert_state(
 
     app = request.app
     _main._initialize_app_state(app)
-    redis_ready, _ = await _main.ensure_runtime_ready(app)
+    redis_ready, _db_ready = await _main.ensure_runtime_ready(app)
     redis_client = getattr(app.state, "redis", None)
     if not redis_ready or redis_client is None:
         raise HTTPException(status_code=503, detail="redis is not available to persist alert state")

@@ -65,8 +65,15 @@ MAX_POLLS: Final[int] = 60  # ten minutes at the default interval
 HTTP_TIMEOUT: Final[float] = 120.0
 
 _REFUSAL_WORDS: Final[tuple[str, ...]] = (
-    "safety", "blocked", "policy", "prohibited", "responsible ai", "filtered",
-    "raimediafiltered", "not allowed", "violat",
+    "safety",
+    "blocked",
+    "policy",
+    "prohibited",
+    "responsible ai",
+    "filtered",
+    "raimediafiltered",
+    "not allowed",
+    "violat",
 )
 
 
@@ -227,9 +234,11 @@ class GeminiMediaProvider:
         if not encoded:
             reason = str(first.get("raiFilteredReason") or "no image data")
             raise ProviderRefusal(reason)
-        return base64.b64decode(encoded), str(first.get("mimeType") or "image/png"), {
-            "aspect_ratio": aspect
-        }
+        return (
+            base64.b64decode(encoded),
+            str(first.get("mimeType") or "image/png"),
+            {"aspect_ratio": aspect},
+        )
 
     async def _video(
         self, client: httpx.AsyncClient, request: MediaRequest
@@ -242,9 +251,7 @@ class GeminiMediaProvider:
         instance: dict[str, Any] = {"prompt": request.prompt}
         refs = _reference_images(request)
         if refs:
-            instance["referenceImages"] = [
-                {"image": r, "referenceType": "asset"} for r in refs[:3]
-            ]
+            instance["referenceImages"] = [{"image": r, "referenceType": "asset"} for r in refs[:3]]
         body = {
             "instances": [instance],
             "parameters": {
@@ -298,15 +305,17 @@ class GeminiMediaProvider:
         except httpx.HTTPError as exc:
             raise ProviderCharged(f"Veo download failed: {exc}", cost_usd=charged) from exc
         if download.status_code >= 400:
-            raise ProviderCharged(
-                f"Veo download answered {download.status_code}", cost_usd=charged
-            )
-        return download.content, "video/mp4", {
-            "operation": name,
-            "aspect_ratio": aspect,
-            "resolution": resolution,
-            "duration_s": seconds,
-        }
+            raise ProviderCharged(f"Veo download answered {download.status_code}", cost_usd=charged)
+        return (
+            download.content,
+            "video/mp4",
+            {
+                "operation": name,
+                "aspect_ratio": aspect,
+                "resolution": resolution,
+                "duration_s": seconds,
+            },
+        )
 
     async def _voice(
         self, client: httpx.AsyncClient, request: MediaRequest
@@ -316,14 +325,10 @@ class GeminiMediaProvider:
             "contents": [{"parts": [{"text": request.prompt}]}],
             "generationConfig": {
                 "responseModalities": ["AUDIO"],
-                "speechConfig": {
-                    "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}
-                },
+                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
             },
         }
-        data = await self._post(
-            client, f"{BASE_URL}/models/{self.model}:generateContent", body
-        )
+        data = await self._post(client, f"{BASE_URL}/models/{self.model}:generateContent", body)
         candidates = data.get("candidates") if isinstance(data, dict) else None
         if not candidates:
             feedback = (data or {}).get("promptFeedback") if isinstance(data, dict) else None
@@ -342,7 +347,7 @@ class GeminiMediaProvider:
     ) -> tuple[bytes, str, dict[str, Any]]:
         prompt = request.prompt
         if request.duration_s:
-            prompt = f"{prompt}\nLength: about {int(round(request.duration_s))} seconds. Instrumental."
+            prompt = f"{prompt}\nLength: about {round(request.duration_s)} seconds. Instrumental."
         body: dict[str, Any] = {"model": self.model, "input": prompt}
         if self.model.startswith("lyria-3.5"):
             body["response_format"] = {"type": "audio"}
@@ -353,9 +358,11 @@ class GeminiMediaProvider:
                 continue
             for block in step.get("content") or []:
                 if block.get("type") == "audio" and block.get("data"):
-                    mime = str(block.get("mime_type") or block.get("mimeType") or (
-                        "audio/wav" if "response_format" in body else "audio/mpeg"
-                    ))
+                    mime = str(
+                        block.get("mime_type")
+                        or block.get("mimeType")
+                        or ("audio/wav" if "response_format" in body else "audio/mpeg")
+                    )
                     return base64.b64decode(block["data"]), mime, {"prompt_length": len(prompt)}
         raise ProviderRefusal("Lyria returned no audio")
 

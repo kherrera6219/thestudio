@@ -1,6 +1,7 @@
 """
 middleware.py — Enterprise OIDC claims validation and mTLS transport security.
 """
+
 from __future__ import annotations
 
 import logging
@@ -43,7 +44,9 @@ def validate_strict_oidc_claims(
     # 1. Subject validation (sub)
     sub = claims.get("sub")
     if not sub or not isinstance(sub, str) or not sub.strip():
-        raise HTTPException(status_code=401, detail="oidc token missing valid 'sub' (subject) claim")
+        raise HTTPException(
+            status_code=401, detail="oidc token missing valid 'sub' (subject) claim"
+        )
 
     # 2. Issuer validation (iss)
     iss = claims.get("iss")
@@ -92,7 +95,9 @@ def validate_strict_oidc_claims(
                 found = True
 
         if not found:
-            raise HTTPException(status_code=403, detail=f"insufficient permissions: missing '{required_role}' role")
+            raise HTTPException(
+                status_code=403, detail=f"insufficient permissions: missing '{required_role}' role"
+            )
 
     return claims
 

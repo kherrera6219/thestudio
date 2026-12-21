@@ -10,8 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
-from orchestrator import protocol as orchestrator_protocol  # noqa: E402
-from orchestrator import runtime  # noqa: E402
+from orchestrator import protocol as orchestrator_protocol
+from orchestrator import runtime
 
 
 class _FakeRedis:
@@ -34,7 +34,9 @@ def _app(**state):
 
 def test_ready_when_redis_and_schema_succeed(monkeypatch):
     calls = []
-    monkeypatch.setattr(runtime.storage, "ensure_db_schema", lambda settings: calls.append(settings))
+    monkeypatch.setattr(
+        runtime.storage, "ensure_db_schema", lambda settings: calls.append(settings)
+    )
     fake = _FakeRedis()
     app = _app(redis=fake)
 

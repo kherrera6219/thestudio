@@ -201,9 +201,7 @@ def test_check_compose_environment_profile_controls_passes(tmp_path, monkeypatch
     assert result.passed is True
 
 
-def test_check_model_governance_and_qualification_controls_passes(
-    tmp_path, monkeypatch
-) -> None:
+def test_check_model_governance_and_qualification_controls_passes(tmp_path, monkeypatch) -> None:
     _write(
         tmp_path / ".github" / "workflows" / "ci.yml",
         (
@@ -587,11 +585,7 @@ reliability:
     )
     _write(tmp_path / "docs" / "CURRENT_TODO.md", "# Current TODO\n")
     _write(
-        tmp_path
-        / "docs"
-        / "archive"
-        / "2026-06-13"
-        / "LONG_DURATION_RELIABILITY_QUALIFICATION.md",
+        tmp_path / "docs" / "archive" / "2026-06-13" / "LONG_DURATION_RELIABILITY_QUALIFICATION.md",
         "# Reliability\n",
     )
     _write(

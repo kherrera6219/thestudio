@@ -2,7 +2,7 @@
 name = "thestudio"
 version = "2.2.0"
 description = "theStudio: AI movie studio built on the theFactory platform"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 license = { text = "MIT" }
 
 [tool.pytest.ini_options]
@@ -22,14 +22,30 @@ asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py314"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B"]
-ignore = ["E501"]
+# E/F/I/B: errors, pyflakes, import order, bugbear. UP: modern syntax for the
+# target Python. RUF: ruff's own checks (incl. unused noqa). ASYNC: blocking
+# calls in async code. C4/PIE/SIM: simpler comprehensions and conditionals.
+# DTZ: timezone-aware datetimes. LOG: logging misuse.
+select = ["E", "F", "I", "B", "UP", "RUF", "ASYNC", "C4", "PIE", "SIM", "DTZ", "LOG"]
+ignore = [
+    "E501",
+    # (str, Enum) -> StrEnum changes str(member) from "Cls.NAME" to the value;
+    # these enums are persisted and logged, so keep the explicit mixin.
+    "UP042",
+    # Typographic dashes and the multiplication sign in text are intentional.
+    "RUF001", "RUF002", "RUF003",
+    # A `timeout` argument on async helpers is the existing API shape.
+    "ASYNC109",
+    # Nested if/with/try kept where a comment explains each level.
+    "SIM102", "SIM105", "SIM117",
+]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["E402"]
+# F811: fixtures imported from sibling test modules are re-bound as test arguments.
+"tests/**" = ["E402", "F811", "RUF012"]
 # Re-export façades: submodule symbols are intentionally surfaced on the
 # package namespace for backward-compatible imports and test monkeypatching.
 "services/orchestrator/orchestrator/llm_delegation/__init__.py" = ["F401"]
@@ -44,10 +60,34 @@ skip_covered = true
 fail_under = 80
 
 [tool.mypy]
-python_version = "3.11"
+# Run from the repo root with `mypy` (CI does). Each service is its own
+# top-level package, so their roots go on mypy_path like conftest.py does.
+python_version = "3.14"
+mypy_path = [
+    ".",
+    "services/orchestrator",
+    "services/api-gateway",
+    "services/protocol-bus-mcp",
+    "services/render-worker",
+    "services/dashboard",
+    "shared_runtime",
+]
+packages = [
+    "orchestrator",
+    "api_gateway",
+    "protocol_bus",
+    "render_worker",
+    "dashboard",
+    "shared_runtime",
+    "thefactory_common",
+]
+explicit_package_bases = true
 strict = false
 warn_return_any = true
 warn_unused_configs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
 disallow_untyped_defs = false
 ignore_missing_imports = true
 

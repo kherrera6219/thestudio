@@ -75,3 +75,33 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     labels: [dependencies, security]
+
+  # Docker base images (FROM lines are pinned by digest; Dependabot bumps the
+  # tag and digest together so security fixes in the base OS reach the images).
+  - package-ecosystem: docker
+    directories:
+      - /apps/mission-control
+      - /services/api-gateway
+      - /services/dashboard
+      - /services/orchestrator
+      - /services/protocol-bus-mcp
+      - /services/render-worker
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies, security]
+    groups:
+      python-base:
+        patterns: [python]
+      node-base:
+        patterns: [node]
+
+  # Third-party images in the compose files (Postgres, Redis, monitoring stack)
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies, security]

@@ -1,4 +1,5 @@
 """Tests for shared_runtime/pii_guard.py — Phase 2 security hardening."""
+
 from __future__ import annotations
 
 from shared_runtime.pii_guard import (
@@ -76,7 +77,7 @@ class TestRedactPii:
         assert len(matches) >= 1
 
     def test_redacts_ssn(self):
-        redacted, matches = redact_pii("SSN: 123-45-6789")
+        redacted, _matches = redact_pii("SSN: 123-45-6789")
         assert "123-45-6789" not in redacted
         assert "[REDACTED-SSN]" in redacted
 

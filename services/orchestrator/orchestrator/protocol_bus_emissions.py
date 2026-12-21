@@ -12,6 +12,7 @@ field of their payload; consumers (EDCP-02/04) match on it to ignore ``pbla_*``
 emissions. Both sides import these names from here so the strings cannot drift.
 Do not inline these literals anywhere else.
 """
+
 from __future__ import annotations
 
 # Dict key under which the discriminator is stamped, per lane payload field.

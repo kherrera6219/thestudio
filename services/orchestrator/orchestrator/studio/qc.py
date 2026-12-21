@@ -99,15 +99,20 @@ def build_review_prompt(
     for label, mime, b64 in references:
         lines.append(image_block(f"Reference ({label})", mime, b64))
     for frame in frames:
-        lines.append(image_block(f"Keyframe at {frame.get('at_s', 0)}s", str(frame.get("mime_type") or "image/jpeg"),
-                                 str(frame.get("b64") or "")))
+        lines.append(
+            image_block(
+                f"Keyframe at {frame.get('at_s', 0)}s",
+                str(frame.get("mime_type") or "image/jpeg"),
+                str(frame.get("b64") or ""),
+            )
+        )
     return "\n".join(lines)
 
 
 def _score(value: Any) -> float | None:
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     if number != number:
         return None
@@ -131,7 +136,9 @@ def parse_review(shot_id: str, raw: Any, *, model: str = "") -> ShotReview:
         return review
     review.scores = {key: float(value) for key, value in scores.items() if value is not None}
     issues = raw.get("issues")
-    review.issues = [str(i)[:300] for i in issues if str(i).strip()][:10] if isinstance(issues, list) else []
+    review.issues = (
+        [str(i)[:300] for i in issues if str(i).strip()][:10] if isinstance(issues, list) else []
+    )
     review.fix = str(raw.get("fix") or "").strip()[:MAX_FIX_CHARS]
     review.verdict = decide(review.scores, str(raw.get("verdict") or ""))
     return review
@@ -159,9 +166,11 @@ def redo_feedback(review: ShotReview) -> str:
 def summarize(reviews: list[ShotReview]) -> dict[str, Any]:
     """Counts and average scores for a QC pass."""
     scored = [r for r in reviews if r.scores]
-    averages = {
-        key: round(sum(r.scores[key] for r in scored) / len(scored), 2) for key in SCORE_KEYS
-    } if scored else {}
+    averages = (
+        {key: round(sum(r.scores[key] for r in scored) / len(scored), 2) for key in SCORE_KEYS}
+        if scored
+        else {}
+    )
     counts: dict[str, int] = {PASS: 0, REDO: 0, ESCALATE: 0, UNREVIEWED: 0}
     for review in reviews:
         counts[review.verdict] = counts.get(review.verdict, 0) + 1

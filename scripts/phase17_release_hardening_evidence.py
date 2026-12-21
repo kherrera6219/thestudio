@@ -97,10 +97,7 @@ def build_evidence(
 
     dr_report = _load_json(dr_report_path)
     qualification_summary = _load_json(qualification_summary_path)
-    file_checks = [
-        _file_check(root, relative_path)
-        for relative_path in REQUIRED_RELEASE_FILES
-    ]
+    file_checks = [_file_check(root, relative_path) for relative_path in REQUIRED_RELEASE_FILES]
     file_checks.extend(
         [
             _file_check(root, ".gitleaks.toml", contains="gitleaks"),

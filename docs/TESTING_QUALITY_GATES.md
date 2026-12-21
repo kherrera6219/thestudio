@@ -65,8 +65,8 @@ money or ships an unlabelled video.
 
 | Check | Command |
 |---|---|
-| Python lint | `ruff check services shared_runtime tests scripts` (and `ruff format --check` once PR #106 merges) |
-| Python types | `mypy` from the repo root, once PR #106 merges |
+| Python lint | `ruff check services shared_runtime tests scripts` and `ruff format --check` |
+| Python types | `mypy` from the repo root |
 | Schemas | `python scripts/validate_schemas.py` |
 | OpenAPI drift | `python scripts/export_openapi.py --check` |
 | Documentation | `python scripts/validate_documentation.py` (metadata headers, links, migration guide, public docstrings, diagram drift against the 38-role roster) |

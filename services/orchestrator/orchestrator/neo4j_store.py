@@ -20,11 +20,7 @@ _ADAPTER = "neo4j"
 
 
 def _cache_key(settings: Settings) -> str:
-    return (
-        f"{settings.neo4j_url.rstrip('/')}:"
-        f"{settings.neo4j_database}:"
-        f"{settings.neo4j_username}"
-    )
+    return f"{settings.neo4j_url.rstrip('/')}:{settings.neo4j_database}:{settings.neo4j_username}"
 
 
 def _request_json(
@@ -33,8 +29,9 @@ def _request_json(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     from .tracing import current_span_id, current_trace_id
+
     url = _validated_http_url(settings.neo4j_url, path, service="neo4j")
-    auth = f"{settings.neo4j_username}:{settings.neo4j_password}".encode("utf-8")
+    auth = f"{settings.neo4j_username}:{settings.neo4j_password}".encode()
     token = base64.b64encode(auth).decode("ascii")
     body = factory_json_dumps(payload).encode("utf-8")
     headers = {
@@ -376,7 +373,7 @@ def list_logicnodes_by_depth(
                 continue
             try:
                 node_data = json.loads(str(row.get("node_json") or "{}"))
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 node_data = {}
             results.append(
                 {

@@ -124,8 +124,7 @@ def estimate_production_cost(
         "video": video_s * rates.video_per_second * rates.retake_factor,
         "reference_images": reference_images * rates.image_per_item,
         "voice": narration_s * rates.voice_per_second,
-        "music": (runtime if music_runtime_s is None else music_runtime_s)
-        * rates.music_per_second,
+        "music": (runtime if music_runtime_s is None else music_runtime_s) * rates.music_per_second,
         "storyboard": len(shot_list) * rates.image_per_item,
         "sound_effects": len(shot_list) * SFX_PER_SHOT * rates.sfx_per_item,
         "quality_review": runtime * rates.retake_factor * rates.qc_per_second,
@@ -145,7 +144,5 @@ def check_budget(estimate: CostEstimate, budget_cap_usd: float | None) -> list[s
     if budget_cap_usd is None:
         return ["No budget cap is set; approve the estimate to set one."]
     if estimate.total_usd > budget_cap_usd:
-        return [
-            f"Estimated ${estimate.total_usd:,.2f} exceeds the ${budget_cap_usd:,.2f} cap."
-        ]
+        return [f"Estimated ${estimate.total_usd:,.2f} exceeds the ${budget_cap_usd:,.2f} cap."]
     return []

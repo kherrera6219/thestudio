@@ -1,4 +1,5 @@
 """Tests for llm_delegation.providers PBLA Rho emission (PBLA-04)."""
+
 from __future__ import annotations
 
 import importlib
@@ -23,8 +24,9 @@ PBLA_TRAFFIC_TELEMETRY = protocol_bus_emissions.PBLA_TRAFFIC_TELEMETRY
 async def test_send_rho_stamps_discriminator_and_resolves_settings() -> None:
     sentinel_settings = object()
     send_mock = MagicMock(return_value=True)
-    with patch("orchestrator.protocol_bus_producer.send_rho_control", send_mock), patch(
-        "orchestrator.settings.load_settings", return_value=sentinel_settings
+    with (
+        patch("orchestrator.protocol_bus_producer.send_rho_control", send_mock),
+        patch("orchestrator.settings.load_settings", return_value=sentinel_settings),
     ):
         await _send_rho_traffic_control(
             rate_limit_action="retry_backoff",
@@ -53,8 +55,9 @@ async def test_send_rho_stamps_discriminator_and_resolves_settings() -> None:
 @pytest.mark.asyncio
 async def test_send_rho_swallows_producer_failure() -> None:
     send_mock = MagicMock(side_effect=RuntimeError("bus down"))
-    with patch("orchestrator.protocol_bus_producer.send_rho_control", send_mock), patch(
-        "orchestrator.settings.load_settings", return_value=object()
+    with (
+        patch("orchestrator.protocol_bus_producer.send_rho_control", send_mock),
+        patch("orchestrator.settings.load_settings", return_value=object()),
     ):
         # Must not raise — Rho telemetry can never disrupt the LLM retry path.
         await _send_rho_traffic_control(
@@ -67,8 +70,9 @@ async def test_send_rho_swallows_producer_failure() -> None:
 @pytest.mark.asyncio
 async def test_send_rho_swallows_settings_failure() -> None:
     send_mock = MagicMock(return_value=True)
-    with patch("orchestrator.protocol_bus_producer.send_rho_control", send_mock), patch(
-        "orchestrator.settings.load_settings", side_effect=RuntimeError("no env")
+    with (
+        patch("orchestrator.protocol_bus_producer.send_rho_control", send_mock),
+        patch("orchestrator.settings.load_settings", side_effect=RuntimeError("no env")),
     ):
         # Even a settings-resolution failure must be swallowed.
         await _send_rho_traffic_control(

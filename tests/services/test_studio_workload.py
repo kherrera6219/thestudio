@@ -1,4 +1,5 @@
 """Studio workload: which roles work on which productions, and what waits on you."""
+
 from __future__ import annotations
 
 import importlib
@@ -56,11 +57,16 @@ def test_run_status_reads_the_pipeline_outcome() -> None:
 def test_waiting_reason() -> None:
     assert workload.waiting_reason(_production("p", "draft")) is None
     assert workload.waiting_reason(_production("p", "in_production")) is None
-    for status in ("needs_decision", "shoot_needs_decision", "shoot_stopped_at_cap",
-                   "shoot_partial"):
-        assert workload.waiting_reason(
-            _production("p", "in_production", run_status=status)
-        ) == "decision"
+    for status in (
+        "needs_decision",
+        "shoot_needs_decision",
+        "shoot_stopped_at_cap",
+        "shoot_partial",
+    ):
+        assert (
+            workload.waiting_reason(_production("p", "in_production", run_status=status))
+            == "decision"
+        )
     assert workload.waiting_reason(_production("p", "in_review")) == "screening"
     assert workload.waiting_reason(_production("p", "delivered")) is None
     assert workload.waiting_reason(_production("p", "cancelled")) is None
@@ -110,16 +116,25 @@ def test_backlog_counts_and_waiting_list() -> None:
     summary = workload.backlog(
         [
             _production("a", "draft"),
-            _production("b", "in_production", run_status="needs_decision",
-                        updated_at="2026-12-20T09:00:00+00:00", title="Bee"),
+            _production(
+                "b",
+                "in_production",
+                run_status="needs_decision",
+                updated_at="2026-12-20T09:00:00+00:00",
+                title="Bee",
+            ),
             _production("c", "in_review", updated_at="2026-12-20T08:00:00+00:00"),
             _production("d", "delivered"),
             _production("e", "unknown"),
         ]
     )
     assert summary["status_counts"] == {
-        "draft": 1, "brief_locked": 0, "in_production": 1, "in_review": 1,
-        "delivered": 1, "cancelled": 0,
+        "draft": 1,
+        "brief_locked": 0,
+        "in_production": 1,
+        "in_review": 1,
+        "delivered": 1,
+        "cancelled": 0,
     }
     assert summary["active"] == 3
     assert [item["production_id"] for item in summary["waiting_on_you"]] == ["c", "b"]
@@ -135,8 +150,12 @@ def test_activity_events_are_newest_first_and_limited() -> None:
     events = workload.activity_events(
         [
             _production("old", "draft", updated_at="2026-12-20T08:00:00+00:00"),
-            _production("new", "in_production", run_status="shoot_partial",
-                        updated_at="2026-12-20T09:00:00+00:00"),
+            _production(
+                "new",
+                "in_production",
+                run_status="shoot_partial",
+                updated_at="2026-12-20T09:00:00+00:00",
+            ),
             {"status": "draft"},
         ],
         limit=5,

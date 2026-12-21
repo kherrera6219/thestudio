@@ -14,14 +14,15 @@ Usage:
     python scripts/manage_topology.py --mode dedicated
     python scripts/manage_topology.py --mode dedicated --dry-run
 """
+
 from __future__ import annotations
 
 import argparse
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEPLOY_DIR = REPO_ROOT / "deploy"
@@ -53,7 +54,7 @@ def check_docker_available(docker_bin: str = "docker") -> bool:
     try:
         res = subprocess.run([docker_bin, "version"], capture_output=True, timeout=5, check=False)
         return res.returncode == 0
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return False
 
 
@@ -73,7 +74,9 @@ def run_command(cmd: Sequence[str], dry_run: bool = False) -> tuple[int, str]:
     return proc.returncode, proc.stdout
 
 
-def update_env_autofill(autofill_enabled: bool, env_path: Path = ENV_FILE, dry_run: bool = False) -> None:
+def update_env_autofill(
+    autofill_enabled: bool, env_path: Path = ENV_FILE, dry_run: bool = False
+) -> None:
     """Update AGENT_AUTOFILL_NON_POD_HEARTBEATS in .env without rewriting other settings."""
     val = "true" if autofill_enabled else "false"
     if not env_path.is_file():
@@ -105,7 +108,14 @@ def get_topology_status(docker_bin: str = "docker") -> dict[str, str | int]:
     active_topo = current_topology(docker_bin)
     # Count running containers in project
     res = subprocess.run(
-        [docker_bin, "ps", "--filter", "label=com.docker.compose.project=deploy", "--format", "{{.Names}}"],
+        [
+            docker_bin,
+            "ps",
+            "--filter",
+            "label=com.docker.compose.project=deploy",
+            "--format",
+            "{{.Names}}",
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -114,7 +124,9 @@ def get_topology_status(docker_bin: str = "docker") -> dict[str, str | int]:
     return {
         "topology": active_topo,
         "running_containers": len(running_names),
-        "mode_label": "Dedicated (41 Containers)" if active_topo == FULL_DEDICATED else ("Condensed (Shared Pods)" if active_topo == CONDENSED else "Stopped"),
+        "mode_label": "Dedicated (41 Containers)"
+        if active_topo == FULL_DEDICATED
+        else ("Condensed (Shared Pods)" if active_topo == CONDENSED else "Stopped"),
     }
 
 
@@ -126,7 +138,11 @@ def switch_topology(
     docker_bin: str = "docker",
 ) -> int:
     """Seamlessly switch between condensed and dedicated topology."""
-    normalized_mode = "dedicated" if target_mode in ("dedicated", "full-dedicated", FULL_DEDICATED) else "condensed"
+    normalized_mode = (
+        "dedicated"
+        if target_mode in ("dedicated", "full-dedicated", FULL_DEDICATED)
+        else "condensed"
+    )
     print("=" * 72)
     print(" theFactory — Deployment Topology Orchestrator")
     print(f" Target Mode: {normalized_mode.upper()} | Dry-Run: {dry_run}")
@@ -139,7 +155,9 @@ def switch_topology(
     current = current_topology(docker_bin)
     print(f"Current detected topology: {current}")
 
-    if (normalized_mode == "condensed" and current == CONDENSED) or (normalized_mode == "dedicated" and current == FULL_DEDICATED):
+    if (normalized_mode == "condensed" and current == CONDENSED) or (
+        normalized_mode == "dedicated" and current == FULL_DEDICATED
+    ):
         print(f"Already operating in {normalized_mode} mode. No topology change required.")
         return 0
 
@@ -206,9 +224,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=["condensed", "dedicated"],
         help="Target topology mode: 'condensed' (lightweight) or 'dedicated' (41 isolated agents)",
     )
-    parser.add_argument("--status", action="store_true", help="Print current topology status and container count")
-    parser.add_argument("--dry-run", action="store_true", help="Show orchestration steps without mutating containers")
-    parser.add_argument("--no-build", action="store_true", help="Skip container build step during stack startup")
+    parser.add_argument(
+        "--status", action="store_true", help="Print current topology status and container count"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show orchestration steps without mutating containers",
+    )
+    parser.add_argument(
+        "--no-build", action="store_true", help="Skip container build step during stack startup"
+    )
 
     args = parser.parse_args(argv)
 

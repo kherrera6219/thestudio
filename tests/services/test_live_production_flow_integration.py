@@ -26,10 +26,12 @@ ORCHESTRATOR_BASE_URL = os.getenv("LIVE_ORCHESTRATOR_URL", "http://127.0.0.1:820
 # used to live here made this suite skip against a healthy stack.
 HTTP_TIMEOUT_SECONDS = http_timeout_seconds()
 PROBE_TIMEOUT_SECONDS = probe_timeout_seconds()
-LIVE_STACK_ENABLED = (
-    os.getenv("LIVE_STACK_ENABLED", "").strip().lower()
-    in {"1", "true", "yes", "on"}
-)
+LIVE_STACK_ENABLED = os.getenv("LIVE_STACK_ENABLED", "").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 INTERNAL_SERVICE_API_KEY = resolve_internal_service_api_key()
 
 
@@ -131,9 +133,7 @@ def test_live_production_create_and_read() -> None:
     assert production_id, created
     assert created.get("title") == title
 
-    status, fetched = _request_json(
-        "GET", f"{GATEWAY_BASE_URL}/v1/productions/{production_id}"
-    )
+    status, fetched = _request_json("GET", f"{GATEWAY_BASE_URL}/v1/productions/{production_id}")
     assert status == 200
     assert fetched.get("title") == title
     assert isinstance(fetched.get("scenes"), list)
@@ -141,9 +141,7 @@ def test_live_production_create_and_read() -> None:
     status, listing = _request_json("GET", f"{GATEWAY_BASE_URL}/v1/productions?limit=50")
     assert status == 200
     items = listing.get("productions", listing) if isinstance(listing, dict) else listing
-    assert any(
-        (item.get("production_id") or item.get("id")) == production_id for item in items
-    )
+    assert any((item.get("production_id") or item.get("id")) == production_id for item in items)
 
 
 def test_live_studio_spend_and_providers_are_served() -> None:

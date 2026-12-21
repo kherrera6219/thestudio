@@ -1,4 +1,5 @@
 """theStudio build-out PR 6: spend reservations, the monthly cap and the shot engine."""
+
 from __future__ import annotations
 
 import asyncio
@@ -22,24 +23,38 @@ gen = importlib.import_module("orchestrator.studio_generation")
 llm = importlib.import_module("orchestrator.llm_delegation")
 object_store = importlib.import_module("orchestrator.object_store")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
 
 BRIEF = {
     **GOOD_BRIEF,
-    "characters": [{"name": "Pip", "description": "a folded paper boat"},
-                   {"name": "Mara", "description": "a girl in a yellow raincoat"}],
+    "characters": [
+        {"name": "Pip", "description": "a folded paper boat"},
+        {"name": "Mara", "description": "a girl in a yellow raincoat"},
+    ],
     "locations": ["flooded street", "workshop"],
     "platforms": ["tiktok"],
 }
 
 
 def _plan(shots: int = 4) -> list[dict]:
-    return [{"title": "One", "shots": [
-        {"id": f"s{i}", "description": f"Pip shot {i}", "duration_s": 90 / shots,
-         "style": "animation", "characters": ["Pip"] if i % 2 else ["Pip", "Mara"],
-         "location": "flooded street" if i < 2 else "workshop", "camera": "low angle",
-         "dialogue": "Home." if i == 0 else ""}
-        for i in range(shots)]}]
+    return [
+        {
+            "title": "One",
+            "shots": [
+                {
+                    "id": f"s{i}",
+                    "description": f"Pip shot {i}",
+                    "duration_s": 90 / shots,
+                    "style": "animation",
+                    "characters": ["Pip"] if i % 2 else ["Pip", "Mara"],
+                    "location": "flooded street" if i < 2 else "workshop",
+                    "camera": "low angle",
+                    "dialogue": "Home." if i == 0 else "",
+                }
+                for i in range(shots)
+            ],
+        }
+    ]
 
 
 def _brief():
@@ -55,7 +70,11 @@ def test_reference_jobs_cover_each_subject_once() -> None:
     plan = [{"shots": [{**s, "status": "planned"} for s in _plan()[0]["shots"]]}]
     jobs = shoot_plan.reference_jobs(_brief(), plan)
     assert [j.subject for j in jobs] == [
-        "character:pip", "character:mara", "location:flooded-street", "location:workshop"]
+        "character:pip",
+        "character:mara",
+        "location:flooded-street",
+        "location:workshop",
+    ]
     assert jobs[0].role == "character_ref" and jobs[2].role == "location_ref"
     assert "a folded paper boat" in jobs[0].prompt and "no people" in jobs[2].prompt
     stranger = shoot_plan.reference_jobs(_brief(), [{"shots": [{"characters": ["Zed", " "]}]}])
@@ -70,8 +89,10 @@ def test_shot_prompt_and_references() -> None:
     assert "Look: animation style" in prompt
     refs = {"character:pip": {"asset_id": "a"}, "location:flooded-street": {"asset_id": "b"}}
     assert [r["asset_id"] for r in shoot_plan.shot_references(shot, refs)] == ["a", "b"]
-    assert shoot_plan.shot_prompt({"description": "x", "characters": ["Zed"]}, _brief()).count(
-        "Zed") == 1
+    assert (
+        shoot_plan.shot_prompt({"description": "x", "characters": ["Zed"]}, _brief()).count("Zed")
+        == 1
+    )
 
 
 def test_pending_shots_and_status() -> None:
@@ -92,16 +113,17 @@ def test_pending_shots_and_status() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _locked(db, cap: float = 40.0, **overrides) -> str:  # noqa: F811
-    prod = sp.create_production(None, title="Paper Boat", brief=dict(BRIEF),
-                                target_runtime_s=90.0, **overrides)
+def _locked(db, cap: float = 40.0, **overrides) -> str:
+    prod = sp.create_production(
+        None, title="Paper Boat", brief=dict(BRIEF), target_runtime_s=90.0, **overrides
+    )
     pid = prod["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=min(10, cap), cost_cap_usd=cap)
     sp.replace_shot_plan(None, pid, _plan())
     return pid
 
 
-def test_reservations_hold_the_production_cap(db, monkeypatch) -> None:  # noqa: F811
+def test_reservations_hold_the_production_cap(db, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
     pid = _locked(db, cap=10)
     first = spend.reserve(None, pid, 6)
@@ -111,19 +133,31 @@ def test_reservations_hold_the_production_cap(db, monkeypatch) -> None:  # noqa:
     assert spend.release(None, first["reservation_id"])
     assert not spend.release(None, first["reservation_id"])
     second = spend.reserve(None, pid, 5)
-    asset = sp.record_asset(None, pid, kind="image", uri="dryrun://image/a.png", cost_usd=5.5,
-                            reservation_id=second["reservation_id"])
+    asset = sp.record_asset(
+        None,
+        pid,
+        kind="image",
+        uri="dryrun://image/a.png",
+        cost_usd=5.5,
+        reservation_id=second["reservation_id"],
+    )
     assert asset["cost_usd"] == 5.5
     assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(5.5)
     with pytest.raises(sp.pr.ProductionError):
-        sp.record_asset(None, pid, kind="image", uri="dryrun://image/b.png", cost_usd=1,
-                        reservation_id=second["reservation_id"])
+        sp.record_asset(
+            None,
+            pid,
+            kind="image",
+            uri="dryrun://image/b.png",
+            cost_usd=1,
+            reservation_id=second["reservation_id"],
+        )
     summary = spend.spend_summary(None)
     assert summary["settled_usd"] == pytest.approx(5.5) and summary["open_jobs"] == 0
     assert summary["monthly_cap_usd"] is None and summary["remaining_usd"] is None
 
 
-def test_monthly_cap_spans_productions(db, monkeypatch) -> None:  # noqa: F811
+def test_monthly_cap_spans_productions(db, monkeypatch) -> None:
     monkeypatch.setenv(spend.MONTHLY_CAP_ENV, "8")
     one, two = _locked(db), _locked(db)
     spend.reserve(None, one, 5)
@@ -135,7 +169,7 @@ def test_monthly_cap_spans_productions(db, monkeypatch) -> None:  # noqa: F811
     assert summary["reserved_usd"] == pytest.approx(9) and summary["remaining_usd"] == 0
 
 
-def test_reserve_guards(db, monkeypatch) -> None:  # noqa: F811
+def test_reserve_guards(db, monkeypatch) -> None:
     with pytest.raises(LookupError):
         spend.reserve(None, "missing", 1)
     draft = sp.create_production(None, title="Draft")["production_id"]
@@ -147,7 +181,7 @@ def test_reserve_guards(db, monkeypatch) -> None:  # noqa: F811
     assert len(spend.current_period()) == 7
 
 
-def test_set_shot_status(db) -> None:  # noqa: F811
+def test_set_shot_status(db) -> None:
     pid = _locked(db)
     sp.set_shot_status(None, pid, "s0", "generated")
     assert sp.get_shot_plan(None, pid)[0]["shots"][0]["status"] == "generated"
@@ -190,9 +224,16 @@ class _Provider:
         if any(m in request.prompt for m in self.refuse):
             raise mp.ProviderRefusal("blocked by safety")
         mime = "image/png" if request.kind is mp.MediaKind.IMAGE else "video/mp4"
-        return mp.MediaResult(request.kind, "gemini", "test", "", request.duration_s,
-                              self.cost, content=b"bytes-" + request.prompt[:8].encode(),
-                              mime_type=mime)
+        return mp.MediaResult(
+            request.kind,
+            "gemini",
+            "test",
+            "",
+            request.duration_s,
+            self.cost,
+            content=b"bytes-" + request.prompt[:8].encode(),
+            mime_type=mime,
+        )
 
 
 def _registry(provider):
@@ -228,7 +269,7 @@ def _shoot(pid, provider, **kwargs):
     return asyncio.run(engine.run_shoot(None, pid, {}, registry=_registry(provider), **kwargs))
 
 
-def test_shoot_makes_references_then_clips(db, storage, legal_clear) -> None:  # noqa: F811
+def test_shoot_makes_references_then_clips(db, storage, legal_clear) -> None:
     pid = _locked(db)
     provider = _Provider(fail_once=["Pip shot 2"])
     report = _shoot(pid, provider)
@@ -252,7 +293,7 @@ def test_shoot_makes_references_then_clips(db, storage, legal_clear) -> None:  #
     assert again["references_existing"] == 4 and again["shots_generated"] == 0
 
 
-def test_shoot_stops_at_the_cap(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_shoot_stops_at_the_cap(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
     pid = _locked(db, cap=3.0)
     report = _shoot(pid, _Provider(cost=0.5), max_parallel=1)
@@ -264,16 +305,17 @@ def test_shoot_stops_at_the_cap(db, storage, legal_clear, monkeypatch) -> None: 
     assert statuses.count("generated") == 2 and statuses.count("planned") == 2
 
 
-def test_shoot_stops_in_references_at_the_cap(db, storage, legal_clear) -> None:  # noqa: F811
+def test_shoot_stops_in_references_at_the_cap(db, storage, legal_clear) -> None:
     pid = _locked(db, cap=1.0)
     report = _shoot(pid, _Provider(cost=0.5))
     assert report["status"] == "stopped_at_cap" and report["shots_generated"] == 0
 
 
-def test_shoot_failures_and_decisions(db, storage, legal_clear) -> None:  # noqa: F811
+def test_shoot_failures_and_decisions(db, storage, legal_clear) -> None:
     pid = _locked(db)
-    provider = _Provider(always_fail=["Pip shot 1", "workshop, no people"],
-                         refuse=["Pip shot 3", "Mara, a girl"])
+    provider = _Provider(
+        always_fail=["Pip shot 1", "workshop, no people"], refuse=["Pip shot 3", "Mara, a girl"]
+    )
     report = _shoot(pid, provider)
     assert report["status"] == "needs_decision"
     reasons = {d.get("shot_id") or d.get("reference") for d in report["decisions"]}
@@ -285,7 +327,7 @@ def test_shoot_failures_and_decisions(db, storage, legal_clear) -> None:  # noqa
     assert statuses == {"s0": "generated", "s1": "planned", "s2": "generated", "s3": "rejected"}
 
 
-def test_shoot_guards(db, legal_clear) -> None:  # noqa: F811
+def test_shoot_guards(db, legal_clear) -> None:
     with pytest.raises(LookupError):
         _shoot("missing", _Provider())
     draft = sp.create_production(None, title="Draft")["production_id"]
@@ -311,23 +353,30 @@ def test_reference_images_skip_unreadable(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _locked_via_api(client, monkeypatch, cap=40) -> str:  # noqa: F811
-    pid = client.post("/internal/productions", json={
-        "title": "Paper Boat", "brief": BRIEF}).json()["production_id"]
+def _locked_via_api(client, monkeypatch, cap=40) -> str:
+    pid = client.post("/internal/productions", json={"title": "Paper Boat", "brief": BRIEF}).json()[
+        "production_id"
+    ]
 
     async def fake(**kwargs):
-        answers = {"STUDIO-03-HEAD-WRITER": {"scenes": _plan(12)},
-                   "STUDIO-04-SCRIPT-EDITOR": {"approved": True}}
+        answers = {
+            "STUDIO-03-HEAD-WRITER": {"scenes": _plan(12)},
+            "STUDIO-04-SCRIPT-EDITOR": {"approved": True},
+        }
         return answers.get(kwargs["agent_id"], {"flags": []}), "gemini", "g", "r"
 
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     client.post(f"/internal/productions/{pid}/rights-review", json={})
-    assert client.post(f"/internal/productions/{pid}/lock-brief",
-                       json={"cost_cap_usd": cap}).status_code == 200
+    assert (
+        client.post(
+            f"/internal/productions/{pid}/lock-brief", json={"cost_cap_usd": cap}
+        ).status_code
+        == 200
+    )
     return pid
 
 
-def test_shoot_routes(client, db, storage, monkeypatch) -> None:  # noqa: F811
+def test_shoot_routes(client, db, storage, monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
     assert client.post("/internal/productions/missing/shoot", json={}).status_code == 404
@@ -347,20 +396,21 @@ def test_shoot_routes(client, db, storage, monkeypatch) -> None:  # noqa: F811
     assert client.get("/internal/studio/spend?period=bad").status_code == 422
 
 
-def test_shoot_route_without_provider(client, db, monkeypatch) -> None:  # noqa: F811
+def test_shoot_route_without_provider(client, db, monkeypatch) -> None:
     monkeypatch.delenv("STUDIO_MEDIA_PROVIDER", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     pid = _locked_via_api(client, monkeypatch)
     assert client.post(f"/internal/productions/{pid}/shoot", json={}).status_code == 503
 
 
-def test_generate_route_reports_the_cap_scope(client, db, storage, monkeypatch) -> None:  # noqa: F811
+def test_generate_route_reports_the_cap_scope(client, db, storage, monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     monkeypatch.setenv(spend.MONTHLY_CAP_ENV, "0")
     pid = _locked_via_api(client, monkeypatch)
     monkeypatch.setattr(gen, "registry_for", lambda _v: _registry(_Provider(cost=1)))
-    out = client.post(f"/internal/productions/{pid}/generate",
-                      json={"kind": "image", "prompt": "boat"})
+    out = client.post(
+        f"/internal/productions/{pid}/generate", json={"kind": "image", "prompt": "boat"}
+    )
     assert out.status_code == 409 and out.json()["detail"]["scope"] == "monthly"
 
 
@@ -376,8 +426,16 @@ class _Grok(_Provider):
 
     async def generate(self, request):
         result = await super().generate(request)
-        return mp.MediaResult(result.kind, "xai", "grok-test", "", result.duration_s,
-                              result.cost_usd, content=result.content, mime_type="video/mp4")
+        return mp.MediaResult(
+            result.kind,
+            "xai",
+            "grok-test",
+            "",
+            result.duration_s,
+            result.cost_usd,
+            content=result.content,
+            mime_type="video/mp4",
+        )
 
 
 def _two(gemini, grok):
@@ -390,7 +448,7 @@ def _shoot_two(pid, gemini, grok, **kwargs):
     return asyncio.run(engine.run_shoot(None, pid, {}, registry=_two(gemini, grok), **kwargs))
 
 
-def test_shoot_routes_by_type_and_compares_models(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_shoot_routes_by_type_and_compares_models(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.setenv(engine.COMPARE_ENV, "all")
     monkeypatch.delenv(engine.ROUTES_ENV, raising=False)
     pid = _locked(db)
@@ -410,7 +468,7 @@ def test_shoot_routes_by_type_and_compares_models(db, storage, legal_clear, monk
     assert all(r.provider == "xai" for r in grok.requests)
 
 
-def test_shoot_fails_over_to_the_other_model(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_shoot_fails_over_to_the_other_model(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.setenv(engine.COMPARE_ENV, "off")
     monkeypatch.setenv(engine.ROUTES_ENV, "animation=xai")
     pid = _locked(db)
@@ -422,7 +480,7 @@ def test_shoot_fails_over_to_the_other_model(db, storage, legal_clear, monkeypat
     assert takes[-1]["provider"] == "gemini" and takes[-1]["status"] == "succeeded"
 
 
-def test_a_refusing_alternate_is_only_a_loss(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_a_refusing_alternate_is_only_a_loss(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.setenv(engine.COMPARE_ENV, "all")
     pid = _locked(db)
     report = _shoot_two(pid, _Provider(refuse=["Pip shot 1"]), _Grok())
@@ -434,8 +492,12 @@ def test_a_refusing_alternate_is_only_a_loss(db, storage, legal_clear, monkeypat
 
 
 def test_route_for_shot_keeps_the_comparison_winner(monkeypatch) -> None:
-    shot = {"id": "s1", "style": "animation", "duration_s": 4,
-            "metadata": {"model_comparison": {"winner_provider": "gemini"}}}
+    shot = {
+        "id": "s1",
+        "style": "animation",
+        "duration_s": 4,
+        "metadata": {"model_comparison": {"winner_provider": "gemini"}},
+    }
     kept = engine.route_for_shot(shot, ["gemini", "xai"], routes={}, compare=True)
     assert kept.provider == "gemini" and kept.alternate == "" and "won" in kept.reason
     lost = engine.route_for_shot(shot, ["xai"], routes={"animation": "xai"}, compare=True)

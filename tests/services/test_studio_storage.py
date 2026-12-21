@@ -1,4 +1,5 @@
 """theStudio build-out PR 12b: storage policy, cleanup, the story bible and recurring references."""
+
 from __future__ import annotations
 
 import asyncio
@@ -25,8 +26,8 @@ gen = importlib.import_module("orchestrator.studio_generation")
 render = importlib.import_module("orchestrator.studio_render")
 object_store = importlib.import_module("orchestrator.object_store")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
-from test_studio_shoot import (  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
+from test_studio_shoot import (  # noqa: F401
     BRIEF,
     _locked,
     _plan,
@@ -42,9 +43,15 @@ NEW = (NOW - timedelta(days=1)).isoformat()
 
 
 def _asset(asset_id, kind="video", role="clip", shot="s1", created=OLD, uri=None, size=10):
-    return {"asset_id": asset_id, "kind": kind, "role": role, "shot_id": shot,
-            "uri": uri or f"s3://studio/{asset_id}", "created_at": created,
-            "metadata": {"bytes": size}}
+    return {
+        "asset_id": asset_id,
+        "kind": kind,
+        "role": role,
+        "shot_id": shot,
+        "uri": uri or f"s3://studio/{asset_id}",
+        "created_at": created,
+        "metadata": {"bytes": size},
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -55,8 +62,12 @@ def _asset(asset_id, kind="video", role="clip", shot="s1", created=OLD, uri=None
 def test_load_policy_and_size_limits() -> None:
     default = rules.load_policy(None)
     assert default.retention_days == 14 and default.limits_bytes["image"] == 25 * rules.MB
-    custom = rules.load_policy('{"limits_mb": {"image": 1, "video": -3, "nope": 9}, "retention_days": 0}')
-    assert custom.limits_bytes["image"] == rules.MB and custom.limits_bytes["video"] == 512 * rules.MB
+    custom = rules.load_policy(
+        '{"limits_mb": {"image": 1, "video": -3, "nope": 9}, "retention_days": 0}'
+    )
+    assert (
+        custom.limits_bytes["image"] == rules.MB and custom.limits_bytes["video"] == 512 * rules.MB
+    )
     assert custom.retention_days == 0 and "nope" not in custom.limits_bytes
     assert custom.to_dict()["limits_mb"]["image"] == 1
     assert rules.load_policy("not json").retention_days == 14
@@ -85,8 +96,11 @@ def test_unused_assets_keeps_what_the_cut_needs() -> None:
         _asset("failed", shot="s2", created="2026-12-01"),
         _asset("s2-new", shot="s2", created="2026-12-05"),
     ]
-    takes = [{"asset_id": "failed", "status": "failed"}, {"asset_id": "used", "status": "rejected"},
-             {"asset_id": "", "status": "failed"}]
+    takes = [
+        {"asset_id": "failed", "status": "failed"},
+        {"asset_id": "used", "status": "rejected"},
+        {"asset_id": "", "status": "failed"},
+    ]
     unused = rules.unused_assets(assets, takes, {"s1": "used"})
     assert unused == {
         "loser": "take not used in the cut",
@@ -104,8 +118,14 @@ def test_plan_cleanup_waits_out_retention_and_protects_shared_files() -> None:
         _asset("odd-date", created="not a date"),
         _asset("newest", created=(NOW - timedelta(hours=1)).isoformat()),
         _asset("board", kind="image", role="storyboard", uri="s3://studio/shared"),
-        _asset("t-old", kind="image", role="thumbnail", shot=None, uri="s3://studio/shared",
-               created=OLD),
+        _asset(
+            "t-old",
+            kind="image",
+            role="thumbnail",
+            shot=None,
+            uri="s3://studio/shared",
+            created=OLD,
+        ),
         _asset("t-new", kind="image", role="thumbnail", shot=None, created=NEW),
     ]
     policy = rules.StoragePolicy()
@@ -117,15 +137,23 @@ def test_plan_cleanup_waits_out_retention_and_protects_shared_files() -> None:
     done = rules.plan_cleanup({"status": "delivered"}, assets, [], {"s1": "used"}, policy, now=NOW)
     assert {p["asset_id"] for p in done.purge} == {"old-loser", "new-loser", "odd-date", "t-old"}
     assert done.to_dict()["purge_count"] == 4 and done.waiting == 0
-    naive = _asset("naive", created=datetime(2026, 1, 1))
+    naive = _asset("naive", created=datetime(2026, 1, 1))  # noqa: DTZ001 - naive input is the case under test
     assert rules._created(naive) == datetime(2026, 1, 1, tzinfo=UTC)
     assert rules.plan_cleanup({"status": "draft"}, [], [], {}, policy).purge == []
 
 
 def test_build_cut_skips_purged_files() -> None:
     plan = [{"shots": [{"id": "s1", "duration_s": 4, "status": "generated"}]}]
-    assets = [{"asset_id": "a", "kind": "video", "role": "clip", "shot_id": "s1",
-               "uri": "purged://a", "created_at": OLD}]
+    assets = [
+        {
+            "asset_id": "a",
+            "kind": "video",
+            "role": "clip",
+            "shot_id": "s1",
+            "uri": "purged://a",
+            "created_at": OLD,
+        }
+    ]
     cut = edit.build_cut(plan, assets, selected_assets={"s1": "a"})
     assert cut.items == [] and cut.gaps == ["s1"]
 
@@ -164,8 +192,12 @@ def _settings(enabled=True):
 
 
 def test_delete_object_removes_every_version(monkeypatch) -> None:
-    s3 = _S3({"Versions": [{"Key": "k", "VersionId": "v1"}, {"Key": "k2", "VersionId": "x"}],
-              "DeleteMarkers": [{"Key": "k", "VersionId": "d1"}, {"Key": "k", "VersionId": "null"}]})
+    s3 = _S3(
+        {
+            "Versions": [{"Key": "k", "VersionId": "v1"}, {"Key": "k2", "VersionId": "x"}],
+            "DeleteMarkers": [{"Key": "k", "VersionId": "d1"}, {"Key": "k", "VersionId": "null"}],
+        }
+    )
     monkeypatch.setattr(object_store, "_s3_client", lambda settings: s3)
     assert object_store.delete_object(_settings(), "k") is True
     assert s3.deleted == ["v1", "d1"]
@@ -189,16 +221,22 @@ def test_delete_object_removes_every_version(monkeypatch) -> None:
 
 
 def test_size_limits_on_store_and_render(monkeypatch) -> None:
-    monkeypatch.setenv(studio_storage.POLICY_ENV, '{"limits_mb": {"image": 0.000001, "master": 0.000001}}')
-    big = mp.MediaResult(mp.MediaKind.IMAGE, "gemini", "m", "", None, 0.1,
-                         content=b"x" * 10, mime_type="image/png")
+    monkeypatch.setenv(
+        studio_storage.POLICY_ENV, '{"limits_mb": {"image": 0.000001, "master": 0.000001}}'
+    )
+    big = mp.MediaResult(
+        mp.MediaKind.IMAGE, "gemini", "m", "", None, 0.1, content=b"x" * 10, mime_type="image/png"
+    )
     with pytest.raises(rules.AssetTooLarge):
         gen.store(None, "p1", big)
     with pytest.raises(render.RenderFailed, match="limit"):
         render._put(None, "p1", "master", b"x" * 10, "video/mp4", "mp4")
     monkeypatch.delenv(studio_storage.POLICY_ENV)
-    monkeypatch.setattr(object_store, "put_object",
-                        lambda settings, key, body, content_type, metadata: {"bucket": "b", "key": key})
+    monkeypatch.setattr(
+        object_store,
+        "put_object",
+        lambda settings, key, body, content_type, metadata: {"bucket": "b", "key": key},
+    )
     assert render._put(None, "p1", "master", b"x" * 10, "video/mp4", "mp4")["bytes"] == 10
     assert gen.store(None, "p1", big)["bytes"] == 10
 
@@ -208,7 +246,7 @@ def test_size_limits_on_store_and_render(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:  # noqa: F811
+def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:
     pid = _locked(db)
     deleted: list[str] = []
 
@@ -222,10 +260,24 @@ def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:  # 
     monkeypatch.setattr(object_store, "delete_object", delete)
     rows = {}
     for name in ("stuck", "loser", "used"):
-        rows[name] = sp.record_asset(None, pid, kind="video", uri=f"s3://studio/p/{name}",
-                                     role="clip", shot_plan_id="s1", metadata={"bytes": 7})
-    take = sp.record_take(None, pid, "s1", provider="gemini", model="veo", status="succeeded",
-                          asset_id=rows["used"]["asset_id"])
+        rows[name] = sp.record_asset(
+            None,
+            pid,
+            kind="video",
+            uri=f"s3://studio/p/{name}",
+            role="clip",
+            shot_plan_id="s1",
+            metadata={"bytes": 7},
+        )
+    take = sp.record_take(
+        None,
+        pid,
+        "s1",
+        provider="gemini",
+        model="veo",
+        status="succeeded",
+        asset_id=rows["used"]["asset_id"],
+    )
     sp.update_take(None, pid, take["take_id"], status="selected")
     preview = asyncio.run(studio_storage.run_cleanup(None, pid))
     assert preview["dry_run"] is True and preview["purge_count"] == 0 and preview["waiting"] == 2
@@ -239,8 +291,10 @@ def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:  # 
     assert loser["uri"].startswith("purged://") and loser["metadata"]["purge_reason"]
     assert clips[rows["used"]["asset_id"]]["uri"] == "s3://studio/p/used"
     assert sp.get_production(None, pid)["metadata"]["storage"]["purge_bytes"] == 14
-    assert sp.mark_asset_purged(None, pid, rows["loser"]["asset_id"], reason="x",
-                                purged_at="now") is None
+    assert (
+        sp.mark_asset_purged(None, pid, rows["loser"]["asset_id"], reason="x", purged_at="now")
+        is None
+    )
     with pytest.raises(LookupError):
         asyncio.run(studio_storage.run_cleanup(None, "missing"))
 
@@ -251,15 +305,23 @@ def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:  # 
 
 
 def _ref(asset_id, subject, prompt="", *, production="p1", series="Harbor Tales", uri=None):
-    return {"asset_id": asset_id, "production_id": production, "production_title": "Ep",
-            "series": series, "uri": uri or f"s3://studio/{asset_id}", "created_at": "2026-12-01",
-            "metadata": {"subject": subject, "prompt": prompt}}
+    return {
+        "asset_id": asset_id,
+        "production_id": production,
+        "production_title": "Ep",
+        "series": series,
+        "uri": uri or f"s3://studio/{asset_id}",
+        "created_at": "2026-12-01",
+        "metadata": {"subject": subject, "prompt": prompt},
+    }
 
 
 def test_search_and_recurring_match() -> None:
     refs = [
         _ref("a", "character:pip", "Character reference sheet of Pip, a folded paper boat"),
-        _ref("b", "character:mara", "Character reference sheet of Mara, a girl in a yellow raincoat"),
+        _ref(
+            "b", "character:mara", "Character reference sheet of Mara, a girl in a yellow raincoat"
+        ),
         _ref("c", "location:workshop", "Establishing reference plate of workshop, no people"),
     ]
     found = bible.search_references("yellow raincoat girl", refs)
@@ -274,11 +336,18 @@ def test_search_and_recurring_match() -> None:
 
 
 def test_build_bible() -> None:
-    brief = brief_mod.normalize_brief({"title": "Paper Boat", **BRIEF, "series": "  Harbor   Tales "})[0]
+    brief = brief_mod.normalize_brief(
+        {"title": "Paper Boat", **BRIEF, "series": "  Harbor   Tales "}
+    )[0]
     assert brief.series == "Harbor Tales"
-    refs = [_ref("a", "character:pip"), _ref("x", "character:mara", uri="purged://x"),
-            {**_ref("c", "location:workshop"),
-             "metadata": {"subject": "location:workshop", "reused_from": {"production_id": "p0"}}}]
+    refs = [
+        _ref("a", "character:pip"),
+        _ref("x", "character:mara", uri="purged://x"),
+        {
+            **_ref("c", "location:workshop"),
+            "metadata": {"subject": "location:workshop", "reused_from": {"production_id": "p0"}},
+        },
+    ]
     result = bible.build_bible(brief, refs, plan=[{"chapter": "One"}, {"chapter": "One"}, {}])
     assert result["series"] == "Harbor Tales" and result["chapters"] == ["One"]
     pip = result["characters"][0]
@@ -294,14 +363,15 @@ def test_build_bible() -> None:
 
 
 def _series(series: str, **brief) -> str:
-    pid = sp.create_production(None, title="Paper Boat",
-                               brief={**BRIEF, "series": series, **brief})["production_id"]
+    pid = sp.create_production(
+        None, title="Paper Boat", brief={**BRIEF, "series": series, **brief}
+    )["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=10, cost_cap_usd=40)
     sp.replace_shot_plan(None, pid, _plan())
     return pid
 
 
-def test_series_episodes_reuse_references(db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_series_episodes_reuse_references(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv("STUDIO_MONTHLY_CAP_USD", raising=False)
     first = _series("Harbor Tales")
     report = _shoot(first, _Provider())
@@ -325,7 +395,7 @@ def test_series_episodes_reuse_references(db, storage, legal_clear, monkeypatch)
 # ---------------------------------------------------------------------------
 
 
-def test_storage_bible_and_reference_routes(client, db, storage, legal_clear, monkeypatch) -> None:  # noqa: F811
+def test_storage_bible_and_reference_routes(client, db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv("STUDIO_MONTHLY_CAP_USD", raising=False)
     monkeypatch.setattr(object_store, "delete_object", lambda settings, key: True)
     pid = _series("Harbor Tales")
@@ -333,20 +403,27 @@ def test_storage_bible_and_reference_routes(client, db, storage, legal_clear, mo
     preview = client.post(f"/internal/productions/{pid}/cleanup", json={})
     assert preview.status_code == 200 and preview.json()["dry_run"] is True
     assert client.post("/internal/productions/missing/cleanup", json={}).status_code == 404
+
     async def broken(*args, **kwargs):
         raise RuntimeError("storage off")
 
     monkeypatch.setattr(studio_storage, "run_cleanup", broken)
-    assert client.post(f"/internal/productions/{pid}/cleanup",
-                       json={"dry_run": False}).status_code == 503
+    assert (
+        client.post(f"/internal/productions/{pid}/cleanup", json={"dry_run": False}).status_code
+        == 503
+    )
     book = client.get(f"/internal/productions/{pid}/bible").json()
     assert book["series"] == "Harbor Tales" and book["missing_references"] == []
     assert len(book["characters"][0]["reference_asset_ids"]) == 1
     assert client.get("/internal/productions/missing/bible").status_code == 404
     hits = client.get("/internal/studio/references", params={"q": "paper boat"}).json()
     assert hits["results"][0]["subject"] == "character:pip"
-    newest = client.get("/internal/studio/references",
-                        params={"series": "Harbor Tales", "kind": "location"}).json()
-    assert {r["subject"] for r in newest["results"]} == {"location:flooded-street", "location:workshop"}
+    newest = client.get(
+        "/internal/studio/references", params={"series": "Harbor Tales", "kind": "location"}
+    ).json()
+    assert {r["subject"] for r in newest["results"]} == {
+        "location:flooded-street",
+        "location:workshop",
+    }
     assert newest["results"][0]["score"] is None
     assert client.get("/internal/studio/references", params={"kind": "bad"}).status_code == 422

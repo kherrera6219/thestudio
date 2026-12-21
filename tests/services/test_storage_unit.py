@@ -69,7 +69,7 @@ class FakeCursor:
             return self.fetchall_results.pop(0)
         return []
 
-    def __enter__(self) -> "FakeCursor":
+    def __enter__(self) -> FakeCursor:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -77,7 +77,7 @@ class FakeCursor:
 
 
 class _FakeTxn:
-    def __enter__(self) -> "_FakeTxn":
+    def __enter__(self) -> _FakeTxn:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -91,11 +91,11 @@ class FakeConn:
     def cursor(self) -> FakeCursor:
         return self._cursor
 
-    def transaction(self) -> "_FakeTxn":
+    def transaction(self) -> _FakeTxn:
         self._cursor.transaction_calls += 1
         return _FakeTxn()
 
-    def __enter__(self) -> "FakeConn":
+    def __enter__(self) -> FakeConn:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -156,8 +156,7 @@ def test_ensure_db_schema_executes_queries(monkeypatch) -> None:
     assert "pg_advisory_lock" in cursor.executed[0][0]
     assert any("schema_migrations" in query for query, _ in cursor.executed)
     assert any(
-        "SELECT version, checksum FROM schema_migrations" in query
-        for query, _ in cursor.executed
+        "SELECT version, checksum FROM schema_migrations" in query for query, _ in cursor.executed
     )
     assert any("pg_advisory_unlock" in query for query, _ in cursor.executed)
 
@@ -402,7 +401,9 @@ def test_agent_action_event_digest_insert_create_and_views(monkeypatch) -> None:
     assert storage_agents._normalize_payload_summary(["not", "a", "dict"]) == {}
     assert storage_agents._event_duration_ms("bad", now) is None
     assert storage_agents._content_digest(
-        record.model_copy(update={"content_sha256": None, "payload_summary": {}, "blob_ref": "blob"})
+        record.model_copy(
+            update={"content_sha256": None, "payload_summary": {}, "blob_ref": "blob"}
+        )
     )
 
 
@@ -416,9 +417,29 @@ def test_insert_agent_action_event_acquires_advisory_lock_before_reading_prev_di
     """
     now = datetime(2026, 3, 1, tzinfo=UTC)
     event_row = (
-        "aevt-1", "project-1", "mission-1", "AGENT-14-PYTHON", "orchestrator",
-        "TOOL_CALL", "SUCCESS", None, None, None, None, None, None, None,
-        now, now, 0, {}, None, None, "prev-digest", "event-digest", now,
+        "aevt-1",
+        "project-1",
+        "mission-1",
+        "AGENT-14-PYTHON",
+        "orchestrator",
+        "TOOL_CALL",
+        "SUCCESS",
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        now,
+        now,
+        0,
+        {},
+        None,
+        None,
+        "prev-digest",
+        "event-digest",
+        now,
     )
     cursor = FakeCursor(fetchone_results=[("prev-digest",), event_row])
     _patch_db(monkeypatch, [cursor])

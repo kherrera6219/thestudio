@@ -9,6 +9,7 @@ Environment:
   ORCHESTRATOR_ADMIN_API_KEY  x-api-key sent with the request (mutate role)
   AUDIT_RETENTION_DAYS        optional retention override passed as a query param
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,9 +48,7 @@ def main() -> int:
 
     url = f"{args.base_url.rstrip('/')}/v1/maintenance/prune-audit"
     try:
-        response = httpx.post(
-            url, headers=headers, params=params, timeout=args.timeout_seconds
-        )
+        response = httpx.post(url, headers=headers, params=params, timeout=args.timeout_seconds)
     except httpx.HTTPError as exc:
         print(f"prune-audit request failed: {exc}", file=sys.stderr)
         return 1

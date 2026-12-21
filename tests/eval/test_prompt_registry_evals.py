@@ -1,4 +1,5 @@
 """test_prompt_registry_evals.py — Prompt registry unit tests."""
+
 import pytest
 
 from services.orchestrator.orchestrator.prompt_registry import (
@@ -73,9 +74,13 @@ class TestRegistry:
 
     def test_load_prompt_assets_from_disk(self) -> None:
         from pathlib import Path
+
         assets_dir = (
             Path(__file__).resolve().parents[2]
-            / "services" / "orchestrator" / "orchestrator" / "prompt_assets"
+            / "services"
+            / "orchestrator"
+            / "orchestrator"
+            / "prompt_assets"
         )
         count = load_prompt_assets(assets_dir)
         assert count >= 5

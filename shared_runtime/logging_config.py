@@ -149,7 +149,7 @@ class JsonFormatter(logging.Formatter):
             value = _redact_log_value(value, field_name=key)
             try:
                 json.dumps(value)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 value = _redact_text(repr(value))
             payload[key] = value
         return json.dumps(payload, ensure_ascii=False)

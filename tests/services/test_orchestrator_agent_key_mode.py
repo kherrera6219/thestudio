@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
-from orchestrator.settings import load_settings  # noqa: E402
+from orchestrator.settings import load_settings
 
 
 def _base_env(monkeypatch) -> None:
@@ -53,8 +53,7 @@ def test_warns_when_shared_in_production(monkeypatch, caplog) -> None:
         settings = load_settings()
     assert settings.environment == "production"
     assert any(
-        "agent_service_key_mode=shared in production" in rec.message
-        for rec in caplog.records
+        "agent_service_key_mode=shared in production" in rec.message for rec in caplog.records
     )
 
 
@@ -65,8 +64,7 @@ def test_no_warning_when_strict_in_production(monkeypatch, caplog) -> None:
     with caplog.at_level(logging.WARNING, logger="orchestrator.settings"):
         load_settings()
     assert not any(
-        "agent_service_key_mode=shared in production" in rec.message
-        for rec in caplog.records
+        "agent_service_key_mode=shared in production" in rec.message for rec in caplog.records
     )
 
 

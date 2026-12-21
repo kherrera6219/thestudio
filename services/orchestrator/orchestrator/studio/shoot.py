@@ -89,23 +89,27 @@ def reference_jobs(brief: ProductionBrief, plan: list[dict[str, Any]]) -> list[R
                     continue
                 seen.add(key)
                 detail = descriptions.get(str(name).strip().lower(), "")
-                jobs.append(ReferenceJob(
-                    "character",
-                    str(name),
-                    f"Character reference sheet of {name}"
-                    + (f", {detail}" if detail else "")
-                    + ". Front, three-quarter and side views on a plain background, "
-                    f"consistent face and costume. Look: {look}. Original character.",
-                ))
+                jobs.append(
+                    ReferenceJob(
+                        "character",
+                        str(name),
+                        f"Character reference sheet of {name}"
+                        + (f", {detail}" if detail else "")
+                        + ". Front, three-quarter and side views on a plain background, "
+                        f"consistent face and costume. Look: {look}. Original character.",
+                    )
+                )
             location = str(shot.get("location") or "").strip()
             key = f"location:{slug(location)}"
             if location and key not in seen:
                 seen.add(key)
-                jobs.append(ReferenceJob(
-                    "location",
-                    location,
-                    f"Establishing reference plate of {location}, no people. Look: {look}.",
-                ))
+                jobs.append(
+                    ReferenceJob(
+                        "location",
+                        location,
+                        f"Establishing reference plate of {location}, no people. Look: {look}.",
+                    )
+                )
     return jobs
 
 
@@ -136,7 +140,9 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     return ". ".join(p for p in parts if p)[:4000]
 
 
-def shot_references(shot: dict[str, Any], references: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+def shot_references(
+    shot: dict[str, Any], references: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
     """The reference assets a shot should be generated against, characters first."""
     picked: list[dict[str, Any]] = []
     for name in shot.get("characters") or []:

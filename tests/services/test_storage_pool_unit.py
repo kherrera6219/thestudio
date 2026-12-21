@@ -4,6 +4,7 @@ Covers:
 - init_connection_pool / get_connection / close_connection_pool lifecycle
   (Fix 1: psycopg ConnectionPool)
 """
+
 import importlib
 import sys
 from pathlib import Path
@@ -58,7 +59,7 @@ class FakeCursor:
         self.executemany_calls.append((query, seq))
         self.rowcount = len(seq)
 
-    def __enter__(self) -> "FakeCursor":
+    def __enter__(self) -> FakeCursor:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -73,7 +74,7 @@ class FakeConn:
     def cursor(self) -> FakeCursor:
         return self._cursor
 
-    def __enter__(self) -> "FakeConn":
+    def __enter__(self) -> FakeConn:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:
@@ -121,9 +122,7 @@ def test_init_connection_pool_passes_configured_sizes(monkeypatch):
         return FakePool(FakeConn(FakeCursor()), **kwargs)
 
     monkeypatch.setattr(storage_core, "ConnectionPool", _factory)
-    pool = storage_core.init_connection_pool(
-        _settings(db_pool_min_size=3, db_pool_max_size=7)
-    )
+    pool = storage_core.init_connection_pool(_settings(db_pool_min_size=3, db_pool_max_size=7))
 
     assert pool is not None
     assert captured["min_size"] == 3
@@ -134,7 +133,8 @@ def test_init_connection_pool_passes_configured_sizes(monkeypatch):
 
 def test_init_connection_pool_is_idempotent(monkeypatch):
     monkeypatch.setattr(
-        storage_core, "ConnectionPool",
+        storage_core,
+        "ConnectionPool",
         lambda **kw: FakePool(FakeConn(FakeCursor()), **kw),
     )
     first = storage_core.init_connection_pool(_settings())
@@ -164,9 +164,8 @@ def test_close_connection_pool_closes_and_clears(monkeypatch):
 
     storage_core.close_connection_pool()
     assert pool.closed
-    with pytest.raises(RuntimeError):
-        with storage_core.get_connection():
-            pass
+    with pytest.raises(RuntimeError), storage_core.get_connection():
+        pass
 
 
 def test_init_connection_pool_raises_without_dependency(monkeypatch):

@@ -1,4 +1,5 @@
 """Unit coverage for shared structured logging behavior."""
+
 from __future__ import annotations
 
 import json

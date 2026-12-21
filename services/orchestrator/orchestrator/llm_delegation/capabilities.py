@@ -499,9 +499,7 @@ def confirm_capabilities_from_preflight(
 ) -> dict[str, ModelCapabilities]:
     """Update runtime preflight confirmation flags from a preflight probe result."""
     providers_map = (
-        preflight_report.get("providers")
-        if isinstance(preflight_report, dict)
-        else None
+        preflight_report.get("providers") if isinstance(preflight_report, dict) else None
     )
     confirmed: dict[str, ModelCapabilities] = {}
     if not isinstance(providers_map, dict):

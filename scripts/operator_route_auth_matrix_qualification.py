@@ -45,8 +45,8 @@ def _read_env_file() -> dict[str, str]:
                 values[key.strip()] = val.strip()
     return values
 
-_DOTENV_VALUES = _read_env_file()
 
+_DOTENV_VALUES = _read_env_file()
 
 
 @dataclass
@@ -240,11 +240,13 @@ async def _wait_ready(
                 last_status = response.status_code
                 if response.status_code >= 400:
                     all_passed = False
-                    last_error = f"{url} returned status {response.status_code}: {response.text[:200]}"
+                    last_error = (
+                        f"{url} returned status {response.status_code}: {response.text[:200]}"
+                    )
                     break
             except Exception as exc:
                 all_passed = False
-                last_error = f"{url} failed: {repr(exc)}"
+                last_error = f"{url} failed: {exc!r}"
                 break
         if all_passed:
             return ReadinessProbe(

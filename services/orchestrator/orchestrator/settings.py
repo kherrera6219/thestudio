@@ -175,13 +175,12 @@ def load_settings() -> Settings:
             "share one identity. Set AGENT_SERVICE_KEY_MODE=strict so each agent "
             "authenticates with its own dedicated service key."
         )
-    if is_production:
-        if not any([admin_key, readonly_key, internal_key, extra_keys.strip()]):
-            raise RuntimeError(
-                "ENVIRONMENT=production requires at least one of "
-                "ORCHESTRATOR_ADMIN_API_KEY, ORCHESTRATOR_READONLY_API_KEY, "
-                "INTERNAL_SERVICE_API_KEY, or ORCHESTRATOR_API_KEYS to be set"
-            )
+    if is_production and not any([admin_key, readonly_key, internal_key, extra_keys.strip()]):
+        raise RuntimeError(
+            "ENVIRONMENT=production requires at least one of "
+            "ORCHESTRATOR_ADMIN_API_KEY, ORCHESTRATOR_READONLY_API_KEY, "
+            "INTERNAL_SERVICE_API_KEY, or ORCHESTRATOR_API_KEYS to be set"
+        )
 
     object_storage_access_key = os.getenv("OBJECT_STORAGE_ACCESS_KEY", "")
     object_storage_secret_key = os.getenv("OBJECT_STORAGE_SECRET_KEY", "")
@@ -239,13 +238,11 @@ def load_settings() -> Settings:
         or "mission_knowledge",
         qdrant_vector_size=max(8, int(os.getenv("QDRANT_VECTOR_SIZE", "256"))),
         qdrant_timeout_seconds=max(0.5, float(os.getenv("QDRANT_TIMEOUT_SECONDS", "3.0"))),
-        knowledge_embedding_provider=os.getenv(
-            "KNOWLEDGE_EMBEDDING_PROVIDER", "gemini"
-        ).strip().lower()
+        knowledge_embedding_provider=os.getenv("KNOWLEDGE_EMBEDDING_PROVIDER", "gemini")
+        .strip()
+        .lower()
         or "gemini",
-        knowledge_embedding_model=os.getenv(
-            "KNOWLEDGE_EMBEDDING_MODEL", ""
-        ).strip(),
+        knowledge_embedding_model=os.getenv("KNOWLEDGE_EMBEDDING_MODEL", "").strip(),
         knowledge_embedding_api_key=os.getenv("KNOWLEDGE_EMBEDDING_API_KEY", "").strip(),
         knowledge_embedding_timeout_seconds=max(
             1.0, float(os.getenv("KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS", "10.0"))
@@ -266,9 +263,7 @@ def load_settings() -> Settings:
         object_storage_timeout_seconds=max(
             1.0, float(os.getenv("OBJECT_STORAGE_TIMEOUT_SECONDS", "5.0"))
         ),
-        object_storage_retention_days=max(
-            1, int(os.getenv("OBJECT_STORAGE_RETENTION_DAYS", "90"))
-        ),
+        object_storage_retention_days=max(1, int(os.getenv("OBJECT_STORAGE_RETENTION_DAYS", "90"))),
         object_storage_legal_hold_on_fail=_as_bool(
             os.getenv("OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL", "true"), True
         ),
@@ -283,13 +278,10 @@ def load_settings() -> Settings:
         # port mapping). PROTOCOL_BUS_API_KEY is the canonical name; MCP_API_KEY
         # is accepted as a backward-compatible alias since the bus validates that
         # single shared key.
-        protocol_bus_url=os.getenv(
-            "PROTOCOL_BUS_URL", "http://protocol-bus-mcp:8090"
-        ).strip()
+        protocol_bus_url=os.getenv("PROTOCOL_BUS_URL", "http://protocol-bus-mcp:8090").strip()
         or "http://protocol-bus-mcp:8090",
         protocol_bus_api_key=(
-            os.getenv("PROTOCOL_BUS_API_KEY", "").strip()
-            or os.getenv("MCP_API_KEY", "").strip()
+            os.getenv("PROTOCOL_BUS_API_KEY", "").strip() or os.getenv("MCP_API_KEY", "").strip()
         ),
         protocol_bus_consumer_enabled=_as_bool(
             os.getenv("PROTOCOL_BUS_CONSUMER_ENABLED", "true"), True

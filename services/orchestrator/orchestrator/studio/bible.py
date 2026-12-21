@@ -23,12 +23,49 @@ from .brief import ProductionBrief
 from .script import style_bible
 from .shots import slug
 
-STOP_WORDS: Final[frozenset[str]] = frozenset({
-    "a", "an", "and", "the", "of", "in", "on", "with", "to", "for", "at", "by", "from",
-    "is", "it", "its", "this", "that", "as", "or", "style", "look", "views", "view",
-    "front", "side", "three", "quarter", "plain", "background", "consistent", "face",
-    "costume", "original", "character", "reference", "sheet", "plate", "location",
-})
+STOP_WORDS: Final[frozenset[str]] = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "the",
+        "of",
+        "in",
+        "on",
+        "with",
+        "to",
+        "for",
+        "at",
+        "by",
+        "from",
+        "is",
+        "it",
+        "its",
+        "this",
+        "that",
+        "as",
+        "or",
+        "style",
+        "look",
+        "views",
+        "view",
+        "front",
+        "side",
+        "three",
+        "quarter",
+        "plain",
+        "background",
+        "consistent",
+        "face",
+        "costume",
+        "original",
+        "character",
+        "reference",
+        "sheet",
+        "plate",
+        "location",
+    }
+)
 # Two references of a series are the same subject when their names match, or
 # when their descriptions overlap at least this much.
 SAME_SUBJECT_SCORE: Final[float] = 0.5
@@ -176,7 +213,6 @@ def build_bible(
         "chapters": chapters,
         "content_rules": list(brief.content_rules),
         "missing_references": [
-            entry["subject"] for entry in characters + locations
-            if not entry["reference_asset_ids"]
+            entry["subject"] for entry in characters + locations if not entry["reference_asset_ids"]
         ],
     }

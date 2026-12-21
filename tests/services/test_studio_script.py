@@ -1,4 +1,5 @@
 """theStudio build-out PR 4: script, Script Editor review, storyboard and re-estimate."""
+
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +21,7 @@ writing = importlib.import_module("orchestrator.studio_writing")
 intake = importlib.import_module("orchestrator.studio_intake")
 llm = importlib.import_module("orchestrator.llm_delegation")
 
-from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: E402,F401
+from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
 
 BRIEF_DICT = {
     "title": "Paper Boat",
@@ -36,14 +37,25 @@ def _brief(**overrides):
 
 def _model_script(total: float = 90, shots: int = 12, dialogue: str = "") -> dict:
     each = total / shots
-    return {"scenes": [
-        {"title": "One", "shots": [
-            {"description": f"Pip shot {i}", "duration_s": each, "style": "animation",
-             "characters": ["Pip"], "location": "flooded street", "dialogue": dialogue,
-             "camera": "low angle"}
-            for i in range(shots)
-        ]},
-    ]}
+    return {
+        "scenes": [
+            {
+                "title": "One",
+                "shots": [
+                    {
+                        "description": f"Pip shot {i}",
+                        "duration_s": each,
+                        "style": "animation",
+                        "characters": ["Pip"],
+                        "location": "flooded street",
+                        "dialogue": dialogue,
+                        "camera": "low angle",
+                    }
+                    for i in range(shots)
+                ],
+            },
+        ]
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -93,7 +105,9 @@ def test_fit_to_runtime_scales_and_clamps() -> None:
     fitted = sc.fit_to_runtime(scenes, 90)
     assert sum(s.duration_s for s in fitted[0].shots) == pytest.approx(90, rel=0.01)
     untouched = records.parse_shot_plan(_model_script(total=92)["scenes"])
-    assert sc.fit_to_runtime(untouched, 90)[0].shots[0].duration_s == pytest.approx(92 / 12, abs=1e-3)
+    assert sc.fit_to_runtime(untouched, 90)[0].shots[0].duration_s == pytest.approx(
+        92 / 12, abs=1e-3
+    )
     assert sc.fit_to_runtime(untouched, 0) is untouched
     # Too few shots to reach the target inside the clip range: left for the editor.
     short = records.parse_shot_plan(_model_script(total=12, shots=2)["scenes"])
@@ -176,15 +190,21 @@ def _sequence(answers):
 
 
 def test_write_script_revises_on_editor_notes(monkeypatch) -> None:
-    fake, calls = _sequence([
-        _model_script(), {"approved": False, "notes": ["Stronger hook."]},
-        _model_script(), {"approved": True, "notes": []},
-    ])
+    fake, calls = _sequence(
+        [
+            _model_script(),
+            {"approved": False, "notes": ["Stronger hook."]},
+            _model_script(),
+            {"approved": True, "notes": []},
+        ]
+    )
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     result = asyncio.run(writing.write_script(BRIEF_DICT))
     assert result.review.approved and result.drafts == 2 and result.source == "model"
     assert [c["agent_id"] for c in calls] == [
-        "STUDIO-03-HEAD-WRITER", "STUDIO-04-SCRIPT-EDITOR"] * 2
+        "STUDIO-03-HEAD-WRITER",
+        "STUDIO-04-SCRIPT-EDITOR",
+    ] * 2
     assert "Stronger hook." in calls[2]["prompt"]
     assert result.writer_model == "gemini/gemini-test"
     assert len(result.history) == 2
@@ -235,9 +255,10 @@ def test_script_rights_review(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _locked_production(client, monkeypatch, cap: float = 40) -> str:  # noqa: F811
-    pid = client.post("/internal/productions", json={
-        "title": "Paper Boat", "brief": BRIEF_DICT}).json()["production_id"]
+def _locked_production(client, monkeypatch, cap: float = 40) -> str:
+    pid = client.post(
+        "/internal/productions", json={"title": "Paper Boat", "brief": BRIEF_DICT}
+    ).json()["production_id"]
     fake, _ = _sequence([{"flags": []}])
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
     assert client.post(f"/internal/productions/{pid}/rights-review", json={}).json()["clear"]
@@ -246,11 +267,13 @@ def _locked_production(client, monkeypatch, cap: float = 40) -> str:  # noqa: F8
     return pid
 
 
-def test_script_route_ready(client, db, monkeypatch) -> None:  # noqa: F811
+def test_script_route_ready(client, db, monkeypatch) -> None:
     pid = _locked_production(client, monkeypatch)
     fake, _ = _sequence([_model_script(), {"approved": True}, {"flags": []}])
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
-    out = client.post(f"/internal/productions/{pid}/script", json={"vault": {"gemini_api_key": "sk-secret-value"}}).json()
+    out = client.post(
+        f"/internal/productions/{pid}/script", json={"vault": {"gemini_api_key": "sk-secret-value"}}
+    ).json()
     assert out["status"] == "ready", out
     assert out["plan"]["shot_count"] == 12
     assert abs(out["plan"]["runtime_s"] - 90) <= 9
@@ -259,11 +282,13 @@ def test_script_route_ready(client, db, monkeypatch) -> None:  # noqa: F811
     assert production["cost_estimate_usd"] == pytest.approx(out["estimate"]["total_usd"])
     assert production["metadata"]["script"]["rights_review"]["clear"]
     assert "sk-secret-value" not in str(production)
-    assert client.patch(f"/internal/productions/{pid}",
-                        json={"status": "in_production"}).status_code == 200
+    assert (
+        client.patch(f"/internal/productions/{pid}", json={"status": "in_production"}).status_code
+        == 200
+    )
 
 
-def test_script_route_stops_over_cap_until_approved(client, db, monkeypatch) -> None:  # noqa: F811
+def test_script_route_stops_over_cap_until_approved(client, db, monkeypatch) -> None:
     pid = _locked_production(client, monkeypatch, cap=40)
     long_script = _model_script(total=90, shots=12, dialogue="hello there friend")
     fake, _ = _sequence([long_script, {"approved": True}, {"flags": []}])
@@ -274,22 +299,28 @@ def test_script_route_stops_over_cap_until_approved(client, db, monkeypatch) -> 
     held = client.patch(f"/internal/productions/{pid}", json={"status": "in_production"})
     assert held.status_code == 409
     needed = out["cost_hold"]["estimate_usd"]
-    low = client.post(f"/internal/productions/{pid}/approve-estimate",
-                      json={"cost_cap_usd": needed - 1})
+    low = client.post(
+        f"/internal/productions/{pid}/approve-estimate", json={"cost_cap_usd": needed - 1}
+    )
     assert low.status_code == 409
-    ok = client.post(f"/internal/productions/{pid}/approve-estimate",
-                     json={"cost_cap_usd": needed + 5, "approved_by": "kevin"}).json()
+    ok = client.post(
+        f"/internal/productions/{pid}/approve-estimate",
+        json={"cost_cap_usd": needed + 5, "approved_by": "kevin"},
+    ).json()
     assert ok["cost_cap_usd"] == pytest.approx(needed + 5)
     assert "cost_hold" not in ok["metadata"]
     assert ok["metadata"]["estimate_approval"]["previous_cap_usd"] == 40
-    again = client.post(f"/internal/productions/{pid}/approve-estimate",
-                        json={"cost_cap_usd": needed + 5})
+    again = client.post(
+        f"/internal/productions/{pid}/approve-estimate", json={"cost_cap_usd": needed + 5}
+    )
     assert again.status_code == 409
-    assert client.patch(f"/internal/productions/{pid}",
-                        json={"status": "in_production"}).status_code == 200
+    assert (
+        client.patch(f"/internal/productions/{pid}", json={"status": "in_production"}).status_code
+        == 200
+    )
 
 
-def test_script_route_needs_revision_and_rights_blocked(client, db, monkeypatch) -> None:  # noqa: F811
+def test_script_route_needs_revision_and_rights_blocked(client, db, monkeypatch) -> None:
     pid = _locked_production(client, monkeypatch)
     fake, _ = _sequence([_model_script(), {"approved": False, "notes": ["Redo."]}])
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)
@@ -305,11 +336,19 @@ def test_script_route_needs_revision_and_rights_blocked(client, db, monkeypatch)
     assert stored["status"] == "rights_blocked"
 
 
-def test_script_route_guards(client, db, monkeypatch) -> None:  # noqa: F811
+def test_script_route_guards(client, db, monkeypatch) -> None:
     assert client.post("/internal/productions/missing/script", json={}).status_code == 404
     pid = client.post("/internal/productions", json={"title": "Draft"}).json()["production_id"]
     assert client.post(f"/internal/productions/{pid}/script", json={}).status_code == 409
-    assert client.post(f"/internal/productions/{pid}/approve-estimate",
-                       json={"cost_cap_usd": 10}).status_code == 409
-    assert client.post("/internal/productions/missing/approve-estimate",
-                       json={"cost_cap_usd": 10}).status_code == 404
+    assert (
+        client.post(
+            f"/internal/productions/{pid}/approve-estimate", json={"cost_cap_usd": 10}
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            "/internal/productions/missing/approve-estimate", json={"cost_cap_usd": 10}
+        ).status_code
+        == 404
+    )

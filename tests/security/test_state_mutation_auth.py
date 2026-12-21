@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / "services" / "api-gateway"))
 sys.path.append(str(ROOT / "services" / "orchestrator"))
 
-import api_gateway.main as api_gateway_main  # noqa: E402
+import api_gateway.main as api_gateway_main
 
 api_app = api_gateway_main.app
 
@@ -31,9 +31,7 @@ def test_gateway_operations_allow_valid_read_key(monkeypatch) -> None:
     # C-2: a configured key with the read role is accepted.
     monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "api_key")
     monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", False)
-    monkeypatch.setattr(
-        api_gateway_main, "_gateway_api_key_roles", lambda: {"read-key": {"read"}}
-    )
+    monkeypatch.setattr(api_gateway_main, "_gateway_api_key_roles", lambda: {"read-key": {"read"}})
 
     async def _fake_internal(_path, *, params=None):
         return {"ok": True}

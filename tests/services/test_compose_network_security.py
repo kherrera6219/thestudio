@@ -11,7 +11,9 @@ ENV_EXAMPLE = ROOT / ".env.example"
 
 def _host_bind_defaults_from_port_specs(compose_text: str) -> dict[str, str]:
     defaults: dict[str, str] = {}
-    for match in re.finditer(r'\$\{(?P<name>[A-Z0-9_]+_HOST_BIND):-(?P<default>[^}]+)\}', compose_text):
+    for match in re.finditer(
+        r"\$\{(?P<name>[A-Z0-9_]+_HOST_BIND):-(?P<default>[^}]+)\}", compose_text
+    ):
         defaults[match.group("name")] = match.group("default")
     return defaults
 
@@ -64,7 +66,7 @@ def test_orchestrator_does_not_mount_docker_sock() -> None:
     next_service = compose_text.find("\n  api-gateway:", orchestrator_start + 1)
     if next_service < 0:
         next_service = compose_text.find("\n  protocol-bus", orchestrator_start + 1)
-    block = compose_text[orchestrator_start:next_service if next_service > 0 else None]
+    block = compose_text[orchestrator_start : next_service if next_service > 0 else None]
     assert "/var/run/docker.sock" not in block
     # theStudio runs no generated code, so nothing in the stack mounts the
     # Docker socket: the sandbox runner and its socket proxy were removed.

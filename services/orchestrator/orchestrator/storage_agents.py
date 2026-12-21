@@ -1,4 +1,5 @@
 """storage_agents.py — Agent heartbeat upserts and runtime event log."""
+
 from __future__ import annotations
 
 import hashlib
@@ -20,7 +21,7 @@ def upsert_agent_heartbeat(
     workload_pct: int,
     active_mission_ids: list[str],
     metadata: dict[str, Any],
-    last_heartbeat: str,
+    last_heartbeat: str | datetime,
 ) -> dict[str, Any]:
     """Insert or update one agent heartbeat and log state changes atomically."""
     normalized_mission_ids = [
@@ -147,10 +148,9 @@ def upsert_agent_heartbeat(
 
 def get_agent_heartbeat(settings: Settings, agent_id: str) -> dict[str, Any] | None:
     """Return the latest stored heartbeat for one agent, if present."""
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT
                     agent_id,
                     state,
@@ -163,9 +163,9 @@ def get_agent_heartbeat(settings: Settings, agent_id: str) -> dict[str, Any] | N
                 FROM agent_runtime_heartbeats
                 WHERE agent_id = %s
                 """,
-                (agent_id,),
-            )
-            row = cur.fetchone()
+            (agent_id,),
+        )
+        row = cur.fetchone()
 
     if row is None:
         return None
@@ -185,10 +185,9 @@ def get_agent_heartbeat(settings: Settings, agent_id: str) -> dict[str, Any] | N
 
 def list_agent_heartbeats(settings: Settings, limit: int) -> list[dict[str, Any]]:
     """Return recent agent heartbeats ordered by heartbeat timestamp."""
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT
                     agent_id,
                     state,
@@ -202,9 +201,9 @@ def list_agent_heartbeats(settings: Settings, limit: int) -> list[dict[str, Any]
                 ORDER BY last_heartbeat DESC
                 LIMIT %s
                 """,
-                (limit,),
-            )
-            rows = cur.fetchall()
+            (limit,),
+        )
+        rows = cur.fetchall()
 
     return [
         {
@@ -225,10 +224,9 @@ def list_agent_heartbeats(settings: Settings, limit: int) -> list[dict[str, Any]
 
 def list_recent_agent_events(settings: Settings, limit: int) -> list[dict[str, Any]]:
     """Return recent agent runtime state-change events."""
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT
                     id,
                     agent_id,
@@ -241,9 +239,9 @@ def list_recent_agent_events(settings: Settings, limit: int) -> list[dict[str, A
                 ORDER BY created_at DESC
                 LIMIT %s
                 """,
-                (limit,),
-            )
-            rows = cur.fetchall()
+            (limit,),
+        )
+        rows = cur.fetchall()
 
     return [
         {
@@ -502,35 +500,40 @@ def create_agent_action_event(
     blob_ref: str | None = None,
 ) -> dict[str, Any]:
     """Build and persist an agent action event from primitive fields."""
-    record = AgentActionEventRecord(
-        event_id=event_id or f"aevt-{uuid.uuid4()}",
-        project_id=project_id,
-        mission_id=mission_id,
-        agent_id=agent_id,
-        service_name=service_name,
-        event_type=event_type,
-        status=status,
-        object_type=object_type,
-        object_id=object_id,
-        tool_name=tool_name,
-        trace_id=trace_id,
-        span_id=span_id,
-        correlation_id=correlation_id,
-        parent_event_id=parent_event_id,
-        started_at=started_at,
-        ended_at=ended_at,
-        duration_ms=_event_duration_ms(started_at, ended_at),
-        payload_summary=_normalize_payload_summary(payload_summary),
-        content_sha256=content_sha256,
-        blob_ref=blob_ref,
-        prev_event_digest_sha256=None,
-        event_digest_sha256="pending",
-        created_at=ended_at or started_at,
+    # model_validate: timestamps may arrive as ISO strings, which pydantic parses.
+    record = AgentActionEventRecord.model_validate(
+        {
+            "event_id": event_id or f"aevt-{uuid.uuid4()}",
+            "project_id": project_id,
+            "mission_id": mission_id,
+            "agent_id": agent_id,
+            "service_name": service_name,
+            "event_type": event_type,
+            "status": status,
+            "object_type": object_type,
+            "object_id": object_id,
+            "tool_name": tool_name,
+            "trace_id": trace_id,
+            "span_id": span_id,
+            "correlation_id": correlation_id,
+            "parent_event_id": parent_event_id,
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "duration_ms": _event_duration_ms(started_at, ended_at),
+            "payload_summary": _normalize_payload_summary(payload_summary),
+            "content_sha256": content_sha256,
+            "blob_ref": blob_ref,
+            "prev_event_digest_sha256": None,
+            "event_digest_sha256": "pending",
+            "created_at": ended_at or started_at,
+        }
     )
     return insert_agent_action_event(settings, record)
 
 
-def prune_audit_tables(settings: Settings, retention_days: int | None = None) -> list[dict[str, Any]]:
+def prune_audit_tables(
+    settings: Settings, retention_days: int | None = None
+) -> list[dict[str, Any]]:
     """Delete audit rows older than the retention window via prune_audit_tables().
 
     Calls the SECURITY DEFINER SQL function (migration V008) so retention keeps
@@ -539,8 +542,7 @@ def prune_audit_tables(settings: Settings, retention_days: int | None = None) ->
     """
     days = retention_days if retention_days is not None else settings.audit_retention_days
     days = max(1, int(days))
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT table_name, rows_deleted FROM prune_audit_tables(%s)", (days,))
-            rows = cur.fetchall()
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT table_name, rows_deleted FROM prune_audit_tables(%s)", (days,))
+        rows = cur.fetchall()
     return [{"table_name": str(row[0]), "rows_deleted": int(row[1])} for row in rows]

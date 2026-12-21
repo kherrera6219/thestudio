@@ -84,9 +84,7 @@ def main() -> int:
     branches_covered = int(root.attrib.get("branches-covered", "0"))
 
     line_percent = (lines_covered / lines_valid) * 100.0 if lines_valid > 0 else 0.0
-    branch_percent = (
-        (branches_covered / branches_valid) * 100.0 if branches_valid > 0 else 100.0
-    )
+    branch_percent = (branches_covered / branches_valid) * 100.0 if branches_valid > 0 else 100.0
     if branches_valid > 0:
         global_denominator = lines_valid + branches_valid
         global_numerator = lines_covered + branches_covered

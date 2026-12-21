@@ -22,7 +22,7 @@ project. Nothing syncs back to theFactory.
 ## Where things stand (2026-12-21)
 
 - The 13-PR build-out (#57 to #100) and the gap work after it (#101 to #105) are merged.
-- PR #106 upgrades the runtimes to Python 3.14 and Node 24 and tightens lint and typing.
+- PR #106 (merged 2026-12-21) moved the runtimes to Python 3.14 and Node 24 and tightened lint and typing.
 - The documentation has been rewritten for theStudio; theFactory-era documents are in
   [archive/factory-era/](archive/factory-era/README.md).
 - No production has been made with paid provider calls yet. The first-run guide is

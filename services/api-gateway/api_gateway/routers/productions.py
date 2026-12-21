@@ -92,7 +92,9 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
-        return await gateway_main._proxy_get_internal(f"/internal/productions/{_safe(production_id)}")
+        return await gateway_main._proxy_get_internal(
+            f"/internal/productions/{_safe(production_id)}"
+        )
 
     @router.get("/v1/productions/{production_id}/masters")
     async def get_masters(
@@ -186,8 +188,9 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _mutate(x_api_key, authorization)
-        return await _post(f"/internal/productions/{_safe(production_id)}/producer",
-                           body.model_dump(), slow=True)
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/producer", body.model_dump(), slow=True
+        )
 
     @router.post("/v1/productions/{production_id}/rights-review")
     async def rights_review(
@@ -197,8 +200,11 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _mutate(x_api_key, authorization)
-        return await _post(f"/internal/productions/{_safe(production_id)}/rights-review",
-                           body.model_dump(), slow=True)
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/rights-review",
+            body.model_dump(),
+            slow=True,
+        )
 
     @router.post("/v1/productions/{production_id}/lock-brief")
     async def lock_brief(
@@ -208,8 +214,10 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _mutate(x_api_key, authorization)
-        return await _post(f"/internal/productions/{_safe(production_id)}/lock-brief",
-                           {**body.model_dump(exclude_none=True), "locked_by": "operator"})
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/lock-brief",
+            {**body.model_dump(exclude_none=True), "locked_by": "operator"},
+        )
 
     @router.post("/v1/productions/{production_id}/script")
     async def script(
@@ -219,8 +227,9 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _mutate(x_api_key, authorization)
-        return await _post(f"/internal/productions/{_safe(production_id)}/script",
-                           body.model_dump(), slow=True)
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/script", body.model_dump(), slow=True
+        )
 
     @router.post("/v1/productions/{production_id}/approve-estimate")
     async def approve_estimate(
@@ -230,8 +239,10 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _mutate(x_api_key, authorization)
-        return await _post(f"/internal/productions/{_safe(production_id)}/approve-estimate",
-                           {**body.model_dump(), "approved_by": "operator"})
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/approve-estimate",
+            {**body.model_dump(), "approved_by": "operator"},
+        )
 
     @router.post("/v1/productions/{production_id}/produce", status_code=202)
     async def produce(
@@ -241,8 +252,10 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _mutate(x_api_key, authorization)
-        return await _post(f"/internal/productions/{_safe(production_id)}/produce",
-                           {**body.model_dump(), "wait": False})
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/produce",
+            {**body.model_dump(), "wait": False},
+        )
 
     @router.get("/v1/productions/{production_id}/produce")
     async def produce_status(
@@ -323,8 +336,10 @@ def build_productions_router() -> APIRouter:
         _mutate(x_api_key, authorization)
         if act < 1 or act > 20:
             raise HTTPException(status_code=422, detail="act must be between 1 and 20")
-        return await _post(f"/internal/productions/{_safe(production_id)}/acts/{act}/review",
-                           {**body.model_dump(), "reviewer": "operator"})
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/acts/{act}/review",
+            {**body.model_dump(), "reviewer": "operator"},
+        )
 
     @router.post("/v1/productions/{production_id}/cleanup")
     async def cleanup(
@@ -334,8 +349,9 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _mutate(x_api_key, authorization)
-        return await _post(f"/internal/productions/{_safe(production_id)}/cleanup",
-                           body.model_dump(), slow=True)
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/cleanup", body.model_dump(), slow=True
+        )
 
     @router.get("/v1/productions/{production_id}/bible")
     async def bible(

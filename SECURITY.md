@@ -72,9 +72,9 @@ Content, rights and spend controls specific to theStudio are listed in
 
 ### Container Security
 
-- Service containers run as a non-root user with `no-new-privileges:true` and
-  `cap_drop: [ALL]`.
-- Images are slim Python and Alpine Node bases pinned by digest.
+- Service containers run as the non-root user `appuser` (uid 10001) with
+  `no-new-privileges:true` and `cap_drop: [ALL]`.
+- Images are `python:3.14-slim-trixie` and `node:24-alpine3.24`, pinned by digest.
 - The render worker (FFmpeg) sits only on the internal `render-net` network, needs its own
   key and limits input size.
 

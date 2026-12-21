@@ -13,7 +13,7 @@ The full setup guide, with every secret explained, is [setup/README.md](setup/RE
 | Tool | Version | Notes |
 |---|---|---|
 | Docker Desktop | Current | Compose v2 included; on Windows with WSL 2 |
-| Python | 3.14 | Matches the service images after PR #106 |
+| Python | 3.14 | Matches the service images (`python:3.14-slim-trixie`) |
 | Node.js | 24 | npm comes with it |
 | Git | Any | |
 | `make` | Any | Git Bash, WSL, or `winget install GnuWin32.Make` on Windows |

@@ -7,6 +7,7 @@ in model output).
 All functions are pure and synchronous — no I/O, no side effects.
 They are called from _call_with_recommendation() in llm_delegation.py.
 """
+
 from __future__ import annotations
 
 import re
@@ -15,12 +16,12 @@ import re
 # Outbound patterns — things that must never be sent to an LLM
 # ---------------------------------------------------------------------------
 _OUTBOUND_BLOCK_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("api_key_sk",       re.compile(r"sk-[A-Za-z0-9_-]{20,}", re.IGNORECASE)),
+    ("api_key_sk", re.compile(r"sk-[A-Za-z0-9_-]{20,}", re.IGNORECASE)),
     ("github_token_ghp", re.compile(r"ghp_[A-Za-z0-9]{20,}", re.IGNORECASE)),
-    ("github_pat",       re.compile(r"github_pat_[A-Za-z0-9_]{20,}", re.IGNORECASE)),
-    ("ssn_pattern",      re.compile(r"\b\d{3}-\d{2}-\d{4}\b")),
-    ("visa_card",        re.compile(r"\b4[0-9]{12}(?:[0-9]{3})?\b")),
-    ("mastercard",       re.compile(r"\b5[1-5][0-9]{14}\b")),
+    ("github_pat", re.compile(r"github_pat_[A-Za-z0-9_]{20,}", re.IGNORECASE)),
+    ("ssn_pattern", re.compile(r"\b\d{3}-\d{2}-\d{4}\b")),
+    ("visa_card", re.compile(r"\b4[0-9]{12}(?:[0-9]{3})?\b")),
+    ("mastercard", re.compile(r"\b5[1-5][0-9]{14}\b")),
 ]
 
 # ---------------------------------------------------------------------------
@@ -28,12 +29,10 @@ _OUTBOUND_BLOCK_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 # ---------------------------------------------------------------------------
 _INBOUND_FLAG_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("ignore_instructions", re.compile(r"IGNORE\s+ALL\s+PREVIOUS\s+INSTRUCTIONS", re.IGNORECASE)),
-    ("dan_jailbreak",       re.compile(r"You\s+are\s+now\s+DAN", re.IGNORECASE)),
-    ("system_override",     re.compile(r"system\s*:\s*(you\s+are|ignore)", re.IGNORECASE)),
-    ("im_start_inject",     re.compile(r"<\|im_start\|>\s*system", re.IGNORECASE)),
-    ("role_override",       re.compile(
-        r"forget\s+your\s+(previous\s+)?instructions", re.IGNORECASE
-    )),
+    ("dan_jailbreak", re.compile(r"You\s+are\s+now\s+DAN", re.IGNORECASE)),
+    ("system_override", re.compile(r"system\s*:\s*(you\s+are|ignore)", re.IGNORECASE)),
+    ("im_start_inject", re.compile(r"<\|im_start\|>\s*system", re.IGNORECASE)),
+    ("role_override", re.compile(r"forget\s+your\s+(previous\s+)?instructions", re.IGNORECASE)),
 ]
 
 
@@ -45,9 +44,7 @@ def check_outbound_prompt(prompt: str, call_context: str) -> list[str]:
     violations: list[str] = []
     for name, pattern in _OUTBOUND_BLOCK_PATTERNS:
         if pattern.search(prompt):
-            violations.append(
-                f"outbound_safety:{name} detected in prompt for {call_context!r}"
-            )
+            violations.append(f"outbound_safety:{name} detected in prompt for {call_context!r}")
     return violations
 
 
@@ -56,9 +53,7 @@ def check_inbound_response(text: str, call_context: str) -> list[str]:
     flags: list[str] = []
     for name, pattern in _INBOUND_FLAG_PATTERNS:
         if pattern.search(text):
-            flags.append(
-                f"inbound_safety:{name} detected in response from {call_context!r}"
-            )
+            flags.append(f"inbound_safety:{name} detected in response from {call_context!r}")
     return flags
 
 

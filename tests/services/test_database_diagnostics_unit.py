@@ -1,4 +1,5 @@
 """Phase 4 (COMPLETION_PLAN_2026-10-26): database diagnostics + delta gate preservation."""
+
 from __future__ import annotations
 
 import importlib
@@ -38,7 +39,7 @@ class _Cursor:
     def fetchall(self) -> Any:
         return list(self.estimates)
 
-    def __enter__(self) -> "_Cursor":
+    def __enter__(self) -> _Cursor:
         return self
 
     def __exit__(self, *a: Any) -> bool:
@@ -89,7 +90,11 @@ def test_get_database_diagnostics_survives_db_failure(monkeypatch: Any) -> None:
 
 def test_v011_migration_present() -> None:
     path = (
-        ROOT / "services" / "orchestrator" / "orchestrator" / "migrations"
+        ROOT
+        / "services"
+        / "orchestrator"
+        / "orchestrator"
+        / "migrations"
         / "V011_database_performance_indexes.sql"
     )
     text = path.read_text(encoding="utf-8")

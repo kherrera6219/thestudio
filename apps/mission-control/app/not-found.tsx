@@ -35,7 +35,7 @@ export default function NotFound() {
               <p className="eyebrow">Studio Console</p>
               <h1 id="not-found-title">Route not found</h1>
               <p className="muted">
-                This workspace route is not available. Use the console's main pages to get back to
+                This workspace route is not available. Use the console&apos;s main pages to get back to
                 your productions.
               </p>
               <div className="inline-actions">

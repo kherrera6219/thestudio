@@ -5,6 +5,7 @@ module adds the provider calls (through ``llm_delegation``'s routed, persona
 and safety-checked path) and the studio's configured rates. Every call has a
 deterministic fallback, so intake works with no provider key configured.
 """
+
 from __future__ import annotations
 
 import json
@@ -60,7 +61,7 @@ def studio_rates() -> Rates:
                 if key in values:
                     try:
                         values[key] = max(0.0, float(value))
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         LOGGER.warning("STUDIO_RATES_JSON %s is not a number; ignored", key)
     return Rates.from_mapping(values)
 
@@ -82,7 +83,7 @@ async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any
             call_context=call_context,
             agent_id=agent_id,
         )
-    except Exception:  # noqa: BLE001 - a provider failure falls back, never breaks intake
+    except Exception:
         LOGGER.warning("%s model call failed; using fallback", call_context, exc_info=True)
         return None, ""
     return parsed, f"{provider}/{model}" if parsed is not None else ""

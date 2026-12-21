@@ -165,9 +165,7 @@ class MediaProviderRegistry:
     def provider_for(self, kind: MediaKind, name: str = "") -> MediaProvider:
         entries = self._by_kind.get(kind) or []
         if not entries:
-            raise LookupError(
-                f"No provider is configured for {kind.value}; set one in Settings."
-            )
+            raise LookupError(f"No provider is configured for {kind.value}; set one in Settings.")
         if not name:
             return entries[0]
         for provider in entries:

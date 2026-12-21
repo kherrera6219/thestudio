@@ -31,13 +31,15 @@ def run_cmd(cmd):
     except Exception:
         return ""
 
+
 def _is_full_dedicated_running():
     # agent-01-pm only ever exists under the full-dedicated-agents profile
     # (deploy/docker-compose.full-dedicated-agents.yaml) — its presence is a
     # reliable signal that this deployment is running the paired-file
     # topology rather than condensed (base file alone).
-    output = run_cmd("docker ps --format \"{{.Names}}\"")
+    output = run_cmd('docker ps --format "{{.Names}}"')
     return any("agent-01-pm" in line for line in output.splitlines())
+
 
 def kill_port(port):
     print(f"Checking port {port}...")
@@ -49,7 +51,7 @@ def kill_port(port):
             parts = line.strip().split()
             if len(parts) > 4:
                 pids.add(parts[-1])
-    
+
     for pid in pids:
         print(f"Force-terminating PID {pid} (holding port {port})...")
         if str(pid).isdigit():
@@ -58,6 +60,7 @@ def kill_port(port):
                 shell=False,
                 capture_output=True,
             )  # nosec B603
+
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -98,8 +101,7 @@ def build_teardown_commands(*, full_dedicated: bool, wipe_volumes: bool) -> tupl
     else:
         make_target = f"make down-condensed{wipe_suffix}"
         fallback_cmd = (
-            "docker compose --env-file .env -f deploy/docker-compose.yaml "
-            f"down{volume_flag}"
+            f"docker compose --env-file .env -f deploy/docker-compose.yaml down{volume_flag}"
         )
     return make_target, fallback_cmd
 
@@ -147,18 +149,16 @@ def main(argv: list[str] | None = None):
         print("GNU Make not found on PATH — using direct docker compose down...")
         subprocess.run(shlex.split(fallback_cmd), check=False)  # nosec B602 B603
 
-
-    
     # 2. Aggressive Port Cleanup
     print("\n[2/3] Cleaning up lingering local processes and port bindings...")
     # Essential ports: 3000 (Local UI), 3200 (Docker UI), 8200-8202 (APIs), 8280 (Dashboard)
     target_ports = [3000, 3200, 8200, 8201, 8202, 8280]
     for port in target_ports:
         kill_port(port)
-    
+
     # 3. Final Verification and Sweep
     print("\n[3/3] Final Verification...")
-    time.sleep(1) # Give OS a moment to release sockets
+    time.sleep(1)  # Give OS a moment to release sockets
     failed_ports = []
     for port in target_ports:
         output = run_cmd(["netstat", "-aon"])
@@ -167,13 +167,13 @@ def main(argv: list[str] | None = None):
             if "LISTENING" in line and f":{port}" in line:
                 is_active = True
                 break
-        
+
         if is_active:
             print(f"  [X] Port {port} is STILL ACTIVE")
             failed_ports.append(port)
         else:
             print(f"  [OK] Port {port} is clear")
-            
+
     if failed_ports:
         print(f"\nCleanup finished with warnings. Ports {failed_ports} could not be cleared.")
         print("You may need to close the related command windows manually.")

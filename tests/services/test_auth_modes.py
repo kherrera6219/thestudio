@@ -7,6 +7,7 @@ Verifies:
   - Keycloak / Okta / Azure AD token claims
   - Inter-service Mutual TLS (mTLS) context configuration
 """
+
 from __future__ import annotations
 
 import ssl
@@ -89,7 +90,10 @@ def test_validate_strict_oidc_claims_roles_formats() -> None:
         "sub": "user_kc",
         "realm_access": {"roles": ["observe", "mutate"]},
     }
-    assert validate_strict_oidc_claims(keycloak_kc := keycloak_claims, required_role="mutate") == keycloak_kc
+    assert (
+        validate_strict_oidc_claims(keycloak_kc := keycloak_claims, required_role="mutate")
+        == keycloak_kc
+    )
 
     # 2. Azure AD groups / Okta groups
     okta_claims = {
@@ -135,7 +139,9 @@ def test_build_mtls_ssl_context_missing_files(tmp_path: Path) -> None:
         build_mtls_ssl_context(ca_cert=str(ca), client_cert=str(cert), client_key=str(key))
 
 
-def test_build_mtls_ssl_context_with_valid_ca(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_build_mtls_ssl_context_with_valid_ca(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     ca = tmp_path / "ca.crt"
     cert = tmp_path / "client.crt"
     key = tmp_path / "client.key"
@@ -145,6 +151,7 @@ def test_build_mtls_ssl_context_with_valid_ca(monkeypatch: pytest.MonkeyPatch, t
 
     class _MockSSLContext:
         verify_mode = None
+
         def load_cert_chain(self, certfile: str, keyfile: str) -> None:
             pass
 

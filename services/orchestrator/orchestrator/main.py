@@ -5,6 +5,7 @@ import logging
 import os
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, suppress
 from typing import Any
@@ -18,7 +19,7 @@ from shared_runtime.logging_config import configure_logging
 
 from . import neo4j_store, object_store, qdrant_store, storage
 from .agent_registry import AgentDefinition, active_roster
-from .auth import require_roles
+from .auth import AuthContext, require_roles
 from .data_plane_metrics import observe_optional_adapter_mirror_write
 
 # Heartbeat synthesis lives in heartbeat_service. main.py kept its own stale
@@ -48,12 +49,18 @@ configure_logging("orchestrator")
 LOGGER = logging.getLogger(__name__)
 
 SETTINGS = load_settings()
-MUTATION_AUTH = require_roles(SETTINGS, {"mutate", "admin", "worker"})
-INTERNAL_AUTH = require_roles(SETTINGS, {"internal", "admin", "worker"})
-READ_AUTH = require_roles(SETTINGS, {"read", "mutate", "admin", "worker", "internal"})
-MUTATION_AUTH_DEP = Depends(MUTATION_AUTH)
-INTERNAL_AUTH_DEP = Depends(INTERNAL_AUTH)
-READ_AUTH_DEP = Depends(READ_AUTH)
+MUTATION_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"mutate", "admin", "worker"}
+)
+INTERNAL_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"internal", "admin", "worker"}
+)
+READ_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"read", "mutate", "admin", "worker", "internal"}
+)
+MUTATION_AUTH_DEP: Any = Depends(MUTATION_AUTH)
+INTERNAL_AUTH_DEP: Any = Depends(INTERNAL_AUTH)
+READ_AUTH_DEP: Any = Depends(READ_AUTH)
 
 
 def _roster() -> tuple[AgentDefinition, ...]:
@@ -102,7 +109,6 @@ def _initialize_app_state(app: FastAPI) -> None:
             app.state.protocol_ready = False
             app.state.protocol_error = f"{type(exc).__name__}: {exc}"
             LOGGER.error("failed to load envelope validator at startup: %s", exc)
-
 
 
 async def _ensure_db_ready(app: FastAPI) -> tuple[bool, bool]:
@@ -213,9 +219,10 @@ ORCHESTRATOR_BUS_AGENT_ID = "AGENT-03-BROKER"
 
 async def _handle_rho_traffic_control(message: dict[str, Any]) -> None:
     """Rho lane handler: apply AGENT-03-BROKER rate-limit/throttle directives."""
-    from .broker_throttle import record_rho_throttle  # noqa: PLC0415
+    from .broker_throttle import record_rho_throttle
 
-    payload = message.get("payload") if isinstance(message.get("payload"), dict) else {}
+    raw_payload = message.get("payload")
+    payload: dict[str, Any] = raw_payload if isinstance(raw_payload, dict) else {}
     action = str(payload.get("rate_limit_action") or "").strip()
     target = str(payload.get("agent_target") or "global").strip() or "global"
     meta = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
@@ -243,14 +250,14 @@ async def protocol_bus_consumer_loop(app: FastAPI) -> None:
     resilient: it waits for the async Redis client to be ready and restarts on
     transient failures without crashing the lifespan.
     """
-    from .protocol_bus_consumer import ProtocolBusConsumer  # noqa: PLC0415
+    from .protocol_bus_consumer import Handler, ProtocolBusConsumer
 
     settings = app.state.settings
     if not getattr(settings, "protocol_bus_consumer_enabled", True):
         LOGGER.info("Protocol Bus consumer disabled via PROTOCOL_BUS_CONSUMER_ENABLED")
         return
 
-    handlers = {
+    handlers: dict[str, Handler] = {
         # Rho activates AGENT-03-BROKER concurrency backoff on HTTP 429 bursts.
         "rho": _handle_rho_traffic_control,
     }
@@ -278,9 +285,9 @@ async def protocol_bus_consumer_loop(app: FastAPI) -> None:
             # errored out); loop back to re-establish after a short pause.
             await asyncio.sleep(2.0)
         except asyncio.CancelledError:
-            consumer = getattr(app.state, "protocol_bus_consumer", None)
-            if consumer is not None:
-                consumer.stop()
+            running = getattr(app.state, "protocol_bus_consumer", None)
+            if running is not None:
+                running.stop()
             raise
         except Exception:
             LOGGER.exception("protocol bus consumer loop iteration failed")
@@ -317,7 +324,8 @@ async def lifespan(app: FastAPI):
     # Load versioned prompt assets into registry. Non-fatal: a missing or
     # malformed prompt-assets directory must degrade (no prompts registered)
     # rather than crash startup.
-    from .prompt_registry import load_prompt_assets  # noqa: PLC0415
+    from .prompt_registry import load_prompt_assets
+
     try:
         await asyncio.to_thread(load_prompt_assets)
     except Exception:
@@ -325,9 +333,7 @@ async def lifespan(app: FastAPI):
 
     app.state.self_heal_task = asyncio.create_task(runtime_self_heal_loop(app))
     app.state.agent_heartbeat_task = asyncio.create_task(agent_heartbeat_loop(app))
-    app.state.protocol_bus_consumer_task = asyncio.create_task(
-        protocol_bus_consumer_loop(app)
-    )
+    app.state.protocol_bus_consumer_task = asyncio.create_task(protocol_bus_consumer_loop(app))
 
     yield
 
@@ -391,9 +397,7 @@ async def _factory_error_handler(request: Request, exc: FactoryError) -> JSONRes
 
 def _request_correlation_id(request) -> str:
     header = (
-        request.headers.get("x-request-id")
-        or request.headers.get("x-correlation-id")
-        or ""
+        request.headers.get("x-request-id") or request.headers.get("x-correlation-id") or ""
     ).strip()
     if header:
         return header[:128]
@@ -439,11 +443,9 @@ async def health() -> dict[str, Any]:
             redis_ready = False
             redis_healthy = False
 
-    (qdrant_ready, neo4j_ready, object_storage_ready), jaeger_ready = (
-        await asyncio.gather(
-            probe_optional_stores(app.state.settings, only_when_enabled=True),
-            probe_jaeger_ready(),
-        )
+    (qdrant_ready, neo4j_ready, object_storage_ready), jaeger_ready = await asyncio.gather(
+        probe_optional_stores(app.state.settings, only_when_enabled=True),
+        probe_jaeger_ready(),
     )
 
     # Cross-reference the active roster against recent heartbeats so missing agents
@@ -455,9 +457,7 @@ async def health() -> dict[str, Any]:
             heartbeats = await asyncio.to_thread(
                 storage.list_agent_heartbeats, app.state.settings, limit=200
             )
-            live_ids = {
-                str(h.get("agent_id", "")) for h in heartbeats if isinstance(h, dict)
-            }
+            live_ids = {str(h.get("agent_id", "")) for h in heartbeats if isinstance(h, dict)}
             for _agent in _roster():
                 if _agent.agent_id in live_ids:
                     agents_with_heartbeat.append(_agent.agent_id)
@@ -489,7 +489,9 @@ async def health() -> dict[str, Any]:
         # case every failed-audit artifact is refused. Reported alongside rather
         # than folded into object_storage_ready so neither masks the other.
         "object_storage_object_lock_ready": object_store.object_lock_ready(app.state.settings),
-        "object_storage_endpoint": app.state.settings.object_storage_endpoint if app.state.settings.object_storage_enabled else None,
+        "object_storage_endpoint": app.state.settings.object_storage_endpoint
+        if app.state.settings.object_storage_enabled
+        else None,
         "jaeger_ready": jaeger_ready,
         "agent_heartbeat_task_running": bool(
             agent_heartbeat_task is not None and not agent_heartbeat_task.done()

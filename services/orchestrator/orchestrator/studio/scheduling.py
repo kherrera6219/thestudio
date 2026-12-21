@@ -5,6 +5,7 @@ parallel waves whose slices never share a target "file" (a reference image, a
 shot, a master). Moved here from the software factory's slice scheduler in
 theStudio build-out PR 10.
 """
+
 from __future__ import annotations
 
 import heapq

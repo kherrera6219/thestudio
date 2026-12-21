@@ -1,4 +1,5 @@
 """theStudio build-out PR 8: Creative QC, redos, the production run and the benchmark."""
+
 from __future__ import annotations
 
 import asyncio
@@ -31,8 +32,8 @@ llm = importlib.import_module("orchestrator.llm_delegation")
 worker = importlib.import_module("render_worker.main")
 measure = importlib.import_module("render_worker.measure")
 
-from test_studio_productions import client, db, pg_dsn  # noqa: E402,F401
-from test_studio_shoot import BRIEF, _locked, _Provider, _registry, storage  # noqa: E402,F401
+from test_studio_productions import client, db, pg_dsn  # noqa: F401
+from test_studio_shoot import BRIEF, _locked, _Provider, _registry, storage  # noqa: F401
 
 GOOD = {"brief_match": 8, "continuity": 8, "visual_quality": 8, "safety": 10}
 
@@ -47,19 +48,28 @@ def _brief():
 
 
 def test_parse_and_decide() -> None:
-    passed = qc.parse_review("s1", {"scores": GOOD, "issues": ["", "tiny flicker"], "verdict": "pass"},
-                             model="g/m")
+    passed = qc.parse_review(
+        "s1", {"scores": GOOD, "issues": ["", "tiny flicker"], "verdict": "pass"}, model="g/m"
+    )
     assert passed.verdict == qc.PASS and passed.overall == 8.5 and passed.issues == ["tiny flicker"]
     assert passed.to_dict()["overall"] == 8.5
-    redo = qc.parse_review("s1", '{"scores": {"brief_match": 50, "continuity": 9, "visual_quality": 9,'
-                                 ' "safety": 9}, "fix": "show the boat", "issues": "x"}')
+    redo = qc.parse_review(
+        "s1",
+        '{"scores": {"brief_match": 50, "continuity": 9, "visual_quality": 9,'
+        ' "safety": 9}, "fix": "show the boat", "issues": "x"}',
+    )
     assert redo.scores["brief_match"] == 5 and redo.verdict == qc.REDO and redo.issues == []
     asked = qc.parse_review("s1", {"scores": GOOD, "verdict": "redo"})
     assert asked.verdict == qc.REDO
     unsafe = qc.parse_review("s1", {"scores": {**GOOD, "safety": 7}})
     assert unsafe.verdict == qc.ESCALATE
-    for raw in (None, "not json", {"scores": "x"}, {"scores": {**GOOD, "safety": "n/a"}},
-                {"scores": {**GOOD, "safety": float("nan")}}):
+    for raw in (
+        None,
+        "not json",
+        {"scores": "x"},
+        {"scores": {**GOOD, "safety": "n/a"}},
+        {"scores": {**GOOD, "safety": float("nan")}},
+    ):
         review = qc.parse_review("s1", raw)
         assert review.verdict == qc.UNREVIEWED and review.overall is None
     assert qc.decide({}) == qc.UNREVIEWED
@@ -74,54 +84,105 @@ def test_parse_and_decide() -> None:
 
 
 def test_review_prompt_and_feedback_prompt() -> None:
-    shot = {"id": "s1", "description": "Pip rides a wave", "camera": "low", "location": "street",
-            "dialogue": "Hold on!"}
+    shot = {
+        "id": "s1",
+        "description": "Pip rides a wave",
+        "camera": "low",
+        "location": "street",
+        "dialogue": "Hold on!",
+    }
     prompt = qc.build_review_prompt(
-        _brief(), shot, frames=[{"at_s": 1.5, "b64": "AAAA"}],
-        references=[("character:pip", "image/png", "BBBB")], neighbours=["before", "after"],
+        _brief(),
+        shot,
+        frames=[{"at_s": 1.5, "b64": "AAAA"}],
+        references=[("character:pip", "image/png", "BBBB")],
+        neighbours=["before", "after"],
     )
     assert "Reference (character:pip): [data:image/png;base64,BBBB]" in prompt
     assert "Keyframe at 1.5s: [data:image/jpeg;base64,AAAA]" in prompt
     assert "Shots around it: before | after" in prompt and 'Dialogue: "Hold on!"' in prompt
-    plain = qc.build_review_prompt(_brief(), {"id": "s2", "description": "x"}, frames=[], references=[])
+    plain = qc.build_review_prompt(
+        _brief(), {"id": "s2", "description": "x"}, frames=[], references=[]
+    )
     assert "Camera" not in plain
-    with_fix = shoot_plan.shot_prompt({**shot, "metadata": {"qc_feedback": "show the star"}}, _brief())
+    with_fix = shoot_plan.shot_prompt(
+        {**shot, "metadata": {"qc_feedback": "show the star"}}, _brief()
+    )
     assert with_fix.endswith("Fix from review: show the star")
 
 
 def test_benchmark_scoring() -> None:
     brief = bench.load_test_brief("paper-boat")
-    good = [shots_mod.Scene("a", "A", [
-        shots_mod.Shot(f"s{i}", "a", "Pip sails" if i else "Pip bursts from a gutter", 3 if i == 0 else 7.5,
-                       characters=["Pip"], dialogue="Home." if i == 1 else "")
-        for i in range(12)
-    ])]
+    good = [
+        shots_mod.Scene(
+            "a",
+            "A",
+            [
+                shots_mod.Shot(
+                    f"s{i}",
+                    "a",
+                    "Pip sails" if i else "Pip bursts from a gutter",
+                    3 if i == 0 else 7.5,
+                    characters=["Pip"],
+                    dialogue="Home." if i == 1 else "",
+                )
+                for i in range(12)
+            ],
+        )
+    ]
     scored = bench.score_script(brief, good, editor_approved=True, rights_flags=0, drafts=1)
     assert scored["score"] == 100 and scored["notes"] == [] and scored["shots"] == 12
-    bad = [shots_mod.Scene("a", "A", [
-        shots_mod.Shot("s0", "a", "slow open", 12, characters=["Stranger"], dialogue="word " * 60),
-    ])]
+    bad = [
+        shots_mod.Scene(
+            "a",
+            "A",
+            [
+                shots_mod.Shot(
+                    "s0", "a", "slow open", 12, characters=["Stranger"], dialogue="word " * 60
+                ),
+            ],
+        )
+    ]
     poor = bench.score_script(brief, bad, editor_approved=False, rights_flags=2, drafts=3)
     assert poor["score"] < 20 and len(poor["notes"]) == 7
     empty = bench.score_script(brief, [], editor_approved=False, rights_flags=0, drafts=2)
     assert "no shots" in empty["notes"] and empty["checks"]["first_draft"] == 0.5
     explainer = bench.load_test_brief("why-bread-rises")
-    assert bench.score_script(explainer, good, editor_approved=True, rights_flags=0,
-                              drafts=1)["checks"]["cast"] == 1.0
+    assert (
+        bench.score_script(explainer, good, editor_approved=True, rights_flags=0, drafts=1)[
+            "checks"
+        ]["cast"]
+        == 1.0
+    )
     no_target = brief_mod.ProductionBrief(title="x", logline="y", target_runtime_s=0)
-    assert bench.score_script(no_target, good, editor_approved=True, rights_flags=0,
-                              drafts=1)["checks"]["runtime_fit"] == 0.0
+    assert (
+        bench.score_script(no_target, good, editor_approved=True, rights_flags=0, drafts=1)[
+            "checks"
+        ]["runtime_fit"]
+        == 0.0
+    )
     for raw in bench.TEST_BRIEFS:
         loaded = bench.load_test_brief(raw["key"])
         assert loaded.target_runtime_s == raw["target_runtime_s"] and loaded.platforms
-    results = [{"key": "a", "score": 80.0}, {"key": "b", "score": 60.0}, {"key": "c", "score": None}]
+    results = [
+        {"key": "a", "score": 80.0},
+        {"key": "b", "score": 60.0},
+        {"key": "c", "score": None},
+    ]
     summary = bench.aggregate(results)
     assert summary == {"average": 70.0, "lowest": {"key": "b", "score": 60.0}, "briefs": 2}
     assert bench.aggregate([])["average"] is None
     now = {"results": results, "aggregate": summary}
-    then = {"run_id": "r1", "results": [{"key": "a", "score": 70.0}], "aggregate": {"average": 65.0}}
-    assert bench.compare(now, then) == {"previous_run_id": "r1", "average_delta": 5.0,
-                                        "briefs": {"a": 10.0}}
+    then = {
+        "run_id": "r1",
+        "results": [{"key": "a", "score": 70.0}],
+        "aggregate": {"average": 65.0},
+    }
+    assert bench.compare(now, then) == {
+        "previous_run_id": "r1",
+        "average_delta": 5.0,
+        "briefs": {"a": 10.0},
+    }
     assert bench.compare(now, None)["previous_run_id"] is None
 
 
@@ -135,21 +196,52 @@ def test_worker_keyframes(tmp_path) -> None:
     import subprocess
 
     clip = tmp_path / "c.mp4"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",  # noqa: S603,S607
-                    "testsrc=size=640x360:rate=24", "-f", "lavfi", "-i", "sine", "-t", "2",
-                    "-shortest", "-pix_fmt", "yuv420p", str(clip)], check=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=640x360:rate=24",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine",
+            "-t",
+            "2",
+            "-shortest",
+            "-pix_fmt",
+            "yuv420p",
+            str(clip),
+        ],
+        check=True,
+    )
     tone = tmp_path / "t.wav"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine",  # noqa: S603,S607
-                    "-t", "1", str(tone)], check=True)
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine", "-t", "1", str(tone)],
+        check=True,
+    )
     api = TestClient(worker.app)
-    out = api.post("/keyframes", json={"name": "c.mp4", "data": base64.b64encode(clip.read_bytes()).decode(),
-                                       "count": 2, "max_width": 320})
+    out = api.post(
+        "/keyframes",
+        json={
+            "name": "c.mp4",
+            "data": base64.b64encode(clip.read_bytes()).decode(),
+            "count": 2,
+            "max_width": 320,
+        },
+    )
     assert out.status_code == 200, out.text
     body = out.json()
     assert [f["at_s"] for f in body["frames"]] == pytest.approx([0.667, 1.333], abs=0.01)
     assert base64.b64decode(body["frames"][0]["b64"])[:2] == b"\xff\xd8"
     assert body["measurements"]["has_audio"] and body["measurements"]["integrated_lufs"] is not None
-    audio = api.post("/keyframes", json={"name": "t.wav", "data": base64.b64encode(tone.read_bytes()).decode()})
+    audio = api.post(
+        "/keyframes", json={"name": "t.wav", "data": base64.b64encode(tone.read_bytes()).decode()}
+    )
     assert audio.status_code == 422
 
 
@@ -162,15 +254,18 @@ def test_worker_keyframe_edges(monkeypatch) -> None:
 
     def silent_video(argv, **kwargs):
         if argv[0] == "ffprobe":
-            return subprocess.CompletedProcess(argv, 0, '{"streams":[{"codec_type":"video"}],'
-                                                        '"format":{"duration":"2"}}', "")
+            return subprocess.CompletedProcess(
+                argv, 0, '{"streams":[{"codec_type":"video"}],"format":{"duration":"2"}}', ""
+            )
         return subprocess.CompletedProcess(argv, 1, "", "no frame")
 
     monkeypatch.setattr(worker, "run_tool", silent_video)
     failed = api.post("/keyframes", json={"name": "a.mp4", "data": "AA=="})
     assert failed.status_code == 422 and "no frames" in failed.json()["detail"]
     assert measure.keyframe_times(None, 3) == [0.0]
-    assert measure.keyframe_times(10, 99) == pytest.approx([10 * i / 9 for i in range(1, 9)], abs=0.01)
+    assert measure.keyframe_times(10, 99) == pytest.approx(
+        [10 * i / 9 for i in range(1, 9)], abs=0.01
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -188,18 +283,29 @@ class _Studio:
 
     async def keyframes(self, payload):
         assert payload["data"] and payload["count"] == 3
-        return {"frames": [{"at_s": 1.0, "mime_type": "image/jpeg", "b64": "AAAA"}],
-                "measurements": {"has_audio": True}}
+        return {
+            "frames": [{"at_s": 1.0, "mime_type": "image/jpeg", "b64": "AAAA"}],
+            "measurements": {"has_audio": True},
+        }
 
     async def render(self, payload):
         self.renders += 1
         spec = payload["spec"]
-        return {"master_b64": base64.b64encode(b"....ftypmaster").decode(), "captions_srt": "",
-                "captions_burned": bool(spec.get("burn_captions")),
-                "measurements": {"width": spec["width"], "height": spec["height"], "fps": spec["fps"],
-                                 "duration_s": sum(c["duration_s"] for c in spec["clips"]),
-                                 "integrated_lufs": spec["target_lufs"], "true_peak_db": -2.0,
-                                 "has_audio": True, "tags": dict(spec.get("metadata") or {})}}
+        return {
+            "master_b64": base64.b64encode(b"....ftypmaster").decode(),
+            "captions_srt": "",
+            "captions_burned": bool(spec.get("burn_captions")),
+            "measurements": {
+                "width": spec["width"],
+                "height": spec["height"],
+                "fps": spec["fps"],
+                "duration_s": sum(c["duration_s"] for c in spec["clips"]),
+                "integrated_lufs": spec["target_lufs"],
+                "true_peak_db": -2.0,
+                "has_audio": True,
+                "tags": dict(spec.get("metadata") or {}),
+            },
+        }
 
     async def model(self, **kwargs):
         if kwargs["agent_id"] == studio_qc.CREATIVE_QC_AGENT_ID:
@@ -219,19 +325,30 @@ def _redo(fix="show the star"):
     return {"scores": {**GOOD, "brief_match": 3}, "fix": fix, "issues": ["boat missing"]}
 
 
-def test_qc_redoes_failures_and_escalates_safety(db, storage, monkeypatch) -> None:  # noqa: F811
-    studio = _Studio({"s1": [_redo(), {"scores": GOOD}], "s2": [{"scores": {**GOOD, "safety": 2}}],
-                      "s3": [_redo(), _redo("again")]})
+def test_qc_redoes_failures_and_escalates_safety(db, storage, monkeypatch) -> None:
+    studio = _Studio(
+        {
+            "s1": [_redo(), {"scores": GOOD}],
+            "s2": [{"scores": {**GOOD, "safety": 2}}],
+            "s3": [_redo(), _redo("again")],
+        }
+    )
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     pid = _locked(db)
     provider = _Provider()
-    shot = asyncio.run(studio_qc.studio_shoot.run_shoot(None, pid, {}, registry=_registry(provider)))
+    shot = asyncio.run(
+        studio_qc.studio_shoot.run_shoot(None, pid, {}, registry=_registry(provider))
+    )
     assert shot["status"] == "complete"
-    report = asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio, registry=_registry(provider)))
+    report = asyncio.run(
+        studio_qc.run_qc(None, pid, {}, client=studio, registry=_registry(provider))
+    )
     assert report["status"] == "needs_decision"
     reasons = {d.get("shot_id"): d["reason"] for d in report["decisions"]}
     assert reasons == {"s2": "safety", "s3": "still failing after a redo"}
-    assert report["redos"] == {"s1": 1, "s3": 1} and report["redo_shoots"][0]["shots_generated"] == 2
+    assert (
+        report["redos"] == {"s1": 1, "s3": 1} and report["redo_shoots"][0]["shots_generated"] == 2
+    )
     assert studio.reviews == {"s0": 1, "s1": 2, "s2": 1, "s3": 2}
     redone = [r.prompt for r in provider.requests if "Fix from review: show the star" in r.prompt]
     assert len(redone) == 2  # s1 and s3 both carried s-specific feedback the first time
@@ -242,12 +359,13 @@ def test_qc_redoes_failures_and_escalates_safety(db, storage, monkeypatch) -> No
     assert sp.get_production(None, pid)["metadata"]["qc"]["counts"]["escalate"] == 1
 
 
-def test_production_run_end_to_end(db, storage, monkeypatch) -> None:  # noqa: F811
+def test_production_run_end_to_end(db, storage, monkeypatch) -> None:
     studio = _Studio({"s0": [_redo(), {"scores": GOOD}]})
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     pid = _locked(db)
-    report = asyncio.run(studio_qc.run_production(None, pid, {}, registry=_registry(_Provider()),
-                                                  client=studio))
+    report = asyncio.run(
+        studio_qc.run_production(None, pid, {}, registry=_registry(_Provider()), client=studio)
+    )
     assert report["status"] == "in_review", report
     assert report["shoot"]["shots_generated"] == 4 and report["qc"]["redos"] == {"s0": 1}
     assert report["render"]["masters"][0]["passed"] and studio.renders == 1
@@ -256,20 +374,22 @@ def test_production_run_end_to_end(db, storage, monkeypatch) -> None:  # noqa: F
     assert production["metadata"]["pipeline"]["status"] == "in_review"
 
 
-def test_production_run_stops_for_people(db, storage, monkeypatch) -> None:  # noqa: F811
+def test_production_run_stops_for_people(db, storage, monkeypatch) -> None:
     studio = _Studio({"s1": [{"scores": {**GOOD, "safety": 1}}]})
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     pid = _locked(db)
-    report = asyncio.run(studio_qc.run_production(None, pid, {}, registry=_registry(_Provider()),
-                                                  client=studio))
+    report = asyncio.run(
+        studio_qc.run_production(None, pid, {}, registry=_registry(_Provider()), client=studio)
+    )
     assert report["status"] == "needs_decision" and studio.renders == 0
     capped = _locked(db, cap=1.0)
-    stopped = asyncio.run(studio_qc.run_production(None, capped, {}, registry=_registry(_Provider()),
-                                                   client=studio))
+    stopped = asyncio.run(
+        studio_qc.run_production(None, capped, {}, registry=_registry(_Provider()), client=studio)
+    )
     assert stopped["status"] == "shoot_stopped_at_cap"
 
 
-def test_qc_guards_and_unreviewed(db, storage, monkeypatch) -> None:  # noqa: F811
+def test_qc_guards_and_unreviewed(db, storage, monkeypatch) -> None:
     async def broken(**kwargs):
         if kwargs["agent_id"] == studio_qc.CREATIVE_QC_AGENT_ID:
             raise RuntimeError("model down")
@@ -306,8 +426,10 @@ def test_qc_guards_and_unreviewed(db, storage, monkeypatch) -> None:  # noqa: F8
 # ---------------------------------------------------------------------------
 
 
-def _locked_api(client) -> str:  # noqa: F811
-    pid = client.post("/internal/productions", json={"title": "Paper Boat", "brief": BRIEF}).json()["production_id"]
+def _locked_api(client) -> str:
+    pid = client.post("/internal/productions", json={"title": "Paper Boat", "brief": BRIEF}).json()[
+        "production_id"
+    ]
     sp.lock_production_brief(None, pid, cost_estimate_usd=10, cost_cap_usd=40)
     from test_studio_shoot import _plan
 
@@ -315,7 +437,7 @@ def _locked_api(client) -> str:  # noqa: F811
     return pid
 
 
-def test_qc_and_produce_routes(client, db, storage, monkeypatch) -> None:  # noqa: F811
+def test_qc_and_produce_routes(client, db, storage, monkeypatch) -> None:
     studio = _Studio()
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
@@ -326,14 +448,23 @@ def test_qc_and_produce_routes(client, db, storage, monkeypatch) -> None:  # noq
     monkeypatch.setattr(gen, "registry_for", lambda vault: _registry(_Provider()))
     assert client.post(f"/internal/productions/{pid}/qc", json={}).status_code == 409
     assert client.post("/internal/productions/missing/qc", json={}).status_code == 404
-    done = client.post(f"/internal/productions/{pid}/produce", json={"wait": True, "vault": {"gemini_api_key": "sk-secret-value"}})
+    done = client.post(
+        f"/internal/productions/{pid}/produce",
+        json={"wait": True, "vault": {"gemini_api_key": "sk-secret-value"}},
+    )
     assert done.status_code == 202 and done.json()["status"] == "in_review", done.text
     state = client.get(f"/internal/productions/{pid}/produce").json()
-    assert state["status"] == "in_review" and state["running"] is False and state["qc"]["status"] == "passed"
+    assert (
+        state["status"] == "in_review"
+        and state["running"] is False
+        and state["qc"]["status"] == "passed"
+    )
     assert "sk-secret-value" not in str(sp.get_production(None, pid))
     assert client.post(f"/internal/productions/{pid}/produce", json={}).status_code == 409
     assert client.get("/internal/productions/missing/produce").status_code == 404
-    back = client.post(f"/internal/productions/{pid}/review", json={"decision": "changes", "notes": "x"})
+    back = client.post(
+        f"/internal/productions/{pid}/review", json={"decision": "changes", "notes": "x"}
+    )
     assert back.json()["status"] == "in_production"
     qc_run = client.post(f"/internal/productions/{pid}/qc", json={"wait": True})
     assert qc_run.status_code == 202 and qc_run.json()["status"] == "passed"
@@ -341,18 +472,26 @@ def test_qc_and_produce_routes(client, db, storage, monkeypatch) -> None:  # noq
     assert started.json()["running"] is True
 
 
-def test_start_errors_map_to_http(client, db, storage, monkeypatch) -> None:  # noqa: F811
+def test_start_errors_map_to_http(client, db, storage, monkeypatch) -> None:
     monkeypatch.setattr(studio_render, "default_client", lambda: _Studio())
     monkeypatch.setattr(gen, "registry_for", lambda vault: _registry(_Provider()))
     pid = _locked_api(client)
-    for exc, code in ((LookupError("gone"), 404), (sp.pr.ProductionError("no"), 409),
-                      (studio_render.RenderUnavailable("down"), 503),
-                      (studio_render.RenderFailed("bad"), 502)):
+    for exc, code in (
+        (LookupError("gone"), 404),
+        (sp.pr.ProductionError("no"), 409),
+        (studio_render.RenderUnavailable("down"), 503),
+        (studio_render.RenderFailed("bad"), 502),
+    ):
+
         async def boom(*args, _exc=exc, **kwargs):
             raise _exc
 
         monkeypatch.setattr(studio_qc, "run_production", boom)
-        assert client.post(f"/internal/productions/{pid}/produce", json={"wait": True}).status_code == code
+        assert (
+            client.post(f"/internal/productions/{pid}/produce", json={"wait": True}).status_code
+            == code
+        )
+
     async def fails(*args, **kwargs):
         raise RuntimeError("worker crashed")
 
@@ -360,14 +499,17 @@ def test_start_errors_map_to_http(client, db, storage, monkeypatch) -> None:  # 
     assert client.post(f"/internal/productions/{pid}/produce", json={}).json()["running"] is True
 
 
-def test_benchmark_route_and_runs(client, db, monkeypatch) -> None:  # noqa: F811
+def test_benchmark_route_and_runs(client, db, monkeypatch) -> None:
     async def writer(**kwargs):
         if kwargs["agent_id"] == "STUDIO-03-HEAD-WRITER":
             return None, "gemini", "g", "r"  # fallback script
         return {"approved": True, "flags": []}, "gemini", "g", "r"
 
     monkeypatch.setattr(llm, "_call_with_agent_system", writer)
-    first = client.post("/internal/studio/benchmark", json={"label": "baseline", "keys": ["paper-boat", "lantern-ad"]})
+    first = client.post(
+        "/internal/studio/benchmark",
+        json={"label": "baseline", "keys": ["paper-boat", "lantern-ad"]},
+    )
     assert first.status_code == 200, first.text
     run = first.json()
     assert [r["key"] for r in run["results"]] == ["paper-boat", "lantern-ad"]
@@ -382,7 +524,7 @@ def test_benchmark_route_and_runs(client, db, monkeypatch) -> None:  # noqa: F81
     assert client.post("/internal/studio/benchmark", json={"keys": ["nope"]}).status_code == 404
 
 
-def test_benchmark_survives_a_broken_brief(db, monkeypatch) -> None:  # noqa: F811
+def test_benchmark_survives_a_broken_brief(db, monkeypatch) -> None:
     async def broken(brief):
         raise RuntimeError("writer crashed")
 
@@ -392,7 +534,7 @@ def test_benchmark_survives_a_broken_brief(db, monkeypatch) -> None:  # noqa: F8
     assert run["aggregate"]["average"] is None
 
 
-def test_runs_see_the_callers_vault(client, db, storage, monkeypatch) -> None:  # noqa: F811
+def test_runs_see_the_callers_vault(client, db, storage, monkeypatch) -> None:
     """Build-out PR 9: QC, the production run and the benchmark make model calls
     with the console's vault keys, and the keys are gone once the call ends."""
     config = importlib.import_module("orchestrator.llm_delegation.config")
@@ -402,6 +544,7 @@ def test_runs_see_the_callers_vault(client, db, storage, monkeypatch) -> None:  
         async def run(*args, **kwargs):
             seen[name] = dict(config.current_vault_secrets.get() or {})
             return {"status": "passed"} if name != "bench" else {"run_id": "r1"}
+
         return run
 
     monkeypatch.setattr(studio_qc, "run_qc", recorder("qc"))
@@ -411,14 +554,24 @@ def test_runs_see_the_callers_vault(client, db, storage, monkeypatch) -> None:  
     pid = _locked_api(client)
     vault = {"gemini_api_key": "sk-secret-value"}
     sp.update_production(None, pid, status="in_production")
-    assert client.post(f"/internal/productions/{pid}/qc", json={"wait": True, "vault": vault}).status_code == 202
-    assert client.post(f"/internal/productions/{pid}/produce", json={"wait": True, "vault": vault}).status_code == 202
+    assert (
+        client.post(
+            f"/internal/productions/{pid}/qc", json={"wait": True, "vault": vault}
+        ).status_code
+        == 202
+    )
+    assert (
+        client.post(
+            f"/internal/productions/{pid}/produce", json={"wait": True, "vault": vault}
+        ).status_code
+        == 202
+    )
     assert client.post("/internal/studio/benchmark", json={"vault": vault}).status_code == 200
     assert seen == {"qc": vault, "produce": vault, "bench": vault}
     assert not (config.current_vault_secrets.get() or {})
 
 
-def test_qc_compares_models_and_the_cut_uses_the_winner(db, storage, monkeypatch) -> None:  # noqa: F811
+def test_qc_compares_models_and_the_cut_uses_the_winner(db, storage, monkeypatch) -> None:
     from test_studio_shoot import _Grok, _two
 
     monkeypatch.setenv(studio_qc.studio_shoot.COMPARE_ENV, "all")
@@ -432,7 +585,9 @@ def test_qc_compares_models_and_the_cut_uses_the_winner(db, storage, monkeypatch
     gemini, grok = _Provider(), _Grok()
     shot = asyncio.run(studio_qc.studio_shoot.run_shoot(None, pid, {}, registry=_two(gemini, grok)))
     assert shot["shots_compared"] == 4
-    report = asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio, registry=_two(gemini, grok)))
+    report = asyncio.run(
+        studio_qc.run_qc(None, pid, {}, client=studio, registry=_two(gemini, grok))
+    )
     assert report["status"] == "passed", report
     assert report["redos"] == {"s0": 1}
     assert studio.reviews["s0"] == 3 and studio.reviews["s1"] == 2

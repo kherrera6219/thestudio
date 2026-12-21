@@ -5,6 +5,7 @@ plain SQL (JSONB, FOR UPDATE, NUMERIC). The fixture uses ``STUDIO_PG_TEST_DSN``
 when set, otherwise starts a throwaway cluster with the local ``initdb`` (the
 GitHub ubuntu-24.04 runner ships PostgreSQL 16), and skips when neither works.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -49,10 +50,21 @@ def _plan() -> list[dict]:
             "id": "sc1",
             "title": "Launch",
             "shots": [
-                {"id": "s1", "description": "Pip is set on the water", "duration_s": 30,
-                 "style": "animation", "characters": ["Pip"], "location": "flooded street"},
-                {"id": "s2", "description": "Pip drifts past lamps", "duration_s": 30,
-                 "style": "animation", "characters": ["Pip"]},
+                {
+                    "id": "s1",
+                    "description": "Pip is set on the water",
+                    "duration_s": 30,
+                    "style": "animation",
+                    "characters": ["Pip"],
+                    "location": "flooded street",
+                },
+                {
+                    "id": "s2",
+                    "description": "Pip drifts past lamps",
+                    "duration_s": 30,
+                    "style": "animation",
+                    "characters": ["Pip"],
+                },
             ],
         },
         {
@@ -230,12 +242,23 @@ def pg_dsn():
         port = _free_port()
         subprocess.run(
             [str(pg_bin / "initdb"), "-D", str(data), "-U", "postgres", "-A", "trust"],
-            check=True, capture_output=True,
+            check=True,
+            capture_output=True,
         )
         subprocess.run(
-            [str(pg_bin / "pg_ctl"), "-D", str(data), "-w", "-l", str(Path(tmpdir) / "pg.log"),
-             "-o", f"-p {port} -k {tmpdir} -c listen_addresses=''", "start"],
-            check=True, capture_output=True,
+            [
+                str(pg_bin / "pg_ctl"),
+                "-D",
+                str(data),
+                "-w",
+                "-l",
+                str(Path(tmpdir) / "pg.log"),
+                "-o",
+                f"-p {port} -k {tmpdir} -c listen_addresses=''",
+                "start",
+            ],
+            check=True,
+            capture_output=True,
         )
         dsn = f"host={tmpdir} port={port} user=postgres dbname=postgres"
     db_name = f"studio_test_{os.getpid()}"
@@ -254,8 +277,14 @@ def pg_dsn():
             admin.execute(f"DROP DATABASE IF EXISTS {db_name} WITH (FORCE)")
         if tmpdir and pg_bin:
             subprocess.run(
-                [str(pg_bin / "pg_ctl"), "-D", str(Path(tmpdir) / "data"), "-m", "immediate",
-                 "stop"],
+                [
+                    str(pg_bin / "pg_ctl"),
+                    "-D",
+                    str(Path(tmpdir) / "data"),
+                    "-m",
+                    "immediate",
+                    "stop",
+                ],
                 capture_output=True,
             )
             shutil.rmtree(tmpdir, ignore_errors=True)
@@ -279,8 +308,12 @@ def db(pg_dsn, monkeypatch):
 
 
 def _make(db, **overrides):
-    payload = {"title": "Paper Boat", "tier": "short", "brief": dict(GOOD_BRIEF),
-               "target_runtime_s": 90.0}
+    payload = {
+        "title": "Paper Boat",
+        "tier": "short",
+        "brief": dict(GOOD_BRIEF),
+        "target_runtime_s": 90.0,
+    }
     payload.update(overrides)
     return sp.create_production(None, **payload)
 
@@ -340,8 +373,13 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
     pid = _make(db)["production_id"]
     other = _make(db, title="Other")["production_id"]
     summary = sp.replace_shot_plan(None, pid, _plan())
-    assert summary == {"production_id": pid, "scene_count": 2, "shot_count": 3,
-                       "runtime_s": 90.0, "warnings": []}
+    assert summary == {
+        "production_id": pid,
+        "scene_count": 2,
+        "shot_count": 3,
+        "runtime_s": 90.0,
+        "warnings": [],
+    }
     sp.replace_shot_plan(None, pid, _plan())  # replace is whole-plan and repeatable
     sp.replace_shot_plan(None, other, _plan())  # same plan ids in another production
     scenes = sp.get_shot_plan(None, pid)
@@ -355,11 +393,27 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
     with pytest.raises(pr.ProductionError, match="cannot change"):
         sp.replace_shot_plan(None, pid, _plan())
 
-    ref = sp.record_asset(None, pid, kind="image", uri="s3://studio/pip.png", role="character_ref",
-                          cost_usd=0.04, width=1024, height=1024)
+    ref = sp.record_asset(
+        None,
+        pid,
+        kind="image",
+        uri="s3://studio/pip.png",
+        role="character_ref",
+        cost_usd=0.04,
+        width=1024,
+        height=1024,
+    )
     assert ref["shot_id"] is None and ref["cost_usd"] == 0.04
-    clip = sp.record_asset(None, pid, kind="video", uri="prod/s1/take1.mp4", shot_plan_id="s1",
-                           cost_usd=1.0, duration_s=8, provider="dry-run")
+    clip = sp.record_asset(
+        None,
+        pid,
+        kind="video",
+        uri="prod/s1/take1.mp4",
+        shot_plan_id="s1",
+        cost_usd=1.0,
+        duration_s=8,
+        provider="dry-run",
+    )
     assert clip["shot_id"] == "s1"
     with pytest.raises(LookupError):
         sp.record_asset(None, pid, kind="video", uri="x.mp4", shot_plan_id="nope")
@@ -368,8 +422,16 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
     assert len(sp.list_assets(None, pid)) == 2
     assert [a["kind"] for a in sp.list_assets(None, pid, kind="video")] == ["video"]
 
-    t1 = sp.record_take(None, pid, "s1", provider="dry-run", prompt="Pip launches",
-                        status="succeeded", asset_id=clip["asset_id"], cost_usd=0.5)
+    t1 = sp.record_take(
+        None,
+        pid,
+        "s1",
+        provider="dry-run",
+        prompt="Pip launches",
+        status="succeeded",
+        asset_id=clip["asset_id"],
+        cost_usd=0.5,
+    )
     t2 = sp.record_take(None, pid, "s1", status="running")
     assert (t1["take_number"], t2["take_number"]) == (1, 2)
     assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(1.54)
@@ -384,8 +446,9 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
 
     with pytest.raises(pr.ProductionError, match="only a succeeded"):
         sp.update_take(None, pid, t2["take_id"], status="selected")
-    chosen = sp.update_take(None, pid, t1["take_id"], status="selected", score=0.9,
-                            review_notes="Keeps Pip on model")
+    chosen = sp.update_take(
+        None, pid, t1["take_id"], status="selected", score=0.9, review_notes="Keeps Pip on model"
+    )
     assert chosen["status"] == "selected" and chosen["score"] == 0.9
     shot = sp.get_shot_plan(None, pid)[0]["shots"][0]
     assert shot["selected_take_id"] == t1["take_id"] and shot["status"] == "approved"
@@ -417,8 +480,11 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
 def client(monkeypatch):
     app = orchestrator_main.app
     auth = orchestrator_auth.AuthContext(api_key="k", roles={"admin", "internal", "mutate", "read"})
-    for dep in (orchestrator_main.MUTATION_AUTH, orchestrator_main.INTERNAL_AUTH,
-                orchestrator_main.READ_AUTH):
+    for dep in (
+        orchestrator_main.MUTATION_AUTH,
+        orchestrator_main.INTERNAL_AUTH,
+        orchestrator_main.READ_AUTH,
+    ):
         app.dependency_overrides[dep] = lambda: auth
 
     async def _ready(_app):
@@ -431,7 +497,9 @@ def client(monkeypatch):
 
 def test_routes_validate_before_touching_storage(client) -> None:
     assert client.get("/internal/productions?status=bogus").status_code == 400
-    assert client.post("/internal/productions", json={"title": "x", "tier": "mega"}).status_code == 400
+    assert (
+        client.post("/internal/productions", json={"title": "x", "tier": "mega"}).status_code == 400
+    )
     assert client.get("/internal/productions/bad%20id").status_code == 400
     bad_plan = {"scenes": [{"id": "a", "shots": [{"description": "d"}]}]}
     assert client.put("/internal/productions/p1/shot-plan", json=bad_plan).status_code == 400
@@ -447,9 +515,14 @@ def test_routes_end_to_end(client, db, monkeypatch) -> None:
 
     monkeypatch.setattr(intake, "_call_json", _clear)
 
-    created = client.post("/internal/productions", json={
-        "title": "Paper Boat", "brief": GOOD_BRIEF, "project_id": "proj-1",
-    })
+    created = client.post(
+        "/internal/productions",
+        json={
+            "title": "Paper Boat",
+            "brief": GOOD_BRIEF,
+            "project_id": "proj-1",
+        },
+    )
     assert created.status_code == 201, created.text
     body = created.json()
     pid = body["production_id"]
@@ -458,50 +531,77 @@ def test_routes_end_to_end(client, db, monkeypatch) -> None:
 
     empty = client.post("/internal/productions", json={"title": "Empty"}).json()
     assert empty["brief_issues"] == ["no brief yet"]
-    blocked = client.post(f"/internal/productions/{empty['production_id']}/lock-brief",
-                          json={"cost_estimate_usd": 1, "cost_cap_usd": 2})
+    blocked = client.post(
+        f"/internal/productions/{empty['production_id']}/lock-brief",
+        json={"cost_estimate_usd": 1, "cost_cap_usd": 2},
+    )
     assert blocked.status_code == 409
     assert blocked.json()["detail"]["brief_issues"] == ["no brief yet"]
 
     listed = client.get("/internal/productions?project_id=proj-1").json()
     assert listed["count"] == 1
     assert client.get("/internal/productions/missing").status_code == 404
-    assert client.patch("/internal/productions/missing", json={"brief": GOOD_BRIEF}).status_code == 404
-    assert client.post("/internal/productions/missing/lock-brief",
-                       json={"cost_estimate_usd": 1, "cost_cap_usd": 2}).status_code == 404
+    assert (
+        client.patch("/internal/productions/missing", json={"brief": GOOD_BRIEF}).status_code == 404
+    )
+    assert (
+        client.post(
+            "/internal/productions/missing/lock-brief",
+            json={"cost_estimate_usd": 1, "cost_cap_usd": 2},
+        ).status_code
+        == 404
+    )
 
-    patched = client.patch(f"/internal/productions/{pid}",
-                           json={"brief": {**GOOD_BRIEF, "tone": "hopeful"}})
+    patched = client.patch(
+        f"/internal/productions/{pid}", json={"brief": {**GOOD_BRIEF, "tone": "hopeful"}}
+    )
     assert patched.status_code == 200 and patched.json()["brief"]["tone"] == "hopeful"
     assert patched.json()["brief_issues"] == []
-    assert client.patch(f"/internal/productions/{pid}",
-                        json={"status": "delivered"}).status_code == 409
+    assert (
+        client.patch(f"/internal/productions/{pid}", json={"status": "delivered"}).status_code
+        == 409
+    )
 
     plan = client.put(f"/internal/productions/{pid}/shot-plan", json={"scenes": _plan()})
     assert plan.status_code == 200 and plan.json()["shot_count"] == 3
     review = client.post(f"/internal/productions/{pid}/rights-review", json={})
     assert review.status_code == 200 and review.json()["clear"] is True
-    locked = client.post(f"/internal/productions/{pid}/lock-brief",
-                         json={"cost_estimate_usd": 16, "cost_cap_usd": 40})
+    locked = client.post(
+        f"/internal/productions/{pid}/lock-brief",
+        json={"cost_estimate_usd": 16, "cost_cap_usd": 40},
+    )
     assert locked.status_code == 200, locked.text
     assert locked.json()["status"] == "brief_locked"
     detail = client.get(f"/internal/productions/{pid}").json()
     assert len(detail["scenes"]) == 2 and detail["cost_cap_usd"] == 40.0
 
-    asset = client.post(f"/internal/productions/{pid}/assets", json={
-        "kind": "video", "uri": "prod/s1.mp4", "shot_id": "s1", "cost_usd": 1.2,
-    })
+    asset = client.post(
+        f"/internal/productions/{pid}/assets",
+        json={
+            "kind": "video",
+            "uri": "prod/s1.mp4",
+            "shot_id": "s1",
+            "cost_usd": 1.2,
+        },
+    )
     assert asset.status_code == 201
     assert client.get(f"/internal/productions/{pid}/assets?kind=video").json()["assets"]
-    take = client.post(f"/internal/productions/{pid}/shots/s1/takes", json={
-        "status": "succeeded", "asset_id": asset.json()["asset_id"], "cost_usd": 0.5,
-    })
+    take = client.post(
+        f"/internal/productions/{pid}/shots/s1/takes",
+        json={
+            "status": "succeeded",
+            "asset_id": asset.json()["asset_id"],
+            "cost_usd": 0.5,
+        },
+    )
     assert take.status_code == 201 and take.json()["take_number"] == 1
     assert client.post(f"/internal/productions/{pid}/shots/zz/takes", json={}).status_code == 404
     takes = client.get(f"/internal/productions/{pid}/shots/s1/takes").json()["takes"]
     assert len(takes) == 1
-    selected = client.patch(f"/internal/productions/{pid}/takes/{take.json()['take_id']}",
-                            json={"status": "selected", "score": 0.8})
+    selected = client.patch(
+        f"/internal/productions/{pid}/takes/{take.json()['take_id']}",
+        json={"status": "selected", "score": 0.8},
+    )
     assert selected.status_code == 200 and selected.json()["status"] == "selected"
     over = client.post(f"/internal/productions/{pid}/shots/s2/takes", json={"cost_usd": 100})
     assert over.status_code == 409

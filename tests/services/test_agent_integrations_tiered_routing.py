@@ -52,9 +52,13 @@ def test_tiered_models_for_every_provider(agent_id, gemini, openai, claude):
 
 
 def test_agent_routes_json_override_matches_case_insensitively(vault):
-    vault({"agent_routes_json": json.dumps(
-        {"studio-02-director": {"provider": "anthropic", "model": "claude-opus-5-5"}}
-    )})
+    vault(
+        {
+            "agent_routes_json": json.dumps(
+                {"studio-02-director": {"provider": "anthropic", "model": "claude-opus-5-5"}}
+            )
+        }
+    )
     rec = ai._llm_recommendation_for_agent(CEO)
     assert rec["profile"] == "agent_vault_override"
     assert rec["provider"] == "anthropic" and rec["model"] == "claude-opus-5-5"

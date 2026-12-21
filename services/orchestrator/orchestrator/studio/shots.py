@@ -74,24 +74,28 @@ def plan_production_slices(
                 key = slug(name)
                 if key not in char_ids:
                     char_ids[key] = f"lookdev-character-{key}"
-                    slices.append({
-                        "id": char_ids[key],
-                        "kind": "lookdev_character",
-                        "title": f"Character reference: {name}",
-                        "files": [f"refs/characters/{key}.png"],
-                        "depends_on": [],
-                    })
+                    slices.append(
+                        {
+                            "id": char_ids[key],
+                            "kind": "lookdev_character",
+                            "title": f"Character reference: {name}",
+                            "files": [f"refs/characters/{key}.png"],
+                            "depends_on": [],
+                        }
+                    )
             if shot.location:
                 key = slug(shot.location)
                 if key not in loc_ids:
                     loc_ids[key] = f"lookdev-location-{key}"
-                    slices.append({
-                        "id": loc_ids[key],
-                        "kind": "lookdev_location",
-                        "title": f"Location reference: {shot.location}",
-                        "files": [f"refs/locations/{key}.png"],
-                        "depends_on": [],
-                    })
+                    slices.append(
+                        {
+                            "id": loc_ids[key],
+                            "kind": "lookdev_location",
+                            "title": f"Location reference: {shot.location}",
+                            "files": [f"refs/locations/{key}.png"],
+                            "depends_on": [],
+                        }
+                    )
 
     shot_ids: list[str] = []
     for scene in scenes:
@@ -101,35 +105,41 @@ def plan_production_slices(
             deps = [char_ids[slug(n)] for n in shot.characters]
             if shot.location:
                 deps.append(loc_ids[slug(shot.location)])
-            slices.append({
-                "id": sid,
-                "kind": "shot",
-                "title": f"{scene.title}: {shot.description}",
-                "scene_id": scene.id,
-                "style": shot.style,
-                "vfx": shot.vfx,
-                "duration_s": shot.duration_s,
-                "files": [f"shots/{slug(shot.id)}.mp4"],
-                "depends_on": deps,
-            })
+            slices.append(
+                {
+                    "id": sid,
+                    "kind": "shot",
+                    "title": f"{scene.title}: {shot.description}",
+                    "scene_id": scene.id,
+                    "style": shot.style,
+                    "vfx": shot.vfx,
+                    "duration_s": shot.duration_s,
+                    "files": [f"shots/{slug(shot.id)}.mp4"],
+                    "depends_on": deps,
+                }
+            )
 
     if shot_ids:
-        slices.append({
-            "id": "edit-assembly",
-            "kind": "edit",
-            "title": "Assemble the cut with sound and color",
-            "files": ["edit/cut.mp4"],
-            "depends_on": shot_ids,
-        })
+        slices.append(
+            {
+                "id": "edit-assembly",
+                "kind": "edit",
+                "title": "Assemble the cut with sound and color",
+                "files": ["edit/cut.mp4"],
+                "depends_on": shot_ids,
+            }
+        )
         for ratio in aspect_ratios or ["16:9"]:
             tag = ratio.replace(":", "x")
-            slices.append({
-                "id": f"master-{tag}",
-                "kind": "master",
-                "title": f"Platform master {ratio}",
-                "files": [f"masters/master-{tag}.mp4"],
-                "depends_on": ["edit-assembly"],
-            })
+            slices.append(
+                {
+                    "id": f"master-{tag}",
+                    "kind": "master",
+                    "title": f"Platform master {ratio}",
+                    "files": [f"masters/master-{tag}.mp4"],
+                    "depends_on": ["edit-assembly"],
+                }
+            )
     return slices
 
 
@@ -143,13 +153,13 @@ def plan_production_waves(
     return group_slices_into_waves(ordered)
 
 
-def runtime_issues(scenes: list[Scene], target_runtime_s: float, tolerance: float = 0.1) -> list[str]:
+def runtime_issues(
+    scenes: list[Scene], target_runtime_s: float, tolerance: float = 0.1
+) -> list[str]:
     """Flag a shot list whose total runtime misses the brief's target."""
     total = total_runtime_s(scenes)
     if target_runtime_s <= 0:
         return []
     if abs(total - target_runtime_s) > target_runtime_s * tolerance:
-        return [
-            f"Shot list runs {total:.0f}s; the brief asks for about {target_runtime_s:.0f}s."
-        ]
+        return [f"Shot list runs {total:.0f}s; the brief asks for about {target_runtime_s:.0f}s."]
     return []

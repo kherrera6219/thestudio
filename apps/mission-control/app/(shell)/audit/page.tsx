@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 
 import { PageHeader } from "../../components/page-header";
@@ -17,6 +17,7 @@ import { downloadCsv, downloadJson } from "../../lib/export";
 import { formatDateTime, humanizeState } from "../../lib/format";
 import { productionStatusLabel } from "../../lib/studio";
 import type { OperationsAlertRecord, ProductionActivityEvent } from "../../lib/types";
+import { useLoadData } from "../../lib/use-load-data";
 
 type AuditEntry = {
   id: string;
@@ -155,9 +156,7 @@ export default function AuditPage() {
     }
   }
 
-  useEffect(() => {
-    void load();
-  }, []);
+  useLoadData(load);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();

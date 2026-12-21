@@ -32,6 +32,7 @@ import {
   shotVerdictTone,
   usd,
 } from "../../../lib/studio";
+import { useLoadData } from "../../../lib/use-load-data";
 
 type ChatLine = { role: "user" | "assistant"; content: string };
 
@@ -95,9 +96,7 @@ function ProductionDetail() {
     }
   }, [productionId]);
 
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  useLoadData(reload, { key: productionId });
 
   const status = production?.status ?? "";
   const watching = status === "in_production" || run?.running === true;

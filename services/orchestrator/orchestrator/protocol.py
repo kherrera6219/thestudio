@@ -5,7 +5,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from thefactory_common.tracing import inject_envelope_trace_context
 
@@ -39,7 +39,7 @@ class EnvelopeValidator:
     topics: set[str]
 
     @classmethod
-    def load(cls, settings: Settings) -> "EnvelopeValidator":
+    def load(cls, settings: Settings) -> EnvelopeValidator:
         if not settings.event_schema_path.exists():
             raise ProtocolValidationError(f"event schema not found: {settings.event_schema_path}")
         if not settings.topics_path.exists():
@@ -126,4 +126,4 @@ class EnvelopeValidator:
                 envelope["tracestate"] = raw_fields.get("tracestate")
 
         self.validate(envelope)
-        return envelope
+        return cast("dict[str, Any]", envelope)

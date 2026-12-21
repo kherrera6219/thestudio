@@ -82,54 +82,58 @@ def reserve(
     amount = pr.clean_money(amount_usd, "amount_usd") or 0.0
     month_cap = cap_usd if cap_usd is not None else monthly_cap()
     period = current_period()
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
+        cur.execute(
+            """
                 SELECT status, cost_cap_usd, cost_actual_usd FROM productions
                 WHERE production_id = %s FOR UPDATE
                 """,
-                (production_id,),
-            )
-            row = cur.fetchone()
-            if not row:
-                raise LookupError("production not found")
-            status, cap, actual = row[0], row[1], _num(row[2])
-            if status not in RESERVABLE_STATUSES:
-                raise pr.ProductionError(f"nothing is generated while the production is {status}")
-            cur.execute(
-                """
+            (production_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise LookupError("production not found")
+        status, cap, actual = row[0], row[1], _num(row[2])
+        if status not in RESERVABLE_STATUSES:
+            raise pr.ProductionError(f"nothing is generated while the production is {status}")
+        cur.execute(
+            """
                 SELECT COALESCE(SUM(amount_usd), 0) FROM studio_spend_reservations
                 WHERE production_id = %s AND status = 'reserved'
                 """,
-                (production_id,),
+            (production_id,),
+        )
+        held = _num(cur.fetchone()[0])
+        if cap is not None and actual + held + amount > float(cap) + 1e-9:
+            raise SpendRefused(
+                f"this ${amount:,.2f} job would pass the production's ${float(cap):,.2f} cap "
+                f"(${actual:,.2f} spent, ${held:,.2f} reserved)",
+                scope="production",
             )
-            held = _num(cur.fetchone()[0])
-            if cap is not None and actual + held + amount > float(cap) + 1e-9:
+        if month_cap is not None:
+            committed = _month_committed(cur, period)
+            if committed + amount > month_cap + 1e-9:
                 raise SpendRefused(
-                    f"this ${amount:,.2f} job would pass the production's ${float(cap):,.2f} cap "
-                    f"(${actual:,.2f} spent, ${held:,.2f} reserved)",
-                    scope="production",
+                    f"this ${amount:,.2f} job would pass the ${month_cap:,.2f} monthly cap "
+                    f"(${committed:,.2f} committed in {period})",
+                    scope="monthly",
                 )
-            if month_cap is not None:
-                committed = _month_committed(cur, period)
-                if committed + amount > month_cap + 1e-9:
-                    raise SpendRefused(
-                        f"this ${amount:,.2f} job would pass the ${month_cap:,.2f} monthly cap "
-                        f"(${committed:,.2f} committed in {period})",
-                        scope="monthly",
-                    )
-            reservation_id = pr.new_id("rsv")
-            cur.execute(
-                """
+        reservation_id = pr.new_id("rsv")
+        cur.execute(
+            """
                 INSERT INTO studio_spend_reservations
                     (reservation_id, production_id, purpose, amount_usd, period)
                 VALUES (%s, %s, %s, %s, %s)
                 """,
-                (reservation_id, production_id, pr.clean_text(purpose, 60) or "generation",
-                 amount, period),
-            )
+            (
+                reservation_id,
+                production_id,
+                pr.clean_text(purpose, 60) or "generation",
+                amount,
+                period,
+            ),
+        )
     return {
         "reservation_id": reservation_id,
         "production_id": production_id,
@@ -141,17 +145,16 @@ def reserve(
 
 def release(settings: Settings, reservation_id: str) -> bool:
     """Release an open reservation after a failed job. Returns False if it was not open."""
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 UPDATE studio_spend_reservations
                 SET status = 'released', actual_usd = 0, settled_at = NOW()
                 WHERE reservation_id = %s AND status = 'reserved'
                 """,
-                (reservation_id,),
-            )
-            return cur.rowcount == 1
+            (reservation_id,),
+        )
+        return bool(cur.rowcount == 1)
 
 
 def settle_in_transaction(
@@ -182,29 +185,28 @@ def settle_without_asset(
     not open.
     """
     cost = pr.clean_money(actual_usd, "actual_usd") or 0.0
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 UPDATE studio_spend_reservations
                 SET status = 'settled', actual_usd = %s, settled_at = NOW(),
                     purpose = LEFT(purpose || ' (no asset: ' || %s || ')', 200)
                 WHERE reservation_id = %s AND production_id = %s AND status = 'reserved'
                 """,
-                (cost, pr.clean_text(note, 80) or "lost", reservation_id, production_id),
-            )
-            if cur.rowcount != 1:
-                return False
-            if cost > 0:
-                cur.execute(
-                    """
+            (cost, pr.clean_text(note, 80) or "lost", reservation_id, production_id),
+        )
+        if cur.rowcount != 1:
+            return False
+        if cost > 0:
+            cur.execute(
+                """
                     UPDATE productions
                     SET cost_actual_usd = cost_actual_usd + %s, updated_at = NOW()
                     WHERE production_id = %s
                     """,
-                    (cost, production_id),
-                )
-            return True
+                (cost, production_id),
+            )
+        return True
 
 
 # A job holds its reservation for at most this long: the longest provider poll
@@ -226,11 +228,10 @@ def settle_interrupted(
     safe side and the spend record says why. Takes still marked running from
     the same time are marked failed. Returns how many reservations closed.
     """
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
+        cur.execute(
+            """
                 UPDATE studio_spend_reservations
                 SET status = 'settled', actual_usd = amount_usd, settled_at = NOW(),
                     purpose = LEFT(purpose || ' (interrupted; counted as reserved)', 200)
@@ -239,24 +240,24 @@ def settle_interrupted(
                   AND (%s::text IS NULL OR production_id = %s)
                 RETURNING production_id, amount_usd
                 """,
-                (older_than_s, production_id, production_id),
-            )
-            closed = cur.fetchall()
-            charged: dict[str, float] = {}
-            for pid, amount in closed:
-                charged[pid] = charged.get(pid, 0.0) + _num(amount)
-            for pid, amount in charged.items():
-                if amount > 0:
-                    cur.execute(
-                        """
+            (older_than_s, production_id, production_id),
+        )
+        closed = cur.fetchall()
+        charged: dict[str, float] = {}
+        for pid, amount in closed:
+            charged[pid] = charged.get(pid, 0.0) + _num(amount)
+        for pid, amount in charged.items():
+            if amount > 0:
+                cur.execute(
+                    """
                         UPDATE productions
                         SET cost_actual_usd = cost_actual_usd + %s, updated_at = NOW()
                         WHERE production_id = %s
                         """,
-                        (amount, pid),
-                    )
-            cur.execute(
-                """
+                    (amount, pid),
+                )
+        cur.execute(
+            """
                 UPDATE production_takes
                 SET status = 'failed', updated_at = NOW(),
                     review_notes = COALESCE(review_notes || ' ', '') || '(interrupted)'
@@ -264,18 +265,17 @@ def settle_interrupted(
                   AND updated_at < NOW() - make_interval(secs => %s)
                   AND (%s::text IS NULL OR production_id = %s)
                 """,
-                (older_than_s, production_id, production_id),
-            )
+            (older_than_s, production_id, production_id),
+        )
     return len(closed)
 
 
 def spend_summary(settings: Settings, period: str | None = None) -> dict[str, Any]:
     """Settled and reserved spend for one month against the monthly cap."""
     month = period or current_period()
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
                 SELECT
                     COALESCE(SUM(actual_usd) FILTER (WHERE status = 'settled'), 0),
                     COALESCE(SUM(amount_usd) FILTER (WHERE status = 'reserved'), 0),
@@ -283,9 +283,9 @@ def spend_summary(settings: Settings, period: str | None = None) -> dict[str, An
                     COUNT(*) FILTER (WHERE status = 'reserved')
                 FROM studio_spend_reservations WHERE period = %s
                 """,
-                (month,),
-            )
-            settled, reserved, settled_jobs, open_jobs = cur.fetchone()
+            (month,),
+        )
+        settled, reserved, settled_jobs, open_jobs = cur.fetchone()
     cap = monthly_cap()
     committed = _num(settled) + _num(reserved)
     return {

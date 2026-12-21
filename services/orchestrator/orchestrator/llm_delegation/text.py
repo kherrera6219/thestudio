@@ -1,4 +1,5 @@
 """Text helpers for model calls: redaction, response extraction and JSON recovery."""
+
 from __future__ import annotations
 
 import json
@@ -27,11 +28,8 @@ def _clean_text(value: Any, *, max_length: int = 160, preserve_newlines: bool = 
     return text[:max_length]
 
 
-
 _FENCED_BLOCK_RE = re.compile(r"```[A-Za-z0-9_+-]*\r?\n([\s\S]*?)```")
-_JSON_CONTENT_FIELD_RE = re.compile(
-    r'"(?:content|code|generated_code)"\s*:\s*"((?:\\.|[^"\\])*)"'
-)
+_JSON_CONTENT_FIELD_RE = re.compile(r'"(?:content|code|generated_code)"\s*:\s*"((?:\\.|[^"\\])*)"')
 
 
 def extract_recovered_file_content(raw_text: str, target_path: str = "") -> str | None:
@@ -48,7 +46,7 @@ def extract_recovered_file_content(raw_text: str, target_path: str = "") -> str 
         raw_escaped = match.group(1)
         try:
             unescaped = json.loads(f'"{raw_escaped}"')
-        except Exception:  # noqa: BLE001
+        except Exception:
             unescaped = (
                 raw_escaped.replace("\\n", "\n")
                 .replace("\\t", "\t")
@@ -65,7 +63,17 @@ def extract_recovered_file_content(raw_text: str, target_path: str = "") -> str 
         return max(fences, key=len)
     # 3. For raw non-JSON source replies (not starting with '{' or '['), return as-is if it looks like code
     if not text.lstrip().startswith(("{", "[")):
-        code_markers = ("import ", "export ", "function ", "class ", "const ", "def ", "package ", "<!doctype", "<html")
+        code_markers = (
+            "import ",
+            "export ",
+            "function ",
+            "class ",
+            "const ",
+            "def ",
+            "package ",
+            "<!doctype",
+            "<html",
+        )
         lowered = text.lower()
         if any(marker in lowered for marker in code_markers):
             return text
@@ -76,10 +84,9 @@ def extract_recovered_file_content(raw_text: str, target_path: str = "") -> str 
 # return. Built from ranges rather than written as a literal class so the source
 # of this file never contains a control character itself.
 _CODE_CONTROL_CHARS = "".join(
-    chr(code) for code in list(range(0x00, 0x20)) + [0x7F] if code not in (0x09, 0x0A, 0x0D)
+    chr(code) for code in [*list(range(32)), 127] if code not in (0x09, 0x0A, 0x0D)
 )
 _CODE_CONTROL_CHAR_PATTERN = re.compile(f"[{re.escape(_CODE_CONTROL_CHARS)}]")
-
 
 
 def _extract_openai_text(payload: dict[str, Any]) -> str | None:
@@ -189,12 +196,11 @@ def _find_balanced_json_objects(text: str) -> list[str]:
             if depth == 0:
                 start = index
             depth += 1
-        elif char == "}":
-            if depth > 0:
-                depth -= 1
-                if depth == 0 and start != -1:
-                    spans.append(text[start : index + 1])
-                    start = -1
+        elif char == "}" and depth > 0:
+            depth -= 1
+            if depth == 0 and start != -1:
+                spans.append(text[start : index + 1])
+                start = -1
     return spans
 
 

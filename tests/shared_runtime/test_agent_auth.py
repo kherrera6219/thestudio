@@ -63,6 +63,7 @@ def test_verify_rejects_malformed_header() -> None:
     assert not verify_agent_message(AGENT, SECRET, PAYLOAD, "not-a-valid-header")
     assert not verify_agent_message(AGENT, SECRET, PAYLOAD, "")
 
+
 def test_sign_rejects_empty_identity_or_secret() -> None:
     import pytest
 

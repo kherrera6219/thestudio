@@ -135,10 +135,10 @@ PR 10e.
 
 ## 8. Style
 
-- Python: 4-space indentation, `snake_case`, `PascalCase` classes; Ruff (`E,F,I,B`), line
-  length 100.
-- TypeScript/React: 2-space style, `PascalCase` components, `camelCase` helpers; strict
-  `tsc --noEmit`.
+- Python 3.14: 4-space indentation, `snake_case`, `PascalCase` classes; Ruff (rule families
+  in `pyproject.toml`), `ruff format`, line length 100; `mypy` must stay clean.
+- TypeScript/React on Node 24: 2-space style, `PascalCase` components, `camelCase` helpers;
+  `npm run lint` (tsc, then ESLint) with zero warnings.
 - Commits: imperative, focused, with matching doc updates.
 
 ## 9. Security and configuration

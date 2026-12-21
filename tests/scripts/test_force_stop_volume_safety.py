@@ -25,7 +25,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from force_stop import build_teardown_commands, parse_args  # noqa: E402
+from force_stop import build_teardown_commands, parse_args
 
 MAKEFILE = ROOT / "Makefile"
 
@@ -86,9 +86,7 @@ def test_makefile_down_targets_preserve_volumes(target: str) -> None:
     )
 
 
-@pytest.mark.parametrize(
-    "target", ["down-wipe", "down-condensed-wipe", "monitor-down-wipe"]
-)
+@pytest.mark.parametrize("target", ["down-wipe", "down-condensed-wipe", "monitor-down-wipe"])
 def test_makefile_wipe_targets_exist_and_are_destructive(target: str) -> None:
     assert "down -v" in _makefile_recipe(target)
 

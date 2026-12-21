@@ -62,5 +62,5 @@ which returns placeholder media at no cost.
 
 ## Runtimes
 
-Python 3.14 and Node 24 once PR #106 ("Bring theStudio up to modern code standards")
-merges. Before that, `main` builds on the versions pinned in its Dockerfiles.
+Python 3.14 (`python:3.14-slim-trixie`) and Node 24 (`node:24-alpine3.24`), both pinned by
+digest, since PR #106 (2026-12-21). CI also runs `ruff format --check` and `mypy`.

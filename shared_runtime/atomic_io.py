@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -46,30 +47,29 @@ def file_lock(lock_path: str | os.PathLike[str]) -> Iterator[None]:
     """Acquire an in-process thread lock and an advisory OS file lock on *lock_path*."""
     target = Path(lock_path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    with _path_lock(target):
-        with open(target, "a+b") as fh:
-            if os.name == "nt":
-                import msvcrt
+    with _path_lock(target), open(target, "a+b") as fh:
+        if sys.platform == "win32":
+            import msvcrt
 
-                fh.seek(0, os.SEEK_END)
-                if fh.tell() == 0:
-                    fh.write(b"\x00")
-                    fh.flush()
+            fh.seek(0, os.SEEK_END)
+            if fh.tell() == 0:
+                fh.write(b"\x00")
+                fh.flush()
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
                 fh.seek(0)
-                msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
-                try:
-                    yield
-                finally:
-                    fh.seek(0)
-                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
 
-                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-                try:
-                    yield
-                finally:
-                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
 def _replace_with_retry(src: Path, dest: Path) -> None:
@@ -78,10 +78,11 @@ def _replace_with_retry(src: Path, dest: Path) -> None:
             os.replace(src, dest)
             return
         except PermissionError as exc:
-            is_windows_sharing_violation = os.name == "nt" and exc.winerror in {5, 32}
+            is_windows_sharing_violation = getattr(exc, "winerror", None) in {5, 32}
             if not is_windows_sharing_violation or attempt == 9:
                 raise
             time.sleep(0.01 * (attempt + 1))
+
 
 def atomic_write_bytes(path: str | os.PathLike[str], data: bytes, *, verify: bool = True) -> None:
     """Atomically write ``data`` to ``path`` (temp → fsync → verify → replace → .bak).

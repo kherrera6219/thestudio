@@ -31,56 +31,55 @@ def _make_dummy_settings(**overrides) -> Settings:
         "admin_api_key": "",
         "internal_service_api_key": "",
         "readonly_api_key": "",
-        "extra_api_keys": ""
+        "extra_api_keys": "",
     }
     base.update(overrides)
     return Settings(**base)
 
+
 def test_match_api_key():
-    api_key_roles = {
-        "admin-key": {"admin", "read", "mutate"},
-        "viewer-key": {"read"}
-    }
-    
+    api_key_roles = {"admin-key": {"admin", "read", "mutate"}, "viewer-key": {"read"}}
+
     # Valid key
     assert auth._match_api_key("admin-key", api_key_roles) == {"admin", "read", "mutate"}
     assert auth._match_api_key("viewer-key", api_key_roles) == {"read"}
-    
+
     # Invalid key
     assert auth._match_api_key("invalid-key", api_key_roles) is None
-    
+
     # Empty case
     assert auth._match_api_key("", api_key_roles) is None
+
 
 @pytest.mark.asyncio
 async def test_require_roles_dependency():
     settings = _make_dummy_settings(
-        admin_api_key="admin-key",
-        internal_service_api_key="worker-key"
+        admin_api_key="admin-key", internal_service_api_key="worker-key"
     )
-    
+
     # Test admin requirement
     dep = auth.require_roles(settings, {"admin"})
-    
+
     # Missing header
     with pytest.raises(HTTPException) as exc:
         await dep(x_api_key=None)
     assert exc.value.status_code == 401
-    
+
     # Invalid key
     with pytest.raises(HTTPException) as exc:
         await dep(x_api_key="wrong")
     assert exc.value.status_code == 401
-    
+
     # Insufficient role (worker-key doesn't have admin)
     with pytest.raises(HTTPException) as exc:
         await dep(x_api_key="worker-key")
     assert exc.value.status_code == 403
-    
+
     # Valid
     context = await dep(x_api_key="admin-key")
     assert context.api_key == "admin-key"
     assert "admin" in context.roles
+
 
 @pytest.mark.asyncio
 async def test_require_roles_open_access():

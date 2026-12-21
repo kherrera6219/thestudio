@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 
 import { PageHeader } from "../components/page-header";
@@ -17,6 +17,7 @@ import {
 import { productionStatusLabel, productionStatusTone, usd } from "../lib/studio";
 import { useLastRefreshed } from "../lib/use-last-refreshed";
 import type { GatewayHealth } from "../lib/types";
+import { useLoadData } from "../lib/use-load-data";
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -73,11 +74,7 @@ export default function LaunchPad() {
     }
   }, []);
 
-  useEffect(() => {
-    void loadData();
-    const interval = window.setInterval(() => void loadData(), POLL_INTERVAL_MS);
-    return () => window.clearInterval(interval);
-  }, [loadData]);
+  useLoadData(loadData, { intervalMs: POLL_INTERVAL_MS });
 
   return (
     <div className="page shell-page">

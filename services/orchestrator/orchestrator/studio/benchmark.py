@@ -49,7 +49,12 @@ TEST_BRIEFS: Final[tuple[dict[str, Any], ...]] = (
         "visual_style": "photoreal",
         "target_runtime_s": 65,
         "platforms": ["tiktok", "youtube"],
-        "characters": [{"name": "Hiker", "description": "an adult hiker in a green jacket, face mostly hidden by a hood"}],
+        "characters": [
+            {
+                "name": "Hiker",
+                "description": "an adult hiker in a green jacket, face mostly hidden by a hood",
+            }
+        ],
         "locations": ["mountain campsite at dusk"],
     },
     {
@@ -110,11 +115,15 @@ def score_script(
         if len(good) < len(shots):
             notes.append(f"{len(shots) - len(good)} shots outside {MIN_SHOT_S:g}-{MAX_SHOT_S:g}s")
         first = shots[0]
-        checks["hook"] = 1.0 if first.duration_s <= HOOK_WINDOW_S and first.description.strip() else 0.0
+        checks["hook"] = (
+            1.0 if first.duration_s <= HOOK_WINDOW_S and first.description.strip() else 0.0
+        )
         if not checks["hook"]:
             notes.append(f"no hook in the first {HOOK_WINDOW_S:g}s")
         spoken = [s for s in shots if s.dialogue.strip()]
-        fits = [s for s in spoken if len(s.dialogue.split()) <= s.duration_s * WORDS_PER_SECOND * 1.2]
+        fits = [
+            s for s in spoken if len(s.dialogue.split()) <= s.duration_s * WORDS_PER_SECOND * 1.2
+        ]
         checks["dialogue_pace"] = len(fits) / len(spoken) if spoken else 1.0
         if len(fits) < len(spoken):
             notes.append(f"{len(spoken) - len(fits)} lines too long for their shot")
@@ -136,8 +145,16 @@ def score_script(
     if rights_flags:
         notes.append(f"{rights_flags} rights flags")
     checks["first_draft"] = 1.0 if drafts <= 1 else 0.5 if drafts == 2 else 0.0
-    weights = {"runtime_fit": 20, "shot_lengths": 15, "hook": 15, "dialogue_pace": 10,
-               "cast": 10, "editor_approved": 15, "rights_clear": 10, "first_draft": 5}
+    weights = {
+        "runtime_fit": 20,
+        "shot_lengths": 15,
+        "hook": 15,
+        "dialogue_pace": 10,
+        "cast": 10,
+        "editor_approved": 15,
+        "rights_clear": 10,
+        "first_draft": 5,
+    }
     score = round(sum(weights[k] * checks[k] for k in weights), 1)
     return {
         "score": score,
@@ -169,12 +186,15 @@ def compare(current: dict[str, Any], previous: dict[str, Any] | None) -> dict[st
     deltas = {
         r["key"]: round(r["score"] - before[r["key"]], 1)
         for r in current.get("results") or []
-        if isinstance(before.get(r.get("key")), int | float) and isinstance(r.get("score"), int | float)
+        if isinstance(before.get(r.get("key")), int | float)
+        and isinstance(r.get("score"), int | float)
     }
     avg_now = (current.get("aggregate") or {}).get("average")
     avg_then = (previous.get("aggregate") or {}).get("average")
     return {
         "previous_run_id": previous.get("run_id"),
-        "average_delta": round(avg_now - avg_then, 1) if avg_now is not None and avg_then is not None else None,
+        "average_delta": round(avg_now - avg_then, 1)
+        if avg_now is not None and avg_then is not None
+        else None,
         "briefs": deltas,
     }

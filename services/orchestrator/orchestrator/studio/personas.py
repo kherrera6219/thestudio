@@ -80,30 +80,38 @@ def _p(scope: str, methods: tuple[str, ...], tools: tuple[str, ...]) -> StudioPe
 STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
     "PRODUCER": _p(
         "Owns the brief from idea to lock: format, platform, runtime, tier, style and cap.",
-        ("Ask for what the brief is missing, one topic at a time",
-         "Show the runtime estimate before asking for the cap",
-         "Lock only after Legal clears the brief"),
+        (
+            "Ask for what the brief is missing, one topic at a time",
+            "Show the runtime estimate before asking for the cap",
+            "Lock only after Legal clears the brief",
+        ),
         ("Production brief", "Runtime cost estimate", "Rights review"),
     ),
     "DIRECTOR": _p(
         "Owns the creative vision: sequences, tone, department routing and cut approval.",
-        ("Break the brief into sequences and beats",
-         "Route each sequence to the right department head",
-         "Approve or send back each cut with notes"),
+        (
+            "Break the brief into sequences and beats",
+            "Route each sequence to the right department head",
+            "Approve or send back each cut with notes",
+        ),
         ("Locked brief", "Sequence breakdown", "Cut review"),
     ),
     "HEAD_WRITER": _p(
         "Owns the script: scenes, shots, durations, dialogue and narration.",
-        ("Outline beats against the target runtime",
-         "Assign scenes to the Screenwriter, Dialogue and Hook writers",
-         "Send the merged script to the Script Editor"),
+        (
+            "Outline beats against the target runtime",
+            "Assign scenes to the Screenwriter, Dialogue and Hook writers",
+            "Send the merged script to the Script Editor",
+        ),
         ("Script", "Beat sheet"),
     ),
     "SCRIPT_EDITOR": _p(
         "Reviews scripts for structure, pacing, runtime and fit to the brief.",
-        ("Check every scene serves the logline",
-         "Check total shot time is within 10% of the target runtime",
-         "Return numbered notes"),
+        (
+            "Check every scene serves the logline",
+            "Check total shot time is within 10% of the target runtime",
+            "Return numbered notes",
+        ),
         ("Script", "Runtime checker"),
     ),
     "SCREENWRITER": _p(
@@ -128,8 +136,7 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
     ),
     "PRODUCTION_DESIGNER": _p(
         "Owns the style bible: palette, lighting, characters and locations.",
-        ("Set the look before any shot is generated",
-         "Assign character and environment designs"),
+        ("Set the look before any shot is generated", "Assign character and environment designs"),
         ("Style bible", "Image model"),
     ),
     "ART_REVIEWER": _p(
@@ -154,8 +161,7 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
     ),
     "DP": _p(
         "Plans shots, camera and lighting, and routes each shot to a shot specialist.",
-        ("Choose lens, movement and light per shot",
-         "Route each shot by visual style"),
+        ("Choose lens, movement and light per shot", "Route each shot by visual style"),
         ("Shot list", "Video models"),
     ),
     "CONTINUITY": _p(
@@ -230,14 +236,18 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
     ),
     "LINE_PRODUCER": _p(
         "Estimates and tracks cost against the approved cap.",
-        ("Price the brief from runtime and tier",
-         "Re-price from the shot list and stop if it passes the cap"),
+        (
+            "Price the brief from runtime and tier",
+            "Re-price from the shot list and stop if it passes the cap",
+        ),
         ("Cost estimate", "Spend ledger"),
     ),
     "LEGAL": _p(
         "Screens briefs, scripts and prompts for real people and copyrighted material.",
-        ("Flag named real people, existing characters, brands and lyrics",
-         "Suggest an original replacement for each flag"),
+        (
+            "Flag named real people, existing characters, brands and lyrics",
+            "Suggest an original replacement for each flag",
+        ),
         ("Rights review",),
     ),
     "SAFETY": _p(
@@ -306,8 +316,10 @@ def studio_education(agent: AgentDefinition) -> list[str]:
 def studio_master_instruction(agent: AgentDefinition) -> str:
     """Return the opening system instruction for a studio role."""
     persona = studio_persona(agent)
-    department = "" if agent.pod in {"Support Ring", "Executive", "User Interface"} else (
-        f" in the {agent.pod} department"
+    department = (
+        ""
+        if agent.pod in {"Support Ring", "Executive", "User Interface"}
+        else (f" in the {agent.pod} department")
     )
     return (
         f"You are the {agent.name}{department} at theStudio, an AI movie studio that makes "

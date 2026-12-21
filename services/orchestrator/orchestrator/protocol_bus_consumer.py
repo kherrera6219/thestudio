@@ -23,12 +23,14 @@ into each stream entry:
 Handlers must be ``async`` and accept that single dict. A handler raising is
 logged and swallowed — one bad message must never tear down the lane loop.
 """
+
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any, ClassVar
 
 LOGGER = logging.getLogger(__name__)
 
@@ -36,12 +38,13 @@ try:
     from redis.exceptions import ResponseError as RedisResponseError
     from redis.exceptions import TimeoutError as RedisTimeoutError
 except ModuleNotFoundError:
-
-    class RedisTimeoutError(Exception):
+    # Stand-ins when redis isn't installed (unit tests without the client).
+    class RedisTimeoutError(Exception):  # type: ignore[no-redef]
         pass
 
-    class RedisResponseError(Exception):
+    class RedisResponseError(Exception):  # type: ignore[no-redef]
         pass
+
 
 # Handler signature: async def handler(message: dict[str, Any]) -> None
 Handler = Callable[[dict[str, Any]], Awaitable[None]]
@@ -57,7 +60,7 @@ class ProtocolBusConsumer:
     to read pending entries for the stable consumer first, then new entries.
     """
 
-    PROTOCOLS = ["alpha", "beta", "delta", "sigma", "omega", "rho"]
+    PROTOCOLS: ClassVar[list[str]] = ["alpha", "beta", "delta", "sigma", "omega", "rho"]
 
     def __init__(
         self,
@@ -75,9 +78,7 @@ class ProtocolBusConsumer:
         self.redis = redis_client
         self.agent_id = agent_id
         self.handlers = {
-            proto: handler
-            for proto, handler in handlers.items()
-            if proto in self.PROTOCOLS
+            proto: handler for proto, handler in handlers.items() if proto in self.PROTOCOLS
         }
         self.block_ms = block_ms
         self.count = count
@@ -109,9 +110,7 @@ class ProtocolBusConsumer:
             self.use_consumer_group,
         )
         try:
-            await asyncio.gather(
-                *(self._consume_lane(proto) for proto in self.handlers)
-            )
+            await asyncio.gather(*(self._consume_lane(proto) for proto in self.handlers))
         finally:
             self._running = False
 
@@ -144,9 +143,7 @@ class ProtocolBusConsumer:
                 )
                 continue
             except Exception as exc:
-                LOGGER.warning(
-                    "ProtocolBusConsumer xread failed on lane %s: %s", protocol, exc
-                )
+                LOGGER.warning("ProtocolBusConsumer xread failed on lane %s: %s", protocol, exc)
                 # Back off briefly so a persistent Redis error does not hot-loop.
                 await asyncio.sleep(1.0)
                 continue
@@ -162,8 +159,8 @@ class ProtocolBusConsumer:
     async def _consume_lane_grouped(self, protocol: str, channels: list[str]) -> None:
         handler = self.handlers[protocol]
         await self._ensure_consumer_groups(channels)
-        pending_streams = {channel: "0" for channel in channels}
-        new_streams = {channel: ">" for channel in channels}
+        pending_streams = dict.fromkeys(channels, "0")
+        new_streams = dict.fromkeys(channels, ">")
         while self._running:
             try:
                 records = await self.redis.xreadgroup(
@@ -268,9 +265,7 @@ class ProtocolBusConsumer:
             return False
 
     @staticmethod
-    def _decode_entry(
-        channel: str, entry_id: str, fields: dict[str, Any]
-    ) -> dict[str, Any] | None:
+    def _decode_entry(channel: str, entry_id: str, fields: dict[str, Any]) -> dict[str, Any] | None:
         normalized: dict[str, Any] = {}
         for key, value in (fields or {}).items():
             text_key = key.decode("utf-8", errors="replace") if isinstance(key, bytes) else str(key)

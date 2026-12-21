@@ -33,6 +33,8 @@ def _dpapi_available() -> bool:
 
 
 def _dpapi_protect(data: bytes) -> bytes:
+    if sys.platform != "win32":
+        raise OSError("DPAPI is only available on Windows")
     import ctypes
     from ctypes import wintypes
 
@@ -57,6 +59,8 @@ def _dpapi_protect(data: bytes) -> bytes:
 
 
 def _dpapi_unprotect(blob: bytes) -> bytes:
+    if sys.platform != "win32":
+        raise OSError("DPAPI is only available on Windows")
     import ctypes
     from ctypes import wintypes
 
@@ -109,9 +113,9 @@ def unprotect_key(blob: bytes) -> bytes:
     if blob.startswith(_DPAPI_MAGIC):
         if not _dpapi_available():
             raise RuntimeError("DPAPI-protected key cannot be read on this platform")
-        return _dpapi_unprotect(blob[len(_DPAPI_MAGIC):])
+        return _dpapi_unprotect(blob[len(_DPAPI_MAGIC) :])
     if blob.startswith(_PLAIN_MAGIC):
-        return blob[len(_PLAIN_MAGIC):]
+        return blob[len(_PLAIN_MAGIC) :]
     raise ValueError("unrecognised protected-key format")
 
 
@@ -127,9 +131,7 @@ def _configured_key_source() -> str:
             f"invalid ARTIFACT_SIGNING_KEY_SOURCE={source!r}; expected one of: {expected}"
         )
     if _runtime_environment() == "production" and source != "mounted":
-        raise RuntimeError(
-            "ENVIRONMENT=production requires ARTIFACT_SIGNING_KEY_SOURCE=mounted"
-        )
+        raise RuntimeError("ENVIRONMENT=production requires ARTIFACT_SIGNING_KEY_SOURCE=mounted")
     return source
 
 
@@ -169,9 +171,7 @@ def load_or_create_signing_key(
     if path.exists():
         blob = path.read_bytes()
         if blob.startswith(_PEM_MAGIC):
-            raise ValueError(
-                "raw signing-key PEM requires ARTIFACT_SIGNING_KEY_SOURCE=mounted"
-            )
+            raise ValueError("raw signing-key PEM requires ARTIFACT_SIGNING_KEY_SOURCE=mounted")
         return crypto_signing.private_key_from_pem(unprotect_key(blob))
 
     key = crypto_signing.generate_signing_key()

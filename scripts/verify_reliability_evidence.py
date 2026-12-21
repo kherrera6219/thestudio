@@ -50,7 +50,9 @@ def verify_reliability_evidence(
     _require(isinstance(payload["base_url"], str) and payload["base_url"], "base_url is required")
     _require(
         isinstance(payload["readiness_endpoints"], list)
-        and all(isinstance(endpoint, str) and endpoint for endpoint in payload["readiness_endpoints"]),
+        and all(
+            isinstance(endpoint, str) and endpoint for endpoint in payload["readiness_endpoints"]
+        ),
         "readiness_endpoints must be a non-empty string list",
     )
     _require(

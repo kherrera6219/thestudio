@@ -86,7 +86,12 @@ export function CommandPalette() {
 
   // Debounce query.
   useEffect(() => {
-    const id = window.setTimeout(() => setDebouncedQuery(query), DEBOUNCE_MS);
+    // The results change with the debounced query, so the highlight goes back
+    // to the first item at the same moment.
+    const id = window.setTimeout(() => {
+      setDebouncedQuery(query);
+      setActiveIndex(0);
+    }, DEBOUNCE_MS);
     return () => window.clearTimeout(id);
   }, [query]);
 
@@ -112,20 +117,13 @@ export function CommandPalette() {
     };
   }, [open]);
 
-  // Focus input when opened.
+  // Focus input when opened. close() already cleared the query and highlight,
+  // so the palette always opens empty.
   useEffect(() => {
     if (open) {
-      setQuery("");
-      setDebouncedQuery("");
-      setActiveIndex(0);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open]);
-
-  // Reset active index when items change.
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [debouncedQuery]);
 
   function close() {
     setOpen(false);
@@ -222,7 +220,10 @@ export function CommandPalette() {
     return [...pageResults, ...productionResults, ...agentResults];
   }, [debouncedQuery, productions, agents, navItems]);
 
-  const allItems: PaletteItem[] = isSearching ? searchItems : [...navItems, ...actionItems];
+  const allItems: PaletteItem[] = useMemo(
+    () => (isSearching ? searchItems : [...navItems, ...actionItems]),
+    [isSearching, searchItems, navItems, actionItems],
+  );
 
   // Group items for rendering.
   const grouped: [string, PaletteItem[]][] = useMemo(() => {
@@ -286,6 +287,8 @@ export function CommandPalette() {
             autoComplete="off"
             spellCheck={false}
             aria-label="Command palette search"
+            role="combobox"
+            aria-autocomplete="list"
             aria-expanded="true"
             aria-controls="cmd-palette-list"
             aria-activedescendant={allItems[activeIndex] ? `cmd-item-${allItems[activeIndex].id}` : undefined}
@@ -300,6 +303,7 @@ export function CommandPalette() {
               onClick={() => {
                 setQuery("");
                 setDebouncedQuery("");
+                setActiveIndex(0);
                 inputRef.current?.focus();
               }}
             >

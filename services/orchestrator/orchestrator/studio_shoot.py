@@ -62,8 +62,11 @@ def route_for_shot(
     if winner in available:
         base = routing.route_shot(shot, available, routes=routes)
         return routing.ShotRoute(
-            shot_id=base.shot_id, specialist_id=base.specialist_id, provider=winner,
-            alternate="", shot_type=base.shot_type,
+            shot_id=base.shot_id,
+            specialist_id=base.specialist_id,
+            provider=winner,
+            alternate="",
+            shot_type=base.shot_type,
             reason=f"{winner} won this shot's comparison",
         )
     return routing.route_shot(shot, available, routes=routes, compare=compare)
@@ -144,10 +147,14 @@ async def run_job(
                 await asyncio.to_thread(
                     functools.partial(
                         storage_spend.settle_without_asset,
-                        settings, production_id, rid, paid, note=note,
+                        settings,
+                        production_id,
+                        rid,
+                        paid,
+                        note=note,
                     )
                 )
-            except Exception:  # noqa: BLE001 - keep the original error; the sweeper retries
+            except Exception:
                 LOGGER.warning("could not settle paid job %s", rid, exc_info=True)
         raise
 
@@ -226,14 +233,16 @@ def _reference_images(settings: Any, assets: list[dict[str, Any]]) -> list[dict[
         key = uri.split("/", 3)[3] if uri.count("/") >= 3 else ""
         try:
             data = object_store.get_object(settings, key) if key else None
-        except Exception:  # noqa: BLE001 - a missing reference only weakens the shot
+        except Exception:
             LOGGER.warning("could not load reference %s", uri, exc_info=True)
             data = None
         if data:
-            images.append({
-                "bytesBase64Encoded": base64.b64encode(data).decode("ascii"),
-                "mimeType": str(asset.get("mime_type") or "image/png"),
-            })
+            images.append(
+                {
+                    "bytesBase64Encoded": base64.b64encode(data).decode("ascii"),
+                    "mimeType": str(asset.get("mime_type") or "image/png"),
+                }
+            )
     return images
 
 
@@ -276,11 +285,15 @@ async def run_shoot(
     stop = asyncio.Event()
 
     # 1. References, one at a time: there are few and every shot depends on them.
-    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, kind="image", limit=1000)
+    assets = await asyncio.to_thread(
+        sp.list_assets, settings, production_id, kind="image", limit=1000
+    )
     references = _existing_references(assets)
     jobs = [job for job in plan.reference_jobs(brief, shot_plan) if job.subject not in references]
     report.references_existing += len(plan.reference_jobs(brief, shot_plan)) - len(jobs)
-    earlier = await asyncio.to_thread(_series_references, settings, brief, production_id) if jobs else []
+    earlier = (
+        await asyncio.to_thread(_series_references, settings, brief, production_id) if jobs else []
+    )
     for job in jobs:
         reused = await asyncio.to_thread(
             _reuse_reference, settings, production_id, brief, job, earlier
@@ -291,9 +304,13 @@ async def run_shoot(
             continue
         try:
             asset = await run_job(
-                settings, registry, production_id,
+                settings,
+                registry,
+                production_id,
                 MediaRequest(kind=MediaKind.IMAGE, prompt=job.prompt, aspect_ratio="16:9"),
-                vault, role=job.role, metadata={"subject": job.subject},
+                vault,
+                role=job.role,
+                metadata={"subject": job.subject},
             )
         except storage_spend.SpendRefused as exc:
             report.stop_reason = str(exc)
@@ -321,21 +338,37 @@ async def run_shoot(
     }
 
     async def take_on(
-        shot_id: str, media: MediaRequest, route: routing.ShotRoute, provider: str,
-        refs: list[dict[str, Any]], prompt: str, *, alternate: bool = False,
+        shot_id: str,
+        media: MediaRequest,
+        route: routing.ShotRoute,
+        provider: str,
+        refs: list[dict[str, Any]],
+        prompt: str,
+        *,
+        alternate: bool = False,
     ) -> str:
         """Run one model's attempts for a shot: ok, stop, decision or failed."""
         model = registry.provider_for(MediaKind.VIDEO, provider).model
         request = MediaRequest(
-            kind=media.kind, prompt=media.prompt, duration_s=media.duration_s,
-            aspect_ratio=media.aspect_ratio, style=media.style, options=media.options,
+            kind=media.kind,
+            prompt=media.prompt,
+            duration_s=media.duration_s,
+            aspect_ratio=media.aspect_ratio,
+            style=media.style,
+            options=media.options,
             provider=provider,
         )
         for attempt in range(1, max_attempts + 1):
             take = await asyncio.to_thread(
                 functools.partial(
-                    sp.record_take, settings, production_id, shot_id, status="running",
-                    prompt=prompt, provider=provider, model=model,
+                    sp.record_take,
+                    settings,
+                    production_id,
+                    shot_id,
+                    status="running",
+                    prompt=prompt,
+                    provider=provider,
+                    model=model,
                     metadata={
                         "attempt": attempt,
                         "references": [r.get("asset_id") for r in refs],
@@ -347,36 +380,57 @@ async def run_shoot(
             report.takes += 1
             try:
                 asset = await run_job(
-                    settings, registry, production_id, request, vault,
-                    role="clip", shot_id=shot_id, metadata={"take_id": take["take_id"]},
+                    settings,
+                    registry,
+                    production_id,
+                    request,
+                    vault,
+                    role="clip",
+                    shot_id=shot_id,
+                    metadata={"take_id": take["take_id"]},
                 )
             except storage_spend.SpendRefused as exc:
                 await _fail_take(settings, production_id, take, f"stopped at cap: {exc}")
                 report.stop_reason = str(exc)
                 stop.set()
                 return "stop"
-            except (studio_generation.GenerationBlocked, studio_generation.GenerationEscalated) as exc:
+            except (
+                studio_generation.GenerationBlocked,
+                studio_generation.GenerationEscalated,
+            ) as exc:
                 await _fail_take(settings, production_id, take, str(exc))
                 if alternate:
                     # The shot still has its main take; a refusing alternate is just a loss.
-                    report.failures.append({
-                        "shot_id": shot_id, "provider": provider, "attempt": attempt,
-                        "error": f"alternate refused: {exc}"[:300],
-                    })
+                    report.failures.append(
+                        {
+                            "shot_id": shot_id,
+                            "provider": provider,
+                            "attempt": attempt,
+                            "error": f"alternate refused: {exc}"[:300],
+                        }
+                    )
                     return "failed"
                 report.decisions.append({"shot_id": shot_id, "reason": str(exc)})
                 return "decision"
             except (ProviderError, StorageUnavailable) as exc:
                 await _fail_take(settings, production_id, take, str(exc)[:500])
-                report.failures.append({
-                    "shot_id": shot_id, "provider": provider, "attempt": attempt,
-                    "error": str(exc)[:300],
-                })
+                report.failures.append(
+                    {
+                        "shot_id": shot_id,
+                        "provider": provider,
+                        "attempt": attempt,
+                        "error": str(exc)[:300],
+                    }
+                )
                 continue
             await asyncio.to_thread(
                 functools.partial(
-                    sp.update_take, settings, production_id, take["take_id"],
-                    status="succeeded", asset_id=asset["asset_id"],
+                    sp.update_take,
+                    settings,
+                    production_id,
+                    take["take_id"],
+                    status="succeeded",
+                    asset_id=asset["asset_id"],
                 )
             )
             report.spent_usd += float(asset.get("cost_usd") or 0)
@@ -391,7 +445,9 @@ async def run_shoot(
                 return
             shot_id = str(shot["id"])
             route = route_for_shot(
-                shot, available, routes=routes,
+                shot,
+                available,
+                routes=routes,
                 compare=routing.wants_comparison(mode, first_in_scene=shot_id in first_in_scene),
             )
             prompt = plan.shot_prompt(shot, brief)
@@ -401,25 +457,44 @@ async def run_shoot(
             if images:
                 options["reference_images"] = images
             media = MediaRequest(
-                kind=MediaKind.VIDEO, prompt=prompt, duration_s=float(shot["duration_s"]),
-                aspect_ratio=aspect, style=str(shot.get("style") or ""), options=options,
+                kind=MediaKind.VIDEO,
+                prompt=prompt,
+                duration_s=float(shot["duration_s"]),
+                aspect_ratio=aspect,
+                style=str(shot.get("style") or ""),
+                options=options,
             )
             await asyncio.to_thread(
-                sp.merge_shot_metadata, settings, production_id, shot_id,
+                sp.merge_shot_metadata,
+                settings,
+                production_id,
+                shot_id,
                 {"route": route.to_dict()},
             )
-            await asyncio.to_thread(sp.set_shot_status, settings, production_id, shot_id, "generating")
+            await asyncio.to_thread(
+                sp.set_shot_status, settings, production_id, shot_id, "generating"
+            )
             outcomes = [await take_on(shot_id, media, route, route.provider, refs, prompt)]
             second = route.alternate
             if outcomes[0] == "failed" and not second:
                 # The routed model failed every attempt: fall back to another model.
                 second = next((name for name in available if name != route.provider), "")
             if second and outcomes[0] in {"ok", "failed"} and not stop.is_set():
-                outcomes.append(await take_on(
-                    shot_id, media, route, second, refs, prompt, alternate=True,
-                ))
+                outcomes.append(
+                    await take_on(
+                        shot_id,
+                        media,
+                        route,
+                        second,
+                        refs,
+                        prompt,
+                        alternate=True,
+                    )
+                )
             if "ok" in outcomes:
-                await asyncio.to_thread(sp.set_shot_status, settings, production_id, shot_id, "generated")
+                await asyncio.to_thread(
+                    sp.set_shot_status, settings, production_id, shot_id, "generated"
+                )
                 report.shots_generated += 1
                 if route.alternate and outcomes.count("ok") > 1:
                     report.shots_compared += 1

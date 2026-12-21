@@ -6,7 +6,8 @@ import asyncio
 import json
 import logging
 import time
-from typing import Any, AsyncIterator
+from collections.abc import AsyncIterator
+from typing import Any
 
 LOGGER = logging.getLogger(__name__)
 
@@ -67,9 +68,7 @@ def is_stream_event_allowed(
     event_type = str(event.get("event_type", "")).upper()
     if not include_agent_events and event_type.startswith("AGENT_"):
         return False
-    if mission_id and str(event.get("mission_id") or "") != mission_id:
-        return False
-    return True
+    return not (mission_id and str(event.get("mission_id") or "") != mission_id)
 
 
 async def state_stream_sse_generator(

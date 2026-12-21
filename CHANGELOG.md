@@ -13,6 +13,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Fix: the Compose network `hgr-network` no longer has a fixed name. theStudio and theFactory both named it `hgr-network`, so running both stacks on one machine put their containers on one network where `postgres`, `redis` and `orchestrator` could resolve to either stack.
 - `scripts/validate_documentation.py` checks the roster diagram against `studio/roster.py` instead of factory agent ids; `scripts/generate_build_map.py` writes a dated theStudio build map.
 
+### Modern code standards (2026-12-21)
+
+- Runtimes: the console image moves from Node 22 on Alpine 3.20 (out of support since April 2026) to Node 24 on Alpine 3.24, and the Python services from Python 3.11 on Debian 12 to Python 3.14 on Debian 13. CI, docs, `requires-python`, ruff and mypy target the new versions. **Local setups need Python 3.14 and Node 24.**
+- Dependabot also updates the Dockerfile base images and the images in `deploy/` compose files.
+- Ruff checks more rule families (pyupgrade, ruff, async, simplify, timezone, logging), all Python is ruff-formatted, and CI fails on unformatted code. The format commit is listed in `.git-blame-ignore-revs`.
+- mypy is clean (162 errors before) with untyped function bodies checked, and runs in CI.
+- Mission Control: `npm run lint` runs TypeScript and ESLint 10 with the Next.js, React Hooks and jsx-a11y rules, zero warnings allowed. Pages load data through a shared `useLoadData` hook, and state that effects used to copy around is derived during render.
+- Fixes found on the way: fire-and-forget cost-ledger writes keep a reference until they finish (an unreferenced asyncio task can be garbage collected mid-write); the render master write no longer blocks the event loop; the protocol bus sparkline keeps sliding when no events arrive; the command palette's search box is announced as a combobox.
+- Removed the `restore-full-readme` workflow, a theFactory leftover that would replace the studio README with the factory one.
+
 ### Narration: a narrator for explainers and faceless videos (2026-12-20)
 
 - Shots carry a `narration` line (voice-over), kept in the shot's metadata. The Head Writer gives nearly every shot one for explainers and faceless channels and may use it elsewhere; the Script Editor checks that each line fits its shot and that a narrated type has narration, and Legal reads it with the script. Without a writing model the fallback script narrates the logline and beats.

@@ -8,6 +8,7 @@ Verifies:
 - MissionEvent.event_type is validated against the EventType Literal
 - EventType covers all values emitted by the runtime
 """
+
 from __future__ import annotations
 
 import pytest
@@ -22,6 +23,7 @@ from services.orchestrator.orchestrator.settings import _as_bool
 # ---------------------------------------------------------------------------
 # _as_bool: must accept None (previously annotated as str, not str | None)
 # ---------------------------------------------------------------------------
+
 
 class TestAsBool:
     def test_none_returns_default_false(self):
@@ -46,6 +48,7 @@ class TestAsBool:
 # ---------------------------------------------------------------------------
 # MissionEvent: event_type Literal validation
 # ---------------------------------------------------------------------------
+
 
 def _make_event(event_type: str) -> MissionEvent:
     from datetime import UTC, datetime
@@ -72,9 +75,7 @@ class TestMissionEventType:
         # Get the valid values from the Literal type
         valid: tuple[str, ...] = typing.get_args(EventType)
         for ev in state_events:
-            assert ev in valid, (
-                f"EventType Literal is missing state-transition event '{ev}'"
-            )
+            assert ev in valid, f"EventType Literal is missing state-transition event '{ev}'"
 
     def test_invalid_event_type_rejected_by_pydantic(self):
         import pydantic

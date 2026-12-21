@@ -17,7 +17,10 @@ const electronOnly = process.argv.includes('--electron-only');
 
 function run(cmd, args, env = {}) {
     console.log(`Running: ${cmd} ${args.join(' ')}`);
-    const res = spawnSync(cmd, args, {
+    // A shell is needed so Windows finds npm.cmd/npx.cmd. Node 24 deprecates
+    // passing an args array together with shell: true (DEP0190), so join the
+    // command line here; every argument is a fixed literal without spaces.
+    const res = spawnSync([cmd, ...args].join(' '), {
         env: { ...process.env, ...env },
         stdio: 'inherit',
         shell: true,
