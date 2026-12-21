@@ -1,166 +1,153 @@
 # Architecture Data Flows
 
-Document version: 2026.04.14  
-Last updated: 2026-04-14  
-Status: Canonical  
-Audience: Operators, developers, maintainers, and auditors
+Document version: 2026.12.21
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Developers, operators, and reviewers
 
-This document captures the critical application, identity, and data flows for theFactory. It complements [ARCHITECTURE.md](ARCHITECTURE.md) and [ARCHITECTURE_DIAGRAMS.md](ARCHITECTURE_DIAGRAMS.md) by focusing on runtime movement of requests, credentials, artifacts, telemetry, and persistent state.
+The main flows through theStudio, with where data goes and which checks it passes. Service
+roles are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Flow Catalog
+## Flow catalog
 
-- Mission intake and lifecycle flow
-- Review approval and launch flow
-- Build artifact packaging and retrieval flow
-- Identity and access flow
-- Observability and telemetry flow
+| Flow | Covers |
+|---|---|
+| [Brief intake and lock](#brief-intake-and-lock) | Producer chat, rights review, estimate, cap |
+| [Production run and spend](#production-run-and-spend) | Shots, reservations, prompt screening, QC, sound |
+| [Render, screening and delivery](#render-screening-and-delivery) | Render worker, masters, provenance, approval |
+| [Provider keys](#provider-keys) | How keys get from the vault to a provider call |
+| [Identity and access](#identity-and-access) | Console session, gateway auth, internal keys |
+| [Observability](#observability) | Metrics, logs, traces, live events |
 
-## Mission Intake and Lifecycle Flow
-
-```mermaid
-flowchart LR
-    Operator["Operator / API Client"]
-    MissionControl["Mission Control"]
-    Gateway["API Gateway :8200"]
-    Orchestrator["Orchestrator :8201"]
-    Redis["Redis Streams"]
-    PodWorkers["Pod Workers"]
-    AuditWorker["Audit Worker"]
-    Postgres["PostgreSQL"]
-    Qdrant["Qdrant"]
-
-    Operator --> MissionControl
-    Operator --> Gateway
-    MissionControl --> Gateway
-    Gateway --> Orchestrator
-    Gateway --> Redis
-    Orchestrator --> Postgres
-    Orchestrator --> Redis
-    Redis --> PodWorkers
-    PodWorkers --> Orchestrator
-    PodWorkers --> Qdrant
-    Redis --> AuditWorker
-    AuditWorker --> Orchestrator
-    Orchestrator --> Postgres
-```
-
-Key properties:
-
-- The gateway owns public intake concerns such as auth, idempotency, rate limiting, and correlation IDs.
-- The gateway reserves a `mission_id` against each idempotency key before the internal create call and reconciles ambiguous upstream failures against that reserved identifier on retry.
-- The orchestrator owns mission state, agent routing, approval persistence, build-artifact persistence, and internal operations views.
-- Redis Streams connect the orchestrator, pod workers, protocol bus, audit worker, and optional dedicated runtime containers.
-
-## Review Approval and Mission Launch Flow
+## Brief intake and lock
 
 ```mermaid
 sequenceDiagram
-    participant Operator
-    participant MissionControl
-    participant ReviewRoute as /api/review/approve
-    participant VerifyRoute as /api/review/verify
-    participant Orchestrator
-    participant Postgres
-    participant Gateway
-
-    Operator->>MissionControl: Approve builder or repo review
-    MissionControl->>ReviewRoute: POST approval request (operator session)
-    ReviewRoute->>Orchestrator: POST /internal/review-approvals
-    Orchestrator->>Postgres: upsert review_approvals row
-    Orchestrator-->>ReviewRoute: approval_id + record_path
-    ReviewRoute-->>MissionControl: durable approval record
-    MissionControl->>VerifyRoute: POST approval verification request
-    VerifyRoute->>Orchestrator: GET /internal/review-approvals/{approval_id}
-    Orchestrator-->>VerifyRoute: stored approval record
-    VerifyRoute-->>MissionControl: valid / expired / integrity failure
-    MissionControl->>Gateway: POST /v1/missions with approved bundle
-    Gateway->>Orchestrator: create mission
+    participant C as Console
+    participant G as Gateway
+    participant O as Orchestrator
+    participant L as Text model
+    participant DB as PostgreSQL
+    C->>G: POST /v1/productions/{id}/producer (message, history, vault)
+    G->>O: /internal/productions/{id}/producer
+    O->>L: Producer prompt (studio/producer.py)
+    L-->>O: proposed brief fields + reply
+    O->>DB: brief (editable fields only), status draft
+    C->>G: POST /rights-review
+    O->>L: Legal reviews the brief text
+    O->>DB: verdict bound to a digest of the brief
+    C->>G: POST /lock-brief (cost_cap_usd)
+    O->>O: brief issues? rights verdict current and clear (or override note)?
+    O->>DB: brief_locked, estimate_at_lock, cap
 ```
 
-Key properties:
+- Only the fields in `EDITABLE_BRIEF_FIELDS` can change through the Producer; the content
+  rules cannot.
+- Editing the brief after the rights review makes the verdict stale (the digest no longer
+  matches), so the lock asks for a new review.
+- The server's runtime estimate wins over a lower estimate from the client.
 
-- Review approvals are durable runtime records, not local filesystem receipts.
-- Mission Control signs approval receipts with `APPROVAL_HMAC_SECRET`, persists expiry metadata, and re-validates the stored record before launch.
-- Mission Control depends on `ORCHESTRATOR_INTERNAL_BASE_URL`, `INTERNAL_SERVICE_API_KEY`, and `APPROVAL_HMAC_SECRET` for the approval persistence and verification steps.
-- Approved builder/repo bundles become part of mission metadata and drive later artifact packaging.
-
-## Build Artifact Packaging and Retrieval Flow
-
-```mermaid
-sequenceDiagram
-    participant Orchestrator
-    participant Lifecycle as Mission Lifecycle
-    participant BuildArtifacts as build_artifacts.py
-    participant Postgres
-    participant Gateway
-    participant MissionControl
-
-    Lifecycle->>BuildArtifacts: package source bundle at VERIFIED
-    BuildArtifacts->>Postgres: upsert mission_build_artifacts row
-    Lifecycle->>Orchestrator: gate COMPLETE on successful artifact
-    Gateway->>Orchestrator: GET build-artifact list/detail
-    Orchestrator-->>Gateway: artifact metadata + digest + manifest
-    Gateway-->>MissionControl: public artifact response
-```
-
-Key properties:
-
-- Source-bundle missions package a durable `source_bundle_package` artifact at `VERIFIED`.
-- Completion for source-bundle missions requires both lifecycle success and a successful stored build artifact.
-- Mission Control surfaces artifact status, digest, manifest, storage backend, and size.
-
-## Identity and Access Flow
+## Production run and spend
 
 ```mermaid
 flowchart TB
-    User["Operator / API Client"]
-    IdP["OIDC Provider (optional)"]
-    MissionControl["Mission Control"]
-    UnlockRoute["/api/session/unlock"]
-    Gateway["API Gateway"]
-    Orchestrator["Orchestrator"]
-    Workers["Workers / Internal services"]
-
-    User -->|x-api-key or Bearer token| Gateway
-    User --> MissionControl
-    User -->|MISSION_CONTROL_ADMIN_KEY| UnlockRoute
-    UnlockRoute -->|signed HttpOnly operator session cookie| User
-    MissionControl -->|public API calls| Gateway
-    Gateway -. hybrid/oidc validation .-> IdP
-    MissionControl -->|INTERNAL_SERVICE_API_KEY| Orchestrator
-    Workers -->|INTERNAL_SERVICE_API_KEY| Orchestrator
-    Gateway -->|forward trusted internal call| Orchestrator
+    Start["POST /produce\n(one step per production at a time)"] --> Refs["References\ncharacters, locations"]
+    Refs --> Waves["Shots in waves"]
+    Waves --> Reserve{"Reserve job cost\nproduction cap and monthly cap"}
+    Reserve -->|refused| Hold["Stop: cap reached"]
+    Reserve -->|ok| Screen{"Legal's model read the prompt?"}
+    Screen -->|no, and phrase-only not allowed| HoldP["Hold the shot for a person"]
+    Screen -->|yes| Call["Provider call\nVeo, Grok Imagine, Imagen"]
+    Call -->|refused by provider| Rewrite["Rewrite once, retry"]
+    Call -->|ok| Settle["Store take and asset\nsettle reservation"]
+    Call -->|failed| Release["Release reservation"]
+    Settle --> QC["Creative QC\nscore against the brief, redos within budget"]
+    QC -->|unreviewed| HoldQ["Stop: needs a decision"]
+    QC --> Sound["Narration, effects, score"]
+    Sound --> Render["Render"]
 ```
 
-Key properties:
+- Reservations are rows in `studio_spend_reservations`, taken under a row lock on the
+  production, so concurrent jobs cannot overspend. Interrupted jobs are settled or released
+  when the run resumes.
+- Every take, asset and spend change is written in the same transaction as its charge.
+- Dry runs (`STUDIO_MEDIA_PROVIDER=dry-run`) make placeholders and skip the prompt and QC
+  holds.
 
-- Public mutations terminate at the gateway and are controlled by `AUTH_MODE`.
-- Sensitive Mission Control server routes are guarded by the signed operator session cookie rather than by browser-controlled request headers.
-- Internal worker and Mission Control approval-persistence flows use `INTERNAL_SERVICE_API_KEY`.
-- The gateway and orchestrator both accept `x-request-id` or `x-correlation-id` and echo `X-Correlation-Id`.
+## Render, screening and delivery
 
-## Observability and Telemetry Flow
+```mermaid
+sequenceDiagram
+    participant O as Orchestrator
+    participant S as Object store
+    participant R as Render worker (render-net)
+    participant C as Console
+    O->>S: read selected takes, audio beds, captions
+    O->>R: render job (inputs, cut, platform specs, provenance)
+    R->>R: FFmpeg assemble, loudness, captions, chapters, ai_generated tag, C2PA
+    R-->>O: master files
+    O->>S: store masters, thumbnail
+    O->>O: check_master per platform, provenance manifest
+    C->>O: GET /masters, play in Screening
+    C->>O: POST /review (approve or changes + notes)
+    O->>O: approve needs a publishable master (and every act, for features)
+```
+
+The render worker has no route out of `render-net`: it can only answer the orchestrator.
+
+## Provider keys
 
 ```mermaid
 flowchart LR
-    Services["Gateway / Orchestrator / Pod Workers / Audit / Protocol Bus / Agent Runtime"]
-    Prometheus["Prometheus"]
-    Loki["Loki / Promtail"]
-    Jaeger["Jaeger OTLP"]
-    Grafana["Grafana"]
-    Alertmanager["Alertmanager"]
-
-    Services --> Prometheus
-    Services --> Loki
-    Services --> Jaeger
-    Prometheus --> Grafana
-    Loki --> Grafana
-    Jaeger --> Grafana
-    Prometheus --> Alertmanager
+    Vault["Console vault\nencrypted on disk"] -->|per request| Body["request body: vault {gemini_api_key, xai_api_key, ...}"]
+    Body --> Gateway --> Orch["Orchestrator request scope"]
+    Orch --> Calls["Provider calls for this request only"]
+    Env["Service env\n(GEMINI_API_KEY, XAI_API_KEY, ELEVENLABS_API_KEY)"] -.->|fallback| Orch
 ```
 
-Key properties:
+Keys are never written to `metadata_json`, Redis streams or logs.
 
-- Metrics, logs, and traces are emitted across the control and execution planes.
-- Correlation IDs provide a request-level bridge from gateway/operator actions into downstream traces and logs.
-- Qualification and release evidence are stored under `docs/evidence/` rather than implied by prose-only documentation.
+## Identity and access
+
+```mermaid
+flowchart TB
+    User["Operator / API client"]
+    IdP["OIDC provider (optional)"]
+    Console["Console server routes"]
+    Gateway["API gateway"]
+    Orch["Orchestrator"]
+
+    User --> Console
+    User -->|x-api-key or Bearer token| Gateway
+    Console -->|operator key or INTERNAL_SERVICE_API_KEY| Gateway
+    Console -->|INTERNAL_SERVICE_API_KEY on /internal/*| Orch
+    Gateway -.->|hybrid / oidc validation| IdP
+    Gateway -->|INTERNAL_SERVICE_API_KEY| Orch
+```
+
+- The console's server routes require an operator session (signed cookie from
+  `/api/session/unlock` with `MISSION_CONTROL_ADMIN_KEY`), the desktop app's
+  `x-desktop-auth` token, or the local bypass. The base Compose file sets
+  `OPERATOR_SESSION_BYPASS=true` for local use; `docker-compose.prod.yaml` sets it to `false`.
+- Public mutations go through the gateway under `AUTH_MODE`.
+- Maintenance routes use `ORCHESTRATOR_ADMIN_API_KEY`.
+- The gateway and orchestrator accept `x-request-id` or `x-correlation-id` and echo
+  `X-Correlation-Id`.
+
+## Observability
+
+```mermaid
+flowchart LR
+    Services["Gateway, orchestrator, render worker, protocol bus, dashboard"]
+    Prometheus --> Grafana
+    Prometheus --> Alertmanager
+    Services --> Prometheus
+    Services --> Loki["Loki / Promtail"]
+    Services --> Jaeger["Jaeger (OTLP)"]
+    Heartbeats["Heartbeat loop\nstudio/workload.py"] --> Redis["Redis state stream"] --> SSE["Gateway /v1/stream/state"] --> Console
+```
+
+- `studio_production_transitions_total`, `studio_production_outcomes_total` and
+  `studio_production_last_transition_timestamp` feed the `ProductionStalled` and
+  `ProductionCancellationsHigh` alerts (`deploy/monitoring/prometheus/rules/`).
+- Correlation ids link a console action to downstream traces and logs.

@@ -110,44 +110,60 @@ def validate_migration_guide() -> list[str]:
     return [f"MIGRATION.md missing `{token}`" for token in required_tokens if token not in text]
 
 
+def studio_roster_ids() -> list[str]:
+    """Return every role id declared in the studio roster, in roster order."""
+    roster = REPO_ROOT / "services" / "orchestrator" / "orchestrator" / "studio" / "roster.py"
+    text = roster.read_text(encoding="utf-8") if roster.exists() else ""
+    return re.findall(r'_agent\(\s*\d+,\s*"(STUDIO-\d{2}-[A-Z-]+)"', text)
+
+
 def validate_architecture_diagram_drift() -> list[str]:
-    """Return architecture diagram drift errors against current runtime facts."""
+    """Return architecture diagram drift errors against current runtime facts.
+
+    The roster diagram must name every role in ``studio/roster.py``, and no diagram
+    may describe the removed theFactory pipeline.
+    """
+    roster_ids = studio_roster_ids()
+    errors: list[str] = []
+    if len(roster_ids) != 38:
+        errors.append(f"studio/roster.py: expected 38 roles, found {len(roster_ids)}")
     checks = {
         REPO_ROOT / "docs" / "ARCHITECTURE_DIAGRAMS.md": [
             "Last updated:",
-            "MISSION_FLOW_V2_ENABLED=true",
-            "AGENT-36-GO",
-            "AGENT-37-HASKELL",
-            "AGENT-38-OCAML",
-            "AGENT-41-RQCA",
+            "render-net",
+            *roster_ids,
         ],
-        REPO_ROOT / "docs" / "diagrams" / "07_agent_hierarchy_delegation.mermaid": [
-            "AGENT-01-PM",
-            "AGENT-02-CEO",
-            "AGENT-36-GO",
-            "AGENT-37-HASKELL",
-            "AGENT-38-OCAML",
-            "AGENT-39-DEPABS",
-            "AGENT-40-TESTDATA",
-            "AGENT-41-RQCA",
+        REPO_ROOT / "docs" / "diagrams" / "07_studio_roster.mermaid": roster_ids,
+        REPO_ROOT / "docs" / "diagrams" / "02_container_architecture.mermaid": [
+            "render-worker",
+            "render-net",
         ],
     }
     forbidden_tokens = [
-        "MISSION_FLOW_V2_ENABLED=false",
-        "AGENT-00-",
-        "AGENT-35-SWIFT",
-        "AGENT-36-COSTACCT",
-        "AGENT-37-SBOMGEN",
-        "AGENT-38-CHAINVAL",
+        "AGENT-0",
+        "AGENT-1",
+        "AGENT-2",
+        "AGENT-3",
+        "AGENT-4",
+        "MISSION_FLOW_V2",
+        "LangGraph",
+        "pod-worker",
+        "audit-worker",
+        "sandbox-runner",
+        "Milvus",
     ]
+    diagram_files = [REPO_ROOT / "docs" / "ARCHITECTURE_DIAGRAMS.md"]
+    diagram_files.extend(sorted((REPO_ROOT / "docs" / "diagrams").glob("*.mermaid")))
 
-    errors: list[str] = []
     for path, required_tokens in checks.items():
         text = path.read_text(encoding="utf-8") if path.exists() else ""
         rel_path = path.relative_to(REPO_ROOT)
         for token in required_tokens:
             if token not in text:
                 errors.append(f"{rel_path}: missing current diagram token `{token}`")
+    for path in diagram_files:
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        rel_path = path.relative_to(REPO_ROOT)
         for token in forbidden_tokens:
             if token in text:
                 errors.append(f"{rel_path}: stale diagram token `{token}`")

@@ -34,8 +34,8 @@ Every host port binds to `127.0.0.1` by default.
 | PostgreSQL | `127.0.0.1:5533` | System of record (database `ulr`) | container health check |
 | PgBouncer | `127.0.0.1:${PGBOUNCER_HOST_PORT}` | Connection pool in front of PostgreSQL | container health check |
 | Redis | `127.0.0.1:6480` | Protocol streams, locks, live events | container health check |
-| Qdrant | `127.0.0.1:6434` | Vector search for the story bible and references | container health check |
-| Neo4j | `127.0.0.1:7574` (HTTP), `7787` (Bolt) | Graph store | container health check |
+| Qdrant | `127.0.0.1:6434` | Vector store (health-checked; not used by studio code yet) | container health check |
+| Neo4j | `127.0.0.1:7574` (HTTP), `7787` (Bolt) | Graph store (health-checked; not used by studio code yet) | container health check |
 | Object store (SeaweedFS) | `127.0.0.1:9100` | S3-compatible media and evidence store | container health check |
 | Jaeger | `http://127.0.0.1:16786` | Traces | UI |
 

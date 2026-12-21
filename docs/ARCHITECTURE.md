@@ -1,400 +1,284 @@
-# Architecture — theFactory
+# Architecture — theStudio
 
-Document version: 2026.12.18  
-Last updated: 2026-12-18  
-Status: Canonical  
-Audience: Operators, developers, maintainers, and auditors
+Document version: 2026.12.21
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Developers, maintainers, operators, and AI coding agents
 
-Companion diagrams: [`ARCHITECTURE_DIAGRAMS.md`](ARCHITECTURE_DIAGRAMS.md)
+This document describes how theStudio is built: the services, the studio domain layer, a
+production's path through the code, the data plane, security and observability. Product
+decisions and what each build-out PR added are in
+[STUDIO_FOUNDATION.md](STUDIO_FOUNDATION.md). Diagrams are in
+[ARCHITECTURE_DIAGRAMS.md](ARCHITECTURE_DIAGRAMS.md).
 
----
+## Table of contents
 
-## Table of Contents
-
-- [System Overview](#system-overview)
-- [Runtime Topology](#runtime-topology)
-- [Service Responsibilities](#service-responsibilities)
-- [Mission Lifecycle](#mission-lifecycle)
-- [43-Agent Model](#43-agent-model)
-- [Language Extraction Engine](#language-extraction-engine)
-- [Data Plane](#data-plane)
-- [Event Bus Architecture](#event-bus-architecture)
-- [LangGraph State Machine](#langgraph-state-machine)
-- [Security Architecture](#security-architecture)
-- [Observability Architecture](#observability-architecture)
-- [Contract Artifacts](#contract-artifacts)
-- [Design Decisions (ADRs)](#design-decisions-adrs)
-
----
-
-## System Overview
-
-theFactory is a **43-agent multi-agent software refinery** built on a microservice architecture. Missions (software build requests) enter through the API Gateway, are delegated through an agent hierarchy, processed by language-specialist pod workers (with dependency-safe parallel DAG waves), and completed with audit evidence and tier-matched documentation.
-
-The system is organized into three planes:
-
-| Plane | Components |
-|-------|-----------|
-| **Control Plane** | API Gateway, Orchestrator, Mission Control UI |
-| **Data Plane** | PostgreSQL, Redis, Qdrant, Neo4j, Milvus, SeaweedFS/S3 |
-| **Observability Plane** | Prometheus, Grafana, Loki, Promtail, Alertmanager, Jaeger |
+- [System overview](#system-overview)
+- [Runtime topology](#runtime-topology)
+- [Services](#services)
+- [The studio domain layer](#the-studio-domain-layer)
+- [A production, end to end](#a-production-end-to-end)
+- [Model routing](#model-routing)
+- [Data plane](#data-plane)
+- [Events and the protocol bus](#events-and-the-protocol-bus)
+- [Security](#security)
+- [Observability](#observability)
+- [Contract artifacts](#contract-artifacts)
+- [What was removed from theFactory](#what-was-removed-from-thefactory)
 
 ---
 
-## Runtime Topology
+## System overview
+
+theStudio is a small set of Python services, a Next.js console and a data plane, run
+together with Docker Compose. One service, the orchestrator, holds the studio: every studio
+role is an in-process model call the orchestrator makes, not a separate container. Media
+generation goes out to cloud provider APIs; rendering stays inside the machine in a render
+worker with no network route out.
 
 ```
-╔══════════════════════════════════════════════════════════════════╗
-║                     MISSION CONTROL UI                          ║
-║              Next.js 16 · TypeScript · SSE Transport            ║
-║ Home · Chat · Missions · Agents · Protocol Bus · Builder/Repo   ║
-╚══════════════════════╤═══════════════════════════════════════════╝
-                       │ REST + SSE
-╔══════════════════════▼═══════════════════════════════════════════╗
-║                      API GATEWAY :8200                          ║
-║  FastAPI · Auth (api_key|hybrid|oidc) · Rate limiting           ║
-║  Idempotency (SHA-256/Redis) · Security headers · OTEL traces   ║
-╚══════════╤═══════════════════════════════╤═════════════════════╝
-           │ Internal REST                 │ Redis Streams
-╔══════════▼═════════════════════════════╗ │
-║         ORCHESTRATOR :8201             ║ │
-║  FastAPI · LangGraph StateGraph        ║ │
-║  Postgres checkpointer (optional)      ║ │
-║  43-agent registry + persona profiles  ║ │
-║  Qdrant/Milvus/Neo4j/S3 adapter plane  ║ │
-║  Operations APIs · OTEL traces         ║ │
-╚══════════╤═════════════════════════════╝ │
-           │ Redis Streams          ╔══════▼══════════════════════╗
-           │                       ║   PROTOCOL BUS MCP :8202    ║
-           │                       ║   6-protocol validation      ║
-           │                       ║   alpha/beta/delta/           ║
-           │                       ║   sigma/omega/rho            ║
-           │                       ╚═════════════════════════════╝
-╔══════════▼═════════════════════════════════════════════════════╗
-║                     POD WORKERS                               ║
-║  Pod A · Python / JavaScript / Ruby / PHP                     ║
-║  Pod B · C / C++ / Rust / Zig / Go                            ║
-║  Pod C · Java / C# / Scala / Kotlin                           ║
-║  Pod D · MATLAB / R / Julia / Mathematica / Haskell / OCaml   ║
-║  Language extraction → LogicNode creation → KB write         ║
-╚══════════════════════════════════════════════════════════════╝
-╔══════════════════════════════════════════════════════════════╗
-║                 AUDIT WORKER                                 ║
-║  Verification stream · Completion handoff · Evidence chain   ║
-╚══════════════════════════════════════════════════════════════╝
+Console (Next.js, :3200)  ──►  API gateway (:8200)  ──►  Orchestrator (:8201)
+                                                         │   ├─ studio domain layer (pure)
+                                                         │   ├─ studio services (writing, shoot, QC, sound, render)
+                                                         │   └─ provider adapters ──► Gemini, xAI, ElevenLabs, text LLMs
+                                                         ├──► Render worker (FFmpeg, render-net only)
+                                                         ├──► PostgreSQL (via PgBouncer), Redis, Qdrant, Neo4j
+                                                         └──► Object store (SeaweedFS, S3 API)
+Protocol bus MCP (:8202) ◄─► Redis streams
 ```
 
----
-
-## Service Responsibilities
-
-### API Gateway (`services/api-gateway`, `:8200`)
-
-- **Mission intake:** `POST /v1/missions` with SHA-256 idempotency (24h TTL, Redis-backed)
-- **Auth enforcement:** `AUTH_MODE=api_key|hybrid|oidc`, per-role key validation (admin/operator/reader/worker)
-- **Rate limiting:** 120 req/min sliding window per API key (Redis)
-- **Live transport:** `GET /v1/stream/state` — SSE with `mission_id` filter, `Last-Event-ID` resume, keepalive
-- **Correlation propagation:** accepts `x-request-id|x-correlation-id` and returns `X-Correlation-Id` on proxied responses
-- **Security headers:** `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`
-- **OTel tracing:** Jaeger OTLP export
-- **Proxy:** Forwards `GET /v1/operations/*` to orchestrator internal APIs
-
-### Orchestrator (`services/orchestrator`, `:8201`)
-
-- **Mission state machine:** `QUEUED → RUNNING → VERIFIED → COMPLETE | FAILED`
-- **Lifecycle engines:** shipped defaults currently execute mission-flow v2 first, with optional LangGraph and legacy fallback
-- **Project identity:** every mission now carries a durable `project_id` resolved at intake and persisted on the mission record
-- **Agent registry:** Canonical 43-agent dataset with runtime telemetry + 8-part persona profiles
-- **Pod assignment:** Routes missions to pod streams based on `requested_target_language`
-- **Build/package artifacts:** source-bundle missions package a durable Postgres-backed build artifact at `VERIFIED` with digest, manifest, build log, and retrieval metadata
-- **Durable review approvals:** Builder and repo review approvals persist as orchestrator-backed approval records rather than local filesystem receipts
-- **Agent action ledger:** append-only `agent_action_events` records execution starts/completions, tool usage, persisted outputs, mission mutations, and trace correlation per project, mission, and agent
-- **Operations APIs:** `/internal/operations/summary|agents|agent-integrations|projects/{project_id}/audit-events`
-- **Data-plane adapters:** Qdrant (active), Milvus/Neo4j/object storage (feature-flagged)
-- **OTel tracing:** Jaeger OTLP export
-
-### Protocol Bus MCP (`services/protocol-bus-mcp`, `:8202`)
-
-A six-protocol typed message bus with DLQ, replay detection (409 on duplicate correlation-id), and fail-closed Redis error handling (503 on Redis unavailability).
-
-- **Protocol routing:** Validates and routes alpha/beta/delta/sigma/omega/rho bus messages
-- **Schema enforcement:** JSON Schema validation of event envelopes per `schemas/event.envelope.schema.json`
-- **Replay detection:** Duplicate correlation-id returns `409`
-- **Fail-closed Redis handling:** Redis unavailability returns `503`
-- **Dead-letter queue:** `GET /dlq?protocol=<name>` — inspects failed messages
-- **Sender validation:** `x-agent-id` must match message `sender` field
-
-### Pod Workers (`services/pod-worker`)
-
-- **Language extraction:** Regex-first static analysis (232 patterns, 20 routed language keys) with optional Python AST structural extraction behind `PYTHON_AST_EXTRACTOR_ENABLED`
-- **LogicNode creation:** Per-concept node creation in knowledge base
-- **Agent binding:** `AGENT_BINDING` env var — dedicated workers process only matching missions
-- **Metrics:** `pod_worker_concepts_extracted_total`, `pod_worker_extraction_latency_seconds`, `pod_worker_binding_skips_total`, `pod_worker_internal_auth_rejections_total`
-- **OTel tracing:** Jaeger OTLP export
-
-### Audit Worker (`services/audit-worker`)
-
-- **Verification stream:** Processes `missions.state` Redis stream
-- **Completion handoff:** Persists audit reports through orchestrator audit-report APIs
-- **Evidence chain:** Writes audit records to `mission_audit_reports`; object-storage mirroring remains optional
-
-### Dashboard (`services/dashboard`, `:8280`)
-
-- **Lightweight status UI:** FastAPI + HTML operational status surface
-- **Health aggregation:** Proxies health from all downstream services
-
-### Agent Runtime (`services/agent-runtime`)
-
-- **Dedicated topology worker:** Consumes mission-state events for a single `WORKER_AGENT_ID`
-- **Profile scope:** Enabled by the full dedicated runtime overlay and per-agent container bindings
-- **Telemetry:** Emits per-agent heartbeats, execution metrics, and OTel traces
-
-### Mission Control (`apps/mission-control`, `:3200`)
-
-- **Operator console:** Full Next.js 16 App Router application
-- **Primary operator surfaces:** Home/dashboard, chat intake, missions, projects, agents, protocol bus, databases, repo import, and settings
-- **Grounded review flows:** Workspace builder review and GitHub repo review with durable approval records and mission launch bundles
-- **Project audit timeline:** `Projects` shows per-project audit history with event, mission, agent, service, tool, and duration drill-down backed by the gateway/orchestrator audit APIs
-- **Live transport:** SSE EventSource + polling fallback with `stream|poll|paused` mode indicator
-- **Windowed rendering:** Virtual scrolling for Protocol Bus and agent roster views (high-volume)
-
----
-
-## Mission Lifecycle
-
-### Smelt-Cycle — 7-Phase Progression
-
-| Phase | Event | Trigger |
-|-------|-------|---------|
-| 1 | `MISSION_INTAKE` | `POST /v1/missions` received and deduplicated |
-| 2 | `MISSION_QUEUED` | Persisted to PostgreSQL, stream event published |
-| 3 | `MISSION_GATING` | CEO agent gates and delegates the mission |
-| 4 | `MISSION_RUNNING` | Pod workers active — extraction and LogicNode writes |
-| 5 | `MISSION_FUSION` | Pods complete — results merged, verification initiated |
-| 6 | `MISSION_VERIFIED` | Audit worker confirms artifact integrity |
-| 7 | `MISSION_COMPLETE` | Mission closed with full evidence chain |
-
-### State Machine (LangGraph)
-
-```
-QUEUED ──► RUNNING ──► VERIFIED ──► COMPLETE
-             │                         ▲
-             └──────► FAILED ──────────┘
-```
-
-- **Checkpointer:** Postgres (`LANGGRAPH_CHECKPOINTER=postgres`) or memory (default)
-- **Fail-open:** `LANGGRAPH_FAIL_OPEN=true` — graph failure falls back to legacy lifecycle
-- **Startup rehydration:** In-flight missions recovered on orchestrator restart
-- **Default selection:** LangGraph is not the default shipped runtime path while `MISSION_FLOW_V2_ENABLED=true`
-- **Completion gate:** when mission metadata includes `source_code`, `COMPLETE` requires both orchestration evidence and a successful stored build artifact
-
----
-
-## 43-Agent Model
-
-### Tier Structure
-
-| Tier | Agents | Count |
-|------|--------|-------|
-| Interface | AGENT-01-PM (Project Manager — intake, SOW & build maturity tier) | 1 |
-| Executive | AGENT-02-CEO (Chief Executor) | 1 |
-| Support Ring | AGENT-03 through AGENT-11 + AGENT-39..43 — Broker, Accountant, Security/Crypto, IS/Standards, VC, Compliance, HW, Tester, Deploy, DEPABS, TESTDATA, RQCA, DESIGNER (UI/UX, User Stories/Journeys, Visual QC), AUDIO (Procedural Web Audio SFX/Music) | 14 |
-| Pod A (Dynamic) | Manager, Audit, Python, JS, Ruby, PHP Specialists | 6 |
-| Pod B (Systems) | Manager, Audit, C, C++, Rust, Zig, Go Specialists | 7 |
-| Pod C (Enterprise) | Manager, Audit, Java, C#, Scala, Kotlin Specialists | 6 |
-| Pod D (Mathematical & Functional) | Manager, Audit, MATLAB, R, Julia, Mathematica, Haskell, OCaml Specialists | 8 |
-| **Total** | | **43** |
-
-### Quality, Standards & Parallel Execution Upgrades (`2026-12-18`)
-
-- **Build Maturity Tiers (`build_tiers.py`):** Operators choose **Working Prototype / MVP** (`SPRINT`), **Full Working v1** (`PRODUCTION`), or **Enterprise-Grade** (`REGULATED`) during PM intake.
-- **Industry Standards & Security Engineering (`standards_research.py`, `security_engineering.py`):** `AGENT-06-IS` compiles domain-specific standards dossiers (OWASP ASVS, WCAG 2.2 AA, OpenAPI 3.1, RFC 7807/9457, NIST SP 800-63B/800-57, PCI-DSS v4.0, HIPAA, 12-Factor). `AGENT-05-SECURITY` emits pre-build threat/auth/crypto architecture specs, audits generated bundles statically + via LLM, runs a bounded 1-pass repair (rolling back if functional QC regresses), and blocks delivery on `enterprise_grade` or `SECURITY_QC_ENFORCEMENT_ENABLED=true`.
-- **Experience Design & Visual/Audio QC (`experience_design.py`, `visual_qc.py`):** Task-activated on UI/web/dashboard/game missions. `AGENT-42-DESIGNER` authors user stories, user journeys, and art direction and grades live headless Chromium screenshots from digest-pinned `thefactory/sandbox-browser:1` under unmodified `SANDBOX_SECURITY_FLAGS`. `AGENT-43-AUDIO` designs offline procedural Web Audio SFX/music and mute controls verified by `browser-smoke` and `visual-qc`.
-- **Tiered Documentation Pack (`documentation_pack.py`) & DAG-Wave Parallel Sub-Agents (`sliced_execution.py`):** Grounded Markdown docs (`README.md`, `docs/ARCHITECTURE.md`, `docs/USER_GUIDE.md`/`API.md`, `docs/SECURITY.md`, `docs/STANDARDS_COMPLIANCE.md`, `docs/RUNBOOK.md`) ship matched to `build_tier`. Disjoint dependency-ready slices run in bounded parallel waves (`MAX_PARALLEL_SLICE_WORKERS=3`) with sequential Git commits, while independent pre-build and delivery analyses execute concurrently.
-- **Full 6-Store Knowledge Lake, 6-Lane Protocol Bus & Support Ring Builders (`2026-12-18`):** All six stores stay always-on (`PostgreSQL`, `Redis`, `Qdrant`, `Milvus`, `Neo4j`, `SeaweedFS/S3`). `knowledge_lake.py` dual-mirrors docs and mission lessons (`index_mission_lesson`) to Qdrant + Milvus with automatic Qdrant→Milvus search fallback; `AGENT-06-IS`, `AGENT-05-SECURITY`, and `AGENT-42-DESIGNER` read lessons via `query_agent_context`; `visual_qc.py` mirrors Chromium JPEGs to SeaweedFS; `project_bus.py` queries Neo4j `list_mission_graph` on returning projects. `broker_throttle.py` consumes Protocol `rho` directives to dynamically back off parallel DAG waves, and Support Ring `delta` verdicts (`security_qc`, `visual_qc`) isolate under `support_delta_verdicts` without touching `delta_audit_gate`. Portable `hw_agent.py` profiles replace hardcoded `AW1` defaults (`HW_TARGET_PROFILE=aw1` opt-in), `AGENT-04-ACCOUNTANT` emits `>=75%` warnings & efficiency reports, `record_support_agent_action` writes into digest-chained `agent_action_events`, and delivery builders/gates add `deploy_exporter.generate_deploy_scaffold` (`AGENT-11-DEPLOY`), `compliance_scanner.scan_license_compliance` (`AGENT-08-COMPLIANCE`), `github_pr_exporter.generate_vc_changelog` (`AGENT-07-VC`), `testdata_agent.generate_boundary_test_vectors` (`AGENT-40-TESTDATA`), and `dependency_absorption.run_dependency_hygiene_check` (`AGENT-39-DEPABS`).
-
-### Agent Runtime State Model
-
-Each agent exposes two parallel representations:
-
-**Operational Profile:** runtime state · queue depth · heartbeat age · active mission assignment
-
-**Persona Profile (8-part):**
-1. `job_role` — functional title and scope
-2. `education_certifications` — credential framework
-3. `traits_skills` — competency model
-4. `methods_procedures` — workflow patterns
-5. `tools` — technology stack
-6. `master_instruction` — primary behavioral directive
-7. `protocol` — communication and interaction rules
-8. `api_configuration` — LLM provider/model/parameter config
-
-**Extensions:** `standards_alignment` (NIST AI RMF · ISO/IEC 42001 · OWASP ASVS) · `evidence_sources`
-
-Implementation: `services/orchestrator/orchestrator/agent_personas.py` — each agent is now backed by a single unified `AgentPersona` dataclass record rather than parallel per-field dicts.
-
----
-
-## Language Extraction Engine
-
-Regex-first static analysis with no LLM required for this stage. Python can switch to AST-backed structural extraction behind `PYTHON_AST_EXTRACTOR_ENABLED=true`; JavaScript/TypeScript and Java AST modules remain stubbed and are not part of the shipped runtime path.
-
-| Pod | Languages | Concept Prefix | Patterns |
-|-----|-----------|---------------|---------|
-| A — Dynamic | Python, JavaScript, Ruby, PHP | `DYN-` | ~68 |
-| B — Systems | C, C++, Rust, Zig, Go | `SYS-` | ~54 |
-| C — Enterprise | Java, C#, Scala, Kotlin | `ENT-` | ~35 |
-| D — Mathematical | MATLAB, R, Julia, Mathematica, Haskell, OCaml | `MATH-` | ~75 |
-| **Total** | **20 routed language keys** (TypeScript aliases to JavaScript) | | **232 patterns** |
-
-Concept ID format: `{PREFIX}-{DOMAIN:3d}-{CONCEPT:3d}` — e.g. `DYN-006-001` (async function)
-
-Implementation: `services/pod-worker/pod_worker/concept_catalog.py` · `language_extractor.py`
-
-Go, Haskell, and OCaml now ship as full concrete `SpecialistAgent` subclasses rather than fallback stubs, so specialist routing covers their extracted languages directly.
-
----
-
-## Data Plane
-
-| System | Port | Status | Purpose |
-|--------|------|--------|---------|
-| PostgreSQL | 5533 | ✅ Active | Primary persistence — single application database with versioned migrations |
-| Redis | 6380 | ✅ Active | Streams, rate limiting, idempotency, heartbeats |
-| Qdrant | 6434 | ✅ Active | Knowledge retrieval and vector indexing (PG fallback) |
-| Milvus | 19630 | ✅ Active | Extended vector-store path for retrieval flows; `MILVUS_ENABLED=true` by default |
-| Neo4j | 7574 | ✅ Active | Graph queries for mission/audit relationships; `NEO4J_ENABLED=true` by default |
-| SeaweedFS/S3 (`object-store`) | 9100 (internal 8333) | ✅ Active | Immutable artifact retention (COMPLIANCE Object Lock, legal-hold, 90-day policy); `OBJECT_STORAGE_ENABLED=true` by default |
-
-### Database Schema (PostgreSQL)
-
-The default compose stack provisions one Postgres database (`POSTGRES_DB`, default `ulr`). Core tables are created by versioned migrations under `services/orchestrator/orchestrator/migrations/`, including:
-
-- `missions`
-- `mission_state_events`
-- `mission_pod_assignments`
-- `mission_logicnodes`
-- `mission_knowledge`
-- `mission_audit_reports`
-- `mission_build_artifacts`
-- `review_approvals`
-- `schema_migrations`
-
-### Redis Streams
-
-| Stream | Purpose |
-|--------|---------|
-| `missions.intake` | New mission routing to orchestrator |
-| `missions.state` | Lifecycle state change events |
-| `missions.pod.{A\|B\|C\|D}` | Pod-specific work queues |
-| `agents.heartbeats` | Agent telemetry heartbeats |
-
-The default runtime does not use a separate `missions.audit` stream.
-
----
-
-## Event Bus Architecture
-
-The Protocol Bus MCP enforces a **6-protocol message taxonomy**:
-
-| Protocol | Direction | Purpose |
-|----------|-----------|---------|
-| `alpha` | CEO → Pod Managers | Mission assignment directives |
-| `beta` | Pod Workers → CEO | Mission progress reports |
-| `delta` | Pods ↔ Specialists | Specialist delegation |
-| `sigma` | Any → Operations | Status and health signals |
-| `omega` | Audit → Orchestrator | Verification results |
-| `rho` | System → System | Internal control messages |
-
-All messages must conform to `schemas/event.envelope.schema.json`.
-
----
-
-## LangGraph State Machine
-
-```python
-# Graph structure (services/orchestrator/orchestrator/langgraph_lifecycle.py)
-graph = StateGraph(MissionState)
-graph.add_node("gate", gate_node)       # QUEUED → GATING → RUNNING
-graph.add_node("process", process_node) # RUNNING → FUSION
-graph.add_node("verify", verify_node)   # FUSION → VERIFIED → COMPLETE | FAILED
-graph.add_conditional_edges("gate", route_after_gate)
-graph.add_conditional_edges("process", route_after_process)
-```
-
-**Feature flags:**
-- `LANGGRAPH_ENABLED=false` (default) — zero-risk, uses legacy lifecycle
-- `LANGGRAPH_CHECKPOINTER=postgres` — Postgres-backed checkpointing
-- `LANGGRAPH_FAIL_OPEN=true` — graceful fallback on graph errors
-- `MISSION_FLOW_V2_ENABLED=true` — shipped default runtime path in current compose/env/settings defaults
-
----
-
-## Security Architecture
-
-See [`ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md`](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) for the full decision record.
-
-### Auth Modes
-
-| Mode | Description |
-|------|-------------|
-| `api_key` | API key required for all mutations (default) |
-| `hybrid` | API key or JWT/OIDC bearer accepted |
-| `oidc` | JWT/OIDC bearer required for mutations; API key for internal paths |
-
-### Defense Layers
-
-1. **Network boundary:** API Gateway is the sole public-facing service
-2. **Rate limiting:** 120 req/min per key (Redis sliding window)
-3. **RBAC:** admin · operator · reader · worker role tiers
-4. **Idempotency:** SHA-256 replay-safe mission creation
-5. **SAST/SCA:** Bandit · Trivy · gitleaks · pip-audit in CI
-6. **Container security:** All images run as non-root users
-7. **SBOM generation:** `sbom.spdx.json` via `anchore/sbom-action` in CI
-
----
-
-## Observability Architecture
-
-| Component | Port | Purpose |
-|-----------|------|---------|
-| Prometheus | 9090 | Metrics collection and alerting |
-| Grafana | 3001 | Dashboards and visualization |
-| Alertmanager | 9093 | Alert routing (pager webhook for critical/high) |
-| Loki | 3101 | Log aggregation |
-| Promtail | — | Log shipping agent |
-| Jaeger | 16786 | Distributed trace visualization |
-
-**Instrumented services:** api-gateway · orchestrator · pod-worker · audit-worker · protocol-bus-mcp · dashboard · agent-runtime (full-dedicated profile)
-
----
-
-## Contract Artifacts
-
-| Artifact | Purpose |
-|---------|---------|
-| `schemas/event.envelope.schema.json` | Protocol bus message envelope contract |
-| `schemas/logicnode.schema.json` | Language-agnostic LogicNode contract |
-| `schemas/rir.module.schema.json` | Refined-IR module contract |
-| `schemas/rir.fn.schema.json` | Refined-IR function contract |
-| `protocol/topics.yaml` | Protocol bus topic catalog |
-| `services/orchestrator/orchestrator/migrations/V005_project_audit_event_schema.sql`, `V007_llm_usage_ledger_schema.sql`, `V009_immutable_audit.sql` | Active Postgres audit, LLM usage, and immutable ledger table definitions |
-| `docs/openapi/api-gateway.v1.json` | Gateway OpenAPI spec |
-| `docs/openapi/orchestrator.v1.json` | Orchestrator OpenAPI spec |
-
----
-
-## Design Decisions (ADRs)
-
-| ADR | Decision |
-|-----|---------|
-| [`ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md`](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) | Dual-mode auth: API keys default + JWT/OIDC enterprise path |
-| [`ADR_35_AGENT_RUNTIME_TOPOLOGY_2026-03-04.md`](ADR_35_AGENT_RUNTIME_TOPOLOGY_2026-03-04.md) | Condensed workers default; dedicated-agent profiles are available as optional expansion modes |
-
----
-
-## Brownfield Modernization Architecture (2026-11-13)
-
-- **Workspace & Repository Intelligence (`workspace.py`, `workspace_indexer.py`, `aim_generator.py`, `context_pack.py`):** Imports ZIP/local/Git repositories onto an isolated `baseline` Git branch, builds AST/tree-sitter/structural symbol+call graphs and multi-ecosystem test discovery (`aim.json` under `.thefactory/`), and composes untruncated slice context packs with 1-hop caller/callee context.
-- **Role-Scoped Agent Harness & Offline Dependency Provisioning (`agent_harness.py`, `agent_tools.py`, `dependency_provisioner.py`, `sandbox_exec.py`):** Enables bounded multi-turn file inspection and sandbox test execution (`AGENT_HARNESS_ENABLED_ROLES`), backed by pre-fetched `/deps:ro` caches inside `--network=none` execution containers and hashed into CycloneDX 1.5 SBOMs.
-- **Preservation Gates, Sliced Execution & PR Delivery (`baseline_verification.py`, `equivalence_execution.py`, `sliced_execution.py`, `github_pr_exporter.py`):** Captures existing baseline test pass/fail signatures, curates passing characterisation tests (`thefactory/baseline-tests`), runs PORT dual-run equivalence, commits slices sequentially with crash-resumable checkpoints and `MIGRATION_NOTES.md`, and optionally creates GitHub pull requests using vaulted tokens.
+## Runtime topology
+
+`deploy/docker-compose.yaml` (Compose project `thestudio`) runs:
+
+| Container | Port (host → container) | Networks |
+|---|---|---|
+| `mission-control` (console) | 3200 → 3000 | `hgr-network` |
+| `api-gateway` | 8200 → 8000 | `hgr-network` |
+| `orchestrator` | 8201 → 8001 | `hgr-network`, `render-net` |
+| `render-worker` | none | `render-net` only (`internal: true`, no route out) |
+| `protocol-bus-mcp` | 8202 → 8090 | `hgr-network` |
+| `dashboard` | 8280 → 8080 | `hgr-network` |
+| `postgres`, `pgbouncer` | 5533 → 5432, `PGBOUNCER_HOST_PORT` → 5432 | `hgr-network` |
+| `redis` | 6480 → 6380 (TLS) | `hgr-network` |
+| `qdrant` | 6434 → 6333 | `hgr-network` |
+| `neo4j` | 7574 → 7474, 7787 → 7687 | `hgr-network` |
+| `object-store` (SeaweedFS) | 9100 → 9000 | `hgr-network` |
+| `jaeger` | 16786 → 16686, 4417/4418 → OTLP | `hgr-network` |
+
+All host ports bind to `127.0.0.1` by default. `hgr-network` has no fixed Docker name, so
+Compose names it per project (`thestudio_hgr-network`, `thestudio-app_hgr-network`) and a
+studio stack never shares a network, or service names like `postgres`, with theFactory. Overlays: `docker-compose.dev.yaml`,
+`docker-compose.staging.yaml`, `docker-compose.prod.yaml`, `docker-compose.installer.yaml`
+(the desktop app's published images, project `thestudio-app`) and
+`docker-compose.monitoring.yaml` (Prometheus, Alertmanager, Grafana, Loki, Promtail). See
+[COMPOSE_ENVIRONMENT_PROFILES.md](COMPOSE_ENVIRONMENT_PROFILES.md).
+
+## Services
+
+### API gateway (`services/api-gateway`)
+
+The public front door. It authenticates (`AUTH_MODE` = `api_key`, `hybrid` or `oidc`),
+rate-limits, screens input for prompt injection, and forwards to the orchestrator's
+`/internal/*` routes with `INTERNAL_SERVICE_API_KEY`. Routers: `productions.py`
+(`/v1/productions*`, `/v1/studio/*`), `operations.py` (`/v1/operations/*`) and `system.py`
+(health, metrics, maintenance). It also serves the server-sent event stream
+`/v1/stream/state` from Redis. Model-backed studio steps (Producer, script, benchmark) wait
+up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
+
+### Orchestrator (`services/orchestrator`)
+
+FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
+PostgreSQL pool, applies migrations (`migrations/V001` to `V017`), checks Redis, Qdrant,
+Neo4j and the object store, runs a provider preflight and loads the prompt registry. Three
+background tasks run for its life: the runtime self-heal loop, the agent heartbeat loop
+(`heartbeat_service.py`) and the protocol bus consumer. Routes: `routes/productions.py`
+(the studio), `routes/operations.py` (agents, alerts, events, summary) and
+`routes/internal.py` (heartbeats, maintenance, prompt registry). Details:
+[ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md).
+
+### Render worker (`services/render-worker`)
+
+A small FastAPI service that runs FFmpeg. It accepts render jobs from the orchestrator only
+(`RENDER_WORKER_API_KEY`), on `render-net`, which has no route out. Long films are rendered
+as staged jobs (`/jobs`) so inputs need not fit in one request. It writes masters with
+captions, chapter markers, the embedded `ai_generated` tag and, when `deploy/c2pa` holds a
+signer, C2PA Content Credentials (`render_worker/c2pa_sign.py`). FFmpeg never runs in the
+orchestrator.
+
+### Protocol bus MCP (`services/protocol-bus-mcp`)
+
+Routes typed protocol messages between agents over Redis streams, on six lanes (`alpha`,
+`beta`, `delta`, `sigma`, `omega`, `rho`), with replay protection, deduplication and back
+pressure. See [PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md).
+
+### Dashboard (`services/dashboard`)
+
+A small read-only status page on 8280.
+
+### Console (`apps/mission-control`)
+
+Next.js 16 app router. Screens: Home, Productions (and the production detail page),
+Screening, Agents, Protocol Bus, Alerts, Databases, Audit Log and Settings. The console
+proxies gateway calls through `app/api/gateway/[...path]`, keeps provider keys in an
+encrypted local vault (`app/api/vault`, AES-256-GCM with `MISSION_CONTROL_ADMIN_KEY`) and
+adds them to each studio request. `proxy.ts` checks the host header (DNS rebinding) and
+same-origin writes. The same app is packaged as the Windows desktop app (`electron/`); see
+[ELECTRON_INSTALLER.md](ELECTRON_INSTALLER.md).
+
+## The studio domain layer
+
+`services/orchestrator/orchestrator/studio/` holds the studio's rules as pure functions,
+each with tests in `tests/services/test_studio_*.py`. Only `studio/providers/` touches the
+network.
+
+| Module | Holds |
+|---|---|
+| `roster.py` | The 38 roles, their departments, model tiers (`STUDIO_MODEL_TIER`) and the build PR each came online in |
+| `personas.py` | Each role's persona and the standing rules |
+| `production_tiers.py` | Short, Episode and Feature, and how a runtime maps to a tier |
+| `brief.py` | `ProductionBrief`, content types, styles, `DEFAULT_CONTENT_RULES`, normalization and lock checks |
+| `producer.py` | The Producer's turn: editable brief fields, open questions, prompt and parser, no-model fallback |
+| `rights.py` | Legal and Clearances: phrase screen, model review bound to a digest of the text, lock blockers |
+| `cost.py` | Rates (`STUDIO_RATES_JSON`), runtime and shot-list estimates, the budget gate |
+| `script.py` | Script drafting and review rules, runtime fitting, storyboard prompts, narration lines |
+| `shots.py`, `scheduling.py` | Scenes and shots, and the waves shots can run in |
+| `shoot.py` | Job planning for the shoot, references, redo budget |
+| `routing.py` | Which video model gets which shot (`STUDIO_VIDEO_ROUTES`), alternate takes (`STUDIO_COMPARE_TAKES`) |
+| `qc.py` | Creative QC scoring and redo decisions |
+| `narration.py`, `sound.py` | Narration and the sound pass (effects and score) |
+| `edit.py` | The cut: shot order, timing, audio beds |
+| `episode.py`, `feature.py` | Chapters, cutdowns, thumbnail rules; acts, act masters, trailer, act screening |
+| `bible.py` | Story and style bible, reference search across a series |
+| `platform_specs.py` | Delivery specs per platform and `check_master` |
+| `provenance.py` | Provenance manifest, AI disclosure labels, the delivery gate |
+| `production_records.py` | Production statuses and moves, shot, take and asset rules, the spend check |
+| `storage_policy.py` | Size limits, retention and what a cleanup may delete |
+| `benchmark.py` | Test briefs and script scoring |
+| `workload.py` | What each role is doing now, for heartbeats, the Agents page and alerts |
+| `media_providers.py` | The `MediaProvider` interface, registry and the dry-run provider |
+| `providers/` | Gemini (Veo, Imagen, TTS, Lyria), xAI (Grok Imagine), ElevenLabs adapters |
+
+Around it, orchestrator modules do the I/O: `studio_intake.py` (Producer chat, rights
+review, brief lock), `studio_writing.py` (script, review, rights), `studio_generation.py`
+(one generation call, prompt screening, refusals), `studio_shoot.py` (the shoot),
+`studio_qc.py` (QC, redos and the whole production run), `studio_narration.py`,
+`studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (render, review,
+act review), `studio_storage.py` (cleanup) and `studio_benchmark.py`.
+
+## A production, end to end
+
+1. **Create.** `POST /v1/productions` makes a `draft` row in `productions`.
+2. **Producer.** `POST /v1/productions/{id}/producer` runs one Producer turn: the model
+   proposes brief changes to the editable fields, and the reply lists what is still open.
+3. **Rights and lock.** `POST .../rights-review` stores Legal's verdict bound to a digest of
+   the brief. `POST .../lock-brief` refuses while the brief has issues or the verdict is
+   stale or flagged (unless an override note is given), prices the brief from its runtime,
+   and moves the production to `brief_locked` with the cap.
+4. **Script.** `POST .../script` writes the script and shot list (Head Writer), reviews it
+   (Script Editor), checks it (Legal) and stores the shot plan in `production_scenes` and
+   `production_shots`. The shot-list estimate is compared with the cap; over the cap, the
+   production waits for `POST .../approve-estimate`. Storyboard frames are generated per
+   shot.
+5. **Run.** `POST .../produce` starts `studio_qc.run_production` in the background (one
+   step per production at a time):
+   - **Shoot:** references first, then shots in waves. Each job reserves its cost in
+     `studio_spend_reservations` against the production cap and the monthly cap before it
+     calls a provider, and settles or releases it afterwards. A prompt reaches a paid
+     provider only after Legal's model has read it; a refused prompt is rewritten once.
+   - **QC:** Creative QC scores each take against the brief and decides redos within a
+     budget; unreviewed shots stop the run for a person.
+   - **Narration and sound:** voice lines, effects and a score.
+   - **Thumbnail** (episodes) and **render:** the render worker makes the masters, which
+     are stored in the object store and recorded in `production_assets`.
+   The run report is at `GET .../produce`.
+6. **Screening.** The production is `in_review`. `POST .../review` approves (needs the
+   provenance gate; features need every act approved) or sends it back with notes.
+7. **Delivery.** `delivered`. Masters and their provenance are at `GET .../masters` and
+   `GET .../masters/{asset_id}/provenance`.
+
+Provider keys travel with each request in a `vault` object from the console, are visible
+only to that request's calls, and are never stored.
+
+## Model routing
+
+Text roles call `llm_delegation` (`services/orchestrator/orchestrator/llm_delegation/`),
+which supports Gemini, OpenAI, Anthropic, Ollama and vLLM, with retries, a cost ledger and a
+provider preflight. With `GEMINI_MODEL=gemini-4-tiered`, each role's tier picks the model:
+flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemini-4-hydrogen`
+(`agent_integrations.py`). See [LLM_DELEGATION.md](LLM_DELEGATION.md).
+
+Media calls go through the `MediaProvider` registry. `STUDIO_MEDIA_PROVIDER` picks `gemini`
+or `dry-run`; xAI joins as a second video model when its key is present; ElevenLabs makes
+effects when its key is present.
+
+## Data plane
+
+| Store | Holds |
+|---|---|
+| PostgreSQL 16 (`ulr`, through PgBouncer) | Productions, scenes, shots, takes, assets, spend reservations, benchmark runs, agent heartbeats and action events, the LLM cost ledger, audit tables |
+| Object store (SeaweedFS, S3 API) | Media: references, takes, voice, music, effects, captions, masters, thumbnails |
+| Redis 7 (TLS) | The state stream for live updates, protocol bus streams, task locks |
+| Qdrant | Running and health-checked, but no studio code writes to it yet (carried over from theFactory's knowledge lake) |
+| Neo4j | The same: running and health-checked, unused by the studio so far |
+
+The story bible and reference search (`studio/bible.py`) work on production assets in
+PostgreSQL with token matching, not on vectors.
+
+Schema migrations are plain SQL files applied in order at startup
+(`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations and
+V017 benchmark runs. Tables from theFactory's mission pipeline are still in V001 to V014 and
+unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
+
+## Events and the protocol bus
+
+- The heartbeat loop writes each role's state and current work (from
+  `studio/workload.py`) to the Redis state stream; the gateway streams it to the console.
+- Agent action events are recorded in PostgreSQL and listed at
+  `/v1/operations/agent-events`.
+- The protocol bus carries typed agent messages; the orchestrator's consumer tails the
+  lanes it subscribes to.
+
+## Security
+
+- **Auth:** API keys with roles (`ORCHESTRATOR_API_KEYS`, `mutate` / `read`), an internal
+  service key between services, optional per-role service keys
+  (`STUDIO_NN_ROLE_SERVICE_API_KEY`), and OIDC at the gateway. See
+  [ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md)
+  and [AGENT_SERVICE_KEY_ISOLATION.md](AGENT_SERVICE_KEY_ISOLATION.md).
+- **Keys:** provider keys live only in the console vault and in-flight requests.
+- **Transport:** TLS to PostgreSQL (`verify-full`) and Redis.
+- **Containers:** non-root, `no-new-privileges`, all capabilities dropped.
+- **Rendering:** FFmpeg isolated on a network with no route out; argument lists are built,
+  never shell strings.
+- **Content:** rights screening of brief, script and every prompt; prompt and PII guards on
+  model input.
+- **Provenance:** manifest, embedded tag, optional C2PA signature, platform AI labels.
+
+More: [SECURITY_COMPLIANCE_MODULE.md](SECURITY_COMPLIANCE_MODULE.md) and
+[`../SECURITY.md`](../SECURITY.md).
+
+## Observability
+
+Prometheus metrics on every service (`/metrics`), including `studio_production_*`;
+alert rules in `deploy/monitoring/prometheus/rules/`; OpenTelemetry traces to Jaeger;
+structured JSON logs to Loki. See [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.md) and
+[TRACING.md](TRACING.md).
+
+## Contract artifacts
+
+| Artifact | Where | Check |
+|---|---|---|
+| Gateway and orchestrator OpenAPI | `docs/openapi/*.v1.json` | `python scripts/export_openapi.py --check` |
+| Console API types | `apps/mission-control/app/lib/types/api.gen.ts` | `npm run gen:api`, checked in CI |
+| Event and protocol schemas | `schemas/`, `protocol/topics.yaml` | `python scripts/validate_schemas.py` |
+| Prompt assets | `orchestrator/prompt_assets/` | [PROMPT_REGISTRY_AND_ASSETS.md](PROMPT_REGISTRY_AND_ASSETS.md) |
+
+## What was removed from theFactory
+
+The mission pipeline (intake, Mission Flow v2, LangGraph), the sandbox runner and sandbox
+images, the pod workers, audit worker and agent runtime, the 43 software agents, language
+specialists, repo import and Milvus are gone (build-out PRs 10a to 10e). Some names remain
+in code and configuration (`apps/mission-control`, `FACTORY_IMAGE_TAG`, `FactoryError`,
+`hgr-network`, the unused mission tables and `schemas/mission_charter*`). The factory-era
+documents are in [`archive/factory-era/`](archive/factory-era/README.md).

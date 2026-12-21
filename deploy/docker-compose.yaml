@@ -697,8 +697,10 @@ volumes:
   mission-control-vault:
 
 networks:
+  # No fixed name: Compose prefixes it with the project (thestudio_hgr-network,
+  # thestudio-app_hgr-network), so a theStudio stack never joins theFactory's
+  # hgr-network, where service names like postgres and redis would collide.
   hgr-network:
-    name: hgr-network
     driver: bridge
   internal-net:
     driver: bridge

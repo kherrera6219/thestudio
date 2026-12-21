@@ -98,6 +98,8 @@ volumes:
 networks:
   hgr-monitoring:
     driver: bridge
+  # The repository stack's network (Compose project thestudio). For the desktop
+  # app's stack, use thestudio-app_hgr-network.
   hgr-app:
     external: true
-    name: hgr-network
+    name: thestudio_hgr-network

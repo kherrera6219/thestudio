@@ -1,0 +1,64 @@
+flowchart TB
+    User["You"]
+    P["STUDIO-01-PRODUCER\nProducer"]
+    D["STUDIO-02-DIRECTOR\nDirector"]
+
+    subgraph Story["Story"]
+        S3["STUDIO-03-HEAD-WRITER\nhead"]
+        S4["STUDIO-04-SCRIPT-EDITOR\nreviewer"]
+        S5["STUDIO-05-SCREENWRITER"]
+        S6["STUDIO-06-DIALOGUE"]
+        S7["STUDIO-07-HOOK-WRITER"]
+        S8["STUDIO-08-RESEARCHER"]
+    end
+    subgraph Art["Art and Look"]
+        A9["STUDIO-09-PRODUCTION-DESIGNER\nhead"]
+        A10["STUDIO-10-ART-REVIEWER\nreviewer"]
+        A11["STUDIO-11-CHARACTER-DESIGNER"]
+        A12["STUDIO-12-ENVIRONMENT-DESIGNER"]
+        A13["STUDIO-13-STORYBOARD"]
+    end
+    subgraph Camera["Camera and Shots"]
+        C14["STUDIO-14-DP\nhead"]
+        C15["STUDIO-15-CONTINUITY\nreviewer"]
+        C16["STUDIO-16-SHOT-PHOTOREAL"]
+        C17["STUDIO-17-SHOT-STYLIZED"]
+        C18["STUDIO-18-SHOT-ANIMATION"]
+        C19["STUDIO-19-PERFORMANCE"]
+        C20["STUDIO-20-VFX"]
+    end
+    subgraph Post["Sound and Post"]
+        P21["STUDIO-21-POST-SUPERVISOR\nhead"]
+        P22["STUDIO-22-MIX-REVIEWER\nreviewer"]
+        P23["STUDIO-23-VOICE"]
+        P24["STUDIO-24-COMPOSER"]
+        P25["STUDIO-25-SOUND-EFFECTS"]
+        P26["STUDIO-26-EDITOR"]
+        P27["STUDIO-27-COLORIST"]
+        P28["STUDIO-28-TITLES"]
+    end
+    subgraph Ring["Support ring"]
+        R29["STUDIO-29-LINE-PRODUCER"]
+        R30["STUDIO-30-LEGAL"]
+        R31["STUDIO-31-SAFETY"]
+        R32["STUDIO-32-ARCHIVIST"]
+        R33["STUDIO-33-VERSION-KEEPER"]
+        R34["STUDIO-34-RENDER-WRANGLER"]
+        R35["STUDIO-35-TECHNICAL-QC"]
+        R36["STUDIO-36-CREATIVE-QC"]
+        R37["STUDIO-37-PACKAGER"]
+        R38["STUDIO-38-AUDIENCE"]
+    end
+
+    User <--> P
+    P --> D
+    D --> S3 & A9 & C14 & P21
+    S3 --> S5 & S6 & S7 & S8
+    S4 -.->|reviews| S3
+    A9 --> A11 & A12 & A13
+    A10 -.->|reviews| A9
+    C14 --> C16 & C17 & C18 & C19 & C20
+    C15 -.->|reviews| C14
+    P21 --> P23 & P24 & P25 & P26 & P27 & P28
+    P22 -.->|reviews| P21
+    Ring -.->|cost, rights, safety, QC, packaging| D

@@ -1,34 +1,31 @@
 flowchart TB
-    GW["API Gateway\n(REST Calls)"]
-    Bus["Protocol Bus\n(Redis Streams)"]
-
-    subgraph Orchestrator["Orchestrator Component Boundary"]
-        API["API Layer / Routes\n(FastAPI Controllers)"]
-        Runtime["Runtime Engine\n(lifecycle_interface.py)"]
-        FlowV2["Mission Flow v2 Engine\n(mission_flow_v2.py)"]
-        Registry["Prompt Registry\n(prompt_registry.py)"]
-        Safety["LLM Safety Envelope\n(llm_safety.py)"]
-        Delegator["LLM Delegation Engine\n(llm_delegation.py)"]
-        Cost["LLM Cost Ledger\n(llm_cost_ledger.py)"]
-        RQCA["RQCA / TestData Agent\n(testdata_agent.py / rqca_agent.py)"]
-        Storage["Storage Façade\n(storage.py & storage_*.py)"]
+    subgraph Orchestrator["orchestrator (services/orchestrator/orchestrator)"]
+        Routes["routes/\nproductions.py, operations.py, internal.py"]
+        subgraph Services["studio services"]
+            Intake["studio_intake\nProducer, rights, lock"]
+            Writing["studio_writing\nscript, review"]
+            Shoot["studio_shoot\nreferences, shots"]
+            Gen["studio_generation\none paid call, prompt screen"]
+            QC["studio_qc\nQC, redos, production run"]
+            Sound["studio_narration, studio_sound"]
+            RenderSvc["studio_render\nrender, review, acts"]
+            Other["studio_package, studio_storage,\nstudio_benchmark"]
+        end
+        subgraph Domain["studio/ (pure rules)"]
+            Rules["roster, brief, producer, rights, cost,\nscript, shots, shoot, routing, qc,\nedit, episode, feature, bible,\nprovenance, platform_specs, workload"]
+            Providers["providers/\nGemini, xAI, ElevenLabs"]
+        end
+        LLM["llm_delegation\ntext model routing"]
+        Storage["storage_productions, storage_spend,\nstorage_benchmark, storage_agents\n(on storage_core)"]
+        Heart["heartbeat_service\nagent heartbeats"]
+        Consumer["protocol_bus_consumer"]
     end
 
-    Postgres[(PostgreSQL)]
-    Qdrant[(Qdrant)]
-    Redis[(Redis)]
-
-    GW -->|REST Requests| API
-    API -->|Triggers Transitions| Runtime
-    Runtime -->|Instantiates Engine| FlowV2
-    FlowV2 -->|Loads Prompts| Registry
-    FlowV2 -->|Evaluates Tests| RQCA
-    FlowV2 -->|Queries/Updates State| Storage
-    FlowV2 -->|Invokes Agents| Delegator
-    Delegator -->|Filters Prompts/Responses| Safety
-    Delegator -->|Logs Usage & Costs| Cost
-    Storage -->|SQL Queries| Postgres
-    Storage -->|Vector Indexing| Qdrant
-    Cost -->|Persists Cost Metrics| Postgres
-    Runtime <-->|Pub/Sub Event Bus| Bus
-    RQCA -->|Test Manifest Caching| Redis
+    Routes --> Intake & Writing & QC & RenderSvc & Other
+    QC --> Shoot --> Gen --> Providers
+    QC --> Sound --> Gen
+    QC --> RenderSvc
+    Intake & Writing & QC --> LLM
+    Services --> Rules
+    Services --> Storage
+    Heart --> Rules
