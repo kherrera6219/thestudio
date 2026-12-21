@@ -1,14 +1,17 @@
 # theStudio Foundation
 
-Document version: 2026.12.20
-Last updated: 2026-12-20
+Document number: TS-0.09
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
 theStudio is an AI movie studio built on theFactory's platform. It turns an idea into
 finished video, from short-form clips for TikTok, YouTube Shorts and Facebook up to
 episodes and full films. This document records the product decisions, what was carried
-over from theFactory, and the order the pipeline is being converted in.
+over from theFactory, and how the conversion went, build-out PR by PR. The conversion is
+finished: theFactory's software pipeline is gone, and current state is in
+[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 theStudio is a separate project from theFactory. It shares the core idea of a governed
 multi-agent pipeline, but it does not pull changes from theFactory.
@@ -32,7 +35,7 @@ multi-agent pipeline, but it does not pull changes from theFactory.
 1. **Pitch and brief.** The Producer (`STUDIO-01-PRODUCER`) chats with the person and fills in a `ProductionBrief` (`studio/brief.py`). Open problems become clarifying questions. The person locks the brief and its cost estimate together.
 2. **Script and storyboard.** The Story department writes the script; the storyboard artist draws frames.
 3. **Look development.** Character and location reference art that keeps every shot consistent.
-4. **Shot generation.** Every shot is a slice. Shots wait only on the references they use, so independent shots generate in parallel and a failed shot is retried alone (`studio/shots.py`, reusing `sliced_execution.group_slices_into_waves`).
+4. **Shot generation.** Every shot is a slice. Shots wait only on the references they use, so independent shots generate in parallel and a failed shot is retried alone (`studio/shots.py`, using `studio/scheduling.group_slices_into_waves`, a copy of theFactory's wave scheduler).
 5. **QC.** Technical QC (resolution, frame rate, duration, loudness, captions: `studio/platform_specs.check_master`) and creative QC against the brief.
 6. **Edit and sound.** Assembly, voice, score, effects, color and titles.
 7. **Screening.** The person reviews the finished cut.
@@ -41,13 +44,13 @@ multi-agent pipeline, but it does not pull changes from theFactory.
 ## The studio domain layer
 
 All studio vocabulary lives in `services/orchestrator/orchestrator/studio/`. The modules are
-pure and side-effect free, so the mission pipeline can adopt them phase by phase.
+pure and side-effect free; the `studio_*` service modules next to them do the I/O.
 
 | Module | Replaces in theFactory | What it holds |
 |---|---|---|
 | `roster.py` | `agent_registry.py` (43 software agents) | 38 studio roles: Producer, Director, four departments (Story, Art and Look, Camera and Shots, Sound and Post) each with a head and a reviewer, craft specialists, and a support ring. The factory agents were removed in PR 10d |
-| `production_tiers.py` | `build_tiers.py` | Short (15 s to 3 min), Episode (3 to 30 min), Feature (30 min and up), mapped onto the existing `DepthMode` values |
-| `brief.py` | The SOW / feature contract | `ProductionBrief`, `normalize_brief`, the rights screen, `lock_brief`, and `brief_to_sow`, which expresses a brief in the SOW fields the current pipeline reads |
+| `production_tiers.py` | `build_tiers.py` | Short (15 s to 3 min), Episode (3 to 30 min), Feature (30 min and up) |
+| `brief.py` | The SOW / feature contract | `ProductionBrief`, `normalize_brief`, the rights screen, `lock_brief`, and `brief_to_sow` (a leftover from the conversion, which expressed a brief in theFactory's SOW fields) |
 | `platform_specs.py` | Toolchain syntax gates | Delivery specs for TikTok, YouTube Shorts, Instagram and Facebook Reels, YouTube, Facebook and a film master, plus `check_master` |
 | `shots.py` | Slice planning for code files | `Scene`, `Shot`, and slice planning from look development through masters |
 | `cost.py` | `sow_estimator.py`, `llm_cost_ledger.py` (tokens) | Cost per production from the shot list and configured rates, and the budget gate |
@@ -410,8 +413,8 @@ stops a production: without an ElevenLabs key the effects are skipped and the re
 
 ## What carried over unchanged
 
-The API gateway and auth, the six-lane protocol bus, the knowledge store (Qdrant), the audit
-ledger, the encrypted vault, cost tracking, observability, the desktop app and the console
+The API gateway and auth, the six-lane protocol bus (only the Rho lane carries traffic now),
+the knowledge stores (Qdrant and Neo4j, running but unused), the audit ledger, the encrypted vault, cost tracking, observability, the desktop app and the console
 shell are kept from theFactory v2.3.0.
 
 ## Branding and isolation from theFactory
@@ -419,13 +422,17 @@ shell are kept from theFactory v2.3.0.
 - Console: **theStudio Console** (was theFactory Mission Control). Desktop app id
   `com.thestudio.console`, so installing it never replaces a theFactory install.
 - Docker: the base compose file sets `name: thestudio`, and the desktop app uses the
-  `thestudio-app` project, so the two stacks never share containers, networks or volumes.
+  `thestudio-app` project, so the two stacks never share containers or volumes. The app
+  network has no fixed name (it becomes `thestudio_hgr-network`), so it never joins
+  theFactory's `hgr-network` either.
 - Published service images are `ghcr.io/<owner>/thestudio-*`.
 - theStudio has its own host ports (console 3200, gateway 8200, orchestrator 8201, MCP 8202, dashboard 8280, and every data service shifted by 100), so both stacks can run on one machine.
 
-## Conversion order
+## Conversion order (done)
 
-1. **Foundation (this change).** Rebrand, isolation from theFactory, and the studio domain layer with tests.
+All steps but the optional eighth were completed between PR #56 and build-out PR 13 (#100), 2026-12-20.
+
+1. **Foundation.** Rebrand, isolation from theFactory, and the studio domain layer with tests.
 2. **Pipeline swap.** Replace the intake, delegation and build phase handlers with the brief, the roster and shot planning; load `STUDIO_ROSTER` as the live registry.
 3. **Strip.** Remove the language extractors in `services/pod-worker`, the language sandbox images, code benchmarks, SBOM and patch exports, and language docs once nothing references them.
 4. **First video, end to end.** One video provider, one voice provider, FFmpeg assembly in the render container, 9:16 and 16:9 masters with captions.

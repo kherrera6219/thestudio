@@ -1,11 +1,24 @@
 # Prompt Registry and Prompt Assets
 
-Document version: 2026.07.03
-Last updated: 2026-07-03
+Document number: TS-4.06
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical
 Audience: Developers
 
-This document was rewritten on 2026-07-03 — the previous version described a `PromptRegistry` class, a `PromptNotFoundError` exception, a `{AGENT_KEY}_{ROLE}_{VERSION}.txt` naming convention, and a subdirectory taxonomy (`system/`, `mission/`, etc.) — none of which exist. It also omitted the real SHA-256 integrity-manifest feature, which does exist.
+**Where studio prompts live.** theStudio's prompts are built in code, next to the logic
+that parses the answers: `studio/producer.py` (Producer chat), `studio/script.py`,
+`studio/episode.py` and `studio/feature.py` (scripts and outlines), `studio/shoot.py` and
+`studio_shoot.py` (shot prompts), `studio/qc.py` and `studio_qc.py` (Creative QC),
+`studio/narration.py`, `studio_package.py` (thumbnail) and `studio/rights.py` (rights
+checks). The persona system prompts come from `studio/personas.py`.
+
+**What the registry holds.** The registry below still loads at startup, but the twelve
+assets in `prompt_assets/` are theFactory's (CEO delegation, codegen, pod audit and so
+on) and nothing in theStudio renders them. They stay because the production audit
+(`AI-001`) expects at least five registry files. Moving the studio prompts into the
+registry, with the integrity manifest, is the way to get versioned, tamper-evident studio
+prompts.
 
 ## Real Design
 
@@ -36,7 +49,7 @@ def load_prompt_assets(directory: Path | None = None) -> int: ...
 
 ## Asset Files
 
-Prompt assets are flat JSON files under `services/orchestrator/orchestrator/prompt_assets/`, named `{prompt_id}.v{N}.json` (e.g. `ceo_delegation.v1.json`, `pm_feature_contract.v1.json`, `pod_audit_verdict.v1.json`) — no subdirectory taxonomy, no `.txt` extension. Each file's JSON shape maps directly to `PromptAsset`'s fields: `prompt_id`, `version`, `owner_agent_id`, `template`, `variables`, `change_note`, `created_at`.
+Prompt assets are flat JSON files under `services/orchestrator/orchestrator/prompt_assets/`, named `{prompt_id}.v{N}.json` (for example `ceo_delegation.v1.json`) — no subdirectory taxonomy, no `.txt` extension. Each file's JSON shape maps directly to `PromptAsset`'s fields: `prompt_id`, `version`, `owner_agent_id`, `template`, `variables`, `change_note`, `created_at`.
 
 ## Integrity Manifest (SHA-256 Fingerprinting)
 
@@ -46,10 +59,10 @@ An optional `prompt_assets/manifest.json` maps `{prompt_id: expected_sha256}`. W
 - `PROMPT_INTEGRITY_ENFORCED=true` additionally requires every asset to *have* a manifest entry — an asset with no manifest record is rejected too under strict mode.
 - With no manifest file present at all, loading behaves exactly as it did before the manifest feature existed (no integrity checks, full backward compatibility).
 
-This is the real audit-traceability mechanism this document previously omitted: every LLM call that renders a registered prompt can attach `PromptAsset.sha256`/`version`/`prompt_id` to the chain trace, giving a tamper-evident record of exactly which prompt template produced a given LLM call.
+This is the real audit-traceability mechanism this document previously omitted: every model call that renders a registered prompt can attach `PromptAsset.sha256`/`version`/`prompt_id` to the chain trace, giving a tamper-evident record of exactly which prompt template produced a given LLM call.
 
 ## Adding a New Prompt
 
 1. Create `prompt_assets/{prompt_id}.v1.json` with `prompt_id`, `template`, `variables`, `owner_agent_id`, `change_note`, `created_at`.
 2. If an integrity manifest is in use, add the new asset's SHA-256 to `prompt_assets/manifest.json` (compute it the same way `PromptAsset.__post_init__` does: SHA-256 of the raw template string).
-3. Reference the asset by `prompt_id` via `prompt_registry.get(prompt_id).render(**variables)` from the generator that needs it.
+3. Reference the asset by `prompt_id` via `prompt_registry.get(prompt_id).render(**variables)` from the studio module that needs it.

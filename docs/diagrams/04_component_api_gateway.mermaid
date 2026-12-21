@@ -1,26 +1,19 @@
 flowchart TB
-    Operator["Operator / MC UI"]
-    Client["External API Client"]
-
-    subgraph Gateway["API Gateway Component Boundary"]
-        Entry["ASGI Server\n(Uvicorn / FastAPI)"]
-        Auth["Auth Manager\n(Bearer / API-Key / OIDC)"]
-        Limiter["Rate Limiter\n(Sliding Window)"]
-        Idemp["Idempotency Filter\n(SHA-256 Validation)"]
-        Stream["SSE Stream Controller\n(v1/stream/state)"]
-        Proxy["REST Proxy Router\n(/v1/operations/*)"]
+    Client["Console or API client"]
+    subgraph Gateway["api-gateway (services/api-gateway/api_gateway)"]
+        MW["middleware.py\nrequest ids, security headers, CORS"]
+        Auth["auth\nAUTH_MODE: api_key | hybrid | oidc"]
+        Rate["rate limits\nper-minute read and write limits"]
+        Prod["routers/productions.py\n/v1/productions*, /v1/studio/*"]
+        Ops["routers/operations.py\n/v1/operations/*"]
+        Sys["routers/system.py\nhealth, readyz, metrics, maintenance"]
+        SSE["/v1/stream/state\nserver-sent events"]
     end
+    Orch["orchestrator /internal/*"]
+    Redis["Redis state stream"]
 
-    Redis[(Redis Cache & Lock)]
-    Orch["Orchestrator\nFastAPI :8201"]
-
-    Operator & Client -->|Requests| Entry
-    Entry -->|Validates Keys/Tokens| Auth
-    Auth -->|Check Rate Limits| Limiter
-    Limiter -->|Query Window| Redis
-    Entry -->|Inspect IDEMPOTENCY-KEY| Idemp
-    Idemp -->|Check/Set Lock| Redis
-    Entry -->|Live Subscription| Stream
-    Stream <-->|Polls Health & Events| Redis
-    Entry -->|Route Ops| Proxy
-    Proxy -->|Forward Calls| Orch
+    Client --> MW --> Auth --> Rate
+    Rate --> Prod & Ops & Sys & SSE
+    Prod -->|INTERNAL_SERVICE_API_KEY| Orch
+    Ops --> Orch
+    SSE --> Redis

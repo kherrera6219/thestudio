@@ -1,11 +1,12 @@
 # Schema Registry and Versioning
 
-Document version: 2026.07.03
-Last updated: 2026-07-03
+Document number: TS-3.07
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical (Governance)
 Audience: Service developers, agent developers, schema authors, integrators
 
-This document defines how theFactory manages the lifecycle of JSON schemas: how they are stored, referenced, versioned, evolved, and retired. It applies to event envelopes, mission artifacts, IR node types, audit records, and any other structured data exchanged between services.
+This document defines how theStudio manages the lifecycle of JSON schemas: how they are stored, referenced, versioned, evolved, and retired. It applies to event envelopes, production records, audit records, and any other structured data exchanged between services.
 
 ## Table of Contents
 
@@ -24,7 +25,7 @@ This document defines how theFactory manages the lifecycle of JSON schemas: how 
 
 ## Why Governance Matters
 
-Schemas are the contracts between services. theFactory has multiple long-running services (api-gateway, orchestrator, pod-worker, audit-worker, protocol-bus-mcp, mission-control) that exchange structured messages. Without governance:
+Schemas are the contracts between services. theStudio has several long-running services (api-gateway, orchestrator, render-worker, protocol-bus-mcp, the console) that exchange structured messages. Without governance:
 
 - Producers add fields and break consumers
 - Consumers reject unknown fields and break producers
@@ -48,7 +49,18 @@ schemas/
   rir.module.schema.json
 ```
 
-This is the current, actual contents of `/schemas/` as of 2026-07-03 — a prior version of this list included ~20 additional schema files (AIM, dependency-absorption, RIR concept nodes, workspace/patch/test-environment manifests, approval records, evidence bundles) that were never implemented. Several of those artifacts exist as plain dicts with a `schema_version` string key instead of a registered JSON Schema file (e.g. the Application Intelligence Map — see `APPLICATION_INTELLIGENCE_MAP.md`'s "Schema Reference" section). If one of those artifact types needs a real JSON Schema in the future, add it here and follow the naming convention below; don't assume the file already exists based on an older version of this document.
+Only `event.envelope.schema.json` is used by theStudio (heartbeat telemetry, see
+[PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md)). The other five describe theFactory's
+software pipeline (LogicNodes, mission charters, the refined IR) and are still checked by
+`scripts/validate_schemas.py` (and the production audit expects `logicnode.schema.json`), but
+no studio code reads or writes them. They can be retired
+with the steps under "Deprecation and Retirement".
+
+Studio data (briefs, shot plans, takes, render timelines, provenance manifests) is shaped
+by Pydantic models and dataclasses in the code, not by files here: see
+[MODELS_AND_DOMAIN_SCHEMA.md](MODELS_AND_DOMAIN_SCHEMA.md). A studio artifact that leaves
+the system, such as the provenance manifest, should get a schema here when its shape needs
+to be guaranteed to outside readers.
 
 Schemas in `docs/archive/` are historical reference only. They are not consumed at runtime.
 
@@ -70,7 +82,7 @@ The `version` segment in the filename is `v1`, `v2`, etc. — major-version only
 
 ## Versioning Rules
 
-theFactory schemas use **semantic versioning constrained to the major version in the filename**:
+theStudio schemas use **semantic versioning constrained to the major version in the filename**:
 
 - **`v1` to `v1` (in-place):** Backward-compatible additions. New optional fields. New enum values that consumers tolerate. Field documentation updates.
 - **`v1` to `v2` (new file):** Breaking changes. Renamed fields, removed fields, type changes, required-field additions, semantic changes.
@@ -186,7 +198,7 @@ The `validate_documentation.py` script catches drift between `/schemas/` and the
 
 ## Standards Basis
 
-theFactory's schema governance follows these external references:
+theStudio's schema governance follows these external references:
 
 - **JSON Schema Draft 2020-12** — the schema dialect
 - **Semantic Versioning 2.0.0** — versioning rules

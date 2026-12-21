@@ -1,7 +1,8 @@
-# PR Review Checklist — theFactory / Holy Grail Refinery
+# PR Review Checklist — theStudio
 
-Document version: 2026.04.14  
-Last updated: 2026-04-14  
+Document number: TS-6.09
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical  
 Audience: Authors, reviewers, and maintainers
 
@@ -23,19 +24,21 @@ Use this checklist for every pull request. The author fills it out; the reviewer
 - [ ] The diff matches the task and does not introduce unrelated scope
 - [ ] Edge cases and failure paths are handled explicitly
 
-### Extractors
-- [ ] Fixture comparison included for extractor changes
-- [ ] Golden extractor tests pass
-- [ ] Extraction method / fallback behavior stays accurate
+### Money, rights and provenance
+- [ ] Every paid provider call is covered by a spend reservation, and a failed call releases it unless the provider charged
+- [ ] Caps (per production and `STUDIO_MONTHLY_CAP_USD`) cannot be bypassed by the change
+- [ ] Rights checks and Creative QC still fail closed outside dry runs
+- [ ] Masters still carry the provenance manifest, the AI label and the C2PA signature when signing is on
+- [ ] Tests never make paid provider calls
 
 ### Orchestrator / Runtime
-- [ ] Lifecycle event and state transition behavior remains consistent
-- [ ] Topology/runtime metadata remains accurate
+- [ ] Production status moves follow `studio/production_records.py`
+- [ ] New migrations are new `V0NN_*.sql` files; applied ones are untouched
 - [ ] Internal write paths still respect auth and persistence boundaries
 
-### Mission Control / Frontend
-- [ ] UI types match backend payloads
-- [ ] No fictional topology, agent count, or mocked production state is introduced
+### Console / Frontend
+- [ ] UI types match backend payloads (`npm run gen:api` after gateway route changes)
+- [ ] No fictional roster, cost or production state is introduced
 - [ ] Accessibility/status affordances remain intact where UI changed
 
 ### Security

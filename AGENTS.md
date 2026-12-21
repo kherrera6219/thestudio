@@ -1,9 +1,15 @@
 # AGENTS.md — theStudio
 
-> Last validated: 2026-12-20 (build-out PR 13). theStudio is an AI movie studio: a user
+Document number: TS-6.02
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+
+> Last validated: 2026-12-21 (documentation rewrite). theStudio is an AI movie studio: a user
 > brings an idea to the Producer, locks a brief with a cost estimate and a spend cap, and the
 > studio writes, generates, edits, checks and delivers a finished video. Start with
-> `docs/STUDIO_FOUNDATION.md` (decisions, roster, conversion history) and the build-out plan.
+> `docs/STUDIO_FOUNDATION.md` (decisions, roster, conversion history), then
+> `docs/DOCUMENTATION_INDEX.md` for everything else.
 
 ---
 
@@ -14,7 +20,8 @@
 - **Isolation names.** Compose project `thestudio`, desktop compose project `thestudio-app`,
   app id `com.thestudio.console`, images `ghcr.io/<owner>/thestudio-*`, host ports
   theFactory's + 100 (console 3200, gateway 8200, orchestrator 8201, MCP 8202). Do not
-  revert these.
+  revert these. The `hgr-network` network has no fixed `name:`, so Compose scopes it to the
+  project; never give it one, or a theStudio stack joins theFactory's network.
 - **Content rules.** Everything is generated (no real footage), no identifiable real people,
   no copyrighted material. `studio/brief.py` `DEFAULT_CONTENT_RULES` carries them; the rights
   check (`studio/rights.py`) screens the brief, the script and every prompt.
@@ -42,8 +49,9 @@
 | `services/dashboard` | Small status dashboard |
 | `apps/mission-control` | The console (Next.js, also packaged as the Electron desktop app) |
 
-Data plane: PostgreSQL (through PgBouncer), Redis, Qdrant (the one vector store), Neo4j and
-S3-compatible object storage. Milvus was removed in PR 10e.
+Data plane: PostgreSQL (through PgBouncer), Redis and S3-compatible object storage
+(SeaweedFS). Qdrant and Neo4j still run but no studio code uses them. Milvus was removed in
+PR 10e.
 
 ## 3. The studio code
 
@@ -53,7 +61,8 @@ S3-compatible object storage. Milvus was removed in PR 10e.
   adapters) calls provider APIs. Keep the rest side-effect free.
 - **Services around it:** `studio_intake.py` (Producer chat and brief lock),
   `studio_writing.py`, `studio_shoot.py`, `studio_generation.py`, `studio_qc.py`,
-  `studio_render.py`, `studio_benchmark.py`; routes in `routes/productions.py`.
+  `studio_narration.py`, `studio_sound.py`, `studio_render.py`, `studio_package.py`,
+  `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions.py`.
 - **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_benchmark.py`,
   `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
   agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.
@@ -102,7 +111,7 @@ S3-compatible object storage. Milvus was removed in PR 10e.
 | `services/orchestrator/orchestrator/studio/` | **High** | Pure domain rules; every rule has tests in `tests/services/test_studio_*.py`. |
 | `services/render-worker/` | **High** | Network isolation and FFmpeg argument building. |
 | `services/orchestrator/orchestrator/main.py` | **High** | Lifespan, health and readiness. Heartbeats live in `heartbeat_service.py`. |
-| `shared/schemas/` | **High** | Schema changes break all services. |
+| `schemas/` and `shared_runtime/` | **High** | Schema changes break all services. |
 | `services/api-gateway/` | **Medium** | Auth modes, key isolation, rate limiting. |
 | `services/protocol-bus-mcp/` | **Medium** | Do not rename streams without updating all consumers. |
 | `apps/mission-control/` | **Medium** | The console must match backend behaviour. |
@@ -114,8 +123,9 @@ S3-compatible object storage. Milvus was removed in PR 10e.
 - `scripts/`: operational tooling (audit, OpenAPI export, key generation, backup/DR, sweeps).
 - `tests/`: Python tests (`tests/services`, `tests/scripts`).
 - `deploy/`: Docker Compose stacks and monitoring config.
-- `docs/`: plans, runbooks and references. Files dated before 2026-12-20 describe theFactory
-  and are history.
+- `docs/`: references, runbooks and setup guides, rewritten for theStudio on 2026-12-21.
+  theFactory-era documents are kept in `docs/archive/factory-era/` and dated evidence in
+  `docs/evidence/` from before 2026-12-20 describes theFactory.
 
 ## 7. Commands
 
@@ -130,10 +140,10 @@ S3-compatible object storage. Milvus was removed in PR 10e.
 
 ## 8. Style
 
-- Python: 4-space indentation, `snake_case`, `PascalCase` classes; Ruff (`E,F,I,B`), line
-  length 100.
-- TypeScript/React: 2-space style, `PascalCase` components, `camelCase` helpers; strict
-  `tsc --noEmit`.
+- Python 3.14: 4-space indentation, `snake_case`, `PascalCase` classes; Ruff (rule families
+  in `pyproject.toml`), `ruff format`, line length 100; `mypy` must stay clean.
+- TypeScript/React on Node 24: 2-space style, `PascalCase` components, `camelCase` helpers;
+  `npm run lint` (tsc, then ESLint) with zero warnings.
 - Commits: imperative, focused, with matching doc updates.
 
 ## 9. Security and configuration

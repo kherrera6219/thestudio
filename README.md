@@ -1,3 +1,10 @@
+<!--
+Document number: TS-0.01
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Everyone
+-->
 <div align="center">
 
 # theStudio
@@ -8,39 +15,40 @@
 
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.14%2B-blue)](pyproject.toml)
+[![Node](https://img.shields.io/badge/node-24%2B-blue)](apps/mission-control/package.json)
 
 </div>
 
 ---
 
-> **Status: foundation.** theStudio started as a copy of [theFactory](https://github.com/kherrera6219/theFactory) v2.3.0, an AI software factory, and is being converted to film production. The platform (orchestrator, state machine, protocol bus, knowledge store, audit ledger, vault, console, desktop app) is in place. The studio domain layer is in [`services/orchestrator/orchestrator/studio/`](services/orchestrator/orchestrator/studio/), and the mission pipeline is being switched over to it phase by phase. Read [`docs/STUDIO_FOUNDATION.md`](docs/STUDIO_FOUNDATION.md) for the decisions and the conversion order.
+> **Status: built out, not yet proven on a paid run.** All four build-out milestones are in the code: the first finished video (Milestone 1), a studio-only platform (Milestone 2), episodes and series (Milestone 3) and features (Milestone 4). The next step is the first real production with live provider keys; see [`docs/setup/05-first-production.md`](docs/setup/05-first-production.md). theStudio began as a copy of theFactory, an AI software factory, and is now a separate project.
 
 ## How a production runs
 
 ```
-[ PITCH & BRIEF ] ➔ [ SCRIPT & BOARDS ] ➔ [ LOOK DEV ] ➔ [ SHOTS ] ➔ [ QC ] ➔ [ EDIT & SOUND ] ➔ [ SCREENING ] ➔ [ MASTERS ]
+[ PITCH & BRIEF ] ➔ [ SCRIPT & BOARDS ] ➔ [ SHOTS ] ➔ [ QC & REDOS ] ➔ [ NARRATION & SOUND ] ➔ [ RENDER ] ➔ [ SCREENING ] ➔ [ MASTERS ]
 ```
 
-1. **Pitch and brief.** You bring an idea to the Producer. The Producer asks clarifying questions and writes a production brief: story, style, runtime, platforms, characters and a cost estimate. You lock the brief and the budget together. Nothing is generated before that.
-2. **Script and storyboard.** The Story department writes the script and the storyboard artist draws the frames.
-3. **Look development.** Character and location references keep faces, costumes and sets consistent from shot to shot.
-4. **Shots.** Every shot is generated on its own. Shots that don't depend on each other run in parallel, and a shot that fails QC is regenerated alone.
-5. **QC.** Technical checks (resolution, frame rate, duration, loudness, captions) and a creative review against the brief.
-6. **Edit and sound.** Assembly, voices, score, sound effects, color and titles.
-7. **Screening.** You review the finished cut.
-8. **Masters.** One master per platform shape (9:16 and 16:9), captions and a thumbnail. Uploading is manual for now.
+1. **Pitch and brief.** You bring an idea to the Producer. The Producer asks clarifying questions and fills in a production brief: story, style, runtime, platforms, characters and tone. Legal and Clearances checks the brief, and you lock it together with its cost estimate and a spend cap. Nothing is generated before that.
+2. **Script and storyboard.** The Head Writer writes the script and shot list, the Script Editor reviews it, Legal reads it, and the Storyboard Artist draws a frame per shot. If the shot-list estimate is over your cap, the production waits for you.
+3. **Shots.** Every shot is generated on its own, routed to the video model that suits its style. Character and location references keep faces, costumes and sets consistent. Each job reserves its cost before it starts.
+4. **QC and redos.** Creative QC watches every shot against the brief, and a failed shot is regenerated alone, within a redo budget.
+5. **Narration and sound.** Narration, sound effects under each shot, and an original score.
+6. **Render.** The render worker (FFmpeg on a network with no route out) assembles the cut and makes one master per platform shape, with captions, chapters and a thumbnail.
+7. **Screening.** You watch each master and approve it or send it back with notes.
+8. **Masters.** Approved masters carry a provenance manifest, an embedded AI-generated tag and, when a signer is set up, C2PA Content Credentials. Uploading to platforms is manual for now.
 
 ## Production tiers
 
 | Tier | Runtime | Typical output |
 |---|---|---|
 | Short | 15 seconds to 3 minutes | 9:16 for TikTok, Shorts and Reels, plus a 16:9 cut |
-| Episode | 3 to 30 minutes | YouTube or Facebook video, chapters, thumbnail, cutdowns |
-| Feature | 30 minutes and up | Film master, trailer, social cutdowns |
+| Episode | 3 to 30 minutes | YouTube or Facebook video with chapters, a thumbnail and two vertical cutdowns; episodes of one series share a story bible |
+| Feature | 30 minutes and up | Acts, sequences and scenes; a master per act, a trailer, and a film approval that needs every act approved |
 
 ## The studio roster
 
-38 agents, organized the way a studio is:
+38 roles, organized the way a studio is:
 
 | Group | Roles |
 |---|---|
@@ -51,19 +59,30 @@
 | Sound and Post | Post Supervisor, Mix Reviewer, Voice Casting, Composer, Sound Effects, Editor, Colorist, Titles and Captions |
 | Support ring | Line Producer, Legal and Clearances, Safety, Archivist, Version Keeper, Render Wrangler, Technical QC, Creative QC, Platform Packager, Audience Analyst |
 
-Each department has a head and a reviewer, the same manager-and-auditor pattern theFactory uses for its pods.
+Each department has a head and a reviewer. The roster is in [`studio/roster.py`](services/orchestrator/orchestrator/studio/roster.py).
 
 ## Content rules
 
-Every production follows three standing rules: all footage, characters, voices and music are generated, with no real footage; no identifiable real people; and no copyrighted characters, music, logos or other protected material. The Producer's brief carries these rules, and a rights screen flags briefs that ask for otherwise.
+Every production follows three standing rules: all footage, characters, voices and music are generated, with no real footage; no identifiable real people; and no copyrighted characters, music, logos or other protected material. The brief carries these rules, and Legal and Clearances screens the brief, the script and every generation prompt before money is spent.
 
 ## Models
 
-Generation runs on cloud models through their APIs. Image, video, voice, music and sound-effect providers sit behind one interface ([`studio/media_providers.py`](services/orchestrator/orchestrator/studio/media_providers.py)), so the best current model can be swapped in from settings. Writing and review use the same multi-provider text routing theFactory had (Gemini, Claude, GPT, or local models).
+Generation runs on cloud models through their APIs, and each provider is swappable behind one interface ([`studio/media_providers.py`](services/orchestrator/orchestrator/studio/media_providers.py)):
+
+| Job | Default provider | Alternatives |
+|---|---|---|
+| Writing, review, QC | Gemini (tiered by role) | OpenAI, Anthropic Claude, local Ollama or vLLM |
+| Video | Google Veo | xAI Grok Imagine, routed by shot type when an xAI key is present |
+| Frames and references | Google Imagen | |
+| Voice and narration | Gemini TTS | |
+| Music | Google Lyria | |
+| Sound effects | ElevenLabs (optional) | |
+
+`STUDIO_MEDIA_PROVIDER=dry-run` makes placeholder media, so the whole flow can be tested at no cost.
 
 ## Quick start
 
-The platform setup is unchanged from theFactory. The full guide is in [`docs/setup/README.md`](docs/setup/README.md).
+The full guide is in [`docs/setup/README.md`](docs/setup/README.md). You need Docker Desktop, Python 3.14 and Node 24.
 
 ```bash
 git clone https://github.com/kherrera6219/thestudio.git
@@ -72,22 +91,33 @@ cp .env.example .env
 # Replace all CHANGE_ME_* values (see docs/setup/02-environment-and-secrets.md)
 python scripts/check_env.py
 make tls-certs
-make up-condensed
+make up
 ```
 
-Then open the console at [http://localhost:3200](http://localhost:3200). theStudio uses its own ports (console 3200, API gateway 8200, orchestrator 8201, and every data service shifted by 100), so it can run next to theFactory on the same machine. Its Docker project (`thestudio`) and desktop app (`theStudio Console`) are separate, so they never overwrite each other's containers, data or install.
+Then open the console at [http://localhost:3200](http://localhost:3200), put your provider keys in **Settings**, and follow [the first-production guide](docs/setup/05-first-production.md).
 
-## Platform
+theStudio uses its own ports (console 3200, API gateway 8200, orchestrator 8201, protocol bus 8202, and every data service shifted by 100), its own Docker project (`thestudio`) and its own desktop app (`theStudio Console`), so it can run next to theFactory on the same machine.
 
-These parts carry over from theFactory and are documented in [`docs/`](docs/DOCUMENTATION_INDEX.md):
+## What runs
 
-- **Orchestrator and Mission Flow v2**: the state machine, recovery and approvals ([`docs/MISSION_FLOW_V2.md`](docs/MISSION_FLOW_V2.md)).
-- **Protocol bus**: six typed Redis streams for directives, production, audit, knowledge, user updates and traffic ([`docs/PROTOCOL_ENVELOPES.md`](docs/PROTOCOL_ENVELOPES.md)).
-- **Knowledge store**: PostgreSQL plus vector search, which becomes the story and style bible ([`docs/KNOWLEDGE_LAKE_AND_EMBEDDINGS.md`](docs/KNOWLEDGE_LAKE_AND_EMBEDDINGS.md)).
-- **Audit ledger and signing**: provenance for every asset and decision.
-- **Vault, cost tracking and spend caps**: provider keys stay local and encrypted.
-- **Console and desktop app**: Next.js web console and a Windows desktop app ([`docs/ELECTRON_INSTALLER.md`](docs/ELECTRON_INSTALLER.md)).
-- **Architecture**: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Software-specific parts (language specialists, code sandboxes, SBOMs) are still present and will be removed as the pipeline converts.
+| Service | Role |
+|---|---|
+| `services/api-gateway` | Public API (`/v1/productions*`, `/v1/studio/*`, `/v1/operations/*`), auth and rate limits |
+| `services/orchestrator` | Productions, Producer intake, writing, shoot, QC, sound, spend and operations |
+| `services/render-worker` | FFmpeg masters on the internal-only `render-net` |
+| `services/protocol-bus-mcp` | Typed Redis protocol lanes for agent events |
+| `services/dashboard` | Small status dashboard |
+| `apps/mission-control` | The console (Next.js), also packaged as the Windows desktop app |
+
+Data: PostgreSQL (through PgBouncer), Redis, Qdrant, Neo4j and S3-compatible object storage (SeaweedFS). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Documentation
+
+- [Documentation index](docs/DOCUMENTATION_INDEX.md)
+- [Product overview](docs/00_PRODUCT_OVERVIEW.md) and [studio foundation](docs/STUDIO_FOUNDATION.md) (decisions and what each build-out PR added)
+- [Using the console](docs/user/GETTING_STARTED.md) and [operator guide](docs/user/OPERATOR_GUIDE.md)
+- [API routes](docs/ROUTES_REFERENCE.md) and [settings](docs/SETTINGS_REFERENCE.md)
+- [Contributing](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for AI coding agents
 
 ## License
 

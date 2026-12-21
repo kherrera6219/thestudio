@@ -1,64 +1,56 @@
 # Qualification Matrix Runbook
 
-Document version: 2026.03.29  
-Last updated: 2026-03-29  
-Status: Canonical  
-Audience: Operators, developers, maintainers, and auditors
+Document number: TS-5.09
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Maintainers, release engineers, and on-call responders
 
 ## Purpose
 
-Execute recurring roadmap follow-up qualifications:
+The weekly qualification that release promotion reads. theFactory's matrix also covered
+dedicated-agent canaries, LangGraph prototypes and mission artifact checks; those were
+removed with the software pipeline (its runbook is archived in
+[../archive/factory-era/runbooks/](../archive/factory-era/runbooks/)).
 
-1. Operator-route auth matrix across `api_key`, `hybrid`, and `oidc`.
-2. Dedicated-agent canary trend evidence across multiple language routes.
-3. Optional v2 prototype matrix while preserving v1.1 baseline.
-4. Live mission artifact / chain-of-command qualification.
+## What runs
 
-## Preconditions
+`.github/workflows/qualification.yml`, weekly and on demand:
 
-1. Core stack is reachable (`api-gateway`, `orchestrator`, `redis`, `postgres`, `qdrant`).
-2. `python` and `docker` are available on the host.
-3. `.env` has `OIDC_SHARED_SECRET` if OIDC matrix tokens should match local config.
-4. For dedicated-agent canary runs, start the dedicated manager profile: `docker compose -f deploy/docker-compose.yaml --profile dedicated-agents up -d`
+1. Generate dev TLS certificates and a CI `.env`.
+2. Start `redis`, `postgres`, `qdrant`, `neo4j`, `object-store`, `render-worker`,
+   `orchestrator` and `api-gateway`, and wait for readiness (`scripts/wait_for_stack_ready.sh`).
+3. **Operator route auth matrix** across `api_key`, `hybrid` and `oidc`:
+   `python scripts/operator_route_auth_matrix_qualification.py --execute`.
+4. **Qualification summary** against `deploy/promotion-policy.json`:
+   `python scripts/qualification_gate_summary.py --policy-file deploy/promotion-policy.json --output-file docs/evidence/qualification_gate_summary_latest.json`.
+5. **DORA summary**: `python scripts/dora_metrics_summary.py --output-file docs/evidence/dora_metrics_latest.json`.
+6. Upload the evidence (even when a step fails) and tear the stack down.
 
-## Commands
+The live production flow test runs separately in `.github/workflows/live-stack-gate.yml`.
 
-1. Operator-route OIDC matrix:
-   - `powershell -ExecutionPolicy Bypass -File scripts/operator_route_auth_matrix_qualification.ps1`
-   - or `make oidc-matrix`
-2. Dedicated canary trend:
-   - `powershell -ExecutionPolicy Bypass -File scripts/dedicated_agent_canary_trend.ps1`
-   - or `make dedicated-canary-trend`
-3. v1.1 baseline + v2 prototype matrix:
-   - `powershell -ExecutionPolicy Bypass -File scripts/langgraph_v2_prototype_matrix.ps1`
-   - or `make langgraph-v2-prototype`
-4. Mission artifact qualification:
-   - `python scripts/mission_artifact_qualification.py`
-5. Qualification gate summary:
-   - `python scripts/qualification_gate_summary.py --policy-file deploy/promotion-policy.json`
-   - or `make qualification-summary`
+## Run it locally
 
-## Evidence Outputs
+```bash
+make oidc-matrix                # auth matrix (dry run unless the script gets --execute)
+make qualification-summary
+make dora-metrics
+```
 
-1. `docs/evidence/operator_route_oidc_matrix_latest.json`
-2. `docs/evidence/dedicated_agent_canary_trend_latest.json`
-3. `docs/evidence/dedicated_agent_canary_trend_history.jsonl`
-4. `docs/evidence/operator_route_oidc_matrix_history.jsonl`
-5. `docs/evidence/langgraph_v2_prototype_matrix_latest.json`
-6. `docs/evidence/langgraph_v2_prototype_matrix_history.jsonl`
-7. `docs/evidence/mission_artifact_qualification_latest.json`
-8. `docs/evidence/mission_artifact_qualification_history.jsonl`
-9. `docs/evidence/qualification_gate_summary_latest.json`
+Only pass `--execute` against a disposable stack.
 
-## Failure Triage
+## Evidence
 
-1. Matrix 401/403 mismatch:
-   - verify `AUTH_MODE`, `OIDC_*`, and gateway `/health`.
-2. Canary trend failure:
-   - inspect per-language report in `docs/evidence/canary-runs`.
-3. Prototype matrix baseline failure:
-   - treat as release-risk; run `scripts/debug_sweep.ps1` and `tests/services/test_live_mission_flow_integration.py`.
-4. Mission artifact qualification failure:
-   - inspect chain trace, pod assignment, and LogicNode evidence for the generated mission.
-5. Qualification summary failure:
-   - inspect stale or failed suite entries before re-running `make promotion-gate`
+- `docs/evidence/operator_route_oidc_matrix_latest.json` and `_history.jsonl`
+- `docs/evidence/qualification_gate_summary_latest.json`
+- `docs/evidence/dora_metrics_latest.json`
+
+## When it fails
+
+- **Auth matrix:** a route accepted a caller it should refuse, or refused a valid one.
+  Treat it as a release blocker; compare against the auth table in
+  [../ROUTES_REFERENCE.md](../ROUTES_REFERENCE.md).
+- **Qualification summary:** evidence is missing or older than the policy allows. Rerun
+  the suite; do not promote until it passes.
+- **Stack never ready:** the readiness script dumps container state; start with the
+  orchestrator log (migrations and startup guardrails).

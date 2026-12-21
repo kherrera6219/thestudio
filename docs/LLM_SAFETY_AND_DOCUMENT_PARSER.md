@@ -1,54 +1,62 @@
-# LLM Safety Filter and Document Parser
+# LLM Safety Checks
 
-Document version: 2026.07.03
-Last updated: 2026-07-03
+Document number: TS-4.05
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical
 Audience: Developers, Security
 
-This document was rewritten on 2026-07-03 — the previous version described an `LLMSafetyFilter` class, a `LocalOnlyViolation` exception, and a `local_only` routing concept that don't exist, while omitting the real `shared_runtime/prompt_guard.py` and `shared_runtime/pii_guard.py` modules it was supposed to document. The document-parser section also described `ParsedDocument`/`DocumentBlock` dataclasses and YAML/TOML support that aren't implemented.
+The safety checks on text model calls. The document parser this file used to describe
+(PDF, Word and PowerPoint attachments for theFactory's missions) was removed with the
+software pipeline; theStudio takes no file attachments.
 
-## LLM Safety — Two Layers
+Content rights (no real people, no copyrighted characters, brands or lyrics) are a
+separate, model-based check in `studio/rights.py`; see
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
-There are actually **two** separate safety-check layers in this codebase, not one:
+## Where the checks run
 
-### 1. `services/orchestrator/orchestrator/llm_safety.py` — pattern-based outbound/inbound scan
+| Check | Module | When |
+|---|---|---|
+| PII redaction | `shared_runtime/pii_guard.py` (`redact_pii`) | Every text call, in `llm_delegation._call_with_recommendation` |
+| Outbound secret scan | `orchestrator/llm_safety.py` (`check_outbound_prompt`, `sanitize_outbound_prompt`) | Every text call, right after redaction |
+| Prompt-injection scan | `shared_runtime/prompt_guard.py`, through `llm_delegation.check_user_input` | The user's message in the Producer chat, before it goes into a prompt |
 
-Pure, synchronous functions with no I/O:
+Media prompts sent to Gemini, xAI or ElevenLabs don't pass through these checks; they go
+through the rights check and the provider's own safety filters (a refused prompt is
+rewritten, not retried as is).
 
-```python
-def check_outbound_prompt(prompt: str, call_context: str) -> list[str]: ...  # empty list = safe
-def check_inbound_response(text: str, call_context: str) -> list[str]: ...
-def sanitize_outbound_prompt(prompt: str) -> str: ...  # redacts matches to "[REDACTED]"
-```
+## `pii_guard.py`
 
-- `check_outbound_prompt()` scans for secret/PII-shaped patterns before a prompt reaches any provider (API key prefixes like `sk-`/`ghp_`/`github_pat_`, SSN format, Visa/Mastercard card-number format).
-- `check_inbound_response()` scans model *output* for injection/jailbreak indicators (`IGNORE ALL PREVIOUS INSTRUCTIONS`, `You are now DAN`, `<|im_start|> system`, etc.).
-- `sanitize_outbound_prompt()` is the log-only-mode counterpart: instead of blocking, it redacts matches to `[REDACTED]` before sending. Which behavior is used is controlled by `LLM_SAFETY_BLOCK_ENABLED` (see `SETTINGS_REFERENCE.md`, default `false`).
-- No `LLMSafetyFilter` class, no `local_only` concept, no `LocalOnlyViolation` exception exist anywhere in this module or elsewhere in the codebase.
+`redact_pii(text)` returns the redacted text and the matches. It replaces SSNs, card
+numbers, emails, US and international phone numbers, JWTs, long hex or base64 strings that
+look like keys, `password=…`-style pairs and IPv4 addresses with `[REDACTED-…]` markers.
 
-### 2. `shared_runtime/prompt_guard.py` and `shared_runtime/pii_guard.py` — the shared-library layer
+## `llm_safety.py`
 
-These are imported by every backend service (orchestrator, api-gateway, pod-worker), not just the LLM delegation path:
-- `prompt_guard.py` provides prompt-injection risk detection (`check_prompt`/`check_user_input`-style functions) with a risk-level scale and a configurable block threshold (`PROMPT_GUARD_BLOCK_ENABLED`/`PROMPT_GUARD_BLOCK_LEVEL` in `llm_delegation/config.py`, default enabled at `high`).
-- `pii_guard.py` provides `detect_pii`/`redact_pii`/`scan_dict_for_pii` — a flat, non-tiered regex scanner for SSNs, credit cards, emails, phone numbers, JWTs, generic API-key-shaped strings, and password/token key-value pairs. It is not conditioned on a mission's `DataClassification` tier (see `DATA_CLASSIFICATION_POLICY.md` for that correction).
+- `check_outbound_prompt(prompt, call_context)` returns violations for OpenAI-style
+  `sk-…` keys, GitHub tokens (`ghp_`, `github_pat_`), SSNs and Visa or Mastercard numbers.
+- With `LLM_SAFETY_BLOCK_ENABLED=true` a violation blocks the call (the caller gets no
+  result and falls back). With the default `false`, `sanitize_outbound_prompt` replaces the
+  matches with `[REDACTED]` and the call goes ahead.
+- `check_inbound_response` (jailbreak markers in model output) exists but nothing calls
+  it.
 
-Both are regex/heuristic-based, not ML-based classifiers — they are a real but bypassable defense-in-depth layer (a sufficiently obfuscated secret or crafted injection string can evade pattern matching), which is an accepted, documented limitation, not a bug.
+## `prompt_guard.py`
 
-## Document Parser — `services/orchestrator/orchestrator/document_parser.py`
+Scores text for prompt-injection patterns and returns a risk level. `check_user_input`
+blocks when the risk reaches `PROMPT_GUARD_BLOCK_LEVEL` (default `high`) and
+`PROMPT_GUARD_BLOCK_ENABLED` is `true` (the default). A blocked Producer message gets the
+deterministic fallback reply instead of a model reply.
 
-One function, not a dataclass-based API:
+## Limits
 
-```python
-def parse_document(content: bytes, content_type: str, filename: str) -> str | None: ...
-```
+All three are regular expressions and heuristics. They catch the common shapes; an
+obfuscated secret or a crafted injection can get past them. They are a layer of defence,
+not a guarantee.
 
-- Routes by `content_type` first, falling back to filename extension (since many clients send `application/octet-stream` regardless of actual file type).
-- Supports PDF (`pypdf`), Word `.docx` (`python-docx`), PowerPoint `.pptx` (`python-pptx`), and plain Markdown/text (`.md`/`.txt`, decoded as UTF-8 with `errors="replace"`). **No YAML or TOML support exists.**
-- Every extraction path truncates to `MAX_EXTRACTED_CHARS = 50_000` characters — silently, not via an exception — so a single large attachment can't blow the LLM context window or the knowledge-lake payload.
-- All parsing is wrapped in a broad `try/except Exception`, returning `None` and logging a warning on any failure (corrupt file, missing optional dependency, encrypted document) — mission intake must proceed regardless of a single attachment's parse failure. There is no `ParsedDocument`/`DocumentBlock` dataclass; callers get either a plain string or `None`.
+## Related
 
-## Related Docs
-
-- `SETTINGS_REFERENCE.md` — `LLM_SAFETY_BLOCK_ENABLED`, `PROMPT_GUARD_BLOCK_ENABLED`/`_LEVEL`
-- `LLM_DELEGATION.md` — where `check_user_input()` (backed by `prompt_guard.py`) is called before every outbound provider call
-- `DATA_CLASSIFICATION_POLICY.md` — the real (thin) tier enforcement, which `pii_guard.py` does not participate in
+- [LLM_DELEGATION.md](LLM_DELEGATION.md): the call path these checks sit in
+- [SETTINGS_REFERENCE.md](SETTINGS_REFERENCE.md): `LLM_SAFETY_BLOCK_ENABLED`, `PROMPT_GUARD_BLOCK_ENABLED`, `PROMPT_GUARD_BLOCK_LEVEL`
+- [DATA_CLASSIFICATION_POLICY.md](DATA_CLASSIFICATION_POLICY.md)

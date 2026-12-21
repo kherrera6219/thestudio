@@ -1,86 +1,92 @@
-# Getting Started
+# Getting Started with the theStudio Console
 
-Document version: 2026.12.12  
-Last updated: 2026-12-12  
-Status: Canonical  
-Audience: Operators and developers
+Document number: TS-1.09
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Operators and new users
 
-> **Full Step-by-Step GitHub Setup Guide:** If setting up from a fresh clone, start at [`../setup/README.md`](../setup/README.md).
-
-## Who This Is For
-
-This guide is for operators and developers using Mission Control to submit, review, and monitor missions in `theFactory`.
+This guide takes you from a running stack to your first production in the console. For
+installing the stack, see [`../setup/README.md`](../setup/README.md).
 
 ## Prerequisites
 
-- Docker Desktop with Compose support
+- Docker Desktop with Compose v2
 - Python 3.14 or newer
 - Node.js 24 or newer
 - a populated `.env` file derived from [`.env.example`](../../.env.example)
 
-## Start The Stack
+## Start the stack
 
 From the repository root:
 
 ```powershell
-docker compose -f deploy/docker-compose.yaml up -d
+make up
+# or, without make:
+docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build
 ```
 
-Mission Control runs at `http://localhost:3200` in the Docker stack.
+| What | Where |
+|---|---|
+| Console (Docker stack) | `http://localhost:3200` |
+| Console (`npm run dev` in `apps/mission-control`) | `http://localhost:3200` |
+| API gateway | `http://localhost:8200` |
+| Desktop app | Starts the stack itself; see [`../setup/06-windows-desktop-build-and-install.md`](../setup/06-windows-desktop-build-and-install.md) |
 
-If you run the Next.js app directly with `npm run dev`, Mission Control runs at `http://localhost:3000`.
+The local console starts unlocked. `/unlock` only redirects to **Settings**.
 
-The API Gateway runs at `http://localhost:8200`.
+## First production
 
-## First Success Path
+1. Open **Settings** and put your Gemini API key in a studio role slot, with **Apply this
+   key to all 38 role slots** ticked. Add xAI and ElevenLabs keys if you have them, and
+   click **Test** on each row.
+2. Open **Productions**, enter a title and create the production.
+3. In the **Producer** panel, describe the idea: what happens, the platform, the length,
+   the style and the tone. Answer the Producer's questions until **Still missing from the
+   brief** is gone.
+4. Click **Run rights check**, set the cap, and click **Lock brief and cap**.
+5. Click **Write script and storyboard**. Read the script and the shot board; use
+   **Rewrite script** with notes if needed. If the shot-list estimate is over the cap,
+   raise the cap and click **Approve estimate**.
+6. Click **Make it**. The **Production run** panel and the **Cost** panel update as the
+   studio works.
+7. Open **Screening**, play each master and click **Approve** or **Send back with notes**.
 
-1. Open Mission Control at `http://localhost:3200`.
-2. Unlock Mission Control with `MISSION_CONTROL_ADMIN_KEY`.
-3. Visit `Settings` to choose your routing mode (`Gemini 4 Tiered` default across `Carbon` / `Neon` / `Hydrogen`, or single-model pins) and load/test provider credentials.
-4. Open `Chat`. Describe new work, or attach a ZIP / image diagram / PDF to create, import, port, or update software.
-5. Review the Statement of Work: out of scope, deliverables, maturity tier badge, and the factory token-spend range + 4× cap. Accept the SOW before the factory starts.
-6. `Repo Import` (`/repo`) accepts ZIP upload, Local Folder, or Git URL with signed approval handoff into PM SOW (`Draft SOW with PM`).
-7. Watch `Missions`. `COMPLETE` means QC passed. If a build stops in `VERIFIED` requiring operator input, click **Resolve in PM Chat (Choose Options)** (`/chat?resolveBlockedMissionId=<id>`) or **Auto-Research & Fix Now**.
-8. Download deliverables (`.zip`, `.patch`, or `ECDSA-P256-SHA256`-signed CycloneDX SBOM) or open the exported workspace under `output/<mission_id>/` (or `%APPDATA%\theFactory Mission Control\output\<mission_id>\` on desktop).
+The full walk-through, including a no-cost dry run and spend limits, is
+[`../setup/05-first-production.md`](../setup/05-first-production.md).
 
-## Main Screens
+## Main screens
 
-LogicNodes and Builder are no longer in the sidebar: LogicNodes opens from a mission's detail page when that mission has extracted nodes, and Chat replaces Builder.
+| Group | Screen | What it shows |
+|---|---|---|
+| Studio | **Home** | Productions by stage (briefing, in production, to screen, delivered), monthly spend and system health |
+| Studio | **Productions** | The production list; each production's Cost, Producer, Brief, Script and shot board, Production run and Asset library panels |
+| Studio | **Screening** | The cut with its shot timeline, chapters, technical check, provenance and AI label, and the approve or send-back decision; act-by-act review for features |
+| Observability | **Agents** | The 38 studio roles, their model tier, heartbeat and current work |
+| Observability | **Protocol Bus** | Live protocol traffic |
+| Observability | **Alerts** | Productions that need a person and system health alerts |
+| Configuration | **Databases** | Data-plane health |
+| Configuration | **Audit Log** | Activity log |
+| Configuration | **Settings** | Runtime, API key vault slots, primary LLM provider, studio media providers, knowledge embeddings, version and maintenance |
 
-
-- `Home`: mission counts, missions that need attention (blocked or failed, with the reason), and runtime health
-- `Chat`: PM-driven SOW — create, import, port, or update; accept the bid before start
-- `Missions`: recent missions and mission state transitions
-- `Agents`: live roster, workload, and heartbeat telemetry
-- `Mission History`: every mission, filterable by In progress / Blocked / Complete / Failed
-- `Performance`: delivery rate, durations, slowest steps, and LLM spend
-- `Protocol Bus`: protocol traffic and live event inspection
-- `Databases`: optional data-plane adapter health and summary
-- `Repo Import`: grounded GitHub review and launch flow
-- `Settings`: preferences, vault slots, and integration state
-
-## Grounded Review Flows
-
-The repository review flow is gated before mission execution (Chat's SOW acceptance is the gate for new work):
-
-- `Repo review`: fetches selected GitHub files, builds a grounded source bundle, and produces a review fingerprint
-
-It requires an active operator session and a durable approval record before the final mission launch step. Mission Control re-validates the stored approval receipt immediately before launch and rejects expired or tampered approvals.
+Press **Ctrl+K** anywhere to search screens and productions.
 
 ## Troubleshooting
 
-- If Mission Control loads but data panels fail, check `http://localhost:8200/health`.
-- If agent or mission live updates stall, verify the gateway SSE endpoint at `http://localhost:8200/v1/stream/state`.
-- If review flows fail, confirm required API keys are present in `Settings`.
-- If Mission Control cannot be unlocked, confirm `MISSION_CONTROL_ADMIN_KEY` and `MISSION_CONTROL_SESSION_SECRET` are set for the Mission Control process.
-- If review approvals fail, confirm `ORCHESTRATOR_INTERNAL_BASE_URL`, `INTERNAL_SERVICE_API_KEY`, and `APPROVAL_HMAC_SECRET` are set for Mission Control.
-- If scripted vault access fails, confirm the request includes `x-vault-admin-key` and that `VAULT_ADMIN_KEY` is configured.
-- If startup fails after the recent auth hardening changes, confirm service API keys are explicitly set in your environment instead of relying on Compose fallbacks.
-- If a source-bundle mission remains `VERIFIED` and does not advance to `COMPLETE`, inspect the mission detail `Build Artifacts` section or call `GET /v1/missions/{mission_id}/build-artifacts` to confirm packaging status.
+- Panels fail to load: check `http://localhost:8200/readyz`.
+- Live updates stall: check the gateway stream at `http://localhost:8200/v1/stream/state`.
+- A key test fails: the provider needs API billing turned on; chat subscriptions do not
+  include API use.
+- Vault keys disappear after a restart: `MISSION_CONTROL_ADMIN_KEY` must be exactly 64 hex
+  characters.
+- `HTTP 421` or `403` when opening the console by a hostname other than `localhost`: add
+  the hostname to `MISSION_CONTROL_ALLOWED_HOSTS`.
+- More symptoms and fixes: section 7 of
+  [`../setup/05-first-production.md`](../setup/05-first-production.md) and
+  [`../setup/07-verification-gates-and-troubleshooting.md`](../setup/07-verification-gates-and-troubleshooting.md).
 
-## Next References
+## Next
 
-- Architecture overview: [../ARCHITECTURE.md](../ARCHITECTURE.md)
-- Runtime status: [../IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md)
-- Developer onboarding: [../DEVELOPER_ONBOARDING_GUIDE.md](../DEVELOPER_ONBOARDING_GUIDE.md)
-- Operations runbook: [../OPERATIONS_RUNBOOK.md](../OPERATIONS_RUNBOOK.md)
+- [Operator guide](OPERATOR_GUIDE.md)
+- [Architecture](../ARCHITECTURE.md)
+- [Operations runbook](../OPERATIONS_RUNBOOK.md)

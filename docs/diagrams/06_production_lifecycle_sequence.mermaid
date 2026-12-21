@@ -1,0 +1,42 @@
+sequenceDiagram
+    actor User
+    participant Console
+    participant Gateway as API gateway
+    participant Orch as Orchestrator
+    participant LLM as Text model
+    participant Media as Media providers
+    participant Render as Render worker
+    participant DB as PostgreSQL / object store
+
+    User->>Console: New production, idea
+    Console->>Gateway: POST /v1/productions, /producer
+    Gateway->>Orch: /internal/productions/{id}/producer
+    Orch->>LLM: Producer turn
+    Orch->>DB: brief (draft)
+    User->>Console: Run rights check, lock brief and cap
+    Console->>Gateway: POST /rights-review, /lock-brief
+    Orch->>LLM: Legal reviews the brief
+    Orch->>DB: brief_locked, estimate, cap
+    User->>Console: Write script and storyboard
+    Orch->>LLM: Head Writer, Script Editor, Legal
+    Orch->>Media: storyboard frames
+    Orch->>DB: scenes, shots, shot-list estimate
+    opt estimate over the cap
+        User->>Console: Approve estimate
+    end
+    User->>Console: Make it
+    Console->>Gateway: POST /produce
+    loop each shot (in waves)
+        Orch->>DB: reserve spend
+        Orch->>LLM: Legal reads the prompt
+        Orch->>Media: generate take
+        Orch->>DB: take, asset, settle spend
+    end
+    Orch->>LLM: Creative QC, redos
+    Orch->>Media: narration, effects, score
+    Orch->>Render: render masters
+    Render-->>Orch: masters with captions, tag, C2PA
+    Orch->>DB: in_review
+    User->>Console: Screening: approve or send back
+    Console->>Gateway: POST /review
+    Orch->>DB: delivered

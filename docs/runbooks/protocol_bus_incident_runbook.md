@@ -1,12 +1,20 @@
 # Incident Runbook — Protocol Bus
 
-Document version: 2026.05.30  
-Last updated: 2026-05-30  
+Document number: TS-5.08
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical  
 Audience: Operators, developers, maintainers, and auditors
 
 **Applies to:** Protocol Bus MCP service (`:8202`), Redis Streams-based event routing, protocol message failures
-**Impact:** When the protocol bus is degraded, agent-to-agent protocol messages fail or are dropped to the DLQ. Core mission HTTP flow continues unaffected.
+**Impact:** Low for theStudio. Productions do not depend on the bus: the only live traffic
+is Rho lane throttle messages sent when a text provider returns 429 (see
+[../PROTOCOL_ENVELOPES.md](../PROTOCOL_ENVELOPES.md)). With the bus down, those throttle
+hints are lost and the console's protocol bus page shows errors; productions keep running.
+
+Note: the bus only accepts sender and recipient ids shaped like `AGENT-NN-NAME`
+(`AGENT_ID_PATTERN` in `mcp_server.py`). Studio role ids (`STUDIO-NN-NAME`) would be
+rejected, which is why the orchestrator still subscribes as `AGENT-03-BROKER`.
 
 ---
 
@@ -52,25 +60,17 @@ docker compose -f deploy/docker-compose.yaml logs protocol-bus-mcp --tail 100
 ## Step 2 — Check Redis Streams
 
 ```bash
-# List all stream consumer groups
+# Messages are published to streams named protocol:<lane>:<recipient> or protocol:<lane>:broadcast
 docker compose -f deploy/docker-compose.yaml exec redis \
-  redis-cli XINFO GROUPS missions.intake
+  redis-cli --tls --cacert /usr/local/etc/redis/certs/ca.crt -p 6380 -a "$REDIS_PASSWORD" --scan --pattern 'protocol:*'
 
+# Length of the Rho stream the orchestrator reads
 docker compose -f deploy/docker-compose.yaml exec redis \
-  redis-cli XINFO GROUPS missions.state
-
-# Check pending message count (lag)
-docker compose -f deploy/docker-compose.yaml exec redis \
-  redis-cli XPENDING missions.state protocol-bus-group - + 10
-
-# Check stream length
-docker compose -f deploy/docker-compose.yaml exec redis \
-  redis-cli XLEN missions.state
+  redis-cli --tls --cacert /usr/local/etc/redis/certs/ca.crt -p 6380 -a "$REDIS_PASSWORD" XLEN protocol:rho:AGENT-03-BROKER
 ```
 
-**High lag (> 100 pending)** indicates the protocol bus is not consuming. Restart the consumer.
-
-**Zero-length streams with healthy lag** may indicate the stream keys were flushed — check for Redis restarts.
+Zero-length streams after a Redis restart are expected; the orchestrator's consumer
+reconnects on its own within a few seconds.
 
 ---
 
@@ -136,15 +136,13 @@ curl http://localhost:8202/dlq?protocol=alpha > /tmp/dlq-alpha.json
 # Note: Manual replay is a POST to /send with the same payload and correct headers
 ```
 
-### Redis Stream Recovery (if stream was flushed or corrupt)
+### Consumer Recovery
+
+The orchestrator reads the bus with plain `XREAD` (no consumer group) and restarts its
+consumer loop on its own. If lane activity stays empty after Redis is back:
 
 ```bash
-# Force consumer group reset (use ONLY if stream is confirmed clean)
-docker compose -f deploy/docker-compose.yaml exec redis \
-  redis-cli XGROUP SETID missions.state protocol-bus-group '$'
-
-# Restart all consumers
-docker compose -f deploy/docker-compose.yaml restart protocol-bus-mcp pod-worker audit-worker
+docker compose -f deploy/docker-compose.yaml restart protocol-bus-mcp orchestrator
 ```
 
 ---
@@ -181,7 +179,7 @@ curl http://localhost:8202/dlq?protocol=sigma | jq 'length'
 If protocol bus does not recover within 15 minutes:
 1. Check Redis cluster health: `docker compose logs redis --tail 200`
 2. Check for memory pressure: `docker stats`
-3. Consider temporary bypass: agents can fall back to direct REST if bus is unavailable
+3. Productions do not need the bus; it is safe to leave it down while Redis is fixed
 4. Document the incident and DLQ payload samples for postmortem
 
 ---

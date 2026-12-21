@@ -1,12 +1,13 @@
 # Code of Conduct
 
-Document version: 2026.04.14  
-Last updated: 2026-04-14  
+Document number: TS-8.06  
+Document version: 2.0  
+Last updated: 2026-12-21  
 Status: Canonical
 
 ## Our Commitment
 
-We want `theFactory` to be a professional, respectful collaboration space for maintainers, operators, security reviewers, and contributors.
+We want `theStudio` to be a professional, respectful collaboration space for maintainers, operators, security reviewers, and contributors.
 
 Participants in this project are expected to:
 
@@ -48,7 +49,7 @@ This code of conduct applies within all project spaces, including:
 - issue trackers
 - pull requests and code reviews
 - release and incident discussions
-- project chat or coordination channels used for theFactory work
+- project chat or coordination channels used for theStudio work
 
 ## Reporting
 
@@ -66,4 +67,4 @@ Maintainers may apply any action they judge appropriate, including:
 
 ## Attribution
 
-This document is adapted from the Contributor Covenant approach and simplified for theFactory’s engineering and operations workflow.
+This document is adapted from the Contributor Covenant approach and simplified for theStudio’s engineering and operations workflow.

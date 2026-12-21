@@ -1,9 +1,12 @@
 # Security alert remediation (2026-08-21)
 
-Document version: 2026.12.10
-Last updated: 2026-12-10
-Status: Implemented
+Document number: TS-7.06
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Historical
 Audience: Maintainers and security reviewers
+
+> **Historical record.** These fixes were made in theFactory before theStudio was forked from it. Many files named below (`sow_store.py`, `sandbox_exec.py`, `security_compliance.py`, `toolchains.py`, `deploy/sandbox-images/`, LangGraph and PyMilvus pins) were removed with the software pipeline. Current controls are in [SECURITY_COMPLIANCE_MODULE.md](SECURITY_COMPLIANCE_MODULE.md); report new issues as described in [../SECURITY.md](../SECURITY.md).
 
 Project continuity bus is on `main` (`ce9e042`). This follow-up hardens the
 open GitHub code-scanning findings that were still live after that merge.

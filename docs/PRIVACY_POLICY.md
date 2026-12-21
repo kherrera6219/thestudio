@@ -1,128 +1,87 @@
-# Privacy Policy — theFactory (HolyGrail Multi-Agent Software Refinery)
+# Privacy Policy — theStudio
 
-Document version: 2026.03.29  
-Last updated: 2026-03-29  
-Status: Draft; legal review required  
+Document number: TS-8.01
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers
 
 ## 1. Overview
 
-theFactory is an enterprise operator platform for AI-assisted software refinery.
-This document describes how theFactory handles data collected and processed by its services.
+theStudio is self-hosted software that turns a person's idea into an AI-generated video.
+This policy describes what data theStudio stores and where it sends it. It applies to
+operators running theStudio, contributors to the codebase, and anyone integrating with its
+API. theStudio has no hosted service of its own: the operator runs it and is the data
+controller.
 
-This policy applies to:
-- Operators running theFactory on self-hosted infrastructure
-- Developers contributing to the open-source codebase
-- Any entity integrating with the theFactory API
+## 2. Data stored
 
----
+| Data | Where | Purpose |
+|---|---|---|
+| Production records: title, brief (idea, audience, style, characters, narrator voice, platforms, budget), status, events | PostgreSQL | Running and auditing the production |
+| Producer chat messages | PostgreSQL, with the production | Filling in the brief |
+| Scripts, shot plans, reviews and review notes | PostgreSQL | The production itself |
+| Spend reservations and charges | PostgreSQL | Caps and cost reporting |
+| Generated media: reference images, shots, takes, voice, music, sound, renders, masters, thumbnails, provenance manifests | Object store (SeaweedFS) | The production itself |
+| Text model usage (tokens, cost, duration, role) | PostgreSQL (`llm_usage_events`) | Cost and quality tracking |
+| Role heartbeats | PostgreSQL, Redis | Status display |
+| Provider API keys | Console vault (encrypted with AES-256-GCM) or HashiCorp Vault | Calling providers |
+| Logs and traces | Docker logs, Loki, Jaeger when enabled | Operations |
 
-## 2. Data Collected and Processed
+theStudio's content rules forbid real people and real footage, so a brief should not hold
+personal data about anyone else. Operators remain responsible for what users type.
 
-### 2.1 Mission Data
-When a mission is submitted, theFactory stores:
+## 3. Data sent to third parties
 
-| Data field | Purpose | Retention |
-|------------|---------|-----------|
-| `mission_id` | Unique identifier for tracking | Until mission is purged |
-| `prompt` | User-supplied task description | Stored in PostgreSQL; configurable retention |
-| `requested_target_language` | Routing metadata | With mission record |
-| `state` + `event history` | Audit trail of state transitions | Configurable via `OBJECT_STORAGE_RETENTION_DAYS` |
-| `metadata_json` | Operator-supplied context | With mission record |
+theStudio calls cloud AI providers chosen by the operator:
 
-**Sensitive content:** The `prompt` field may contain business logic, code snippets, or
-other confidential information.  Operators are responsible for classifying and protecting
-this data per their own policies.
+| Provider | What is sent |
+|---|---|
+| Google Gemini (text, Veo video, Imagen images, TTS, Lyria music) | Role prompts built from the brief and script; shot prompts; reference images for video; narration text |
+| xAI Grok Imagine (optional) | Shot prompts and reference images |
+| ElevenLabs (optional) | Sound-effect descriptions |
+| OpenAI, Anthropic (optional) | Role prompts when chosen for a role |
 
-### 2.2 Agent Telemetry
-Agent heartbeats (`agent_id`, `state`, `queue_depth`) are stored in PostgreSQL and
-optionally streamed to the configured observability stack.
+Before any text prompt leaves, PII-shaped strings (emails, phone numbers, card numbers,
+keys and similar) are redacted and secret patterns are scanned
+([LLM_SAFETY_AND_DOCUMENT_PARSER.md](LLM_SAFETY_AND_DOCUMENT_PARSER.md)). Media prompts are
+checked for rights issues but not redacted. Each provider's own terms, retention and
+data-processing commitments apply; the operator must accept them.
 
-### 2.3 LLM Provider Data
-Mission prompts are sent to configured LLM providers (OpenAI, Anthropic, Google Gemini)
-for agent delegation decisions.  **Only routing-relevant context fields** are included in
-LLM API calls (see `_safe_context_json` in `llm_delegation.py`); the raw mission prompt
-and source code are never forwarded to LLM providers.
+Nothing else leaves the machine unless the operator configures it (for example a pager
+webhook or an external log store).
 
-Operators are responsible for reviewing the data processing agreements of each configured
-LLM provider.
+## 4. Retention
 
-### 2.4 Vault / Secret Data
-LLM provider API keys stored in theFactory Vault are:
-- Encrypted at the storage layer (Hashicorp Vault in production)
-- Never logged or included in audit artifacts
-- Never forwarded to LLM providers or external services
-
-### 2.5 Audit Artifacts
-Audit reports generated by the audit-worker are stored in:
-- PostgreSQL (summary)
-- S3-compatible object storage (full artifact, if `OBJECT_STORAGE_ENABLED=true`)
-
-Artifacts may contain code snippets and mission output.  Apply appropriate access controls.
-
----
-
-## 3. Data Retention
-
-| Data category | Default retention | Configurable via |
-|---------------|-------------------|-----------------|
-| Mission records | Until manually deleted | Database admin |
-| Mission events | Until manually deleted | Database admin |
-| Audit artifacts (S3) | 90 days | `OBJECT_STORAGE_RETENTION_DAYS` |
-| Legal hold (failed missions) | Indefinite until released | `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL` |
+| Data | Default | Control |
+|---|---|---|
+| Productions and their records | Until deleted | Database admin |
+| Generated media | Until cleaned up | Media cleanup in **Settings → Housekeeping** (preview by default, never scheduled), size limits in `studio/storage_policy.py` |
+| Audit tables | 90 days | `AUDIT_RETENTION_DAYS`, `make prune-audit` |
+| Object Lock retention on legal-hold objects | 90 days | `OBJECT_STORAGE_RETENTION_DAYS`, `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL` |
 | Redis streams | Rolling window | `MAX_STREAM_LEN` |
-
----
-
-## 4. Data Sharing
-
-theFactory does **not** share operator data with third parties except:
-1. **LLM Providers** — routing context only (see §2.3)
-2. **Operator-configured integrations** — any external service configured by the operator (e.g. Qdrant, Neo4j, SeaweedFS/S3) receives data as configured by the operator
-
----
 
 ## 5. Security
 
-Security controls applied to all data:
-- TLS in transit for all service-to-service communication
-- At-rest encryption for PostgreSQL (operator-managed filesystem encryption)
-- API key RBAC with no hardcoded defaults (see `SECURITY.md`)
-- All containers run as non-root (`appuser`, uid 10001)
-- Prompt injection mitigations applied before LLM forwarding
+TLS between services and data stores, role-based API keys with no built-in defaults in
+production, an encrypted vault, non-root containers, an isolated render network, and
+prompt-injection screening on the Producer chat. See [../SECURITY.md](../SECURITY.md).
 
-See [SECURITY.md](../SECURITY.md) for the full security controls reference.
+## 6. Generated content
 
----
+Every master carries a provenance manifest, an embedded `ai_generated` tag and, when
+signing is set up, a C2PA Content Credential. Operators should keep these when publishing
+and use each platform's AI-content label.
 
-## 6. Operator Responsibilities
+## 7. Operator responsibilities
 
-As a self-hosted platform, **the operator assumes full data controller responsibility**:
-
-- Configuring appropriate access controls on all services and databases
-- Applying filesystem/disk encryption on all persistence volumes
-- Ensuring LLM provider DPAs cover the data types submitted
-- Defining and enforcing their own data retention and deletion policies
-- Reporting data breaches per applicable regulations (GDPR Art. 33, CCPA §1798.82, etc.)
-
----
-
-## 7. Compliance Mappings
-
-| Regulation | Relevant control |
-|------------|-----------------|
-| GDPR Art. 25 (Privacy by Design) | Allowlist-filtered LLM context; no raw PII in LLM calls |
-| GDPR Art. 32 (Security of Processing) | TLS, RBAC, non-root containers, encrypted vault |
-| GDPR Art. 17 (Right to Erasure) | Operator must implement via DB admin / S3 lifecycle |
-| SOC 2 CC6 (Logical Access) | API key RBAC, vault key isolation, no hardcoded creds |
-| SOC 2 CC7 (System Operations) | HEALTHCHECK, structured logging, alerting endpoints |
-| OWASP Top 10 | Input validation, auth on all endpoints, prompt injection hardening |
-
-For a detailed evidence mapping, see [COMPLIANCE_EVIDENCE_MAPPING.md](COMPLIANCE_EVIDENCE_MAPPING.md).
-
----
+- Control access to the console, the API and the data volumes.
+- Encrypt the disks that hold the volumes.
+- Accept each AI provider's terms and data-processing agreement.
+- Set and enforce retention and deletion; handle access and erasure requests (GDPR Art.
+  15 and 17, CCPA).
+- Report breaches as the law requires (GDPR Art. 33, CCPA §1798.82).
 
 ## 8. Contact
 
-For data-related enquiries, contact the repository maintainers via the channels
-described in [SECURITY.md](../SECURITY.md).
+Use the channels in [../SECURITY.md](../SECURITY.md).

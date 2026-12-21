@@ -1,4 +1,4 @@
-"""Generate a complete markdown repository build map for theFactory."""
+"""Generate a complete markdown repository build map for theStudio."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -69,9 +69,9 @@ def generate_build_map(repo_root: Path, output_path: Path) -> None:
         [
             "# Repository Build Map",
             "",
-            "Document version: 2026.03.29",
+            f"Document version: {generated_at[:10].replace('-', '.')}",
             f"Generated at: {generated_at}",
-            f"Repository root: `{repo_root}`",
+            f"Repository root: `{repo_root.name}`",
             "",
             (
                 "This map is generated from the current filesystem so it can be reproduced "
@@ -112,5 +112,6 @@ def generate_build_map(repo_root: Path, output_path: Path) -> None:
 
 if __name__ == "__main__":
     repository_root = Path(__file__).resolve().parents[1]
-    target_path = repository_root / "docs" / "REPOSITORY_BUILD_MAP_2026-06-13.md"
+    today = datetime.now(UTC).date().isoformat()
+    target_path = repository_root / "docs" / f"REPOSITORY_BUILD_MAP_{today}.md"
     generate_build_map(repository_root, target_path)

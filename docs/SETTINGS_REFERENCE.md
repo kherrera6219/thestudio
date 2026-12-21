@@ -1,213 +1,207 @@
 # Settings Reference
 
-Document version: 2026.12.20
-Last updated: 2026-12-20
+Document number: TS-3.04
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical
+Audience: Operators and developers
 
-**Code file:** `services/orchestrator/orchestrator/settings.py`  
-**Audience:** Developers, Operators  
-**Last reviewed:** 2026-06-11
+Every setting theStudio reads, by service. Values come from `.env` (see
+[`../.env.example`](../.env.example)) through Docker Compose. After changing one, restart the
+service that reads it, for example
+`docker compose --env-file .env -f deploy/docker-compose.yaml up -d orchestrator`.
 
-This document is the canonical reference for the `Settings` dataclass and the `load_settings()` factory function that hydrates it from environment variables. Every configuration knob available to the orchestrator is documented here.
-
----
-
-## Overview
-
-`settings.py` exposes a single frozen `Settings` dataclass that is instantiated once at startup via `load_settings()` and stored on `app.state.settings`. All orchestrator code receives settings by dependency injection — no module reads `os.getenv()` directly outside this file.
-
-The design follows three rules:
-1. **Frozen at startup** — `@dataclass(frozen=True)` prevents accidental mutation after boot.
-2. **Fail-fast in production** — `load_settings()` raises `RuntimeError` if `ENVIRONMENT=production` and no API key is configured.
-3. **Sensible dev defaults** — every field has a development-safe default so `docker compose up` works with an empty `.env`.
+The orchestrator's core settings live in the frozen `Settings` dataclass
+(`services/orchestrator/orchestrator/settings.py`, built once by `load_settings()`). The
+studio settings in the first section are read where they are used, at call time.
 
 ---
 
-## Environment Detection
+## Studio
 
-`load_settings()` reads `ENVIRONMENT` (default: `development`) and uses it to drive two security guardrails:
+| Env var | Default | What it does | Read by |
+|---|---|---|---|
+| `STUDIO_MEDIA_PROVIDER` | `gemini` | `gemini` or `dry-run` (placeholder media, no network, no cost) | `studio_generation.py` |
+| `STUDIO_MONTHLY_CAP_USD` | unset (no cap) | Most the studio may spend in a calendar month, across productions | `storage_spend.py` |
+| `STUDIO_RATES_JSON` | built-in rates | Planning rates for estimates. Keys: `video_per_second` (0.12), `xai_video_per_second` (0.05), `image_per_item` (0.04), `voice_per_second` (0.01), `music_per_second` (0.005), `sfx_per_item` (0.06), `sfx_per_second` (0.009), `qc_per_second` (0.01), `llm_flat` (0.5), `retake_factor` (1.5) | `studio_intake.py` |
+| `STUDIO_VIDEO_ROUTES` | `dialogue`, `photoreal`, `stylized` → gemini; `long`, `vfx`, `animation` → xai | Shot type to video provider, as `type=provider,...`. xAI routes need an xAI key | `studio_shoot.py`, `studio/routing.py` |
+| `STUDIO_COMPARE_TAKES` | `off` | `off`, `sample` (first shot of each scene) or `all`: alternate takes on the second video model for Creative QC to compare. A production's `metadata.compare_models` wins | `studio_shoot.py` |
+| `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS` | `0` | `1` lets a prompt go to a paid provider on the phrase screen alone when no model can review it | `studio_generation.py` |
+| `STUDIO_ALLOW_UNREVIEWED_QC` | `0` | `1` lets shots Creative QC could not review pass | `studio_qc.py` |
+| `STUDIO_STORAGE_POLICY_JSON` | limits in MB: image 25, video 512, voice 100, music 200, sfx 50, caption 5, master 4096; `retention_days` 14 | Media size limits and how long unused media is kept before a cleanup may delete it | `studio/storage_policy.py` |
+| `STUDIO_GEMINI_IMAGE_MODEL` | `imagen-4.0-generate-001` | Image model | `studio/providers/gemini.py` |
+| `STUDIO_GEMINI_VIDEO_MODEL` | `veo-3.1-fast-generate-preview` | Video model | same |
+| `STUDIO_GEMINI_VOICE_MODEL` | `gemini-2.5-flash-preview-tts` | Voice model | same |
+| `STUDIO_GEMINI_MUSIC_MODEL` | `lyria-3.5` | Music model | same |
+| `XAI_API_KEY` | empty | xAI key when no vault key is sent | `studio/providers/xai.py` |
+| `STUDIO_XAI_VIDEO_MODEL` | `grok-imagine-video-1.5` | xAI video model | same |
+| `STUDIO_XAI_BASE_URL` | xAI API | Override the xAI endpoint | same |
+| `ELEVENLABS_API_KEY` | empty | ElevenLabs key when no vault key is sent | `studio/providers/elevenlabs.py` |
+| `STUDIO_ELEVENLABS_SFX_MODEL` | `eleven_text_to_sound_v3` | Sound-effects model | same |
+| `STUDIO_ELEVENLABS_SFX_FORMAT`, `STUDIO_ELEVENLABS_BASE_URL` | provider defaults | Output format and endpoint | same |
+| `STUDIO_RENDER_URL` | set by Compose to `http://render-worker:8090` | Render worker address | `studio_render.py` |
+| `RENDER_WORKER_API_KEY` | placeholder in `.env.example` | Shared key between the orchestrator and the render worker | both |
+| `STUDIO_LIVE_MEDIA_TESTS` | unset | `1` runs the live provider tests (costs money) | tests |
 
-| Condition | Behaviour |
+Gemini media uses the Gemini key from the request vault, then `GEMINI_API_KEY`.
+
+## Render worker
+
+| Env var | Default | What it does |
+|---|---|---|
+| `RENDER_TIMEOUT_SECONDS` | 1800 | Longest FFmpeg run |
+| `RENDER_THREADS` | 2 | FFmpeg threads |
+| `RENDER_MAX_INPUT_BYTES` | 1.5 GB | Largest single input file |
+| `RENDER_MAX_OUTPUT_BYTES` | 2 GB | Largest master from a single-request render |
+| `RENDER_MAX_JOB_BYTES` | 40 GB | Largest total input of a staged job |
+| `RENDER_MAX_JOB_OUTPUT_BYTES` | 20 GB | Largest master from a staged job |
+| `RENDER_JOB_TTL_SECONDS` | 21600 | How long staged job files are kept |
+| `RENDER_JOBS_DIR` | the `render-jobs` volume | Where staged jobs live |
+| `RENDER_C2PA_CERT_PATH`, `RENDER_C2PA_KEY_PATH` | files in `/run/c2pa` | C2PA signer; signing is on when both exist |
+| `RENDER_C2PA_ALG` | `es256` | C2PA signing algorithm |
+| `STUDIO_C2PA_DIR` (Compose) | `./c2pa` under `deploy/` | Host folder mounted at `/run/c2pa` |
+
+## Text models
+
+| Env var | Default | What it does |
+|---|---|---|
+| `LLM_PROVIDER` | `gemini` | `gemini`, `openai`, `anthropic`, `ollama` or `vllm` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | empty, `gemini-4-tiered` | Tiered routing by role: flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemini-4-hydrogen` |
+| `GEMINI_THINKING_LEVEL`, `GEMINI_TIMEOUT_SECONDS`, `GEMINI_BASE_URL` | `high`, 180, Google API | Gemini call options |
+| `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, `OPENAI_TIMEOUT_SECONDS` | empty, `gpt-6.1-terrea`, `high`, 180 | OpenAI |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_THINKING_MODE`, `ANTHROPIC_THINKING_BUDGET_TOKENS` | empty, `claude-opus-5-5`, `enabled`, 8192 | Anthropic |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama |
+| `LLM_MAX_RETRIES`, `LLM_RETRY_BASE_SECONDS` | see `.env.example` | Retries with backoff |
+
+Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
+
+## API gateway
+
+| Env var | Default | What it does |
+|---|---|---|
+| `AUTH_MODE` | `api_key` | `api_key`, `hybrid` or `oidc` |
+| `OIDC_ISSUER_URL`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`, `OIDC_REQUIRED_ROLE`, `OIDC_OPERATOR_ROLE`, `OIDC_ENFORCE_OPERATOR_ROUTES` | empty | OIDC validation and roles |
+| `API_RATE_LIMIT_PER_MINUTE`, `API_READ_RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_WINDOW_SECONDS` | 120, 600, 60 | Rate limits |
+| `RATE_LIMIT_HMAC_KEY` | required | Key for hashing rate-limit identities |
+| `CORS_ALLOW_ORIGINS` | console origin | Allowed browser origins |
+| `GATEWAY_STUDIO_TIMEOUT_SECONDS` | 600 | Wait for model-backed studio steps |
+| `GATEWAY_MEDIA_TIMEOUT_SECONDS` | 120 | Wait for asset content |
+| `GATEWAY_INTERNAL_TIMEOUT_SECONDS` | 10 | Wait for other internal calls |
+| `GATEWAY_TRUST_PROXY_HEADERS` | off | Trust `X-Forwarded-*` from a reverse proxy |
+| `GATEWAY_ADMIN_BYPASS` | off | Development only: skips operator auth. Never set in production |
+
+## Console
+
+| Env var | What it does |
 |---|---|
-| `ENVIRONMENT=production` and no API keys set | `RuntimeError` raised — orchestrator refuses to start |
-| `ENVIRONMENT=production` and `AGENT_SERVICE_KEY_MODE=shared` | `WARNING` logged — all agents share one identity |
-| Any other environment | Defaults accepted, no guardrails |
+| `MISSION_CONTROL_ADMIN_KEY` | 64 hex characters; unlock key and the vault's AES-256-GCM key |
+| `MISSION_CONTROL_SESSION_SECRET`, `MISSION_CONTROL_SESSION_TTL_SECONDS`, `MISSION_CONTROL_SESSION_SECURE` | Operator session cookie |
+| `OPERATOR_SESSION_BYPASS` | `true` in the base Compose file for local use, `false` in `docker-compose.prod.yaml` |
+| `MISSION_CONTROL_ALLOWED_HOSTS` | Host names the console answers to (DNS-rebinding guard) |
+| `MISSION_API_BASE_URL` | Gateway address for the console server (Compose: `http://api-gateway:8000`) |
+| `VAULT_ADMIN_KEY` | Key for scripted vault access (`x-vault-admin-key`) |
+| `VAULT_SLOT_TTL_DAYS`, `VAULT_SLOT_ROTATION_WARNING_DAYS`, `VAULT_ENFORCE_SLOT_TTL` | Key age warnings and limits |
 
----
-
-## Field Reference
+## Orchestrator core (`Settings`)
 
 ### Infrastructure
 
-| Field | Env Var | Default | Description |
+| Field | Env var | Default | Description |
 |---|---|---|---|
-| `redis_url` | `REDIS_URL` | `redis://redis:6379/0` | Redis connection URL for all streams and caching |
-| `postgres_url` | `POSTGRES_URL` | `postgresql://postgres:postgres@postgres:5432/ulr` | Primary Postgres URL (may be PgBouncer) |
-| `migration_postgres_url_override` | `MIGRATION_POSTGRES_URL` | `""` | Direct Postgres URL for migrations. Must bypass PgBouncer transaction pooling (session advisory lock required). Falls back to `postgres_url` when empty. |
-| `db_pool_min_size` | `DB_POOL_MIN_SIZE` | `2` | asyncpg connection pool minimum |
-| `db_pool_max_size` | `DB_POOL_MAX_SIZE` | `10` | asyncpg connection pool maximum |
+| `redis_url` | `REDIS_URL` | `redis://redis:6379/0` | Redis (TLS URL in `.env.example`) |
+| `postgres_url` | `POSTGRES_URL` | `postgresql://postgres:postgres@postgres:5432/ulr` | PostgreSQL, usually through PgBouncer |
+| `migration_postgres_url_override` | `MIGRATION_POSTGRES_URL` | empty | Direct PostgreSQL URL for migrations (they need a session advisory lock, which PgBouncer transaction pooling drops) |
+| `db_pool_min_size`, `db_pool_max_size` | `DB_POOL_MIN_SIZE`, `DB_POOL_MAX_SIZE` | 2, 10 | Connection pool |
+| `environment` | `ENVIRONMENT` | `development` | `production` turns on the startup guardrails below |
 
-### Streams and Consumers
+### Streams and protocol
 
-| Field | Env Var | Default | Description |
+| Field | Env var | Default | Description |
 |---|---|---|---|
-| `intake_stream` | `INTAKE_STREAM` | `missions.intake` | Redis Stream key for incoming missions |
-| `state_stream` | `STATE_STREAM` | `missions.state` | Redis Stream key for state change events |
-| `max_stream_len` | `MAX_STREAM_LEN` | `20000` | MAXLEN cap on both streams |
-| `consumer_group` | `MISSION_CONSUMER_GROUP` | `orchestrator` | Redis consumer group name |
-| `consumer_name` | `MISSION_CONSUMER_NAME` | `orchestrator-{hostname}` | Unique consumer identity within the group |
+| `state_stream` | `STATE_STREAM` | `missions.state` | Redis stream for heartbeats and studio events (the name is a theFactory leftover) |
+| `max_stream_len` | `MAX_STREAM_LEN` | 20000 | Stream length cap |
+| `consumer_group`, `consumer_name` | `MISSION_CONSUMER_GROUP`, `MISSION_CONSUMER_NAME` | `orchestrator`, `orchestrator-{hostname}` | Protocol bus consumer identity |
+| `protocol_bus_url` | `PROTOCOL_BUS_URL` | `http://protocol-bus-mcp:8090` | Protocol bus |
+| `protocol_bus_api_key` | `PROTOCOL_BUS_API_KEY` (falls back to `MCP_API_KEY`) | empty | Protocol bus key |
+| `protocol_bus_consumer_enabled` | `PROTOCOL_BUS_CONSUMER_ENABLED` | `true` | Start the consumer |
+| `event_schema_path`, `topics_path` | `EVENT_SCHEMA_PATH`, `TOPICS_PATH` | `schemas/event.envelope.schema.json`, `protocol/topics.yaml` | Envelope schema and topic list |
+| `default_priority`, `producer_name`, `intake_topic` | `DEFAULT_EVENT_PRIORITY`, `ORCHESTRATOR_PRODUCER`, `INTAKE_TOPIC` | `NORMAL`, `orchestrator`, `intake.feature_contract.created` | Envelope defaults |
 
-### Mission Flow and Auto-Transition
+### Object storage
 
-| Field | Env Var | Default | Description |
+| Field | Env var | Default | Description |
 |---|---|---|---|
-| `auto_transition_enabled` | `AUTO_TRANSITION_ENABLED` | `true` | Whether the orchestrator automatically advances mission state |
-| `transition_step_seconds` | `TRANSITION_STEP_SECONDS` | `1.0` | Polling interval for the auto-transition loop |
-| `intake_topic` | `INTAKE_TOPIC` | `intake.feature_contract.created` | Protocol Bus topic for new intake events |
-| `default_priority` | `DEFAULT_EVENT_PRIORITY` | `NORMAL` | Default mission priority when none is supplied |
-| `producer_name` | `ORCHESTRATOR_PRODUCER` | `orchestrator` | Producer identity on all stream messages |
+| `object_storage_enabled` | `OBJECT_STORAGE_ENABLED` | `true` | Media goes to the object store |
+| `object_storage_endpoint` | `OBJECT_STORAGE_ENDPOINT` | `http://object-store:9000` | S3 endpoint (SeaweedFS in Compose) |
+| `object_storage_access_key`, `object_storage_secret_key` | `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` | empty | Credentials |
+| `object_storage_bucket`, `object_storage_prefix` | `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_PREFIX` | `mission-audit-artifacts`, `missions` | Bucket and key prefix (names kept from theFactory so existing data stays readable) |
+| `object_storage_region`, `object_storage_timeout_seconds` | `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_TIMEOUT_SECONDS` | `us-east-1`, 5.0 | |
+| `object_storage_retention_days`, `object_storage_legal_hold_on_fail` | `OBJECT_STORAGE_RETENTION_DAYS`, `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL` | 90, `true` | Object Lock retention and legal hold for evidence objects |
+| `object_storage_force_path_style` | `OBJECT_STORAGE_FORCE_PATH_STYLE` | `true` | Path-style URLs |
+| `object_storage_require_tls` | `OBJECT_STORAGE_REQUIRE_TLS` | `false` | Refuse non-TLS endpoints (prod Compose sets `true`) |
 
-### Feature Flags
+### Qdrant, Neo4j and embeddings
 
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `event_driven_control_plane_enabled` | `EVENT_DRIVEN_CONTROL_PLANE_ENABLED` | `false` | EDCP Stage 2 flag — enables event-driven control-flow inversion seams (see `EDCP_PHASE_PLAN.md`) |
+These stores run and are health-checked; studio code does not write to them yet.
 
-
-### Qdrant (Vector Store)
-
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `qdrant_url` | `QDRANT_URL` | `http://qdrant:6333` | Qdrant service URL |
-| `qdrant_api_key` | `QDRANT_API_KEY` | `""` | Optional Qdrant API key |
-| `qdrant_enabled` | `QDRANT_ENABLED` | `true` | Enable Qdrant integration (also requires URL to be set) |
-| `qdrant_collection` | `QDRANT_COLLECTION` | `mission_knowledge` | Collection name |
-| `qdrant_vector_size` | `QDRANT_VECTOR_SIZE` | `256` | Embedding vector dimension |
-| `qdrant_timeout_seconds` | `QDRANT_TIMEOUT_SECONDS` | `3.0` | Per-request timeout |
-
-
-### Neo4j (Graph Store)
-
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `neo4j_url` | `NEO4J_URL` | `http://neo4j:7474` | Neo4j HTTP URL |
-| `neo4j_enabled` | `NEO4J_ENABLED` | `true` | Enable Neo4j integration (on by default) |
-| `neo4j_username` | `NEO4J_USERNAME` | `neo4j` | Auth username |
-| `neo4j_password` | `NEO4J_PASSWORD` | `""` | Auth password |
-| `neo4j_database` | `NEO4J_DATABASE` | `neo4j` | Target database name |
-| `neo4j_timeout_seconds` | `NEO4J_TIMEOUT_SECONDS` | `3.0` | Per-request timeout |
-
-### Object Storage (SeaweedFS/S3)
-
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `object_storage_enabled` | `OBJECT_STORAGE_ENABLED` | `true` | Enable S3-compatible object storage (on by default) |
-| `object_storage_endpoint` | `OBJECT_STORAGE_ENDPOINT` | `http://object-store:8333` (Compose) / `http://minio:9000` (code fallback) | S3-compatible endpoint (`object-store` SeaweedFS container in Compose) |
-| `object_storage_access_key` | `OBJECT_STORAGE_ACCESS_KEY` | `""` | Access key |
-| `object_storage_secret_key` | `OBJECT_STORAGE_SECRET_KEY` | `""` | Secret key |
-| `object_storage_bucket` | `OBJECT_STORAGE_BUCKET` | `mission-audit-artifacts` | Target bucket |
-| `object_storage_prefix` | `OBJECT_STORAGE_PREFIX` | `missions` | Key prefix for all stored objects |
-| `object_storage_region` | `OBJECT_STORAGE_REGION` | `us-east-1` | Storage region |
-| `object_storage_timeout_seconds` | `OBJECT_STORAGE_TIMEOUT_SECONDS` | `5.0` | Per-request timeout |
-| `object_storage_retention_days` | `OBJECT_STORAGE_RETENTION_DAYS` | `90` | Object retention period (days) |
-| `object_storage_legal_hold_on_fail` | `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL` | `true` | Apply S3 Object Lock legal hold to failed-mission artifacts |
-| `object_storage_force_path_style` | `OBJECT_STORAGE_FORCE_PATH_STYLE` | `true` | Use path-style URLs (required for SeaweedFS / S3-compatible stores) |
-| `object_storage_require_tls` | `OBJECT_STORAGE_REQUIRE_TLS` | `false` | Reject non-TLS storage endpoints. Production Compose sets this to `true`; set `OBJECT_STORAGE_ENDPOINT` to an HTTPS S3-compatible endpoint in production. |
-
-### Knowledge Embeddings
-
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `knowledge_embedding_provider` | `KNOWLEDGE_EMBEDDING_PROVIDER` | `gemini` (code and `.env.example`; compose falls back to `deterministic` when unset) | Embedding model provider: `gemini` or `openai`. `none` or the legacy `deterministic` disable real embeddings; Knowledge Lake then uses PostgreSQL keyword search |
-| `knowledge_embedding_model` | `KNOWLEDGE_EMBEDDING_MODEL` | `""` | Override embedding model name. When empty, the provider default is used (`gemini-embedding-2` for Gemini, `text-embedding-3-large` for OpenAI; legacy `gemini-embedding-001` remains compatible). |
-| `knowledge_embedding_api_key` | `KNOWLEDGE_EMBEDDING_API_KEY` | `""` | Dedicated API key for the embedding provider. When empty, the corresponding provider's main LLM API key is reused. |
-| `knowledge_embedding_timeout_seconds` | `KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS` | `10.0` | Per-request embedding timeout |
-
-### Authentication and API Keys
-
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `admin_api_key` | `ORCHESTRATOR_ADMIN_API_KEY` | `""` | Grants `admin`, `mutate`, `internal`, `read` roles |
-| `internal_service_api_key` | `INTERNAL_SERVICE_API_KEY` | `""` | Grants `worker`, `mutate`, `internal`, `read` roles |
-| `readonly_api_key` | `ORCHESTRATOR_READONLY_API_KEY` | `""` | Grants `read` role only |
-| `extra_api_keys` | `ORCHESTRATOR_API_KEYS` | `""` | Semicolon-separated `key=role1,role2` entries for additional keys |
-| `agent_service_key_mode` | `AGENT_SERVICE_KEY_MODE` | `shared` | `shared` — agents fall back to the shared service key. `strict` — each agent must have its own dedicated key. |
-
-The computed property `api_key_roles` merges all key sources into a `dict[str, set[str]]` used by the auth middleware. The computed property `agent_service_api_keys` reads `AGENT_SERVICE_API_KEYS` (format: `AGENT_ID:key;AGENT_ID:key`) and validates every key against the live agent registry.
-
-### Protocol Bus
-
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `protocol_bus_url` | `PROTOCOL_BUS_URL` | `http://protocol-bus-mcp:8090` | In-network URL for the Protocol Bus MCP service |
-| `protocol_bus_api_key` | `PROTOCOL_BUS_API_KEY` (or `MCP_API_KEY`) | `""` | Shared HMAC key validated by the bus. `MCP_API_KEY` is accepted as a backward-compatible alias. |
-| `protocol_bus_consumer_enabled` | `PROTOCOL_BUS_CONSUMER_ENABLED` | `true` | Whether the orchestrator starts a Protocol Bus consumer |
-
-### Observability
-
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `audit_retention_days` | `AUDIT_RETENTION_DAYS` | `90` | Days to retain audit records in Postgres |
-
-### Topology
-
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `topology_mode` | `TOPOLOGY_MODE` | `condensed` | Active Compose profile. `condensed` = shared pod workers. `dedicated` = one container per pod manager. `full-dedicated` = one container per language specialist. |
-
-
-### Schema Paths
-
-| Field | Env Var | Default | Description |
-|---|---|---|---|
-| `event_schema_path` | `EVENT_SCHEMA_PATH` | `schemas/event.envelope.schema.json` | Path to the event envelope JSON schema |
-| `topics_path` | `TOPICS_PATH` | `protocol/topics.yaml` | Path to the Protocol Bus topics definition |
-
----
-
-## Computed Properties
-
-### `migration_postgres_url`
-Returns `migration_postgres_url_override` if set, otherwise falls back to `postgres_url`. Used exclusively by `storage_core.py` during schema migration runs to bypass PgBouncer's transaction-mode connection pooling, which drops session-level advisory locks between statements.
-
-### `api_key_roles`
-Merges all API key sources (admin, internal, readonly, extra, per-agent) into a single `dict[str, set[str]]`. This dict is the sole input to the auth middleware's role resolution.
-
-### `agent_service_api_keys`
-Delegates to `configured_agent_service_key_map()` in `shared_runtime.agent_keys`, validating all parsed agent IDs against the studio roster (`active_roster()`). Per-role env vars are named `STUDIO_NN_ROLE_SERVICE_API_KEY`. Keys for unrecognised agent IDs are rejected at startup.
-
-### `topic_for_state(state_value)`
-Maps a `MissionState` string value to its corresponding Protocol Bus topic:
-
-| State | Topic env var | Default topic |
+| Field | Env var | Default |
 |---|---|---|
-| `RUNNING` | `STATE_TOPIC_RUNNING` | `fusion.requested` |
-| `VERIFIED` | `STATE_TOPIC_VERIFIED` | `artifact.rir.verified` |
-| `COMPLETE` | `STATE_TOPIC_COMPLETE` | `mission.state.complete` |
-| `FAILED` | `STATE_TOPIC_FAILED` | `incident.runtime.errorlog` |
-| *(any other)* | `STATE_TOPIC_QUEUED` | value of `intake_topic` |
+| `qdrant_url`, `qdrant_api_key`, `qdrant_enabled` | `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_ENABLED` | `http://qdrant:6333`, empty, `true` |
+| `qdrant_collection`, `qdrant_vector_size`, `qdrant_timeout_seconds` | `QDRANT_COLLECTION`, `QDRANT_VECTOR_SIZE`, `QDRANT_TIMEOUT_SECONDS` | `mission_knowledge`, 256, 3.0 |
+| `neo4j_url`, `neo4j_enabled` | `NEO4J_URL`, `NEO4J_ENABLED` | `http://neo4j:7474`, `true` |
+| `neo4j_username`, `neo4j_password`, `neo4j_database`, `neo4j_timeout_seconds` | `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`, `NEO4J_TIMEOUT_SECONDS` | `neo4j`, empty, `neo4j`, 3.0 |
+| `knowledge_embedding_provider`, `knowledge_embedding_model` | `KNOWLEDGE_EMBEDDING_PROVIDER`, `KNOWLEDGE_EMBEDDING_MODEL` | `gemini`, provider default |
+| `knowledge_embedding_api_key`, `knowledge_embedding_timeout_seconds` | `KNOWLEDGE_EMBEDDING_API_KEY`, `KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS` | empty (reuses the provider key), 10.0 |
 
----
+### Auth
 
-## Production Hardening Checklist
+| Field | Env var | Default | Description |
+|---|---|---|---|
+| `admin_api_key` | `ORCHESTRATOR_ADMIN_API_KEY` | empty | Roles `admin`, `mutate`, `internal`, `read` |
+| `internal_service_api_key` | `INTERNAL_SERVICE_API_KEY` | empty | Roles `worker`, `mutate`, `internal`, `read` |
+| `readonly_api_key` | `ORCHESTRATOR_READONLY_API_KEY` | empty | Role `read` |
+| `extra_api_keys` | `ORCHESTRATOR_API_KEYS` | empty | `key=role1,role2` entries separated by `;` |
+| `agent_service_key_mode` | `AGENT_SERVICE_KEY_MODE` | `shared` | `strict` requires a key per role; see [AGENT_SERVICE_KEY_ISOLATION.md](AGENT_SERVICE_KEY_ISOLATION.md) |
+| `provider_preflight_required` | `PROVIDER_PREFLIGHT_REQUIRED` | `false` | `/readyz` also requires a working text model provider |
 
-Before deploying to production, verify the following:
+### Other
 
-- [ ] `ENVIRONMENT=production` set
-- [ ] At least one of `ORCHESTRATOR_ADMIN_API_KEY`, `INTERNAL_SERVICE_API_KEY`, or `ORCHESTRATOR_READONLY_API_KEY` is set
-- [ ] `AGENT_SERVICE_KEY_MODE=strict` — each agent has its own service key
-- [ ] `MIGRATION_POSTGRES_URL` points directly to Postgres (not PgBouncer)
-- [ ] `OBJECT_STORAGE_REQUIRE_TLS=true` for production object storage, with `OBJECT_STORAGE_ENDPOINT=https://...`
-- [ ] `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL=true` (default) — do not disable without compliance sign-off
-- [ ] `AUDIT_RETENTION_DAYS` set to meet your compliance requirement (default 90)
+| Field | Env var | Default | Description |
+|---|---|---|---|
+| `audit_retention_days` | `AUDIT_RETENTION_DAYS` | 90 | Retention for audit tables (`make prune-audit`) |
+| `topology_mode` | `TOPOLOGY_MODE` | `condensed` | Reported on the operations summary; theStudio has one topology |
 
----
+`AUTO_TRANSITION_ENABLED`, `TRANSITION_STEP_SECONDS`, `INTAKE_STREAM` and
+`EVENT_DRIVEN_CONTROL_PLANE_ENABLED` are still parsed but nothing uses them since the mission
+pipeline was removed.
 
-## Related Documentation
+### Startup guardrails
 
-- [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md) — how `app.state.settings` is initialised at startup
-- [STORAGE_LAYER.md](STORAGE_LAYER.md) — uses `migration_postgres_url` for schema migrations
-- [LLM_DELEGATION.md](LLM_DELEGATION.md) — reads embedding settings
-- [AGENT_SERVICE_KEY_ISOLATION.md](AGENT_SERVICE_KEY_ISOLATION.md) — `agent_service_key_mode` enforcement detail
-- [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.md) — `audit_retention_days` and metrics pipeline
-- [TRACING.md](TRACING.md) — OTEL tracing config (companion to this file)
+| Condition | Result |
+|---|---|
+| `ENVIRONMENT=production` and no API key configured | `load_settings()` raises; the orchestrator does not start |
+| `ENVIRONMENT=production` and `AGENT_SERVICE_KEY_MODE=shared` | A warning is logged |
+| `ENVIRONMENT=production` with the default object-store credentials | `load_settings()` raises |
+
+## Observability
+
+| Env var | What it does |
+|---|---|
+| `OTEL_TRACING_ENABLED`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_SAMPLING_RATIO` | Tracing to Jaeger; see [TRACING.md](TRACING.md) |
+| `LOG_LEVEL`, `LOG_FORMAT` | Logging |
+| `PAGER_WEBHOOK_URL`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` | Monitoring stack |
+
+## Production checklist
+
+- [ ] `ENVIRONMENT=production`
+- [ ] Every `CHANGE_ME_*` replaced, and `OPERATOR_SESSION_BYPASS=false`
+- [ ] `AGENT_SERVICE_KEY_MODE=strict` with per-role keys (`make agent-keys`)
+- [ ] `MIGRATION_POSTGRES_URL` points straight at PostgreSQL
+- [ ] `OBJECT_STORAGE_REQUIRE_TLS=true` with an `https://` endpoint
+- [ ] `STUDIO_MONTHLY_CAP_USD` set
+- [ ] `GATEWAY_ADMIN_BYPASS` unset
+
+## Related
+
+- [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md), [STORAGE_LAYER.md](STORAGE_LAYER.md),
+  [LLM_DELEGATION.md](LLM_DELEGATION.md), [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.md)

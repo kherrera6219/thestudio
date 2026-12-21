@@ -1,76 +1,72 @@
-# Step 01 — Prerequisites and Cloning from GitHub
+# Step 01 — Prerequisites and Clone
 
-Document version: 2026.12.12  
-Last updated: 2026-12-12  
-Status: Canonical  
-Audience: Operators, DevOps engineers, and developers
+Document number: TS-1.02
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Operators and developers
 
-This step prepares your workstation, pulls a clean copy of `theFactory` from GitHub, and installs host-side Python and Node.js tooling used for environment checks, OpenAPI verification, Mission Control development, and quality gates.
+This step checks your machine, clones theStudio and installs the host tools used for the
+environment check, tests and the console.
 
 ---
 
-## 1. Supported Operating Systems & Hardware Specs
+## 1. Machine
 
-| Component | Minimum (Condensed Track) | Recommended (Build + Sandbox + Desktop) |
+| | Minimum | Recommended |
 |---|---|---|
-| **OS** | Windows 11/10 (x64, WSL 2), Ubuntu 22.04+, or macOS 14+ (Apple Silicon / Intel) | Windows 11 x64 w/ WSL 2 backend or Ubuntu 24.04 LTS |
-| **CPU** | 4 logical cores | 8+ logical cores (12+ for Full-Dedicated) |
-| **RAM** | 16 GB | 32 GB (Docker Desktop allocated ≥12 GB) |
-| **Free Disk Space** | 40 GB SSD | 60+ GB SSD (covers 10 offline sandbox images + service layers + workspaces) |
-| **Docker Privileges** | Non-root user able to run `docker compose` (`sandbox-runner` mounts `/var/run/docker.sock`) | Docker Desktop 4.30+ or Docker Engine 24+ + Compose v2 |
+| **OS** | Windows 10/11 x64 with WSL 2, Ubuntu 22.04+, or macOS 14+ | Windows 11 with WSL 2, or Ubuntu 24.04 |
+| **CPU** | 4 cores | 8 cores |
+| **RAM** | 16 GB | 32 GB (give Docker Desktop at least 10 GB) |
+| **Disk** | 30 GB free | 60 GB or more: rendered takes and masters add up, especially for episodes and features |
 
-> **Linux / WSL 2 Memory Tip:** For Milvus, Neo4j, Qdrant, PostgreSQL, and concurrent builds in Docker Desktop on Windows, give WSL 2 at least **12 GB** in `%USERPROFILE%\.wslconfig` (`memory=12GB`).
+On Windows, give WSL 2 enough memory in `%USERPROFILE%\.wslconfig` (`memory=10GB` or more).
 
----
+## 2. Software
 
-## 2. Required Software Prerequisites
+| Tool | Version | Check |
+|---|---|---|
+| Git | 2.40+ | `git --version` |
+| Docker and Compose | Docker 24+, Compose v2.20+ | `docker --version`, `docker compose version` |
+| Python | 3.14+ | `python --version` |
+| Node.js and npm | Node 24+, npm 10+ | `node --version`, `npm --version` |
+| GNU Make (optional on Windows) | any | `make --version` |
 
-Verify each tool is installed and meets the minimum version before cloning:
+FFmpeg is not needed on the host: rendering runs inside the `render-worker` container.
 
-| Tool | Minimum Version | Why It Is Needed | Quick Check |
-|---|---|---|---|
-| **Git** | `2.40+` | Repo checkout, brownfield mission workspaces, diff exports | `git --version` |
-| **Docker & Compose v2** | Docker `24+` / Compose `v2.20+` | Running the data plane, microservices, and `--network=none` test sandboxes | `docker --version` and `docker compose version` |
-| **Python** | `3.11+` (`3.11`–`3.13`) | Environment validator, backend services, CLI tooling, pytest | `python --version` (or `python3 --version`) |
-| **Node.js & npm** | Node `22+` / npm `10+` | Mission Control Next.js 16 app, Vitest, Electron desktop packaging | `node --version` and `npm --version` |
-| **GNU Make** *(optional on Windows)* | `3.8+` | Shorthand `make` targets in `Makefile`; every `make` target also has a direct CLI equivalent shown in these guides | `make --version` |
+On Windows, start Docker Desktop and use Linux containers (WSL 2 backend).
 
-> **Important (Windows):** Ensure **Docker Desktop is running** and switched to **Linux containers (WSL 2 backend)** before moving to Step 03.
-
----
-
-## 3. Clone the Repository from GitHub
-
-Choose a clean workspace path with no Spaces or Unicode characters where Docker can bind-mount `.sandbox-workspace` cleanly:
+## 3. Clone
 
 **Windows (PowerShell):**
+
 ```powershell
-New-Item -ItemType Directory -Force -Path C:\software\Holygrail | Out-Null
-Set-Location C:\software\Holygrail
-git clone https://github.com/kherrera6219/theFactory.git
-Set-Location C:\software\Holygrail\theFactory
+New-Item -ItemType Directory -Force -Path C:\software | Out-Null
+Set-Location C:\software
+git clone https://github.com/kherrera6219/thestudio.git
+Set-Location C:\software\thestudio
 git status -sb
-git log -n 3 --oneline
 ```
 
-**macOS / Linux (Bash):**
+**macOS / Linux:**
+
 ```bash
 mkdir -p ~/workspace && cd ~/workspace
-git clone https://github.com/kherrera6219/theFactory.git
-cd theFactory
+git clone https://github.com/kherrera6219/thestudio.git
+cd thestudio
 git status -sb
-git log -n 3 --oneline
 ```
 
-Verify you are on `main` and `.gitignore` hides untracked local files (`.env`, `.venv/`, `deploy/.local/`, `.sandbox-workspace/`, `apps/mission-control/node_modules/`).
+`.gitignore` already hides `.env`, `.venv/`, `deploy/.local/` (certificates),
+`deploy/c2pa/*.pem` and `apps/mission-control/node_modules/`.
 
----
+## 4. Python virtual environment
 
-## 4. Create the Python Virtual Environment & Install Host Tooling
+The services run in Docker, but the host `.venv` runs `scripts/check_env.py`, the tests and
+the documentation and OpenAPI checks.
 
-Even though production services run inside Docker containers, creating `.venv` at the repo root lets you run environment checks (`scripts/check_env.py`), documentation checks (`scripts/validate_documentation.py`), OpenAPI schema verification (`scripts/export_openapi.py --check`), demo scripts, and `pytest`.
+**Windows:**
 
-**Windows (PowerShell):**
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install --upgrade pip
@@ -78,7 +74,8 @@ python -m venv .venv
 .\.venv\Scripts\pip install -r services/api-gateway/requirements.txt -r services/orchestrator/requirements.txt
 ```
 
-**macOS / Linux (Bash):**
+**macOS / Linux:**
+
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
@@ -86,37 +83,27 @@ python3 -m venv .venv
 .venv/bin/pip install -r services/api-gateway/requirements.txt -r services/orchestrator/requirements.txt
 ```
 
-> **Optional Full Host Service Deps:** If you plan to run `pod-worker`, `audit-worker`, or `protocol-bus-mcp` unit tests natively on the host without Docker, install their requirements files as well:
-> ```bash
-> .venv/bin/pip install -r services/pod-worker/requirements.txt -r services/audit-worker/requirements.txt -r services/protocol-bus-mcp/requirements.txt
-> ```
+To run every service's tests on the host, also install
+`services/render-worker/requirements.txt`, `services/protocol-bus-mcp/requirements.txt` and
+`services/dashboard/requirements.txt`.
 
----
+If you had a venv from Python 3.11 (theStudio's runtime before 2026-12-21), delete `.venv`
+and create it again with 3.14.
 
-## 5. Install Mission Control Node.js Dependencies
-
-Install the exact pinned frontend/Electron dependencies using `npm ci`:
+## 5. Console packages
 
 ```powershell
 npm --prefix apps/mission-control ci
-```
-
-Expected result:
-- `apps/mission-control/node_modules/` created cleanly with `postinstall` (`patch-package`) completing at exit code `0`.
-
-Verify Mission Control compiles and passes its TypeScript check right away:
-
-```powershell
 npm --prefix apps/mission-control run lint
 ```
 
----
+Both should exit `0`.
 
-## Checklist Before Proceeding
+## Checklist
 
-- [ ] Repository cloned from `https://github.com/kherrera6219/theFactory.git` on `main`
-- [ ] Docker daemon is running (`docker info` exits `0`)
-- [ ] `.venv` created and `ruff` / `pytest` / `check_env.py` runnable
-- [ ] `npm --prefix apps/mission-control ci` and `npm --prefix apps/mission-control run lint` exited `0`
+- [ ] Cloned `https://github.com/kherrera6219/thestudio.git` on `main`
+- [ ] `docker info` exits `0`
+- [ ] `.venv` on Python 3.14 with `ruff` and `pytest` available
+- [ ] `npm ci` and `npm run lint` in `apps/mission-control` exit `0`
 
-**Next step:** [Step 02 — Environment Configuration, Secret Generation & Model Fleet Setup](02-environment-and-secrets.md)
+**Next step:** [Step 02 — Environment and secrets](02-environment-and-secrets.md)

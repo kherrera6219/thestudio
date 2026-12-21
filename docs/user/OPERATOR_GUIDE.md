@@ -1,126 +1,110 @@
-# Mission Control Operator Guide
+# theStudio Operator Guide
 
-Document version: 2026.12.12  
-Last updated: 2026-12-12  
-Status: Canonical  
+Document number: TS-1.10
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
 Audience: Operators, reviewers, and technical users
 
-> **Need Installation Steps?** See [`../setup/README.md`](../setup/README.md) for full from-GitHub deployment instructions.
+> **Need installation steps?** See [`../setup/README.md`](../setup/README.md).
 
-This guide explains how to use theFactory through Mission Control for the main operator workflows.
+This guide covers the day-to-day decisions an operator makes in theStudio: briefs, money,
+holds, screening, series and features, and housekeeping. For a first walk-through, read
+[GETTING_STARTED.md](GETTING_STARTED.md) first.
 
-## Primary Screens
+## Production statuses
 
-- `Home`
-  - runtime summary and launch overview
-- `Chat`
-  - PM-led Statement of Work: create, import, port, or update; review factory cost range + cap; Accept SOW before start
-- `Missions`
-  - mission list, state, and navigation to mission detail
-- `Projects`
-  - per-project audit timeline across missions and agents
-- `Agents`
-  - 41-agent runtime topology and persona drill-down
-- `Mission History`
-  - every mission with In progress / Blocked / Complete / Failed filters and search
-- `Protocol Bus`
-  - event and protocol traffic inspection
-  - Live protocol message stream with `stream|poll|paused` transport diagnostics. Messages returning 409 indicate replay detection (expected); 503 indicates Redis unavailability.
-- `Databases`
-  - data-plane readiness and adapter status
-- `Alerts`, `Performance`, `Audit Log`
-  - blocked-mission alerts with links, delivery metrics, and the activity log
-- `Repo Import`
-  - grounded GitHub review and mission launch flow
-- `Settings`
-  - preferences, vault slots, and integration state
+| Status | Meaning | Moves to |
+|---|---|---|
+| `draft` | Talking to the Producer; the brief is editable | `brief_locked`, `cancelled` |
+| `brief_locked` | Brief, estimate and cap approved; script and storyboard can be written | `draft` (to change the brief), `in_production`, `cancelled` |
+| `in_production` | Shots, QC, sound and render are running or waiting on you | `in_review`, `cancelled` |
+| `in_review` | Masters are ready to screen | `in_production` (sent back), `delivered`, `cancelled` |
+| `delivered` | Approved; final | |
+| `cancelled` | Stopped; final | |
 
-## Common Operator Workflows
+The rules are in `studio/production_records.py` (`PRODUCTION_TRANSITIONS`).
 
-### Unlock Mission Control
+## Locking a brief
 
-1. Open Mission Control.
-2. Enter `MISSION_CONTROL_ADMIN_KEY` on the unlock screen.
-3. Continue into the shell once the operator session is established.
+- The Producer keeps a list of what is still missing. A brief cannot lock until it is
+  complete and the rights check is clear.
+- **Run rights check** sends the brief to Legal and Clearances. If the model cannot review
+  it, or it flags something you have cleared yourself, the lock needs a written override
+  note (`rights_override_note`), which is stored with the brief.
+- The server prices the brief itself from its runtime and tier and keeps the higher of its
+  figure and any estimate you send. The cap you lock is the most this production may spend.
 
-### Launch a mission from Chat
+## Money and holds
 
-1. Open `Chat`.
-2. Enter the request. Attach a ZIP to import, port, or update existing software.
-3. Review the SOW panel: out of scope, deliverables, and factory cost range + cap.
-4. Accept the SOW. That is the bid, not "start anyway."
-5. Open the created mission in `Missions`. A FAIL QC verdict does not become `COMPLETE`.
+| Hold | Why | What to do |
+|---|---|---|
+| Shot-list estimate over the cap | The script made more or longer shots than the runtime estimate assumed | Raise the cap and click **Approve estimate**, or **Rewrite script** for fewer shots |
+| Production cap reached | Generation reserved up to the cap | Raise the cap, or accept what is done |
+| Monthly cap reached | `STUDIO_MONTHLY_CAP_USD` across all productions | Raise it in `.env` and restart the orchestrator, or wait for the next month |
+| Prompt held: "Legal's model could not review the prompt" | No text model could read the prompt before a paid call | Fix the text model key, or set `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS=1` |
+| Prompt refused by the provider | The provider's safety filter refused it | The studio rewrites a refused prompt once; if it is refused again, change the brief |
+| QC "not reviewed" | Creative QC's model could not watch the shot | Fix the text model key, or set `STUDIO_ALLOW_UNREVIEWED_QC=1` |
+| "The studio is already working on this production" | A run, shoot, render or storyboard is still going | Wait; only one step runs per production at a time |
 
-### When a mission is blocked
+Dry runs (`STUDIO_MEDIA_PROVIDER=dry-run`) are exempt from the prompt and QC holds.
 
-A mission a completion gate refuses stays parked in `VERIFIED` and shows as **Blocked** (amber) on Home, Missions, and Mission History with the gate that stopped it — for example *Spend cap*, *Runtime QC*, or *Preservation*.
+The **Cost** panel shows the approved cap, the estimate, what is spent, what is held for
+running jobs, and the share of the cap used. **Home** shows monthly spend against the
+monthly cap. The same figures are at `GET /v1/studio/spend` and
+`GET /v1/productions/{id}`.
 
-- **Autonomous Technical Remediation (`needs_user_input == false`):** `AGENT-41-RQCA` diagnoses cross-file interfaces, sandbox `tsc --noEmit` / compiler errors, and test-vs-code triage faults automatically, repairing across affected files (`rqca_repair.py`) and re-exporting deliverables before advancing to `COMPLETE`.
-- **Operator Decision Escalation (`needs_user_input == true`):** Live-monitored missions route back to PM Chat (`/chat?resolveBlockedMissionId=<id>`) with SOW-style selectable option cards (`POST /v1/missions/{id}/resolve-qc-block`). From Mission Detail, use **Resolve in PM Chat (Choose Options)** or **Auto-Research & Fix Now**.
-- **Spend Cap:** Click **Continue mission** in `CostPanel` (`POST /v1/missions/{id}/continue-spend`) to resume completion gates after reviewing spend vs. the 4× cap.
+## Screening
 
-The PM Agent can take 30–60 seconds to draft a Statement of Work; Chat shows an elapsed timer, the current stage, and an estimated progress bar while it works. If it genuinely fails, Chat says so and keeps your message so you can send it again; it no longer substitutes a fallback contract.
+- **Screening** lists productions with masters. Pick one to play its cut, see each shot on
+  the timeline, the technical check, the chapters (episodes) and the provenance panel.
+- **Approve** delivers it. **Send back with notes** returns it to `in_production` with your
+  notes on the review record (notes are required).
+- The page shows the AI label to set when you upload (TikTok "AI-generated content",
+  YouTube "Altered or synthetic content", Meta "AI info"). Set it every time.
 
-### Launch a mission from Repo Import
+## Episodes and series
 
-1. Open `Repo Import`.
-2. Select the repository and files to review.
-3. Confirm the generated review summary and fingerprint.
-4. Approve the review.
-5. Launch the mission bundle after Mission Control verifies the stored approval receipt.
+- Give the brief a `series` name when you create the production through the API
+  (`POST /v1/productions` with `"brief": {"series": "..."}`). The console and the Producer
+  cannot set it yet. Episodes of the same series share the story and style bible and reuse
+  character and location references, so faces and sets stay the same across episodes.
+- Episodes get YouTube chapters, a thumbnail and two vertical cutdowns.
+- The bible is at `GET /v1/productions/{id}/bible`; references across productions are
+  searchable at `GET /v1/studio/references?q=...`.
 
-## Reviewing Mission State
+## Features
 
-Use the mission detail page to inspect:
+- A feature is planned as acts, then sequences, scenes and shots. Each act renders its own
+  master, plus a trailer.
+- Screen and approve each act (`POST /v1/productions/{id}/acts/{act}/review`, or the act
+  buttons in **Screening**). The film can only be approved once every act is.
 
-- mission phase stepper
-- route provenance
-- mission event log
-- build artifacts
-- logicnode and related runtime evidence
+## Housekeeping
 
-Source-bundle missions should not be treated as release-ready until the `Build Artifacts` section shows successful packaging.
+- **Media cleanup** is never scheduled. `POST /v1/productions/{id}/cleanup` previews what
+  would be deleted (takes no longer used, superseded renders); send `{"dry_run": false}` to
+  delete. Deleted media cannot be recovered. Size limits and retention are set with
+  `STUDIO_STORAGE_POLICY_JSON`.
+- **Writing benchmark:** `POST /v1/studio/benchmark` writes, reviews and scores the built-in
+  test briefs and compares the run with the previous one. Use it after changing the text
+  model. Past runs are at `GET /v1/studio/benchmark`.
+- **Backups and diagnostics:** **Settings → System Maintenance** runs a backup or builds a
+  diagnostics bundle. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
+  [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md).
 
-## Reviewing Project Audit History
+## Keys
 
-Use `Projects` when you need to answer:
+- Keys live in the console vault, encrypted on disk with `MISSION_CONTROL_ADMIN_KEY`. Each
+  request carries them only for its own model calls; they are never stored with a
+  production.
+- Per-role slots are named `STUDIO-NN-ROLE-API-KEY` (for example
+  `STUDIO-01-PRODUCER-API-KEY`). Media keys have their own slots: `XAI-API-KEY` and
+  `ELEVENLABS-API-KEY`.
+- Never paste keys into chat, issues or files in the repository.
 
-- which agents touched a project
-- what each agent wrote or persisted
-- which tool or HTTP path was used
-- when an execution started, completed, or failed
+## Next
 
-The project audit timeline is backed by append-only orchestrator audit events. Each row is keyed by `project_id` and includes the related mission, agent, service, object type, tool name, and execution duration when available.
-
-## Secrets and Integrations
-
-Use `Settings` to:
-
-- load provider credentials
-- validate vault-backed slots
-- confirm GitHub integration state
-
-Review approvals depend on Mission Control being configured with:
-
-- `MISSION_CONTROL_ADMIN_KEY`
-- `MISSION_CONTROL_SESSION_SECRET`
-- `ORCHESTRATOR_INTERNAL_BASE_URL`
-- `INTERNAL_SERVICE_API_KEY`
-- `APPROVAL_HMAC_SECRET`
-
-For browser-based operator workflows, Mission Control uses the signed operator session cookie rather than trusting origin or referrer headers. For scripted vault administration, `/api/vault` also accepts `x-vault-admin-key` when `VAULT_ADMIN_KEY` is configured.
-
-## Troubleshooting
-
-- If data panels fail to load, check the gateway health endpoint.
-- If live mission updates stall, verify the gateway SSE endpoint.
-- If the unlock screen rejects a valid-looking key, verify `MISSION_CONTROL_ADMIN_KEY` and `MISSION_CONTROL_SESSION_SECRET`.
-- If review approvals fail, verify the internal orchestrator URL, service key, and approval HMAC secret.
-- If a mission remains `VERIFIED`, inspect the build artifact state before treating it as complete.
-
-## Related References
-
-- [GETTING_STARTED.md](GETTING_STARTED.md)
-- [../API_INTEGRATION_GUIDE.md](../API_INTEGRATION_GUIDE.md)
-- [../ARCHITECTURE.md](../ARCHITECTURE.md)
-- [../OPERATIONS_RUNBOOK.md](../OPERATIONS_RUNBOOK.md)
+- [API routes](../ROUTES_REFERENCE.md)
+- [Settings reference](../SETTINGS_REFERENCE.md)
+- [Operations runbook](../OPERATIONS_RUNBOOK.md)

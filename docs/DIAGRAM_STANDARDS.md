@@ -1,20 +1,21 @@
 # Diagram Standards
 
-Document version: 2026.03.29  
-Last updated: 2026-03-29  
+Document number: TS-6.07
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical  
 Audience: Developers, maintainers, and technical writers
 
 ## Purpose
 
-This document defines the minimum diagram set required for theFactory's living documentation.
+This document defines the minimum diagram set required for theStudio's living documentation.
 It aligns enterprise architecture documentation practice with the additional concerns introduced by
 multi-agent execution, event choreography, profile-based deployment, and strict service-auth
 controls.
 
 ## Standards Basis
 
-theFactory uses a pragmatic combination of enterprise architecture and modeling standards:
+theStudio uses a pragmatic combination of enterprise architecture and modeling standards:
 
 - ISO/IEC/IEEE 42010 architecture-description practice: architecture documentation should use
   viewpoints that address specific stakeholder concerns.
@@ -37,18 +38,17 @@ Reference links:
 
 ## Required Diagram Set
 
-| Concern | Diagram Type | Standard Basis | Required for theFactory | Canonical Location |
+| Concern | Diagram Type | Standard Basis | Required | Canonical Location |
 |---------|--------------|----------------|-------------------------|--------------------|
-| External actors, system boundary, upstream/downstream dependencies | System context view | ISO 42010, C4 | Yes | `ARCHITECTURE_DIAGRAMS.md#system-context-view` |
-| Major services, responsibilities, and runtime relationships | Container / building-block view | C4, arc42 section 5 | Yes | `ARCHITECTURE_DIAGRAMS.md#container-view` |
-| Mission state progression and key runtime events | Lifecycle state view | UML state, arc42 runtime | Yes | `ARCHITECTURE_DIAGRAMS.md#mission-lifecycle-state-view` |
-| End-to-end mission execution path | Runtime sequence view | UML sequence, arc42 section 6 | Yes | `ARCHITECTURE_DIAGRAMS.md#mission-runtime-sequence` |
-| Agent tiers, delegation, and collaboration structure | Multi-agent topology view | ISO 42010 concern-based viewpoints, AWS multi-agent guidance | Yes | `ARCHITECTURE_DIAGRAMS.md#multi-agent-topology-view` |
-| Event streams, persistence, knowledge adapters, and artifact flows | Information / data-plane view | arc42 building-block + runtime | Yes | `ARCHITECTURE_DIAGRAMS.md#data-and-knowledge-plane-view` |
-| Deployment modes, overlays, and isolation profiles | Deployment / environment view | C4 deployment, arc42 section 7 | Yes | `ARCHITECTURE_DIAGRAMS.md#deployment-profile-view` |
-| Public boundary, auth paths, and internal trust boundaries | Security / trust-boundary view | ISO 42010 stakeholder concerns, enterprise security architecture practice | Yes | `ARCHITECTURE_DIAGRAMS.md#security-and-trust-boundary-view` |
+| External actors, system boundary, upstream/downstream dependencies | System context view | ISO 42010, C4 | Yes | `ARCHITECTURE_DIAGRAMS.md#system-context` |
+| Major services, responsibilities, and runtime relationships | Container / building-block view | C4, arc42 section 5 | Yes | `ARCHITECTURE_DIAGRAMS.md#containers` |
+| A production from brief to delivery | Runtime sequence view | UML sequence, arc42 section 6 | Yes | `ARCHITECTURE_DIAGRAMS.md#production-sequence` |
+| The 38 roles, departments and support ring | Multi-agent topology view | ISO 42010 concern-based viewpoints, AWS multi-agent guidance | Yes | `ARCHITECTURE_DIAGRAMS.md#studio-roster` |
+| Event streams, persistence, knowledge adapters, and artifact flows | Information / data-plane view | arc42 building-block + runtime | Yes | `ARCHITECTURE_DIAGRAMS.md#data-plane` |
+| Deployment modes, overlays, and isolation profiles | Deployment / environment view | C4 deployment, arc42 section 7 | Yes | `ARCHITECTURE_DIAGRAMS.md#deployment-profiles` |
+| Public boundary, auth paths, and internal trust boundaries | Security / trust-boundary view | ISO 42010 stakeholder concerns, enterprise security architecture practice | Yes | `ARCHITECTURE_DIAGRAMS.md#security-and-trust-boundaries` |
 
-## TheFactory Rules
+## theStudio Rules
 
 - Use Mermaid in canonical docs so diagrams stay versioned with code and render in standard
   Markdown tooling.
@@ -58,8 +58,8 @@ Reference links:
 - Update diagrams whenever any of the following change:
   - service inventory
   - public or operator ports
-  - mission lifecycle semantics
-  - agent registry shape
+  - production statuses or the order of production passes
+  - the studio roster (`validate_documentation.py` checks every role id appears)
   - compose profiles or deployment overlays
   - authentication or key-isolation behavior
   - active versus feature-flagged data-plane adapters

@@ -1,9 +1,16 @@
 # Object store: MinIO → SeaweedFS
 
-Document version: 2026.09.27
-Last updated: 2026-09-27
+Document number: TS-5.05
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Implemented (compose default); local data migration is an operator step
 Audience: Maintainers and operators
+
+> **theStudio note.** theStudio started after this move, so a fresh theStudio install has
+> always used SeaweedFS (service `object-store`) and needs none of the migration steps
+> below. They matter only when copying objects out of an old MinIO volume. The default
+> bucket is still named `mission-audit-artifacts` (`OBJECT_STORAGE_BUCKET`), a name left
+> from theFactory; it now holds shots, takes, renders, masters and provenance manifests.
 
 ## Why
 
@@ -76,7 +83,7 @@ objects are copied over S3 by `scripts/migrate_object_store.py`, which:
 - takes credentials only from `MIGRATE_SOURCE_*` / `MIGRATE_DEST_*` environment
   variables.
 
-Steps (do not run while a mission batch is in flight):
+Steps (do not run while a production is running):
 
 1. Leave the running `deploy-minio-1` container up; it still serves the old data
    on `127.0.0.1:9100`.

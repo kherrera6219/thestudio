@@ -1,326 +1,156 @@
 # Observability Stack
 
-Document version: 2026.07.03  
-Last updated: 2026-07-03  
-Status: Canonical  
+Document number: TS-5.03
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
 
-## Table of Contents
+Metrics, alerts, traces and logs for theStudio. Every metric and alert named here exists
+in the code or in `deploy/monitoring/`; the full metric list with source modules is in
+[METRICS_SOURCE_MODULES.md](METRICS_SOURCE_MODULES.md).
 
-- [Component Overview](#component-overview)
-- [Quick Start](#quick-start)
-- [Metrics Catalog](#metrics-catalog)
-- [Alert Rules](#alert-rules)
-- [Distributed Tracing](#distributed-tracing)
-- [Log Aggregation](#log-aggregation)
-- [Dashboards](#dashboards)
-- [Pager / Incident Routing](#pager--incident-routing)
-- [Configuration Files](#configuration-files)
-- [Validation Checklist](#validation-checklist)
+## Components
 
----
-
-## Component Overview
-
-| Component | Port | Purpose |
-|-----------|------|---------|
-| **Prometheus** | 9090 | Metrics collection, alerting, TSDB |
-| **Grafana** | 3001 | Dashboards and visualization (credentials via `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD` env vars — `docker-compose.monitoring.yaml` explicitly never defaults to admin/admin) |
-| **Alertmanager** | 9093 | Alert routing and pager dispatch |
-| **Loki** | 3101 | Centralized log aggregation |
-| **Promtail** | — | Log shipping agent (runs alongside services) |
-| **Jaeger** | 16786 | Distributed trace collection and search |
-
----
-
-## Quick Start
+| Component | Host port | Purpose |
+|---|---|---|
+| Prometheus | 9090 | Scrapes metrics, evaluates alert rules |
+| Grafana | 3001 | Dashboards. Credentials come from `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`; there is no admin/admin default |
+| Alertmanager | 9093 | Routes alerts to the pager webhook |
+| Loki and Promtail | 3101 | Container logs |
+| Jaeger | 16786 | Traces (part of the main stack, not the monitoring overlay) |
 
 ```bash
-# Start monitoring stack
-docker compose -f deploy/docker-compose.monitoring.yaml up -d
-
-# Stop and clean up
-docker compose -f deploy/docker-compose.monitoring.yaml down -v
-
-# Via make
-make monitor-up
-make monitor-down
-```
-
-Verify all components are up:
-
-```bash
-# Prometheus
+make monitor-up                 # docker compose -f deploy/docker-compose.monitoring.yaml up -d
+make monitor-down               # keeps data; make monitor-down-wipe deletes it
 curl http://localhost:9090/-/ready
-
-# Alertmanager
 curl http://localhost:9093/-/ready
-
-# Grafana
 curl http://localhost:3001/api/health
-
-# Jaeger
-curl http://localhost:16786/
 ```
 
----
+The monitoring stack attaches to the app's Docker network `thestudio_hgr-network`. For the
+desktop installer's stack (Compose project `thestudio-app`) change the external network
+name in `deploy/docker-compose.monitoring.yaml` to `thestudio-app_hgr-network`.
 
-## Metrics Catalog
+## Metrics
 
-**Corrected 2026-07-03** — the metric names below were fictional in a prior version of this document (`http_requests_total`, `missions_created_total`, `sse_connections_active`, `mission_state_transitions_total`, `pod_assignments_total`, `langgraph_executions_total`, `agent_heartbeats_total` do not exist). See `METRICS_SOURCE_MODULES.md` for the full, source-verified list; the tables below are a summary.
+Prometheus scrapes `api-gateway`, `orchestrator` and `protocol-bus-mcp` (see
+`deploy/monitoring/prometheus/prometheus.yml`).
 
-### API Gateway Metrics (`:8200/metrics`)
+### Productions (`orchestrator:/metrics`)
 
-| Metric | Type | Description |
-|--------|------|-------------|
-| `api_gateway_http_requests_total` | Counter | Total HTTP requests by method, path, status_code |
-| `api_gateway_http_request_duration_seconds` | Histogram | Request latency distribution |
-| `api_gateway_live_stream_connections_total` | Counter | Total SSE live-stream connections accepted |
-| `api_gateway_live_stream_events_total` | Counter | SSE events emitted, by event_type |
-| `api_gateway_live_stream_errors_total` | Counter | Live-stream errors observed, by reason |
-| `factory_auth_failures_total` | Counter | Auth failures by reason and route_prefix |
+| Metric | Type | Meaning |
+|---|---|---|
+| `studio_production_transitions_total{from_status,to_status}` | Counter | Status changes (draft, brief_locked, in_production, in_review, delivered, cancelled) |
+| `studio_production_outcomes_total{outcome}` | Counter | Productions that ended `delivered` or `cancelled` |
+| `studio_productions_active{status}` | Gauge | Productions in each open status |
+| `studio_production_last_transition_timestamp` | Gauge | Unix time of the latest status change; feeds `ProductionStalled` |
 
-### Orchestrator Metrics (`:8201/metrics`)
+### Text model calls (`orchestrator:/metrics`)
 
-| Metric | Type | Description |
-|--------|------|-------------|
-| `orchestrator_http_requests_total` | Counter | Total HTTP requests by method, path, status_code |
-| `orchestrator_http_request_duration_seconds` | Histogram | Request latency distribution |
-| `llm_fallback_total` | Counter | Silent LLM fallbacks by agent_id and reason |
-| `factory_mission_transitions_total` | Counter | Mission state transitions by from_state/to_state/engine |
-| `factory_mission_outcomes_total` | Counter | Terminal mission outcomes (complete/failed/timeout) |
-| `factory_missions_active` | Gauge | Active missions by state (queued/running/verified) |
-| `factory_mission_duration_seconds` | Histogram | Mission duration from intake to terminal state |
-| `factory_mission_last_transition_timestamp` | Gauge | Unix timestamp of the most recent transition (feeds `MissionStuckInRunning`) |
+| Metric | Type | Meaning |
+|---|---|---|
+| `factory_llm_requests_total` | Counter | Calls by provider, model and result |
+| `factory_llm_tokens_total` | Counter | Tokens in and out |
+| `factory_llm_estimated_cost_usd_total` | Counter | Estimated text spend |
+| `factory_llm_request_duration_seconds` | Histogram | Call latency |
+| `llm_fallback_total` | Counter | Fallbacks to another provider or model |
 
-### Optional Data-Plane Metrics (when `MILVUS_ENABLED`, `NEO4J_ENABLED`, or `OBJECT_STORAGE_ENABLED`)
+The `factory_` prefix is left from theFactory. Media spend (video, image, voice, music,
+sound) is not a metric; it is recorded per production in the spend tables and shown on the
+console's cost meter.
 
-| Metric | Type | Description |
-|--------|------|-------------|
-| `orchestrator_optional_adapter_enabled{adapter}` | Gauge | 1 if adapter is configured |
-| `orchestrator_optional_adapter_ready{adapter}` | Gauge | 1 if adapter is reachable |
-| `orchestrator_optional_adapter_operations_total{adapter,operation,status}` | Counter | Operations by adapter and outcome |
-| `orchestrator_optional_adapter_operation_latency_seconds{adapter,operation}` | Histogram | Operation latency |
-| `orchestrator_optional_adapter_mirror_writes_total{adapter,artifact,status}` | Counter | Mirror write outcomes |
-| `orchestrator_optional_adapter_mirror_write_latency_seconds{adapter,artifact}` | Histogram | Mirror write latency |
+### HTTP and services
 
-### Pod Worker Metrics
+| Metric | Source |
+|---|---|
+| `api_gateway_http_requests_total`, `api_gateway_http_request_duration_seconds` | api-gateway |
+| `api_gateway_live_stream_connections_total`, `_events_total`, `_errors_total` | api-gateway SSE |
+| `factory_auth_failures_total{reason,route_prefix}` | api-gateway |
+| `orchestrator_http_requests_total`, `orchestrator_http_request_duration_seconds` | orchestrator |
+| `protocol_bus_mcp_http_requests_total`, `protocol_bus_mcp_messages_queued_total`, `_deduplicated_total`, `_replayed_total`, `protocol_bus_mcp_dlq_writes_total` | protocol-bus-mcp |
 
-| Metric | Type | Description |
-|--------|------|-------------|
-| `pod_worker_concepts_extracted_total{pod_name,agent_id,language}` | Counter | Concepts extracted per language |
-| `pod_worker_extraction_latency_seconds{pod_name,agent_id}` | Histogram | Extraction processing time |
-| `pod_worker_task_latency_seconds{pod_name,agent_id}` | Histogram | Per-agent mission handling latency |
-| `pod_worker_binding_skips_total{pod_name,reason}` | Counter | Agent binding mismatches skipped |
-| `pod_worker_internal_auth_rejections_total{pod_name}` | Counter | 401/403 responses from orchestrator |
+### Data plane (`orchestrator:/metrics`)
 
-### Audit Worker / Dedicated Runtime Metrics
+`orchestrator_optional_adapter_enabled`, `_ready`, `_object_lock_enabled`,
+`_operations_total`, `_operation_latency_seconds`, `_mirror_writes_total` and
+`_mirror_write_latency_seconds`, each labelled by `adapter` (`qdrant`, `neo4j`,
+`object_storage`), plus `object_storage_legal_hold_fallback_total`.
 
-| Metric | Type | Description |
-|--------|------|-------------|
-| `audit_worker_task_latency_seconds{agent_id,event_type}` | Histogram | Per-agent audit-processing latency |
-| `audit_worker_post_audit_latency_seconds{agent_id,status}` | Histogram | Audit write latency to orchestrator |
-| `agent_runtime_task_latency_seconds{agent_id}` | Histogram | Dedicated runtime per-agent latency |
-| `agent_runtime_execution_latency_seconds{agent_id,category}` | Histogram | Dedicated runtime execution latency |
+## Alert rules
 
----
-
-## Alert Rules
-
-Configured in `deploy/monitoring/prometheus/rules/thefactory-alerts.yml`.
-
-### Core Service Alerts
-
-**Corrected 2026-07-03** — `GatewayDown`, `RedisDown`, `PostgresDown`, `HighErrorRate`, and `HighP95Latency` did not exist in `thefactory-alerts.yml`; the real alert names are below.
+All rules are in `deploy/monitoring/prometheus/rules/thefactory-alerts.yml` (the file name
+is left from theFactory).
 
 | Alert | Severity | Condition | Runbook |
-|-------|----------|-----------|---------|
-| `ApiGatewayDown` | critical | api-gateway health endpoint unreachable | `OPERATIONS_RUNBOOK.md` |
-| `OrchestratorDown` | critical | orchestrator health endpoint unreachable | `OPERATIONS_RUNBOOK.md` |
-| `ProtocolBusMcpDown` | critical | protocol-bus-mcp health endpoint unreachable | `runbooks/protocol_bus_incident_runbook.md` |
-| `PodWorkerDown` | critical | pod-worker health endpoint unreachable | `OPERATIONS_RUNBOOK.md` |
-| `AuditWorkerDown` | critical | audit-worker health endpoint unreachable | `OPERATIONS_RUNBOOK.md` |
-| `ApiGateway5xxRateHigh` | high | api-gateway 5xx error rate elevated | `OPERATIONS_RUNBOOK.md` |
-| `Orchestrator5xxRateHigh` | high | orchestrator 5xx error rate elevated | `OPERATIONS_RUNBOOK.md` |
-| `MissionStuckInRunning` | high | `factory_mission_last_transition_timestamp` stale while a mission remains in `RUNNING` | `OPERATIONS_RUNBOOK.md` |
-| `MissionFailureRateHigh` | high | `factory_mission_outcomes_total{outcome="failed"}` rate elevated | `OPERATIONS_RUNBOOK.md` |
+|---|---|---|---|
+| `ApiGatewayDown`, `OrchestratorDown` | critical | Scrape target down | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
+| `ProtocolBusMcpDown` | critical | Scrape target down | [protocol_bus_incident_runbook.md](runbooks/protocol_bus_incident_runbook.md) |
+| `ApiGateway5xxRateHigh`, `Orchestrator5xxRateHigh` | high | 5xx rate elevated | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
+| `ApiGatewayErrorBudgetBurnFast` / `Slow`, `OrchestratorErrorBudgetBurnFast` / `Slow` | critical / high | Error budget burning | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
+| `ProductionStalled` | high | A production is in production or in review and nothing has changed status for 2 hours | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md#a-production-is-stuck) |
+| `ProductionCancellationsHigh` | warning | More than 5 cancellations in an hour | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
+| `Neo4jAdapterNotReady`, `ObjectStorageAdapterNotReady` | high | Adapter not ready for 2 minutes | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
+| `Neo4jMirrorWriteErrorRateHigh`, `ObjectStorageMirrorWriteErrorRateHigh` | high | Write error rate over 5% | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
+| `Neo4jMirrorWriteLatencyP95High`, `ObjectStorageMirrorWriteLatencyP95High` | high | p95 over 2 s | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
 
-### Optional Data-Plane Alerts
+## Tracing
 
-| Alert | Severity | Condition | Runbook |
-|-------|----------|-----------|---------|
-| `Neo4jAdapterNotReady` | high | `orchestrator_optional_adapter_ready{adapter="neo4j"} == 0` for > 2m | `optional_data_plane_incident_runbook.md` |
-| `ObjectStorageAdapterNotReady` | high | `orchestrator_optional_adapter_ready{adapter="object_storage"} == 0` for > 2m | `optional_data_plane_incident_runbook.md` |
-| `Neo4jMirrorWriteErrorRateHigh` | high | Mirror write error rate > 5% for > 5m | `optional_data_plane_incident_runbook.md` |
-| `ObjectStorageMirrorWriteErrorRateHigh` | high | Mirror write error rate > 5% for > 5m | `optional_data_plane_incident_runbook.md` |
-| `Neo4jMirrorWriteLatencyP95High` | high | p95 latency > 2s for > 5m | `optional_data_plane_incident_runbook.md` |
-| `ObjectStorageMirrorWriteLatencyP95High` | high | p95 latency > 2s for > 5m | `optional_data_plane_incident_runbook.md` |
+`api-gateway`, `orchestrator` and `dashboard` call `configure_tracing(app, service_name=…)`
+and `protocol-bus-mcp` has its own `protocol_bus/tracing.py`. Spans go over OTLP to Jaeger
+(`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4318/v1/traces`). The render worker is not traced.
+Open `http://localhost:16786`, pick a service and find the request by time or by its
+correlation id. Details: [TRACING.md](TRACING.md).
 
-### SLO / Per-Agent Alerts
+## Logs
 
-| Alert | Severity | Condition | Runbook |
-|-------|----------|-----------|---------|
-| `ApiGatewayErrorBudgetBurnFast` | critical | Fast error-budget burn threshold exceeded | `OPERATIONS_RUNBOOK.md` |
-| `ApiGatewayErrorBudgetBurnSlow` | high | Slow error-budget burn threshold exceeded | `OPERATIONS_RUNBOOK.md` |
-| `OrchestratorErrorBudgetBurnFast` | critical | Fast error-budget burn threshold exceeded | `OPERATIONS_RUNBOOK.md` |
-| `OrchestratorErrorBudgetBurnSlow` | high | Slow error-budget burn threshold exceeded | `OPERATIONS_RUNBOOK.md` |
-| `PodWorkerAgentLatencyP99High` | high | Per-agent pod-worker p99 latency exceeds threshold | `OPERATIONS_RUNBOOK.md` |
-| `DedicatedAgentRuntimeLatencyP99High` | high | Dedicated runtime p99 latency exceeds threshold | `OPERATIONS_RUNBOOK.md` |
-| `AuditWorkerAgentLatencyP99High` | high | Audit worker per-agent p99 latency exceeds threshold | `OPERATIONS_RUNBOOK.md` |
+Promtail ships container logs to Loki; query them in Grafana under **Explore → Loki**.
 
-All `critical` and `high` alerts route to the pager webhook receiver in Alertmanager.
-
----
-
-## Distributed Tracing
-
-### Instrumented Services
-
-| Service | Status |
-|---------|--------|
-| api-gateway | ✅ OTel OTLP traces to Jaeger |
-| orchestrator | ✅ OTel OTLP traces to Jaeger |
-| pod-worker | ✅ OTel OTLP traces to Jaeger |
-| audit-worker | ✅ OTel OTLP traces to Jaeger |
-| protocol-bus-mcp | ✅ OTel OTLP traces to Jaeger |
-| dashboard | ✅ OTel OTLP traces to Jaeger |
-| agent-runtime | ✅ OTel OTLP traces to Jaeger when the full dedicated profile is active |
-
-### OTel Configuration
-
-Each instrumented service sets:
-```bash
-OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4317
-OTEL_SERVICE_NAME=<service-name>
+```text
+{container="orchestrator"} |= "<production_id>"
+{container="render-worker"} |= "ERROR"
+{container="api-gateway"} |= "HTTP 5"
 ```
 
-Configured via `configure_tracing(app, service_name="<name>")` in each service's `main.py`.
-
-### Using Jaeger
-
-1. Open Jaeger UI: `http://localhost:16786`
-2. Select service from dropdown (api-gateway · orchestrator · pod-worker · audit-worker · protocol-bus-mcp · dashboard · agent-runtime)
-3. Search by `mission_id` tag to trace a specific mission end-to-end
-4. View spans across service boundaries to identify latency contributors
-
----
-
-## Log Aggregation
-
-### Loki + Promtail
-
-Promtail ships container logs from Docker's log driver to Loki. All service logs are queryable in Grafana via the **Explore → Loki** data source.
-
-**Useful LogQL queries:**
-
-```logql
-# All errors from api-gateway
-{container="api-gateway"} |= "error"
-
-# Mission creation events
-{container="orchestrator"} |= "mission" |= "created"
-
-# Pod worker extraction events
-{container="pod-worker"} |= "extracted"
-
-# All 5xx responses
-{job="theFactory"} |= "HTTP 5"
-```
-
----
+The desktop app also writes its own log to `%APPDATA%\theStudio Console\Logs\factory.log`.
 
 ## Dashboards
 
-### theFactory Overview (`thefactory-overview.json`)
+Grafana provisions every JSON file in
+`deploy/monitoring/grafana/provisioning/dashboards/json/`. The one shipped dashboard,
+`thefactory-overview.json` (titled "theFactory Overview"), shows request rate, p95
+latency, adapter readiness, mirror writes and error budget burn. Its "Dedicated Runtime
+Agent p99" panel reads a metric that no longer exists and stays empty. A production panel
+on the `studio_production_*` metrics is still to do.
 
-The provisioned Grafana dashboard includes:
+Weekly qualification writes `docs/evidence/dora_metrics_latest.json`, which promotion and
+qualification gates read alongside the metrics above.
 
-| Panel | Metric |
-|-------|--------|
-| Request rate (req/s) | `rate(api_gateway_http_requests_total[5m])` |
-| p95 latency | `histogram_quantile(0.95, rate(api_gateway_http_request_duration_seconds_bucket[5m]))` |
-| Error rate | `rate(api_gateway_http_requests_total{status_code=~"5.."}[5m]) / rate(api_gateway_http_requests_total[5m])` |
-| Error Budget Burn (x) | Fast/slow burn-rate queries for gateway + orchestrator |
-| Active missions | Mission state gauge |
-| Agent heartbeat age | Latest heartbeat timestamps |
-| Optional data-plane mirror writes | `rate(orchestrator_optional_adapter_mirror_writes_total[5m])` |
-| Pod worker extraction rate | `rate(pod_worker_concepts_extracted_total[5m])` |
-| Per-Agent Task p99 (s) | `topk(10, histogram_quantile(0.99, ... pod_worker_task_latency_seconds_bucket ...))` |
-| Dedicated Runtime Agent p99 (s) | `topk(10, histogram_quantile(0.99, ... agent_runtime_task_latency_seconds_bucket ...))` |
+## Pager routing
 
-### Qualification Evidence
-
-- Weekly qualification emits `docs/evidence/dora_metrics_latest.json`.
-- Promotion and qualification gating consume the same observability evidence set used by CI.
-
-### Importing Additional Dashboards
-
-Grafana dashboards are auto-provisioned from:
-`deploy/monitoring/grafana/provisioning/dashboards/json/`
-
-Add new JSON dashboard files there and restart the monitoring stack.
-
----
-
-## Pager / Incident Routing
-
-### Alert Flow
-
-```
-Prometheus Alert Rules
-       ↓ (fires)
-  Alertmanager
-       ↓ (routes by severity)
-  severity=critical|high → pager receiver
-  severity=low|info     → default receiver (silent/log)
-       ↓
-  PAGER_WEBHOOK_URL (configurable)
-```
-
-### Configuration
-
-Set `PAGER_WEBHOOK_URL` in the monitoring stack environment:
+Alertmanager sends `critical` and `high` alerts to `PAGER_WEBHOOK_URL` and the rest to a
+silent default receiver (`deploy/monitoring/alertmanager/alertmanager.yml`).
 
 ```bash
-# In .env or monitoring compose env
-PAGER_WEBHOOK_URL=https://your-pagerduty-or-slack-webhook-url
-```
-
-Verify routing is configured:
-
-```bash
-docker compose -f deploy/docker-compose.monitoring.yaml exec alertmanager \
-  printenv PAGER_WEBHOOK_URL
-
+docker compose -f deploy/docker-compose.monitoring.yaml exec alertmanager printenv PAGER_WEBHOOK_URL
 curl http://localhost:9093/api/v2/receivers
 ```
 
-Alertmanager config: `deploy/monitoring/alertmanager/alertmanager.yml`
-
----
-
-## Configuration Files
+## Configuration files
 
 | File | Purpose |
-|------|---------|
-| `deploy/monitoring/prometheus/prometheus.yml` | Scrape targets for all services |
+|---|---|
+| `deploy/monitoring/prometheus/prometheus.yml` | Scrape targets |
 | `deploy/monitoring/prometheus/rules/thefactory-alerts.yml` | Alert rules |
-| `deploy/monitoring/alertmanager/alertmanager.yml` | Alert routing and receivers |
-| `deploy/monitoring/grafana/provisioning/datasources/datasources.yml` | Prometheus + Loki data sources |
-| `deploy/monitoring/grafana/provisioning/dashboards/dashboards.yml` | Dashboard provisioning config |
-| `deploy/monitoring/grafana/provisioning/dashboards/json/thefactory-overview.json` | Main dashboard |
+| `deploy/monitoring/alertmanager/alertmanager.yml` | Routing and receivers |
+| `deploy/monitoring/grafana/provisioning/datasources/datasources.yml` | Prometheus and Loki sources |
+| `deploy/monitoring/grafana/provisioning/dashboards/` | Dashboard provisioning |
 
----
+## Checklist after starting
 
-## Validation Checklist
-
-Run after starting the monitoring stack:
-
-- [ ] `curl http://localhost:9090/-/ready` returns `200`
-- [ ] `curl http://localhost:9093/-/ready` returns `200`
-- [ ] Grafana loads at `http://localhost:3001` and shows `theFactory Overview` dashboard
-- [ ] `curl http://localhost:8200/metrics` returns Prometheus-format metrics
-- [ ] `curl http://localhost:8201/metrics` returns Prometheus-format metrics
-- [ ] Jaeger UI at `http://localhost:16786` shows the instrumented services for the active profile
-- [ ] `PAGER_WEBHOOK_URL` is set for pager routing
-- [ ] At least one test alert fired and delivered (use Alertmanager `/api/v2/alerts` to inject)
+- [ ] Prometheus and Alertmanager `/-/ready` return 200.
+- [ ] Grafana loads at `http://localhost:3001` with the overview dashboard.
+- [ ] `curl http://localhost:8200/metrics` and `curl http://localhost:8201/metrics` return metrics.
+- [ ] `studio_productions_active` appears in Prometheus after one production exists.
+- [ ] Jaeger lists `api-gateway`, `orchestrator`, `protocol-bus-mcp` and `dashboard`.
+- [ ] `PAGER_WEBHOOK_URL` is set.

@@ -1,5 +1,7 @@
 import ast
+import importlib.util
 import re
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -110,48 +112,76 @@ def validate_migration_guide() -> list[str]:
     return [f"MIGRATION.md missing `{token}`" for token in required_tokens if token not in text]
 
 
+def studio_roster_ids() -> list[str]:
+    """Return every role id declared in the studio roster, in roster order."""
+    roster = REPO_ROOT / "services" / "orchestrator" / "orchestrator" / "studio" / "roster.py"
+    text = roster.read_text(encoding="utf-8") if roster.exists() else ""
+    return re.findall(r'_agent\(\s*\d+,\s*"(STUDIO-\d{2}-[A-Z-]+)"', text)
+
+
 def validate_architecture_diagram_drift() -> list[str]:
-    """Return architecture diagram drift errors against current runtime facts."""
+    """Return architecture diagram drift errors against current runtime facts.
+
+    The roster diagram must name every role in ``studio/roster.py``, and no diagram
+    may describe the removed theFactory pipeline.
+    """
+    roster_ids = studio_roster_ids()
+    errors: list[str] = []
+    if len(roster_ids) != 38:
+        errors.append(f"studio/roster.py: expected 38 roles, found {len(roster_ids)}")
     checks = {
         REPO_ROOT / "docs" / "ARCHITECTURE_DIAGRAMS.md": [
             "Last updated:",
-            "MISSION_FLOW_V2_ENABLED=true",
-            "AGENT-36-GO",
-            "AGENT-37-HASKELL",
-            "AGENT-38-OCAML",
-            "AGENT-41-RQCA",
+            "render-net",
+            *roster_ids,
         ],
-        REPO_ROOT / "docs" / "diagrams" / "07_agent_hierarchy_delegation.mermaid": [
-            "AGENT-01-PM",
-            "AGENT-02-CEO",
-            "AGENT-36-GO",
-            "AGENT-37-HASKELL",
-            "AGENT-38-OCAML",
-            "AGENT-39-DEPABS",
-            "AGENT-40-TESTDATA",
-            "AGENT-41-RQCA",
+        REPO_ROOT / "docs" / "diagrams" / "07_studio_roster.mermaid": roster_ids,
+        REPO_ROOT / "docs" / "diagrams" / "02_container_architecture.mermaid": [
+            "render-worker",
+            "render-net",
         ],
     }
     forbidden_tokens = [
-        "MISSION_FLOW_V2_ENABLED=false",
-        "AGENT-00-",
-        "AGENT-35-SWIFT",
-        "AGENT-36-COSTACCT",
-        "AGENT-37-SBOMGEN",
-        "AGENT-38-CHAINVAL",
+        "AGENT-0",
+        "AGENT-1",
+        "AGENT-2",
+        "AGENT-3",
+        "AGENT-4",
+        "MISSION_FLOW_V2",
+        "LangGraph",
+        "pod-worker",
+        "audit-worker",
+        "sandbox-runner",
+        "Milvus",
     ]
+    diagram_files = [REPO_ROOT / "docs" / "ARCHITECTURE_DIAGRAMS.md"]
+    diagram_files.extend(sorted((REPO_ROOT / "docs" / "diagrams").glob("*.mermaid")))
 
-    errors: list[str] = []
     for path, required_tokens in checks.items():
         text = path.read_text(encoding="utf-8") if path.exists() else ""
         rel_path = path.relative_to(REPO_ROOT)
         for token in required_tokens:
             if token not in text:
                 errors.append(f"{rel_path}: missing current diagram token `{token}`")
+    for path in diagram_files:
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        rel_path = path.relative_to(REPO_ROOT)
         for token in forbidden_tokens:
             if token in text:
                 errors.append(f"{rel_path}: stale diagram token `{token}`")
     return errors
+
+
+def validate_document_index() -> list[str]:
+    """Run the numbering, history and master-index checks from generate_doc_index.py."""
+    module_path = REPO_ROOT / "scripts" / "generate_doc_index.py"
+    spec = importlib.util.spec_from_file_location("generate_doc_index", module_path)
+    if spec is None or spec.loader is None:
+        return [f"cannot load {module_path.relative_to(REPO_ROOT)}"]
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return list(module.check(REPO_ROOT))
 
 
 def main() -> int:
@@ -175,6 +205,7 @@ def main() -> int:
 
     failures.extend(validate_migration_guide())
     failures.extend(validate_architecture_diagram_drift())
+    failures.extend(validate_document_index())
 
     if failures:
         print("documentation validation failed:")
@@ -188,6 +219,7 @@ def main() -> int:
     print(f"validated_docstring_files={len(public_docstring_targets())}")
     print("validated_migration_guide=1")
     print("validated_architecture_diagram_sets=3")
+    print("validated_document_index=1")
     return 0
 
 

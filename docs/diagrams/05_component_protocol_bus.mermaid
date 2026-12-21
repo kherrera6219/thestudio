@@ -1,23 +1,12 @@
-flowchart TB
-    Orch["Orchestrator"]
-    Workers["Pod Workers"]
-
-    subgraph Bus["Protocol Bus MCP Component Boundary"]
-        Entry["ASGI Server\n(FastAPI :8202)"]
-        Router["6-Protocol Router\n(α, β, δ, σ, ω, ρ)"]
-        Validator["Schema Validator\n(jsonschema.validate)"]
-        Dedup["Replay & Dedup Filter\n(Correlation-ID Check)"]
-        Backpressure["Backpressure Controller\n(Fail-Closed Check)"]
+flowchart LR
+    Producer["Publishers\n(orchestrator, agents)"]
+    subgraph Bus["protocol-bus-mcp (services/protocol-bus-mcp)"]
+        API["HTTP API :8090\nMCP_API_KEY"]
+        Validate["Envelope and payload validation\nlanes: alpha, beta, delta, sigma, omega, rho"]
+        Guard["Replay protection, dedup,\nTTL, back pressure"]
     end
+    Streams["Redis streams\nprotocol:{lane}:{agent_id}\nprotocol:{lane}:broadcast"]
+    Consumer["orchestrator\nprotocol_bus_consumer"]
 
-    RedisStreams[(Redis Streams\nalpha | beta | delta | sigma | omega | rho)]
-    RedisDedup[(Redis Cache\nduplicates | locks)]
-
-    Orch & Workers -->|Publish Events| Entry
-    Entry -->|Check Correlation-ID| Dedup
-    Dedup -->|Lookup Key| RedisDedup
-    Dedup -->|Check Load| Backpressure
-    Backpressure -->|Query Stream Lengths| RedisStreams
-    Entry -->|Validate Envelope Schema| Validator
-    Validator -->|Parse Event Protocol| Router
-    Router -->|Push to Stream| RedisStreams
+    Producer --> API --> Validate --> Guard --> Streams
+    Streams --> Consumer

@@ -1,78 +1,96 @@
-# Step 07 — Verification Gates, CI Checks and Troubleshooting
+# Step 07 — Checks and Troubleshooting
 
-Document version: 2026.12.12  
-Last updated: 2026-12-12  
-Status: Canonical  
-Audience: Developers, QA engineers, DevOps, and release reviewers
+Document number: TS-1.08
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Developers, reviewers, and operators
 
-Use this reference after completing setup (or before opening any Pull Request) to run every repository quality gate cleanly and resolve common setup or runtime issues.
+Run these before opening a pull request, and use the table in section 2 when something does
+not start or a production stops.
 
 ---
 
-## 1. Complete Enterprise Verification Suite
+## 1. Repository checks
 
-Run all checks from the repository root with `.venv` active (all commands below must exit `0`):
+From the repository root, with `.venv` active. Every command must exit `0`.
 
-### Backend Lint, Documentation, Schema & OpenAPI Checks
+### Python: lint, types, docs, schemas, OpenAPI, audit
+
 ```powershell
-.\.venv\Scripts\python -m ruff check services shared_runtime tests scripts
-.\.venv\Scripts\python scripts/validate_documentation.py
-.\.venv\Scripts\python scripts/generate_language_maturity.py --check
-.\.venv\Scripts\python scripts/export_openapi.py --check
-.\.venv\Scripts\python scripts/validate_schemas.py
-.\.venv\Scripts\python scripts/verify_sandbox_images.py
-.\.venv\Scripts\python scripts/production_review_audit.py
+ruff check services shared_runtime tests scripts
+ruff format --check services shared_runtime tests scripts
+mypy
+python scripts/validate_documentation.py
+python scripts/validate_schemas.py
+python scripts/export_openapi.py --check
+python scripts/production_review_audit.py
 ```
 
-### Offline Unit & Contract Test Suite (`pytest`)
-> **Important:** When running offline unit tests on a workstation where the desktop or Docker stack is also running, set `LIVE_GATEWAY_URL=http://127.0.0.1:1` and `LIVE_ORCHESTRATOR_URL=http://127.0.0.1:1` so live-stack smoke tests skip safely instead of triggering real paid missions against your local containers:
+`make lint` runs the first three; `make validate` runs the whole set plus the tests and the
+console checks.
+
+### Python tests
+
+When a studio stack is running on the same machine, point the live-stack tests at a dead
+port so they skip instead of calling your local services:
 
 ```powershell
 $env:LIVE_GATEWAY_URL = "http://127.0.0.1:1"
 $env:LIVE_ORCHESTRATOR_URL = "http://127.0.0.1:1"
-$env:KNOWLEDGE_EMBEDDING_PROVIDER = "none"
-$env:GEMINI_API_KEY = ""
-.\.venv\Scripts\python -m pytest --cov=services --cov=shared_runtime --cov-fail-under=80 -q --tb=short
+pytest -n 4 -q
 ```
 
-### Mission Control UI Type Check, Unit Tests & Playwright E2E
+`make test` adds the coverage gates (80% overall, 80% lines, 70% branches, and the
+per-module floors in the `Makefile`, which `ci.yml` repeats). The render-worker tests need
+`ffmpeg` on the host; the storage tests need PostgreSQL (the fixture starts one with
+`initdb` when it can, or set `STUDIO_PG_TEST_DSN` in `key=value` form, for example
+`host=127.0.0.1 port=5432 user=postgres dbname=postgres`). Live media tests only run with
+`STUDIO_LIVE_MEDIA_TESTS=1` and a real key, and they cost money.
+
+### Console
+
 ```powershell
 npm --prefix apps/mission-control run lint
 npm --prefix apps/mission-control run test
 npm --prefix apps/mission-control run test:e2e
 ```
 
-See [`../TESTING_QUALITY_GATES.md`](../TESTING_QUALITY_GATES.md) for per-module coverage floors (`80%` global, `90%`–`100%` critical security/protocol modules) and Playwright Electron E2E instructions.
+After any gateway route change, regenerate in this order:
+`python scripts/export_openapi.py`, then `npm --prefix apps/mission-control run gen:api`.
+CI fails when the generated API types are out of date.
 
----
+More detail: [`../TESTING_QUALITY_GATES.md`](../TESTING_QUALITY_GATES.md).
 
-## 2. Troubleshooting Matrix
+## 2. Troubleshooting
 
-| Symptom | Root Cause | Resolution |
+| Symptom | Cause | Fix |
 |---|---|---|
-| `scripts/check_env.py` fails on `#` comment | Inline `#` comment on a `.env` value line | Move the `#` comment onto its own line **above** the `KEY=value` assignment |
-| `orchestrator` or `postgres` fails TLS handshake | Missing or stale `deploy/.local/{postgres,redis}-certs` | Re-run `.\scripts\generate_dev_tls_certs.ps1 -Force` (or `make tls-certs`) and restart `postgres`, `pgbouncer`, `redis` |
-| Mission Control Settings vault keys vanish on restart | `MISSION_CONTROL_ADMIN_KEY` is not 64 hex chars | Replace with `New-Hex32` / `openssl rand -hex 32` (exact 64 hex chars required for AES-256-GCM persistence) |
-| Runtime QC returns `DRY_RUN: Docker not available` | Sandbox images missing or `SANDBOX_WORKSPACE_HOST_ROOT=` set empty | Build all 10 images (Step 03) and ensure `SANDBOX_WORKSPACE_HOST_ROOT` is **commented out** in `.env` unless set to an absolute host path |
-| API calls return `HTTP 421` or `403` on non-localhost hostname | DNS-rebinding & CSRF guard in `apps/mission-control/proxy.ts` | Access via `http://localhost:3200` / `127.0.0.1:3200` or add your hostname to `MISSION_CONTROL_ALLOWED_HOSTS` |
-| Mission stalls in `VERIFIED` (`Blocked: Spend cap`) | Multi-slice build exceeded initial 4× quote | Open Mission Detail and click **Continue mission** in `CostPanel` (`POST /v1/missions/{id}/continue-spend`) |
-| Mission stalls in `VERIFIED` (`Blocked: Runtime QC` / `Preservation`) | Genuine operator decision or exhausted repairs | Open `/missions/detail` and click **Resolve in PM Chat (Choose Options)** (routes to `/chat?resolveBlockedMissionId=<id>`) or **Auto-Research & Fix Now** |
-| Hard `429` Quota failure (`exceeded its monthly spending cap`) | Provider billing/project cap reached | Raise the cap in Google AI Studio / OpenAI / Anthropic, or switch to another provider / local Ollama in Settings |
-| Need an offline bundle for support diagnostics | Gather logs/health cleanly | Click **Generate Diagnostics Bundle** in Settings (`POST /v1/maintenance/diagnostics` or offline Electron diagnostics in `%APPDATA%`) |
+| `check_env.py` fails on a `#` | An inline comment on a value line | Move the comment to its own line |
+| PostgreSQL or Redis TLS errors | Certificates missing or stale | `make tls-certs` (or the script with `-Force`), then restart `postgres`, `pgbouncer`, `redis` |
+| Vault keys gone after a restart | `MISSION_CONTROL_ADMIN_KEY` is not 64 hex characters | Set a 64-hex value; re-enter the keys |
+| `HTTP 421` or `403` from the console | Host check in `apps/mission-control/proxy.ts` | Use `localhost:3200`, or add the hostname to `MISSION_CONTROL_ALLOWED_HOSTS` |
+| Port already in use | Another stack, often theFactory on the old ports, or a second studio stack | theStudio uses ports +100 from theFactory; stop the other `thestudio` or `thestudio-app` stack, or change the `*_HOST_PORT` values |
+| Key **Test** fails | The provider key has no API billing | Turn on billing for the API project; chat subscriptions do not cover API calls |
+| Production stops at the cap | The production or monthly cap was reached | Raise it; see the [operator guide](../user/OPERATOR_GUIDE.md#money-and-holds) |
+| Prompts held for Legal, or QC "not reviewed" | No working text model | Fix the text key, or set `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS=1` / `STUDIO_ALLOW_UNREVIEWED_QC=1` |
+| No master after a run | Render failed | `docker compose -f deploy/docker-compose.yaml logs render-worker orchestrator` |
+| Placeholder media in a real run | `STUDIO_MEDIA_PROVIDER=dry-run` | Set it to `gemini` and restart the orchestrator |
+| Provider `429` or "spending cap" | The provider's own budget | Raise it in the provider console |
+| Need a support bundle | | **Settings → System Maintenance → diagnostics** (`POST /v1/maintenance/diagnostics`) |
 
----
+## 3. Everyday commands
 
-## 3. Useful Everyday Shortcuts (`Makefile`)
-
-| Command | Action |
+| Command | What it does |
 |---|---|
-| `make up-condensed` | Check `.env`, verify TLS & sandbox images, start Condensed stack |
-| `make down-condensed` | Stop Condensed stack safely (preserves all DB & vault volumes) |
-| `make topology` | Inspect active topology and matching commands |
-| `make validate` | Run full Ruff + docs + OpenAPI + schema + pytest + Mission Control gate |
-| `make openapi` | Regenerate `docs/openapi/{api-gateway,orchestrator}.v1.json` after route edits |
-| `make sandbox-images` | Rebuild all 10 digest-pinned offline test runner images |
+| `make up` / `make down` | Start or stop the stack (data kept) |
+| `make down-wipe` | Stop and delete every volume, including the vault |
+| `make topology` | Show the running topology and matching commands |
+| `make validate` | Lint, types, docs, OpenAPI, schemas, tests and console checks |
+| `make openapi` | Regenerate `docs/openapi/*.v1.json` |
+| `make monitor-up` | Start Prometheus, Alertmanager, Grafana and Loki |
+| `make backup` / `make dr` | PostgreSQL backup / DR drill (preview unless `EXECUTE=1`) |
 
 ---
 
-**Back to:** [theFactory Enterprise Setup Overview](README.md) · [Documentation Index](../DOCUMENTATION_INDEX.md)
+**Back to:** [Setup overview](README.md) · [Documentation index](../DOCUMENTATION_INDEX.md)

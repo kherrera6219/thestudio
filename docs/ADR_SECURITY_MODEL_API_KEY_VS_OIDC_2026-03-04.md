@@ -1,8 +1,10 @@
 # ADR - Security Model: API Keys vs JWT/OIDC (2026-03-04)
 
 Date: 2026-03-04  
-Document version: 2026.03.04  
-Last updated: 2026-04-17  
+Document number: TS-7.03  
+Document version: 2.0  
+Last updated: 2026-12-21  
+Status: Accepted
 
 ## Status
 Accepted

@@ -1,141 +1,105 @@
-# Step 04 — Launching the Stack, Health Checks and Topology Management
+# Step 04 — Launch and Verify the Stack
 
-Document version: 2026.12.18  
-Last updated: 2026-12-18  
-Status: Canonical  
-Audience: Operators, DevOps engineers, and developers
+Document number: TS-1.05
+Document version: 2.0
+Last updated: 2026-12-21
+Status: Canonical
+Audience: Operators and developers
 
-This step builds and starts the containerized theFactory control plane, verifies readiness and the 43-agent Gemini 4 tier distribution, and shows how to inspect topologies or stop safely without wiping persistent data.
+This step builds and starts theStudio, checks that every service is healthy and that the 38
+studio roles are routed to models, and shows how to stop it without losing data.
 
 ---
 
-## 1. Launch Option A — Condensed Topology *(Recommended Default)*
+## 1. Start
 
-In Condensed mode (`TOPOLOGY_MODE=condensed`), shared Pod Workers A/B/C/D run all 20 specialist languages alongside the API Gateway, Orchestrator, Audit Worker, Protocol Bus MCP, Sandbox Runner, Dependency Provisioner, Mission Control UI, PostgreSQL + PgBouncer, Redis, Qdrant, Milvus, Neo4j, SeaweedFS, and Jaeger.
-
-**Direct CLI (Windows PowerShell / Linux / macOS):**
 ```powershell
 docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build --wait
 ```
 
-**Or via `Makefile`:**
-```bash
-make up-condensed
-```
+or `make up` (runs `check_env.py` and `make tls-certs` first). The Compose project is named
+`thestudio`, so containers are called `thestudio-<service>-1`.
 
----
+## 2. What runs and where
 
-## 2. Launch Option B — Full-Dedicated 43-Agent Fleet *(High Isolation)*
+Every host port binds to `127.0.0.1` by default.
 
-Use Full-Dedicated mode only when testing isolated per-agent containers (requires 32–64 GB RAM):
-
-```powershell
-# First ensure TOPOLOGY_MODE=full-dedicated in .env, then run:
-docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.full-dedicated-agents.yaml --profile full-dedicated-agents up -d --build --wait
-```
-
-Or via `Makefile`:
-```bash
-make up
-```
-
----
-
-## 3. Service Port Map & Health Verification
-
-All host-published bindings default to loopback (`127.0.0.1`) so services are not exposed externally.
-
-| Service | Host URL | Purpose | Health Check |
+| Service | Host address | Purpose | Health |
 |---|---|---|---|
-| **Mission Control UI** | `http://localhost:3200` | Next.js 16 Operator UI & PM Chat | `GET /api/health` |
-| **API Gateway** | `http://127.0.0.1:8200` | Public/authenticated mission intake & SSE proxy | `GET /readyz` |
-| **Orchestrator** | `http://127.0.0.1:8201` | Mission Flow v2 engine & 43-agent state machine | `GET /livez` |
-| **Protocol Bus MCP** | `http://127.0.0.1:8202` | Redis 6-lane protocol bus server | `GET /health` |
-| **Dashboard (Legacy/Ops)** | `http://127.0.0.1:8280` | Telemetry overview service | Container healthcheck |
-| **PostgreSQL / PgBouncer** | `127.0.0.1:5533` (direct) / `127.0.0.1:5432` (pooled) | System-of-record DB (`ulr`) + TLS `verify-full` | Container healthcheck |
-| **Redis** | `127.0.0.1:6480` | 6 Protocol streams & ephemeral out-of-band Vault | Container healthcheck |
-| **Qdrant / Milvus / Neo4j** | `:6434`, `:19630`, `:7574`/`:7787` | Knowledge Lake vectors & structural graph | Container healthchecks |
-| **SeaweedFS Object Store** | `127.0.0.1:9100` | S3-compatible artifact & legal-hold store | Container healthcheck |
-| **Jaeger Tracing UI** | `http://127.0.0.1:16786` | Distributed OpenTelemetry traces across all services | Browser / `:16686` |
+| Console (`mission-control`) | `http://localhost:3200` | The studio console | container health check (loads the home page) |
+| API gateway | `http://127.0.0.1:8200` | Public API, auth, rate limits, live stream | `GET /readyz` |
+| Orchestrator | `http://127.0.0.1:8201` | Productions, studio roles, spend, operations | `GET /livez`, `GET /readyz` |
+| Protocol bus | `http://127.0.0.1:8202` | Typed Redis protocol lanes | `GET /health` |
+| Dashboard | `http://127.0.0.1:8280` | Small status page | container health check |
+| Render worker | none (internal `render-net` only) | FFmpeg masters | container health check |
+| PostgreSQL | `127.0.0.1:5533` | System of record (database `ulr`) | container health check |
+| PgBouncer | `127.0.0.1:${PGBOUNCER_HOST_PORT}` | Connection pool in front of PostgreSQL | container health check |
+| Redis | `127.0.0.1:6480` | Protocol streams, locks, live events | container health check |
+| Qdrant | `127.0.0.1:6434` | Vector store (health-checked; not used by studio code yet) | container health check |
+| Neo4j | `127.0.0.1:7574` (HTTP), `7787` (Bolt) | Graph store (health-checked; not used by studio code yet) | container health check |
+| Object store (SeaweedFS) | `127.0.0.1:9100` | S3-compatible media and evidence store | container health check |
+| Jaeger | `http://127.0.0.1:16786` | Traces | UI |
 
-### Verify Gateway Readiness & Live 43-Agent Model Distribution
+## 3. Check health
 
 **Windows (PowerShell):**
+
 ```powershell
-Invoke-RestMethod -Uri "http://127.0.0.1:8200/readyz" -Method Get | ConvertTo-Json -Compress
-
-$intKey = ((Get-Content ".env" | Where-Object { $_ -match '^INTERNAL_SERVICE_API_KEY=' }) -replace '^INTERNAL_SERVICE_API_KEY=', '').Trim()
-$agents = Invoke-RestMethod -Uri "http://127.0.0.1:8201/internal/operations/agent-integrations" -Headers @{ "x-api-key" = $intKey } -Method Get
-[PSCustomObject]@{
-  llm_strategy_version = $agents.llm_strategy_version
-  llm_provider_counts  = $agents.llm_provider_counts
-  llm_model_counts     = $agents.llm_model_counts
-} | ConvertTo-Json -Depth 4
+Invoke-RestMethod http://127.0.0.1:8200/readyz | ConvertTo-Json -Compress
+$key = ((Get-Content .env | Where-Object { $_ -match '^INTERNAL_SERVICE_API_KEY=' }) -replace '^INTERNAL_SERVICE_API_KEY=', '').Trim()
+$a = Invoke-RestMethod http://127.0.0.1:8201/internal/operations/agent-integrations -Headers @{ "x-api-key" = $key }
+$a | Select-Object llm_strategy_version, llm_provider_counts, llm_model_counts | ConvertTo-Json -Depth 4
 ```
 
-**macOS / Linux (Bash):**
+**macOS / Linux:**
+
 ```bash
-curl -fsS http://127.0.0.1:8200/readyz
-echo ""
-INT_KEY="$(grep -E '^INTERNAL_SERVICE_API_KEY=' .env | cut -d= -f2-)"
-curl -fsS -H "x-api-key: $INT_KEY" http://127.0.0.1:8201/internal/operations/agent-integrations | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps({'version':d.get('llm_strategy_version'),'models':d.get('llm_model_counts')}, indent=2))"
+curl -fsS http://127.0.0.1:8200/readyz; echo
+KEY="$(grep -E '^INTERNAL_SERVICE_API_KEY=' .env | cut -d= -f2-)"
+curl -fsS -H "x-api-key: $KEY" http://127.0.0.1:8201/internal/operations/agent-integrations \
+  | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps({k: d.get(k) for k in ('llm_strategy_version','llm_provider_counts','llm_model_counts')}, indent=2))"
 ```
 
-Expected output for default `GEMINI_MODEL=gemini-4-tiered` across the 43-agent fleet:
+With the default `GEMINI_MODEL=gemini-4-tiered`, the 38 roles split by tier:
+
 ```json
 {
-  "llm_strategy_version": "2026-12-18",
-  "llm_provider_counts": { "gemini": 43 },
+  "llm_provider_counts": { "gemini": 38 },
   "llm_model_counts": {
-    "gemini-4-carbon": 5,
-    "gemini-4-hydrogen": 11,
-    "gemini-4-neon": 27
+    "gemini-4-carbon": 8,
+    "gemini-4-hydrogen": 13,
+    "gemini-4-neon": 17
   }
 }
 ```
 
-### Verify All 6 Always-On Data Stores & Protocol Bus Lanes
-
-All six data stores stay always-on in Condensed mode (`db_ready`, `redis_healthy`, `qdrant_ready`, `milvus_ready`, `neo4j_ready`, `object_storage_ready`), and `AGENT-03-BROKER` subscribes to `lanes=['delta', 'rho', 'sigma']` (`ProtocolBusConsumer`):
+The orchestrator's own health report shows each data store and the heartbeats:
 
 ```powershell
-docker exec thefactory-app-orchestrator-1 python -c "import urllib.request, json; d=json.loads(urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=10).read()); print({k: d.get(k) for k in ('ok','db_ready','redis_healthy','qdrant_ready','milvus_ready','neo4j_ready','object_storage_ready','agents_total')})"
-docker logs --tail 40 thefactory-app-orchestrator-1 2>&1 | Select-String "ProtocolBusConsumer"
+docker exec thestudio-orchestrator-1 python -c "import urllib.request, json; d=json.loads(urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=10).read()); print({k: d.get(k) for k in ('ok','db_ready','redis_healthy','qdrant_ready','neo4j_ready','object_storage_ready','protocol_ready','agents_total','agents_with_heartbeat')})"
 ```
 
-Inspect active topology status at any time:
-```powershell
-.\.venv\Scripts\python scripts/manage_topology.py --status
-```
+`agents_total` is 38. `make topology` prints the running Compose topology and the matching
+stop commands.
 
----
-
-## 4. Optional Observability Stack (Prometheus, Grafana, Loki)
-
-To start Grafana dashboards alongside the running core stack:
+## 4. Optional: monitoring
 
 ```powershell
-docker compose -f deploy/docker-compose.monitoring.yaml up -d
-# Or: make monitor-up
+docker compose -f deploy/docker-compose.monitoring.yaml up -d    # or: make monitor-up
 ```
 
----
+Prometheus (`127.0.0.1:9090`), Alertmanager (`127.0.0.1:9093`) and Grafana
+(`127.0.0.1:3001`) start with the provisioned dashboards and the `studio_production_*`
+alert rules. See [`../OBSERVABILITY_STACK.md`](../OBSERVABILITY_STACK.md).
 
-## 5. Stopping the Stack Safely (Preserving Data vs. Wiping)
-
-Ordinary `down` commands **preserve all persistent volumes** (`postgres-data`, `redis-data`, `qdrant-data`, `neo4j-data`, `milvus-data`, `object-store-data`, `mission-control-vault`):
+## 5. Stop without losing data
 
 ```powershell
-# Safe stop (Condensed) — keeps all missions, artifacts, and vault keys:
-docker compose --env-file .env -f deploy/docker-compose.yaml down
-# Or: make down-condensed
-
-# Safe stop (Full-Dedicated):
-docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.full-dedicated-agents.yaml --profile full-dedicated-agents down
+docker compose --env-file .env -f deploy/docker-compose.yaml down    # or: make down
 ```
 
-Only add `-v` (`make down-condensed-wipe` / `make down-wipe`) when you intentionally want to destroy all local database rows, knowledge stores, and encrypted vault entries.
+`down` keeps every named volume: `postgres-data`, `redis-data`, `qdrant-data`, `neo4j-data`,
+`object-store-data`, `render-jobs` and `mission-control-vault` (the console vault with your
+keys). Only `make down-wipe` (`down -v`) deletes them, and that cannot be undone.
 
----
-
-**Next step:** [Step 05 — First Production](05-first-production.md)
+**Next step:** [Step 05 — First production](05-first-production.md)

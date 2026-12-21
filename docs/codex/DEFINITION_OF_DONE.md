@@ -1,7 +1,8 @@
-# Definition of Done — theFactory / Holy Grail Refinery
+# Definition of Done — theStudio
 
-Document version: 2026.08.17  
-Last updated: 2026-08-17  
+Document number: TS-6.08
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical  
 Audience: Developers, reviewers, and maintainers
 
@@ -27,23 +28,24 @@ A change is done only when every applicable item below is satisfied for the modi
 - [ ] No new contradiction is introduced between docs and code
 - [ ] OpenAPI snapshots are regenerated or `python scripts/export_openapi.py --check` passes when routes or schemas change
 
-## 3. Extractor Changes
+## 3. Money, Rights and Provenance
 
-- [ ] Any extractor change includes a fixture comparison or equivalent before/after evidence
-- [ ] Golden tests for extractors pass
-- [ ] Extractor fallback behavior is preserved and explicit
-- [ ] Downstream schema compatibility for LogicNodes / Refined-IR remains intact
+- [ ] Paid provider calls are reserved against the production and monthly caps before they are made
+- [ ] Spend, rights, QC and provenance changes have tests at or above their coverage floors
+- [ ] Rights checks and Creative QC fail closed outside dry runs
+- [ ] No test makes a paid provider call
 
 ## 4. API Contract
 
 - [ ] External API contracts are unchanged unless explicitly approved
 - [ ] New response fields are additive and optional unless guaranteed by all supported backends
-- [ ] TypeScript types in `apps/mission-control/app/lib/types.ts` match the backend payloads
+- [ ] Console types (`apps/mission-control/app/lib/types.ts` and the generated `types/api.gen.ts`) match the backend payloads
 
 ## 5. Runtime Topology
 
 - [ ] Runtime/topology assertions remain accurate for the shipped default topology
-- [ ] No UI or docs imply all 41 agents are isolated processes unless the dedicated profile is active
+- [ ] No UI or docs imply the 38 studio roles are separate processes; they run inside the orchestrator
+- [ ] theStudio stays isolated from theFactory: its own ports, Compose project and network, app id and image names
 - [ ] Heartbeat/runtime metadata remains accurate and tested when changed
 
 ## 6. Security

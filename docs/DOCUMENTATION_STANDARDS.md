@@ -1,11 +1,12 @@
 # Documentation Standards
 
-Document version: 2026.03.29  
-Last updated: 2026-03-29  
+Document number: TS-6.06
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical  
 Audience: Operators, developers, maintainers, and auditors
 
-This document defines the documentation standard for theFactory. It is the source of truth for how repository documentation is structured, versioned, reviewed, archived, and kept aligned with the live application.
+This document defines the documentation standard for theStudio. It is the source of truth for how repository documentation is structured, versioned, reviewed, archived, and kept aligned with the live application.
 
 ## Standards Basis
 
@@ -22,7 +23,7 @@ The documentation system follows these primary external references:
 
 ## Documentation Model
 
-theFactory uses a Diataxis-aligned information architecture:
+theStudio uses a Diataxis-aligned information architecture:
 
 - Explanation:
   - architecture, diagrams, data flows, standards, roadmap, release posture
@@ -52,26 +53,51 @@ theFactory uses a Diataxis-aligned information architecture:
 
 ## Required Metadata for Canonical Docs
 
-Every canonical markdown document must include, near the top of the file:
+Every current document starts with its title and, within the first lines, this header:
 
-- document title
-- document version
-- last updated date
-- status
-- primary audience
+```text
+# <Title>
 
-Recommended optional metadata:
+Document number: TS-<section>.<nn>
+Document version: <major>.<minor>
+Last updated: YYYY-MM-DD
+Status: Canonical | Reference | Historical | Accepted
+Audience: <who reads it>
+```
 
-- owner or owning team
-- review cadence
-- source-of-truth statement if the document summarizes generated/runtime-derived state
+`README.md` keeps its centered banner, so its header sits in an HTML comment at the top of
+the file. `Audience` is required for documents under `docs/` and recommended elsewhere.
+
+## Numbering and version control
+
+- **Numbers.** `TS-<section>.<nn>`: the section from the table in
+  [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md) (0 overview to 8 policies) and a two-digit
+  item number. A number is never reused: when a document is archived its number is retired;
+  a new document takes the next free item in its section. Moving a document to another
+  section gives it a new number and a history row saying where it came from.
+- **Versions.** `<major>.<minor>`. Raise the minor version for corrections and additions
+  that keep the document's meaning (2.0 → 2.1). Raise the major version and reset the minor
+  when the document is rewritten or what it tells the reader to do changes (2.3 → 3.0). Typo
+  and formatting fixes need no new version. Version 2.0 is theStudio's first version of every
+  document; 1.x versions belonged to theFactory.
+- **History.** Every new version gets a row at the top of
+  [DOCUMENT_HISTORY.md](DOCUMENT_HISTORY.md) with the same number, version and date as the
+  header, and one line saying what changed. Git keeps the full text of every version.
+- **Index.** Run `python scripts/generate_doc_index.py` after adding a document or changing a
+  number, title, version, date or status. `scripts/validate_documentation.py` runs the same
+  script with `--check` and fails on a stale index, a duplicate or malformed number, or a
+  version without a history row.
+- **Scope.** Root documents (README, AGENTS, CHANGELOG, CLA, CODE_OF_CONDUCT, CONTRIBUTING,
+  MIGRATION, SECURITY), the console and C2PA READMEs, and everything under `docs/` except
+  `archive/`, `evidence/`, `openapi/` and the generated `REPOSITORY_BUILD_MAP_*.md`.
 
 ## Scope and Exceptions
 
-- The full metadata header is required for the current-source documentation set under `docs/`, excluding explicitly historical or generated material.
-- Root repository documents such as `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, and `CODE_OF_CONDUCT.md` follow repository-convention formatting rather than the canonical docs header.
-- ADRs under `docs/ADR_*.md`, evidence notes under `docs/evidence/`, archive contents under `docs/archive/`, and generated repository maps under `docs/REPOSITORY_BUILD_MAP_*.md` may use simplified historical or generated metadata.
-- When a document is intentionally historical but still kept in the live docs tree, mark `Status` clearly as `Reference` or `Historical reference`.
+- Evidence notes under `docs/evidence/`, archive contents under `docs/archive/` and generated
+  repository maps under `docs/REPOSITORY_BUILD_MAP_*.md` keep their own historical or
+  generated metadata and are not numbered.
+- When a document is intentionally historical but still kept in the live docs tree, mark
+  `Status` as `Historical` (for example TS-7.06, the security alert record).
 
 ## Writing Rules
 
@@ -95,17 +121,19 @@ The canonical diagram set for a production application must include:
 - trust-boundary or identity/access diagram
 - data-flow diagrams for critical paths
 
-For theFactory, the minimum current diagram set is:
+For theStudio, the minimum current diagram set is:
 
 - `ARCHITECTURE_DIAGRAMS.md`
 - `ARCHITECTURE_DATA_FLOWS.md`
 
-## Versioning Rules
+## File Naming Rules
 
-- Canonical docs use stable filenames whenever the document is intended to be the current source of truth.
-- Historical snapshots, audit outputs, and point-in-time evidence may keep date-stamped filenames.
-- Doc versions use `YYYY.MM.DD` format unless a more formal release version exists for the product.
-- Material superseded by a canonical stable document must be moved to `docs/archive/` instead of remaining mixed into the live documentation root.
+- Current documents use stable filenames; the document number, not the filename, is the
+  reference to use in other documents and in reviews.
+- Historical snapshots, audit outputs and point-in-time evidence may keep date-stamped
+  filenames.
+- Material superseded by a current document moves to `docs/archive/` instead of staying in
+  the live documentation tree, and its number is retired.
 
 ## Review and Update Rules
 
@@ -134,6 +162,13 @@ Validate the current-source documentation set before merge:
 
 ```powershell
 python scripts/validate_documentation.py
+python scripts/generate_doc_index.py --check
+```
+
+Rebuild the numbered index after adding a document or changing a header:
+
+```powershell
+python scripts/generate_doc_index.py
 ```
 
 Regenerate the repository map when the tree changes:

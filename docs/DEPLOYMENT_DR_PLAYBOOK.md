@@ -1,7 +1,8 @@
 # Deployment, Backup & Disaster Recovery Playbook
 
-Document version: 2026.07.03  
-Last updated: 2026-07-03  
+Document number: TS-5.02
+Document version: 2.0
+Last updated: 2026-12-21
 Status: Canonical  
 Audience: Operators, maintainers, incident responders, and release owners
 
@@ -14,9 +15,8 @@ Audience: Operators, maintainers, incident responders, and release owners
 - [Restore Procedures](#restore-procedures)
 - [Disaster Recovery Playbook](#disaster-recovery-playbook)
 - [Service Failure Playbooks](#service-failure-playbooks)
-- [LangGraph Recovery Qualification](#langgraph-recovery-qualification)
 - [Reliability Qualification](#reliability-qualification)
-- [Mission Control E2E Verification](#mission-control-e2e-verification)
+- [Console E2E Verification](#console-e2e-verification)
 - [Automation Scripts Reference](#automation-scripts-reference)
 
 ---
@@ -71,13 +71,8 @@ curl http://localhost:8202/health
 curl http://localhost:8280/health
 ```
 
-### Dedicated-Agent Profile Deployment
-
-```bash
-docker compose -f deploy/docker-compose.yaml --profile dedicated-agents up -d --build
-```
-
-Per-agent binding is controlled by `AGENT_BINDING` in each worker container's environment.
+All 38 studio roles run inside the orchestrator; there is no per-agent container
+profile. Media rendering runs in `render-worker` on the internal `render-net` network.
 
 ### Monitoring Stack Deployment
 
@@ -87,7 +82,7 @@ docker compose -f deploy/docker-compose.monitoring.yaml up -d
 
 Verify:
 - Prometheus: `http://localhost:9090`
-- Grafana: `http://localhost:3001` (admin/admin on first login)
+- Grafana: `http://localhost:3001` (log in with `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`)
 - Alertmanager: `http://localhost:9093`
 - Jaeger: `http://localhost:16786`
 
@@ -147,6 +142,22 @@ make backup
 | Weekly | 8 weeks |
 | Pre-deployment | Indefinite (label with commit SHA) |
 
+### Media backups
+
+The database backup holds briefs, scripts, shot plans, takes, reviews and spend, but not
+the media. Shots, renders, masters and provenance manifests live in the object store
+(volume `object-store-data`, bucket from `OBJECT_STORAGE_BUCKET`). Back up that volume on
+the same schedule, or a restored database will point at missing files:
+
+```bash
+docker run --rm -v thestudio_object-store-data:/data -v "$PWD/backups":/backup alpine \
+  tar czf /backup/object-store-$(date +%Y%m%d).tgz -C /data .
+```
+
+Use `thestudio-app_object-store-data` for the desktop installer's stack. The operator
+vault (stored provider keys) is in `mission-control-vault`, encrypted with AES-256-GCM under
+`MISSION_CONTROL_ADMIN_KEY` from `.env`. A vault backup is useless without that key.
+
 ### Backup Storage
 
 Backups are written to `backups/` in the repository root. For production:
@@ -168,17 +179,17 @@ powershell -ExecutionPolicy Bypass -File scripts/restore_postgres.ps1 \
 
 ```bash
 # 1. Stop all services (to prevent writes during restore)
-docker compose -f deploy/docker-compose.yaml stop api-gateway orchestrator pod-worker
+docker compose -f deploy/docker-compose.yaml stop api-gateway orchestrator render-worker
 
 # 2. Drop and recreate database
-docker exec deploy-postgres-1 psql -U postgres -c "DROP DATABASE IF EXISTS ulr;"
-docker exec deploy-postgres-1 psql -U postgres -c "CREATE DATABASE ulr;"
+docker exec thestudio-postgres-1 psql -U postgres -c "DROP DATABASE IF EXISTS ulr;"
+docker exec thestudio-postgres-1 psql -U postgres -c "CREATE DATABASE ulr;"
 
 # 3. Restore from backup
-docker exec -i deploy-postgres-1 psql -U postgres -d ulr < backups/<backup-file>.sql
+docker exec -i thestudio-postgres-1 psql -U postgres -d ulr < backups/<backup-file>.sql
 
 # 4. Verify row counts
-docker exec deploy-postgres-1 psql -U postgres -d ulr \
+docker exec thestudio-postgres-1 psql -U postgres -d ulr \
   -c "SELECT table_name, n_live_tup FROM pg_stat_user_tables ORDER BY n_live_tup DESC;"
 
 # 5. Restart services
@@ -190,7 +201,8 @@ docker compose -f deploy/docker-compose.yaml up -d
 ```bash
 curl http://localhost:8200/health
 curl http://localhost:8201/health
-# Submit a test mission and confirm it stores correctly
+# List productions and confirm the restored ones are there:
+curl -H "x-api-key: $ORCHESTRATOR_READONLY_API_KEY" http://localhost:8200/v1/productions
 ```
 
 ---
@@ -248,13 +260,13 @@ approved.
 |------|--------|---------|
 | 1 | Verify host is reachable | `ping <host>` |
 | 2 | Check Docker service | `docker info` |
-| 3 | Clone/update repository | `git clone ... && cd theFactory` |
+| 3 | Clone/update repository | `git clone https://github.com/kherrera6219/thestudio && cd thestudio` |
 | 4 | Configure environment | `cp .env.example .env` then edit |
 | 5 | Start stack | `docker compose -f deploy/docker-compose.yaml up -d --build` |
-| 6 | Restore database | `scripts/restore_postgres.ps1 -BackupFile <latest>` |
+| 6 | Restore database and media | `scripts/restore_postgres.ps1 -BackupFile <latest>`, then untar the object store backup into its volume |
 | 7 | Verify health | `curl http://localhost:8200/health` |
 | 8 | Run audit | `make audit` |
-| 9 | Submit test mission | See Operations Runbook |
+| 9 | Run a dry-run production | See [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md#production-smoke-test-no-spend) |
 | 10 | Restore monitoring | `docker compose -f deploy/docker-compose.monitoring.yaml up -d` |
 
 ---
@@ -274,62 +286,32 @@ Common causes: Redis unavailable · Port conflict · Invalid `.env` configuratio
 
 ```bash
 docker compose -f deploy/docker-compose.yaml logs orchestrator --tail 200
-# Check for migration failures or LangGraph errors
+# Check for migration checksum errors, settings guardrails or provider preflight errors
 docker compose -f deploy/docker-compose.yaml restart orchestrator
 ```
 
-If LangGraph is enabled and causing issues:
-```bash
-# Temporarily disable and restart
-LANGGRAPH_ENABLED=false docker compose -f deploy/docker-compose.yaml up -d orchestrator
-```
+Productions that were running pick up again when you call `/produce` once more; finished
+shots and passes are skipped.
 
-### Redis Stream Stall (Pod Workers Not Processing)
+### Render Worker Failure
 
 ```bash
-# Check consumer group lag
-docker compose -f deploy/docker-compose.yaml exec redis \
-  redis-cli XINFO GROUPS missions.intake
-
-docker compose -f deploy/docker-compose.yaml exec redis \
-  redis-cli XINFO GROUPS missions.state
-
-# Restart workers
-docker compose -f deploy/docker-compose.yaml restart pod-worker audit-worker
+docker compose -f deploy/docker-compose.yaml logs render-worker --tail 200
+docker compose -f deploy/docker-compose.yaml restart render-worker
 ```
+
+Common causes: out of memory on a long film (`RENDER_MEM_LIMIT`, default 3 GB; inputs over
+`RENDER_MAX_INPUT_BYTES`, default 1.5 GB, go through staged jobs), a full `render-jobs` volume, or a missing C2PA signer when
+signing is on (see `deploy/c2pa/README.md`).
 
 ### Database Migration Failure
 
 ```bash
 docker compose -f deploy/docker-compose.yaml logs orchestrator --tail 200 | grep -i migration
 # Check for SQL errors, version conflicts, or permission issues
-# If safe, manually apply the failing migration:
-docker exec deploy-postgres-1 psql -U postgres -d <db> -f /path/to/migration.sql
+# A changed checksum on an applied V0NN_*.sql stops startup: restore the original file.
+# Never edit an applied migration; add a new one.
 ```
-
----
-
-## LangGraph Recovery Qualification
-
-Run to validate Postgres checkpointer survives orchestrator restart:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/langgraph_postgres_recovery_qualification.ps1
-```
-
-Via make:
-```bash
-make langgraph-recovery
-```
-
-The script:
-1. Starts orchestrator with `LANGGRAPH_ENABLED=true LANGGRAPH_CHECKPOINTER=postgres`
-2. Submits a mission and confirms state entry
-3. Injects orchestrator container restart
-4. Validates mission recovery and completion
-5. Writes JSON evidence to `docs/evidence/`
-
-Previous qualification: `docs/evidence/phase26_langgraph_postgres_live_recovery_qualification_2026-03-03.json`
 
 ---
 
@@ -357,9 +339,9 @@ The script:
 
 ---
 
-## Mission Control E2E Verification
+## Console E2E Verification
 
-After any deployment, run the critical-path E2E suite:
+After any deployment, run the console's Playwright suite:
 
 ```bash
 cd apps/mission-control
@@ -371,13 +353,10 @@ Or via make:
 make test-ui-e2e
 ```
 
-**6 journeys validated:**
-1. Mission lifecycle (create → poll → complete)
-2. Operations views (agent roster, summary)
-3. Settings and vault key management
-4. Builder preview (diff render)
-5. Repository intake (GitHub metadata import)
-6. Error-state handling (auth failure, 503)
+It covers a production from idea to a running shoot, the operations and agents pages
+(all 38 roles), settings and the vault, the protocol bus and databases pages, error states
+(gateway 503) and accessibility checks. The Electron suite (`e2e/electron.spec.ts`) checks
+that the desktop app opens its window and blocks external URLs.
 
 ---
 
@@ -388,10 +367,9 @@ make test-ui-e2e
 | `scripts/pre_deploy_check.ps1` | `make predeploy` | Preflight validation suite |
 | `scripts/backup_postgres.ps1` | `make backup` | PostgreSQL backup |
 | `scripts/restore_postgres.ps1` | — | PostgreSQL restore from file |
-| `scripts/dr_drill.ps1` | `make dr` | Disaster recovery drill |
+| `scripts/run_automated_dr_drill.py` / `scripts/dr_drill.ps1` | `make dr` / `make dr-ps1` | Disaster recovery drill |
 | `scripts/perf_smoke.ps1` | `make perf` | Performance smoke test |
 | `scripts/reliability_qualification.ps1` | `make reliability` | Sustained-load reliability test |
-| `scripts/langgraph_postgres_recovery_qualification.ps1` | `make langgraph-recovery` | LangGraph checkpoint recovery test |
 | `scripts/debug_sweep.ps1` | `make sweep` | Debug and code sweep |
 | `scripts/production_review_audit.py` | `make audit` | 23-check production audit |
 | `scripts/promotion_gate.py` | `make promotion-gate` | Release promotion policy evaluation |
