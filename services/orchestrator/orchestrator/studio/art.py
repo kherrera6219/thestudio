@@ -1,0 +1,87 @@
+"""The Art Reviewer: check reference images before any video is paid for. Pure.
+
+Every shot is generated against the character and location references, so one bad
+reference spoils many clips. The Art Reviewer looks at each new reference next to its
+description and the style guide. A rejected one is made again once with the reviewer's
+fix; if the second is rejected too, the shoot stops for a person before the first video.
+Model calls live in ``studio_art.py``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, Final
+
+from .brief import ProductionBrief
+from .qc import image_block
+from .script import style_bible
+from .shoot import ReferenceJob
+
+SCORE_KEYS: Final[tuple[str, ...]] = ("matches_description", "matches_style", "image_quality")
+PASS_MIN: Final[float] = 6.0
+PASS, REJECT, UNREVIEWED = "pass", "reject", "unreviewed"
+# A reference with this verdict was replaced and is never used again.
+REPLACED = "replaced"
+
+
+def build_review_prompt(job: ReferenceJob, brief: ProductionBrief, *, mime: str, b64: str) -> str:
+    usage = (
+        "It must show one character with a clear, repeatable face and costume."
+        if job.subject_kind == "character"
+        else "It must show the place clearly, with no people in it."
+    )
+    return "\n".join(
+        [
+            f"You are the Art Reviewer. This image is the {job.subject_kind} reference for "
+            f'"{job.name}". Every shot will be generated to match it, so be strict. {usage}',
+            f"It was asked for as: {job.prompt}",
+            f"Production look: {style_bible(brief)}",
+            "Score each item from 0 to 10. Reject warped anatomy, garbled text, logos and "
+            "anything that looks like a real person or an existing character.",
+            "",
+            image_block("Reference", mime, b64),
+            "",
+            'Return only JSON: {"scores": {"matches_description", "matches_style", '
+            '"image_quality"}, "issues": [short strings], "fix": "one instruction for a new '
+            'version", "verdict": "pass" or "reject"}. No markdown.',
+        ]
+    )
+
+
+def parse_review(raw: Any, *, model: str = "") -> dict[str, Any]:
+    """The verdict on one reference. An unusable answer leaves it unreviewed."""
+    review: dict[str, Any] = {
+        "verdict": UNREVIEWED,
+        "scores": {},
+        "issues": [],
+        "fix": "",
+        "model": model,
+    }
+    if not isinstance(raw, dict) or not isinstance(raw.get("scores"), dict):
+        return review
+    scores: dict[str, float] = {}
+    for key in SCORE_KEYS:
+        try:
+            scores[key] = max(0.0, min(10.0, float(raw["scores"][key])))
+        except KeyError, TypeError, ValueError:
+            return review
+    issues = raw.get("issues")
+    review["scores"] = scores
+    review["issues"] = (
+        [str(i)[:300] for i in issues if str(i).strip()][:6] if isinstance(issues, list) else []
+    )
+    review["fix"] = str(raw.get("fix") or "").strip()[:400]
+    said_no = str(raw.get("verdict") or "").strip().lower() == REJECT
+    review["verdict"] = REJECT if said_no or min(scores.values()) < PASS_MIN else PASS
+    return review
+
+
+def redo_prompt(job: ReferenceJob, review: Mapping[str, Any]) -> str:
+    """The reference prompt with the reviewer's fix added."""
+    fix = str(review.get("fix") or "") or "; ".join(review.get("issues") or [])
+    return f"{job.prompt} Fix from review: {fix}"[:4000] if fix else job.prompt
+
+
+def is_replaced(asset: Mapping[str, Any]) -> bool:
+    review = (asset.get("metadata") or {}).get("art_review") or {}
+    return review.get("verdict") == REPLACED

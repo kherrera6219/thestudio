@@ -764,6 +764,23 @@ def list_production_takes(settings: Settings, production_id: str) -> list[dict[s
     return [row_to_take(row) for row in rows]
 
 
+def merge_asset_metadata(
+    settings: Settings, production_id: str, asset_id: str, patch: dict[str, Any]
+) -> None:
+    """Merge ``patch`` into one asset's metadata (the Art Reviewer's verdict)."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+                UPDATE production_assets
+                SET metadata_json = metadata_json || %s::jsonb
+                WHERE production_id = %s AND asset_id = %s
+                """,
+            (json.dumps(patch), production_id, asset_id),
+        )
+        if cur.rowcount != 1:
+            raise LookupError("asset not found in this production")
+
+
 def mark_asset_purged(
     settings: Settings, production_id: str, asset_id: str, *, reason: str, purged_at: str
 ) -> None:
@@ -812,6 +829,7 @@ def list_reference_assets(
         SELECT {cols}, p.title, p.brief_json->>'series' FROM production_assets a
         JOIN productions p ON p.production_id = a.production_id
         WHERE a.role IN ('character_ref', 'location_ref') AND a.uri LIKE 's3://%%'
+          AND COALESCE(a.metadata_json->'art_review'->>'verdict', '') <> 'replaced'
           AND (%s = '' OR lower(p.brief_json->>'series') = lower(%s))
           AND (%s::text IS NULL OR a.production_id <> %s)
         ORDER BY a.created_at DESC LIMIT %s
@@ -828,6 +846,26 @@ def list_reference_assets(
         asset["series"] = row[-1] or ""
         found.append(asset)
     return found
+
+
+def series_style_guide(
+    settings: Settings, series: str, exclude_production_id: str
+) -> dict[str, Any] | None:
+    """The newest style guide of an earlier production in ``series``, if any."""
+    if not series.strip():
+        return None
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+                SELECT metadata_json->'direction'->'style_guide' FROM productions
+                WHERE lower(brief_json->>'series') = lower(%s) AND production_id <> %s
+                  AND jsonb_typeof(metadata_json->'direction'->'style_guide') = 'object'
+                ORDER BY created_at DESC LIMIT 1
+                """,
+            (series.strip(), exclude_production_id),
+        )
+        row = cur.fetchone()
+    return row[0] if row and isinstance(row[0], dict) else None
 
 
 def update_take(

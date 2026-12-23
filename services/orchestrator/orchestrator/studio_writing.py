@@ -16,7 +16,8 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import studio_intake
+from . import studio_direction, studio_intake
+from .studio import direction as creative
 from .studio import episode, feature, rights
 from .studio import script as sc
 from .studio.brief import ProductionBrief, normalize_brief, screen_text_for_rights
@@ -43,6 +44,8 @@ class ScriptResult:
     outline: list[dict[str, Any]] = field(default_factory=list)
     outline_source: str = ""
     acts: list[dict[str, Any]] = field(default_factory=list)
+    # The Researcher's check of the last draft, for narrated pieces.
+    fact_check: dict[str, Any] | None = None
 
 
 def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
@@ -90,17 +93,28 @@ async def _draft_raw(
     return sc.fallback_script(brief), "fallback", ""
 
 
-async def _draft(brief: ProductionBrief, notes: list[str]) -> tuple[list[Scene], str, str]:
+async def _draft(
+    brief: ProductionBrief, notes: list[str], context: list[str] | None = None
+) -> tuple[list[Scene], str, str]:
     """One Head Writer draft of a short."""
-    raw, source, used = await _draft_raw(brief, notes)
+    raw, source, used = await _draft_raw(brief, notes, context)
     scenes = parse_shot_plan(raw)
     return sc.fit_to_runtime(scenes, brief.target_runtime_s), source, used
 
 
-async def _outline(brief: ProductionBrief) -> tuple[list[episode.ChapterPlan], str]:
+def _with_context(prompt: str, context: list[str] | None) -> str:
+    """An outline prompt that also carries the creative plan."""
+    return "\n".join([*context, "", prompt]) if context else prompt
+
+
+async def _outline(
+    brief: ProductionBrief, context: list[str] | None = None
+) -> tuple[list[episode.ChapterPlan], str]:
     """The episode's chapters, from the Head Writer or, failing that, equal parts."""
     parsed, _used = await studio_intake._call_json(
-        HEAD_WRITER_AGENT_ID, episode.build_outline_prompt(brief), "studio episode outline"
+        HEAD_WRITER_AGENT_ID,
+        _with_context(episode.build_outline_prompt(brief), context),
+        "studio episode outline",
     )
     outline = episode.parse_outline(parsed, brief.target_runtime_s)
     if outline is not None:
@@ -108,10 +122,14 @@ async def _outline(brief: ProductionBrief) -> tuple[list[episode.ChapterPlan], s
     return episode.fallback_outline(brief), "fallback"
 
 
-async def _act_outline(brief: ProductionBrief) -> tuple[list[feature.ActPlan], str]:
+async def _act_outline(
+    brief: ProductionBrief, context: list[str] | None = None
+) -> tuple[list[feature.ActPlan], str]:
     """The feature's acts and sequences, from the Head Writer or the three-act fallback."""
     parsed, _used = await studio_intake._call_json(
-        HEAD_WRITER_AGENT_ID, feature.build_act_outline_prompt(brief), "studio feature outline"
+        HEAD_WRITER_AGENT_ID,
+        _with_context(feature.build_act_outline_prompt(brief), context),
+        "studio feature outline",
     )
     acts = feature.parse_act_outline(parsed, brief.target_runtime_s)
     if acts is not None:
@@ -120,7 +138,10 @@ async def _act_outline(brief: ProductionBrief) -> tuple[list[feature.ActPlan], s
 
 
 async def _draft_feature(
-    brief: ProductionBrief, acts: list[feature.ActPlan], notes: list[str]
+    brief: ProductionBrief,
+    acts: list[feature.ActPlan],
+    notes: list[str],
+    context: list[str] | None = None,
 ) -> tuple[list[Scene], str, str]:
     """One draft of a whole feature, written sequence by sequence within each act."""
     raw_scenes: list[dict[str, Any]] = []
@@ -131,7 +152,7 @@ async def _draft_feature(
             raw, source, used = await _draft_raw(
                 episode.chapter_brief(brief, plan),
                 notes,
-                context=feature.sequence_context(acts, a_index, q_index),
+                context=[*(context or []), *feature.sequence_context(acts, a_index, q_index)],
             )
             sources.add(source)
             if used:
@@ -145,7 +166,10 @@ async def _draft_feature(
 
 
 async def _draft_episode(
-    brief: ProductionBrief, outline: list[episode.ChapterPlan], notes: list[str]
+    brief: ProductionBrief,
+    outline: list[episode.ChapterPlan],
+    notes: list[str],
+    context: list[str] | None = None,
 ) -> tuple[list[Scene], str, str]:
     """One draft of a whole episode, written chapter by chapter."""
     raw_scenes: list[dict[str, Any]] = []
@@ -155,7 +179,7 @@ async def _draft_episode(
         raw, source, used = await _draft_raw(
             episode.chapter_brief(brief, plan),
             notes,
-            context=episode.chapter_context(outline, index),
+            context=[*(context or []), *episode.chapter_context(outline, index)],
         )
         sources.add(source)
         if used:
@@ -178,9 +202,17 @@ async def _review(brief: ProductionBrief, scenes: list[Scene]) -> sc.EditorRevie
     return sc.combine_review(rules, sc.parse_editor_response(parsed), used)
 
 
-async def write_script(brief_dict: dict[str, Any]) -> ScriptResult:
-    """Draft, review and revise until the editor approves or revisions run out."""
+async def write_script(
+    brief_dict: dict[str, Any], direction: dict[str, Any] | None = None
+) -> ScriptResult:
+    """Draft, review and revise until the editor approves or revisions run out.
+
+    ``direction`` is the creative plan from ``studio_direction.prepare``; the writer works
+    from it, and the Researcher checks a narrated script against its facts.
+    """
     brief, _issues = normalize_brief(brief_dict or {})
+    context = creative.writer_context(direction)
+    checked: dict[str, Any] | None = None
     notes: list[str] = []
     history: list[dict[str, Any]] = []
     scenes: list[Scene] = []
@@ -192,18 +224,26 @@ async def write_script(brief_dict: dict[str, Any]) -> ScriptResult:
     acts: list[feature.ActPlan] = []
     outline_source = ""
     if feature.uses_acts(brief):
-        acts, outline_source = await _act_outline(brief)
+        acts, outline_source = await _act_outline(brief, context)
     elif episode.uses_chapters(brief):
-        outline, outline_source = await _outline(brief)
+        outline, outline_source = await _outline(brief, context)
     for _ in range(sc.MAX_REVISIONS + 1):
         if acts:
-            scenes, source, writer_model = await _draft_feature(brief, acts, notes)
+            scenes, source, writer_model = await _draft_feature(brief, acts, notes, context)
         elif outline:
-            scenes, source, writer_model = await _draft_episode(brief, outline, notes)
+            scenes, source, writer_model = await _draft_episode(brief, outline, notes, context)
         else:
-            scenes, source, writer_model = await _draft(brief, notes)
+            scenes, source, writer_model = await _draft(brief, notes, context)
         drafts += 1
         review = await _review(brief, scenes)
+        if source != "fallback":
+            checked = await studio_direction.fact_check(
+                brief, sc.script_text(scenes), (direction or {}).get("research")
+            )
+            wrong = creative.fact_notes(checked)
+            if wrong:
+                review.approved = False
+                review.notes = [*wrong, *review.notes][: sc.MAX_NOTES]
         history.append({"draft": drafts, "source": source, **review.to_dict()})
         if review.approved or source == "fallback":
             # A fallback skeleton reads the same every time; revising it gains nothing.
@@ -220,6 +260,7 @@ async def write_script(brief_dict: dict[str, Any]) -> ScriptResult:
         outline=feature.flatten(acts) if acts else [c.to_dict() for c in outline],
         outline_source=outline_source,
         acts=[a.to_dict() for a in acts],
+        fact_check=checked,
     )
 
 

@@ -71,9 +71,15 @@ class ProductionBrief:
     # Episodes of one series share their story and style bible and reuse each
     # other's character and location references (build-out PR 12b).
     series: str = ""
+    # Set only on the derived copy ``direction.directed_brief`` makes from the Production
+    # Designer's style guide; never part of the brief the user locks.
+    look: str = ""
+    location_looks: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        data = asdict(self)
+        del data["look"], data["location_looks"]
+        return data
 
 
 def _str_list(value: Any) -> list[str]:

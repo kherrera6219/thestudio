@@ -1,14 +1,14 @@
 # Role Heartbeats and Workload
 
 Document number: TS-4.08
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers, Operators
 
 How the 38 studio roles report what they are doing. The roles are not separate
 processes: they all run inside the orchestrator, so their heartbeats are synthesized from
-production state. theFactory's per-agent scaling (pod-worker replicas claiming
+the steps that are running. theFactory's per-agent scaling (pod-worker replicas claiming
 partitions) was removed with the software pipeline; its notes are archived at
 [archive/factory-era/AGENT_SCALING_AND_HEARTBEAT_FACTORY.md](archive/factory-era/AGENT_SCALING_AND_HEARTBEAT_FACTORY.md).
 
@@ -18,7 +18,7 @@ partitions) was removed with the software pipeline; its notes are archived at
 `AGENT_HEARTBEAT_INTERVAL_SECONDS` (default 5, minimum 2). Each pass:
 
 1. Reads open productions from storage and updates the `studio_productions_active` gauge.
-2. Asks `studio/workload.work_by_role(productions)` which roles are busy on which
+2. Asks `studio/activity.snapshot()` which roles have a step running, and on which
    productions.
 3. Builds one heartbeat per role (`_build_non_pod_heartbeat_payloads`) with its state,
    queue depth (number of productions), workload percentage and up to 25 production ids,
@@ -32,14 +32,19 @@ callers can still post a heartbeat to `POST /internal/agents/heartbeat`.
 
 ## Which roles are busy
 
-`studio/workload.py` maps a production's status to the roles that work on it:
+A role is busy only while one of its steps runs. Every model call made as a role, and every
+production step (generation jobs, narration, sound, edit, render, checks), is wrapped in
+`studio/activity.py`, which keeps the running steps in memory with their production id. A
+finished step still counts for 12 seconds so short calls are not missed between two
+heartbeats. The record is empty after a restart, like the work itself.
 
-| Production status | Busy roles |
+`studio/roster.runs_as()` says how each role's job gets done, and the Agents page shows it:
+
+| How | Roles |
 |---|---|
-| `draft` | Producer, Legal, Line Producer, Audience |
-| `brief_locked` | Producer, Director, Line Producer, Legal, Storyboard, Archivist, Audience, and the Story department |
-| `in_production` | Director, Line Producer, Legal, Voice, Composer, Sound Effects, Creative QC, Safety, Version Keeper, Render Wrangler, and the Art and Camera departments |
-| `in_review` | Producer, Director, Post Supervisor, Mix Reviewer, Editor, Colorist, Titles, Technical QC, Creative QC, Packager, Version Keeper |
+| Its own model calls | Producer, Director, Head Writer, Script Editor, Researcher, Production Designer, Art Reviewer, Director of Photography, Mix Reviewer, Legal, Creative QC, Audience Analyst |
+| Covered by another role's call | Screenwriter, Dialogue and Hook Writer (Head Writer); Continuity and Safety (Creative QC) |
+| A fixed studio step or a media model | All others |
 
 A production whose last run stopped for a decision (`needs_decision`,
 `shoot_needs_decision`, `shoot_stopped_at_cap`, `shoot_partial`) or that waits for
@@ -54,8 +59,8 @@ in `studio/roster.py`, all 38 are online.
 | State | When |
 |---|---|
 | `ERROR` | The database is not ready, or the protocol bus is not ready for the Director, department heads and reviewers |
-| `IDLE` | No productions |
-| `VERIFYING` | Department reviewers (Script Editor, Art Reviewer, Continuity, Mix Reviewer) with work |
+| `IDLE` | No step running |
+| `VERIFYING` | Department reviewers (Script Editor, Art Reviewer, Continuity, Mix Reviewer), Creative QC, Technical QC and Legal with work |
 | `RUNNING` | Producer, Director and department heads with work |
 | `ACTIVE` | Everyone else with work |
 
@@ -70,5 +75,6 @@ as stale. At import the module warns if it is under 3× the interval or under 20
 ## Related
 
 - [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md#heartbeats-and-workload)
+- `services/orchestrator/orchestrator/studio/activity.py`
 - `services/orchestrator/orchestrator/studio/workload.py`
 - `services/orchestrator/orchestrator/heartbeat_service.py`

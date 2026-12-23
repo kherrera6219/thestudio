@@ -27,6 +27,11 @@ class VaultBody(BaseModel):
     vault: dict[str, str] = Field(default_factory=dict)
 
 
+class ProduceBody(VaultBody):
+    # References to make again before the shoot, such as "character:pip".
+    redo_references: list[str] = Field(default_factory=list, max_length=50)
+
+
 class ProducerBody(VaultBody):
     message: str = Field(min_length=1, max_length=4000)
     history: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
@@ -247,7 +252,7 @@ def build_productions_router() -> APIRouter:
     @router.post("/v1/productions/{production_id}/produce", status_code=202)
     async def produce(
         production_id: str,
-        body: VaultBody,
+        body: ProduceBody,
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:

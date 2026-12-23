@@ -348,23 +348,6 @@ EVENT_SCHEMA_PATH = Path(
     os.getenv("EVENT_SCHEMA_PATH", str(REPO_ROOT / "schemas/event.envelope.schema.json"))
 )
 TOPICS_PATH = Path(os.getenv("TOPICS_PATH", str(REPO_ROOT / "protocol/topics.yaml")))
-PM_AGENT_ID = "AGENT-01-PM"
-CEO_AGENT_ID = "AGENT-02-CEO"
-DEFAULT_POD_MANAGER_AGENT_ID = "AGENT-12-PODA-MGR"
-ROUTING_VERSION = "v1.1"
-LIFECYCLE_ENGINE_MISSION_FLOW_V2 = "mission_flow_v2"
-LIFECYCLE_ENGINE_LANGGRAPH = "langgraph"
-LIFECYCLE_ENGINE_LEGACY_V1 = "legacy_v1"
-_POD_A_LANGUAGES = {"python", "javascript", "typescript", "ruby", "php"}
-_POD_B_LANGUAGES = {"go", "rust", "c", "cpp", "zig"}
-_POD_C_LANGUAGES = {"java", "csharp", "kotlin", "scala"}
-_POD_D_LANGUAGES = {"matlab", "r", "julia", "mathematica", "haskell", "ocaml"}
-POD_MANAGER_BY_LANGUAGE: dict[str, str] = {
-    **dict.fromkeys(_POD_A_LANGUAGES, "AGENT-12-PODA-MGR"),
-    **dict.fromkeys(_POD_B_LANGUAGES, "AGENT-18-PODB-MGR"),
-    **dict.fromkeys(_POD_C_LANGUAGES, "AGENT-24-PODC-MGR"),
-    **dict.fromkeys(_POD_D_LANGUAGES, "AGENT-30-PODD-MGR"),
-}
 
 
 async def _dependency_status() -> dict[str, bool]:

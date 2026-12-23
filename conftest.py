@@ -4,6 +4,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 # Prevent background OpenTelemetry BatchSpanProcessor threads from attempting
 # network exports to http://jaeger:4318 during unit tests and logging closed-stream
 # errors on interpreter shutdown.
@@ -88,6 +90,7 @@ def pytest_sessionfinish(session, exitstatus: int) -> None:
         if p.exists() and transient_dir not in _INITIAL_ROOT_ENTRIES:
             try:
                 import shutil
+
                 if p.is_dir():
                     shutil.rmtree(p, ignore_errors=True)
                 else:
@@ -100,3 +103,10 @@ def pytest_sessionfinish(session, exitstatus: int) -> None:
             f"Test root pollution detected: tests created files/directories directly in repository root: {sorted(leaked)}"
         )
 
+
+@pytest.fixture(autouse=True)
+def _no_leftover_studio_activity() -> None:
+    """A finished step counts as work for some seconds; don't let it reach the next test."""
+    activity = sys.modules.get("orchestrator.studio.activity")
+    if activity is not None:
+        activity.reset()

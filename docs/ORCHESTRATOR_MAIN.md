@@ -1,8 +1,8 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -33,7 +33,7 @@ Startup, in order:
 3. `storage.init_connection_pool(settings)` (failure is logged; readiness stays false).
 4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V017`.
 5. `run_provider_preflight(settings)`.
-6. `load_prompt_assets()` into the prompt registry.
+6. `load_prompt_assets()` into the prompt registry (theStudio ships no asset files).
 7. Start the self-heal loop, the heartbeat loop and the protocol bus consumer.
 
 Shutdown cancels the three tasks, closes Redis and closes the connection pool. Every startup
@@ -82,8 +82,8 @@ errors are mapped by the route module: `ProductionError` (a rule refused the ste
 
 `heartbeat_service.py` builds one heartbeat per role. Studio roles run in-process, so their
 heartbeats are synthesized (`runtime_class="synthesized_heartbeat"`), not probed. State and
-workload come from `studio/workload.py`: a role is busy when a production is at a step it
-owns, idle otherwise, and listed as planned if its build-out PR has not landed
+workload come from `studio/activity.py`: a role is busy while one of its steps is running,
+idle otherwise, and listed as planned if its build-out PR has not landed
 (`ONLINE_IN_BUILD_PR`). Settings: `AGENT_HEARTBEAT_INTERVAL_SECONDS`,
 `AGENT_HEARTBEAT_STALE_SECONDS`, `AGENT_AUTOFILL_NON_POD_HEARTBEATS`. See
 [AGENT_SCALING_AND_HEARTBEAT.md](AGENT_SCALING_AND_HEARTBEAT.md).

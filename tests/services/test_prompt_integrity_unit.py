@@ -85,9 +85,16 @@ def test_unlisted_asset_loads_unless_strict(tmp_path, monkeypatch) -> None:
     assert prompt_registry.load_prompt_assets(tmp_path) == 1
 
 
-def test_shipped_manifest_matches_shipped_assets() -> None:
-    """The committed manifest.json must match the committed prompt assets, so the
-    real orchestrator loads all assets integrity-verified (no accidental drift)."""
+def test_missing_directory_loads_nothing(tmp_path) -> None:
+    """theStudio ships no asset files, so startup must cope without the directory."""
     _reset_registry()
-    loaded = prompt_registry.load_prompt_assets(prompt_registry.PROMPT_ASSETS_DIR)
-    assert loaded >= 11
+    assert prompt_registry.load_prompt_assets(tmp_path / "missing") == 0
+    assert prompt_registry.list_prompts() == []
+
+
+def test_shipped_assets_are_all_registered() -> None:
+    """Any asset file that is committed must load, whether or not there are some."""
+    _reset_registry()
+    directory = prompt_registry.PROMPT_ASSETS_DIR
+    files = [p for p in directory.glob("*.json") if p.name != "manifest.json"]
+    assert prompt_registry.load_prompt_assets(directory) == len(files)

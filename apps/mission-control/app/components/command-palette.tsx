@@ -212,7 +212,7 @@ export function CommandPalette() {
         id: `agent-${a.agent_id}`,
         group: "Agents",
         label: a.name,
-        sublabel: `${a.state} · pod: ${a.pod}`,
+        sublabel: `${a.state} · ${a.pod}`,
         icon: "◈",
         href: "/agents",
       }));

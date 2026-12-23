@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  artDecisions,
   capUsedPercent,
   productionStatusLabel,
   productionStatusTone,
@@ -51,5 +52,14 @@ describe("studio helpers", () => {
     expect(shotVerdictTone("redo")).toBe("warning");
     expect(shotVerdictTone("escalate")).toBe("critical");
     expect(shotVerdictTone(undefined)).toBe("neutral");
+  });
+
+  it("picks the rejected references out of a run", () => {
+    const rejected = { reference: "character:pip", asset_id: "a1", art_review: true, reason: "x", issues: ["six fingers"] };
+    expect(artDecisions({ shoot: { decisions: [rejected, { shot_id: "s1", reason: "safety" }, null] } })).toEqual([
+      rejected,
+    ]);
+    expect(artDecisions({ shoot: { decisions: "bad" } })).toEqual([]);
+    expect(artDecisions(undefined)).toEqual([]);
   });
 });

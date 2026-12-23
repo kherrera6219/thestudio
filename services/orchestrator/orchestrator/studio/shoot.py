@@ -47,6 +47,7 @@ class ShootReport:
     references_made: int = 0
     references_existing: int = 0
     references_reused: int = 0
+    references_redone: int = 0
     shots_generated: int = 0
     shots_skipped: int = 0
     shots_compared: int = 0
@@ -63,6 +64,7 @@ class ShootReport:
             "references_made": self.references_made,
             "references_existing": self.references_existing,
             "references_reused": self.references_reused,
+            "references_redone": self.references_redone,
             "shots_generated": self.shots_generated,
             "shots_skipped": self.shots_skipped,
             "shots_compared": self.shots_compared,
@@ -103,11 +105,14 @@ def reference_jobs(brief: ProductionBrief, plan: list[dict[str, Any]]) -> list[R
             key = f"location:{slug(location)}"
             if location and key not in seen:
                 seen.add(key)
+                place_look = brief.location_looks.get(location.lower(), "")
                 jobs.append(
                     ReferenceJob(
                         "location",
                         location,
-                        f"Establishing reference plate of {location}, no people. Look: {look}.",
+                        f"Establishing reference plate of {location}"
+                        + (f", {place_look}" if place_look else "")
+                        + f", no people. Look: {look}.",
                     )
                 )
     return jobs
@@ -116,6 +121,7 @@ def reference_jobs(brief: ProductionBrief, plan: list[dict[str, Any]]) -> list[R
 def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     """The video prompt for one shot: action, camera, cast, place, look and dialogue."""
     descriptions = {c.name.strip().lower(): c.description for c in brief.characters}
+    voices = {c.name.strip().lower(): c.voice for c in brief.characters}
     parts = [str(shot.get("description") or "").strip()]
     if shot.get("camera"):
         parts.append(f"Camera: {shot['camera']}")
@@ -130,6 +136,14 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     parts.append(f"Look: {style_bible(brief)}")
     if shot.get("dialogue"):
         parts.append(f'Dialogue: "{shot["dialogue"]}"')
+        # The video model speaks the line, so each clip is told how its cast sounds.
+        sounds = [
+            f"{name}: {voice}"
+            for name in shot.get("characters") or []
+            if (voice := voices.get(str(name).strip().lower()))
+        ]
+        if sounds:
+            parts.append("Voices, the same in every shot: " + "; ".join(sounds))
     elif shot.get("narration"):
         # The narrator is added in post; the clip itself carries no speech.
         parts.append("No one speaks on screen; ambient sound only")

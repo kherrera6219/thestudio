@@ -18,7 +18,7 @@ from . import storage_productions as sp
 from . import storage_spend, studio_generation, studio_shoot
 from .studio import episode
 from .studio import shoot as plan_rules
-from .studio.brief import normalize_brief
+from .studio.direction import directed_brief
 from .studio.media_providers import (
     MediaKind,
     MediaProviderRegistry,
@@ -86,9 +86,7 @@ async def make_thumbnail(
     existing = _newest(assets, episode.THUMBNAIL_ROLE)
     if existing is not None and not force:
         return {"status": "existing", "asset_id": existing["asset_id"]}
-    brief = normalize_brief({"title": production.get("title"), **(production.get("brief") or {})})[
-        0
-    ]
+    brief = directed_brief(production)
     plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
     shot = episode.thumbnail_shot(plan)
     shot_id = str((shot or {}).get("id") or "")

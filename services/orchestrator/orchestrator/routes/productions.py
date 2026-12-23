@@ -18,6 +18,7 @@ from .. import (
     storage_benchmark,
     storage_spend,
     studio_benchmark,
+    studio_direction,
     studio_generation,
     studio_intake,
     studio_qc,
@@ -28,12 +29,13 @@ from .. import (
 )
 from .. import storage_productions as sp
 from ..auth import AuthContext
+from ..studio import activity, art, rights
 from ..studio import bible as story_bible
 from ..studio import production_records as pr
-from ..studio import rights
 from ..studio import script as sc
 from ..studio.brief import normalize_brief
 from ..studio.cost import estimate_from_runtime
+from ..studio.direction import directed_brief
 from ..studio.media_providers import MediaKind, MediaRequest, ProviderError
 from ._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 
@@ -128,6 +130,8 @@ class ReviewRequest(BaseModel):
 
 class ProduceRequest(BaseModel):
     wait: bool = False
+    # References to make again before the shoot, such as "character:pip".
+    redo_references: list[str] = Field(default_factory=list, max_length=50)
     vault: dict[str, str] = Field(
         default_factory=dict, description="per-request provider keys; never stored"
     )
@@ -145,6 +149,8 @@ class ShootRequest(BaseModel):
     max_parallel: int = Field(default=3, ge=1, le=8)
     # Run to the end before answering (tools and tests); otherwise run in the background.
     wait: bool = False
+    # References to make again before the shoot, such as "character:pip".
+    redo_references: list[str] = Field(default_factory=list, max_length=50)
     vault: dict[str, str] = Field(default_factory=dict)
 
 
@@ -360,14 +366,15 @@ async def producer_message(
         raise HTTPException(status_code=404, detail="production not found")
     if current["status"] != "draft":
         raise HTTPException(status_code=409, detail="the brief is locked; re-open it to change it")
-    turn = await _with_vault(
-        payload.vault,
-        lambda: studio_intake.producer_turn(
-            brief={"title": current["title"], **(current["brief"] or {})},
-            message=payload.message,
-            history=payload.history,
-        ),
-    )
+    with activity.for_production(pid):
+        turn = await _with_vault(
+            payload.vault,
+            lambda: studio_intake.producer_turn(
+                brief={"title": current["title"], **(current["brief"] or {})},
+                message=payload.message,
+                history=payload.history,
+            ),
+        )
     runtime = turn.brief.get("target_runtime_s")
     try:
         runtime_value = float(runtime) if runtime not in (None, "") else None
@@ -400,7 +407,10 @@ async def rights_review(
     current = await _call(request, sp.get_production, pid)
     if current is None:
         raise HTTPException(status_code=404, detail="production not found")
-    review = await _with_vault(payload.vault, lambda: studio_intake.review_rights(current["brief"]))
+    with activity.for_production(pid):
+        review = await _with_vault(
+            payload.vault, lambda: studio_intake.review_rights(current["brief"])
+        )
     await _call(request, sp.update_production, pid, metadata={"rights_review": review.to_dict()})
     return {"production_id": pid, **review.to_dict()}
 
@@ -603,7 +613,43 @@ async def write_script(
     if current["status"] != "brief_locked":
         raise HTTPException(status_code=409, detail="the script is written after the brief locks")
     brief_dict = {"title": current["title"], **(current["brief"] or {})}
-    result = await _with_vault(payload.vault, lambda: studio_writing.write_script(brief_dict))
+    with activity.for_production(pid):
+        return await _write_script(request, pid, payload, current, brief_dict)
+
+
+async def _creative_plan(
+    request: Request,
+    pid: str,
+    payload: ScriptRequest,
+    current: dict[str, Any],
+    brief_dict: dict[str, Any],
+) -> dict[str, Any]:
+    """The production's creative plan: the stored one, or a new one for this brief."""
+    digest = rights.text_digest(brief_dict)
+    stored = (current.get("metadata") or {}).get("direction")
+    if isinstance(stored, dict) and stored.get("plan") and stored.get("brief_digest") == digest:
+        return stored
+    series = str(brief_dict.get("series") or "")
+    guide = await _call(request, sp.series_style_guide, series, pid) if series else None
+    direction = await _with_vault(
+        payload.vault, lambda: studio_direction.prepare(brief_dict, series_guide=guide)
+    )
+    direction["brief_digest"] = digest
+    await _call(request, sp.update_production, pid, metadata={"direction": direction})
+    return direction
+
+
+async def _write_script(
+    request: Request,
+    pid: str,
+    payload: ScriptRequest,
+    current: dict[str, Any],
+    brief_dict: dict[str, Any],
+) -> dict[str, Any]:
+    direction = await _creative_plan(request, pid, payload, current, brief_dict)
+    result = await _with_vault(
+        payload.vault, lambda: studio_writing.write_script(brief_dict, direction)
+    )
     record: dict[str, Any] = {
         "drafts": result.drafts,
         "source": result.source,
@@ -616,6 +662,8 @@ async def write_script(
         record["outline_source"] = result.outline_source
     if result.acts:
         record["acts"] = result.acts
+    if result.fact_check is not None:
+        record["fact_check"] = result.fact_check
     if not result.review.approved:
         record["status"] = "needs_revision"
         record["draft"] = result.raw_scenes
@@ -633,7 +681,7 @@ async def write_script(
         return {"production_id": pid, **record}
 
     plan = await _call(request, sp.replace_shot_plan, pid, result.raw_scenes)
-    brief, _issues = normalize_brief(brief_dict)
+    brief = directed_brief({**current, "metadata": {"direction": direction}})
     estimate = sc.reestimate(result.scenes, brief, studio_intake.studio_rates())
     cap = current.get("cost_cap_usd")
     hold = None
@@ -915,7 +963,11 @@ async def start_shoot(
 
     async def _run() -> dict[str, Any]:
         return await studio_shoot.run_shoot(
-            settings, pid, payload.vault, max_parallel=payload.max_parallel
+            settings,
+            pid,
+            payload.vault,
+            max_parallel=payload.max_parallel,
+            redo_references=payload.redo_references,
         )
 
     if payload.wait:
@@ -1095,6 +1147,7 @@ async def list_masters(
         "thumbnail": thumbnails[0] if thumbnails else None,
         "render": meta.get("render") or {},
         "reviews": meta.get("reviews") or [],
+        "final_review": meta.get("final_review"),
     }
 
 
@@ -1288,7 +1341,12 @@ async def start_production_run(
         lambda: _with_vault(
             payload.vault,
             lambda: studio_qc.run_production(
-                settings, pid, payload.vault, registry=registry, client=client
+                settings,
+                pid,
+                payload.vault,
+                registry=registry,
+                client=client,
+                redo_references=payload.redo_references,
             ),
         ),
     )
@@ -1397,9 +1455,13 @@ async def get_production_bible(
     production = await _call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    brief, _issues = normalize_brief({"title": production["title"], **(production["brief"] or {})})
+    brief = directed_brief(production)
     images = await _call(request, sp.list_assets, pid, kind="image", limit=1000)
-    references = [a for a in images if a.get("role") in {"character_ref", "location_ref"}]
+    references = [
+        a
+        for a in images
+        if a.get("role") in {"character_ref", "location_ref"} and not art.is_replaced(a)
+    ]
     plan = await _call(request, sp.get_shot_plan, pid)
     return {
         "production_id": pid,

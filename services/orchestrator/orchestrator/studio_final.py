@@ -1,0 +1,106 @@
+"""studio_final.py: the Mix Reviewer and the Director screen the finished cut."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import logging
+from datetime import UTC, datetime
+from typing import Any
+
+from . import storage_productions as sp
+from . import studio_intake, studio_render
+from .studio import activity, edit
+from .studio import final_review as rules
+from .studio.direction import directed_brief
+
+LOGGER = logging.getLogger(__name__)
+
+MIX_REVIEWER_AGENT_ID = "STUDIO-22-MIX-REVIEWER"
+DIRECTOR_AGENT_ID = "STUDIO-02-DIRECTOR"
+
+
+@activity.step()
+async def review_cut(
+    settings: Any,
+    production_id: str,
+    master_asset_id: str,
+    *,
+    client: studio_render.RenderClient,
+) -> dict[str, Any]:
+    """Review one master and keep the notes as ``metadata.final_review``.
+
+    The review advises, so nothing here can fail the run: a problem is reported as the
+    reason there are no notes.
+    """
+    report: dict[str, Any] = {
+        "master_asset_id": master_asset_id,
+        "at": datetime.now(UTC).isoformat(),
+        "status": "not_reviewed",
+    }
+    try:
+        await _review(settings, production_id, master_asset_id, client, report)
+    except Exception as exc:
+        LOGGER.warning("the final review of %s failed", production_id, exc_info=True)
+        report["reason"] = f"the review could not run ({type(exc).__name__})"
+    await asyncio.to_thread(
+        lambda: sp.update_production(settings, production_id, metadata={"final_review": report})
+    )
+    return report
+
+
+async def _review(
+    settings: Any,
+    production_id: str,
+    master_asset_id: str,
+    client: studio_render.RenderClient,
+    report: dict[str, Any],
+) -> None:
+    production = await asyncio.to_thread(sp.get_production, settings, production_id)
+    masters = await asyncio.to_thread(sp.list_assets, settings, production_id, kind="master")
+    master = next((m for m in masters if m["asset_id"] == master_asset_id), None)
+    if production is None or master is None:
+        report["reason"] = "the master is missing"
+        return
+    metadata = master.get("metadata") or {}
+    if int(metadata.get("bytes") or 0) > rules.MAX_MASTER_BYTES:
+        report["reason"] = "the master is too large to review in one piece"
+        return
+    data = await asyncio.to_thread(studio_render.load_bytes, settings, str(master["uri"]))
+    sampled = await client.keyframes(
+        {
+            "name": edit.input_name(master_asset_id, str(master["uri"])),
+            "data": base64.b64encode(data).decode("ascii"),
+            "count": rules.FRAMES,
+            "audio": True,
+        }
+    )
+    frames = list(sampled.get("frames") or [])
+    # Only Gemini takes sound; another provider reviews the picture alone.
+    recommendation = studio_intake._delegation()._agent_recommendation(MIX_REVIEWER_AGENT_ID)
+    hears = recommendation.get("provider") == "gemini"
+    audio = str(sampled.get("audio_b64") or "") if hears else ""
+    brief = directed_brief(production)
+    plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    raw, model = await studio_intake._call_json(
+        MIX_REVIEWER_AGENT_ID,
+        rules.build_mix_prompt(
+            brief, plan, metadata.get("measurements") or {}, frames=frames, audio_b64=audio
+        ),
+        "studio mix review",
+    )
+    mix = rules.parse_mix(raw, heard=bool(audio) and model.startswith("gemini/"), model=model)
+    raw, model = await studio_intake._call_json(
+        DIRECTOR_AGENT_ID,
+        rules.build_director_prompt(
+            brief, plan, (production.get("metadata") or {}).get("direction"), mix, frames=frames
+        ),
+        "studio director review",
+    )
+    director = rules.parse_director(raw, model=model)
+    report["mix"] = mix
+    report["director"] = director
+    if mix or director:
+        report["status"] = "reviewed"
+    else:
+        report["reason"] = "no model could review the cut"

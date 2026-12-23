@@ -78,31 +78,22 @@ def test_initialize_app_state_degrades_when_validator_load_raises(monkeypatch) -
     assert "OSError" in (app.state.protocol_error or "")
 
 
-def test_build_non_pod_heartbeat_payloads_assigns_production_work_by_status() -> None:
-    workload = importlib.import_module("orchestrator.studio.workload")
-    payloads = orchestrator_heartbeat._build_non_pod_heartbeat_payloads(
-        runtime={
-            "redis_ready": True,
-            "db_ready": True,
-            "protocol_ready": True,
-            "consumer_running": True,
-        },
-        productions=[
-            {"production_id": "prod-1", "status": "in_production", "metadata": {}},
-        ],
-    )
+def test_build_non_pod_heartbeat_payloads_reports_running_steps() -> None:
+    activity = importlib.import_module("orchestrator.studio.activity")
+    runtime = {
+        "redis_ready": True,
+        "db_ready": True,
+        "protocol_ready": True,
+        "consumer_running": True,
+    }
+    activity.reset()
+    with activity.for_production("prod-1"), activity.working("DIRECTOR"):
+        payloads = orchestrator_heartbeat._build_non_pod_heartbeat_payloads(runtime=runtime)
+    activity.reset()
 
     assert payloads
-    roster = importlib.import_module("orchestrator.studio.roster")
-    working = {
-        agent.agent_id
-        for agent in roster.STUDIO_ROSTER
-        if agent.short_code in workload.ROLES_BY_STATUS["in_production"]
-        and roster.is_online(agent.agent_id)
-    }
-    assert "STUDIO-02-DIRECTOR" in working
     for payload in payloads:
-        expected = ["prod-1"] if payload.agent_id in working else []
+        expected = ["prod-1"] if payload.agent_id == "STUDIO-02-DIRECTOR" else []
         assert payload.active_mission_ids == expected, payload.agent_id
         assert payload.metadata["work_kind"] == "production"
 
@@ -258,17 +249,6 @@ def test_state_for_agent_branches() -> None:
         == "ERROR"
     )
 
-    # redis_ready=False for BROKER / IS / CEO
-    assert (
-        _state_for_agent(
-            category="support",
-            short_code="BROKER",
-            queue_depth=1,
-            runtime={**runtime_base, "redis_ready": False},
-        )
-        == "ERROR"
-    )
-
     # queue_depth <= 0
     assert (
         _state_for_agent(category="support", short_code="ACC", queue_depth=0, runtime=runtime_base)
@@ -284,7 +264,7 @@ def test_state_for_agent_branches() -> None:
     )
     assert (
         _state_for_agent(
-            category="support", short_code="TESTER", queue_depth=2, runtime=runtime_base
+            category="support", short_code="LEGAL", queue_depth=2, runtime=runtime_base
         )
         == "VERIFYING"
     )

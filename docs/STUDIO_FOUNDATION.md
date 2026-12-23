@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -132,7 +132,8 @@ the studio roster is the only one.
 - **Build status.** `ONLINE_IN_BUILD_PR` records the PR in which each role starts real
   work. The Agents page labels roles whose PR has not landed as planned.
 - **Heartbeats.** Studio roles are in-process model calls, so their heartbeats are
-  synthesized and they never claim a live probe. They show no factory missions as work.
+  synthesized and they never claim a live probe. A role shows as busy only while one of its
+  steps is running (`studio/activity.py`).
 - The Producer and Legal and Clearances now call models under their own ids
   (`STUDIO-01-PRODUCER`, `STUDIO-30-LEGAL`).
 
@@ -410,6 +411,37 @@ After Creative QC the studio adds one effects-and-ambience cue under every shot
 (ElevenLabs, lower under dialogue) and an original instrumental score (Lyria) when the
 production has none. The render repeats a score that is shorter than the cut. Sound never
 stops a production: without an ElevenLabs key the effects are skipped and the report says so.
+
+## The crew at work (after PR 13)
+
+Seven roles had instructions but no job. They now work on every production:
+
+- **Creative plan.** `POST .../script` first makes a plan (`studio_direction.py`): the
+  Director's vision, beats and pacing; the Production Designer's style guide (palette,
+  lighting, camera, texture, a look per character and place); the Audience Analyst's advice;
+  and, for narrated types, the Researcher's facts, searched on the web when Gemini runs the
+  role. Legal checks the plan, and a flagged plan is set aside. It is kept in
+  `metadata.direction` and reused until the brief changes. Episodes of one series share a
+  style guide. The locked brief itself is never changed: `direction.directed_brief` makes a
+  copy with the look, which the storyboard, references, shots, QC and thumbnail use.
+- **Fact check.** The Researcher checks every draft of a narrated script. A claim found to be
+  wrong sends it back to the Head Writer; the last check is kept with the script.
+- **Voices.** Each character's voice from the brief goes into the prompts of its dialogue
+  shots.
+- **Art review.** The Art Reviewer looks at each new reference image before any video is paid
+  for. A rejected one is made again once with the reviewer's fix. After a second rejection
+  the run stops with no video made: continuing accepts the image, and `redo_references` on
+  `POST .../produce` makes a new one. An image no model can look at (and every dry-run
+  placeholder) is used unreviewed.
+- **Final review.** After the render, the Mix Reviewer scores frames and, on Gemini, the
+  sound of the first master, and the Director judges the cut against the plan. The notes
+  (`metadata.final_review`) are advice in the screening room; they never block a cut.
+- **Color.** The render worker evens out small color differences between clips of one scene
+  and place (`render_worker/color.py`). Effects shots, stills and shots that differ a lot
+  are left alone. `STUDIO_COLOR_MATCH=0` turns it off.
+
+Still not separate jobs: the five roles covered by the Head Writer or Creative QC, and a
+Songwriter for music videos, which is not on the roster yet.
 
 ## What carried over unchanged
 

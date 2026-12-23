@@ -752,18 +752,28 @@ def check_dr_drill_evidence() -> AuditResult:
 
 
 def check_prompt_assets_registry() -> AuditResult:
-    prompt_dir = REPO_ROOT / "services" / "orchestrator" / "orchestrator" / "prompt_assets"
-    json_files = list(prompt_dir.glob("*.json"))
-    passed = len(json_files) >= 5
-    notes = (
-        f"found {len(json_files)} JSON prompt files in registry"
-        if passed
-        else f"found {len(json_files)} files (required >= 5)"
-    )
+    """Studio prompts are built in code; any prompt asset file must be in the manifest."""
+    package = REPO_ROOT / "services" / "orchestrator" / "orchestrator"
+    personas = package / "studio" / "personas.py"
+    has_rules = personas.exists() and "STUDIO_RULES" in _read_text(personas)
+    prompt_dir = package / "prompt_assets"
+    assets = [p for p in prompt_dir.glob("*.json") if p.name != "manifest.json"]
+    manifest = prompt_dir / "manifest.json"
+    pinned = json.loads(_read_text(manifest)) if manifest.exists() else {}
+    unpinned = [
+        p.name for p in assets if json.loads(_read_text(p)).get("prompt_id", "") not in pinned
+    ]
+    passed = has_rules and not unpinned
+    if passed:
+        notes = f"role instructions in studio/personas.py; {len(assets)} asset files, all pinned"
+    elif unpinned:
+        notes = f"asset files missing from the integrity manifest: {', '.join(unpinned)}"
+    else:
+        notes = "studio/personas.py or its STUDIO_RULES is missing"
     return _result(
         check_id="AI-001",
         priority="HIGH",
-        description="Prompt assets folder contains >= 5 JSON registry files",
+        description="Studio role instructions exist and every prompt asset file is pinned",
         passed=passed,
         notes=notes,
     )

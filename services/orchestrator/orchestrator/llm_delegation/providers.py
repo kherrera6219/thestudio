@@ -363,7 +363,9 @@ async def _call_openai(
         messages.append({"role": "system", "content": system_prompt})
 
     # Regex to find: data:<mime>;base64,<data>
-    pattern = re.compile(r"data:((?:image|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)")
+    pattern = re.compile(
+        r"data:((?:image|audio|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)"
+    )
     last_idx = 0
     openai_parts: list[dict[str, Any]] = []
     has_media = False
@@ -518,7 +520,7 @@ async def _call_ollama(
 
 _ANTHROPIC_IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/gif", "image/webp"})
 _INLINE_MEDIA = re.compile(
-    r"data:((?:image|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)"
+    r"data:((?:image|audio|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)"
 )
 
 
@@ -654,7 +656,9 @@ async def _call_gemini(
     if not gemini_api_key:
         return None
     # Parse prompt for base64 parts
-    pattern = re.compile(r"data:((?:image|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)")
+    pattern = re.compile(
+        r"data:((?:image|audio|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/=\s]+)"
+    )
     last_idx = 0
     gemini_parts: list[dict[str, Any]] = []
 

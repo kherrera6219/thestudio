@@ -1,11 +1,11 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 
-> Last validated: 2026-12-21 (documentation rewrite). theStudio is an AI movie studio: a user
+> Last validated: 2026-12-23 (documentation rewrite). theStudio is an AI movie studio: a user
 > brings an idea to the Producer, locks a brief with a cost estimate and a spend cap, and the
 > studio writes, generates, edits, checks and delivers a finished video. Start with
 > `docs/STUDIO_FOUNDATION.md` (decisions, roster, conversion history), then
@@ -60,7 +60,8 @@ PR 10e.
   edit, provenance, benchmark, workload, platform specs. Only `studio/providers/` (media
   adapters) calls provider APIs. Keep the rest side-effect free.
 - **Services around it:** `studio_intake.py` (Producer chat and brief lock),
-  `studio_writing.py`, `studio_shoot.py`, `studio_generation.py`, `studio_qc.py`,
+  `studio_direction.py` (creative plan, research, fact check), `studio_art.py` (reference
+  review), `studio_final.py` (finished-cut review), `studio_writing.py`, `studio_shoot.py`, `studio_generation.py`, `studio_qc.py`,
   `studio_narration.py`, `studio_sound.py`, `studio_render.py`, `studio_package.py`,
   `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions.py`.
 - **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_benchmark.py`,
@@ -70,9 +71,11 @@ PR 10e.
   (`agent_registry.active_roster()`, `find_agent()`). Each has a model tier
   (`STUDIO_MODEL_TIER`) and the build PR it comes online in (`ONLINE_IN_BUILD_PR`,
   `BUILD_PROGRESS`). Per-role service keys are `STUDIO_NN_ROLE_SERVICE_API_KEY`; per-role
-  vault slots are `STUDIO-NN-ROLE-API-KEY`.
-- **Operations:** heartbeats, the Agents page, alerts and `/v1/operations/events` take their
-  work from `studio/workload.py`. Prometheus exports `studio_production_*` metrics; the
+  vault slots are `STUDIO-NN-ROLE-API-KEY`. `runs_as()` says how each role's job gets done:
+  its own model calls, another role's, or a fixed step. Keep it true when a role changes.
+- **Operations:** heartbeats and the Agents page show the steps really running
+  (`studio/activity.py`): wrap new production steps in `activity.step(...)` or
+  `activity.working(...)`. Alerts and `/v1/operations/events` use `studio/workload.py`. Prometheus exports `studio_production_*` metrics; the
   alert rules are in `deploy/monitoring/prometheus/rules/`.
 - **Media providers:** `STUDIO_MEDIA_PROVIDER=dry-run` produces placeholders; the Gemini
   adapters (Veo, Imagen, Gemini TTS, Lyria) need a key. xAI Grok Imagine is a second video

@@ -13,10 +13,11 @@ import logging
 import os
 from typing import Any
 
+from .studio import activity, rights
 from .studio import producer as prod
-from .studio import rights
 from .studio.brief import normalize_brief, screen_brief_for_rights
 from .studio.cost import Rates
+from .studio.roster import STUDIO_ROSTER_BY_ID
 
 LOGGER = logging.getLogger(__name__)
 
@@ -77,12 +78,13 @@ async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any
     llm = _delegation()
     recommendation = llm._agent_recommendation(agent_id)
     try:
-        parsed, provider, model, _route = await llm._call_with_agent_system(
-            recommendation=recommendation,
-            prompt=prompt,
-            call_context=call_context,
-            agent_id=agent_id,
-        )
+        with activity.working(STUDIO_ROSTER_BY_ID[agent_id].short_code):
+            parsed, provider, model, _route = await llm._call_with_agent_system(
+                recommendation=recommendation,
+                prompt=prompt,
+                call_context=call_context,
+                agent_id=agent_id,
+            )
     except Exception:
         LOGGER.warning("%s model call failed; using fallback", call_context, exc_info=True)
         return None, ""

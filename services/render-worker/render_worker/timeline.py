@@ -23,6 +23,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from .color import NO_SHIFT, Shift
+
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$")
 TAG_KEY = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 MAX_TAGS = 12
@@ -43,6 +45,9 @@ class Clip:
     in_s: float = 0.0
     still: bool = False
     has_audio: bool = False
+    # Clips with the same non-empty value are color matched to each other.
+    look_group: str = ""
+    shift: Shift = NO_SHIFT
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +140,7 @@ def parse_spec(raw: dict[str, Any], probes: dict[str, dict[str, Any]] | None = N
                 in_s=_num(item.get("in_s", 0), f"clip {index} in_s", low=0, high=3600),
                 still=bool(item.get("still")),
                 has_audio=bool((probes.get(name) or {}).get("has_audio")),
+                look_group=str(item.get("look_group") or "")[:200],
             )
         )
     voice = tuple(
@@ -305,7 +311,8 @@ def build_command(
         filters.append(
             f"[{src}:v]{trim}setpts=PTS-STARTPTS,"
             f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
-            f"fps={fps},setsar=1,format=yuv420p[v{n}]"
+            f"fps={fps},setsar=1,format=yuv420p"
+            f"{',' + clip.shift.filter() if clip.shift else ''}[v{n}]"
         )
         if clip.has_audio and not clip.still:
             filters.append(

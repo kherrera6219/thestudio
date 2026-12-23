@@ -24,6 +24,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Final
 
 from .brief import ProductionBrief
+from .script import style_bible
 
 SCORE_KEYS: Final[tuple[str, ...]] = ("brief_match", "continuity", "visual_quality", "safety")
 PASS_MIN: Final[float] = 6.0
@@ -79,7 +80,7 @@ def build_review_prompt(
         '  "verdict": "pass" or "redo".',
         "",
         f"Production: {brief.title}: {brief.logline}",
-        f"Type: {brief.content_type}. Look: {brief.visual_style}. Tone: {brief.tone or 'unspecified'}.",
+        f"Type: {brief.content_type}. Look: {style_bible(brief)}. Tone: {brief.tone or 'unspecified'}.",
         f"Content rules: {rules}.",
         f"Characters: {cast}.",
         f"Shot {shot.get('id')}: {str(shot.get('description') or '')[:600]}",

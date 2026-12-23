@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 from . import storage_productions as sp
-from .studio import edit, episode, feature, provenance, routing
+from .studio import activity, art, edit, episode, feature, provenance, routing
 from .studio import shoot as shoot_rules
 from .studio.brief import normalize_brief
 from .studio.platform_specs import get_platform_spec
@@ -33,6 +33,8 @@ LOGGER = logging.getLogger(__name__)
 
 RENDER_URL_ENV = "STUDIO_RENDER_URL"
 RENDER_KEY_ENV = "RENDER_WORKER_API_KEY"
+# The Colorist evens out color drift between shots of one place; set to 0 to turn it off.
+COLOR_MATCH_ENV = "STUDIO_COLOR_MATCH"
 
 
 class RenderUnavailable(RuntimeError):
@@ -154,6 +156,10 @@ def default_client() -> HttpRenderClient:
     if not url:
         raise RenderUnavailable(f"{RENDER_URL_ENV} is not set; start the render-worker service")
     return HttpRenderClient(url, api_key=(os.getenv(RENDER_KEY_ENV) or "").strip())
+
+
+def color_match_on() -> bool:
+    return os.getenv(COLOR_MATCH_ENV, "").strip().lower() not in {"0", "false", "no", "off"}
 
 
 def _key_of(uri: str) -> str:
@@ -282,7 +288,9 @@ async def _render_master(
     """Render, measure, label and store one master; return its summary."""
     production_id = production["production_id"]
     cues = edit.caption_cues(cut)
-    spec = edit.render_spec(cut, platform, cues=cues, music=music, voice=voice)
+    spec = edit.render_spec(
+        cut, platform, cues=cues, music=music, voice=voice, color_match=color_match_on()
+    )
     if chapters:
         spec["chapters"] = chapters
     names = {c["name"] for c in spec["clips"]}
@@ -384,6 +392,7 @@ async def _render_master(
                 "shots": [i.shot_id for i in cut.items],
                 "stills": [i.shot_id for i in cut.items if i.still],
                 "render_seconds": result.get("render_seconds"),
+                "color_matched_shots": int(result.get("color_matched") or 0),
                 "bytes": stored["bytes"],
                 "provenance": record,
                 **({"chapters": chapters} if chapters else {}),
@@ -403,6 +412,15 @@ async def _render_master(
     }
 
 
+@activity.step(
+    "POST_SUPERVISOR",
+    "EDITOR",
+    "COLORIST",
+    "TITLES",
+    "RENDER_WRANGLER",
+    "TECHNICAL_QC",
+    "PACKAGER",
+)
 async def run_render(
     settings: Any,
     production_id: str,
@@ -443,7 +461,9 @@ async def run_render(
     platforms = list((production.get("brief") or {}).get("platforms") or [])
     by_id = {a["asset_id"]: a for a in assets}
     used = [by_id[asset_id] for asset_id, _ in sources if asset_id in by_id]
-    used += [a for a in assets if a.get("role") in shoot_rules.REFERENCE_ROLES]
+    used += [
+        a for a in assets if a.get("role") in shoot_rules.REFERENCE_ROLES and not art.is_replaced(a)
+    ]
     ingredients = list({a["asset_id"]: a for a in used}.values())
     common: dict[str, Any] = {
         "inputs": inputs,

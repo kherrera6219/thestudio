@@ -38,7 +38,7 @@ function personaProfile(agentId: string) {
       supported_names: ["Directive", "Production"],
     },
     api_configuration: {
-      api_key_env_var: `${agentId}_API_KEY`,
+      api_key_env_var: "GEMINI_API_KEY",
       api_slot_id: `${agentId}-API-KEY`,
       context_window_tokens: 32_000,
       cached_content: [],
@@ -696,10 +696,10 @@ test("operations views render runtime and agent persona detail", async ({ page }
   await expect(page.getByText("Gateway readiness")).toBeVisible();
 
   await page.goto("/agents");
-  await expect(page.getByRole("heading", { name: "Agent Runtime Control Grid" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Studio Crew" })).toBeVisible();
   await expect(page.getByText("Total agents")).toBeVisible();
-  // All rows render (no windowing); synthesized personas are labelled as such.
-  await expect(page.getByText(/Synthesized agents are registry personas/i)).toBeVisible();
+  // All rows render (no windowing); busy means a step is really running.
+  await expect(page.getByText(/busy only while one of its steps is running/i)).toBeVisible();
   await page.getByRole("button", { name: /Agent One PM/i }).first().click();
   await expect(page.getByRole("heading", { name: /Agent Detail - AGENT-01-PM/i })).toBeVisible();
   await expect(page.getByText(/log entries \(windowed\)/i)).toBeVisible();

@@ -81,7 +81,7 @@ def _agent_hmac_secret(agent_id: str) -> str | None:
 
 
 LOGGER = logging.getLogger(__name__)
-AGENT_ID_PATTERN = re.compile(r"^AGENT-\d{2}-[A-Z0-9-]+$")
+AGENT_ID_PATTERN = re.compile(r"^(?:STUDIO|AGENT)-\d{2}-[A-Z0-9_-]+$")
 
 ALLOWED_PROTOCOLS = ("alpha", "beta", "delta", "sigma", "omega", "rho")
 PRIORITY_LEVELS = ("low", "normal", "high", "critical")

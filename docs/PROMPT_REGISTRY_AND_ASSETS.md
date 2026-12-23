@@ -1,24 +1,24 @@
 # Prompt Registry and Prompt Assets
 
 Document number: TS-4.06
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers
 
 **Where studio prompts live.** theStudio's prompts are built in code, next to the logic
-that parses the answers: `studio/producer.py` (Producer chat), `studio/script.py`,
+that parses the answers: `studio/producer.py` (Producer chat), `studio/direction.py`
+(creative plan, research), `studio/art.py` and `studio/final_review.py` (reviews), `studio/script.py`,
 `studio/episode.py` and `studio/feature.py` (scripts and outlines), `studio/shoot.py` and
 `studio_shoot.py` (shot prompts), `studio/qc.py` and `studio_qc.py` (Creative QC),
 `studio/narration.py`, `studio_package.py` (thumbnail) and `studio/rights.py` (rights
 checks). The persona system prompts come from `studio/personas.py`.
 
-**What the registry holds.** The registry below still loads at startup, but the twelve
-assets in `prompt_assets/` are theFactory's (CEO delegation, codegen, pod audit and so
-on) and nothing in theStudio renders them. They stay because the production audit
-(`AI-001`) expects at least five registry files. Moving the studio prompts into the
-registry, with the integrity manifest, is the way to get versioned, tamper-evident studio
-prompts.
+**What the registry holds.** Nothing today. theFactory's twelve asset files were removed,
+and the loader treats a missing `prompt_assets/` directory as normal. The mechanism stays:
+moving the studio prompts into it, with the integrity manifest, is the way to get versioned,
+tamper-evident studio prompts. The production audit (`AI-001`) checks that the studio role
+instructions exist and that any asset file is pinned in the manifest.
 
 ## Real Design
 
@@ -49,7 +49,7 @@ def load_prompt_assets(directory: Path | None = None) -> int: ...
 
 ## Asset Files
 
-Prompt assets are flat JSON files under `services/orchestrator/orchestrator/prompt_assets/`, named `{prompt_id}.v{N}.json` (for example `ceo_delegation.v1.json`) — no subdirectory taxonomy, no `.txt` extension. Each file's JSON shape maps directly to `PromptAsset`'s fields: `prompt_id`, `version`, `owner_agent_id`, `template`, `variables`, `change_note`, `created_at`.
+Prompt assets are flat JSON files under `services/orchestrator/orchestrator/prompt_assets/`, named `{prompt_id}.v{N}.json` (for example `shot_prompt.v1.json`) — no subdirectory taxonomy, no `.txt` extension. Each file's JSON shape maps directly to `PromptAsset`'s fields: `prompt_id`, `version`, `owner_agent_id`, `template`, `variables`, `change_note`, `created_at`.
 
 ## Integrity Manifest (SHA-256 Fingerprinting)
 

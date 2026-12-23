@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,19 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### The idle studio roles now work (2026-12-23)
+
+- **Creative plan before the script.** The Director, Production Designer and Audience Analyst plan each production, and the Researcher gathers facts for narrated ones. Legal checks the plan. The writers follow it, and its look goes into every storyboard, reference, shot, QC and thumbnail prompt. Episodes of a series share one style guide.
+- **Fact check.** Narrated scripts are checked by the Researcher; a claim found to be wrong sends the draft back.
+- **Art review before any video is paid for.** The Art Reviewer checks each reference image, with one automatic redo. A second rejection stops the run for a decision. `redo_references` on `/produce` and `/shoot` makes new versions; the console shows both choices.
+- **Finished-cut review.** The Mix Reviewer and the Director leave notes in the screening room. They never block a cut.
+- **Color matching.** The render evens out small color differences between shots of one place (`STUDIO_COLOR_MATCH`, on by default).
+- **Character voices** from the brief reach the prompts of dialogue shots.
+- **Agents page.** Roles show as busy only while a step is running, instead of being guessed from the production's status, and each role says how its job gets done. Factory wording (pods, missions, synthesized) is gone, and the key setting shown for a role is the real one.
+- **Factory leftovers removed:** the twelve factory prompt assets, the PM, CEO and pod constants in the gateway, and factory wording in the model routing reasons. The protocol bus accepts `STUDIO-NN-…` sender ids.
+- **Unused document libraries removed** from the orchestrator (`pypdf`, `python-docx`, `python-pptx`): nothing imports them. This clears CVE-2026-150312 (`pypdf`) and CVE-2026-137940 (`pillow`, installed through `python-pptx`, no fixed release yet).
+- A production now makes a few more model calls: four or five before the script, one per reference image and two after the render.
 
 ### Documentation rewritten for theStudio (2026-12-21)
 
