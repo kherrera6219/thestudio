@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers and maintainers
@@ -35,7 +35,8 @@ constant time), checks the roles (403 if none match) and returns an `AuthContext
 
 - `agent_registry.py`: the `AgentDefinition` type, `active_roster()` and `find_agent()`, both
   backed by `studio/roster.py`.
-- `agent_personas.py`: each role's persona and system prompt, built from `studio/personas.py`.
+- `agent_personas.py`: each role's persona and system prompt, built from `studio/personas.py`,
+  and the profile on the Agents page, which adds the role's `studio/project_guidance.py` lines.
 - `agent_integrations.py`: the snapshot behind `/v1/operations/agent-integrations`: each
   role's text model (by tier), provider and model counts, protocol lanes and persona.
 

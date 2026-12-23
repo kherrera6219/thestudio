@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -136,7 +136,8 @@ network.
 | Module | Holds |
 |---|---|
 | `roster.py` | The 38 roles, their departments, model tiers (`STUDIO_MODEL_TIER`) and the build PR each came online in |
-| `personas.py` | Each role's persona and the standing rules |
+| `personas.py` | Each role's own persona (scope, background, traits, methods, standards, mistakes to avoid, what it works from) and the standing rules |
+| `project_guidance.py` | How each role changes its approach by content type and visual style |
 | `production_tiers.py` | Short, Episode and Feature, and how a runtime maps to a tier |
 | `brief.py` | `ProductionBrief`, content types, styles, `DEFAULT_CONTENT_RULES`, normalization and lock checks |
 | `producer.py` | The Producer's turn: editable brief fields, open questions, prompt and parser, no-model fallback |

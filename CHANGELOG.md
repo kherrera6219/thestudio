@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-23
 Status: Canonical
 
@@ -10,6 +10,15 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Full personas for all 38 roles (2026-12-23)
+
+- **Every role has its own persona:** background, traits, methods, the standard its work is held to, the mistakes it avoids and what it works from. Before, traits and background were shared by type of role and 21 roles had one working method.
+- **Guidance by project type and look.** Each role has guidance for stories, explainers, faceless videos, ads and music videos; the picture roles also have it for lifelike, stylized and animated work. The 12 roles that make model calls get it in their prompts: Legal by type only, and the Director of Photography's rewrites by look only.
+- **Models get the whole persona.** The system prompt used to cut lists at five items. The Head Writer now also carries the craft of the Screenwriter, Dialogue Writer and Hook Writer, and Creative QC that of Continuity and Safety.
+- **Clearer scoring for the reviewers.** The Art Reviewer and Creative QC are told what each score means, matching the pass marks in the code.
+- **Agents page.** Shows the full persona, the guidance by project, and whether an AI model reads it. Long lines wrap instead of being cut off.
+- Text model calls send somewhat longer prompts, so each costs slightly more.
 
 ### Fixed - Local TLS certificates (2026-12-23)
 

@@ -693,7 +693,8 @@ export default function AgentsPage() {
               )}
             </ul>
           </div>
-          <h3 className="section-title">8-Part Persona Profile</h3>
+          <h3 className="section-title">Persona</h3>
+          <p className="muted">{personaNote(selectedAgent)}</p>
           <dl>
             <div>
               <dt>Job Title</dt>
@@ -718,42 +719,24 @@ export default function AgentsPage() {
               </dd>
             </div>
           </dl>
-          <h4 className="section-title">Education & Certifications</h4>
-          <ul className="summary-list">
-            {selectedAgent.persona_profile.education_certifications.map((item) => (
-              <li key={item}>
-                <strong>Item</strong>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-          <h4 className="section-title">Traits & Skills</h4>
-          <ul className="summary-list">
-            {selectedAgent.persona_profile.traits_skills.map((item) => (
-              <li key={item}>
-                <strong>Item</strong>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-          <h4 className="section-title">Methods & Procedures</h4>
-          <ul className="summary-list">
-            {selectedAgent.persona_profile.methods_procedures.map((item) => (
-              <li key={item}>
-                <strong>Method</strong>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-          <h4 className="section-title">Tools</h4>
-          <ul className="summary-list">
-            {selectedAgent.persona_profile.tools.map((item) => (
-              <li key={item}>
-                <strong>Tool</strong>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
+          <PersonaList title="Background" items={selectedAgent.persona_profile.education_certifications} />
+          <PersonaList title="Traits" items={selectedAgent.persona_profile.traits_skills} />
+          <PersonaList title="How they work" items={selectedAgent.persona_profile.methods_procedures} />
+          <PersonaList title="What good work looks like" items={selectedAgent.persona_profile.quality_standards} />
+          <PersonaList title="What they avoid" items={selectedAgent.persona_profile.avoid} />
+          <PersonaList title="Works with" items={selectedAgent.persona_profile.tools} />
+          {(selectedAgent.persona_profile.project_guidance ?? []).length > 0 && (
+            <>
+              <h4 className="section-title">By kind of production</h4>
+              <ul className="persona-list">
+                {(selectedAgent.persona_profile.project_guidance ?? []).map((item) => (
+                  <li key={`${item.kind}-${item.key}`}>
+                    <strong>{item.key.replaceAll("_", " ")}:</strong> {item.text}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <h4 className="section-title">Master Instruction</h4>
           <p className="muted">{selectedAgent.persona_profile.master_instruction}</p>
           <h4 className="section-title">Standards Alignment</h4>
@@ -785,6 +768,34 @@ export default function AgentsPage() {
       )}
     </div>
   );
+}
+
+function PersonaList({ title, items = [] }: { title: string; items?: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <>
+      <h4 className="section-title">{title}</h4>
+      <ul className="persona-list">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Whether an AI model reads this persona today, or it only describes a fixed step. */
+function personaNote(agent: OperationsAgentRecord): string {
+  switch (agent.runs_as) {
+    case "model":
+      return "These are the instructions its AI model gets on every call.";
+    case "shared":
+      return `The ${agent.done_by ?? "lead role"} does this work, and its AI model gets this role's methods too.`;
+    case "step":
+      return "This role runs as a fixed studio step, so no AI model reads this persona today.";
+    default:
+      return "";
+  }
 }
 
 /** How the role's job gets done, in plain words. */

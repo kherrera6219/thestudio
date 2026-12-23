@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 
@@ -56,7 +56,7 @@ PR 10e.
 ## 3. The studio code
 
 - **Domain layer:** `services/orchestrator/orchestrator/studio/`. Pure functions: roster,
-  personas, production tiers, brief, rights, cost, script, shots, scheduling, shoot, QC,
+  personas, project guidance, production tiers, brief, rights, cost, script, shots, scheduling, shoot, QC,
   edit, provenance, benchmark, workload, platform specs. Only `studio/providers/` (media
   adapters) calls provider APIs. Keep the rest side-effect free.
 - **Services around it:** `studio_intake.py` (Producer chat and brief lock),
@@ -73,6 +73,10 @@ PR 10e.
   `BUILD_PROGRESS`). Per-role service keys are `STUDIO_NN_ROLE_SERVICE_API_KEY`; per-role
   vault slots are `STUDIO-NN-ROLE-API-KEY`. `runs_as()` says how each role's job gets done:
   its own model calls, another role's, or a fixed step. Keep it true when a role changes.
+- **Personas:** `studio/personas.py` (same on every call, sent whole as the system prompt) and
+  `studio/project_guidance.py` (per content type and visual style, added to the task prompt).
+  A new content type, style or role needs its entries there. Reviewers' scoring words must
+  match the pass marks in `studio/art.py` and `studio/qc.py`.
 - **Operations:** heartbeats and the Agents page show the steps really running
   (`studio/activity.py`): wrap new production steps in `activity.step(...)` or
   `activity.working(...)`. Alerts and `/v1/operations/events` use `studio/workload.py`. Prometheus exports `studio_production_*` metrics; the

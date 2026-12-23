@@ -93,6 +93,7 @@ async def prepare(
         digest=rights.text_digest(text),
         phrase_flags=screen_text_for_rights(text, subject="creative plan"),
         call_context="studio creative plan rights review",
+        content_type=brief.content_type,
     )
     direction["rights_review"] = review.to_dict()
     if review.flags or review.phrase_flags:

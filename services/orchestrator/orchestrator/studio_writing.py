@@ -264,7 +264,9 @@ async def write_script(
     )
 
 
-async def review_script_rights(scenes: list[Scene]) -> rights.RightsReview:
+async def review_script_rights(
+    scenes: list[Scene], *, content_type: str = ""
+) -> rights.RightsReview:
     """Legal's review of the finished script."""
     text = sc.script_text(scenes)
     return await studio_intake.review_text_rights(
@@ -272,4 +274,5 @@ async def review_script_rights(scenes: list[Scene]) -> rights.RightsReview:
         digest=rights.text_digest(text),
         phrase_flags=screen_text_for_rights(text, subject="script"),
         call_context="studio script rights review",
+        content_type=content_type,
     )
