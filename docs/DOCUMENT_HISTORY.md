@@ -19,6 +19,8 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.2 | 2026-12-23 | CHANGELOG.md | Local certificates pass Python 3.14's strict checks; old ones are replaced |
+| TS-1.04 | 2.1 | 2026-12-23 | docs/setup/03-tls-certificates.md | Local certificates pass Python 3.14's strict checks; old ones are replaced |
 | TS-0.10 | 2.1 | 2026-12-23 | CHANGELOG.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
 | TS-0.08 | 2.1 | 2026-12-23 | docs/CURRENT_TODO.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
 | TS-0.09 | 2.1 | 2026-12-23 | docs/STUDIO_FOUNDATION.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |

@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 
@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Fixed - Local TLS certificates (2026-12-23)
+
+- The certificate scripts now add the key usage and key identifier extensions that Python
+  3.14 requires. Without them services refused the Redis connection, which also failed the
+  nightly Live Stack Gate. Old certificates are replaced the next time
+  `scripts/generate_dev_tls_certs.sh` or `.ps1` runs; restart `postgres`, `pgbouncer` and
+  `redis` afterwards.
 
 ### The idle studio roles now work (2026-12-23)
 
