@@ -581,6 +581,49 @@ def is_online(agent_id: str, progress: int = BUILD_PROGRESS) -> bool:
     return ONLINE_IN_BUILD_PR[agent_id] <= progress
 
 
+# How each role's job gets done today, shown on the Agents page:
+# ``model``  — the role makes its own model calls, with its own instructions;
+# ``shared`` — another role's call covers it (the value names that role);
+# ``step``   — studio code or a media model does the work, with no language model call.
+_MODEL_ROLES: Final[frozenset[str]] = frozenset(
+    {
+        "PRODUCER",
+        "DIRECTOR",
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR",
+        "RESEARCHER",
+        "PRODUCTION_DESIGNER",
+        "ART_REVIEWER",
+        "DP",
+        "MIX_REVIEWER",
+        "LEGAL",
+        "CREATIVE_QC",
+        "AUDIENCE",
+    }
+)
+_SHARED_ROLES: Final[dict[str, str]] = {
+    "SCREENWRITER": "HEAD_WRITER",
+    "DIALOGUE": "HEAD_WRITER",
+    "HOOK_WRITER": "HEAD_WRITER",
+    "CONTINUITY": "CREATIVE_QC",
+    "SAFETY": "CREATIVE_QC",
+}
+
+
+def runs_as(agent_id: str) -> str:
+    """``model``, ``shared`` or ``step``: how the role's job gets done."""
+    code = STUDIO_ROSTER_BY_ID[agent_id].short_code
+    if code in _MODEL_ROLES:
+        return "model"
+    return "shared" if code in _SHARED_ROLES else "step"
+
+
+def done_by(agent_id: str) -> str | None:
+    """The name of the role that covers a ``shared`` role, else None."""
+    host = _SHARED_ROLES.get(STUDIO_ROSTER_BY_ID[agent_id].short_code)
+    return next((a.name for a in STUDIO_ROSTER if a.short_code == host), None)
+
+
 def get_studio_agent(agent_id: str) -> AgentDefinition:
     """Return the roster entry for ``agent_id`` or raise ``KeyError``."""
     return STUDIO_ROSTER_BY_ID[agent_id]

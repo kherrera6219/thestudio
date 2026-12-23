@@ -6,6 +6,9 @@ import json
 import re
 from typing import Any
 
+# Twelve frames are enough to judge the pacing of a finished cut.
+MAX_KEYFRAMES = 16
+
 _LUFS = re.compile(r"I:\s+(-?\d+(?:\.\d+)?)\s+LUFS")
 _PEAK = re.compile(r"Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS")
 
@@ -150,9 +153,39 @@ def frame_command(
     ]
 
 
+def audio_command(
+    path: str, out: str, *, max_seconds: int = 600, ffmpeg: str = "ffmpeg"
+) -> list[str]:
+    """The FFmpeg argv that saves the first minutes of the sound as a small mono MP3."""
+    return [
+        ffmpeg,
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-protocol_whitelist",
+        "file",
+        "-i",
+        path,
+        "-t",
+        str(int(max_seconds)),
+        "-map",
+        "0:a:0",
+        "-vn",
+        "-ac",
+        "1",
+        "-b:a",
+        "64k",
+        "-f",
+        "mp3",
+        out,
+    ]
+
+
 def keyframe_times(duration_s: float | None, count: int) -> list[float]:
     """Evenly spread sample times that skip the first and last instants."""
-    count = max(1, min(int(count), 8))
+    count = max(1, min(int(count), MAX_KEYFRAMES))
     length = float(duration_s or 0)
     if length <= 0:
         return [0.0]

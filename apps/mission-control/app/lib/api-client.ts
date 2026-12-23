@@ -456,6 +456,16 @@ export type StudioMasters = {
   /** Episodes: the newest thumbnail image, when one was made. */
   thumbnail?: { asset_id: string; metadata?: { source?: string } } | null;
   render?: { chapter_lines?: string; chapter_issues?: string[] };
+  /** What the Mix Reviewer and the Director made of the newest cut. Advice only. */
+  final_review?: StudioFinalReview | null;
+};
+
+export type StudioFinalReview = {
+  master_asset_id: string;
+  status: "reviewed" | "not_reviewed";
+  reason?: string;
+  mix?: { scores: Record<string, number>; notes: string[]; heard: boolean } | null;
+  director?: { verdict: "ready" | "needs_changes"; summary: string; notes: string[] } | null;
 };
 
 /** The tab label for a master: a cutdown's own label, else its platform and shape. */
@@ -573,6 +583,24 @@ export type StudioAsset = {
   created_at: string;
 };
 
+/** The plan made before the script: `metadata.direction`. */
+export type StudioCreativePlan = {
+  plan?: { vision: string; beats: Array<{ title: string; purpose: string }>; pacing: string };
+  style_guide?: { palette?: string; lighting?: string; camera?: string; texture?: string };
+  audience?: { hook: string; pacing: string; notes: string[] };
+  research?: { facts: Array<{ fact: string; source: string }>; searched: boolean };
+  set_aside?: string;
+};
+
+/** A reference image the Art Reviewer rejected twice; the shoot waits for a person. */
+export type StudioArtDecision = {
+  reference: string;
+  asset_id: string;
+  art_review: true;
+  reason: string;
+  issues: string[];
+};
+
 export type StudioRunState = {
   production_id: string;
   status: string;
@@ -647,8 +675,16 @@ export async function approveStudioEstimate(productionId: string, costCapUsd: nu
   return postJson(productionPath(productionId, "/approve-estimate"), { cost_cap_usd: costCapUsd }, 30_000);
 }
 
-export async function startStudioProduction(productionId: string): Promise<{ running: boolean; status: string }> {
-  return postJson(productionPath(productionId, "/produce"), {}, 30_000);
+/** Start or continue the run. `redoReferences` names references to make again first. */
+export async function startStudioProduction(
+  productionId: string,
+  redoReferences: string[] = [],
+): Promise<{ running: boolean; status: string }> {
+  return postJson(
+    productionPath(productionId, "/produce"),
+    redoReferences.length > 0 ? { redo_references: redoReferences } : {},
+    30_000,
+  );
 }
 
 export async function getStudioRunState(productionId: string): Promise<StudioRunState> {

@@ -1,8 +1,8 @@
 # Current TODO
 
 Document number: TS-0.08
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
@@ -12,7 +12,6 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## Now
 
-- [ ] Merge the documentation rewrite for theStudio.
 - [ ] Enter the Gemini key (and optionally xAI and ElevenLabs) in the console vault.
 - [ ] Do a dry-run production end to end on the installed desktop app.
 - [ ] Do the first paid production (65 s to 2 min) with a spend cap, and record cost and
@@ -32,7 +31,9 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 - [ ] Set `PGBOUNCER_HOST_PORT=5534` in `.env.example`.
 - [ ] Add media models to the model inventory the promotion gate reads; two defaults are
       preview models.
-- [ ] Let the protocol bus accept `STUDIO-NN-…` sender ids (it only accepts `AGENT-NN-…`).
+- [ ] Rename the last factory agent ids inside the message bus and cost reports
+      (`AGENT-03-BROKER`, `AGENT-04-ACCOUNTANT`, `AGENT-00-ORCHESTRATOR`).
+- [ ] Add a Songwriter (lyrics and sung vocals) when music videos are next.
 
 ## Later
 

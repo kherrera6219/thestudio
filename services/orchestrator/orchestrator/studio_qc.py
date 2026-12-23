@@ -23,6 +23,7 @@ from typing import Any
 
 from . import storage_productions as sp
 from . import (
+    studio_final,
     studio_intake,
     studio_narration,
     studio_package,
@@ -30,10 +31,11 @@ from . import (
     studio_shoot,
     studio_sound,
 )
-from .studio import edit, episode, routing
+from .studio import activity, edit, episode, routing
 from .studio import qc as rules
 from .studio import shoot as plan
 from .studio.brief import normalize_brief
+from .studio.direction import directed_brief
 from .studio.media_providers import MediaProviderRegistry
 from .studio.production_records import ProductionError
 
@@ -200,6 +202,7 @@ async def review_shot(
     return review
 
 
+@activity.step()
 async def run_qc(
     settings: Any,
     production_id: str,
@@ -215,7 +218,7 @@ async def run_qc(
         raise LookupError("production not found")
     if production["status"] != "in_production":
         raise ProductionError(f"a {production['status']} production cannot go through QC")
-    brief = normalize_brief(production.get("brief") or {})[0]
+    brief = directed_brief(production)
     redos: dict[str, int] = {}
     decisions: list[dict[str, Any]] = []
     final: dict[str, rules.ShotReview] = {}
@@ -338,6 +341,7 @@ async def run_qc(
     return report
 
 
+@activity.step()
 async def run_production(
     settings: Any,
     production_id: str,
@@ -345,8 +349,9 @@ async def run_production(
     *,
     registry: MediaProviderRegistry | None = None,
     client: studio_render.RenderClient | None = None,
+    redo_references: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Shoot, review with redos, render. Stops when it needs a person."""
+    """Shoot, review with redos, render, screen. Stops when it needs a person."""
     client = client or studio_render.default_client()
     steps: dict[str, Any] = {}
 
@@ -359,7 +364,9 @@ async def run_production(
         )
         return report
 
-    shoot = await studio_shoot.run_shoot(settings, production_id, vault, registry=registry)
+    shoot = await studio_shoot.run_shoot(
+        settings, production_id, vault, registry=registry, redo_references=redo_references
+    )
     steps["shoot"] = {
         k: shoot.get(k)
         for k in ("status", "shots_generated", "references_made", "decisions", "stop_reason")
@@ -411,4 +418,10 @@ async def run_production(
         )
         if k in render_report
     }
+    if render_report["status"] == "in_review" and render_report.get("masters"):
+        # The Mix Reviewer and the Director screen the cut first; their notes only advise.
+        final = await studio_final.review_cut(
+            settings, production_id, render_report["masters"][0]["asset_id"], client=client
+        )
+        steps["final_review"] = {k: final.get(k) for k in ("status", "reason")}
     return await finish(render_report["status"])

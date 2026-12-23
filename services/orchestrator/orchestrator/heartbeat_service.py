@@ -29,7 +29,7 @@ from .agent_registry import AgentDefinition, active_roster
 from .models import AgentHeartbeatUpsert
 from .orchestrator_metrics import set_active_productions
 from .runtime import ensure_runtime_ready
-from .studio import workload
+from .studio import activity, workload
 
 LOGGER = logging.getLogger(__name__)
 
@@ -259,14 +259,13 @@ PRODUCTION_SCAN_LIMIT = 200
 def _build_non_pod_heartbeat_payloads(
     *,
     runtime: dict[str, bool],
-    productions: list[dict[str, Any]],
 ) -> list[AgentHeartbeatUpsert]:
     """Synthesized heartbeats for every role, with the productions it is working on.
 
-    Studio roles take their work from ``studio.workload``: a production keeps the
-    roles of its current stage busy until it waits on the operator.
+    Roles report their own work (``studio.activity``), so a role is busy only while one
+    of its steps is running.
     """
-    work = workload.work_by_role(productions)
+    work = workload.work_by_role(activity.snapshot())
 
     payloads: list[AgentHeartbeatUpsert] = []
     for agent in _roster():
@@ -336,7 +335,7 @@ async def agent_heartbeat_loop(app: FastAPI) -> None:
                 "db_ready": bool(getattr(app.state, "db_ready", False)),
                 "protocol_ready": bool(getattr(app.state, "protocol_ready", False)),
             }
-            payloads = _build_non_pod_heartbeat_payloads(runtime=runtime, productions=productions)
+            payloads = _build_non_pod_heartbeat_payloads(runtime=runtime)
             for payload in payloads:
                 await _upsert_agent_heartbeat(app, payload, emit_stream_event=True)
         except asyncio.CancelledError:
@@ -358,11 +357,9 @@ def _state_for_agent(
         return "ERROR"
     if not runtime["protocol_ready"] and category in {"executive", "pod_manager", "pod_audit"}:
         return "ERROR"
-    if not runtime["redis_ready"] and short_code in {"BROKER", "IS", "CEO"}:
-        return "ERROR"
     if queue_depth <= 0:
         return "IDLE"
-    if category == "pod_audit" or short_code in {"SECURITY", "COMPLIANCE", "TESTER"}:
+    if category == "pod_audit" or short_code in {"CREATIVE_QC", "TECHNICAL_QC", "LEGAL"}:
         return "VERIFYING"
     if category in {"interface", "executive", "pod_manager"}:
         return "RUNNING"

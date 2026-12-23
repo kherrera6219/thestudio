@@ -326,10 +326,12 @@ def combine_review(
 
 
 def style_bible(brief: ProductionBrief) -> str:
-    """The one-line look every frame and shot prompt carries."""
+    """The one-line look every frame and shot prompt carries: the style guide's, if any."""
     parts = [f"{brief.visual_style} style"]
     if brief.tone:
         parts.append(f"tone: {brief.tone}")
+    if brief.look:
+        parts.append(brief.look)
     return "; ".join(parts)
 
 
@@ -355,7 +357,7 @@ def storyboard_frames(scenes: list[Scene], brief: ProductionBrief) -> list[dict[
                 {
                     "shot_id": shot.id,
                     "scene_id": scene.id,
-                    "prompt": ". ".join(parts)[:2000],
+                    "prompt": ". ".join(parts)[:3000],
                     "status": "planned",
                 }
             )

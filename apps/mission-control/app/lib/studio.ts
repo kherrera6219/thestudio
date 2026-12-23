@@ -1,5 +1,7 @@
 /** Small display helpers for the studio console pages (build-out PR 9). */
 
+import type { StudioArtDecision } from "./api-client";
+
 export type StudioTone = "healthy" | "warning" | "critical" | "info" | "neutral";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -72,4 +74,14 @@ export function shotVerdictTone(verdict: string | undefined): StudioTone {
     return "critical";
   }
   return "neutral";
+}
+
+/** References waiting on the operator, from the stored outcome of a production run. */
+export function artDecisions(pipeline: unknown): StudioArtDecision[] {
+  const shoot = (pipeline as { shoot?: { decisions?: unknown } } | null | undefined)?.shoot;
+  const decisions = Array.isArray(shoot?.decisions) ? shoot.decisions : [];
+  return decisions.filter(
+    (item): item is StudioArtDecision =>
+      typeof item === "object" && item !== null && (item as { art_review?: unknown }).art_review === true,
+  );
 }

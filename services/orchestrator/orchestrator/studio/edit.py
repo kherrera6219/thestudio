@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .platform_specs import PlatformSpec, check_master, get_platform_spec
+from .routing import is_vfx
+from .shots import slug
 
 CAPTION_LINE_CHARS = 42
 CAPTION_MAX_LINES = 2
@@ -27,6 +29,8 @@ class CutItem:
     duration_s: float
     still: bool = False
     dialogue: str = ""
+    # Shots with the same value (one scene, one place) are color matched to each other.
+    look_group: str = ""
 
 
 @dataclass(slots=True)
@@ -99,9 +103,18 @@ def build_cut(
                     still=still,
                     # Captions carry whatever is spoken: on-screen dialogue or the narrator.
                     dialogue=str(shot.get("dialogue") or shot.get("narration") or "").strip(),
+                    look_group=_look_group(scene, shot),
                 )
             )
     return cut
+
+
+def _look_group(scene: dict[str, Any], shot: dict[str, Any]) -> str:
+    """One scene in one place. Effects shots may flash on purpose, so they stand alone."""
+    location = str(shot.get("location") or "").strip()
+    if is_vfx(shot) or not location:
+        return ""
+    return f"{slug(str(scene.get('id') or ''))}.{slug(location)}"[:80]
 
 
 def caption_cues(cut: Cut) -> list[dict[str, Any]]:
@@ -159,6 +172,7 @@ def render_spec(
     cues: list[dict[str, Any]],
     music: dict[str, Any] | None = None,
     voice: list[dict[str, Any]] | None = None,
+    color_match: bool = False,
 ) -> dict[str, Any]:
     """The JSON spec the render worker takes for one master."""
     starts: dict[str, float] = {}
@@ -172,7 +186,12 @@ def render_spec(
         "fps": platform.fps,
         "target_lufs": platform.target_lufs,
         "clips": [
-            {"name": input_name(i.asset_id, i.uri), "duration_s": i.duration_s, "still": i.still}
+            {
+                "name": input_name(i.asset_id, i.uri),
+                "duration_s": i.duration_s,
+                "still": i.still,
+                **({"look_group": i.look_group} if color_match and i.look_group else {}),
+            }
             for i in cut.items
         ],
         "captions": cues,

@@ -23,7 +23,7 @@ from ..heartbeat_service import (
 )
 from ..models import AlertStateUpdate
 from ..protocol_bus_producer import fetch_lane_activity
-from ..studio import workload
+from ..studio import activity, workload
 from ._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 
 LOGGER = logging.getLogger(__name__)
@@ -188,7 +188,7 @@ def _roster() -> tuple[AgentDefinition, ...]:
 
 
 def _studio_fields(agent: AgentDefinition) -> dict[str, Any]:
-    """Model tier and build status for a studio role; nothing for factory agents."""
+    """A studio role's model tier, build status and how its job gets done."""
     from ..studio import roster as studio_roster_module
 
     if agent.agent_id not in studio_roster_module.STUDIO_ROSTER_BY_ID:
@@ -197,6 +197,8 @@ def _studio_fields(agent: AgentDefinition) -> dict[str, Any]:
         "model_tier": studio_roster_module.model_tier(agent.agent_id),
         "online": studio_roster_module.is_online(agent.agent_id),
         "online_in_build_pr": studio_roster_module.ONLINE_IN_BUILD_PR[agent.agent_id],
+        "runs_as": studio_roster_module.runs_as(agent.agent_id),
+        "done_by": studio_roster_module.done_by(agent.agent_id),
     }
 
 
@@ -208,7 +210,7 @@ def _build_operations_agents_snapshot(
     agent_heartbeats: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Every roster agent with its state and the productions it is working on."""
-    work = workload.work_by_role(productions)
+    work = workload.work_by_role(activity.snapshot())
     production_backlog = workload.backlog(productions)
     heartbeat_map = {
         str(record.get("agent_id", "")): record

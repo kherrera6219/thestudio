@@ -38,13 +38,6 @@ def _ids_for(work: dict[str, list[str]], short_code: str) -> list[str]:
     return work[agent.agent_id]
 
 
-def test_every_role_code_in_the_stage_map_is_on_the_roster() -> None:
-    codes = {agent.short_code for agent in roster.STUDIO_ROSTER}
-    for status, roles in workload.ROLES_BY_STATUS.items():
-        assert roles <= codes, (status, sorted(roles - codes))
-    assert set(workload.ROLES_BY_STATUS) == set(workload.ACTIVE_STATUSES)
-
-
 def test_run_status_reads_the_pipeline_outcome() -> None:
     assert workload.run_status(_production("p", "in_production", run_status="shoot_partial")) == (
         "shoot_partial"
@@ -72,44 +65,20 @@ def test_waiting_reason() -> None:
     assert workload.waiting_reason(_production("p", "cancelled")) is None
 
 
-def test_work_by_role_follows_the_stage() -> None:
-    work = workload.work_by_role(
-        [
-            _production("draft-1", "draft"),
-            _production("shoot-1", "in_production"),
-            _production("done-1", "delivered"),
-        ],
-        progress=99,
-    )
+def test_work_by_role_shows_only_what_is_running() -> None:
+    work = workload.work_by_role({"DP": {"shoot-2", "shoot-1"}, "LEGAL": {"shoot-1"}}, progress=99)
     assert set(work) == set(roster.STUDIO_ROSTER_BY_ID)
-    assert _ids_for(work, "PRODUCER") == ["draft-1"]
-    assert _ids_for(work, "LEGAL") == ["draft-1", "shoot-1"]
-    assert _ids_for(work, "DP") == ["shoot-1"]
+    assert _ids_for(work, "DP") == ["shoot-1", "shoot-2"]
+    assert _ids_for(work, "LEGAL") == ["shoot-1"]
     assert _ids_for(work, "EDITOR") == []
-    assert all("done-1" not in ids for ids in work.values())
+    assert all(ids == [] for ids in workload.work_by_role({}).values())
 
 
 def test_work_by_role_skips_roles_not_online_yet() -> None:
-    productions = [_production("shoot-1", "in_production")]
-    early = workload.work_by_role(productions, progress=0)
-    assert all(ids == [] for ids in early.values())
-    late = workload.work_by_role(productions, progress=99)
-    assert _ids_for(late, "VFX") == ["shoot-1"]
-    default = workload.work_by_role(productions)
-    vfx = next(a for a in roster.STUDIO_ROSTER if a.short_code == "VFX")
-    assert default[vfx.agent_id] == (["shoot-1"] if roster.is_online(vfx.agent_id) else [])
-
-
-def test_work_by_role_ignores_productions_waiting_on_the_operator() -> None:
-    work = workload.work_by_role(
-        [
-            _production("stopped", "in_production", run_status="shoot_stopped_at_cap"),
-            _production("screening", "in_review"),
-            {"status": "draft"},
-        ],
-        progress=99,
-    )
-    assert all(ids == [] for ids in work.values())
+    active = {"VFX": {"shoot-1"}}
+    assert all(ids == [] for ids in workload.work_by_role(active, progress=0).values())
+    assert _ids_for(workload.work_by_role(active, progress=99), "VFX") == ["shoot-1"]
+    assert _ids_for(workload.work_by_role(active), "VFX") == ["shoot-1"]
 
 
 def test_backlog_counts_and_waiting_list() -> None:

@@ -19,6 +19,17 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.1 | 2026-12-23 | CHANGELOG.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-0.08 | 2.1 | 2026-12-23 | docs/CURRENT_TODO.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-0.09 | 2.1 | 2026-12-23 | docs/STUDIO_FOUNDATION.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-6.02 | 2.1 | 2026-12-23 | AGENTS.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-2.01 | 2.1 | 2026-12-23 | docs/ARCHITECTURE.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-4.08 | 2.1 | 2026-12-23 | docs/AGENT_SCALING_AND_HEARTBEAT.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-4.06 | 2.1 | 2026-12-23 | docs/PROMPT_REGISTRY_AND_ASSETS.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-4.01 | 2.1 | 2026-12-23 | docs/ORCHESTRATOR_MAIN.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-4.03 | 2.1 | 2026-12-23 | docs/SUPPORTING_MODULES.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-1.03 | 2.1 | 2026-12-23 | docs/setup/02-environment-and-secrets.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
+| TS-1.06 | 2.1 | 2026-12-23 | docs/setup/05-first-production.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |
 | TS-0.01 | 2.0 | 2026-12-21 | README.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
 | TS-0.02 | 2.0 | 2026-12-21 | docs/DOCUMENTATION_INDEX.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |
 | TS-0.03 | 2.0 | 2026-12-21 | docs/DOCUMENT_HISTORY.md | First theStudio version: rewritten from theFactory's document (or new), numbered and versioned (PR #107) |

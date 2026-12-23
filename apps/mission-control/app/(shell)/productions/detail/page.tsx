@@ -20,12 +20,14 @@ import {
   studioAssetUrl,
   writeStudioScript,
   type StudioAsset,
+  type StudioCreativePlan,
   type StudioProducerTurn,
   type StudioProductionDetail,
   type StudioRunState,
 } from "../../../lib/api-client";
 import { operatorRecoveryMessage } from "../../../lib/operator-auth-error";
 import {
+  artDecisions,
   capUsedPercent,
   productionStatusLabel,
   productionStatusTone,
@@ -183,6 +185,15 @@ function ProductionDetail() {
   const shots = production.scenes.flatMap((scene) => scene.shots.map((shot) => ({ ...shot, scene: scene.title })));
   const usedPercent = capUsedPercent(production.cost_actual_usd, production.cost_cap_usd);
   const inDraft = status === "draft";
+  const creative = production.metadata.direction as StudioCreativePlan | undefined;
+  const running = run?.running === true || busy === "produce";
+  const waitingArt = status === "in_production" && !running ? artDecisions(production.metadata.pipeline) : [];
+
+  const produce = (redoReferences: string[] = []) =>
+    act("produce", async () => {
+      await startStudioProduction(productionId, redoReferences);
+      setRun((current) => (current ? { ...current, running: true } : current));
+    });
 
   return (
     <>
@@ -201,6 +212,43 @@ function ProductionDetail() {
           {actionError}
           <OperatorAuthErrorAction error={actionError} />
         </SystemMessage>
+      )}
+
+      {waitingArt.length > 0 && (
+        <Panel
+          title="Reference images need you"
+          description="The Art Reviewer turned these down twice. No video is made until you choose."
+        >
+          <ul className="card-list" aria-label="Rejected references">
+            {waitingArt.map((item) => (
+              <li key={item.reference} className="info-card">
+                <h3>
+                  <a href={studioAssetUrl(productionId, item.asset_id)} target="_blank" rel="noreferrer">
+                    {item.reference.replace(":", ": ")}
+                  </a>
+                </h3>
+                <ul>
+                  {item.issues.map((issue) => (
+                    <li key={issue}>{issue}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          <div className="inline-actions" style={{ marginTop: "0.75rem" }}>
+            <button
+              type="button"
+              className="primary-button"
+              disabled={busy !== null}
+              onClick={() => void produce(waitingArt.map((item) => item.reference))}
+            >
+              Make new versions
+            </button>
+            <button type="button" className="secondary-button" disabled={busy !== null} onClick={() => void produce()}>
+              Continue with these
+            </button>
+          </div>
+        </Panel>
       )}
 
       <Panel title="Cost">
@@ -351,6 +399,67 @@ function ProductionDetail() {
         )}
       </Panel>
 
+      {creative && (creative.plan || creative.style_guide || creative.set_aside) && (
+        <Panel title="Creative plan" description="Made before the script. The writers, designers and camera follow it.">
+          {creative.set_aside && (
+            <SystemMessage tone="warning" title="The plan was set aside">
+              {creative.set_aside}
+            </SystemMessage>
+          )}
+          {creative.plan && (
+            <>
+              <h3>Director</h3>
+              <p>{creative.plan.vision}</p>
+              {creative.plan.beats.length > 0 && (
+                <ol aria-label="Story beats">
+                  {creative.plan.beats.map((beat, index) => (
+                    <li key={index}>
+                      <strong>{beat.title}</strong> {beat.purpose}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {creative.plan.pacing && <p className="muted">{creative.plan.pacing}</p>}
+            </>
+          )}
+          {creative.style_guide && (
+            <>
+              <h3>Production Designer</h3>
+              <dl className="card-meta">
+                {(["palette", "lighting", "camera", "texture"] as const).map((key) => (
+                  <div key={key}>
+                    <dt>{key[0].toUpperCase() + key.slice(1)}</dt>
+                    <dd>{creative.style_guide?.[key] || "-"}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+          {creative.audience?.hook && (
+            <>
+              <h3>Audience Analyst</h3>
+              <p>{creative.audience.hook}</p>
+            </>
+          )}
+          {creative.research && creative.research.facts.length > 0 && (
+            <>
+              <h3>Researcher</h3>
+              {!creative.research.searched && (
+                <p className="muted">No web search backed these facts, so check them yourself.</p>
+              )}
+              <ul aria-label="Researched facts">
+                {creative.research.facts.map((item, index) => (
+                  <li key={index}>
+                    {item.fact}
+                    {item.source && <span className="muted"> ({item.source})</span>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Panel>
+      )}
+
       <Panel title="Script and shot board">
         {status === "brief_locked" && (
           <div className="inline-actions">
@@ -390,12 +499,7 @@ function ProductionDetail() {
                   type="button"
                   className="primary-button"
                   disabled={busy !== null}
-                  onClick={() =>
-                    void act("produce", async () => {
-                      await startStudioProduction(productionId);
-                      setRun((current) => (current ? { ...current, running: true } : current));
-                    })
-                  }
+                  onClick={() => void produce()}
                 >
                   {busy === "produce" ? "Starting..." : "Make it"}
                 </button>

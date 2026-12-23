@@ -14,7 +14,7 @@ from typing import Any
 
 from . import storage_productions as sp
 from . import storage_spend, studio_generation, studio_shoot
-from .studio import sound
+from .studio import activity, sound
 from .studio.brief import normalize_brief
 from .studio.media_providers import MediaKind, MediaProviderRegistry, MediaRequest, ProviderError
 
@@ -62,6 +62,7 @@ async def _job(
     return asset, None
 
 
+@activity.step("POST_SUPERVISOR")
 async def run_sound(
     settings: Any,
     production_id: str,

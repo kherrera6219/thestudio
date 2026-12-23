@@ -42,7 +42,7 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "thinking_level": "high",
         "fallback_provider": "gemini",
         "fallback_model": "gemini-4-neon",
-        "reason": "Gemini 4 Carbon — deepest frontier reasoning for executive planning, security, compliance, and QC diagnosis.",
+        "reason": "Gemini 4 Carbon: the deepest reasoning, for creative direction, writing, rights and quality review.",
     },
     "gemini_neon_build": {
         "provider": "gemini",
@@ -51,7 +51,7 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "thinking_level": "high",
         "fallback_provider": "gemini",
         "fallback_model": "gemini-4-hydrogen",
-        "reason": "Gemini 4 Neon — balanced coding depth with 65K output ceiling for PM intake, specialists, pod managers, and testing.",
+        "reason": "Gemini 4 Neon: strong reasoning with room for long answers, for shot planning, design and sound.",
     },
     "gemini_hydrogen_fast": {
         "provider": "gemini",
@@ -60,7 +60,7 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "thinking_level": "low",
         "fallback_provider": "gemini",
         "fallback_model": "gemini-4-neon",
-        "reason": "Gemini 4 Hydrogen — fast, token-efficient model for pod audits, knowledge indexing, VC, deploy, and ops.",
+        "reason": "Gemini 4 Hydrogen: fast and low cost, for checks, versions, packaging and scheduling.",
     },
     "gemini_flash_high": {
         "provider": "gemini",
@@ -68,7 +68,7 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "mode": "thinking",
         "thinking_level": "high",
         "reason": (
-            "Default Neon build profile with high thinking for balanced coding and reasoning."
+            "Gemini 4 Neon with high thinking: the default for roles without a tier of their own."
         ),
     },
     "openai_exec": {
@@ -76,37 +76,35 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "model": "gpt-6.1-terrea",
         "mode": "thinking",
         "reasoning_effort": "high",
-        "reason": "Best fit for deep orchestration and multi-step planning.",
+        "reason": "Strong planning over many steps, for shot planning, design and sound.",
     },
     "openai_instant_ops": {
         "provider": "openai",
         "model": "gpt-6.1-terrea",
         "mode": "thinking",
         "reasoning_effort": "low",
-        "reason": (
-            "Stable low-latency profile for high-frequency operational math and budgeting flows."
-        ),
+        "reason": ("Quick, low-cost answers for checks, versions, packaging and scheduling."),
     },
     "openai_codegen": {
         "provider": "openai",
         "model": "gpt-6.1-terrea",
         "mode": "thinking",
         "reasoning_effort": "xhigh",
-        "reason": "Best fit for long-horizon coding and agentic code changes.",
+        "reason": "Long, careful work on scripts and outlines.",
     },
     "openai_deep_audit": {
         "provider": "openai",
         "model": "gpt-6.1-terrea",
         "mode": "thinking",
         "reasoning_effort": "xhigh",
-        "reason": "Highest-quality analysis for policy, security, and correctness audits.",
+        "reason": "The most careful analysis, for creative direction, writing, rights and quality review.",
     },
     "openai_audit": {
         "provider": "openai",
         "model": "gpt-6.1-terrea",
         "mode": "thinking",
         "reasoning_effort": "high",
-        "reason": "Strong quality with efficient latency for routine code and quality validation.",
+        "reason": "Good quality at a reasonable speed for routine reviews.",
     },
     "gemini_ops_fast": {
         "provider": "gemini",
@@ -115,7 +113,7 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "thinking_level": "low",
         "fallback_provider": "openai",
         "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini 4 Hydrogen — best throughput for high-volume operational and routing traffic.",
+        "reason": "Gemini 4 Hydrogen: the quickest choice for many small steps.",
     },
     "gemini_ops_balanced": {
         "provider": "gemini",
@@ -124,7 +122,7 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "thinking_level": "medium",
         "fallback_provider": "openai",
         "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini 4 Hydrogen — fast structured delivery and release coordination.",
+        "reason": "Gemini 4 Hydrogen: fast, structured answers for packaging and delivery.",
     },
     "gemini_stem": {
         "provider": "gemini",
@@ -133,7 +131,7 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "thinking_level": "high",
         "fallback_provider": "openai",
         "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini 4 Neon — strong technical and mathematical reasoning with 65K output headroom.",
+        "reason": "Gemini 4 Neon: strong reasoning about timing, counts and technical limits.",
     },
     "gemini_knowledge": {
         "provider": "gemini",
@@ -142,7 +140,7 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "thinking_level": "medium",
         "fallback_provider": "openai",
         "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini 4 Hydrogen — fast 1M-context knowledge indexing, retrieval, and synthesis.",
+        "reason": "Gemini 4 Hydrogen: reads very long material quickly, for research and archives.",
     },
 }
 # Studio roles route by their model tier (studio/roster.py STUDIO_MODEL_TIER).

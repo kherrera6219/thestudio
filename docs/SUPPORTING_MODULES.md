@@ -1,8 +1,8 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -53,7 +53,7 @@ provider `429` bursts (`broker_throttle.py`). See [LLM_DELEGATION.md](LLM_DELEGA
 
 ## `prompt_registry.py` and `prompt_assets/`
 
-Versioned prompt assets loaded at startup and listed at `/internal/prompt-registry`. See
+Versioned prompt assets, if any are added (theStudio ships none), loaded at startup and listed at `/internal/prompt-registry`. See
 [PROMPT_REGISTRY_AND_ASSETS.md](PROMPT_REGISTRY_AND_ASSETS.md).
 
 ## `object_store.py`

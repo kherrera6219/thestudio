@@ -161,6 +161,9 @@ export default function ScreeningPage() {
 
   const activeMaster = masters?.masters.find((m) => m.asset_id === activeMasterId) ?? null;
   const inReview = masters?.status === "in_review";
+  // Notes on an earlier render say nothing about this one.
+  const finalReview =
+    masters?.final_review && masters.final_review.master_asset_id === activeMasterId ? masters.final_review : null;
   const activeAct = activeMaster?.metadata.act ?? null;
   const actsWaiting = !activeAct && (acts?.waiting_on.length ?? 0) > 0;
 
@@ -324,6 +327,49 @@ export default function ScreeningPage() {
                     <p className="muted">Technical check passed.</p>
                   )}
                 </div>
+              )}
+              {finalReview && (
+                <section aria-label="Studio notes">
+                  <h3>Studio notes</h3>
+                  {finalReview.status !== "reviewed" && (
+                    <p className="muted">
+                      The crew did not review this cut{finalReview.reason ? `: ${finalReview.reason}` : ""}.
+                    </p>
+                  )}
+                  {finalReview.director && (
+                    <SystemMessage
+                      tone={finalReview.director.verdict === "ready" ? "info" : "warning"}
+                      title={
+                        finalReview.director.verdict === "ready"
+                          ? "Director: ready for you"
+                          : "Director: suggests changes"
+                      }
+                    >
+                      {finalReview.director.summary}
+                      <ul>
+                        {finalReview.director.notes.map((note) => (
+                          <li key={note}>{note}</li>
+                        ))}
+                      </ul>
+                    </SystemMessage>
+                  )}
+                  {finalReview.mix && (
+                    <>
+                      <p>
+                        Mix Reviewer:{" "}
+                        {Object.entries(finalReview.mix.scores)
+                          .map(([key, score]) => `${key.replace(/_/g, " ")} ${score}/10`)
+                          .join(", ")}
+                        {!finalReview.mix.heard && " (picture only, the sound was not reviewed)"}
+                      </p>
+                      <ul>
+                        {finalReview.mix.notes.map((note) => (
+                          <li key={note}>{note}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </section>
               )}
               {masters.thumbnail && (
                 <figure className="screening-thumbnail">

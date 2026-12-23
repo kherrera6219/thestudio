@@ -456,6 +456,14 @@
       },
       "ProduceRequest": {
         "properties": {
+          "redo_references": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Redo References",
+            "type": "array"
+          },
           "vault": {
             "additionalProperties": {
               "type": "string"
@@ -738,6 +746,14 @@
             "minimum": 1.0,
             "title": "Max Parallel",
             "type": "integer"
+          },
+          "redo_references": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Redo References",
+            "type": "array"
           },
           "vault": {
             "additionalProperties": {

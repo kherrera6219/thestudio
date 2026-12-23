@@ -264,7 +264,7 @@ def test_worker_keyframe_edges(monkeypatch) -> None:
     assert failed.status_code == 422 and "no frames" in failed.json()["detail"]
     assert measure.keyframe_times(None, 3) == [0.0]
     assert measure.keyframe_times(10, 99) == pytest.approx(
-        [10 * i / 9 for i in range(1, 9)], abs=0.01
+        [10 * i / 17 for i in range(1, 17)], abs=0.01
     )
 
 
@@ -282,7 +282,7 @@ class _Studio:
         self.renders = 0
 
     async def keyframes(self, payload):
-        assert payload["data"] and payload["count"] == 3
+        assert payload["data"] and payload["count"] in (3, 12)
         return {
             "frames": [{"at_s": 1.0, "mime_type": "image/jpeg", "b64": "AAAA"}],
             "measurements": {"has_audio": True},

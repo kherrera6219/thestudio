@@ -672,6 +672,15 @@ export interface components {
             /** Rights Override Note */
             rights_override_note?: string | null;
         };
+        /** ProduceBody */
+        ProduceBody: {
+            /** Redo References */
+            redo_references?: string[];
+            /** Vault */
+            vault?: {
+                [key: string]: string;
+            };
+        };
         /** ProducerBody */
         ProducerBody: {
             /** History */
@@ -1968,7 +1977,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VaultBody"];
+                "application/json": components["schemas"]["ProduceBody"];
             };
         };
         responses: {

@@ -16,6 +16,7 @@ operations = importlib.import_module("orchestrator.routes.operations")
 llm_agents = importlib.import_module("orchestrator.llm_delegation.agents")
 roster = importlib.import_module("orchestrator.studio.roster")
 personas = importlib.import_module("orchestrator.studio.personas")
+activity = importlib.import_module("orchestrator.studio.activity")
 studio_intake = importlib.import_module("orchestrator.studio_intake")
 
 RUNTIME = {
@@ -131,7 +132,7 @@ def test_integrations_snapshot_reports_the_studio_roster() -> None:
 
 
 def test_studio_heartbeats_cover_every_role() -> None:
-    payloads = heartbeat_service._build_non_pod_heartbeat_payloads(runtime=RUNTIME, productions=[])
+    payloads = heartbeat_service._build_non_pod_heartbeat_payloads(runtime=RUNTIME)
     assert {p.agent_id for p in payloads} == set(roster.STUDIO_ROSTER_BY_ID)
     for payload in payloads:
         assert payload.queue_depth == 0
@@ -140,10 +141,10 @@ def test_studio_heartbeats_cover_every_role() -> None:
 
 
 def test_studio_heartbeats_carry_production_work() -> None:
-    payloads = heartbeat_service._build_non_pod_heartbeat_payloads(
-        runtime=RUNTIME,
-        productions=[{"production_id": "prod-1", "status": "draft", "metadata": {}}],
-    )
+    activity.reset()
+    with activity.for_production("prod-1"), activity.working("PRODUCER"):
+        payloads = heartbeat_service._build_non_pod_heartbeat_payloads(runtime=RUNTIME)
+    activity.reset()
     by_id = {p.agent_id: p for p in payloads}
     producer = by_id["STUDIO-01-PRODUCER"]
     assert producer.active_mission_ids == ["prod-1"]

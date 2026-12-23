@@ -13,7 +13,7 @@ import {
 } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { useLastRefreshed } from "../../lib/use-last-refreshed";
-import type { AgentRuntimeClass, OperationsAgentRecord, OperationsAgentsSnapshot } from "../../lib/types";
+import type { OperationsAgentRecord, OperationsAgentsSnapshot } from "../../lib/types";
 import { useLoadData } from "../../lib/use-load-data";
 
 const POLL_INTERVAL_MS = 2000;
@@ -56,7 +56,7 @@ function inferEventLevel(eventType: string): AgentLogLevel {
 }
 
 export default function AgentsPage() {
-  const [viewMode, setViewMode] = useState<"runtime" | "conceptual">("runtime");
+  const [viewMode, setViewMode] = useState<"working" | "all">("all");
   const [tierFilter, setTierFilter] = useState<string>("ALL");
   const [podFilter, setPodFilter] = useState<string>("ALL");
   const [stateFilter, setStateFilter] = useState<string>("ALL");
@@ -229,15 +229,8 @@ export default function AgentsPage() {
   const filteredAgents = useMemo(
     () =>
       agents.filter((agent) => {
-        if (viewMode === "runtime") {
-          // Active Runtime: show only agents with confirmed live heartbeats.
-          // Use heartbeat_source when available; fall back to runtime_class.
-          const src = agent.heartbeat_source;
-          if (src != null) {
-            if (src !== "live") return false;
-          } else if (agent.runtime_class !== "shared_worker") {
-            return false;
-          }
+        if (viewMode === "working" && agent.active_production_ids.length === 0) {
+          return false;
         }
         if (tierFilter !== "ALL" && agent.tier !== tierFilter) {
           return false;
@@ -325,8 +318,8 @@ export default function AgentsPage() {
       <PageHeader
         compact
         eyebrow="Agents"
-        title="Agent Runtime Control Grid"
-        description="Track the active agent topology, runtime health, and mission workload distribution."
+        title="Studio Crew"
+        description="The studio's roles, how each one does its job, and who is working on a production now."
       />
 
       <Panel title="Filters">
@@ -334,19 +327,19 @@ export default function AgentsPage() {
           <span className="muted">View mode</span>
           <button
             type="button"
-            className={`secondary-button ${viewMode === "runtime" ? "active-tab" : ""}`}
-            onClick={() => setViewMode("runtime")}
-            title="Show only agents with confirmed live heartbeats"
+            className={`secondary-button ${viewMode === "all" ? "active-tab" : ""}`}
+            onClick={() => setViewMode("all")}
+            title="Show every role on the roster"
           >
-            Active Runtime
+            All roles
           </button>
           <button
             type="button"
-            className={`secondary-button ${viewMode === "conceptual" ? "active-tab" : ""}`}
-            onClick={() => setViewMode("conceptual")}
-            title="Show full agent registry including synthesized and stale entries"
+            className={`secondary-button ${viewMode === "working" ? "active-tab" : ""}`}
+            onClick={() => setViewMode("working")}
+            title="Show only roles with a step running on a production"
           >
-            Conceptual Architecture
+            Working now
           </button>
         </div>
         <div className="filters-grid">
@@ -361,11 +354,11 @@ export default function AgentsPage() {
             </select>
           </label>
           <label>
-            Pod
+            Department
             <select value={podFilter} onChange={(event) => setPodFilter(event.target.value)}>
               {pods.map((pod) => (
                 <option key={pod} value={pod}>
-                  {pod === "ALL" ? "All pods" : pod}
+                  {pod === "ALL" ? "All departments" : pod}
                 </option>
               ))}
             </select>
@@ -401,12 +394,12 @@ export default function AgentsPage() {
           <div role="alert" aria-live="polite">
             {!snapshot.runtime.consumer_running && (
               <p className="warning-box">
-                Consumer task is not running — mission intake is paused. New missions will not be processed until the consumer restarts.
+                The message bus listener is not running. Productions still run, but the activity feed may be out of date.
               </p>
             )}
             {!snapshot.runtime.protocol_ready && (
               <p className="warning-box">
-                Protocol validation is unavailable — mission envelope validation is disabled.
+                Message checks are unavailable, so messages between services are not validated.
               </p>
             )}
             {!snapshot.runtime.redis_ready && (
@@ -442,7 +435,7 @@ export default function AgentsPage() {
               </StatusBadge>
             </li>
             <li>
-              <strong>Consumer task</strong>
+              <strong>Message bus listener</strong>
               <StatusBadge tone={snapshot?.runtime.consumer_running ? "healthy" : "warning"}>
                 {snapshot?.runtime.consumer_running ? "Running" : "Not running"}
               </StatusBadge>
@@ -521,8 +514,8 @@ export default function AgentsPage() {
           {filteredAgents.length === agents.length
             ? `${agents.length} agents.`
             : `${filteredAgents.length} of ${agents.length} agents match the filters.`}{" "}
-          Synthesized agents are registry personas whose state is derived from mission progress,
-          not live processes. Last snapshot: {snapshot ? formatDateTime(snapshot.generated_at) : "n/a"}.
+          A role shows as busy only while one of its steps is running.
+          Last snapshot: {snapshot ? formatDateTime(snapshot.generated_at) : "n/a"}.
         </p>
         <div className="table-wrap">
           <table className="data-table">
@@ -533,12 +526,12 @@ export default function AgentsPage() {
               <tr>
                 <th scope="col">Agent</th>
                 <th scope="col">Tier</th>
-                <th scope="col">Pod</th>
+                <th scope="col">Department</th>
                 <th scope="col">State</th>
                 <th scope="col">Queue</th>
                 <th scope="col">Workload</th>
                 <th scope="col">Specialties</th>
-                <th scope="col">Runtime</th>
+                <th scope="col">How it works</th>
                 <th scope="col">Last heartbeat</th>
               </tr>
             </thead>
@@ -567,12 +560,12 @@ export default function AgentsPage() {
         )}
         {filteredAgents.length === 0 && !loading && agents.length > 0 && (
           <EmptyState title="No agents match these filters" compact>
-            Try switching to Conceptual Architecture or clearing tier, pod, and state filters.
+            Try All roles, or clear the tier, department and state filters.
           </EmptyState>
         )}
       </Panel>
 
-      <Panel title="Pod Topology">
+      <Panel title="Departments">
         {!loading && snapshot && (
           <ul className="summary-list">
             {Object.entries(snapshot.pod_counts).map(([pod, count]) => (
@@ -583,8 +576,8 @@ export default function AgentsPage() {
             ))}
             {Object.keys(snapshot.pod_counts).length === 0 && (
               <li>
-                <strong>No pod topology</strong>
-                <span>Agent topology data is currently unavailable.</span>
+                <strong>No departments</strong>
+                <span>The roster is currently unavailable.</span>
               </li>
             )}
           </ul>
@@ -610,8 +603,12 @@ export default function AgentsPage() {
               <dd>{selectedAgent.role}</dd>
             </div>
             <div>
-              <dt>Pod</dt>
+              <dt>Department</dt>
               <dd>{selectedAgent.pod}</dd>
+            </div>
+            <div>
+              <dt>How it works</dt>
+              <dd>{runsAsText(selectedAgent)}</dd>
             </div>
             <div>
               <dt>Status</dt>
@@ -790,15 +787,19 @@ export default function AgentsPage() {
   );
 }
 
-const RUNTIME_CLASS_LABELS: Record<AgentRuntimeClass, string> = {
-  shared_worker: "Worker",
-  synthesized_heartbeat: "Synthesized",
-};
-
-const RUNTIME_CLASS_CHIP_CLASS: Record<AgentRuntimeClass, string> = {
-  shared_worker: "live",
-  synthesized_heartbeat: "idle",
-};
+/** How the role's job gets done, in plain words. */
+function runsAsText(agent: OperationsAgentRecord): string {
+  switch (agent.runs_as) {
+    case "model":
+      return "Its own AI model";
+    case "shared":
+      return `Done by the ${agent.done_by ?? "lead role"}`;
+    case "step":
+      return "Studio step";
+    default:
+      return "Unknown";
+  }
+}
 
 function AgentRow({
   agent,
@@ -811,7 +812,6 @@ function AgentRow({
 }) {
   const stateClass = agent.state.toLowerCase();
   const specialties = agent.specialties.length > 0 ? agent.specialties.join(", ") : "n/a";
-  const runtimeClass = agent.runtime_class ?? "synthesized_heartbeat";
   return (
     <tr className={rowClassName}>
       <td>
@@ -833,15 +833,7 @@ function AgentRow({
       <td>{agent.workload_pct}%</td>
       <td title={specialties}>{specialties}</td>
       <td>
-        <span
-          className={`connection-chip ${RUNTIME_CLASS_CHIP_CLASS[runtimeClass as AgentRuntimeClass] ?? "stale"}`}
-          title={`runtime_class=${runtimeClass}${agent.heartbeat_source ? ` heartbeat_source=${agent.heartbeat_source}` : ""}`}
-        >
-          {RUNTIME_CLASS_LABELS[runtimeClass as AgentRuntimeClass] ?? runtimeClass}
-          {agent.heartbeat_source && agent.heartbeat_source !== "live" && (
-            <span style={{ marginLeft: "0.25em", opacity: 0.75 }}>({agent.heartbeat_source})</span>
-          )}
-        </span>
+        <span className={`connection-chip ${agent.runs_as === "model" ? "live" : "idle"}`}>{runsAsText(agent)}</span>
       </td>
       <td>{formatDateTime(agent.last_heartbeat_iso)}</td>
     </tr>

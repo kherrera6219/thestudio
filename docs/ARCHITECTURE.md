@@ -1,8 +1,8 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
 
@@ -156,12 +156,16 @@ network.
 | `production_records.py` | Production statuses and moves, shot, take and asset rules, the spend check |
 | `storage_policy.py` | Size limits, retention and what a cleanup may delete |
 | `benchmark.py` | Test briefs and script scoring |
-| `workload.py` | What each role is doing now, for heartbeats, the Agents page and alerts |
+| `direction.py` | The creative plan: Director, Production Designer, Audience Analyst and Researcher prompts and parsers, and `directed_brief` |
+| `art.py`, `final_review.py` | Art Reviewer rules for reference images; Mix Reviewer and Director rules for the finished cut |
+| `activity.py` | Which roles have a step running right now, for heartbeats and the Agents page |
+| `workload.py` | Work per role, the operator's waiting list and activity events |
 | `media_providers.py` | The `MediaProvider` interface, registry and the dry-run provider |
 | `providers/` | Gemini (Veo, Imagen, TTS, Lyria), xAI (Grok Imagine), ElevenLabs adapters |
 
 Around it, orchestrator modules do the I/O: `studio_intake.py` (Producer chat, rights
-review, brief lock), `studio_writing.py` (script, review, rights), `studio_generation.py`
+review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_art.py`
+(reference review), `studio_final.py` (finished-cut review), `studio_writing.py` (script, review, rights), `studio_generation.py`
 (one generation call, prompt screening, refusals), `studio_shoot.py` (the shoot),
 `studio_qc.py` (QC, redos and the whole production run), `studio_narration.py`,
 `studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (render, review,
@@ -273,7 +277,7 @@ structured JSON logs to Loki. See [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.m
 | Gateway and orchestrator OpenAPI | `docs/openapi/*.v1.json` | `python scripts/export_openapi.py --check` |
 | Console API types | `apps/mission-control/app/lib/types/api.gen.ts` | `npm run gen:api`, checked in CI |
 | Event and protocol schemas | `schemas/`, `protocol/topics.yaml` | `python scripts/validate_schemas.py` |
-| Prompt assets | `orchestrator/prompt_assets/` | [PROMPT_REGISTRY_AND_ASSETS.md](PROMPT_REGISTRY_AND_ASSETS.md) |
+| Prompt assets (none shipped) | `orchestrator/prompt_registry.py` | [PROMPT_REGISTRY_AND_ASSETS.md](PROMPT_REGISTRY_AND_ASSETS.md) |
 
 ## What was removed from theFactory
 

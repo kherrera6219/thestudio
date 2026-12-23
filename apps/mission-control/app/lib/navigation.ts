@@ -26,7 +26,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Observability",
     items: [
-      { href: "/agents", label: "Agents", description: "Agent and pod monitoring" },
+      { href: "/agents", label: "Agents", description: "The crew and who is working" },
       { href: "/protocol-bus", label: "Protocol Bus", description: "Live protocol stream and filters" },
       { href: "/alerts", label: "Alerts", description: "System alerts and health events" },
     ],

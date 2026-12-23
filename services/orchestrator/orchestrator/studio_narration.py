@@ -14,7 +14,7 @@ from typing import Any
 
 from . import storage_productions as sp
 from . import studio_generation
-from .studio import narration
+from .studio import activity, narration
 from .studio.brief import normalize_brief
 from .studio.media_providers import MediaKind, MediaProviderRegistry, MediaRequest
 from .studio_sound import _job
@@ -33,6 +33,7 @@ def _have_lines(assets: list[dict[str, Any]]) -> set[str]:
     }
 
 
+@activity.step("POST_SUPERVISOR")
 async def run_narration(
     settings: Any,
     production_id: str,

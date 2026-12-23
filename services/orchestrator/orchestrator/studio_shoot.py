@@ -24,10 +24,10 @@ import os
 from typing import Any, Final
 
 from . import storage_productions as sp
-from . import storage_spend, studio_generation
-from .studio import bible, routing
+from . import storage_spend, studio_art, studio_generation
+from .studio import activity, art, bible, routing
 from .studio import shoot as plan
-from .studio.brief import normalize_brief
+from .studio.direction import directed_brief
 from .studio.media_providers import (
     MediaKind,
     MediaProviderRegistry,
@@ -35,12 +35,23 @@ from .studio.media_providers import (
     ProviderCharged,
     ProviderError,
 )
+from .studio.roster import STUDIO_ROSTER_BY_ID
 
 LOGGER = logging.getLogger(__name__)
 
 SHOOTABLE_STATUSES = frozenset({"brief_locked", "in_production"})
 ROUTES_ENV: Final[str] = "STUDIO_VIDEO_ROUTES"
 COMPARE_ENV: Final[str] = "STUDIO_COMPARE_TAKES"
+# The role that owns each kind of generated asset; clips go to the shot's specialist.
+ROLE_OWNERS: Final[dict[str, str]] = {
+    plan.CHARACTER_REF_ROLE: "CHARACTER_DESIGNER",
+    plan.LOCATION_REF_ROLE: "ENVIRONMENT_DESIGNER",
+    "storyboard": "STORYBOARD",
+    "thumbnail": "PACKAGER",
+    "narration": "VOICE",
+    "sfx": "SOUND_EFFECTS",
+    "music": "COMPOSER",
+}
 
 
 def comparison_mode(production: dict[str, Any]) -> str:
@@ -86,6 +97,35 @@ async def run_job(
     role: str,
     shot_id: str | None = None,
     metadata: dict[str, Any] | None = None,
+    owner: str = "",
+) -> dict[str, Any]:
+    """One generation job, recorded as the work of the role that owns it."""
+    with (
+        activity.for_production(production_id),
+        activity.working(owner or ROLE_OWNERS.get(role, ""), "LINE_PRODUCER"),
+    ):
+        return await _run_job(
+            settings,
+            registry,
+            production_id,
+            media,
+            vault,
+            role=role,
+            shot_id=shot_id,
+            metadata=metadata,
+        )
+
+
+async def _run_job(
+    settings: Any,
+    registry: MediaProviderRegistry,
+    production_id: str,
+    media: MediaRequest,
+    vault: dict[str, str],
+    *,
+    role: str,
+    shot_id: str | None,
+    metadata: dict[str, Any] | None,
 ) -> dict[str, Any]:
     """Reserve, generate, store and record one asset.
 
@@ -163,7 +203,7 @@ def _existing_references(assets: list[dict[str, Any]]) -> dict[str, dict[str, An
     found: dict[str, dict[str, Any]] = {}
     for asset in assets:
         subject = (asset.get("metadata") or {}).get("subject")
-        if asset.get("role") in plan.REFERENCE_ROLES and subject:
+        if asset.get("role") in plan.REFERENCE_ROLES and subject and not art.is_replaced(asset):
             found.setdefault(str(subject), asset)
     return found
 
@@ -252,6 +292,92 @@ def _aspect(production: dict[str, Any]) -> str:
     return "9:16" if any(p in vertical for p in platforms) else "16:9"
 
 
+async def _make_reference(
+    settings: Any,
+    registry: MediaProviderRegistry,
+    production_id: str,
+    vault: dict[str, str],
+    job: plan.ReferenceJob,
+    brief: Any,
+    report: plan.ShootReport,
+) -> dict[str, Any]:
+    """Generate one reference and have the Art Reviewer pass it, with one redo.
+
+    A second rejection becomes a decision: the reference is kept, but no video is
+    generated until a person continues with it or asks for a new one.
+    """
+    prompt = job.prompt
+    rejected: dict[str, Any] | None = None
+    for attempt in range(2):
+        try:
+            asset = await run_job(
+                settings,
+                registry,
+                production_id,
+                MediaRequest(kind=MediaKind.IMAGE, prompt=prompt, aspect_ratio="16:9"),
+                vault,
+                role=job.role,
+                metadata={"subject": job.subject},
+            )
+        except Exception:
+            if rejected is None:
+                raise
+            # The redo could not be made. The rejected version stays, for a person to judge.
+            LOGGER.warning("could not remake reference %s", job.subject, exc_info=True)
+            asset = rejected
+            break
+        report.references_made += 1
+        report.spent_usd += float(asset.get("cost_usd") or 0)
+        if rejected is not None:
+            await studio_art.mark(
+                settings,
+                production_id,
+                rejected,
+                {**rejected["metadata"]["art_review"], "verdict": art.REPLACED},
+            )
+        review = await studio_generation.with_vault(
+            vault,
+            functools.partial(
+                studio_art.review_reference, settings, production_id, job, asset, brief
+            ),
+        )
+        if review["verdict"] != art.REJECT:
+            return asset
+        rejected = asset
+        if attempt == 0:
+            report.references_redone += 1
+            prompt = art.redo_prompt(job, review)
+    report.decisions.append(
+        {
+            "reference": job.subject,
+            "asset_id": asset["asset_id"],
+            "art_review": True,
+            "reason": f"the Art Reviewer rejected the {job.subject_kind} reference for {job.name}",
+            "issues": asset["metadata"]["art_review"]["issues"],
+        }
+    )
+    return asset
+
+
+async def _retire_references(
+    settings: Any,
+    production_id: str,
+    assets: list[dict[str, Any]],
+    subjects: set[str],
+) -> None:
+    """Set aside the current references of ``subjects`` so new ones are made."""
+    for asset in assets:
+        meta = asset.get("metadata") or {}
+        if (
+            asset.get("role") in plan.REFERENCE_ROLES
+            and meta.get("subject") in subjects
+            and not art.is_replaced(asset)
+        ):
+            review = {**(meta.get("art_review") or {}), "verdict": art.REPLACED}
+            await studio_art.mark(settings, production_id, asset, review)
+
+
+@activity.step("DP")
 async def run_shoot(
     settings: Any,
     production_id: str,
@@ -260,8 +386,12 @@ async def run_shoot(
     registry: MediaProviderRegistry | None = None,
     max_parallel: int = plan.MAX_PARALLEL,
     max_attempts: int = plan.MAX_ATTEMPTS,
+    redo_references: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Run the shoot to the end, to the cap, or to a decision. Returns the report."""
+    """Run the shoot to the end, to the cap, or to a decision. Returns the report.
+
+    ``redo_references`` names references (``character:pip``) to make again first.
+    """
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     if production is None:
         raise LookupError("production not found")
@@ -279,7 +409,7 @@ async def run_shoot(
             lambda: sp.update_production(settings, production_id, status="in_production")
         )
     registry = registry or studio_generation.registry_for(vault)
-    brief, _ = normalize_brief({"title": production["title"], **(production["brief"] or {})})
+    brief = directed_brief(production)
     aspect = _aspect(production)
     report = plan.ShootReport()
     stop = asyncio.Event()
@@ -288,6 +418,8 @@ async def run_shoot(
     assets = await asyncio.to_thread(
         sp.list_assets, settings, production_id, kind="image", limit=1000
     )
+    if redo_references:
+        await _retire_references(settings, production_id, assets, set(redo_references))
     references = _existing_references(assets)
     jobs = [job for job in plan.reference_jobs(brief, shot_plan) if job.subject not in references]
     report.references_existing += len(plan.reference_jobs(brief, shot_plan)) - len(jobs)
@@ -295,22 +427,19 @@ async def run_shoot(
         await asyncio.to_thread(_series_references, settings, brief, production_id) if jobs else []
     )
     for job in jobs:
-        reused = await asyncio.to_thread(
-            _reuse_reference, settings, production_id, brief, job, earlier
-        )
+        # A reference the user asked to make again is never replaced by an older copy.
+        candidates = [] if job.subject in (redo_references or []) else earlier
+        with activity.working("ARCHIVIST" if candidates else ""):
+            reused = await asyncio.to_thread(
+                _reuse_reference, settings, production_id, brief, job, candidates
+            )
         if reused is not None:
             references[job.subject] = reused
             report.references_reused += 1
             continue
         try:
-            asset = await run_job(
-                settings,
-                registry,
-                production_id,
-                MediaRequest(kind=MediaKind.IMAGE, prompt=job.prompt, aspect_ratio="16:9"),
-                vault,
-                role=job.role,
-                metadata={"subject": job.subject},
+            asset = await _make_reference(
+                settings, registry, production_id, vault, job, brief, report
             )
         except storage_spend.SpendRefused as exc:
             report.stop_reason = str(exc)
@@ -322,11 +451,11 @@ async def run_shoot(
             report.failures.append({"reference": job.subject, "error": str(exc)[:300]})
             continue
         references[job.subject] = asset
-        report.references_made += 1
-        report.spent_usd += float(asset.get("cost_usd") or 0)
 
     # 2. Shots, several at a time; each retries alone. The DP routes each one.
-    pending = [] if report.stop_reason else plan.shots_to_generate(shot_plan)
+    # A reference the Art Reviewer rejected twice holds every shot: video is the main cost.
+    held = any(d.get("art_review") for d in report.decisions)
+    pending = [] if report.stop_reason or held else plan.shots_to_generate(shot_plan)
     gate = asyncio.Semaphore(max(1, max_parallel))
     available = registry.provider_names(MediaKind.VIDEO)
     routes = routing.parse_routes(os.getenv(ROUTES_ENV, ""))
@@ -388,6 +517,7 @@ async def run_shoot(
                     role="clip",
                     shot_id=shot_id,
                     metadata={"take_id": take["take_id"]},
+                    owner=STUDIO_ROSTER_BY_ID[route.specialist_id].short_code,
                 )
             except storage_spend.SpendRefused as exc:
                 await _fail_take(settings, production_id, take, f"stopped at cap: {exc}")

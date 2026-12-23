@@ -111,7 +111,8 @@ def load_prompt_assets(directory: Path | None = None) -> int:
     """
     target = directory or PROMPT_ASSETS_DIR
     if not target.is_dir():
-        LOGGER.warning("Prompt assets directory not found: %s", target)
+        # Normal: theStudio builds its prompts in code (studio/) and ships no asset files.
+        LOGGER.info("No prompt assets directory at %s", target)
         return 0
 
     manifest = _load_integrity_manifest(target)

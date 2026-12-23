@@ -1,8 +1,8 @@
 """Which studio roles are working on which productions, and what waits on the operator.
 
 Pure functions over production records (the API shape from ``storage_productions``).
-The heartbeat loop and the operations views use them so the Agents page shows real
-production work instead of the software factory's missions.
+The heartbeat loop and the operations views use them; the roles' own work comes from
+``activity.snapshot()``, so the Agents page shows only what is really running.
 """
 
 from __future__ import annotations
@@ -14,60 +14,6 @@ from .roster import STUDIO_ROSTER, is_online
 
 # Statuses a production is still being worked in. ``delivered`` and ``cancelled`` are done.
 ACTIVE_STATUSES: Final[tuple[str, ...]] = ("draft", "brief_locked", "in_production", "in_review")
-
-_STORY: Final[frozenset[str]] = frozenset(
-    {"HEAD_WRITER", "SCRIPT_EDITOR", "SCREENWRITER", "DIALOGUE", "HOOK_WRITER", "RESEARCHER"}
-)
-_ART: Final[frozenset[str]] = frozenset(
-    {"PRODUCTION_DESIGNER", "ART_REVIEWER", "CHARACTER_DESIGNER", "ENVIRONMENT_DESIGNER"}
-)
-_CAMERA: Final[frozenset[str]] = frozenset(
-    {"DP", "CONTINUITY", "SHOT_PHOTOREAL", "SHOT_STYLIZED", "SHOT_ANIMATION", "PERFORMANCE", "VFX"}
-)
-
-# The roles each stage of a production keeps busy, by short code.
-ROLES_BY_STATUS: Final[Mapping[str, frozenset[str]]] = {
-    # The Producer interviews the user; Legal screens the brief; the Line Producer prices it.
-    "draft": frozenset({"PRODUCER", "LEGAL", "LINE_PRODUCER", "AUDIENCE"}),
-    # Story writes the script and storyboard against the locked brief.
-    "brief_locked": frozenset(
-        {"PRODUCER", "DIRECTOR", "LINE_PRODUCER", "LEGAL", "STORYBOARD", "ARCHIVIST", "AUDIENCE"}
-    )
-    | _STORY,
-    # References, shots, voice and music, checked by continuity, QC and safety.
-    "in_production": frozenset(
-        {
-            "DIRECTOR",
-            "LINE_PRODUCER",
-            "LEGAL",
-            "VOICE",
-            "COMPOSER",
-            "SOUND_EFFECTS",
-            "CREATIVE_QC",
-            "SAFETY",
-            "VERSION_KEEPER",
-            "RENDER_WRANGLER",
-        }
-    )
-    | _ART
-    | _CAMERA,
-    # The cut, the mix, the masters and the screening.
-    "in_review": frozenset(
-        {
-            "PRODUCER",
-            "DIRECTOR",
-            "POST_SUPERVISOR",
-            "MIX_REVIEWER",
-            "EDITOR",
-            "COLORIST",
-            "TITLES",
-            "TECHNICAL_QC",
-            "CREATIVE_QC",
-            "PACKAGER",
-            "VERSION_KEEPER",
-        }
-    ),
-}
 
 # Production-run outcomes (``metadata.pipeline.status``) that stop for a person.
 _WAITING_RUN_STATUSES: Final[frozenset[str]] = frozenset(
@@ -106,36 +52,20 @@ def waiting_reason(production: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _is_working(production: Mapping[str, Any]) -> bool:
-    """True when the studio, not the operator, holds the production right now."""
-    return production_status(production) in ACTIVE_STATUSES and waiting_reason(production) is None
-
-
 def work_by_role(
-    productions: Iterable[Mapping[str, Any]],
-    *,
-    progress: int | None = None,
+    active: Mapping[str, Iterable[str]], *, progress: int | None = None
 ) -> dict[str, list[str]]:
     """Map every studio role to the sorted ids of the productions it is working on.
 
-    Roles that are not online yet (their build-out PR has not landed) get no work, and a
-    production that waits on the operator keeps no role busy.
+    ``active`` is ``activity.snapshot()``: what is really running, by short code. Roles
+    that are not online yet (their build-out PR has not landed) get no work.
     """
-    by_code: dict[str, set[str]] = {}
-    for production in productions:
-        pid = production_id(production)
-        if not pid or not _is_working(production):
-            continue
-        for code in ROLES_BY_STATUS.get(production_status(production), frozenset()):
-            by_code.setdefault(code, set()).add(pid)
-
     work: dict[str, list[str]] = {}
     for agent in STUDIO_ROSTER:
         online = (
             is_online(agent.agent_id) if progress is None else is_online(agent.agent_id, progress)
         )
-        ids = by_code.get(agent.short_code, set()) if online else set()
-        work[agent.agent_id] = sorted(ids)
+        work[agent.agent_id] = sorted(active.get(agent.short_code, ())) if online else []
     return work
 
 

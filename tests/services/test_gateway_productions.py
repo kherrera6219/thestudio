@@ -142,8 +142,10 @@ def test_console_production_steps(api) -> None:
     assert calls[-1] == (
         "POST",
         "/internal/productions/p1/produce",
-        {"vault": vault, "wait": False},
+        {"vault": vault, "redo_references": [], "wait": False},
     )
+    client.post("/v1/productions/p1/produce", json={"redo_references": ["character:pip"]})
+    assert calls[-1][2]["redo_references"] == ["character:pip"]
     assert client.post("/v1/productions/bad.id/produce", json={}).status_code == 400
 
 

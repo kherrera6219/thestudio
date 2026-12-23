@@ -1,8 +1,8 @@
 # Step 05 — First Production
 
 Document number: TS-1.06  
-Document version: 2.0  
-Last updated: 2026-12-21  
+Document version: 2.1  
+Last updated: 2026-12-23  
 Status: Canonical  
 Audience: Operators
 
@@ -83,13 +83,17 @@ whole flow, the render and the screening room without spending anything.
 3. Click **Run rights check**. Everything must be generated: no real people, no real
    footage, no copyrighted characters, music or logos.
 4. Set the production cap and click **Lock brief and cap**. The estimate is shown next to it.
-5. Click **Write script and storyboard** and read the script and the shot board. Use
+5. Click **Write script and storyboard**. The **Creative plan** panel shows the Director's
+   vision and the Production Designer's look. Read the script and the shot board. Use
    **Rewrite script** with notes if it is not right.
 6. If the shot-list estimate is over the cap, the production waits: raise the cap and
    click **Approve estimate**, or rewrite for fewer shots.
-7. Click **Make it**. The studio generates the shots, runs Creative QC and redos, adds the
+7. Click **Make it**. The studio makes the reference images first, and the Art Reviewer
+   checks them. If one is turned down twice, the run stops before any video and the page
+   asks you to **Make new versions** or **Continue with these**. Then it generates the shots, runs Creative QC and redos, adds the
    sound pass, renders the masters and stops at the screening room. Spend is shown live.
-8. In **Screening**, watch each master. **Approve** it or **Send back with notes**.
+8. In **Screening**, read the **Studio notes** from the Director and the Mix Reviewer (advice
+   only) and watch each master. **Approve** it or **Send back with notes**.
 9. Upload by hand and set the platform's AI label shown on the screening page (TikTok
    "AI-generated content", YouTube "Altered or synthetic content", Meta "AI info").
 

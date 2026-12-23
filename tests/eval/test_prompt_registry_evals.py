@@ -16,7 +16,7 @@ class TestPromptAsset:
         asset = PromptAsset(
             prompt_id="test.v1",
             version="1.0.0",
-            owner_agent_id="AGENT-01-PM",
+            owner_agent_id="STUDIO-01-PRODUCER",
             template="Hello {name}",
             variables=("name",),
             change_note="test",
@@ -28,21 +28,21 @@ class TestPromptAsset:
         asset = PromptAsset(
             prompt_id="test.v1",
             version="1.0.0",
-            owner_agent_id="AGENT-01-PM",
-            template="Hello {name}, mission: {mission}",
-            variables=("name", "mission"),
+            owner_agent_id="STUDIO-01-PRODUCER",
+            template="Hello {name}, production: {production}",
+            variables=("name", "production"),
             change_note="test",
             created_at="2026-05-20T00:00:00Z",
         )
-        result = asset.render(name="Kevin", mission="BUILD_NEW")
-        assert "Kevin" in result
-        assert "BUILD_NEW" in result
+        result = asset.render(name="Pip", production="Night Fox")
+        assert "Pip" in result
+        assert "Night Fox" in result
 
     def test_render_missing_variable_raises(self) -> None:
         asset = PromptAsset(
             prompt_id="test.v1",
             version="1.0.0",
-            owner_agent_id="AGENT-01-PM",
+            owner_agent_id="STUDIO-01-PRODUCER",
             template="Hello {name}",
             variables=("name",),
             change_note="test",
@@ -57,7 +57,7 @@ class TestRegistry:
         asset = PromptAsset(
             prompt_id="registry_test.v1",
             version="1.0.0",
-            owner_agent_id="AGENT-01-PM",
+            owner_agent_id="STUDIO-01-PRODUCER",
             template="test {x}",
             variables=("x",),
             change_note="test",
@@ -72,23 +72,15 @@ class TestRegistry:
         with pytest.raises(KeyError, match="nonexistent_prompt"):
             get("nonexistent_prompt")
 
-    def test_load_prompt_assets_from_disk(self) -> None:
-        from pathlib import Path
-
-        assets_dir = (
-            Path(__file__).resolve().parents[2]
-            / "services"
-            / "orchestrator"
-            / "orchestrator"
-            / "prompt_assets"
+    def test_load_prompt_assets_from_disk(self, tmp_path) -> None:
+        (tmp_path / "shot_prompt.v1.json").write_text(
+            '{"prompt_id": "shot_prompt.v1", "template": "Shot: {action}", '
+            '"variables": ["action"], "owner_agent_id": "STUDIO-14-DP"}',
+            encoding="utf-8",
         )
-        count = load_prompt_assets(assets_dir)
-        assert count >= 5
-        prompts = list_prompts()
-        ids = [p["prompt_id"] for p in prompts]
-        assert "pm_feature_contract.v1" in ids
-        assert "ceo_delegation.v1" in ids
-        assert "specialist_codegen.v1" in ids
+        assert load_prompt_assets(tmp_path) == 1
+        assert "shot_prompt.v1" in [p["prompt_id"] for p in list_prompts()]
+        assert get("shot_prompt.v1").render(action="a fox runs") == "Shot: a fox runs"
 
     def test_list_prompts_returns_records(self) -> None:
         prompts = list_prompts()

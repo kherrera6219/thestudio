@@ -1,7 +1,7 @@
 # Repository Build Map
 
-Document version: 2026.12.21
-Generated at: 2026-12-21T10:54:27+00:00
+Document version: 2026.12.23
+Generated at: 2026-12-23T07:17:47+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
@@ -14,8 +14,8 @@ This map is generated from the current filesystem so it can be reproduced and re
 
 ## Summary
 
-- Directories included: `146`
-- Files included: `1131`
+- Directories included: `144`
+- Files included: `1132`
 
 ## Tree
 
@@ -213,6 +213,7 @@ thestudio
 │       ├── .gitignore
 │       ├── .npmrc
 │       ├── .nvmrc
+│       ├── AGENTS.md
 │       ├── Dockerfile
 │       ├── eslint.config.mjs
 │       ├── lighthouserc.json
@@ -225,6 +226,7 @@ thestudio
 │       ├── proxy.ts
 │       ├── README.md
 │       ├── tsconfig.json
+│       ├── tsconfig.tsbuildinfo
 │       └── vitest.config.mts
 ├── assets
 │   └── design-tokens
@@ -832,7 +834,6 @@ thestudio
 │   ├── openapi
 │   │   ├── api-gateway.v1.json
 │   │   └── orchestrator.v1.json
-│   ├── reviews
 │   ├── runbooks
 │   │   ├── dr_validation_runbook.md
 │   │   ├── optional_data_plane_incident_runbook.md
@@ -891,7 +892,7 @@ thestudio
 │   ├── PROTOCOL_ENVELOPES.md
 │   ├── README.md
 │   ├── RELEASE_TRUST_PROMOTION_GATE.md
-│   ├── REPOSITORY_BUILD_MAP_2026-12-21.md
+│   ├── REPOSITORY_BUILD_MAP_2026-12-23.md
 │   ├── ROUTES_REFERENCE.md
 │   ├── SCHEMA_REGISTRY_AND_VERSIONING.md
 │   ├── SECURITY_ALERT_REMEDIATION.md
@@ -1019,19 +1020,6 @@ thestudio
 │   │   │   │   ├── V015_productions.sql
 │   │   │   │   ├── V016_studio_spend.sql
 │   │   │   │   └── V017_studio_benchmark.sql
-│   │   │   ├── prompt_assets
-│   │   │   │   ├── ceo_delegation.v1.json
-│   │   │   │   ├── ceo_mission_contract.v1.json
-│   │   │   │   ├── integration_tests.v1.json
-│   │   │   │   ├── manifest.json
-│   │   │   │   ├── master_logic_stream.v1.json
-│   │   │   │   ├── pm_delivery_summary.v1.json
-│   │   │   │   ├── pm_feature_contract.v1.json
-│   │   │   │   ├── pod_audit_verdict.v1.json
-│   │   │   │   ├── pod_group_standard.v1.json
-│   │   │   │   ├── security_threat_analysis.v1.json
-│   │   │   │   ├── specialist_codegen.v1.json
-│   │   │   │   └── vc_commit_strategy.v1.json
 │   │   │   ├── routes
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── _deps.py
@@ -1045,13 +1033,17 @@ thestudio
 │   │   │   │   │   ├── gemini.py
 │   │   │   │   │   └── xai.py
 │   │   │   │   ├── __init__.py
+│   │   │   │   ├── activity.py
+│   │   │   │   ├── art.py
 │   │   │   │   ├── benchmark.py
 │   │   │   │   ├── bible.py
 │   │   │   │   ├── brief.py
 │   │   │   │   ├── cost.py
+│   │   │   │   ├── direction.py
 │   │   │   │   ├── edit.py
 │   │   │   │   ├── episode.py
 │   │   │   │   ├── feature.py
+│   │   │   │   ├── final_review.py
 │   │   │   │   ├── media_providers.py
 │   │   │   │   ├── narration.py
 │   │   │   │   ├── personas.py
@@ -1102,7 +1094,10 @@ thestudio
 │   │   │   ├── storage_core.py
 │   │   │   ├── storage_productions.py
 │   │   │   ├── storage_spend.py
+│   │   │   ├── studio_art.py
 │   │   │   ├── studio_benchmark.py
+│   │   │   ├── studio_direction.py
+│   │   │   ├── studio_final.py
 │   │   │   ├── studio_generation.py
 │   │   │   ├── studio_intake.py
 │   │   │   ├── studio_narration.py
@@ -1128,6 +1123,7 @@ thestudio
 │       ├── render_worker
 │       │   ├── __init__.py
 │       │   ├── c2pa_sign.py
+│       │   ├── color.py
 │       │   ├── main.py
 │       │   ├── measure.py
 │       │   └── timeline.py
@@ -1246,6 +1242,7 @@ thestudio
 │   │   ├── test_render_jobs.py
 │   │   ├── test_storage_pool_unit.py
 │   │   ├── test_storage_unit.py
+│   │   ├── test_studio_crew.py
 │   │   ├── test_studio_episode.py
 │   │   ├── test_studio_feature.py
 │   │   ├── test_studio_foundation.py
@@ -1272,6 +1269,7 @@ thestudio
 │   │   ├── test_agent_auth.py
 │   │   └── test_agent_keys.py
 │   └── test_examples_schema.py
+├── .coverage
 ├── .dockerignore
 ├── .editorconfig
 ├── .env.enterprise.example
@@ -1289,6 +1287,7 @@ thestudio
 ├── CODE_OF_CONDUCT.md
 ├── conftest.py
 ├── CONTRIBUTING.md
+├── coverage.xml
 ├── LICENSE
 ├── Makefile
 ├── MIGRATION.md

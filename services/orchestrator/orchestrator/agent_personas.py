@@ -105,8 +105,17 @@ def _protocol_profile(agent: AgentDefinition, protocols: list[str]) -> dict[str,
     }
 
 
-def _api_key_env_var(agent: AgentDefinition) -> str:
-    return f"{agent.short_code.replace('-', '_')}_API_KEY"
+_PROVIDER_KEY_ENV: dict[str, str] = {
+    "gemini": "GEMINI_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
+}
+
+
+def _api_key_env_var(llm_recommendation: dict[str, Any]) -> str:
+    """The environment setting used when the role has no key of its own in the vault."""
+    provider = str(llm_recommendation.get("provider", "gemini")).strip().lower()
+    return _PROVIDER_KEY_ENV.get(provider, "GEMINI_API_KEY")
 
 
 def _model_routing(llm_recommendation: dict[str, Any]) -> dict[str, Any]:
@@ -157,7 +166,7 @@ def build_agent_persona_profile(
         "master_instruction": studio_personas.studio_master_instruction(agent),
         "protocol": _protocol_profile(agent, protocols),
         "api_configuration": {
-            "api_key_env_var": _api_key_env_var(agent),
+            "api_key_env_var": _api_key_env_var(llm_recommendation),
             "api_slot_id": f"{agent.agent_id}-API-KEY",
             "context_window_tokens": 1_000_000,
             "cached_content": list(_CACHE_HINTS),

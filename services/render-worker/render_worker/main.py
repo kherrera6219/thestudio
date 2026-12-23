@@ -32,6 +32,7 @@ import shutil
 import subprocess  # nosec B404
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import c2pa_sign, measure, timeline
+from . import c2pa_sign, color, measure, timeline
 
 app = FastAPI(title="theStudio render worker", version="1.0.0")
 
@@ -64,8 +65,9 @@ def limits() -> dict[str, int]:
 class KeyframeRequest(BaseModel):
     name: str
     data: str = Field(description="base64 bytes of one clip")
-    count: int = Field(default=3, ge=1, le=8)
+    count: int = Field(default=3, ge=1, le=measure.MAX_KEYFRAMES)
     max_width: int = Field(default=512, ge=64, le=1920)
+    audio: bool = Field(default=False, description="also return the sound as a small MP3")
 
 
 class RenderRequest(BaseModel):
@@ -157,6 +159,38 @@ def _referenced(spec: dict[str, Any]) -> set[str]:
     return names
 
 
+def _match_colors(
+    spec: timeline.RenderSpec, inputs_dir: Path, work: str, ffmpeg: str
+) -> tuple[timeline.RenderSpec, int]:
+    """Even out color between clips of one look group. Returns the spec and clips changed.
+
+    A clip that cannot be measured is left as it is: matching never stops a render.
+    """
+    groups = ["" if clip.still else clip.look_group for clip in spec.clips]
+    stats: dict[int, tuple[float, float, float]] = {}
+    for index, clip in enumerate(spec.clips):
+        if not groups[index] or groups.count(groups[index]) < 2:
+            continue
+        argv = color.stats_command(
+            str(inputs_dir / clip.name),
+            in_s=clip.in_s,
+            duration_s=clip.duration_s,
+            ffmpeg=ffmpeg,
+        )
+        try:
+            done = run_tool(argv, timeout_s=120, max_file_bytes=10_000_000, cwd=work)
+        except subprocess.TimeoutExpired:
+            continue
+        measured = color.parse_stats(done.stdout) if done.returncode == 0 else None
+        if measured:
+            stats[index] = measured
+    shifts = color.plan_shifts(groups, stats)
+    clips = tuple(
+        replace(clip, shift=shifts.get(index, clip.shift)) for index, clip in enumerate(spec.clips)
+    )
+    return replace(spec, clips=clips), len(shifts)
+
+
 def _render_in(
     work: str,
     inputs_dir: Path,
@@ -190,6 +224,7 @@ def _render_in(
     for clip in spec.clips:
         if not probes[clip.name]["has_video"]:
             raise HTTPException(status_code=422, detail=f"clip {clip.name} has no picture")
+    spec, color_matched = _match_colors(spec, inputs_dir, work, str(found["ffmpeg"]))
     captions_srt = timeline.srt(spec.captions)
     captions_path = str(Path(work) / "captions.srt")
     Path(captions_path).write_text(captions_srt, encoding="utf-8")
@@ -251,6 +286,7 @@ def _render_in(
         "planned_duration_s": spec.duration_s,
         "render_seconds": round(time.monotonic() - started, 2),
         "c2pa": signing,
+        "color_matched": color_matched,
     }, output
 
 
@@ -475,6 +511,21 @@ def keyframes(
                     cwd=work,
                 ).stderr
             )
+        audio_b64 = ""
+        if payload.audio and probe["has_audio"]:
+            sound = Path(work) / "sound.mp3"
+            run_tool(
+                measure.audio_command(str(clip), str(sound), ffmpeg=str(found["ffmpeg"])),
+                timeout_s=300,
+                max_file_bytes=20_000_000,
+                cwd=work,
+            )
+            if sound.exists():
+                audio_b64 = base64.b64encode(sound.read_bytes()).decode("ascii")
     if not frames:
         raise HTTPException(status_code=422, detail=f"no frames could be read from {name}")
-    return {"frames": frames, "measurements": {**probe, **loud}}
+    return {
+        "frames": frames,
+        "measurements": {**probe, **loud},
+        **({"audio_b64": audio_b64, "audio_mime_type": "audio/mpeg"} if audio_b64 else {}),
+    }

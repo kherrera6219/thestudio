@@ -143,6 +143,27 @@
         "title": "LockBody",
         "type": "object"
       },
+      "ProduceBody": {
+        "properties": {
+          "redo_references": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Redo References",
+            "type": "array"
+          },
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Vault",
+            "type": "object"
+          }
+        },
+        "title": "ProduceBody",
+        "type": "object"
+      },
       "ProducerBody": {
         "properties": {
           "history": {
@@ -2487,7 +2508,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VaultBody"
+                "$ref": "#/components/schemas/ProduceBody"
               }
             }
           },

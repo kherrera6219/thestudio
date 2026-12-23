@@ -929,6 +929,10 @@ export type OperationsAgentRecord = {
   online?: boolean;
   /** Studio roles only: the build-out PR that brings the role online. */
   online_in_build_pr?: number;
+  /** How the job gets done: its own model calls, another role's, or a fixed studio step. */
+  runs_as?: "model" | "shared" | "step";
+  /** Set when `runs_as` is "shared": the role that covers this one. */
+  done_by?: string | null;
 };
 
 export type OperationsAgentsSnapshot = {
