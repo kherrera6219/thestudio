@@ -21,6 +21,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Character voices** from the brief reach the prompts of dialogue shots.
 - **Agents page.** Roles show as busy only while a step is running, instead of being guessed from the production's status, and each role says how its job gets done. Factory wording (pods, missions, synthesized) is gone, and the key setting shown for a role is the real one.
 - **Factory leftovers removed:** the twelve factory prompt assets, the PM, CEO and pod constants in the gateway, and factory wording in the model routing reasons. The protocol bus accepts `STUDIO-NN-…` sender ids.
+- **Dependency security:** `pypdf` 6.21.4 → 7.2.0 (CVE-2026-150312, uncontrolled resource use).
 - A production now makes a few more model calls: four or five before the script, one per reference image and two after the render.
 
 ### Documentation rewritten for theStudio (2026-12-21)
