@@ -16,6 +16,13 @@ bundle_exists() {
   [ -f "$dir/ca.crt" ] && [ -f "$dir/$base.crt" ] && [ -f "$dir/$base.key" ]
 }
 
+# Python 3.13+ verifies strictly and refuses a CA without the key usage extension.
+# Bundles made before this script added it have to be replaced.
+bundle_is_current() {
+  bundle_exists "$1" "$2" &&
+    openssl x509 -in "$1/ca.crt" -noout -text | grep -q "Certificate Sign"
+}
+
 generate_bundle() {
   dir="$1"
   base="$2"
@@ -27,7 +34,8 @@ generate_bundle() {
   rm -f "$dir"/ca.crt "$dir"/ca.key "$dir"/ca.srl "$dir"/"$base".crt "$dir"/"$base".csr "$dir"/"$base".ext "$dir"/"$base".key
 
   openssl genrsa -out "$dir/ca.key" 2048 >/dev/null 2>&1
-  openssl req -x509 -new -nodes -key "$dir/ca.key" -sha256 -days 825 -out "$dir/ca.crt" -subj "/CN=$ca_name" >/dev/null 2>&1
+  openssl req -x509 -new -nodes -key "$dir/ca.key" -sha256 -days 825 -out "$dir/ca.crt" -subj "/CN=$ca_name" \
+    -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
   openssl genrsa -out "$dir/$base.key" 2048 >/dev/null 2>&1
   openssl req -new -key "$dir/$base.key" -out "$dir/$base.csr" -subj "/CN=$common_name" >/dev/null 2>&1
 
@@ -35,6 +43,8 @@ generate_bundle() {
 subjectAltName=$san
 keyUsage=digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid
 EOF
 
   openssl x509 -req \
@@ -54,7 +64,7 @@ EOF
 ensure_dir "$postgres_dir"
 ensure_dir "$redis_dir"
 
-if [ "$force" != "--force" ] && bundle_exists "$postgres_dir" "server" && bundle_exists "$redis_dir" "redis"; then
+if [ "$force" != "--force" ] && bundle_is_current "$postgres_dir" "server" && bundle_is_current "$redis_dir" "redis"; then
   echo "Dev TLS certs already exist. Use --force to regenerate."
   exit 0
 fi
@@ -63,3 +73,4 @@ generate_bundle "$postgres_dir" "server" "postgres" "theFactory Postgres Dev CA"
 generate_bundle "$redis_dir" "redis" "redis" "theFactory Redis Dev CA" "DNS:redis,DNS:localhost,IP:127.0.0.1"
 
 echo "Generated local TLS certs under deploy/.local/postgres-certs and deploy/.local/redis-certs."
+echo "If postgres, pgbouncer or redis is running, restart it to load the new files."

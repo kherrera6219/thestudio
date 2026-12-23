@@ -1,8 +1,8 @@
 # Repository Build Map
 
 Document version: 2026.12.23
-Generated at: 2026-12-23T07:17:47+00:00
-Repository root: `thestudio`
+Generated at: 2026-12-23T21:59:29+00:00
+Repository root: `tls`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
 
@@ -14,13 +14,13 @@ This map is generated from the current filesystem so it can be reproduced and re
 
 ## Summary
 
-- Directories included: `144`
-- Files included: `1132`
+- Directories included: `142`
+- Files included: `1112`
 
 ## Tree
 
 ```text
-thestudio
+tls
 ├── .github
 │   ├── ISSUE_TEMPLATE
 │   │   ├── bug_report.md
@@ -35,26 +35,6 @@ thestudio
 │   ├── CODEOWNERS
 │   ├── dependabot.yml
 │   └── PULL_REQUEST_TEMPLATE.md
-├── .mypy_cache
-│   ├── 3.14
-│   │   ├── cache.0.db
-│   │   ├── cache.1.db
-│   │   ├── cache.10.db
-│   │   ├── cache.11.db
-│   │   ├── cache.12.db
-│   │   ├── cache.13.db
-│   │   ├── cache.14.db
-│   │   ├── cache.15.db
-│   │   ├── cache.2.db
-│   │   ├── cache.3.db
-│   │   ├── cache.4.db
-│   │   ├── cache.5.db
-│   │   ├── cache.6.db
-│   │   ├── cache.7.db
-│   │   ├── cache.8.db
-│   │   └── cache.9.db
-│   ├── .gitignore
-│   └── CACHEDIR.TAG
 ├── apps
 │   └── mission-control
 │       ├── app
@@ -213,7 +193,6 @@ thestudio
 │       ├── .gitignore
 │       ├── .npmrc
 │       ├── .nvmrc
-│       ├── AGENTS.md
 │       ├── Dockerfile
 │       ├── eslint.config.mjs
 │       ├── lighthouserc.json
@@ -226,7 +205,6 @@ thestudio
 │       ├── proxy.ts
 │       ├── README.md
 │       ├── tsconfig.json
-│       ├── tsconfig.tsbuildinfo
 │       └── vitest.config.mts
 ├── assets
 │   └── design-tokens
@@ -1165,6 +1143,7 @@ thestudio
 │   │   ├── test_check_coverage_thresholds.py
 │   │   ├── test_check_env_validation.py
 │   │   ├── test_compose_topology_unit.py
+│   │   ├── test_dev_tls_certs.py
 │   │   ├── test_dora_metrics_summary.py
 │   │   ├── test_export_agent_model_inventory.py
 │   │   ├── test_force_stop_volume_safety.py
@@ -1269,11 +1248,11 @@ thestudio
 │   │   ├── test_agent_auth.py
 │   │   └── test_agent_keys.py
 │   └── test_examples_schema.py
-├── .coverage
 ├── .dockerignore
 ├── .editorconfig
 ├── .env.enterprise.example
 ├── .env.example
+├── .git
 ├── .git-blame-ignore-revs
 ├── .gitattributes
 ├── .gitignore
@@ -1287,7 +1266,6 @@ thestudio
 ├── CODE_OF_CONDUCT.md
 ├── conftest.py
 ├── CONTRIBUTING.md
-├── coverage.xml
 ├── LICENSE
 ├── Makefile
 ├── MIGRATION.md

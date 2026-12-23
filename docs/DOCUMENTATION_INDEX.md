@@ -52,7 +52,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.1 | 2026-12-23 | Canonical |
 | TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.1 | 2026-12-23 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.1 | 2026-12-23 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.2 | 2026-12-23 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use
@@ -62,7 +62,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.01 | [theStudio Setup Guide](setup/README.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-1.02 | [Step 01 — Prerequisites and Clone](setup/01-prerequisites-and-clone.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-1.03 | [Step 02 — Environment and Secrets](setup/02-environment-and-secrets.md) | 2.1 | 2026-12-23 | Canonical |
-| TS-1.04 | [Step 03 — TLS Certificates](setup/03-tls-certificates.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.04 | [Step 03 — TLS Certificates](setup/03-tls-certificates.md) | 2.1 | 2026-12-23 | Canonical |
 | TS-1.05 | [Step 04 — Launch and Verify the Stack](setup/04-launch-and-verify-stack.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.1 | 2026-12-23 | Canonical |
 | TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.0 | 2026-12-21 | Canonical |
