@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Final
 
+from .playbooks import core_lines
 from .roster import covered_by
 
 TYPE_LABELS: Final[dict[str, str]] = {
@@ -448,7 +449,8 @@ def _key(value: object) -> str:
 def guidance(role: str, content_type: object = "", visual_style: object = "") -> list[str]:
     """The lines a role's prompt carries for this kind of production; empty when unknown.
 
-    Includes the guidance of the roles this one covers.
+    Includes the guidance of the roles this one covers, and the role's sections of the project
+    type's core playbook (``playbooks.py``).
     """
     kind, style = _key(content_type), _key(visual_style)
     roles = (role, *covered_by(role))
@@ -462,6 +464,7 @@ def guidance(role: str, content_type: object = "", visual_style: object = "") ->
     return [
         f"For this kind of production ({', '.join(labels)}):",
         *(f"- {line}" for line in dict.fromkeys(lines)),
+        *core_lines(role, kind),
     ]
 
 

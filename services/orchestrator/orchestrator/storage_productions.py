@@ -473,6 +473,79 @@ def get_shot_plan(settings: Settings, production_id: str) -> list[dict[str, Any]
     ]
 
 
+def production_progress(settings: Settings, production_id: str) -> dict[str, Any]:
+    """What has been made so far, as few small rows: the facts behind the status sheet.
+
+    A shot carries its Creative QC verdict only until it is filmed again, or until the
+    client selects a different take.
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) FROM production_scenes WHERE production_id = %s", (production_id,)
+        )
+        scenes = int(cur.fetchone()[0])
+        cur.execute(
+            """
+                SELECT s.shot_id, s.status, s.duration_s,
+                       CASE WHEN COALESCE(t.asset_id, s.metadata_json->'qc'->>'asset_id')
+                                 = s.metadata_json->'qc'->>'asset_id'
+                             AND NOT EXISTS (
+                                SELECT 1 FROM production_assets a
+                                WHERE a.shot_id = s.shot_id AND a.kind = 'video'
+                                  AND a.created_at
+                                      > (s.metadata_json->'qc'->>'at')::timestamptz
+                             )
+                            THEN s.metadata_json->'qc' END
+                FROM production_shots s
+                JOIN production_scenes c ON c.scene_id = s.scene_id
+                LEFT JOIN production_takes t ON t.take_id = s.selected_take_id
+                WHERE s.production_id = %s
+                ORDER BY c.ordinal, s.ordinal
+                """,
+            (production_id,),
+        )
+        shots = [
+            {
+                "id": pr.plan_id(row[0]),
+                "status": row[1],
+                "duration_s": row[2],
+                "qc": _json_to_dict(row[3]),
+            }
+            for row in cur.fetchall()
+        ]
+        cur.execute(
+            """
+                SELECT metadata_json->>'subject', metadata_json->'art_review'
+                FROM production_assets
+                WHERE production_id = %s AND role IN ('character_ref', 'location_ref')
+                  AND uri NOT LIKE 'purged://%%'
+                  AND COALESCE(metadata_json->>'subject', '') <> ''
+                  AND COALESCE(metadata_json->'art_review'->>'verdict', '') <> 'replaced'
+                ORDER BY created_at, asset_id
+                """,
+            (production_id,),
+        )
+        references = {
+            row[0]: {"subject": row[0], **_json_to_dict(row[1])} for row in cur.fetchall()
+        }
+        cur.execute(
+            """
+                SELECT role, COUNT(DISTINCT COALESCE(shot_id, asset_id))
+                FROM production_assets
+                WHERE production_id = %s AND uri NOT LIKE 'purged://%%'
+                GROUP BY role
+                """,
+            (production_id,),
+        )
+        assets = {row[0]: int(row[1]) for row in cur.fetchall()}
+    return {
+        "scenes": scenes,
+        "shots": shots,
+        "references": list(references.values()),
+        "assets": assets,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Assets and takes
 # ---------------------------------------------------------------------------

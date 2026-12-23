@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-23
 Status: Canonical
 
@@ -10,6 +10,15 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Film playbooks and a shared status sheet (2026-12-23)
+
+- **Playbooks for five project types.** Stories, explainers, faceless videos, ads and music videos each have a core playbook. Every role that works from it always gets its sections; no search is involved.
+- **26 how-to guides in the knowledge lake** (openings, shots a video model can make, character consistency, dialogue, narration, sound, captions, flashing safety and more). A search in PostgreSQL gives each role up to three that fit its job. Written in the studio's own words, with sources and a review date in each pack.
+- **Production status sheet.** Before each job on a production, a role reads what was decided, what is finished, what is still open and what comes next, straight from the records. Creative QC and the Art Reviewer are not shown their own earlier verdicts. The production page shows the same sheet (`GET /v1/productions/{id}/status-sheet`).
+- **Legal gets neither**, so its verdict rests on the material alone. If the sheet or the lake cannot be read, the role works from its task alone.
+- Prompts are longer again, so each text model call costs somewhat more.
+- Migration V018 adds `knowledge_packs`, `knowledge_revisions` and `knowledge_documents`.
 
 ### Full personas for all 38 roles (2026-12-23)
 

@@ -1,19 +1,57 @@
-# Qdrant, Neo4j and Embeddings
+# Knowledge Lake, Qdrant, Neo4j and Embeddings
 
 Document number: TS-4.07
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers, operators
 
-theStudio inherited theFactory's "knowledge lake": Qdrant for vectors, Neo4j for a graph,
-and an embedding client. **No studio code reads or writes them today.** Both databases
-are started by Compose and checked for readiness, and their client modules are kept, but
-the story bible, references and series reuse are stored in PostgreSQL and searched by
-token matching (`studio/bible.py`). Milvus, theFactory's second vector store, was removed
-in build-out PR 10e.
+The knowledge lake holds what the studio's AI agents should know before they start. Today
+that is the film playbooks, kept in PostgreSQL. What the crew has done on a production is not
+in the lake: each agent reads that from the production's own records, on the status sheet.
+Lessons from finished productions are planned and not built.
 
-## What runs
+## Film playbooks
+
+The files are in `services/orchestrator/orchestrator/knowledge/film/`: five **core playbooks**
+(story, explainer, faceless channel, ad, music video) and 26 **how-to guides**, written in the
+studio's own words with their sources listed in each file. The README there says how to change
+them. `manifest.json` gives the pack's version, its review date and who each guide is for.
+
+| | Core playbook | How-to guides |
+|---|---|---|
+| Who gets it | Every role that calls a model, except Legal; the Director of Photography gets guides only | The same roles, when a guide fits |
+| How it arrives | Read from the release and added to the role's guidance (`studio/playbooks.py`, `core_lines`) | Searched in PostgreSQL for each model call on a production |
+| How much | The sections that role works from (`CORE_SECTIONS`) | Up to three whole guides, 4,200 characters in all |
+| If the database fails | Still there | Left out; the role works without them |
+
+**Publishing.** At startup the orchestrator publishes the pack (`storage_knowledge.publish`,
+tables from V018). A revision is named after the exact text, never changed, and one revision
+is active. An older release makes its own revision active again. This follows theFactory's
+knowledge packs, without the staging step: a pack is reviewed in its pull request.
+
+**Search.** Role, project type, look and tier must match first. Then PostgreSQL full-text
+search ranks by what the job needs (the task, vertical video, characters, open notes), and
+less by words from the brief. The log names the guides each call was given.
+
+## Status sheet
+
+`studio_context.py` puts one page of facts ahead of the task in every model call made for a
+production: stage, what was decided, what is done, open notes and what comes next. It is built
+fresh from PostgreSQL (`studio/status_sheet.py`, `storage_productions.production_progress`) and
+labelled as information, not instructions. Creative QC and the Art Reviewer are not shown their
+own earlier verdicts. Legal gets no sheet and no guides. The production page and
+`GET /v1/productions/{production_id}/status-sheet` show the same sheet.
+
+## Qdrant, Neo4j and embeddings
+
+theStudio also inherited theFactory's Qdrant (vectors), Neo4j (graph) and an embedding client.
+**No studio code reads or writes them today.** Both databases are started by Compose and
+checked for readiness, and their client modules are kept, but the playbooks, story bible,
+references and series reuse are in PostgreSQL. With 26 guides, full-text search is enough.
+Milvus, theFactory's second vector store, was removed in build-out PR 10e.
+
+### What runs
 
 | Piece | Where | Used for now |
 |---|---|---|
@@ -23,7 +61,7 @@ in build-out PR 10e.
 | `neo4j_store.py` | orchestrator | `neo4j_ready`, plus unused writers and queries keyed by mission id |
 | `knowledge_embeddings.py` | orchestrator | Embedding config and `vector_for_content`, used only by `qdrant_store` |
 
-## Settings
+### Settings
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -34,7 +72,7 @@ in build-out PR 10e.
 | `KNOWLEDGE_EMBEDDING_PROVIDER` | `gemini` | `gemini`, `openai` or `deterministic` (hash vectors, no API call) |
 | `KNOWLEDGE_EMBEDDING_MODEL` | empty | Empty picks `gemini-embedding-2` or `text-embedding-3-large` |
 
-## Options
+### Options
 
 Two ways forward, tracked in [CURRENT_TODO.md](CURRENT_TODO.md):
 

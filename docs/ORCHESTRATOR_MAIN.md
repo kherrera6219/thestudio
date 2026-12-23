@@ -1,7 +1,7 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers and maintainers
@@ -31,7 +31,8 @@ Startup, in order:
 1. Default thread pool of 20 workers (storage calls run in threads).
 2. `_initialize_app_state(app)`.
 3. `storage.init_connection_pool(settings)` (failure is logged; readiness stays false).
-4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V017`.
+4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V018`, publish the film playbooks
+   (a failure is logged and startup goes on).
 5. `run_provider_preflight(settings)`.
 6. `load_prompt_assets()` into the prompt registry (theStudio ships no asset files).
 7. Start the self-heal loop, the heartbeat loop and the protocol bus consumer.

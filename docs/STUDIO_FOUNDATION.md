@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -131,6 +131,14 @@ the studio roster is the only one.
   approach for each content type and visual style. Task prompts add it once the brief is
   known, so the system prompt stays the same on every call and can be cached. Fixed-step
   roles have a persona and guidance on the Agents page, but no model reads them.
+- **Playbooks.** `knowledge/film/` holds a core playbook for each project type and 26 how-to
+  guides. A role's sections of the core playbook are part of its guidance and always reach it.
+  The guides are published to the knowledge lake in PostgreSQL, and a search picks up to three
+  for each job. See [KNOWLEDGE_LAKE_AND_EMBEDDINGS.md](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md).
+- **Status sheet.** Before each model call on a production, the role reads one page of facts
+  from the records: decided, done, open notes, next (`studio/status_sheet.py`,
+  `studio_context.py`). Work done for an earlier version of the brief is left out. Creative QC
+  and the Art Reviewer do not see their own earlier verdicts, and Legal sees no sheet or guides.
 - **Models.** Each role has a tier (`studio/roster.py` `STUDIO_MODEL_TIER`): flagship,
   advanced or economy, from the build plan. It resolves to a model the same way the
   factory's tiers do (Gemini 4 Carbon, Neon or Hydrogen; the matching OpenAI and Claude
