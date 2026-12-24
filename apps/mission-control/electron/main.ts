@@ -7,8 +7,9 @@ import { app, BrowserWindow, dialog, ipcMain, Notification, session, shell } fro
 import { setupTray, type TrayController } from "./tray";
 import { setupUpdater } from "./updater";  // version IPC only — auto-update disabled
 import { installCrashHandlers, generateDiagnostics, recordProcessIncident } from "./diagnostics";
-import { IPC_CHANNELS } from "../app/lib/electron-bridge";
+import { IPC_CHANNELS, type VideoFileResult } from "../app/lib/electron-bridge";
 import { desktopTlsMounts } from "./tls-certs";
+import { clearPlaybackCopies, playbackCopy, saveVideo, videoSource } from "./video-files";
 import { generateEnvFile, releaseModelDefaults, upsertEnvValues, type LlmProviderKeys } from "./env-generator";
 import {
   SETUP_WIZARD_CHANNELS,
@@ -68,6 +69,8 @@ const AUTOSTART_NAME = "com.thestudio.console";
 const DOCKER_DESKTOP_URL = "https://docs.docker.com/desktop/setup/install/windows-install/";
 
 let mainWindow: BrowserWindow | null = null;
+/** Where the console is served; videos are fetched through its gateway proxy. */
+let consoleUrl = "";
 let statusWindow: BrowserWindow | null = null;
 let embeddedServerProcess: ChildProcess | null = null;
 let tray: TrayController | null = null;
@@ -741,6 +744,7 @@ async function createWindow(): Promise<void> {
   let appUrl: string;
   try {
     appUrl = isDev ? `http://localhost:${NEXT_DEV_PORT}` : await startEmbeddedServer();
+    consoleUrl = appUrl;
   } catch (error) {
     console.error("Failed to start embedded Next.js server:", error);
     dialog.showErrorBox(
@@ -1034,6 +1038,47 @@ app.whenReady().then(async () => {
     }
     await shell.openPath(targetDir);
   });
+
+  // ── IPC: Videos ─────────────────────────────────────────────────────────
+  // The default session carries the operator cookie and the desktop header.
+  const fetchVideo = (url: string) => session.defaultSession.fetch(url, { credentials: "include" });
+  const playbackFolder = path.join(app.getPath("temp"), "theStudio playback");
+  void clearPlaybackCopies(playbackFolder);
+
+  const videoResult = async (what: string, work: () => Promise<VideoFileResult>): Promise<VideoFileResult> => {
+    try {
+      return await work();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logLine(`${what} failed: ${message}`);
+      return { error: message };
+    }
+  };
+
+  ipcMain.handle(IPC_CHANNELS.VIDEO_SAVE, (_, request: unknown) =>
+    videoResult("save video", async () => {
+      const saved = await saveVideo(videoSource(consoleUrl, request), fetchVideo, playbackFolder, async (fileName, extension) => {
+        const options = {
+          title: "Save video",
+          defaultPath: path.join(app.getPath("videos"), fileName),
+          filters: [{ name: "Video", extensions: [extension.slice(1)] }],
+        };
+        const choice = mainWindow
+          ? await dialog.showSaveDialog(mainWindow, options)
+          : await dialog.showSaveDialog(options);
+        return choice.canceled ? null : choice.filePath;
+      });
+      return saved ? { path: saved } : { cancelled: true };
+    }),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.VIDEO_OPEN, (_, request: unknown) =>
+    videoResult("open video", async () => {
+      const copy = await playbackCopy(videoSource(consoleUrl, request), fetchVideo, playbackFolder);
+      const problem = await shell.openPath(copy);
+      return problem ? { error: `Windows could not open the video: ${problem}` } : { path: copy };
+    }),
+  );
 
   // ── IPC: 7E App info ────────────────────────────────────────────────────
   ipcMain.handle(IPC_CHANNELS.APP_PLATFORM, () => process.platform);

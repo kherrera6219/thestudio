@@ -2556,6 +2556,29 @@ button:disabled,
   margin: 0.75rem 0 1rem;
 }
 
+.video-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.video-actions-error {
+  color: var(--danger);
+}
+
+.shot-player {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.shot-player video {
+  max-width: 100%;
+  max-height: 60vh;
+  background: #000;
+}
+
 .change-plan {
   display: grid;
   gap: 12px;

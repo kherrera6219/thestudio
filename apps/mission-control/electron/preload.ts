@@ -14,7 +14,7 @@
  */
 
 import { contextBridge, ipcRenderer } from "electron";
-import { IPC_CHANNELS } from "../app/lib/electron-bridge";
+import { IPC_CHANNELS, type VideoFileRequest, type VideoFileResult } from "../app/lib/electron-bridge";
 
 contextBridge.exposeInMainWorld("electronAPI", {
 
@@ -55,6 +55,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // ── 7F: Shell — open artifact directory ─────────────────────────────────
   openArtifactDir: (dirPath: string): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.SHELL_OPEN_ARTIFACT_DIR, dirPath),
+
+  // ── Videos ────────────────────────────────────────────────────────────
+  saveVideo: (request: VideoFileRequest): Promise<VideoFileResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.VIDEO_SAVE, request),
+
+  openVideo: (request: VideoFileRequest): Promise<VideoFileResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.VIDEO_OPEN, request),
 
   // ── Misc ──────────────────────────────────────────────────────────────
   getPlatform: (): Promise<"darwin" | "win32" | "linux"> =>

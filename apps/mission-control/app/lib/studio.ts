@@ -1,6 +1,12 @@
 /** Small display helpers for the studio console pages (build-out PR 9). */
 
-import type { StudioArtDecision, StudioChange, StudioChangeKind, StudioChangePlan } from "./api-client";
+import type {
+  StudioArtDecision,
+  StudioAsset,
+  StudioChange,
+  StudioChangeKind,
+  StudioChangePlan,
+} from "./api-client";
 
 export type StudioTone = "healthy" | "warning" | "critical" | "info" | "neutral";
 
@@ -120,6 +126,23 @@ export function artDecisions(pipeline: unknown): StudioArtDecision[] {
     (item): item is StudioArtDecision =>
       typeof item === "object" && item !== null && (item as { art_review?: unknown }).art_review === true,
   );
+}
+
+/**
+ * The clips filmed for each shot, first take first. Dry-run placeholders and
+ * files the cleanup removed have nothing to play, so they are left out.
+ */
+export function takesByShot(assets: StudioAsset[]): Map<string, StudioAsset[]> {
+  const takes = new Map<string, StudioAsset[]>();
+  for (const asset of assets) {
+    if (asset.kind === "video" && asset.shot_id && asset.uri.startsWith("s3://")) {
+      takes.set(asset.shot_id, [...(takes.get(asset.shot_id) ?? []), asset]);
+    }
+  }
+  for (const list of takes.values()) {
+    list.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  }
+  return takes;
 }
 
 export const CHANGE_LABELS: Record<StudioChangeKind, string> = {

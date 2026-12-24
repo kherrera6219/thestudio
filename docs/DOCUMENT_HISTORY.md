@@ -19,6 +19,11 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.10 | 2026-12-24 | CHANGELOG.md | Watch single shots, save videos, open them in your own player |
+| TS-1.11 | 2.2 | 2026-12-24 | docs/ELECTRON_INSTALLER.md | Watch single shots, save videos, open them in your own player |
+| TS-3.03 | 2.3 | 2026-12-24 | docs/ROUTES_REFERENCE.md | Watch single shots, save videos, open them in your own player |
+| TS-1.09 | 2.2 | 2026-12-24 | docs/user/GETTING_STARTED.md | Watch single shots, save videos, open them in your own player |
+| TS-1.10 | 2.1 | 2026-12-24 | docs/user/OPERATOR_GUIDE.md | Watch single shots, save videos, open them in your own player |
 | TS-0.10 | 2.9 | 2026-12-24 | CHANGELOG.md | The console is dark by default |
 | TS-1.13 | 1.1 | 2026-12-24 | docs/DESIGN_SYSTEM.md | The console is dark by default |
 | TS-8.03 | 2.2 | 2026-12-24 | docs/ACCESSIBILITY_STATEMENT.md | The console is dark by default |

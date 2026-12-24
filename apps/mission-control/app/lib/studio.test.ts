@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { StudioAsset } from "./api-client";
 import {
   artDecisions,
   capStop,
@@ -10,6 +11,7 @@ import {
   productionStatusLabel,
   productionStatusTone,
   shotVerdictTone,
+  takesByShot,
   timelineSegments,
   usd,
 } from "./studio";
@@ -95,6 +97,21 @@ describe("studio helpers", () => {
     expect(capStop(stopped("this $4.00 job would pass the $1,500.00 monthly cap"))).toBe("monthly");
     expect(capStop(stopped("the shoot is complete"))).toBeNull();
     expect(capStop({ cost_cap_usd: 5, metadata: {} })).toBeNull();
+  });
+
+  it("lists each shot's playable takes, first take first", () => {
+    const asset = (id: string, shot: string | null, at: string, extra: Partial<StudioAsset> = {}) =>
+      ({ asset_id: id, kind: "video", shot_id: shot, uri: `s3://b/${id}`, created_at: at, ...extra }) as StudioAsset;
+    const takes = takesByShot([
+      asset("b", "s1", "2026-12-24T10:05:00Z"),
+      asset("a", "s1", "2026-12-24T10:00:00Z"),
+      asset("dry", "s2", "2026-12-24T10:00:00Z", { uri: "dryrun://video/x.mp4" }),
+      asset("gone", "s2", "2026-12-24T10:00:00Z", { uri: "purged://gone" }),
+      asset("voice", "s2", "2026-12-24T10:00:00Z", { kind: "voice" }),
+      asset("loose", null, "2026-12-24T10:00:00Z"),
+    ]);
+    expect([...takes.keys()]).toEqual(["s1"]);
+    expect(takes.get("s1")?.map((take) => take.asset_id)).toEqual(["a", "b"]);
   });
 });
 

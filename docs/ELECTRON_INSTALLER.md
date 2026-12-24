@@ -1,8 +1,8 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.1
-Last updated: 2026-12-23
+Document version: 2.2
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators, release engineers, and console developers
 
@@ -49,6 +49,11 @@ The embedded console server listens on `127.0.0.1:47731`.
 theStudio Console*, *New Production*, *Screening*, *Show studio status*, *Start studio*,
 *Stop studio*, *Open logs folder*, *Start with Windows*, *Quit (studio keeps running)* and
 *Quit and stop studio*.
+
+**Videos.** *Save video* and *Open in my player* fetch the file through the embedded console
+server (`electron/video-files.ts`). The page can only name a production and an asset, and only
+MP4, MOV and WebM files are written. Copies opened in a player are in
+`%TEMP%\theStudio playback` and are cleared at the next start.
 
 **Uninstall.** Use the desktop or Start-menu uninstall icon, or Settings > Apps. The data page offers *Keep my data (recommended)*, which removes the
 containers and keeps productions, media, settings and the vault for a reinstall, or

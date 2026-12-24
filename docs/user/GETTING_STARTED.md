@@ -1,7 +1,7 @@
 # Getting Started with the theStudio Console
 
 Document number: TS-1.09
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators and new users
@@ -61,7 +61,7 @@ The full walk-through, including a no-cost dry run and spend limits, is
 |---|---|---|
 | Studio | **Home** | The box to start a production, what waits for you, productions by stage and system health |
 | Studio | **Productions** | The production list and monthly spend; each production's conversation with the Producer, brief, shot board, progress, cost and everything made so far |
-| Studio | **Screening** | The cut with its shot timeline, chapters, technical check, provenance and AI label, and the approve or send-back decision; act-by-act review for features |
+| Studio | **Screening** | The cut, to play, save or open in your own video app, with its shot timeline, chapters, technical check, provenance and AI label, and the approve or send-back decision; act-by-act review for features |
 | Monitor | **Crew** | The 38 studio roles, their model tier, heartbeat and current work |
 | Monitor | **Protocol bus** | Live protocol traffic |
 | Monitor | **Alerts** | Productions that need a person and system health alerts |

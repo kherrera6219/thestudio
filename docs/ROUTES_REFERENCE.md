@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-24
 Status: Canonical
 Audience: Developers and integrators
@@ -52,7 +52,7 @@ unless noted.
 | `POST` | `/v1/productions/{production_id}/acts/{act}/review` | Screen one act: approve it, or send the film back with notes on that act. |
 | `POST` | `/v1/productions/{production_id}/apply-changes` | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
 | `POST` | `/v1/productions/{production_id}/approve-estimate` | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
-| `GET` | `/v1/productions/{production_id}/assets` | Assets of a production (filter by kind). |
+| `GET` | `/v1/productions/{production_id}/assets` | Assets of a production, newest first (filter by kind; `limit` up to 1000, default 200). |
 | `GET` | `/v1/productions/{production_id}/assets/{asset_id}/content` | The stored bytes of one asset, for the player. |
 | `GET` | `/v1/productions/{production_id}/bible` | The production's story and style bible, with each subject's reference images. |
 | `GET` | `/v1/productions/{production_id}/changes` | The notes still open, the plan that waits for an answer and what is left to spend. |
