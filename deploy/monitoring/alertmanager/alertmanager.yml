@@ -19,5 +19,5 @@ receivers:
         send_resolved: true
   - name: pager
     webhook_configs:
-      - url: ${PAGER_WEBHOOK_URL}
+      - url_file: /tmp/pager-webhook-url
         send_resolved: true
