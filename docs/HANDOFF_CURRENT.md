@@ -1,8 +1,8 @@
 # Current Handoff
 
 Document number: TS-0.06
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
@@ -20,10 +20,16 @@ project. Nothing syncs back to theFactory.
 - Setting it up: [setup/README.md](setup/README.md)
 - Rules for coding agents: [../AGENTS.md](../AGENTS.md)
 
-## Where things stand (2026-12-21)
+## Where things stand (2026-12-24)
 
 - The 13-PR build-out (#57 to #100) and the gap work after it (#101 to #105) are merged.
 - PR #106 (merged 2026-12-21) moved the runtimes to Python 3.14 and Node 24 and tightened lint and typing.
+- Since then (#122 to #132): every idle crew role got a job, film playbooks and a status sheet
+  feed the agents, the Windows app installs with its own keys, the console has a new design
+  that opens dark, the Producer talks an idea through with you, screening notes become priced
+  shot changes, and videos can be played, saved and opened in another player.
+- PR #133 moved the console to Node 26 and brought the dependencies up to date. Redis 8 is the
+  one Dependabot update held back; see [CURRENT_TODO.md](CURRENT_TODO.md).
 - The documentation has been rewritten for theStudio; theFactory-era documents are in
   [archive/factory-era/](archive/factory-era/README.md).
 - No production has been made with paid provider calls yet. The first-run guide is

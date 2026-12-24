@@ -1,8 +1,8 @@
 # Observability Stack
 
 Document number: TS-5.03
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
 
@@ -129,10 +129,13 @@ qualification gates read alongside the metrics above.
 ## Pager routing
 
 Alertmanager sends `critical` and `high` alerts to `PAGER_WEBHOOK_URL` and the rest to a
-silent default receiver (`deploy/monitoring/alertmanager/alertmanager.yml`).
+silent default receiver (`deploy/monitoring/alertmanager/alertmanager.yml`). Alertmanager
+does not expand environment variables, so the container writes the URL to
+`/tmp/pager-webhook-url` when it starts and the receiver reads it with `url_file`. Until
+2026-12-24 the container used a flag Alertmanager does not have and exited on start.
 
 ```bash
-docker compose -f deploy/docker-compose.monitoring.yaml exec alertmanager printenv PAGER_WEBHOOK_URL
+docker compose -f deploy/docker-compose.monitoring.yaml exec alertmanager cat /tmp/pager-webhook-url
 curl http://localhost:9093/api/v2/receivers
 ```
 

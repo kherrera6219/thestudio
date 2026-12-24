@@ -1,8 +1,8 @@
 # theStudio Setup Guide
 
 Document number: TS-1.01
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators, developers, and anyone installing theStudio
 
@@ -26,7 +26,7 @@ model (Ollama or vLLM), but video, images, voice and music need a cloud provider
 
 | Step | Guide | What you do | Time |
 |---|---|---|---|
-| **01** | [Prerequisites and clone](01-prerequisites-and-clone.md) | Check Docker, Python 3.14 and Node 24, clone, set up `.venv` and the console's packages | 10 min |
+| **01** | [Prerequisites and clone](01-prerequisites-and-clone.md) | Check Docker, Python 3.14 and Node 26, clone, set up `.venv` and the console's packages | 10 min |
 | **02** | [Environment and secrets](02-environment-and-secrets.md) | Create `.env`, generate secrets, choose the text model provider, pass `check_env.py` | 5 min |
 | **03** | [TLS certificates](03-tls-certificates.md) | Make the local PostgreSQL and Redis certificates | 2 min |
 | **04** | [Launch and verify](04-launch-and-verify-stack.md) | Start the stack, check health and the roster, stop without losing data | 5 to 10 min |

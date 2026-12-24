@@ -1,8 +1,8 @@
 # Implementation Status
 
 Document number: TS-0.07
-Document version: 2.2
-Last updated: 2026-12-23
+Document version: 2.3
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
@@ -40,6 +40,7 @@ which returns placeholder media at no cost.
 | Provenance manifest, AI labels, C2PA signing | Done; the local test certificate is valid but not trusted by viewers | `studio/provenance.py`, `deploy/c2pa/` |
 | Screening, review, approval, delivery | Done | `studio_render.py`, console `/screening` |
 | Screening notes to priced shot changes | Done; no paid run yet | `studio/changes.py`, `studio_changes.py`, `storage_changes.py` |
+| Playing single shots, saving videos, opening them in another player | Done; opening in another player is in the desktop app only | console shot board and `/screening`, `apps/mission-control/electron/` |
 | Episodes and series reuse | Done; series is set through the API only | `studio/episode.py`, `studio/bible.py` |
 | Features (acts, trailer) | Done | `studio/feature.py` |
 | Console (web and Windows desktop) | Done | `apps/mission-control/` |
@@ -64,5 +65,5 @@ which returns placeholder media at no cost.
 
 ## Runtimes
 
-Python 3.14 (`python:3.14-slim-trixie`) and Node 24 (`node:24-alpine3.24`), both pinned by
-digest, since PR #106 (2026-12-21). CI also runs `ruff format --check` and `mypy`.
+Python 3.14 (`python:3.14-slim-trixie`) and Node 26 (`node:26-alpine3.24`), both pinned by
+digest. Python moved in PR #106 (2026-12-21) and Node in PR #133 (2026-12-24). CI also runs `ruff format --check` and `mypy`.

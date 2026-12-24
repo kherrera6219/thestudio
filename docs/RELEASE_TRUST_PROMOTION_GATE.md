@@ -1,8 +1,8 @@
 # Release Trust and Promotion Gate
 
 Document number: TS-6.10  
-Document version: 2.0  
-Last updated: 2026-12-21  
+Document version: 2.1  
+Last updated: 2026-12-24  
 Status: Canonical  
 Audience: Maintainers, release owners, and auditors
 
@@ -19,7 +19,8 @@ Define and enforce signed release-trust controls so theStudio promotions fail cl
    - Generates provenance attestation with `actions/attest-build-provenance@v2`.
    - Verifies attestation with `gh attestation verify`.
    - Signs the release manifest and SBOM blobs with `cosign sign-blob`.
-   - Verifies the resulting cosign certificates and signatures before policy evaluation.
+   - Verifies the resulting cosign bundles before policy evaluation. cosign 3 puts the signature,
+     the certificate and the transparency-log entry in one `*.sigstore.json` file.
    - Exports a machine-readable agent model inventory.
    - Summarizes qualification evidence against policy thresholds.
    - Evaluates promotion policy using `scripts/promotion_gate.py`.
@@ -54,7 +55,8 @@ theFactory also fed mission-artifact and dedicated-agent canary evidence into th
 - `attestation-verification.txt`:
   - attestation verification output
 - `reports/cosign/*`:
-  - release-manifest and SBOM signatures, certificates, and verification logs
+  - release-manifest and SBOM bundles (`release-manifest.sigstore.json`, `sbom.sigstore.json`) and
+    verification logs
 - `promotion-decision.json`:
   - allow/deny decision and rejection reasons
 - `agent-model-inventory.json`:

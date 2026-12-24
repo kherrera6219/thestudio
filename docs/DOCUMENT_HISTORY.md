@@ -19,6 +19,20 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.01 | 2.1 | 2026-12-24 | README.md | Current pipeline, screening changes and playback; Node 26 |
+| TS-6.02 | 2.4 | 2026-12-24 | AGENTS.md | Node 26 |
+| TS-7.01 | 2.2 | 2026-12-24 | SECURITY.md | Node 26 image |
+| TS-1.01 | 2.1 | 2026-12-24 | docs/setup/README.md | Node 26 |
+| TS-1.02 | 2.1 | 2026-12-24 | docs/setup/01-prerequisites-and-clone.md | Node 26 |
+| TS-1.09 | 2.3 | 2026-12-24 | docs/user/GETTING_STARTED.md | Node 26 |
+| TS-6.10 | 2.1 | 2026-12-24 | docs/RELEASE_TRUST_PROMOTION_GATE.md | cosign 3 signs to bundles |
+| TS-5.03 | 2.1 | 2026-12-24 | docs/OBSERVABILITY_STACK.md | Alertmanager reads the pager URL from a file |
+| TS-5.05 | 2.1 | 2026-12-24 | docs/OBJECT_STORE_MIGRATION.md | SeaweedFS 4.58 |
+| TS-0.08 | 2.4 | 2026-12-24 | docs/CURRENT_TODO.md | Remaining upgrades and API-only gaps |
+| TS-0.07 | 2.3 | 2026-12-24 | docs/IMPLEMENTATION_STATUS.md | Playback, dark default, Node 26 and dependency updates |
+| TS-0.06 | 2.1 | 2026-12-24 | docs/HANDOFF_CURRENT.md | State on 2026-12-24 |
+| TS-3.04 | 2.2 | 2026-12-24 | docs/SETTINGS_REFERENCE.md | Added the less common settings |
+| TS-0.10 | 2.11 | 2026-12-24 | CHANGELOG.md | Dependency updates, Alertmanager fix and documentation refresh |
 | TS-0.10 | 2.10 | 2026-12-24 | CHANGELOG.md | Watch single shots, save videos, open them in your own player |
 | TS-1.11 | 2.2 | 2026-12-24 | docs/ELECTRON_INSTALLER.md | Watch single shots, save videos, open them in your own player |
 | TS-3.03 | 2.3 | 2026-12-24 | docs/ROUTES_REFERENCE.md | Watch single shots, save videos, open them in your own player |

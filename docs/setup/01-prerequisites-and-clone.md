@@ -1,8 +1,8 @@
 # Step 01 — Prerequisites and Clone
 
 Document number: TS-1.02
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators and developers
 
@@ -29,7 +29,7 @@ On Windows, give WSL 2 enough memory in `%USERPROFILE%\.wslconfig` (`memory=10GB
 | Git | 2.40+ | `git --version` |
 | Docker and Compose | Docker 24+, Compose v2.20+ | `docker --version`, `docker compose version` |
 | Python | 3.14+ | `python --version` |
-| Node.js and npm | Node 24+, npm 10+ | `node --version`, `npm --version` |
+| Node.js and npm | Node 26 recommended, 24 or newer works; npm 10+ | `node --version`, `npm --version` |
 | GNU Make (optional on Windows) | any | `make --version` |
 
 FFmpeg is not needed on the host: rendering runs inside the `render-worker` container.

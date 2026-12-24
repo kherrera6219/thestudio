@@ -1,7 +1,7 @@
 <!--
 Document number: TS-0.01
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Everyone
 -->
@@ -15,7 +15,7 @@ Audience: Everyone
 
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.14%2B-blue)](pyproject.toml)
-[![Node](https://img.shields.io/badge/node-24%2B-blue)](apps/mission-control/package.json)
+[![Node](https://img.shields.io/badge/node-26%2B-blue)](apps/mission-control/package.json)
 
 </div>
 
@@ -35,8 +35,8 @@ Audience: Everyone
 4. **QC and redos.** Creative QC watches every shot against the brief, and a failed shot is regenerated alone, within a redo budget.
 5. **Narration and sound.** Narration, sound effects under each shot, and an original score.
 6. **Render.** The render worker (FFmpeg on a network with no route out) assembles the cut and makes one master per platform shape, with captions, chapters and a thumbnail.
-7. **Screening.** You watch each master and approve it or send it back with notes.
-8. **Masters.** Approved masters carry a provenance manifest, an embedded AI-generated tag and, when a signer is set up, C2PA Content Credentials. Uploading to platforms is manual for now.
+7. **Screening.** You watch each master and approve it or send it back with notes. The Director turns your notes into a priced list of changes, and only the shots you agree to are made again.
+8. **Masters.** Approved masters carry a provenance manifest, an embedded AI-generated tag and, when a signer is set up, C2PA Content Credentials. Save the videos from the console; uploading to platforms is manual for now.
 
 ## Production tiers
 
@@ -82,7 +82,7 @@ Generation runs on cloud models through their APIs, and each provider is swappab
 
 ## Quick start
 
-The full guide is in [`docs/setup/README.md`](docs/setup/README.md). You need Docker Desktop, Python 3.14 and Node 24.
+The full guide is in [`docs/setup/README.md`](docs/setup/README.md). You need Docker Desktop, Python 3.14 and Node 26 (24 also works).
 
 ```bash
 git clone https://github.com/kherrera6219/thestudio.git

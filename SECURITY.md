@@ -1,7 +1,7 @@
 # Security Policy
 
 Document number: TS-7.01
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-24
 Status: Canonical
 
@@ -79,7 +79,7 @@ Content, rights and spend controls specific to theStudio are listed in
 
 - Service containers run as the non-root user `appuser` (uid 10001) with
   `no-new-privileges:true` and `cap_drop: [ALL]`.
-- Images are `python:3.14-slim-trixie` and `node:24-alpine3.24`, pinned by digest.
+- Images are `python:3.14-slim-trixie` and `node:26-alpine3.24`, pinned by digest.
 - The render worker (FFmpeg) sits only on the internal `render-net` network, needs its own
   key and limits input size.
 

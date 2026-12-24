@@ -1,7 +1,7 @@
 # Getting Started with the theStudio Console
 
 Document number: TS-1.09
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators and new users
@@ -13,7 +13,7 @@ installing the stack, see [`../setup/README.md`](../setup/README.md).
 
 - Docker Desktop with Compose v2
 - Python 3.14 or newer
-- Node.js 24 or newer
+- Node.js 24 or newer (26 recommended)
 - a populated `.env` file derived from [`.env.example`](../../.env.example)
 
 ## Start the stack

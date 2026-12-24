@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-24
 Status: Canonical
 
@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Dependency updates and documentation refresh (2026-12-24)
+
+- 36 Dependabot updates in one change: FastAPI 0.168.3, OpenTelemetry 1.46.2, boto3 1.45.3, TypeScript 7.1.2, Electron 45.8.2, SeaweedFS 4.58, Jaeger 1.60, Alertmanager 0.35.1, docker-socket-proxy 0.5.0 and the GitHub Actions. Redis 8 is held back because it cannot be undone on existing data.
+- The console image and CI run on Node 26 LTS. Node 24 still works for development.
+- **Alertmanager starts again.** It was given a flag it does not have and exited; the pager URL now comes from a file written at start.
+- **Release signing** uses cosign 3 bundles (`*.sigstore.json`) instead of separate signature and certificate files.
+- Documentation brought up to date with everything merged since 2026-12-21; the settings reference now lists the less common settings.
 
 ### Watch single shots, save videos, open them in your own player (2026-12-24)
 

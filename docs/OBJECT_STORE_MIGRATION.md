@@ -1,8 +1,8 @@
 # Object store: MinIO → SeaweedFS
 
 Document number: TS-5.05
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Implemented (compose default); local data migration is an operator step
 Audience: Maintainers and operators
 
@@ -68,6 +68,10 @@ completion; it is the youngest of the three.
 
 The S3 API, port 9000, the bucket names and every orchestrator code path are
 unchanged. `OBJECT_STORAGE_ENDPOINT` defaults to `http://object-store:9000`.
+
+The pinned version moved from 4.47 to 4.58 on 2026-12-24. Objects written by 4.47, including
+one under a COMPLIANCE lock, read back unchanged on 4.58, and deleting the locked version was
+still refused. The full table above was not run again.
 
 ## Migrating an existing local stack
 

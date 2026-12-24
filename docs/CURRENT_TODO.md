@@ -1,8 +1,8 @@
 # Current TODO
 
 Document number: TS-0.08
-Document version: 2.3
-Last updated: 2026-12-23
+Document version: 2.4
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
@@ -42,4 +42,7 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 - [ ] Platform uploads (publishing is manual for now).
 - [ ] Lip sync beyond what Veo's own audio gives.
-- [ ] Data migrations for Postgres 16 to 17+ and Redis 7.2 to 8, and replace Jaeger 1.x.
+- [ ] Upgrade Redis 7.2 to 8 (Dependabot #121). Redis 8 opens the 7.2 data as it is, but 7.2 cannot
+      open it afterwards.
+- [ ] Migrate Postgres 16 to 17 or newer (needs a dump and restore), and replace Jaeger 1.x,
+      which is out of support.
