@@ -19,9 +19,10 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
-| TS-0.10 | 2.8 | 2026-12-24 | CHANGELOG.md | The console is dark by default |
+| TS-0.10 | 2.9 | 2026-12-24 | CHANGELOG.md | The console is dark by default |
 | TS-1.13 | 1.1 | 2026-12-24 | docs/DESIGN_SYSTEM.md | The console is dark by default |
 | TS-8.03 | 2.2 | 2026-12-24 | docs/ACCESSIBILITY_STATEMENT.md | The console is dark by default |
+| TS-0.10 | 2.8 | 2026-12-24 | CHANGELOG.md | Windows app: separate operator and internal service keys |
 | TS-0.10 | 2.7 | 2026-12-24 | CHANGELOG.md | Fixes from the error sweep and code review |
 | TS-0.09 | 2.5 | 2026-12-24 | docs/STUDIO_FOUNDATION.md | Fixes from the error sweep and code review |
 | TS-3.03 | 2.2 | 2026-12-24 | docs/ROUTES_REFERENCE.md | Fixes from the error sweep and code review |

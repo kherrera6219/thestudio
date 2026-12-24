@@ -1,7 +1,7 @@
 # Repository Build Map
 
 Document version: 2026.12.24
-Generated at: 2026-12-24T07:37:31+00:00
+Generated at: 2026-12-24T07:47:56+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
