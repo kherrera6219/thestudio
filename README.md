@@ -194,7 +194,7 @@ read a shared status sheet, so each knows what the others have decided and finis
 ## AI models
 
 The studio runs on your computer; the AI models run in the cloud, so your brief, script and
-prompts are sent to the providers you use. Each provider can be swapped:
+prompts are sent to the providers you use. These are the models it uses today:
 
 | Job | Default provider | Alternatives |
 |---|---|---|
