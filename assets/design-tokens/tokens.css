@@ -1,8 +1,8 @@
 /* theStudio design tokens. Guide: docs/DESIGN_SYSTEM.md
-   Each color is light-dark(light, dark). The page follows Windows' light or dark
-   mode unless the person picks one in Settings (data-theme on <html>). */
+   Each color is light-dark(light, dark). The console is dark unless the person picks
+   light or the Windows setting in Settings (data-theme on <html>). */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
   /* Surfaces, back to front */
   --ts-bg: light-dark(#e9eff7, #151a21);

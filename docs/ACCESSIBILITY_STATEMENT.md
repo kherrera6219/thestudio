@@ -1,7 +1,7 @@
 # Accessibility Statement — theStudio Console
 
 Document number: TS-8.03
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-24
 Status: Draft; accessibility review required  
 Audience: Operators, users, accessibility reviewers, and legal reviewers
@@ -18,7 +18,7 @@ The current UI includes:
 - reduced-motion handling in the global stylesheet
 - accessible status and alert messaging on the production and screening pages
 - automated axe checks on every page, in light and dark mode, in the Playwright suite
-- light and dark color modes that follow the system or a choice in Settings
+- a dark color mode by default, with light or the Windows setting as a choice in Settings
 - keyboard support for the global shortcuts dialog
 
 ## 3. Known Limitations

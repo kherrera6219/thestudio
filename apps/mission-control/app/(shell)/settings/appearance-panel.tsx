@@ -6,9 +6,9 @@ import { Panel } from "../../components/panel";
 import { applyTheme, readTheme, THEMES, type Theme } from "../../lib/theme";
 
 const LABELS: Record<Theme, string> = {
-  system: "Use Windows setting",
-  light: "Light",
   dark: "Dark",
+  light: "Light",
+  system: "Use Windows setting",
 };
 
 const CHANGED = "studio-theme-changed";
@@ -23,7 +23,7 @@ function subscribe(onChange: () => void): () => void {
 }
 
 export function AppearancePanel() {
-  const theme = useSyncExternalStore(subscribe, readTheme, () => "system" as const);
+  const theme = useSyncExternalStore(subscribe, readTheme, () => "dark" as const);
 
   return (
     <Panel title="Appearance">
