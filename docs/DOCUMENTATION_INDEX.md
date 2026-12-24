@@ -52,7 +52,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.2 | 2026-12-23 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.3 | 2026-12-23 | Canonical |
 | TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.5 | 2026-12-24 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.9 | 2026-12-24 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.10 | 2026-12-24 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use
@@ -67,9 +67,9 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.1 | 2026-12-23 | Canonical |
 | TS-1.08 | [Step 07 — Checks and Troubleshooting](setup/07-verification-gates-and-troubleshooting.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.1 | 2026-12-24 | Canonical |
-| TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.1 | 2026-12-23 | Canonical |
+| TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.2 | 2026-12-24 | Canonical |
+| TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.1 | 2026-12-24 | Canonical |
+| TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.1 | 2026-12-24 | Canonical |
 
@@ -88,7 +88,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-3.02 | [API Reference](api/README.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.2 | 2026-12-24 | Canonical |
+| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.3 | 2026-12-24 | Canonical |
 | TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.1 | 2026-12-24 | Canonical |

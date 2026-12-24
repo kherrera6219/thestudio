@@ -1,12 +1,29 @@
+"use client";
+
+import { Fragment, useState } from "react";
+
 import { Panel } from "../../../components/panel";
 import { StatusBadge } from "../../../components/status";
-import type { StudioScene } from "../../../lib/api-client";
+import type { StudioAsset, StudioScene } from "../../../lib/api-client";
 import { plainName } from "../../../lib/producer";
-import { shotVerdictTone } from "../../../lib/studio";
+import { shotVerdictTone, takesByShot } from "../../../lib/studio";
+import { ShotPlayer } from "./shot-player";
 
 const VERDICTS: Record<string, string> = { pass: "Passed", redo: "Redo", escalate: "Needs you" };
 
-export function ShotBoard({ scenes }: { scenes: StudioScene[] }) {
+export function ShotBoard({
+  productionId,
+  title,
+  scenes,
+  takes,
+}: {
+  productionId: string;
+  title: string;
+  scenes: StudioScene[];
+  takes: StudioAsset[];
+}) {
+  const [watching, setWatching] = useState<string | null>(null);
+  const filmed = takesByShot(takes);
   const shots = scenes.flatMap((scene) => scene.shots.map((shot) => ({ ...shot, scene: scene.title })));
   return (
     <Panel title="Script and shot board">
@@ -23,30 +40,57 @@ export function ShotBoard({ scenes }: { scenes: StudioScene[] }) {
                 <th scope="col">Length</th>
                 <th scope="col">Status</th>
                 <th scope="col">Quality</th>
+                <th scope="col">Video</th>
               </tr>
             </thead>
             <tbody>
-              {shots.map((shot) => (
-                <tr key={shot.id}>
-                  <td>{shot.id}</td>
-                  <td>{shot.scene}</td>
-                  <td>
-                    {shot.description}
-                    {shot.dialogue && <em> &ldquo;{shot.dialogue}&rdquo;</em>}
-                    {shot.narration && <em> Narrator: &ldquo;{shot.narration}&rdquo;</em>}
-                  </td>
-                  <td>{shot.duration_s ? `${shot.duration_s} s` : ""}</td>
-                  <td>{plainName(shot.status)}</td>
-                  <td>
-                    {shot.metadata.qc && (
-                      <StatusBadge tone={shotVerdictTone(shot.metadata.qc.verdict)}>
-                        {VERDICTS[shot.metadata.qc.verdict ?? ""] ?? "Not checked"}
-                        {typeof shot.metadata.qc.overall === "number" ? ` ${shot.metadata.qc.overall}/10` : ""}
-                      </StatusBadge>
+              {shots.map((shot) => {
+                const shotTakes = filmed.get(shot.id) ?? [];
+                const open = watching === shot.id && shotTakes.length > 0;
+                return (
+                  <Fragment key={shot.id}>
+                    <tr>
+                      <td>{shot.id}</td>
+                      <td>{shot.scene}</td>
+                      <td>
+                        {shot.description}
+                        {shot.dialogue && <em> &ldquo;{shot.dialogue}&rdquo;</em>}
+                        {shot.narration && <em> Narrator: &ldquo;{shot.narration}&rdquo;</em>}
+                      </td>
+                      <td>{shot.duration_s ? `${shot.duration_s} s` : ""}</td>
+                      <td>{plainName(shot.status)}</td>
+                      <td>
+                        {shot.metadata.qc && (
+                          <StatusBadge tone={shotVerdictTone(shot.metadata.qc.verdict)}>
+                            {VERDICTS[shot.metadata.qc.verdict ?? ""] ?? "Not checked"}
+                            {typeof shot.metadata.qc.overall === "number" ? ` ${shot.metadata.qc.overall}/10` : ""}
+                          </StatusBadge>
+                        )}
+                      </td>
+                      <td>
+                        {shotTakes.length > 0 && (
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            aria-expanded={open}
+                            aria-label={`${open ? "Close" : "Watch"} shot ${shot.id}`}
+                            onClick={() => setWatching(open ? null : shot.id)}
+                          >
+                            {open ? "Close" : "Watch"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {open && (
+                      <tr>
+                        <td colSpan={7}>
+                          <ShotPlayer productionId={productionId} title={title} shotId={shot.id} takes={shotTakes} />
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                </tr>
-              ))}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -723,6 +723,14 @@ export async function listStudioAssets(productionId: string): Promise<StudioAsse
   return payload.assets ?? [];
 }
 
+/** Every filmed take, up to the service's limit. A long film has more files than one plain list holds. */
+export async function listStudioTakes(productionId: string): Promise<StudioAsset[]> {
+  const payload = await fetchJson<{ assets: StudioAsset[] }>(
+    productionPath(productionId, "/assets?kind=video&limit=1000"),
+  );
+  return payload.assets ?? [];
+}
+
 export async function getStudioSpend(): Promise<StudioSpend> {
   return fetchJson<StudioSpend>(missionApiUrl("/v1/studio/spend"));
 }

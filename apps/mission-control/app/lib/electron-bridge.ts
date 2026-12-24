@@ -36,12 +36,22 @@ export const IPC_CHANNELS = {
   // 7F — Shell: open artifact output directory in system file manager
   SHELL_OPEN_ARTIFACT_DIR: "shell:openArtifactDir",
 
+  // Videos: save one to disk, or open it in the PC's own video app
+  VIDEO_SAVE: "video:save",
+  VIDEO_OPEN: "video:open",
+
   // Misc
   APP_PLATFORM: "app:platform",
 
   // A9 — Offline diagnostics bundle (Local-First Error Handling Standard §18)
   DIAGNOSTICS_GENERATE: "diagnostics:generate",
 } as const;
+
+/** A video the desktop app fetches itself; `name` is the file name without extension. */
+export type VideoFileRequest = { productionId: string; assetId: string; name: string };
+
+/** `cancelled` when the person closed the save window; `error` is ready to show. */
+export type VideoFileResult = { path?: string; cancelled?: boolean; error?: string };
 
 // ── Type declaration for contextBridge API ──────────────────────────────────
 // `electron/preload.ts` exposes exactly this shape via contextBridge.
@@ -76,6 +86,10 @@ declare global {
 
       // 7F — Shell: open artifact directory in system file manager
       openArtifactDir(dirPath: string): Promise<void>;
+
+      // Videos
+      saveVideo(request: VideoFileRequest): Promise<VideoFileResult>;
+      openVideo(request: VideoFileRequest): Promise<VideoFileResult>;
 
       // Misc
       getPlatform(): Promise<"darwin" | "win32" | "linux">;
@@ -189,6 +203,20 @@ export async function electronGetAppVersion(): Promise<string | null> {
 export async function shellOpenArtifactDir(dirPath: string): Promise<void> {
   if (!isElectron() || !window.electronAPI) return;
   return window.electronAPI.openArtifactDir(dirPath);
+}
+
+// ── Videos ──────────────────────────────────────────────────────────────────
+
+/** Save a video with the desktop's own save window. Null in the browser, which downloads instead. */
+export async function electronSaveVideo(request: VideoFileRequest): Promise<VideoFileResult | null> {
+  if (!isElectron() || !window.electronAPI) return null;
+  return window.electronAPI.saveVideo(request);
+}
+
+/** Open a video in the app the PC uses for videos. Null in the browser, which cannot. */
+export async function electronOpenVideo(request: VideoFileRequest): Promise<VideoFileResult | null> {
+  if (!isElectron() || !window.electronAPI) return null;
+  return window.electronAPI.openVideo(request);
 }
 
 // ── A9: Offline diagnostics ───────────────────────────────────────────────────
