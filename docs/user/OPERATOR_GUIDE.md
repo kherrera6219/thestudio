@@ -1,8 +1,8 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators, reviewers, and technical users
 

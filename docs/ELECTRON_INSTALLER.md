@@ -1,8 +1,8 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.1
-Last updated: 2026-12-23
+Document version: 2.2
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators, release engineers, and console developers
 

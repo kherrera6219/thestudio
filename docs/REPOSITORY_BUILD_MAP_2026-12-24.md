@@ -1,7 +1,7 @@
 # Repository Build Map
 
 Document version: 2026.12.24
-Generated at: 2026-12-24T07:47:56+00:00
+Generated at: 2026-12-24T07:52:45+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
@@ -15,7 +15,7 @@ This map is generated from the current filesystem so it can be reproduced and re
 ## Summary
 
 - Directories included: `148`
-- Files included: `1195`
+- Files included: `1201`
 
 ## Tree
 
@@ -78,6 +78,7 @@ thestudio
 │       │   │   │   │   ├── producer-chat.tsx
 │       │   │   │   │   ├── producer-update.tsx
 │       │   │   │   │   ├── shot-board.tsx
+│       │   │   │   │   ├── shot-player.tsx
 │       │   │   │   │   ├── side-panels.tsx
 │       │   │   │   │   └── stage-bar.tsx
 │       │   │   │   └── page.tsx
@@ -140,7 +141,8 @@ thestudio
 │       │   │   ├── shell-nav.tsx
 │       │   │   ├── status.test.ts
 │       │   │   ├── status.tsx
-│       │   │   └── tooltip.tsx
+│       │   │   ├── tooltip.tsx
+│       │   │   └── video-actions.tsx
 │       │   ├── lib
 │       │   │   ├── server
 │       │   │   │   ├── operator-session.test.ts
@@ -178,7 +180,9 @@ thestudio
 │       │   │   ├── theme.ts
 │       │   │   ├── types.ts
 │       │   │   ├── use-last-refreshed.ts
-│       │   │   └── use-load-data.ts
+│       │   │   ├── use-load-data.ts
+│       │   │   ├── video-files.test.ts
+│       │   │   └── video-files.ts
 │       │   ├── unlock
 │       │   │   └── page.tsx
 │       │   ├── error.tsx
@@ -214,6 +218,8 @@ thestudio
 │       │   ├── tray.ts
 │       │   ├── tsconfig.json
 │       │   ├── updater.ts
+│       │   ├── video-files.test.ts
+│       │   ├── video-files.ts
 │       │   └── wizard-ipc-channels.ts
 │       ├── public
 │       │   ├── .gitkeep

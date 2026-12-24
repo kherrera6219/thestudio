@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-24
 Status: Canonical
 
@@ -10,6 +10,13 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Watch single shots, save videos, open them in your own player (2026-12-24)
+
+- **Each shot plays in the shot board** as soon as it is filmed, with every take, while the rest is still being made.
+- **Save video** on every cut and take. The desktop app asks where to put the file; a browser downloads it.
+- **Open in my player** (desktop app) opens a temporary copy in the app Windows uses for videos, such as VLC or Media Player. The copies are cleared at the next start. The app writes video files only, whatever it is sent.
+- `GET /v1/productions/{id}/assets` accepts `limit` (up to 1000), so long films list more of their takes.
 
 ### Dark by default (2026-12-24)
 
@@ -34,13 +41,6 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Screening room.** The timeline shows the shots of the cut on screen, and the player can seek (HTTP `Range`).
 - **Long productions** no longer lose files past a fixed list limit in review, sound, render or cleanup.
 - Smaller fixes: odd Producer replies are read safely, failed storyboard frames are tried again, the script step waits for a running job, a failed background shoot is recorded, and the script's outcome survives a reload.
-
-### Watch single shots, save videos, open them in your own player (2026-12-24)
-
-- **Each shot plays in the shot board** as soon as it is filmed, with every take, while the rest is still being made.
-- **Save video** on every cut and take. The desktop app asks where to put the file; a browser downloads it.
-- **Open in my player** (desktop app) opens a temporary copy in the app Windows uses for videos, such as VLC or Media Player. The copies are cleared at the next start. The app writes video files only, whatever it is sent.
-- `GET /v1/productions/{id}/assets` accepts `limit` (up to 1000), so long films list more of their takes.
 
 ### A new look, and a Producer you can talk to (2026-12-24)
 

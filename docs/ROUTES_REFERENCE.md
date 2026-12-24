@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-24
 Status: Canonical
 Audience: Developers and integrators
