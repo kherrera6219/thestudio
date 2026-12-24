@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-24
 Status: Canonical
 
@@ -10,6 +10,10 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Dark by default (2026-12-24)
+
+- The console opens in the dark style on every PC. Light, or following Windows, is a choice in Settings, Appearance.
 
 ### Screening notes change the cut (2026-12-24)
 

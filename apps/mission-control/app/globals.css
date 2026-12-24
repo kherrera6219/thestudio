@@ -46,8 +46,8 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
+:root[data-theme="system"] {
+  color-scheme: light dark;
 }
 
 * {

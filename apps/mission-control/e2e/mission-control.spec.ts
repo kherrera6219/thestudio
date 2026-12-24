@@ -767,7 +767,10 @@ test("accessibility checks pass on studio pages", async ({ page }) => {
 for (const colorScheme of ["light", "dark"] as const) {
   test(`every page passes the accessibility check in ${colorScheme} mode`, async ({ page }) => {
     test.setTimeout(120_000);
-    await page.emulateMedia({ colorScheme });
+    // Dark is the default; light is a choice kept in the browser.
+    if (colorScheme === "light") {
+      await page.addInitScript(() => localStorage.setItem("studio-theme", "light"));
+    }
     await setupMissionControlApiMocks(page);
 
     const found: string[] = [];
@@ -781,16 +784,25 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
-test("the color mode can be chosen in Settings and is remembered", async ({ page }) => {
+test("the console is dark unless another color mode is chosen in Settings", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await setupMissionControlApiMocks(page);
+  const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
 
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Dark", exact: true }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await scheme()).toBe("dark");
+
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Light", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await scheme()).toBe("light");
+
+  await page.getByRole("button", { name: "Use Windows setting" }).click();
+  expect(await scheme()).toBe("light dark");
+
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  expect(await scheme()).toBe("dark");
 });
 
 test("the menu can be used in a narrow window", async ({ page }) => {

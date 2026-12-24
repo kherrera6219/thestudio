@@ -1,23 +1,23 @@
-/** The person's choice of light, dark or whatever Windows (or the browser) uses. */
+/** The console is dark unless the person picks light or whatever Windows (or the browser) uses. */
 export const THEME_KEY = "studio-theme";
 
-export const THEMES = ["system", "light", "dark"] as const;
+export const THEMES = ["dark", "light", "system"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export function asTheme(value: unknown): Theme {
-  return value === "light" || value === "dark" ? value : "system";
+  return value === "light" || value === "system" ? value : "dark";
 }
 
 export function readTheme(): Theme {
   try {
     return asTheme(window.localStorage.getItem(THEME_KEY));
   } catch {
-    return "system";
+    return "dark";
   }
 }
 
 export function applyTheme(theme: Theme): void {
-  if (theme === "system") {
+  if (theme === "dark") {
     delete document.documentElement.dataset.theme;
   } else {
     document.documentElement.dataset.theme = theme;
@@ -29,5 +29,5 @@ export function applyTheme(theme: Theme): void {
   }
 }
 
-/** Runs in <head> before the first paint, so a saved choice never flashes the other mode. */
-export const THEME_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+/** Runs in <head> before the first paint, so a saved choice never flashes dark first. */
+export const THEME_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="system")document.documentElement.dataset.theme=t}catch(e){}`;
