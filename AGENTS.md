@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-23
 Status: Canonical
 
@@ -50,7 +50,8 @@ Status: Canonical
 | `apps/mission-control` | The console (Next.js, also packaged as the Electron desktop app) |
 
 Data plane: PostgreSQL (through PgBouncer), Redis and S3-compatible object storage
-(SeaweedFS). Qdrant and Neo4j still run but no studio code uses them. Milvus was removed in
+(SeaweedFS). The knowledge lake's film playbooks are in
+PostgreSQL; Qdrant and Neo4j still run but no studio code uses them. Milvus was removed in
 PR 10e.
 
 ## 3. The studio code
@@ -64,7 +65,7 @@ PR 10e.
   review), `studio_final.py` (finished-cut review), `studio_writing.py`, `studio_shoot.py`, `studio_generation.py`, `studio_qc.py`,
   `studio_narration.py`, `studio_sound.py`, `studio_render.py`, `studio_package.py`,
   `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions.py`.
-- **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_benchmark.py`,
+- **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_benchmark.py`, `storage_knowledge.py`,
   `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
   agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.
 - **Roster:** the 38 studio roles in `studio/roster.py` are the only roster
@@ -77,6 +78,14 @@ PR 10e.
   `studio/project_guidance.py` (per content type and visual style, added to the task prompt).
   A new content type, style or role needs its entries there. Reviewers' scoring words must
   match the pass marks in `studio/art.py` and `studio/qc.py`.
+- **Playbooks:** `knowledge/film/` holds the core playbook per content type and the how-to
+  guides; edit the files and `manifest.json` together and raise the version (its README has
+  the rules). `studio/playbooks.py` says which role reads which section. Startup publishes the
+  pack (`storage_knowledge.py`, V018).
+- **Status sheet:** `studio/status_sheet.py` builds it, `studio_context.py` puts it and the
+  matching guides ahead of every model prompt made for a production. Run new model calls
+  through `studio_intake._call_json` inside `activity.for_production`, or the role works blind.
+  Legal gets neither, on purpose. New stored results that others need belong on the sheet.
 - **Operations:** heartbeats and the Agents page show the steps really running
   (`studio/activity.py`): wrap new production steps in `activity.step(...)` or
   `activity.working(...)`. Alerts and `/v1/operations/events` use `studio/workload.py`. Prometheus exports `studio_production_*` metrics; the

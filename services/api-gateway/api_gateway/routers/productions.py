@@ -369,6 +369,17 @@ def build_productions_router() -> APIRouter:
             f"/internal/productions/{_safe(production_id)}/bible"
         )
 
+    @router.get("/v1/productions/{production_id}/status-sheet")
+    async def status_sheet(
+        production_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        return await gateway_main._proxy_get_internal(
+            f"/internal/productions/{_safe(production_id)}/status-sheet"
+        )
+
     @router.get("/v1/studio/references")
     async def references(
         q: str = Query(default="", max_length=300),

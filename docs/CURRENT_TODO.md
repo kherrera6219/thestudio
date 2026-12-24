@@ -1,7 +1,7 @@
 # Current TODO
 
 Document number: TS-0.08
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
@@ -26,6 +26,10 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
       name, `.env.example` comments).
 - [ ] Drop the leftover mission tables with a migration.
 - [ ] Delete the stale Trivy code-scanning configurations for removed services.
+- [ ] Check the playbooks and status sheet on the first real run: read the prompts and the
+      guide ids in the log, and drop guides that do not help.
+- [ ] Review the film playbooks by 2027-03-23; the advice on video models dates quickly.
+- [ ] Feed lessons from finished productions into the knowledge lake.
 - [ ] Decide whether to use Qdrant and Neo4j (bible search, continuity graph) or remove them.
 - [ ] Get a C2PA certificate from a trusted issuer for published masters.
 - [ ] Set `PGBOUNCER_HOST_PORT=5534` in `.env.example`.

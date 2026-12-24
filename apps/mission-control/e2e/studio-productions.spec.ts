@@ -77,6 +77,18 @@ test("a production goes from idea to a running shoot in the console", async ({ p
     if (path === `/v1/productions/${PID}` && method === "GET") {
       return fulfillJson(route, 200, production);
     }
+    if (path === `/v1/productions/${PID}/status-sheet`) {
+      const locked = production.status !== "draft";
+      return fulfillJson(route, 200, {
+        production_id: PID,
+        title: "Paper Boat",
+        stage: locked ? "The brief is locked; script and planning" : "The brief is being written",
+        decided: locked ? ["Client: brief locked with a spend cap of $20.00"] : [],
+        done: [],
+        open: locked ? [{ by: "Script Editor", note: "The ending needs a clear last image" }] : [],
+        next: [locked ? "Write the script" : "Finish the brief, clear the rights check, then the client locks it"],
+      });
+    }
     if (path === `/v1/productions/${PID}/assets`) {
       return fulfillJson(route, 200, {
         assets:
@@ -178,7 +190,9 @@ test("a production goes from idea to a running shoot in the console", async ({ p
 
   await page.getByLabel("Spend cap (USD)").fill("20");
   await page.getByRole("button", { name: "Lock brief and cap" }).click();
-  await expect(page.getByText("Brief locked")).toBeVisible();
+  await expect(page.getByText("Brief locked", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Decided" })).toContainText("spend cap of $20.00");
+  await expect(page.getByRole("list", { name: "Open notes" })).toContainText("Script Editor: The ending");
 
   await page.getByRole("button", { name: "Write script and storyboard" }).click();
   await expect(page.getByRole("cell", { name: "The boat on a gutter stream" })).toBeVisible();

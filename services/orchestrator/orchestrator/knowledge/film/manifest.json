@@ -1,0 +1,439 @@
+{
+  "pack_id": "film",
+  "version": "1.0.0",
+  "reviewed": "2026-12-23",
+  "review_due": "2027-03-23",
+  "entries": [
+    {
+      "id": "CORE-STORY",
+      "kind": "core",
+      "title": "Story: a short narrative film",
+      "file": "core/story.md",
+      "summary": "One character, one want, one turn, told whole.",
+      "content_types": [
+        "narrative"
+      ]
+    },
+    {
+      "id": "CORE-EXPLAINER",
+      "kind": "core",
+      "title": "Explainer: one idea understood",
+      "file": "core/explainer.md",
+      "summary": "One idea a newcomer can repeat, in steps.",
+      "content_types": [
+        "explainer"
+      ]
+    },
+    {
+      "id": "CORE-FACELESS",
+      "kind": "core",
+      "title": "Faceless channel video: a narrator worth following",
+      "file": "core/faceless.md",
+      "summary": "A narrated argument with a picture for every line.",
+      "content_types": [
+        "faceless_channel"
+      ]
+    },
+    {
+      "id": "CORE-AD",
+      "kind": "core",
+      "title": "Ad: one benefit, shown",
+      "file": "core/ad.md",
+      "summary": "One benefit shown, one next step.",
+      "content_types": [
+        "ad"
+      ]
+    },
+    {
+      "id": "CORE-MUSIC",
+      "kind": "core",
+      "title": "Music video: an image that grows with the track",
+      "file": "core/music_video.md",
+      "summary": "One visual idea that grows with the music.",
+      "content_types": [
+        "music_video"
+      ]
+    },
+    {
+      "id": "G-01",
+      "kind": "guide",
+      "title": "Open so that people stay",
+      "file": "guides/hooks.md",
+      "summary": "Open on a question the viewer wants answered.",
+      "keywords": "hook opening first seconds attention short-form creative plan audience advice",
+      "roles": [
+        "DIRECTOR",
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR",
+        "AUDIENCE"
+      ]
+    },
+    {
+      "id": "G-02",
+      "kind": "guide",
+      "title": "Write shots a video model can make",
+      "file": "guides/generatable-shots.md",
+      "summary": "One subject, one action, one camera move.",
+      "keywords": "shot action hands crowd script writing outline artefacts failed difficult",
+      "roles": [
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR",
+        "DP",
+        "CREATIVE_QC"
+      ]
+    },
+    {
+      "id": "G-03",
+      "kind": "guide",
+      "title": "Word a shot prompt",
+      "file": "guides/shot-prompts.md",
+      "summary": "Order and wording that video models follow.",
+      "keywords": "prompt rewrite camera framing wording light",
+      "roles": [
+        "HEAD_WRITER",
+        "DP"
+      ]
+    },
+    {
+      "id": "G-04",
+      "kind": "guide",
+      "title": "Keep a character the same in every shot",
+      "file": "guides/consistent-characters.md",
+      "summary": "Fix the design once and check against it.",
+      "keywords": "character face costume hair consistent reference continuity recurring style guide art review drift",
+      "roles": [
+        "PRODUCER",
+        "PRODUCTION_DESIGNER",
+        "ART_REVIEWER",
+        "CREATIVE_QC"
+      ]
+    },
+    {
+      "id": "G-05",
+      "kind": "guide",
+      "title": "Write dialogue that a generated character can speak",
+      "file": "guides/dialogue.md",
+      "summary": "One speaker, one short line, one shot.",
+      "keywords": "dialogue speak lines voice character conversation lip",
+      "roles": [
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR"
+      ]
+    },
+    {
+      "id": "G-06",
+      "kind": "guide",
+      "title": "Avoid the generic AI script",
+      "file": "guides/subtext.md",
+      "summary": "Replace stated feelings and stock images with specifics.",
+      "keywords": "subtext generic drama feelings script review ending scene",
+      "roles": [
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR"
+      ],
+      "content_types": [
+        "narrative",
+        "other"
+      ]
+    },
+    {
+      "id": "G-07",
+      "kind": "guide",
+      "title": "Write narration for a generated voice",
+      "file": "guides/narration.md",
+      "summary": "Lines that a generated voice can read well.",
+      "keywords": "narration narrator voice-over spoken words read aloud numbers",
+      "roles": [
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR"
+      ],
+      "content_types": [
+        "explainer",
+        "faceless_channel",
+        "ad",
+        "other"
+      ]
+    },
+    {
+      "id": "G-08",
+      "kind": "guide",
+      "title": "Plan shots that cut together",
+      "file": "guides/cutting-continuity.md",
+      "summary": "Sizes, sides and movement that join up.",
+      "keywords": "cut continuity edit screen direction scene angle neighboring director review mix review",
+      "roles": [
+        "DIRECTOR",
+        "HEAD_WRITER",
+        "CREATIVE_QC",
+        "MIX_REVIEWER"
+      ]
+    },
+    {
+      "id": "G-09",
+      "kind": "guide",
+      "title": "Make a lifelike picture look filmed, not generated",
+      "file": "guides/lifelike-look.md",
+      "summary": "Real light, wear and weight; the usual giveaways.",
+      "keywords": "photoreal lifelike skin light lens realistic style guide art review creative qc",
+      "roles": [
+        "PRODUCTION_DESIGNER",
+        "ART_REVIEWER",
+        "CREATIVE_QC",
+        "DP"
+      ],
+      "visual_styles": [
+        "photoreal"
+      ]
+    },
+    {
+      "id": "G-10",
+      "kind": "guide",
+      "title": "Hold one animated or stylized look",
+      "file": "guides/designed-look.md",
+      "summary": "Name the technique and hold it.",
+      "keywords": "animation animated stylized 2D 3D outline shading technique style guide art review creative qc",
+      "roles": [
+        "PRODUCTION_DESIGNER",
+        "ART_REVIEWER",
+        "CREATIVE_QC",
+        "DP"
+      ],
+      "visual_styles": [
+        "stylized",
+        "animation"
+      ]
+    },
+    {
+      "id": "G-11",
+      "kind": "guide",
+      "title": "Judge the sound and the finished cut",
+      "file": "guides/sound-review.md",
+      "summary": "Clear words, joined sound, useful notes.",
+      "keywords": "sound mix music speech finished cut mix review director review",
+      "roles": [
+        "MIX_REVIEWER",
+        "DIRECTOR"
+      ]
+    },
+    {
+      "id": "G-12",
+      "kind": "guide",
+      "title": "Work with tempo and sections",
+      "file": "guides/music-cuts.md",
+      "summary": "Tempo sums and shot lengths by section.",
+      "keywords": "music tempo beat bar section rhythm cut",
+      "roles": [
+        "DIRECTOR",
+        "HEAD_WRITER",
+        "MIX_REVIEWER"
+      ],
+      "content_types": [
+        "music_video"
+      ]
+    },
+    {
+      "id": "G-13",
+      "kind": "guide",
+      "title": "Make words on screen readable",
+      "file": "guides/captions.md",
+      "summary": "Readable lines and a clear lower frame.",
+      "keywords": "captions subtitles text readable mix review lines",
+      "roles": [
+        "SCRIPT_EDITOR",
+        "MIX_REVIEWER"
+      ]
+    },
+    {
+      "id": "G-14",
+      "kind": "guide",
+      "title": "Get the facts right and make them stick",
+      "file": "guides/facts.md",
+      "summary": "Check, soften or leave out.",
+      "keywords": "facts research claims sources fact check misconception",
+      "roles": [
+        "RESEARCHER",
+        "HEAD_WRITER"
+      ],
+      "content_types": [
+        "explainer",
+        "faceless_channel",
+        "ad"
+      ]
+    },
+    {
+      "id": "G-15",
+      "kind": "guide",
+      "title": "Help people learn from a video",
+      "file": "guides/learning.md",
+      "summary": "Segments, signals and timing that teach.",
+      "keywords": "learning steps explain newcomer process diagram creative plan",
+      "roles": [
+        "DIRECTOR",
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR",
+        "MIX_REVIEWER"
+      ],
+      "content_types": [
+        "explainer"
+      ]
+    },
+    {
+      "id": "G-16",
+      "kind": "guide",
+      "title": "Make each video its own, not mass-produced",
+      "file": "guides/originality.md",
+      "summary": "An own argument every time; what YouTube refuses.",
+      "keywords": "original channel template repetitive YouTube policy disclosure audience advice creative plan",
+      "roles": [
+        "PRODUCER",
+        "DIRECTOR",
+        "AUDIENCE"
+      ],
+      "content_types": [
+        "explainer",
+        "faceless_channel"
+      ]
+    },
+    {
+      "id": "G-17",
+      "kind": "guide",
+      "title": "Show a product honestly",
+      "file": "guides/ad-claims.md",
+      "summary": "Claims, unbranded products and honest pictures.",
+      "keywords": "product claim benefit offer proof brand",
+      "roles": [
+        "PRODUCER",
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR",
+        "RESEARCHER",
+        "CREATIVE_QC"
+      ],
+      "content_types": [
+        "ad"
+      ]
+    },
+    {
+      "id": "G-18",
+      "kind": "guide",
+      "title": "Compose for a phone held upright",
+      "file": "guides/vertical.md",
+      "summary": "Depth, height and one subject.",
+      "keywords": "vertical phone tiktok shorts reels framing composition 9:16",
+      "roles": [
+        "DIRECTOR",
+        "PRODUCTION_DESIGNER",
+        "HEAD_WRITER",
+        "CREATIVE_QC"
+      ]
+    },
+    {
+      "id": "G-19",
+      "kind": "guide",
+      "title": "Write a review note that fixes the problem",
+      "file": "guides/review-notes.md",
+      "summary": "Say what, where and what instead.",
+      "keywords": "review note fix redo script review art review creative qc mix review",
+      "roles": [
+        "SCRIPT_EDITOR",
+        "ART_REVIEWER",
+        "CREATIVE_QC",
+        "MIX_REVIEWER"
+      ]
+    },
+    {
+      "id": "G-20",
+      "kind": "guide",
+      "title": "Build an episode and a series",
+      "file": "guides/episodes.md",
+      "summary": "Chapter questions and honest cliffhangers.",
+      "keywords": "episode series chapter outline cliffhanger",
+      "roles": [
+        "PRODUCER",
+        "DIRECTOR",
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR",
+        "AUDIENCE"
+      ],
+      "tiers": [
+        "episode"
+      ]
+    },
+    {
+      "id": "G-21",
+      "kind": "guide",
+      "title": "Carry a feature-length film",
+      "file": "guides/features.md",
+      "summary": "Acts that change the situation.",
+      "keywords": "feature film act sequence outline long",
+      "roles": [
+        "DIRECTOR",
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR"
+      ],
+      "tiers": [
+        "feature"
+      ]
+    },
+    {
+      "id": "G-22",
+      "kind": "guide",
+      "title": "Keep flashing safe",
+      "file": "guides/flashing.md",
+      "summary": "Never more than three flashes a second.",
+      "keywords": "flash strobe flicker lightning light safety music video",
+      "roles": [
+        "CREATIVE_QC",
+        "MIX_REVIEWER",
+        "DIRECTOR"
+      ]
+    },
+    {
+      "id": "G-23",
+      "kind": "guide",
+      "title": "End on purpose",
+      "file": "guides/endings.md",
+      "summary": "One ending, held, that answers the opening.",
+      "keywords": "ending final image last call to action creative plan",
+      "roles": [
+        "DIRECTOR",
+        "HEAD_WRITER",
+        "SCRIPT_EDITOR"
+      ]
+    },
+    {
+      "id": "G-24",
+      "kind": "guide",
+      "title": "Shape a brief that can be made well",
+      "file": "guides/scoping.md",
+      "summary": "Protect the essential part and simplify the rest.",
+      "keywords": "scope idea budget producer intake vague brief locations characters",
+      "roles": [
+        "PRODUCER",
+        "DIRECTOR"
+      ]
+    },
+    {
+      "id": "G-25",
+      "kind": "guide",
+      "title": "Rewrite a refused prompt",
+      "file": "guides/refused-prompts.md",
+      "summary": "Keep the purpose and remove the trigger.",
+      "keywords": "refused refusal prompt rewrite blocked violence name",
+      "roles": [
+        "DP"
+      ]
+    },
+    {
+      "id": "G-26",
+      "kind": "guide",
+      "title": "Give the video a clear promise",
+      "file": "guides/thumbnail-title.md",
+      "summary": "One promise for title, picture and opening.",
+      "keywords": "title thumbnail promise audience advice producer intake",
+      "roles": [
+        "PRODUCER",
+        "AUDIENCE"
+      ]
+    }
+  ]
+}

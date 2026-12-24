@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -90,7 +90,8 @@ up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V017`), checks Redis, Qdrant,
+PostgreSQL pool, applies migrations (`migrations/V001` to `V018`), publishes the film
+playbooks, checks Redis, Qdrant,
 Neo4j and the object store, runs a provider preflight and loads the prompt registry. Three
 background tasks run for its life: the runtime self-heal loop, the agent heartbeat loop
 (`heartbeat_service.py`) and the protocol bus consumer. Routes: `routes/productions.py`
@@ -138,6 +139,8 @@ network.
 | `roster.py` | The 38 roles, their departments, model tiers (`STUDIO_MODEL_TIER`) and the build PR each came online in |
 | `personas.py` | Each role's own persona (scope, background, traits, methods, standards, mistakes to avoid, what it works from) and the standing rules |
 | `project_guidance.py` | How each role changes its approach by content type and visual style |
+| `playbooks.py` | The film playbooks: which role reads which section, and which guides fit in a prompt |
+| `status_sheet.py` | The production status sheet: decided, done, open, next |
 | `production_tiers.py` | Short, Episode and Feature, and how a runtime maps to a tier |
 | `brief.py` | `ProductionBrief`, content types, styles, `DEFAULT_CONTENT_RULES`, normalization and lock checks |
 | `producer.py` | The Producer's turn: editable brief fields, open questions, prompt and parser, no-model fallback |
@@ -164,7 +167,8 @@ network.
 | `media_providers.py` | The `MediaProvider` interface, registry and the dry-run provider |
 | `providers/` | Gemini (Veo, Imagen, TTS, Lyria), xAI (Grok Imagine), ElevenLabs adapters |
 
-Around it, orchestrator modules do the I/O: `studio_intake.py` (Producer chat, rights
+Around it, orchestrator modules do the I/O: `studio_context.py` (the status sheet and guides
+put ahead of each model prompt), `studio_intake.py` (Producer chat, rights
 review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_art.py`
 (reference review), `studio_final.py` (finished-cut review), `studio_writing.py` (script, review, rights), `studio_generation.py`
 (one generation call, prompt screening, refusals), `studio_shoot.py` (the shoot),
@@ -222,7 +226,7 @@ effects when its key is present.
 
 | Store | Holds |
 |---|---|
-| PostgreSQL 16 (`ulr`, through PgBouncer) | Productions, scenes, shots, takes, assets, spend reservations, benchmark runs, agent heartbeats and action events, the LLM cost ledger, audit tables |
+| PostgreSQL 16 (`ulr`, through PgBouncer) | Productions, scenes, shots, takes, assets, spend reservations, benchmark runs, film playbooks, agent heartbeats and action events, the LLM cost ledger, audit tables |
 | Object store (SeaweedFS, S3 API) | Media: references, takes, voice, music, effects, captions, masters, thumbnails |
 | Redis 7 (TLS) | The state stream for live updates, protocol bus streams, task locks |
 | Qdrant | Running and health-checked, but no studio code writes to it yet (carried over from theFactory's knowledge lake) |
@@ -232,8 +236,8 @@ The story bible and reference search (`studio/bible.py`) work on production asse
 PostgreSQL with token matching, not on vectors.
 
 Schema migrations are plain SQL files applied in order at startup
-(`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations and
-V017 benchmark runs. Tables from theFactory's mission pipeline are still in V001 to V014 and
+(`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations,
+V017 benchmark runs and V018 the film playbooks. Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 
 ## Events and the protocol bus

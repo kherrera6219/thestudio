@@ -19,6 +19,18 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.4 | 2026-12-23 | CHANGELOG.md | Film playbooks and the production status sheet |
+| TS-6.02 | 2.3 | 2026-12-23 | AGENTS.md | Film playbooks and the production status sheet |
+| TS-2.01 | 2.3 | 2026-12-23 | docs/ARCHITECTURE.md | Film playbooks and the production status sheet |
+| TS-0.09 | 2.3 | 2026-12-23 | docs/STUDIO_FOUNDATION.md | Film playbooks and the production status sheet |
+| TS-4.02 | 2.1 | 2026-12-23 | docs/STORAGE_LAYER.md | Film playbooks and the production status sheet |
+| TS-4.03 | 2.3 | 2026-12-23 | docs/SUPPORTING_MODULES.md | Film playbooks and the production status sheet |
+| TS-0.08 | 2.2 | 2026-12-23 | docs/CURRENT_TODO.md | Film playbooks and the production status sheet |
+| TS-0.07 | 2.1 | 2026-12-23 | docs/IMPLEMENTATION_STATUS.md | Film playbooks and the production status sheet |
+| TS-3.03 | 2.1 | 2026-12-23 | docs/ROUTES_REFERENCE.md | Film playbooks and the production status sheet |
+| TS-4.06 | 2.3 | 2026-12-23 | docs/PROMPT_REGISTRY_AND_ASSETS.md | Film playbooks and the production status sheet |
+| TS-4.01 | 2.2 | 2026-12-23 | docs/ORCHESTRATOR_MAIN.md | Film playbooks and the production status sheet |
+| TS-4.07 | 2.1 | 2026-12-23 | docs/KNOWLEDGE_LAKE_AND_EMBEDDINGS.md | Film playbooks and the production status sheet |
 | TS-0.10 | 2.3 | 2026-12-23 | CHANGELOG.md | Full personas for all 38 roles and guidance by project type |
 | TS-6.02 | 2.2 | 2026-12-23 | AGENTS.md | Full personas for all 38 roles and guidance by project type |
 | TS-2.01 | 2.2 | 2026-12-23 | docs/ARCHITECTURE.md | Full personas for all 38 roles and guidance by project type |

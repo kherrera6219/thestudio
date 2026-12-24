@@ -32,7 +32,12 @@ models = importlib.import_module("orchestrator.models")
 mission_types = importlib.import_module("shared_runtime.mission_types")
 
 MIGRATION_DIR = ROOT / "services" / "orchestrator" / "orchestrator" / "migrations"
-STUDIO_MIGRATIONS = ("V015_productions.sql", "V016_studio_spend.sql", "V017_studio_benchmark.sql")
+STUDIO_MIGRATIONS = (
+    "V015_productions.sql",
+    "V016_studio_spend.sql",
+    "V017_studio_benchmark.sql",
+    "V018_knowledge_playbooks.sql",
+)
 
 GOOD_BRIEF = {
     "logline": "A paper boat sails through a flooded city to find its maker.",
@@ -300,10 +305,12 @@ def db(pg_dsn, monkeypatch):
             yield conn
 
     monkeypatch.setattr(sp, "get_connection", _connection)
-    for module in ("orchestrator.storage_spend", "orchestrator.storage_benchmark"):
-        monkeypatch.setattr(importlib.import_module(module), "get_connection", _connection)
+    for module in ("storage_spend", "storage_benchmark", "storage_knowledge"):
+        monkeypatch.setattr(
+            importlib.import_module(f"orchestrator.{module}"), "get_connection", _connection
+        )
     with psycopg.connect(pg_dsn) as conn:
-        conn.execute("TRUNCATE productions, studio_benchmark_runs CASCADE")
+        conn.execute("TRUNCATE productions, studio_benchmark_runs, knowledge_packs CASCADE")
     return _connection
 
 

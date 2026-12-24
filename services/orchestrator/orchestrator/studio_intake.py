@@ -13,6 +13,7 @@ import logging
 import os
 from typing import Any
 
+from . import studio_context
 from .studio import activity, rights
 from .studio import producer as prod
 from .studio.brief import normalize_brief, screen_brief_for_rights
@@ -75,7 +76,11 @@ def _delegation() -> Any:
 
 
 async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any, str]:
-    """One routed model call. Returns (parsed JSON or None, "provider/model")."""
+    """One routed model call. Returns (parsed JSON or None, "provider/model").
+
+    The production's status sheet and the guides for the job go ahead of ``prompt``.
+    """
+    prompt = await studio_context.with_context(agent_id, prompt, call_context)
     llm = _delegation()
     recommendation = llm._agent_recommendation(agent_id)
     try:

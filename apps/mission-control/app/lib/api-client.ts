@@ -750,6 +750,20 @@ export interface StudioCleanupReport {
   errors?: Array<{ asset_id: string; error: string }>;
 }
 
+export interface StudioStatusSheet {
+  production_id: string;
+  title: string;
+  stage: string;
+  decided: string[];
+  done: string[];
+  open: Array<{ by: string; note: string }>;
+  next: string[];
+}
+
+export async function getStudioStatusSheet(productionId: string): Promise<StudioStatusSheet> {
+  return fetchJson<StudioStatusSheet>(productionPath(productionId, "/status-sheet"));
+}
+
 export async function getStudioBible(productionId: string): Promise<StudioBible> {
   return fetchJson<StudioBible>(productionPath(productionId, "/bible"));
 }
