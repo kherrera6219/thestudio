@@ -1,8 +1,8 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers and integrators
 
@@ -54,6 +54,7 @@ unless noted.
 | `GET` | `/v1/productions/{production_id}/assets` | Assets of a production (filter by kind). |
 | `GET` | `/v1/productions/{production_id}/assets/{asset_id}/content` | The stored bytes of one asset, for the player. |
 | `GET` | `/v1/productions/{production_id}/bible` | The production's story and style bible, with each subject's reference images. |
+| `GET` | `/v1/productions/{production_id}/status-sheet` | The status sheet the crew reads before each job: decided, done, open, next. |
 | `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
 | `POST` | `/v1/productions/{production_id}/lock-brief` | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
 | `GET` | `/v1/productions/{production_id}/masters` | Rendered masters, newest first, with their technical check and the review history. |
@@ -109,6 +110,7 @@ whole chain through `/produce`.
 | `POST` | `/internal/productions/{production_id}/assets` | `productions.py` | mutation | Record an asset (tools and tests). |
 | `GET` | `/internal/productions/{production_id}/assets/{asset_id}/content` | `productions.py` | internal | The stored bytes of one asset, for the player. |
 | `GET` | `/internal/productions/{production_id}/bible` | `productions.py` | internal | The production's story and style bible, with each subject's reference images. |
+| `GET` | `/internal/productions/{production_id}/status-sheet` | `productions.py` | internal | The status sheet the crew reads before each job: decided, done, open, next. |
 | `POST` | `/internal/productions/{production_id}/cleanup` | `productions.py` | mutation | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
 | `GET` | `/internal/productions/{production_id}/estimate` | `productions.py` | internal | The runtime estimate and, after the script, the shot-list estimate. |
 | `POST` | `/internal/productions/{production_id}/generate` | `productions.py` | mutation | Generate one image, clip, voice line or music cue and record it as an asset. |

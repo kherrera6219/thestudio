@@ -624,6 +624,11 @@ def done_by(agent_id: str) -> str | None:
     return next((a.name for a in STUDIO_ROSTER if a.short_code == host), None)
 
 
+def covered_by(short_code: str) -> tuple[str, ...]:
+    """The short codes of the roles whose work this role's model calls also do."""
+    return tuple(code for code, host in _SHARED_ROLES.items() if host == short_code)
+
+
 def get_studio_agent(agent_id: str) -> AgentDefinition:
     """Return the roster entry for ``agent_id`` or raise ``KeyError``."""
     return STUDIO_ROSTER_BY_ID[agent_id]

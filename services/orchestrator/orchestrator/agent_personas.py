@@ -12,6 +12,8 @@ from typing import Any
 
 from .agent_registry import AgentDefinition, active_roster
 from .studio import personas as studio_personas
+from .studio.project_guidance import role_guidance
+from .studio.roster import STUDIO_ROSTER, covered_by
 
 _PROTOCOL_NAMES: dict[str, str] = {
     "alpha": "Directive",
@@ -158,6 +160,9 @@ def build_agent_persona_profile(
         "education_certifications": studio_personas.studio_education(agent),
         "traits_skills": studio_personas.studio_traits(agent),
         "methods_procedures": list(persona.methods),
+        "quality_standards": list(persona.standards),
+        "avoid": list(persona.avoid),
+        "project_guidance": role_guidance(agent.short_code),
         "tools": _tools_for_agent(
             agent,
             llm_recommendation=llm_recommendation,
@@ -180,25 +185,47 @@ def build_agent_persona_profile(
 
 
 def build_agent_system_prompt(agent: AgentDefinition) -> str:
-    """Build the compact persona prompt used as the LLM system channel."""
-    profile = build_agent_persona_profile(
-        agent,
-        protocols=[],
-        llm_recommendation={},
-        data_systems=[],
-    )
-    job_role = profile["job_role"]
+    """The role's whole persona as the system prompt of its model calls.
+
+    Guidance for the kind of production is added to each task prompt instead
+    (``studio/project_guidance.py``), so this text is the same on every call and can be
+    cached. A role that also does other roles' work carries their craft too.
+    """
+    persona = studio_personas.studio_persona(agent)
     lines = [
-        str(profile["master_instruction"]),
-        f"Role: {job_role['title']} - {job_role['primary_function']}",
-        f"Scope: {job_role['scope']}",
-        "Traits: " + "; ".join(profile["traits_skills"][:5]),
-        "Methods: " + "; ".join(profile["methods_procedures"][:5]),
-        "Tools: " + "; ".join(profile["tools"][:5]),
-        "Primary protocol: " + str(profile["protocol"].get("primary_code", "unknown")),
+        studio_personas.studio_master_instruction(agent),
+        "",
+        "Your job: " + agent.role,
+        "Your background: " + "; ".join(persona.background),
+        "You work from: " + "; ".join(persona.tools),
+        *_section("How you are", persona.traits),
+        *_section("How you work", persona.methods),
+        *_section("What good work looks like", persona.standards),
+        *_section("What you avoid", persona.avoid),
+    ]
+    covered = covered_by(agent.short_code)
+    for other in (a for a in STUDIO_ROSTER if a.short_code in covered):
+        craft = studio_personas.studio_persona(other)
+        lines += _section(
+            f"You also do the work of {other.name}",
+            (
+                craft.scope,
+                *craft.methods,
+                *craft.standards,
+                *(f"Avoid: {item}" for item in craft.avoid),
+            ),
+        )
+    lines += [
+        "",
+        "The task prompt sets what to do now and the exact answer format. Where it differs from "
+        "the above, follow the task prompt.",
         "Return only the schema requested by the user prompt. Do not add markdown.",
     ]
-    return "\n".join(line for line in lines if line.strip())
+    return "\n".join(lines)
+
+
+def _section(title: str, items: tuple[str, ...]) -> list[str]:
+    return ["", f"{title}:", *(f"- {item}" for item in items)]
 
 
 @dataclass(frozen=True)
@@ -215,6 +242,8 @@ class AgentPersona:
     education_certifications: list[str] = field(default_factory=list)
     traits_skills: list[str] = field(default_factory=list)
     methods_procedures: list[str] = field(default_factory=list)
+    quality_standards: list[str] = field(default_factory=list)
+    avoid: list[str] = field(default_factory=list)
     cache_hints: list[str] = field(default_factory=list)
 
 
@@ -232,6 +261,8 @@ def build_agent_persona(agent: AgentDefinition) -> AgentPersona:
         education_certifications=studio_personas.studio_education(agent),
         traits_skills=studio_personas.studio_traits(agent),
         methods_procedures=list(persona.methods),
+        quality_standards=list(persona.standards),
+        avoid=list(persona.avoid),
         cache_hints=list(_CACHE_HINTS),
     )
 

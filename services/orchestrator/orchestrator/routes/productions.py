@@ -29,7 +29,7 @@ from .. import (
 )
 from .. import storage_productions as sp
 from ..auth import AuthContext
-from ..studio import activity, art, rights
+from ..studio import activity, art, rights, status_sheet
 from ..studio import bible as story_bible
 from ..studio import production_records as pr
 from ..studio import script as sc
@@ -651,6 +651,7 @@ async def _write_script(
         payload.vault, lambda: studio_writing.write_script(brief_dict, direction)
     )
     record: dict[str, Any] = {
+        "brief_digest": direction["brief_digest"],
         "drafts": result.drafts,
         "source": result.source,
         "writer_model": result.writer_model,
@@ -671,7 +672,10 @@ async def _write_script(
         return {"production_id": pid, **record}
 
     review = await _with_vault(
-        payload.vault, lambda: studio_writing.review_script_rights(result.scenes)
+        payload.vault,
+        lambda: studio_writing.review_script_rights(
+            result.scenes, content_type=str((current.get("brief") or {}).get("content_type") or "")
+        ),
     )
     record["rights_review"] = review.to_dict()
     if review.flags or review.phrase_flags:
@@ -1467,6 +1471,21 @@ async def get_production_bible(
         "production_id": pid,
         **story_bible.build_bible(brief, references, plan=plan),
     }
+
+
+@router.get("/internal/productions/{production_id}/status-sheet")
+async def get_status_sheet(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """The status sheet the crew reads before each job: decided, done, open, next."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    progress = await _call(request, sp.production_progress, pid)
+    return {"production_id": pid, **status_sheet.build_sheet(production, progress)}
 
 
 @router.get("/internal/studio/references")

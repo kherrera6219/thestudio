@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.1
+Document version: 2.3
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers and maintainers
@@ -13,7 +13,7 @@ The orchestrator modules outside the studio layer and storage. The studio layer 
 
 ## `migrations.py` and `migrations/`
 
-Plain SQL migrations, `V001_…sql` to `V017_…sql`, applied in version order at startup by
+Plain SQL migrations, `V001_…sql` to `V018_…sql`, applied in version order at startup by
 `apply_migrations(settings, connect=…)` (called from `storage_core.ensure_db_schema`):
 
 1. Connect straight to PostgreSQL (`MIGRATION_POSTGRES_URL`), not through PgBouncer.
@@ -35,7 +35,8 @@ constant time), checks the roles (403 if none match) and returns an `AuthContext
 
 - `agent_registry.py`: the `AgentDefinition` type, `active_roster()` and `find_agent()`, both
   backed by `studio/roster.py`.
-- `agent_personas.py`: each role's persona and system prompt, built from `studio/personas.py`.
+- `agent_personas.py`: each role's persona and system prompt, built from `studio/personas.py`,
+  and the profile on the Agents page, which adds the role's `studio/project_guidance.py` lines.
 - `agent_integrations.py`: the snapshot behind `/v1/operations/agent-integrations`: each
   role's text model (by tier), provider and model counts, protocol lanes and persona.
 
@@ -68,6 +69,12 @@ Envelope building and validation against `schemas/event.envelope.schema.json`, p
 typed messages to the protocol bus, the consumer that tails lanes for the orchestrator, and
 the markers that tell telemetry emissions apart from load-bearing messages. See
 [PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md).
+
+## `storage_knowledge.py` and `studio_context.py`
+
+The film playbooks in PostgreSQL (`publish`, `search`), and the step that puts the status
+sheet and matching guides ahead of a role's prompt. See
+[KNOWLEDGE_LAKE_AND_EMBEDDINGS.md](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md).
 
 ## `qdrant_store.py`, `neo4j_store.py`, `knowledge_embeddings.py`
 

@@ -862,6 +862,9 @@ export type OperationsAgentPersonaProfile = {
   education_certifications: string[];
   traits_skills: string[];
   methods_procedures: string[];
+  quality_standards?: string[];
+  avoid?: string[];
+  project_guidance?: Array<{ kind: "type" | "style"; key: string; text: string }>;
   tools: string[];
   master_instruction: string;
   protocol: {

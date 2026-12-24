@@ -20,7 +20,9 @@ async def score_brief(raw: dict[str, Any]) -> dict[str, Any]:
     brief = bench.load_test_brief(raw["key"])
     try:
         result = await studio_writing.write_script(brief.to_dict())
-        rights = await studio_writing.review_script_rights(result.scenes)
+        rights = await studio_writing.review_script_rights(
+            result.scenes, content_type=brief.content_type
+        )
     except Exception as exc:
         return {"key": raw["key"], "score": None, "error": str(exc)[:300]}
     scored = bench.score_script(

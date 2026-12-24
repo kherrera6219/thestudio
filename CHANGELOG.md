@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.3
+Document version: 2.5
 Last updated: 2026-12-23
 Status: Canonical
 
@@ -20,6 +20,24 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Fix: the desktop app's own certificate generator adds the key identifiers Python 3.14 requires. Without them the installed app never got past *Wait for services*; the earlier certificate fix covered only the scripts.
 - TLS certificates for the installed app are kept in `%APPDATA%\theStudio Console\tls` instead of the install folder (`FACTORY_REDIS_CERTS`, `FACTORY_POSTGRES_CERTS`).
 - A console page that fails to load or crashes is recorded locally and can be reloaded, instead of leaving an empty window.
+
+### Film playbooks and a shared status sheet (2026-12-23)
+
+- **Playbooks for five project types.** Stories, explainers, faceless videos, ads and music videos each have a core playbook. Every role that works from it always gets its sections; no search is involved.
+- **26 how-to guides in the knowledge lake** (openings, shots a video model can make, character consistency, dialogue, narration, sound, captions, flashing safety and more). A search in PostgreSQL gives each role up to three that fit its job. Written in the studio's own words, with sources and a review date in each pack.
+- **Production status sheet.** Before each job on a production, a role reads what was decided, what is finished, what is still open and what comes next, straight from the records. Creative QC and the Art Reviewer are not shown their own earlier verdicts. The production page shows the same sheet (`GET /v1/productions/{id}/status-sheet`).
+- **Legal gets neither**, so its verdict rests on the material alone. If the sheet or the lake cannot be read, the role works from its task alone.
+- Prompts are longer again, so each text model call costs somewhat more.
+- Migration V018 adds `knowledge_packs`, `knowledge_revisions` and `knowledge_documents`.
+
+### Full personas for all 38 roles (2026-12-23)
+
+- **Every role has its own persona:** background, traits, methods, the standard its work is held to, the mistakes it avoids and what it works from. Before, traits and background were shared by type of role and 21 roles had one working method.
+- **Guidance by project type and look.** Each role has guidance for stories, explainers, faceless videos, ads and music videos; the picture roles also have it for lifelike, stylized and animated work. The 12 roles that make model calls get it in their prompts: Legal by type only, and the Director of Photography's rewrites by look only.
+- **Models get the whole persona.** The system prompt used to cut lists at five items. The Head Writer now also carries the craft of the Screenwriter, Dialogue Writer and Hook Writer, and Creative QC that of Continuity and Safety.
+- **Clearer scoring for the reviewers.** The Art Reviewer and Creative QC are told what each score means, matching the pass marks in the code.
+- **Agents page.** Shows the full persona, the guidance by project, and whether an AI model reads it. Long lines wrap instead of being cut off.
+- Text model calls send somewhat longer prompts, so each costs slightly more.
 
 ### Fixed - Local TLS certificates (2026-12-23)
 

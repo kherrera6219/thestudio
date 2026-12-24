@@ -5,6 +5,7 @@ import {
   getStudioActs,
   reviewStudioAct,
   getStudioBible,
+  getStudioStatusSheet,
   searchStudioReferences,
   studioMasterLabel,
   type StudioMaster,
@@ -363,5 +364,8 @@ describe("studio library calls", () => {
     await reviewStudioAct("p1", 2, "changes", "more rain");
     expect(String(fetchMock.mock.calls[5][0])).toBe("/api/gateway/v1/productions/p1/acts/2/review");
     expect(fetchMock.mock.calls[5][1]?.body).toBe(JSON.stringify({ decision: "changes", notes: "more rain" }));
+    fetchMock.mockResolvedValueOnce(ok({ stage: "In production" }));
+    expect((await getStudioStatusSheet("p1")).stage).toBe("In production");
+    expect(String(fetchMock.mock.calls[6][0])).toBe("/api/gateway/v1/productions/p1/status-sheet");
   });
 });

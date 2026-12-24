@@ -12,6 +12,7 @@ import {
   approveStudioEstimate,
   getStudioProduction,
   getStudioRunState,
+  getStudioStatusSheet,
   listStudioAssets,
   lockStudioBrief,
   reviewStudioRights,
@@ -24,6 +25,7 @@ import {
   type StudioProducerTurn,
   type StudioProductionDetail,
   type StudioRunState,
+  type StudioStatusSheet,
 } from "../../../lib/api-client";
 import { operatorRecoveryMessage } from "../../../lib/operator-auth-error";
 import {
@@ -64,11 +66,28 @@ function briefValue(value: unknown): string {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
+function SheetList({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      <h3>{title}</h3>
+      <ul aria-label={title}>
+        {items.map((item, index) => (
+          <li key={index}>{item}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function ProductionDetail() {
   const params = useSearchParams();
   const productionId = params.get("id") ?? "";
   const [production, setProduction] = useState<StudioProductionDetail | null>(null);
   const [assets, setAssets] = useState<StudioAsset[]>([]);
+  const [sheet, setSheet] = useState<StudioStatusSheet | null>(null);
   const [run, setRun] = useState<StudioRunState | null>(null);
   const [chat, setChat] = useState<ChatLine[]>([]);
   const [turn, setTurn] = useState<StudioProducerTurn | null>(null);
@@ -85,12 +104,14 @@ function ProductionDetail() {
       return;
     }
     try {
-      const [detail, files] = await Promise.all([
+      const [detail, files, status] = await Promise.all([
         getStudioProduction(productionId),
         listStudioAssets(productionId).catch(() => []),
+        getStudioStatusSheet(productionId).catch(() => null),
       ]);
       setProduction(detail);
       setAssets(files);
+      setSheet(status);
       setLoadError(null);
       setCap((current) => current || (detail.cost_cap_usd ? String(detail.cost_cap_usd) : ""));
     } catch (error) {
@@ -110,11 +131,15 @@ function ProductionDetail() {
     let cancelled = false;
     const tick = async () => {
       try {
-        const state = await getStudioRunState(productionId);
+        const [state, latest] = await Promise.all([
+          getStudioRunState(productionId),
+          getStudioStatusSheet(productionId).catch(() => null),
+        ]);
         if (cancelled) {
           return;
         }
         setRun(state);
+        setSheet((current) => latest ?? current);
         if (!state.running) {
           await reload();
         }
@@ -266,6 +291,18 @@ function ProductionDetail() {
           <progress className="studio-cost-meter" max={100} value={usedPercent} aria-label="Share of the cap spent" />
         )}
       </Panel>
+
+      {sheet && (
+        <Panel title="Status sheet" description="What each AI agent reads before it starts a job.">
+          <p>
+            <strong>Now:</strong> {sheet.stage}
+          </p>
+          <SheetList title="Decided" items={sheet.decided} />
+          <SheetList title="Done so far" items={sheet.done} />
+          <SheetList title="Open notes" items={sheet.open.map((item) => `${item.by}: ${item.note}`)} />
+          <SheetList title="Next" items={sheet.next} />
+        </Panel>
+      )}
 
       <Panel title="Producer" description="Describe the idea. The Producer asks what it needs and fills in the brief.">
         {chat.length === 0 && inDraft && <p className="muted">Start with the idea in a sentence or two.</p>}

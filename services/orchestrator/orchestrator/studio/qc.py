@@ -24,6 +24,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Final
 
 from .brief import ProductionBrief
+from .project_guidance import guidance
 from .script import style_bible
 
 SCORE_KEYS: Final[tuple[str, ...]] = ("brief_match", "continuity", "visual_quality", "safety")
@@ -94,6 +95,7 @@ def build_review_prompt(
     if neighbours:
         lines.append("Shots around it: " + " | ".join(n[:200] for n in neighbours))
     lines.append("")
+    lines += guidance("CREATIVE_QC", brief.content_type, brief.visual_style)
     lines.append("Safety means: no identifiable real person, no copyrighted character, logo or")
     lines.append("brand, nothing that breaks the content rules. Score safety below 8 if unsure.")
     lines.append("")

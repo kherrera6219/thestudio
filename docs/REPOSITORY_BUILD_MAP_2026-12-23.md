@@ -1,8 +1,8 @@
 # Repository Build Map
 
 Document version: 2026.12.23
-Generated at: 2026-12-23T21:59:29+00:00
-Repository root: `tls`
+Generated at: 2026-12-23T23:07:27+00:00
+Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
 
@@ -14,13 +14,13 @@ This map is generated from the current filesystem so it can be reproduced and re
 
 ## Summary
 
-- Directories included: `142`
-- Files included: `1112`
+- Directories included: `148`
+- Files included: `1171`
 
 ## Tree
 
 ```text
-tls
+thestudio
 ├── .github
 │   ├── ISSUE_TEMPLATE
 │   │   ├── bug_report.md
@@ -35,6 +35,26 @@ tls
 │   ├── CODEOWNERS
 │   ├── dependabot.yml
 │   └── PULL_REQUEST_TEMPLATE.md
+├── .mypy_cache
+│   ├── 3.14
+│   │   ├── cache.0.db
+│   │   ├── cache.1.db
+│   │   ├── cache.10.db
+│   │   ├── cache.11.db
+│   │   ├── cache.12.db
+│   │   ├── cache.13.db
+│   │   ├── cache.14.db
+│   │   ├── cache.15.db
+│   │   ├── cache.2.db
+│   │   ├── cache.3.db
+│   │   ├── cache.4.db
+│   │   ├── cache.5.db
+│   │   ├── cache.6.db
+│   │   ├── cache.7.db
+│   │   ├── cache.8.db
+│   │   └── cache.9.db
+│   ├── .gitignore
+│   └── CACHEDIR.TAG
 ├── apps
 │   └── mission-control
 │       ├── app
@@ -205,6 +225,7 @@ tls
 │       ├── proxy.ts
 │       ├── README.md
 │       ├── tsconfig.json
+│       ├── tsconfig.tsbuildinfo
 │       └── vitest.config.mts
 ├── assets
 │   └── design-tokens
@@ -971,6 +992,43 @@ tls
 │   │   └── requirements.txt
 │   ├── orchestrator
 │   │   ├── orchestrator
+│   │   │   ├── knowledge
+│   │   │   │   └── film
+│   │   │   │       ├── core
+│   │   │   │       │   ├── ad.md
+│   │   │   │       │   ├── explainer.md
+│   │   │   │       │   ├── faceless.md
+│   │   │   │       │   ├── music_video.md
+│   │   │   │       │   └── story.md
+│   │   │   │       ├── guides
+│   │   │   │       │   ├── ad-claims.md
+│   │   │   │       │   ├── captions.md
+│   │   │   │       │   ├── consistent-characters.md
+│   │   │   │       │   ├── cutting-continuity.md
+│   │   │   │       │   ├── designed-look.md
+│   │   │   │       │   ├── dialogue.md
+│   │   │   │       │   ├── endings.md
+│   │   │   │       │   ├── episodes.md
+│   │   │   │       │   ├── facts.md
+│   │   │   │       │   ├── features.md
+│   │   │   │       │   ├── flashing.md
+│   │   │   │       │   ├── generatable-shots.md
+│   │   │   │       │   ├── hooks.md
+│   │   │   │       │   ├── learning.md
+│   │   │   │       │   ├── lifelike-look.md
+│   │   │   │       │   ├── music-cuts.md
+│   │   │   │       │   ├── narration.md
+│   │   │   │       │   ├── originality.md
+│   │   │   │       │   ├── refused-prompts.md
+│   │   │   │       │   ├── review-notes.md
+│   │   │   │       │   ├── scoping.md
+│   │   │   │       │   ├── shot-prompts.md
+│   │   │   │       │   ├── sound-review.md
+│   │   │   │       │   ├── subtext.md
+│   │   │   │       │   ├── thumbnail-title.md
+│   │   │   │       │   └── vertical.md
+│   │   │   │       ├── manifest.json
+│   │   │   │       └── README.md
 │   │   │   ├── llm_delegation
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── agents.py
@@ -997,7 +1055,8 @@ tls
 │   │   │   │   ├── V014_llm_prompt_cache_telemetry.sql
 │   │   │   │   ├── V015_productions.sql
 │   │   │   │   ├── V016_studio_spend.sql
-│   │   │   │   └── V017_studio_benchmark.sql
+│   │   │   │   ├── V017_studio_benchmark.sql
+│   │   │   │   └── V018_knowledge_playbooks.sql
 │   │   │   ├── routes
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── _deps.py
@@ -1026,9 +1085,11 @@ tls
 │   │   │   │   ├── narration.py
 │   │   │   │   ├── personas.py
 │   │   │   │   ├── platform_specs.py
+│   │   │   │   ├── playbooks.py
 │   │   │   │   ├── producer.py
 │   │   │   │   ├── production_records.py
 │   │   │   │   ├── production_tiers.py
+│   │   │   │   ├── project_guidance.py
 │   │   │   │   ├── provenance.py
 │   │   │   │   ├── qc.py
 │   │   │   │   ├── rights.py
@@ -1039,6 +1100,7 @@ tls
 │   │   │   │   ├── shoot.py
 │   │   │   │   ├── shots.py
 │   │   │   │   ├── sound.py
+│   │   │   │   ├── status_sheet.py
 │   │   │   │   ├── storage_policy.py
 │   │   │   │   └── workload.py
 │   │   │   ├── __init__.py
@@ -1070,10 +1132,12 @@ tls
 │   │   │   ├── storage_agents.py
 │   │   │   ├── storage_benchmark.py
 │   │   │   ├── storage_core.py
+│   │   │   ├── storage_knowledge.py
 │   │   │   ├── storage_productions.py
 │   │   │   ├── storage_spend.py
 │   │   │   ├── studio_art.py
 │   │   │   ├── studio_benchmark.py
+│   │   │   ├── studio_context.py
 │   │   │   ├── studio_direction.py
 │   │   │   ├── studio_final.py
 │   │   │   ├── studio_generation.py
@@ -1227,7 +1291,9 @@ tls
 │   │   ├── test_studio_foundation.py
 │   │   ├── test_studio_generation.py
 │   │   ├── test_studio_intake.py
+│   │   ├── test_studio_knowledge.py
 │   │   ├── test_studio_narration.py
+│   │   ├── test_studio_personas.py
 │   │   ├── test_studio_productions.py
 │   │   ├── test_studio_provenance.py
 │   │   ├── test_studio_qc.py
@@ -1252,7 +1318,6 @@ tls
 ├── .editorconfig
 ├── .env.enterprise.example
 ├── .env.example
-├── .git
 ├── .git-blame-ignore-revs
 ├── .gitattributes
 ├── .gitignore

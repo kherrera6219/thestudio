@@ -11,8 +11,9 @@ import logging
 
 from fastapi import FastAPI
 
-from . import storage
+from . import storage, storage_knowledge
 from .settings import Settings
+from .studio.playbooks import film_pack
 
 try:
     import redis.asyncio as redis
@@ -21,6 +22,16 @@ except ModuleNotFoundError:  # pragma: no cover - redis is a runtime dependency
 
 LOGGER = logging.getLogger(__name__)
 SELF_HEAL_INTERVAL_SECONDS = 2.0
+
+
+def _publish_playbooks(settings: Settings) -> None:
+    """Put this release's film playbooks in the knowledge lake. The studio runs without them."""
+    try:
+        pack = film_pack()
+        if storage_knowledge.publish(settings, pack):
+            LOGGER.info("published film playbooks %s", pack.revision_id)
+    except Exception:
+        LOGGER.exception("the film playbooks were not published; agents work without the guides")
 
 
 async def ensure_runtime_ready(app: FastAPI) -> tuple[bool, bool]:
@@ -59,6 +70,8 @@ async def ensure_runtime_ready(app: FastAPI) -> tuple[bool, bool]:
             except Exception:
                 db_ready = False
             app.state.db_ready = db_ready
+            if db_ready:
+                await asyncio.to_thread(_publish_playbooks, settings)
 
         return redis_ready, db_ready
 

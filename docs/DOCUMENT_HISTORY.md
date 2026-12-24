@@ -19,12 +19,30 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
-| TS-0.10 | 2.3 | 2026-12-23 | CHANGELOG.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
-| TS-0.08 | 2.2 | 2026-12-23 | docs/CURRENT_TODO.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
-| TS-0.07 | 2.1 | 2026-12-23 | docs/IMPLEMENTATION_STATUS.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
-| TS-2.01 | 2.2 | 2026-12-23 | docs/ARCHITECTURE.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-0.10 | 2.5 | 2026-12-23 | CHANGELOG.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-0.08 | 2.3 | 2026-12-23 | docs/CURRENT_TODO.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-0.07 | 2.2 | 2026-12-23 | docs/IMPLEMENTATION_STATUS.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-2.01 | 2.4 | 2026-12-23 | docs/ARCHITECTURE.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
 | TS-1.11 | 2.1 | 2026-12-23 | docs/ELECTRON_INSTALLER.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
 | TS-1.07 | 2.1 | 2026-12-23 | docs/setup/06-windows-desktop-build-and-install.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-0.10 | 2.4 | 2026-12-23 | CHANGELOG.md | Film playbooks and the production status sheet |
+| TS-6.02 | 2.3 | 2026-12-23 | AGENTS.md | Film playbooks and the production status sheet |
+| TS-2.01 | 2.3 | 2026-12-23 | docs/ARCHITECTURE.md | Film playbooks and the production status sheet |
+| TS-0.09 | 2.3 | 2026-12-23 | docs/STUDIO_FOUNDATION.md | Film playbooks and the production status sheet |
+| TS-4.02 | 2.1 | 2026-12-23 | docs/STORAGE_LAYER.md | Film playbooks and the production status sheet |
+| TS-4.03 | 2.3 | 2026-12-23 | docs/SUPPORTING_MODULES.md | Film playbooks and the production status sheet |
+| TS-0.08 | 2.2 | 2026-12-23 | docs/CURRENT_TODO.md | Film playbooks and the production status sheet |
+| TS-0.07 | 2.1 | 2026-12-23 | docs/IMPLEMENTATION_STATUS.md | Film playbooks and the production status sheet |
+| TS-3.03 | 2.1 | 2026-12-23 | docs/ROUTES_REFERENCE.md | Film playbooks and the production status sheet |
+| TS-4.06 | 2.3 | 2026-12-23 | docs/PROMPT_REGISTRY_AND_ASSETS.md | Film playbooks and the production status sheet |
+| TS-4.01 | 2.2 | 2026-12-23 | docs/ORCHESTRATOR_MAIN.md | Film playbooks and the production status sheet |
+| TS-4.07 | 2.1 | 2026-12-23 | docs/KNOWLEDGE_LAKE_AND_EMBEDDINGS.md | Film playbooks and the production status sheet |
+| TS-0.10 | 2.3 | 2026-12-23 | CHANGELOG.md | Full personas for all 38 roles and guidance by project type |
+| TS-6.02 | 2.2 | 2026-12-23 | AGENTS.md | Full personas for all 38 roles and guidance by project type |
+| TS-2.01 | 2.2 | 2026-12-23 | docs/ARCHITECTURE.md | Full personas for all 38 roles and guidance by project type |
+| TS-0.09 | 2.2 | 2026-12-23 | docs/STUDIO_FOUNDATION.md | Full personas for all 38 roles and guidance by project type |
+| TS-4.06 | 2.2 | 2026-12-23 | docs/PROMPT_REGISTRY_AND_ASSETS.md | Full personas for all 38 roles and guidance by project type |
+| TS-4.03 | 2.2 | 2026-12-23 | docs/SUPPORTING_MODULES.md | Full personas for all 38 roles and guidance by project type |
 | TS-0.10 | 2.2 | 2026-12-23 | CHANGELOG.md | Local certificates pass Python 3.14's strict checks; old ones are replaced |
 | TS-1.04 | 2.1 | 2026-12-23 | docs/setup/03-tls-certificates.md | Local certificates pass Python 3.14's strict checks; old ones are replaced |
 | TS-0.10 | 2.1 | 2026-12-23 | CHANGELOG.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |

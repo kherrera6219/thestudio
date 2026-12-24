@@ -1,7 +1,7 @@
 # Prompt Registry and Prompt Assets
 
 Document number: TS-4.06
-Document version: 2.1
+Document version: 2.3
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers
@@ -12,7 +12,10 @@ that parses the answers: `studio/producer.py` (Producer chat), `studio/direction
 `studio/episode.py` and `studio/feature.py` (scripts and outlines), `studio/shoot.py` and
 `studio_shoot.py` (shot prompts), `studio/qc.py` and `studio_qc.py` (Creative QC),
 `studio/narration.py`, `studio_package.py` (thumbnail) and `studio/rights.py` (rights
-checks). The persona system prompts come from `studio/personas.py`.
+checks). The persona system prompts come from `studio/personas.py`, and the lines that change with the
+kind of production from `studio/project_guidance.py`, which includes the role's sections of the
+core playbook in `knowledge/film/`. `studio_context.py` puts the production's status sheet and
+up to three how-to guides ahead of the task.
 
 **What the registry holds.** Nothing today. theFactory's twelve asset files were removed,
 and the loader treats a missing `prompt_assets/` directory as normal. The mechanism stays:

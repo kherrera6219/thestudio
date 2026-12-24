@@ -182,6 +182,8 @@ def test_console_read_routes(api) -> None:
     assert calls[-1] == ("POST", "/internal/productions/p1/cleanup", {"dry_run": True})
     assert client.get("/v1/productions/p1/bible").status_code == 200
     assert calls[-1] == ("GET", "/internal/productions/p1/bible", None)
+    assert client.get("/v1/productions/p1/status-sheet").status_code == 200
+    assert calls[-1] == ("GET", "/internal/productions/p1/status-sheet", None)
     client.get("/v1/studio/references", params={"q": "pip", "kind": "character"})
     assert calls[-1] == (
         "GET",

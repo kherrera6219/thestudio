@@ -1,8 +1,8 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -48,12 +48,14 @@ All functions are synchronous (psycopg 3); async code calls them with
 | `production_assets` | V015 | `asset_id`, `shot_id`, `kind` (image, video, voice, music, sfx, caption, master), `role`, `uri`, `content_digest`, `mime_type`, `duration_s`, `width`, `height`, `provider`, `model`, `cost_usd`, `metadata_json` |
 | `studio_spend_reservations` | V016 | `reservation_id`, `production_id`, `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at` |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
+| `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |
 | Mission, pod, logic node, review approval and project tables | V001–V012 | theFactory's; unused and left in place (no drop migration) |
 
 ## `storage_productions.py`
 
 - `create_production`, `get_production`, `list_productions`, `update_production`.
+- `production_progress` reads the facts for the status sheet (shots, references, assets).
 - Every change that depends on the current row takes `SELECT … FOR UPDATE` on the
   production first (`_lock_production_row`), so status moves and charges are serialized.
 - Status moves are checked against `PRODUCTION_TRANSITIONS`

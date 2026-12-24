@@ -3665,6 +3665,64 @@
         "summary": "Post Take"
       }
     },
+    "/internal/productions/{production_id}/status-sheet": {
+      "get": {
+        "description": "The status sheet the crew reads before each job: decided, done, open, next.",
+        "operationId": "get_status_sheet_internal_productions__production_id__status_sheet_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Status Sheet Internal Productions  Production Id  Status Sheet Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Status Sheet"
+      }
+    },
     "/internal/productions/{production_id}/storyboard/generate": {
       "post": {
         "description": "Generate the planned storyboard frames from the approved script, one image each.",
