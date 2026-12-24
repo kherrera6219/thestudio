@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import tls from "tls";
 import { afterEach, describe, expect, it } from "vitest";
-import { ensureTlsCertificates } from "./tls-certs";
+import { desktopTlsMounts, ensureTlsCertificates } from "./tls-certs";
 
 const dirs: string[] = [];
 
@@ -13,6 +13,17 @@ afterEach(() => {
 });
 
 describe("ensureTlsCertificates", () => {
+  it("places both desktop mounts below user data and reuses the certificates", () => {
+    const userData = fs.mkdtempSync(path.join(os.tmpdir(), "studio user "));
+    dirs.push(userData);
+    const mounts = desktopTlsMounts(userData);
+    for (const folder of Object.values(mounts)) {
+      expect(path.dirname(path.resolve(folder))).toBe(path.resolve(userData, "tls"));
+      expect(fs.existsSync(path.join(folder, "ca.crt"))).toBe(true);
+    }
+    expect(desktopTlsMounts(userData)).toEqual(mounts);
+  });
+
   it("generates valid X.509 v3 CA + leaf bundles for Postgres and Redis using native crypto", () => {
     const certsRoot = fs.mkdtempSync(path.join(os.tmpdir(), "hgr-tls-"));
     dirs.push(certsRoot);
@@ -43,6 +54,16 @@ describe("ensureTlsCertificates", () => {
       expect(leafCert.subjectAltName).toContain("IP Address:127.0.0.1");
       expect(leafCert.verify(caCert.publicKey)).toBe(true);
       expect(leafCert.checkPrivateKey(crypto.createPrivateKey(keyPem))).toBe(true);
+
+      // Python 3.13+ verifies strictly: the leaf must name its issuer's key.
+      const caKeyId = crypto
+        .createHash("sha1")
+        .update(caCert.publicKey.export({ type: "pkcs1", format: "der" }))
+        .digest();
+      const subjectKeyId = Buffer.concat([Buffer.from("0603551d0e04160414", "hex"), caKeyId]);
+      const authorityKeyId = Buffer.concat([Buffer.from("0603551d23041830168014", "hex"), caKeyId]);
+      expect(caCert.raw.includes(subjectKeyId)).toBe(true);
+      expect(leafCert.raw.includes(authorityKeyId)).toBe(true);
 
       // Verify OpenSSL / Node TLS accepts the bundle as a server context
       const ctx = tls.createSecureContext({

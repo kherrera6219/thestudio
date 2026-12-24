@@ -1,7 +1,7 @@
 # Implementation Status
 
 Document number: TS-0.07
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
@@ -53,13 +53,11 @@ which returns placeholder media at no cost.
 - **Qdrant and Neo4j run but are unused.** The playbooks are searched in PostgreSQL. Story bible search is token matching on assets
   in PostgreSQL.
 - **Names left from theFactory:** the gateway's OpenAPI title (`HolyGrail API Gateway`),
-  tray labels ("Start factory"), the `FACTORY_IMAGE_TAG` variable, the `factory.log` file
+  the `FACTORY_IMAGE_TAG` variable, the `factory.log` file
   name, the alert and dashboard file names (`thefactory-alerts.yml`,
   `thefactory-overview.json`), `shared_runtime/thefactory_common`, `FactoryError`, and some
   `.env.example` comments.
 - **Mission tables** from theFactory remain in the database; no migration drops them.
-- **`PGBOUNCER_HOST_PORT`** is `5432` in `.env.example` but `5534` in Compose; set it to
-  `5534` if theFactory also runs on the same machine.
 - **Trivy shows "neutral" on PRs** because GitHub code scanning still holds configurations
   for services that were removed.
 

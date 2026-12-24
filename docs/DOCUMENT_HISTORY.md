@@ -19,6 +19,12 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.5 | 2026-12-23 | CHANGELOG.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-0.08 | 2.3 | 2026-12-23 | docs/CURRENT_TODO.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-0.07 | 2.2 | 2026-12-23 | docs/IMPLEMENTATION_STATUS.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-2.01 | 2.4 | 2026-12-23 | docs/ARCHITECTURE.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-1.11 | 2.1 | 2026-12-23 | docs/ELECTRON_INSTALLER.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-1.07 | 2.1 | 2026-12-23 | docs/setup/06-windows-desktop-build-and-install.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
 | TS-0.10 | 2.4 | 2026-12-23 | CHANGELOG.md | Film playbooks and the production status sheet |
 | TS-6.02 | 2.3 | 2026-12-23 | AGENTS.md | Film playbooks and the production status sheet |
 | TS-2.01 | 2.3 | 2026-12-23 | docs/ARCHITECTURE.md | Film playbooks and the production status sheet |
