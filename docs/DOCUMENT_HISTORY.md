@@ -19,6 +19,7 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.01 | 3.0 | 2026-12-24 | README.md | Rewritten for newcomers: what it makes, how it works, cost, screenshots |
 | TS-0.01 | 2.1 | 2026-12-24 | README.md | Current pipeline, screening changes and playback; Node 26 |
 | TS-6.02 | 2.4 | 2026-12-24 | AGENTS.md | Node 26 |
 | TS-7.01 | 2.2 | 2026-12-24 | SECURITY.md | Node 26 image |
