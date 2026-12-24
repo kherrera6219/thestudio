@@ -81,6 +81,8 @@ A production is stored in five tables from migration `V015_productions.sql`:
 Statuses move `draft` → `brief_locked` → `in_production` → `in_review` → `delivered`, with
 `cancelled` reachable before delivery. Screening notes send `in_review` back to
 `in_production`, and a locked brief can be re-opened to `draft` before generation starts.
+Notes change shots only through a priced plan the client agrees to (`studio/changes.py`);
+until then the run and the shoot are refused.
 The brief is locked together with the cost estimate and an approved cap that covers it,
 and only when the rights screen and brief check report nothing open. The shot plan can be
 replaced only before generation starts. A take or asset whose cost would pass the cap is

@@ -101,6 +101,49 @@
         "title": "AlertStateUpdate",
         "type": "object"
       },
+      "ApplyChangesRequest": {
+        "properties": {
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "plan_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "per-request provider keys; never stored",
+            "title": "Vault",
+            "type": "object"
+          },
+          "wait": {
+            "default": false,
+            "title": "Wait",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan_id"
+        ],
+        "title": "ApplyChangesRequest",
+        "type": "object"
+      },
       "AssetCreate": {
         "properties": {
           "content_digest": {
@@ -313,6 +356,26 @@
           "cost_cap_usd"
         ],
         "title": "BriefLockRequest",
+        "type": "object"
+      },
+      "ChangePlanRequest": {
+        "properties": {
+          "notes": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "per-request provider keys; never stored",
+            "title": "Vault",
+            "type": "object"
+          }
+        },
+        "title": "ChangePlanRequest",
         "type": "object"
       },
       "CleanupRequest": {
@@ -2029,6 +2092,74 @@
         "summary": "Review Act"
       }
     },
+    "/internal/productions/{production_id}/apply-changes": {
+      "post": {
+        "description": "Make the agreed changes, inside the approved cap, and run the studio to a new cut.",
+        "operationId": "apply_changes_internal_productions__production_id__apply_changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyChangesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Apply Changes Internal Productions  Production Id  Apply Changes Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Changes"
+      }
+    },
     "/internal/productions/{production_id}/approve-estimate": {
       "post": {
         "description": "Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it.",
@@ -2367,6 +2498,130 @@
           }
         },
         "summary": "Get Production Bible"
+      }
+    },
+    "/internal/productions/{production_id}/changes": {
+      "get": {
+        "description": "The notes still open, the plan that waits for an answer and what is left to spend.",
+        "operationId": "get_changes_internal_productions__production_id__changes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Changes Internal Productions  Production Id  Changes Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Changes"
+      },
+      "post": {
+        "description": "Turn the open screening notes into a priced plan. Nothing is changed or generated yet.",
+        "operationId": "plan_changes_internal_productions__production_id__changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Plan Changes Internal Productions  Production Id  Changes Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Changes"
       }
     },
     "/internal/productions/{production_id}/cleanup": {

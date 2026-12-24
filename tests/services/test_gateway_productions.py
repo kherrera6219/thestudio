@@ -188,6 +188,12 @@ def test_console_read_routes(api) -> None:
         client.post("/v1/productions/p1/acts/0/review", json={"decision": "approve"}).status_code
         == 422
     )
+    assert client.get("/v1/productions/p1/changes").status_code == 200
+    client.post("/v1/productions/p1/changes", json={"notes": "darker", "vault": {"k": "v"}})
+    assert calls[-1][1] == "/internal/productions/p1/changes"
+    assert client.post("/v1/productions/p1/apply-changes", json={}).status_code == 422
+    client.post("/v1/productions/p1/apply-changes", json={"plan_id": "c", "items": []})
+    assert calls[-1][1] == "/internal/productions/p1/apply-changes"
     client.post("/v1/productions/p1/cleanup", json={})
     assert calls[-1] == ("POST", "/internal/productions/p1/cleanup", {"dry_run": True})
     assert client.get("/v1/productions/p1/bible").status_code == 200

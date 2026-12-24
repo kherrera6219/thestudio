@@ -5,6 +5,8 @@ import {
   artDecisions,
   capStop,
   capUsedPercent,
+  changeCost,
+  changesTotal,
   masterShots,
   productionStatusLabel,
   productionStatusTone,
@@ -13,6 +15,7 @@ import {
   timelineSegments,
   usd,
 } from "./studio";
+import type { StudioChange, StudioChangePlan } from "./api-client";
 
 describe("studio helpers", () => {
   it("labels and colors production statuses", () => {
@@ -109,5 +112,43 @@ describe("studio helpers", () => {
     ]);
     expect([...takes.keys()]).toEqual(["s1"]);
     expect(takes.get("s1")?.map((take) => take.asset_id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("the price of changes", () => {
+  const change = (over: Partial<StudioChange>): StudioChange => ({
+    id: "c1",
+    kind: "film",
+    shot_id: "s1",
+    shots: ["s1"],
+    change: "",
+    fields: {},
+    other_usd: 0,
+    ...over,
+  });
+  const plan = (items: StudioChange[], waiting: string[] = []): StudioChangePlan => ({
+    id: "chg-1",
+    read_by: "Director",
+    items,
+    not_done: [],
+    waiting,
+    shot_costs: { s1: 2, s2: 3, s3: 5 },
+    total_usd: 0,
+  });
+
+  it("films a shot once however many changes touch it", () => {
+    const items = [change({}), change({ id: "c2", kind: "look", shot_id: null, shots: ["s1", "s2"], other_usd: 0.1 })];
+    expect(changesTotal(plan(items), items)).toBeCloseTo(5.1);
+    expect(changeCost(plan(items, ["s3"]), items[0])).toBe(2);
+  });
+
+  it("counts shots still waiting, but not one that is left out", () => {
+    expect(changesTotal(plan([], ["s3"]), [])).toBe(5);
+    expect(changesTotal(plan([], ["s3"]), [change({ kind: "leave_out", shot_id: "s3", shots: ["s3"] })])).toBe(0);
+  });
+
+  it("films a shot that comes back only when it never was", () => {
+    expect(changeCost(plan([]), change({ kind: "bring_back" }))).toBe(0);
+    expect(changeCost(plan([]), change({ kind: "bring_back", never_filmed: true }))).toBe(2);
   });
 });

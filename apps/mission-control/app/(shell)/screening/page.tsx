@@ -9,16 +9,21 @@ import { EmptyState, StatusBadge, SystemMessage } from "../../components/status"
 import { VideoActions } from "../../components/video-actions";
 import {
   chapterTimestamp,
+  applyStudioChanges,
+  approveStudioEstimate,
   getStudioActs,
+  getStudioChanges,
   getStudioMasters,
   getStudioProduction,
   listStudioProductions,
+  planStudioChanges,
   reviewStudioAct,
   reviewStudioProduction,
   studioAssetUrl,
   studioMasterLabel,
   studioProvenanceUrl,
   type StudioActs,
+  type StudioChanges,
   type StudioMasters,
   type StudioProduction,
   type StudioShot,
@@ -27,7 +32,9 @@ import { formatDateTime } from "../../lib/format";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
 import { masterShots, productionStatusLabel, productionStatusTone, timelineSegments } from "../../lib/studio";
 import { useLoadData } from "../../lib/use-load-data";
+import { ChangePlan } from "./change-plan";
 
+const CHANGES_POLL_MS = 5_000;
 const SCREENING_STATUSES = ["in_review", "in_production", "delivered"] as const;
 
 export default function ScreeningPage() {
@@ -43,6 +50,9 @@ export default function ScreeningPage() {
   const [plannedShots, setPlannedShots] = useState<StudioShot[]>([]);
   // Features (build-out PR 13): each act is screened on its own before the film.
   const [acts, setActs] = useState<StudioActs | null>(null);
+  // What the notes on a cut that was sent back change, and what that costs.
+  const [changes, setChanges] = useState<StudioChanges | null>(null);
+  const [planning, setPlanning] = useState(false);
   const playerRef = useRef<HTMLVideoElement | null>(null);
 
   const loadProductions = useCallback(async () => {
@@ -72,6 +82,7 @@ export default function ScreeningPage() {
     setActionError(null);
     setPlannedShots([]);
     setActs(null);
+    setChanges(null);
   }
 
   useEffect(() => {
@@ -93,6 +104,13 @@ export default function ScreeningPage() {
         }
       })
       .catch(() => undefined);
+    getStudioChanges(selectedId)
+      .then((payload) => {
+        if (!cancelled) {
+          setChanges(payload);
+        }
+      })
+      .catch(() => undefined);
     getStudioMasters(selectedId)
       .then((payload) => {
         if (!cancelled) {
@@ -110,6 +128,81 @@ export default function ScreeningPage() {
       cancelled = true;
     };
   }, [selectedId]);
+
+  // While the studio works on the changes, watch for the new cut.
+  const working = changes?.status === "in_production" && changes.busy !== null;
+  useEffect(() => {
+    if (!selectedId || !working) {
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setInterval(() => {
+      void (async () => {
+        try {
+          const latest = await getStudioChanges(selectedId);
+          if (cancelled || latest.busy) {
+            return;
+          }
+          const refreshed = await getStudioMasters(selectedId);
+          if (cancelled) {
+            return;
+          }
+          setChanges(latest);
+          setMasters(refreshed);
+          setActiveMasterId(refreshed.masters[0]?.asset_id ?? null);
+          await loadProductions();
+        } catch {
+          // A missed poll is retried on the next tick.
+        }
+      })();
+    }, CHANGES_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [selectedId, working, loadProductions]);
+
+  function changesError(cause: unknown) {
+    setActionError(
+      operatorRecoveryMessage(cause instanceof Error ? cause.message : "Unable to work out the changes."),
+    );
+  }
+
+  /** Have the Director read the open notes. The notes are saved whatever happens here. */
+  async function planChanges(productionId: string, note = "") {
+    setPlanning(true);
+    setActionError(null);
+    try {
+      setChanges(await planStudioChanges(productionId, note));
+      if (note) {
+        setNotes("");
+      }
+    } catch (planError) {
+      changesError(planError);
+      setChanges(await getStudioChanges(productionId).catch(() => null));
+    } finally {
+      setPlanning(false);
+    }
+  }
+
+  async function makeChanges(planId: string, items: string[], newCap: number | null) {
+    if (!selectedId) {
+      return;
+    }
+    setPending(true);
+    setActionError(null);
+    try {
+      if (newCap !== null) {
+        await approveStudioEstimate(selectedId, newCap);
+      }
+      await applyStudioChanges(selectedId, planId, items);
+    } catch (applyError) {
+      changesError(applyError);
+    } finally {
+      setChanges(await getStudioChanges(selectedId).catch(() => null));
+      setPending(false);
+    }
+  }
 
   async function decide(decision: "approve" | "changes") {
     if (!selectedId) {
@@ -133,6 +226,9 @@ export default function ScreeningPage() {
       const refreshedActs = await getStudioActs(selectedId).catch(() => null);
       setActs(refreshedActs && refreshedActs.acts.length > 0 ? refreshedActs : null);
       await loadProductions();
+      if (decision === "changes") {
+        void planChanges(selectedId);
+      }
     } catch (reviewError) {
       setActionError(
         operatorRecoveryMessage(
@@ -150,6 +246,7 @@ export default function ScreeningPage() {
   // Notes on an earlier render say nothing about this one.
   const finalReview =
     masters?.final_review && masters.final_review.master_asset_id === activeMasterId ? masters.final_review : null;
+  const canAddNote = masters?.status === "in_production" && changes !== null && !working && !planning;
   const activeAct = activeMaster?.metadata.act ?? null;
   const actsWaiting = !activeAct && (acts?.waiting_on.length ?? 0) > 0;
 
@@ -409,40 +506,67 @@ export default function ScreeningPage() {
             </p>
           )}
 
+          {changes && changes.status === "in_production" && (
+            <ChangePlan
+              key={changes.plan?.id ?? "none"}
+              productionId={masters.production_id}
+              changes={changes}
+              planning={planning}
+              disabled={pending}
+              onPlan={() => void planChanges(masters.production_id)}
+              onAgree={(planId, items, newCap) => void makeChanges(planId, items, newCap)}
+            />
+          )}
+
           <label htmlFor="screening-notes">Notes for the studio</label>
           <textarea
             id="screening-notes"
             rows={4}
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
-            placeholder="What should change? Required to send the cut back."
-            disabled={!inReview || pending}
+            placeholder="What should change? Name a shot or a time if you can, such as 0:12. Required to send the cut back."
+            disabled={!(inReview || canAddNote) || pending}
           />
           {actionError && (
-            <SystemMessage tone="critical" title="Unable to save the decision">
+            <SystemMessage tone="critical" title="That did not work">
               {actionError}
               <OperatorAuthErrorAction error={actionError} />
             </SystemMessage>
           )}
-          <div className="inline-actions">
-            <button
-              type="button"
-              className="primary-button"
-              disabled={!inReview || pending || masters.masters.length === 0 || actsWaiting}
-              onClick={() => void decide("approve")}
-            >
-              {activeAct ? `Approve act ${activeAct.number}` : "Approve"}
-            </button>
-            <button
-              type="button"
-              className="secondary-button"
-              disabled={!inReview || pending}
-              onClick={() => void decide("changes")}
-            >
-              {activeAct ? `Send act ${activeAct.number} back` : "Send back with notes"}
-            </button>
-          </div>
-          {!inReview && <p className="muted">Decisions open when the production is in review.</p>}
+          {canAddNote ? (
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={pending || !notes.trim()}
+                onClick={() => void planChanges(masters.production_id, notes.trim())}
+              >
+                Add this note
+              </button>
+            </div>
+          ) : (
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="primary-button"
+                disabled={!inReview || pending || masters.masters.length === 0 || actsWaiting}
+                onClick={() => void decide("approve")}
+              >
+                {activeAct ? `Approve act ${activeAct.number}` : "Approve"}
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={!inReview || pending}
+                onClick={() => void decide("changes")}
+              >
+                {activeAct ? `Send act ${activeAct.number} back` : "Send back with notes"}
+              </button>
+            </div>
+          )}
+          {!inReview && !canAddNote && !working && !planning && (
+            <p className="muted">Decisions open when the production is in review.</p>
+          )}
 
           {masters.reviews.length > 0 && (
             <ul className="card-list" aria-label="Review history">

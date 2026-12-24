@@ -208,6 +208,8 @@ describe("gateway proxy route", () => {
         for (const path of [
           ["v1", "productions", "prod-1", "producer"],
           ["v1", "productions", "prod-1", "produce"],
+          ["v1", "productions", "prod-1", "changes"],
+          ["v1", "productions", "prod-1", "apply-changes"],
           ["v1", "studio", "benchmark"],
         ]) {
           fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));

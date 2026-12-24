@@ -155,7 +155,7 @@ export function scriptStatus(metadata: Record<string, unknown>): string {
 /** What the Producer tells the person once the brief is locked. */
 export function producerUpdate(
   production: Pick<StudioProductionDetail, "status" | "cost_estimate_usd" | "cost_cap_usd">,
-  state: { shots: number; running: boolean; stopped: boolean; artWaiting: number },
+  state: { shots: number; running: boolean; stopped: boolean; artWaiting: number; notesWaiting?: boolean },
 ): string {
   const cap = usd(production.cost_cap_usd);
   switch (production.status) {
@@ -165,6 +165,9 @@ export function producerUpdate(
       }
       return `The script is in: ${state.shots} ${state.shots === 1 ? "shot" : "shots"}, about ${usd(production.cost_estimate_usd)} against your ${cap} cap. Read it through below. If it feels right, say the word and we start shooting.`;
     case "in_production":
+      if (state.notesWaiting && !state.running) {
+        return "I have your notes. Open the screening room to see which shots they change and what that costs. Nothing is filmed until you agree.";
+      }
       if (state.artWaiting > 0) {
         return `I need your eye on ${state.artWaiting === 1 ? "a reference image" : `${state.artWaiting} reference images`} before we film. The Art Reviewer turned ${state.artWaiting === 1 ? "it" : "them"} down twice, so it's your call.`;
       }

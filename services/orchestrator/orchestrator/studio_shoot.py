@@ -445,9 +445,13 @@ async def run_shoot(
     earlier = (
         await asyncio.to_thread(_series_references, settings, brief, production_id) if jobs else []
     )
+    remade = {
+        *(redo_references or []),
+        *((production.get("metadata") or {}).get("look_changes") or {}),
+    }
     for job in jobs:
         # A reference the user asked to make again is never replaced by an older copy.
-        candidates = [] if job.subject in (redo_references or []) else earlier
+        candidates = [] if job.subject in remade else earlier
         with activity.working("ARCHIVIST" if candidates else ""):
             reused = await asyncio.to_thread(
                 _reuse_reference, settings, production_id, brief, job, candidates

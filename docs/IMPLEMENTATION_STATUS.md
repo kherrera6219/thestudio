@@ -39,6 +39,7 @@ which returns placeholder media at no cost.
 | Render worker, masters, cutdowns, chapters, thumbnails | Done; FFmpeg on internal `render-net` | `services/render-worker/`, `studio_render.py`, `studio_package.py` |
 | Provenance manifest, AI labels, C2PA signing | Done; the local test certificate is valid but not trusted by viewers | `studio/provenance.py`, `deploy/c2pa/` |
 | Screening, review, approval, delivery | Done | `studio_render.py`, console `/screening` |
+| Screening notes to priced shot changes | Done; no paid run yet | `studio/changes.py`, `studio_changes.py`, `storage_changes.py` |
 | Episodes and series reuse | Done; series is set through the API only | `studio/episode.py`, `studio/bible.py` |
 | Features (acts, trailer) | Done | `studio/feature.py` |
 | Console (web and Windows desktop) | Done | `apps/mission-control/` |

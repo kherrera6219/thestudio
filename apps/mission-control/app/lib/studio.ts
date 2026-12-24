@@ -1,6 +1,12 @@
 /** Small display helpers for the studio console pages (build-out PR 9). */
 
-import type { StudioArtDecision, StudioAsset } from "./api-client";
+import type {
+  StudioArtDecision,
+  StudioAsset,
+  StudioChange,
+  StudioChangeKind,
+  StudioChangePlan,
+} from "./api-client";
 
 export type StudioTone = "healthy" | "warning" | "critical" | "info" | "neutral";
 
@@ -137,4 +143,33 @@ export function takesByShot(assets: StudioAsset[]): Map<string, StudioAsset[]> {
     list.sort((a, b) => a.created_at.localeCompare(b.created_at));
   }
   return takes;
+}
+
+export const CHANGE_LABELS: Record<StudioChangeKind, string> = {
+  film: "Film again",
+  retime: "New length",
+  narration: "New narration",
+  leave_out: "Leave out",
+  bring_back: "Bring back",
+  look: "New look",
+  music: "New music",
+};
+
+function filmedShots(items: StudioChange[], waiting: string[]): string[] {
+  const gone = new Set(items.filter((item) => item.kind === "leave_out").map((item) => item.shot_id));
+  const wanted = items
+    .filter((item) => item.kind === "film" || item.kind === "look" || item.never_filmed)
+    .flatMap((item) => item.shots);
+  return [...new Set([...wanted, ...waiting])].filter((shot) => !gone.has(shot));
+}
+
+/** What the chosen changes cost. A shot two changes touch is filmed, and paid for, once. */
+export function changesTotal(plan: StudioChangePlan, chosen: StudioChange[]): number {
+  const film = filmedShots(chosen, plan.waiting).reduce((sum, shot) => sum + (plan.shot_costs[shot] ?? 0), 0);
+  return film + chosen.reduce((sum, item) => sum + item.other_usd, 0);
+}
+
+/** What one change costs on its own. */
+export function changeCost(plan: StudioChangePlan, item: StudioChange): number {
+  return changesTotal({ ...plan, waiting: [] }, [item]);
 }

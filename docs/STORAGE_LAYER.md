@@ -16,6 +16,7 @@ digests.
 |---|---|
 | `storage_core.py` | Connections, the pool, schema migration, JSON and time helpers, database diagnostics |
 | `storage_productions.py` | Productions, scenes, shots, takes and assets; brief lock, script outcome, estimate approval, purges |
+| `storage_changes.py` | Writes the changes a client agreed to after a screening, in one transaction |
 | `storage_spend.py` | Spend reservations, the monthly cap, settlement and the spend summary |
 | `storage_benchmark.py` | Writing benchmark runs |
 | `storage_agents.py` | Role heartbeats, agent action events and audit-table pruning |

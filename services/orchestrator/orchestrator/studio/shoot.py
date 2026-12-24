@@ -7,6 +7,7 @@ the jobs is ``studio_shoot.py``.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -170,13 +171,18 @@ def shot_references(
     return picked[:MAX_SHOT_REFERENCES]
 
 
+def left_out(shot: Mapping[str, Any]) -> bool:
+    """Whether the user's notes took this shot out of the cut."""
+    return (shot.get("metadata") or {}).get("left_out") is True
+
+
 def shots_to_generate(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Shots still waiting for a clip; a shot left 'generating' by a crash is retried."""
     return [
         shot
         for scene in plan
         for shot in scene.get("shots") or []
-        if shot.get("status") in {"planned", "generating"}
+        if shot.get("status") in {"planned", "generating"} and not left_out(shot)
     ]
 
 
@@ -186,7 +192,7 @@ def rejected_shots(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
         shot
         for scene in plan
         for shot in scene.get("shots") or []
-        if shot.get("status") == "rejected"
+        if shot.get("status") == "rejected" and not left_out(shot)
     ]
 
 

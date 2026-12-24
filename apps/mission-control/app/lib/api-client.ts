@@ -630,6 +630,8 @@ export type StudioRunState = {
   production_id: string;
   status: string;
   running: boolean;
+  /** Notes were sent back and nobody has agreed to what they change yet. */
+  notes_waiting?: boolean;
   pipeline: Record<string, unknown> & { status?: string };
   qc: Record<string, unknown> & { status?: string; counts?: Record<string, number> };
   render: Record<string, unknown> & { status?: string };
@@ -853,4 +855,68 @@ export async function reviewStudioAct(
   notes: string,
 ): Promise<StudioProduction & { acts: StudioActScreening[] }> {
   return postJson(productionPath(productionId, `/acts/${act}/review`), { decision, notes }, 30_000);
+}
+
+// ---------------------------------------------------------------------------
+// Changes from the screening notes
+// ---------------------------------------------------------------------------
+
+export type StudioChangeKind = "film" | "retime" | "narration" | "leave_out" | "bring_back" | "look" | "music";
+
+export type StudioChange = {
+  id: string;
+  kind: StudioChangeKind;
+  shot_id: string | null;
+  /** The shots this change films or touches. */
+  shots: string[];
+  change: string;
+  fields: Record<string, string | number>;
+  /** What it costs besides filming shots. */
+  other_usd: number;
+  /** A shot coming back to the cut that has no clip yet. */
+  never_filmed?: boolean;
+};
+
+export type StudioChangePlan = {
+  id: string;
+  read_by: string;
+  items: StudioChange[];
+  not_done: Array<{ note: string; reason: string }>;
+  /** Shots that still need a clip whatever is chosen. */
+  waiting: string[];
+  shot_costs: Record<string, number>;
+  total_usd: number;
+};
+
+export type StudioChanges = {
+  production_id: string;
+  status: string;
+  open_notes: Array<{ at: string; notes: string; act?: number }>;
+  plan: StudioChangePlan | null;
+  budget: {
+    cost_cap_usd: number | null;
+    spent_usd: number;
+    reserved_usd: number;
+    left_usd: number | null;
+    monthly_left_usd: number | null;
+  };
+  /** The job that holds the production now, if any. */
+  busy: string | null;
+};
+
+export async function getStudioChanges(productionId: string): Promise<StudioChanges> {
+  return fetchJson<StudioChanges>(productionPath(productionId, "/changes"));
+}
+
+/** Have the Director turn the open notes, and `notes` if given, into a priced plan. */
+export async function planStudioChanges(productionId: string, notes = ""): Promise<StudioChanges> {
+  return postJson<StudioChanges>(productionPath(productionId, "/changes"), { notes });
+}
+
+export async function applyStudioChanges(
+  productionId: string,
+  planId: string,
+  items: string[],
+): Promise<{ running: boolean }> {
+  return postJson(productionPath(productionId, "/apply-changes"), { plan_id: planId, items }, 30_000);
 }
