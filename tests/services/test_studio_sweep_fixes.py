@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-import time
 from pathlib import Path
 
 import httpx
@@ -116,12 +115,18 @@ def test_a_failed_background_shoot_is_recorded(client, db, storage, monkeypatch)
         raise RuntimeError("the queue is gone")
 
     monkeypatch.setattr(routes.studio_shoot, "run_shoot", crash)
-    assert client.post(f"/internal/productions/{pid}/shoot", json={}).status_code == 202
-    for _ in range(100):
-        status = client.get(f"/internal/productions/{pid}/shoot").json()
-        if not status["running"]:
-            break
-        time.sleep(0.02)
+
+    async def shoot_and_wait() -> dict:
+        # One event loop for both calls: TestClient ends its loop, and the job, per request.
+        transport = httpx.ASGITransport(app=client.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
+            started = await api.post(f"/internal/productions/{pid}/shoot", json={})
+            assert started.status_code == 202
+            await client.app.state.studio_shoots[pid]
+            return (await api.get(f"/internal/productions/{pid}/shoot")).json()
+
+    status = asyncio.run(shoot_and_wait())
+    assert status["running"] is False
     assert status["status"] == "failed" and "queue is gone" in status["error"]
 
 

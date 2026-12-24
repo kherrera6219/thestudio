@@ -1054,14 +1054,17 @@ async def get_shoot(
 ) -> dict[str, Any]:
     """The last shoot report and whether a shoot is running now."""
     pid = _route_id(production_id, "production_id")
+    # Looked up before the report, so a shoot that ends meanwhile is never shown as
+    # finished with the report it had before.
+    task = _shoot_tasks(request.app).get(pid)
+    running = bool(task is not None and not task.done())
     production = await _call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    task = _shoot_tasks(request.app).get(pid)
     report = (production.get("metadata") or {}).get("shoot") or {}
     return {
         "production_id": pid,
-        "running": bool(task is not None and not task.done()),
+        "running": running,
         **report,
         "cost_actual_usd": production.get("cost_actual_usd"),
         "cost_cap_usd": production.get("cost_cap_usd"),
@@ -1160,12 +1163,13 @@ async def get_render(
 ) -> dict[str, Any]:
     """The last render report and whether a render is running now."""
     pid = _route_id(production_id, "production_id")
+    task = _render_tasks(request.app).get(pid)  # before the report, as in get_shoot
+    running = bool(task is not None and not task.done())
     production = await _call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    task = _render_tasks(request.app).get(pid)
     report = (production.get("metadata") or {}).get("render") or {}
-    return {"production_id": pid, "running": bool(task is not None and not task.done()), **report}
+    return {"production_id": pid, "running": running, **report}
 
 
 @router.get("/internal/productions/{production_id}/masters")
@@ -1412,15 +1416,16 @@ async def get_production_run(
 ) -> dict[str, Any]:
     """Where the studio's run stands: the last pipeline, QC and render reports."""
     pid = _route_id(production_id, "production_id")
+    task = _pipeline_tasks(request.app).get(pid)  # before the report, as in get_shoot
+    running = bool(task is not None and not task.done())
     production = await _call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    task = _pipeline_tasks(request.app).get(pid)
     meta = production.get("metadata") or {}
     return {
         "production_id": pid,
         "status": production["status"],
-        "running": bool(task is not None and not task.done()),
+        "running": running,
         "pipeline": meta.get("pipeline") or {},
         "qc": meta.get("qc") or {},
         "render": meta.get("render") or {},
