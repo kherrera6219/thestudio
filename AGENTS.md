@@ -1,11 +1,11 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.3
-Last updated: 2026-12-23
+Document version: 2.4
+Last updated: 2026-12-24
 Status: Canonical
 
-> Last validated: 2026-12-23 (documentation rewrite). theStudio is an AI movie studio: a user
+> Last validated: 2026-12-24 (documentation refresh). theStudio is an AI movie studio: a user
 > brings an idea to the Producer, locks a brief with a cost estimate and a spend cap, and the
 > studio writes, generates, edits, checks and delivers a finished video. Start with
 > `docs/STUDIO_FOUNDATION.md` (decisions, roster, conversion history), then
@@ -160,7 +160,7 @@ PR 10e.
 
 - Python 3.14: 4-space indentation, `snake_case`, `PascalCase` classes; Ruff (rule families
   in `pyproject.toml`), `ruff format`, line length 100; `mypy` must stay clean.
-- TypeScript/React on Node 24: 2-space style, `PascalCase` components, `camelCase` helpers;
+- TypeScript/React on Node 26 (24 also works for development): 2-space style, `PascalCase` components, `camelCase` helpers;
   `npm run lint` (tsc, then ESLint) with zero warnings.
 - Commits: imperative, focused, with matching doc updates.
 

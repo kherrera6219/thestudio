@@ -520,8 +520,10 @@ def check_tracing_and_pager_controls() -> AuditResult:
         missing_items.append("missing jaeger service in deploy/docker-compose.yaml")
     if "otel_exporter_otlp_traces_endpoint" not in app_compose:
         missing_items.append("missing OTEL exporter endpoint wiring in app compose")
-    if "--config.expand-env" not in monitoring_compose:
-        missing_items.append("missing alertmanager env expansion flag")
+    if "pager-webhook-url" not in monitoring_compose:
+        missing_items.append("alertmanager does not write the pager webhook file")
+    if "url_file:" not in alertmanager_config:
+        missing_items.append("alertmanager pager receiver does not read the webhook file")
     if "pager_webhook_url" not in monitoring_compose:
         missing_items.append("missing pager webhook env in monitoring compose")
     if "receiver: pager" not in alertmanager_config:

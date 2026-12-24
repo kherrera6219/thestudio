@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators and developers
@@ -190,6 +190,33 @@ pipeline was removed.
 | `OTEL_TRACING_ENABLED`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_SAMPLING_RATIO` | Tracing to Jaeger; see [TRACING.md](TRACING.md) |
 | `LOG_LEVEL`, `LOG_FORMAT` | Logging |
 | `PAGER_WEBHOOK_URL`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` | Monitoring stack |
+
+## Less common settings
+
+These have working defaults. Most are not in `.env.example`; to change one in Docker, add it to
+the service's `environment` in Compose as well.
+
+| Env var | Default | What it does | Service |
+|---|---|---|---|
+| `ORCHESTRATOR_URL`, `API_GATEWAY_URL` | `http://orchestrator:8001`, `http://api-gateway:8000` | Where the gateway finds the orchestrator, and the dashboard finds the gateway | gateway, dashboard |
+| `OIDC_ALLOWED_ALGORITHMS`, `OIDC_LEEWAY_SECONDS` | `RS256`, 60 | Accepted token algorithms and clock tolerance | gateway |
+| `OIDC_ROLE_CLAIMS`, `OIDC_SCOPE_CLAIMS` | `roles,role,permissions`, `scope,scp` | Token claims that carry roles and scopes | gateway |
+| `OIDC_STRICT_CLAIMS`, `OIDC_REQUIRED_TENANT`, `OIDC_SHARED_SECRET` | `false`, empty, empty | Stricter claim checks, one allowed tenant, secret for shared-key tokens | gateway |
+| `INTERNAL_MTLS_ENABLED`, `INTERNAL_MTLS_CA_CERT`, `INTERNAL_MTLS_CLIENT_CERT`, `INTERNAL_MTLS_CLIENT_KEY` | `false`, empty | Client certificates on internal calls | gateway |
+| `IDEMPOTENCY_TTL_SECONDS`, `IDEMPOTENCY_PROCESSING_TTL_SECONDS` | 86400, 120 | How long an idempotency key is remembered, and held while a request runs | gateway |
+| `LIVE_STREAM_BLOCK_MS`, `LIVE_STREAM_COUNT`, `LIVE_STREAM_KEEPALIVE_SECONDS` | 5000, 50, 15 | Live update stream: wait, batch size and keepalive | gateway |
+| `PROMPT_GUARD_MODE`, `PROMPT_GUARD_BLOCK_LEVEL` | `block`, `high` | Prompt-injection guard and the risk level it acts on | gateway, orchestrator (level) |
+| `PROMPT_GUARD_BLOCK_ENABLED`, `LLM_SAFETY_BLOCK_ENABLED` | `true`, `false` | Whether the model layer blocks flagged prompts and unsafe output | orchestrator |
+| `PROMPT_INTEGRITY_ENFORCED` | `false` | Refuse prompt asset files that have no integrity record (theStudio ships no prompt files) | orchestrator |
+| `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_VERSION` | provider defaults | Provider endpoints and API version | orchestrator |
+| `ANTHROPIC_TIMEOUT_SECONDS`, `OLLAMA_TIMEOUT_SECONDS` | 180, 60 | Call timeouts | orchestrator |
+| `GEMINI_GROUNDING_ENABLED` | `true` | Google Search grounding for Gemini calls that ask for it | orchestrator |
+| `AGENT_HEARTBEAT_INTERVAL_SECONDS`, `AGENT_HEARTBEAT_STALE_SECONDS` | 5, 45 | Heartbeat rate, and when a role counts as stale | orchestrator |
+| `ALERT_ACK_TTL_SECONDS` | 86400 | How long an acknowledged alert stays quiet | orchestrator |
+| `AGENT_SERVICE_API_KEYS` | empty | Per-role service keys in one value | orchestrator |
+| `MCP_PORT`, `MAX_MESSAGE_BYTES`, `MAX_RECIPIENTS`, `MCP_BACKPRESSURE_LIMIT` | 8090, 1048576, 32, 10000 | Port and message limits | protocol bus |
+| `MCP_DEDUP_TTL_SECONDS`, `MCP_REPLAY_TTL_SECONDS`, `MCP_MESSAGE_TTL_SECONDS` | 300, 300, 3600 | Duplicate and replay windows, message lifetime | protocol bus |
+| `AGENT_HMAC_SIGNING_ENABLED`, `AGENT_HMAC_MAX_AGE_SECONDS` | `false`, 60 | Signed agent messages and their maximum age | protocol bus |
 
 ## Production checklist
 

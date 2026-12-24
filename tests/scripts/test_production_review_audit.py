@@ -405,8 +405,8 @@ services:
         """
 services:
   alertmanager:
-    command:
-      - --config.expand-env
+    entrypoint:
+      - printf '%s' "$$PAGER_WEBHOOK_URL" > /tmp/pager-webhook-url
     environment:
       PAGER_WEBHOOK_URL: http://localhost:9999/pager
 """.strip(),
@@ -422,7 +422,7 @@ route:
 receivers:
   - name: pager
     webhook_configs:
-      - url: ${PAGER_WEBHOOK_URL}
+      - url_file: /tmp/pager-webhook-url
 """.strip(),
     )
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)

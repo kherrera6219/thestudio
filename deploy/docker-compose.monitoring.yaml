@@ -18,11 +18,17 @@ services:
       - hgr-app
 
   alertmanager:
-    image: prom/alertmanager:v0.27.0
-    command:
-      - --config.file=/etc/alertmanager/alertmanager.yml
-      - --storage.path=/alertmanager
-      - --config.expand-env
+    image: prom/alertmanager:v0.35.1
+    # Alertmanager does not expand environment variables in its config, so the
+    # pager URL is written to the file that alertmanager.yml names in url_file.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        printf '%s' "$$PAGER_WEBHOOK_URL" > /tmp/pager-webhook-url &&
+        exec /bin/alertmanager
+        --config.file=/etc/alertmanager/alertmanager.yml
+        --storage.path=/alertmanager
     environment:
       PAGER_WEBHOOK_URL: ${PAGER_WEBHOOK_URL:-http://host.docker.internal:9999/pager}
     volumes:
@@ -63,12 +69,14 @@ services:
       - hgr-monitoring
 
   monitoring-docker-proxy:
-    image: tecnativa/docker-socket-proxy:0.1.1
+    image: tecnativa/docker-socket-proxy:v0.5.0
     environment:
       CONTAINERS: "1"
       INFO: "1"
       EVENTS: "1"
       PING: "1"
+      # hgr-monitoring is IPv4 only; the proxy exits where the host has no IPv6.
+      DISABLE_IPV6: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
