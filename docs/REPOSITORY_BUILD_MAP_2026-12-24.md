@@ -1,7 +1,7 @@
 # Repository Build Map
 
 Document version: 2026.12.24
-Generated at: 2026-12-24T07:13:56+00:00
+Generated at: 2026-12-24T07:37:31+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
@@ -15,7 +15,7 @@ This map is generated from the current filesystem so it can be reproduced and re
 ## Summary
 
 - Directories included: `148`
-- Files included: `1188`
+- Files included: `1195`
 
 ## Tree
 
@@ -84,6 +84,7 @@ thestudio
 │       │   │   ├── protocol-bus
 │       │   │   │   └── page.tsx
 │       │   │   ├── screening
+│       │   │   │   ├── change-plan.tsx
 │       │   │   │   └── page.tsx
 │       │   │   ├── settings
 │       │   │   │   ├── appearance-panel.tsx
@@ -191,6 +192,7 @@ thestudio
 │       │   ├── electron.spec.ts
 │       │   ├── mission-control-extended.spec.ts
 │       │   ├── mission-control.spec.ts
+│       │   ├── screening-changes.spec.ts
 │       │   ├── studio-productions.spec.ts
 │       │   └── test-helpers.ts
 │       ├── electron
@@ -1092,6 +1094,7 @@ thestudio
 │   │   │   │   ├── benchmark.py
 │   │   │   │   ├── bible.py
 │   │   │   │   ├── brief.py
+│   │   │   │   ├── changes.py
 │   │   │   │   ├── cost.py
 │   │   │   │   ├── direction.py
 │   │   │   │   ├── edit.py
@@ -1148,12 +1151,14 @@ thestudio
 │   │   │   ├── storage.py
 │   │   │   ├── storage_agents.py
 │   │   │   ├── storage_benchmark.py
+│   │   │   ├── storage_changes.py
 │   │   │   ├── storage_core.py
 │   │   │   ├── storage_knowledge.py
 │   │   │   ├── storage_productions.py
 │   │   │   ├── storage_spend.py
 │   │   │   ├── studio_art.py
 │   │   │   ├── studio_benchmark.py
+│   │   │   ├── studio_changes.py
 │   │   │   ├── studio_context.py
 │   │   │   ├── studio_direction.py
 │   │   │   ├── studio_final.py
@@ -1302,6 +1307,7 @@ thestudio
 │   │   ├── test_render_jobs.py
 │   │   ├── test_storage_pool_unit.py
 │   │   ├── test_storage_unit.py
+│   │   ├── test_studio_changes.py
 │   │   ├── test_studio_crew.py
 │   │   ├── test_studio_episode.py
 │   │   ├── test_studio_feature.py
@@ -1322,6 +1328,7 @@ thestudio
 │   │   ├── test_studio_shoot.py
 │   │   ├── test_studio_sound.py
 │   │   ├── test_studio_storage.py
+│   │   ├── test_studio_sweep_fixes.py
 │   │   ├── test_studio_workload.py
 │   │   ├── test_system_maintenance_unit.py
 │   │   ├── test_taxonomy_alignment.py

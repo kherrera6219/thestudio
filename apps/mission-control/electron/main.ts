@@ -3,7 +3,7 @@ import { randomBytes } from "crypto";
 import fs from "fs";
 import { createServer } from "net";
 import path from "path";
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, session, shell } from "electron";
 import { setupTray, type TrayController } from "./tray";
 import { setupUpdater } from "./updater";  // version IPC only — auto-update disabled
 import { installCrashHandlers, generateDiagnostics, recordProcessIncident } from "./diagnostics";
@@ -725,9 +725,9 @@ async function createWindow(): Promise<void> {
     show: false,
     // 7A — Hide native frame; ElectronTitlebar component draws its own.
     frame: false,
-    // The console's page background, which follows Windows, so loading doesn't
+    // The console's page background. It is dark by default, so loading doesn't
     // flash another color.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#151a21" : "#e9eff7",
+    backgroundColor: "#151a21",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,   // Mandatory — prevents prototype-pollution attacks.
