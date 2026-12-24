@@ -104,7 +104,7 @@ x-studio-role-service-keys: &studio-role-service-keys
 services:
   redis:
     <<: [*common-service, *data-service-hardening]
-    image: redis:7.2-alpine
+    image: redis:8.12-alpine
     entrypoint:
       - /bin/sh
       - /usr/local/bin/docker-entrypoint-init-tls.sh
