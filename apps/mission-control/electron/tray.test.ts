@@ -30,32 +30,32 @@ const item = (template: ReturnType<typeof buildTrayTemplate>, label: string) => 
 };
 
 describe("tray menu", () => {
-  it("shows the factory health as its first line", () => {
-    expect(buildTrayTemplate("running", null, false, actions())[0].label).toBe("Factory running");
-    expect(buildTrayTemplate("stopped", "Stopping factory…", false, actions())[0].label).toBe(
-      "Stopping factory…",
+  it("shows the studio health as its first line", () => {
+    expect(buildTrayTemplate("running", null, false, actions())[0].label).toBe("Studio running");
+    expect(buildTrayTemplate("stopped", "Stopping studio…", false, actions())[0].label).toBe(
+      "Stopping studio…",
     );
   });
 
   it("offers start only when stopped and stop only when running", () => {
     const running = buildTrayTemplate("running", null, false, actions());
-    expect(item(running, "Start factory").enabled).toBe(false);
-    expect(item(running, "Stop factory").enabled).toBe(true);
+    expect(item(running, "Start studio").enabled).toBe(false);
+    expect(item(running, "Stop studio").enabled).toBe(true);
     const stopped = buildTrayTemplate("stopped", null, false, actions());
-    expect(item(stopped, "Start factory").enabled).toBe(true);
-    expect(item(stopped, "Stop factory").enabled).toBe(false);
+    expect(item(stopped, "Start studio").enabled).toBe(true);
+    expect(item(stopped, "Stop studio").enabled).toBe(false);
   });
 
   it("disables lifecycle actions while one is in progress", () => {
-    const busy = buildTrayTemplate("stopped", "Factory starting…", false, actions());
-    expect(item(busy, "Start factory").enabled).toBe(false);
-    expect(item(busy, "Quit and stop factory").enabled).toBe(false);
+    const busy = buildTrayTemplate("stopped", "Studio starting…", false, actions());
+    expect(item(busy, "Start studio").enabled).toBe(false);
+    expect(item(busy, "Quit and stop studio").enabled).toBe(false);
   });
 
-  it("makes quitting keep the factory running unless the operator says otherwise", () => {
+  it("makes quitting keep the studio running unless the operator says otherwise", () => {
     const a = actions();
     const template = buildTrayTemplate("running", null, false, a);
-    item(template, "Quit (factory keeps running)").click?.({} as never, undefined, {} as never);
+    item(template, "Quit (studio keeps running)").click?.({} as never, undefined, {} as never);
     expect(a.quit).toHaveBeenCalled();
     expect(a.quitAndStop).not.toHaveBeenCalled();
   });
