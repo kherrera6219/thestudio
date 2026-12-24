@@ -11,6 +11,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Screening notes change the cut (2026-12-24)
+
+- **Notes become a list of changes.** After you send a cut back, the Director reads your notes and lists which shots to film again, shorten, leave out or bring back, and what to do with narration, music or the look of a character or place. Each change has a price. What the studio can't do is listed with the reason.
+- **Nothing is filmed until you agree.** Untick what you don't want. The total has to fit the production's cap and the monthly cap; the screening room offers to raise the production's cap when it does not. Carry on and Shoot are refused while notes are waiting.
+- **Only what you agreed to is made again.** Other shots keep their clips and are not reviewed or paid for twice. The new cut comes back to the screening room.
+- A shot's earlier wording is kept in its history (`metadata.revisions`), and you can add notes while a production is still being made.
+- New routes: `GET` and `POST /v1/productions/{id}/changes`, `POST /v1/productions/{id}/apply-changes`.
+
 ### Error sweep and code review (2026-12-24)
 
 - **A clip that failed review can no longer ship.** When Creative QC asked for a redo and the redo was not filmed, the failed clip passed. The run now stops for a decision. A take you chose yourself is never replaced.

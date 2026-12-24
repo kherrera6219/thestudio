@@ -267,6 +267,10 @@ async def run_qc(
                 continue
             if shot.get("status") not in REVIEWABLE or sid not in clips:
                 continue
+            if passed := rules.passed_review(shot, str(clips[sid]["asset_id"])):
+                # Reviewing the same clip again could only replace a shot nobody asked to change.
+                final[sid] = passed
+                continue
             neighbours = (
                 descriptions[max(0, index - 1) : index] + descriptions[index + 1 : index + 2]
             )

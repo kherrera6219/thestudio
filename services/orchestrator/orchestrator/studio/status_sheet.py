@@ -12,6 +12,7 @@ from collections import Counter
 from collections.abc import Mapping
 from typing import Any, Final
 
+from .changes import open_notes as unsettled_notes
 from .rights import text_digest
 
 # Open notes on the page, and how many of them go in a prompt.
@@ -258,6 +259,8 @@ def _next(production: Mapping[str, Any], progress: Mapping[str, Any]) -> str:
         }
         return "Make the references, then film the shots" if written else "Write the script"
     if status == "in_production":
+        if unsettled_notes(meta):
+            return "The client agrees to the changes their notes ask for"
         states = Counter(str(s.get("status")) for s in progress["shots"])
         waiting = states["planned"] + states["generating"]
         if waiting:

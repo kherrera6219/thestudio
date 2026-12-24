@@ -22,10 +22,13 @@ MAX_PARALLEL = 4
 
 
 def _stored(assets: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
+    """Usable files of one kind; one the user's notes replace does not count."""
     return [
         a
         for a in assets
-        if a.get("kind") == kind and str(a.get("uri") or "").startswith(("s3://", "dryrun://"))
+        if a.get("kind") == kind
+        and not (a.get("metadata") or {}).get("superseded")
+        and str(a.get("uri") or "").startswith(("s3://", "dryrun://"))
     ]
 
 
@@ -120,13 +123,16 @@ async def run_sound(
 
     if not _stored(assets, "music"):
         if MediaKind.MUSIC in kinds:
+            wanted = str((production.get("metadata") or {}).get("score_wanted") or "")
             seconds = sound.score_seconds(float(brief.target_runtime_s or 0))
             asset, problem = await _job(
                 settings,
                 registry,
                 production_id,
                 MediaRequest(
-                    kind=MediaKind.MUSIC, prompt=sound.score_prompt(brief), duration_s=seconds
+                    kind=MediaKind.MUSIC,
+                    prompt=sound.score_prompt(brief, wanted),
+                    duration_s=seconds,
                 ),
                 vault,
                 role=sound.SCORE_ROLE,
