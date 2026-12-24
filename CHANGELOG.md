@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-24
 Status: Canonical
 
@@ -32,6 +32,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **New design system** ([docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)): blue, in line with Windows 11, light and dark. It follows Windows, or your choice in Settings, Appearance.
 - **Every page restyled** in plain words, with factory wording, all-capitals labels and duplicate buttons removed. Agents is now Crew and the audit log is Activity log.
 - **Accessibility:** the Playwright suite runs axe on every page in both color modes.
+
+### Windows app, installer and uninstaller (2026-12-23)
+
+- The installer adds an *Uninstall theStudio Console* icon to the desktop, and the uninstaller removes it (from theFactory v2.5.0).
+- The uninstaller and tray now say what belongs to theStudio (productions, media, key vault) instead of "factory data" and "missions".
+- Fix: the desktop app no longer reuses local images named for theFactory. With both products at the same version on one PC it would have run theFactory's services as theStudio's.
+- Fix: `PGBOUNCER_HOST_PORT` is `5534` in `.env.example`, as in Compose. The old value, `5432`, stopped the installed app from starting next to another PostgreSQL.
+- Fix: the desktop app's own certificate generator adds the key identifiers Python 3.14 requires. Without them the installed app never got past *Wait for services*; the earlier certificate fix covered only the scripts.
+- TLS certificates for the installed app are kept in `%APPDATA%\theStudio Console\tls` instead of the install folder (`FACTORY_REDIS_CERTS`, `FACTORY_POSTGRES_CERTS`).
+- A console page that fails to load or crashes is recorded locally and can be reloaded, instead of leaving an empty window.
 
 ### Film playbooks and a shared status sheet (2026-12-23)
 

@@ -19,7 +19,7 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
-| TS-0.10 | 2.6 | 2026-12-24 | CHANGELOG.md | Fixes from the error sweep and code review |
+| TS-0.10 | 2.7 | 2026-12-24 | CHANGELOG.md | Fixes from the error sweep and code review |
 | TS-0.09 | 2.5 | 2026-12-24 | docs/STUDIO_FOUNDATION.md | Fixes from the error sweep and code review |
 | TS-3.03 | 2.2 | 2026-12-24 | docs/ROUTES_REFERENCE.md | Fixes from the error sweep and code review |
 | TS-4.02 | 2.2 | 2026-12-24 | docs/STORAGE_LAYER.md | Fixes from the error sweep and code review |
@@ -29,7 +29,7 @@ Add new rows at the top of the table.
 | TS-7.01 | 2.1 | 2026-12-24 | SECURITY.md | Fixes from the error sweep and code review |
 | TS-1.12 | 2.2 | 2026-12-24 | apps/mission-control/README.md | Fixes from the error sweep and code review |
 | TS-1.13 | 1.0 | 2026-12-24 | docs/DESIGN_SYSTEM.md | First version: the console's design system and voice |
-| TS-0.10 | 2.5 | 2026-12-24 | CHANGELOG.md | New blue Windows-style console and the Producer conversation |
+| TS-0.10 | 2.6 | 2026-12-24 | CHANGELOG.md | New blue Windows-style console and the Producer conversation |
 | TS-1.09 | 2.1 | 2026-12-24 | docs/user/GETTING_STARTED.md | New blue Windows-style console and the Producer conversation |
 | TS-1.06 | 2.2 | 2026-12-24 | docs/setup/05-first-production.md | New blue Windows-style console and the Producer conversation |
 | TS-1.12 | 2.1 | 2026-12-24 | apps/mission-control/README.md | New blue Windows-style console and the Producer conversation |
@@ -37,6 +37,12 @@ Add new rows at the top of the table.
 | TS-3.06 | 2.1 | 2026-12-24 | docs/MODELS_AND_DOMAIN_SCHEMA.md | Answers on the Producer message |
 | TS-2.02 | 2.1 | 2026-12-24 | docs/ARCHITECTURE_DATA_FLOWS.md | Answers and the saved Producer conversation |
 | TS-0.09 | 2.4 | 2026-12-24 | docs/STUDIO_FOUNDATION.md | The saved Producer conversation and answers |
+| TS-0.10 | 2.5 | 2026-12-23 | CHANGELOG.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-0.08 | 2.3 | 2026-12-23 | docs/CURRENT_TODO.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-0.07 | 2.2 | 2026-12-23 | docs/IMPLEMENTATION_STATUS.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-2.01 | 2.4 | 2026-12-23 | docs/ARCHITECTURE.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-1.11 | 2.1 | 2026-12-23 | docs/ELECTRON_INSTALLER.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
+| TS-1.07 | 2.1 | 2026-12-23 | docs/setup/06-windows-desktop-build-and-install.md | Windows app: uninstall icon, studio wording in the uninstaller and tray, certificates in user data, port and image fixes |
 | TS-0.10 | 2.4 | 2026-12-23 | CHANGELOG.md | Film playbooks and the production status sheet |
 | TS-6.02 | 2.3 | 2026-12-23 | AGENTS.md | Film playbooks and the production status sheet |
 | TS-2.01 | 2.3 | 2026-12-23 | docs/ARCHITECTURE.md | Film playbooks and the production status sheet |

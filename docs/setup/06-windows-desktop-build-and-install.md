@@ -1,8 +1,8 @@
 # Step 06 — Windows Desktop App
 
 Document number: TS-1.07
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Windows operators and release engineers
 
@@ -66,11 +66,19 @@ keeps it:
 | Path | What |
 |---|---|
 | `%APPDATA%\theStudio Console\backend.env` | Generated secrets, the image tag and model defaults; refreshed on each start without touching secrets or keys |
+| `%APPDATA%\theStudio Console\tls\` | TLS certificates for PostgreSQL and Redis, made on first start |
 | `%APPDATA%\theStudio Console\embedded-port.json` | The local port of the bundled console (default `47731`) |
 | `%APPDATA%\theStudio Console\Logs\factory.log` | The app's own log |
 | Docker volumes of `thestudio-app` | Productions, media, the knowledge stores and the vault |
 
-## 5. Upgrade a local build
+## 5. Uninstall
+
+Double-click **Uninstall theStudio Console** on the desktop, or use Settings > Apps. Choose
+*Keep my data* to reinstall later with everything in place, or *Remove everything* to also
+delete the `thestudio-app` volumes, the images and `%APPDATA%\theStudio Console`. Neither
+choice touches theFactory.
+
+## 6. Upgrade a local build
 
 ```powershell
 Stop-Process -Name "theStudio Console" -Force -ErrorAction SilentlyContinue

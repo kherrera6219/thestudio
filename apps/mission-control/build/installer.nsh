@@ -3,7 +3,7 @@
 ; Included by electron-builder (package.json build.nsis.include). Operator
 ; decisions of 2026-09-27 (docs/ELECTRON_INSTALLER.md):
 ;   * Docker Desktop: check and guide -- never install third-party software.
-;   * Closing the window keeps the factory running in the tray (app side).
+;   * Closing the window keeps the studio running in the tray (app side).
 ;   * Start with Windows: OFF by default, opt-in checkbox on the finish page.
 ;   * Uninstall: KEEP data by default; removing everything is an explicit,
 ;     twice-confirmed choice because the data includes audit evidence under
@@ -115,7 +115,7 @@ Function FactoryRefreshPrereqs
   ${ElseIf} $0 == "installed"
     ${NSD_SetText} $FactoryDockerLabel "Docker Desktop:  installed, not running -- start it before first launch"
   ${Else}
-    ${NSD_SetText} $FactoryDockerLabel "Docker Desktop:  NOT INSTALLED -- required to run the factory"
+    ${NSD_SetText} $FactoryDockerLabel "Docker Desktop:  NOT INSTALLED -- required to run theStudio"
   ${EndIf}
   Call FactoryWslState
   ${If} $0 == "ok"
@@ -137,9 +137,18 @@ FunctionEnd
 !endif ; !BUILD_UNINSTALLER
 
 !macro customInstall
+  ; The uninstall shortcut passes the mode this copy was installed in, so it
+  ; never asks about (or looks for) the other one.
+  ${If} $installMode == "all"
+    StrCpy $0 "/allusers"
+  ${Else}
+    StrCpy $0 "/currentuser"
+  ${EndIf}
   CreateShortCut "$DESKTOP\${SHORTCUT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0
+  CreateShortCut "$DESKTOP\Uninstall ${SHORTCUT_NAME}.lnk" "$INSTDIR\${UNINSTALL_FILENAME}" "$0" "$INSTDIR\${UNINSTALL_FILENAME}" 0
   ${If} ${FileExists} "$PROFILE\Desktop"
     CreateShortCut "$PROFILE\Desktop\${SHORTCUT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0
+    CreateShortCut "$PROFILE\Desktop\Uninstall ${SHORTCUT_NAME}.lnk" "$INSTDIR\${UNINSTALL_FILENAME}" "$0" "$INSTDIR\${UNINSTALL_FILENAME}" 0
   ${EndIf}
   ; Clean up orphaned all-users uninstall entry if its executable was removed.
   ${IfNot} ${FileExists} "$PROGRAMFILES64\${PRODUCT_NAME}\${APP_EXECUTABLE_FILENAME}"
@@ -183,7 +192,7 @@ Function un.FactoryDataPage
   ${If} ${Silent}
     Abort ; silent uninstall skips custom UI dialog and keeps data
   ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "Your factory data" "Choose what happens to your missions, settings and audit evidence."
+  !insertmacro MUI_HEADER_TEXT "Your studio data" "Choose what happens to your productions, media and settings."
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
@@ -195,12 +204,12 @@ Function un.FactoryDataPage
 
   ${NSD_CreateRadioButton} 0 36u 100% 12u "Keep my data (recommended)"
   Pop $FactoryKeepRadio
-  ${NSD_CreateLabel} 12u 50u 96% 24u "Stops and removes the factory's containers. Missions, settings, the local vault and audit evidence are kept, and a reinstall picks them up again."
+  ${NSD_CreateLabel} 12u 50u 96% 24u "Stops and removes theStudio's containers. Productions, media, settings and the key vault are kept, and a reinstall picks them up again."
   Pop $0
 
   ${NSD_CreateRadioButton} 0 80u 100% 12u "Remove everything"
   Pop $FactoryRemoveRadio
-  ${NSD_CreateLabel} 12u 94u 96% 32u "Also deletes all factory data volumes and images: every mission, the vault, and audit evidence -- including reports under legal hold and retention. This cannot be undone."
+  ${NSD_CreateLabel} 12u 94u 96% 32u "Also deletes theStudio's data volumes and images: every production, all rendered media, the key vault and the spend and audit records. Other apps' data is not touched. This cannot be undone."
   Pop $0
 
   ${NSD_Check} $FactoryKeepRadio
@@ -212,7 +221,7 @@ Function un.FactoryDataLeave
   ${NSD_GetState} $FactoryRemoveRadio $0
   ${If} $0 == ${BST_CHECKED}
     MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 \
-      "Permanently delete ALL theStudio data?$\r$\n$\r$\nThis removes every mission, your local vault, and all audit evidence -- including failed-audit reports kept under legal hold for compliance.$\r$\n$\r$\nIf you might need them for an audit, choose No and keep your data." \
+      "Permanently delete ALL theStudio data?$\r$\n$\r$\nThis removes every production, all rendered media, your key vault, and the spend and audit records.$\r$\n$\r$\nIf you might need any of it, choose No and keep your data." \
       IDYES factory_confirmed
     Abort ; back to the page, nothing removed
     factory_confirmed:
@@ -247,14 +256,24 @@ FunctionEnd
     Pop $0
     System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", i 0)'
     ${If} $0 != 0
-      DetailPrint "Some factory services could not be stopped cleanly (code $0). See the log above."
+      DetailPrint "Some theStudio services could not be stopped cleanly (code $0). See the log above."
     ${EndIf}
 
     DeleteRegValue HKCU "${FACTORY_RUN_KEY}" "${FACTORY_AUTOSTART_NAME}"
     DeleteRegValue HKCU "${FACTORY_STARTUP_APPROVED_KEY}" "${FACTORY_AUTOSTART_NAME}"
     Delete "$DESKTOP\${SHORTCUT_NAME}.lnk"
+    Delete "$DESKTOP\Uninstall ${SHORTCUT_NAME}.lnk"
     ${If} ${FileExists} "$PROFILE\Desktop\${SHORTCUT_NAME}.lnk"
       Delete "$PROFILE\Desktop\${SHORTCUT_NAME}.lnk"
+    ${EndIf}
+    ${If} ${FileExists} "$PROFILE\Desktop\Uninstall ${SHORTCUT_NAME}.lnk"
+      Delete "$PROFILE\Desktop\Uninstall ${SHORTCUT_NAME}.lnk"
+    ${EndIf}
+    ${If} $installMode == "all"
+      SetShellVarContext all
+      Delete "$DESKTOP\${SHORTCUT_NAME}.lnk"
+      Delete "$DESKTOP\Uninstall ${SHORTCUT_NAME}.lnk"
+      SetShellVarContext current
     ${EndIf}
 
     ; Remove Next.js standalone runtime cache left outside the static asar payload.

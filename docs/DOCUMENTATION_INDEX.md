@@ -49,10 +49,10 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.04 | [theStudio Docs](README.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-0.05 | [Product Overview](00_PRODUCT_OVERVIEW.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.1 | 2026-12-23 | Canonical |
-| TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.2 | 2026-12-23 | Canonical |
+| TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.2 | 2026-12-23 | Canonical |
+| TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.3 | 2026-12-23 | Canonical |
 | TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.5 | 2026-12-24 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.6 | 2026-12-24 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.7 | 2026-12-24 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use
@@ -65,11 +65,11 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.04 | [Step 03 — TLS Certificates](setup/03-tls-certificates.md) | 2.1 | 2026-12-23 | Canonical |
 | TS-1.05 | [Step 04 — Launch and Verify the Stack](setup/04-launch-and-verify-stack.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.2 | 2026-12-24 | Canonical |
-| TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.1 | 2026-12-23 | Canonical |
 | TS-1.08 | [Step 07 — Checks and Troubleshooting](setup/07-verification-gates-and-troubleshooting.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.1 | 2026-12-23 | Canonical |
 | TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.0 | 2026-12-24 | Canonical |
 
@@ -77,7 +77,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-2.01 | [Architecture — theStudio](ARCHITECTURE.md) | 2.3 | 2026-12-23 | Canonical |
+| TS-2.01 | [Architecture — theStudio](ARCHITECTURE.md) | 2.4 | 2026-12-23 | Canonical |
 | TS-2.02 | [Architecture Data Flows](ARCHITECTURE_DATA_FLOWS.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-2.03 | [Architecture Diagrams](ARCHITECTURE_DIAGRAMS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-2.04 | [theStudio Diagrams](diagrams/README.md) | 2.0 | 2026-12-21 | Canonical |

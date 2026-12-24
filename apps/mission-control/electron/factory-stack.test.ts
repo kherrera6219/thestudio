@@ -96,7 +96,7 @@ describe("uninstall maintenance", () => {
     });
     expect(code).toBe(0);
     expect(ran).toHaveLength(1); // only the probe
-    expect(log.join("\n")).toMatch(/no factory stack/);
+    expect(log.join("\n")).toMatch(/no theStudio stack/);
   });
 
   it("warns that purge could not remove data when Docker is absent", () => {
@@ -119,7 +119,7 @@ describe("uninstall maintenance", () => {
       () => true,
     );
     expect(code).toBe(0);
-    expect(log.some((l) => /ALL factory data volumes/.test(l))).toBe(true);
+    expect(log.some((l) => /ALL theStudio data volumes/.test(l))).toBe(true);
     expect(log[log.length - 1]).toBe("Finished.");
   });
 
@@ -214,8 +214,14 @@ describe("image pre-cache candidates and throughput formatting", () => {
     const candidates = localImageCandidates("ghcr.io/kherrera6219/thestudio-orchestrator:v1.0.0", "v1.0.0");
     expect(candidates).toContain("thestudio-orchestrator:v1.0.0");
     expect(candidates).toContain("thestudio-orchestrator:latest");
-    expect(candidates).toContain("thefactory/orchestrator:latest");
-    expect(candidates).toContain("thestudio-orchestrator:latest");
+  });
+
+  it("never falls back to an image that belongs to theFactory", () => {
+    for (const image of imagesToPull("v2.5.0")) {
+      const candidates = localImageCandidates(image, "v2.5.0");
+      expect(candidates.length).toBeGreaterThan(0);
+      expect(candidates.filter((name) => !name.startsWith("thestudio-"))).toEqual([]);
+    }
   });
 
   it("parses byte units correctly", () => {

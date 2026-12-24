@@ -70,10 +70,8 @@ export function localImageCandidates(image: string, tag: string): string[] {
       candidates.push(`thestudio-${svc}:${tag}`);
       candidates.push(`thestudio-${svc}:latest`);
       candidates.push(`thestudio-app-${svc}:latest`);
-      candidates.push(`thefactory/${svc}:${tag}`);
-      candidates.push(`thefactory/${svc}:latest`);
-      candidates.push(`thestudio-${svc}:latest`);
-      candidates.push(`thestudio-${svc}`);
+      // Never theFactory's names: on a machine with both products, retagging
+      // thefactory/orchestrator would run theFactory's code as theStudio's.
     }
   }
 
@@ -179,7 +177,7 @@ export function stackCommands(action: StackAction, paths: StackPaths, tag: strin
 export const STARTUP_STEPS = [
   { id: "docker", label: "Check Docker Desktop" },
   { id: "configure", label: "Prepare configuration" },
-  { id: "images", label: "Download factory images" },
+  { id: "images", label: "Download studio images" },
   { id: "start", label: "Start services" },
   { id: "health", label: "Wait for services to report healthy" },
 ] as const;
@@ -209,13 +207,13 @@ export type FactoryHealth = "running" | "starting" | "stopped" | "unreachable";
 export function healthLabel(health: FactoryHealth): string {
   switch (health) {
     case "running":
-      return "Factory running";
+      return "Studio running";
     case "starting":
-      return "Factory starting…";
+      return "Studio starting…";
     case "stopped":
-      return "Factory stopped";
+      return "Studio stopped";
     default:
-      return "Factory not reachable";
+      return "Studio not reachable";
   }
 }
 
