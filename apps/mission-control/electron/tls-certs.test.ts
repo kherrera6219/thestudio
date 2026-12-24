@@ -55,6 +55,16 @@ describe("ensureTlsCertificates", () => {
       expect(leafCert.verify(caCert.publicKey)).toBe(true);
       expect(leafCert.checkPrivateKey(crypto.createPrivateKey(keyPem))).toBe(true);
 
+      // Python 3.13+ verifies strictly: the leaf must name its issuer's key.
+      const caKeyId = crypto
+        .createHash("sha1")
+        .update(caCert.publicKey.export({ type: "pkcs1", format: "der" }))
+        .digest();
+      const subjectKeyId = Buffer.concat([Buffer.from("0603551d0e04160414", "hex"), caKeyId]);
+      const authorityKeyId = Buffer.concat([Buffer.from("0603551d23041830168014", "hex"), caKeyId]);
+      expect(caCert.raw.includes(subjectKeyId)).toBe(true);
+      expect(leafCert.raw.includes(authorityKeyId)).toBe(true);
+
       // Verify OpenSSL / Node TLS accepts the bundle as a server context
       const ctx = tls.createSecureContext({
         ca: caPem,

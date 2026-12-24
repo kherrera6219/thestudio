@@ -180,6 +180,23 @@ function buildSubjectAltNameExtension(
   return derExtension("2.5.29.17", false, derSequence(generalNames));
 }
 
+/** RFC 5280 key identifier: SHA-1 of the RSA public key bits. An identifier, not a security hash. */
+function keyIdentifier(publicKey: crypto.KeyObject): Buffer {
+  const bits = publicKey.export({ type: "pkcs1", format: "der" }) as Buffer;
+  return crypto.createHash("sha1").update(bits).digest();
+}
+
+/** subjectKeyIdentifier (2.5.29.14). */
+function buildSubjectKeyIdExtension(publicKey: crypto.KeyObject): Buffer {
+  return derExtension("2.5.29.14", false, derOctetString(keyIdentifier(publicKey)));
+}
+
+/** authorityKeyIdentifier (2.5.29.35), keyIdentifier [0]. Python 3.13+ refuses a
+ * leaf without it, which kept every service from connecting to Redis. */
+function buildAuthorityKeyIdExtension(issuerKey: crypto.KeyObject): Buffer {
+  return derExtension("2.5.29.35", false, derSequence([derTlv(0x80, keyIdentifier(issuerKey))]));
+}
+
 function notAfter(days: number): Date {
   const date = new Date();
   date.setDate(date.getDate() + days);
@@ -203,6 +220,7 @@ function generateBundle(options: {
     // keyUsage (2.5.29.15): digitalSignature (bit 0), keyCertSign (bit 5), cRLSign (bit 6)
     // Bits: 10000110 = 0x86, unused bits = 1
     derExtension("2.5.29.15", true, derBitString(Buffer.from([0x86]), 1)),
+    buildSubjectKeyIdExtension(caKeys.publicKey),
   ];
   const caCertPem = signX509Certificate({
     serial: 1,
@@ -225,6 +243,8 @@ function generateBundle(options: {
     // extKeyUsage (2.5.29.37): id-kp-serverAuth (1.3.6.1.5.5.7.3.1)
     derExtension("2.5.29.37", false, derSequence([derOid("1.3.6.1.5.5.7.3.1")])),
     buildSubjectAltNameExtension(options.sans),
+    buildSubjectKeyIdExtension(leafKeys.publicKey),
+    buildAuthorityKeyIdExtension(caKeys.publicKey),
   ];
   const certPem = signX509Certificate({
     serial: 2,

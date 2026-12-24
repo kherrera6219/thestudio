@@ -17,6 +17,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The uninstaller and tray now say what belongs to theStudio (productions, media, key vault) instead of "factory data" and "missions".
 - Fix: the desktop app no longer reuses local images named for theFactory. With both products at the same version on one PC it would have run theFactory's services as theStudio's.
 - Fix: `PGBOUNCER_HOST_PORT` is `5534` in `.env.example`, as in Compose. The old value, `5432`, stopped the installed app from starting next to another PostgreSQL.
+- Fix: the desktop app's own certificate generator adds the key identifiers Python 3.14 requires. Without them the installed app never got past *Wait for services*; the earlier certificate fix covered only the scripts.
 - TLS certificates for the installed app are kept in `%APPDATA%\theStudio Console\tls` instead of the install folder (`FACTORY_REDIS_CERTS`, `FACTORY_POSTGRES_CERTS`).
 - A console page that fails to load or crashes is recorded locally and can be reloaded, instead of leaving an empty window.
 
