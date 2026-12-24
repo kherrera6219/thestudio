@@ -13,6 +13,7 @@ from typing import Any
 
 from .platform_specs import PlatformSpec, check_master, get_platform_spec
 from .routing import is_vfx
+from .shoot import left_out
 from .shots import slug
 
 CAPTION_LINE_CHARS = 42
@@ -54,7 +55,7 @@ def build_cut(
     selected_assets: dict[str, str] | None = None,
 ) -> Cut:
     """Order one clip per shot. A shot with no clip falls back to its storyboard
-    frame as a still; a shot with neither is a gap.
+    frame as a still; a shot with neither is a gap. A shot the user left out is neither.
 
     ``selected_assets`` maps shot id to the asset of its selected take, which
     wins over the newest clip.
@@ -75,6 +76,8 @@ def build_cut(
     for scene in plan:
         for shot in scene.get("shots") or []:
             sid = str(shot.get("id"))
+            if left_out(shot):
+                continue
             if shot.get("status") == "rejected":
                 cut.gaps.append(sid)
                 continue

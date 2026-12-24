@@ -33,6 +33,17 @@ class ProduceBody(VaultBody):
     redo_references: list[str] = Field(default_factory=list, max_length=50)
 
 
+class ChangePlanBody(VaultBody):
+    # One more note, for a cut that is already back in production.
+    notes: str = Field(default="", max_length=4000)
+
+
+class ApplyChangesBody(VaultBody):
+    plan_id: str = Field(min_length=1, max_length=128)
+    # The changes to make; leave it out for all of them, or send none to keep the cut as it is.
+    items: list[str] | None = Field(default=None, max_length=100)
+
+
 class ProducerBody(VaultBody):
     message: str = Field(min_length=1, max_length=4000)
     history: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
@@ -266,6 +277,41 @@ def build_productions_router() -> APIRouter:
         return await _post(
             f"/internal/productions/{_safe(production_id)}/approve-estimate",
             {**body.model_dump(), "approved_by": "operator"},
+        )
+
+    @router.get("/v1/productions/{production_id}/changes")
+    async def get_changes(
+        production_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _read(x_api_key, authorization)
+        return await gateway_main._proxy_get_internal(
+            f"/internal/productions/{_safe(production_id)}/changes"
+        )
+
+    @router.post("/v1/productions/{production_id}/changes")
+    async def plan_changes(
+        production_id: str,
+        body: ChangePlanBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/changes", body.model_dump(), slow=True
+        )
+
+    @router.post("/v1/productions/{production_id}/apply-changes", status_code=202)
+    async def apply_changes(
+        production_id: str,
+        body: ApplyChangesBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(
+            f"/internal/productions/{_safe(production_id)}/apply-changes", body.model_dump()
         )
 
     @router.post("/v1/productions/{production_id}/produce", status_code=202)

@@ -174,7 +174,7 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
 (one generation call, prompt screening, refusals), `studio_shoot.py` (the shoot),
 `studio_qc.py` (QC, redos and the whole production run), `studio_narration.py`,
 `studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (render, review,
-act review), `studio_storage.py` (cleanup) and `studio_benchmark.py`.
+act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`.
 
 ## A production, end to end
 

@@ -22,7 +22,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, Final
 
-from .brief import ProductionBrief, normalize_brief
+from .brief import Character, ProductionBrief, normalize_brief
 from .platform_specs import PLATFORM_SPECS
 from .project_guidance import guidance
 
@@ -382,25 +382,41 @@ def review_text(direction: Mapping[str, Any]) -> str:
 def directed_brief(production: Mapping[str, Any]) -> ProductionBrief:
     """The production's brief with its style guide applied, for generation and review.
 
-    A derived copy: the locked brief on the production stays as the user approved it.
+    Looks the user changed at a screening count too. A derived copy: the locked brief on
+    the production stays as the user approved it.
     """
     brief, _issues = normalize_brief(
         {"title": production.get("title"), **(production.get("brief") or {})}
     )
-    direction = (production.get("metadata") or {}).get("direction")
+    metadata = production.get("metadata") or {}
+    direction = metadata.get("direction")
     guide = direction.get("style_guide") if isinstance(direction, dict) else None
-    if not isinstance(guide, dict):
-        return brief
-    looks = {k.strip().lower(): v for k, v in (guide.get("characters") or {}).items()}
-    brief.look = look_text(guide)
-    brief.location_looks = {k.strip().lower(): v for k, v in (guide.get("locations") or {}).items()}
-    brief.characters = [
-        replace(
-            c,
-            description="; ".join(
-                d for d in (c.description, looks.get(c.name.strip().lower(), "")) if d
-            ),
-        )
-        for c in brief.characters
-    ]
+    if isinstance(guide, dict):
+        looks = {k.strip().lower(): v for k, v in (guide.get("characters") or {}).items()}
+        brief.look = look_text(guide)
+        brief.location_looks = {
+            k.strip().lower(): v for k, v in (guide.get("locations") or {}).items()
+        }
+        brief.characters = [
+            replace(
+                c,
+                description="; ".join(
+                    d for d in (c.description, looks.get(c.name.strip().lower(), "")) if d
+                ),
+            )
+            for c in brief.characters
+        ]
+    # Looks the user changed at a screening replace the earlier description whole.
+    for change in (metadata.get("look_changes") or {}).values():
+        name, look = str(change["name"]).strip(), change["look"]
+        if change["kind"] == "location":
+            brief.location_looks[name.lower()] = look
+            continue
+        known = {c.name.strip().lower() for c in brief.characters}
+        if name.lower() not in known:
+            brief.characters.append(Character(name=name, description=look))
+        brief.characters = [
+            replace(c, description=look) if c.name.strip().lower() == name.lower() else c
+            for c in brief.characters
+        ]
     return brief

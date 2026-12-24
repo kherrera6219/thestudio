@@ -305,7 +305,7 @@ def db(pg_dsn, monkeypatch):
             yield conn
 
     monkeypatch.setattr(sp, "get_connection", _connection)
-    for module in ("storage_spend", "storage_benchmark", "storage_knowledge"):
+    for module in ("storage_spend", "storage_benchmark", "storage_knowledge", "storage_changes"):
         monkeypatch.setattr(
             importlib.import_module(f"orchestrator.{module}"), "get_connection", _connection
         )

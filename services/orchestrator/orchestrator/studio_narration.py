@@ -29,6 +29,7 @@ def _have_lines(assets: list[dict[str, Any]]) -> set[str]:
         if a.get("kind") == "voice"
         and a.get("role") == narration.NARRATION_ROLE
         and a.get("shot_id")
+        and not (a.get("metadata") or {}).get("superseded")
         and str(a.get("uri") or "").startswith(("s3://", "dryrun://"))
     }
 

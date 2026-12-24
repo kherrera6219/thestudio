@@ -20,6 +20,7 @@ automatically: it becomes a decision for a person.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any, Final
 
@@ -164,6 +165,21 @@ def redo_feedback(review: ShotReview) -> str:
     if review.issues:
         parts.append("Avoid: " + "; ".join(review.issues[:4]))
     return " ".join(parts)[:MAX_FIX_CHARS]
+
+
+def passed_review(shot: Mapping[str, Any], asset_id: str) -> ShotReview | None:
+    """The stored review of this exact clip, when it passed."""
+    stored = (shot.get("metadata") or {}).get("qc") or {}
+    if stored.get("verdict") != PASS or stored.get("asset_id") != asset_id:
+        return None
+    return ShotReview(
+        shot_id=str(shot["id"]),
+        scores=dict(stored.get("scores") or {}),
+        issues=list(stored.get("issues") or []),
+        fix=str(stored.get("fix") or ""),
+        verdict=PASS,
+        model=str(stored.get("model") or ""),
+    )
 
 
 def summarize(reviews: list[ShotReview]) -> dict[str, Any]:

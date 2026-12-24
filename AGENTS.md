@@ -62,10 +62,10 @@ PR 10e.
   adapters) calls provider APIs. Keep the rest side-effect free.
 - **Services around it:** `studio_intake.py` (Producer chat and brief lock),
   `studio_direction.py` (creative plan, research, fact check), `studio_art.py` (reference
-  review), `studio_final.py` (finished-cut review), `studio_writing.py`, `studio_shoot.py`, `studio_generation.py`, `studio_qc.py`,
+  review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py`, `studio_generation.py`, `studio_qc.py`,
   `studio_narration.py`, `studio_sound.py`, `studio_render.py`, `studio_package.py`,
   `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions.py`.
-- **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_benchmark.py`, `storage_knowledge.py`,
+- **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_changes.py`, `storage_benchmark.py`, `storage_knowledge.py`,
   `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
   agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.
 - **Roster:** the 38 studio roles in `studio/roster.py` are the only roster
@@ -100,6 +100,8 @@ PR 10e.
   need `STUDIO_LIVE_MEDIA_TESTS=1`.
 - **Episodes:** `studio/episode.py` (outline, chapters, cutdowns, thumbnail rules);
   `studio_package.py` makes the thumbnail. Scene chapters live in scene `metadata_json`.
+- **Screening notes:** notes change shots only through `studio/changes.py`: a priced plan, then
+  the client's yes (`/apply-changes`), checked against both caps. Never film from notes directly.
 - **Features:** `studio/feature.py` (act outline, act masters, trailer, per-act screening
   rules); `studio_render.record_act_review` gates the film's approval on every act.
 - **Storage and series:** `studio/storage_policy.py` (size limits, retention, what a cleanup

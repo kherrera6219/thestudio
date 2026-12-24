@@ -50,10 +50,13 @@ unless noted.
 | `GET` | `/v1/productions/{production_id}` | One production with brief, estimate, cap, spend and status. |
 | `GET` | `/v1/productions/{production_id}/acts` | Each act's newest master, the decision on it, and the trailer. |
 | `POST` | `/v1/productions/{production_id}/acts/{act}/review` | Screen one act: approve it, or send the film back with notes on that act. |
+| `POST` | `/v1/productions/{production_id}/apply-changes` | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
 | `POST` | `/v1/productions/{production_id}/approve-estimate` | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
 | `GET` | `/v1/productions/{production_id}/assets` | Assets of a production (filter by kind). |
 | `GET` | `/v1/productions/{production_id}/assets/{asset_id}/content` | The stored bytes of one asset, for the player. |
 | `GET` | `/v1/productions/{production_id}/bible` | The production's story and style bible, with each subject's reference images. |
+| `GET` | `/v1/productions/{production_id}/changes` | The notes still open, the plan that waits for an answer and what is left to spend. |
+| `POST` | `/v1/productions/{production_id}/changes` | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
 | `GET` | `/v1/productions/{production_id}/status-sheet` | The status sheet the crew reads before each job: decided, done, open, next. |
 | `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
 | `POST` | `/v1/productions/{production_id}/lock-brief` | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
@@ -105,11 +108,14 @@ whole chain through `/produce`.
 | `PATCH` | `/internal/productions/{production_id}` | `productions.py` | mutation | Change title, status (allowed moves only), brief or metadata. |
 | `GET` | `/internal/productions/{production_id}/acts` | `productions.py` | internal | Each act's newest master, the decision on it, and the trailer. |
 | `POST` | `/internal/productions/{production_id}/acts/{act}/review` | `productions.py` | mutation | Screen one act: approve it, or send the film back with notes on that act. |
+| `POST` | `/internal/productions/{production_id}/apply-changes` | `productions.py` | mutation | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
 | `POST` | `/internal/productions/{production_id}/approve-estimate` | `productions.py` | mutation | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
 | `GET` | `/internal/productions/{production_id}/assets` | `productions.py` | internal | Assets of a production (filter by kind). |
 | `POST` | `/internal/productions/{production_id}/assets` | `productions.py` | mutation | Record an asset (tools and tests). |
 | `GET` | `/internal/productions/{production_id}/assets/{asset_id}/content` | `productions.py` | internal | The stored bytes of one asset, for the player. |
 | `GET` | `/internal/productions/{production_id}/bible` | `productions.py` | internal | The production's story and style bible, with each subject's reference images. |
+| `GET` | `/internal/productions/{production_id}/changes` | `productions.py` | internal | The notes still open, the plan that waits for an answer and what is left to spend. |
+| `POST` | `/internal/productions/{production_id}/changes` | `productions.py` | mutation | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
 | `GET` | `/internal/productions/{production_id}/status-sheet` | `productions.py` | internal | The status sheet the crew reads before each job: decided, done, open, next. |
 | `POST` | `/internal/productions/{production_id}/cleanup` | `productions.py` | mutation | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
 | `GET` | `/internal/productions/{production_id}/estimate` | `productions.py` | internal | The runtime estimate and, after the script, the shot-list estimate. |

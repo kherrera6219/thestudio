@@ -92,6 +92,9 @@ sequenceDiagram
     C->>O: GET /masters, play in Screening
     C->>O: POST /review (approve or changes + notes)
     O->>O: approve needs a publishable master (and every act, for features)
+    C->>O: POST /changes (Director turns the notes into priced changes)
+    C->>O: POST /apply-changes (the changes the client agreed to, within the cap)
+    O->>O: film, review and render only what changed
 ```
 
 The render worker has no route out of `render-net`: it can only answer the orchestrator.
