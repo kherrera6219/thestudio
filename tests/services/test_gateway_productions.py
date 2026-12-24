@@ -164,6 +164,9 @@ def test_console_read_routes(api) -> None:
     assert calls[-1] == ("GET", "/internal/productions/p1/assets", None)
     client.get("/v1/productions/p1/assets?kind=video")
     assert calls[-1] == ("GET", "/internal/productions/p1/assets", {"kind": "video"})
+    client.get("/v1/productions/p1/assets?kind=video&limit=1000")
+    assert calls[-1][2] == {"kind": "video", "limit": 1000}
+    assert client.get("/v1/productions/p1/assets?limit=1001").status_code == 422
     for public, internal in (
         ("/v1/studio/spend", "/internal/studio/spend"),
         ("/v1/studio/providers", "/internal/studio/providers"),

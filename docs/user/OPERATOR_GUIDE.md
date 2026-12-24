@@ -58,6 +58,11 @@ monthly cap. The same figures are at `GET /v1/studio/spend` and
 
 - **Screening** lists productions with masters. Pick one to play its cut, see each shot on
   the timeline, the technical check, the chapters (episodes) and the provenance panel.
+- **Save video** keeps a copy for uploading. **Open in my player** (desktop app only) opens the
+  cut in the app Windows uses for videos; to use VLC, set it in Windows Settings, Apps,
+  Default apps. While a production is being made, **Watch** in its shot board plays each
+  filmed shot and take, with the same two buttons. A single take is raw footage: the AI
+  label and provenance are only added to the finished cut.
 - **Approve** delivers it. **Send back with notes** returns it to `in_production` with your
   notes on the review record (notes are required).
 - The page shows the AI label to set when you upload (TikTok "AI-generated content",

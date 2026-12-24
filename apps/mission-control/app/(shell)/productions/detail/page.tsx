@@ -14,6 +14,7 @@ import {
   getStudioRunState,
   getStudioStatusSheet,
   listStudioAssets,
+  listStudioTakes,
   lockStudioBrief,
   reviewStudioRights,
   startStudioProduction,
@@ -45,6 +46,7 @@ function errorText(error: unknown, fallback: string): string {
 function ProductionDetail({ productionId }: { productionId: string }) {
   const [production, setProduction] = useState<StudioProductionDetail | null>(null);
   const [assets, setAssets] = useState<StudioAsset[]>([]);
+  const [takes, setTakes] = useState<StudioAsset[]>([]);
   const [sheet, setSheet] = useState<StudioStatusSheet | null>(null);
   const [run, setRun] = useState<StudioRunState | null>(null);
   const [cap, setCap] = useState("");
@@ -54,14 +56,17 @@ function ProductionDetail({ productionId }: { productionId: string }) {
 
   const reload = useCallback(async () => {
     try {
-      const [detail, files, status] = await Promise.all([
+      const [detail, files, clips, status] = await Promise.all([
         getStudioProduction(productionId),
-        listStudioAssets(productionId).catch(() => []),
+        listStudioAssets(productionId).catch(() => null),
+        listStudioTakes(productionId).catch(() => null),
         getStudioStatusSheet(productionId).catch(() => null),
       ]);
       setProduction(detail);
-      setAssets(files);
-      setSheet(status);
+      // A list that failed to load keeps what is on screen, and so a shot that is playing.
+      setAssets((current) => files ?? current);
+      setTakes((current) => clips ?? current);
+      setSheet((current) => status ?? current);
       setLoadError(null);
       setCap((current) => current || (detail.cost_cap_usd ? String(detail.cost_cap_usd) : ""));
     } catch (error) {
@@ -81,18 +86,13 @@ function ProductionDetail({ productionId }: { productionId: string }) {
     let cancelled = false;
     const tick = async () => {
       try {
-        const [state, latest] = await Promise.all([
-          getStudioRunState(productionId),
-          getStudioStatusSheet(productionId).catch(() => null),
-        ]);
+        const state = await getStudioRunState(productionId);
         if (cancelled) {
           return;
         }
         setRun(state);
-        setSheet((current) => latest ?? current);
-        if (!state.running) {
-          await reload();
-        }
+        // While it runs too, so each shot can be watched as soon as it is filmed.
+        await reload();
       } catch {
         // A missed poll is retried on the next tick.
       }
@@ -189,7 +189,12 @@ function ProductionDetail({ productionId }: { productionId: string }) {
               onApprove={(capUsd) => void act("approve", () => approveStudioEstimate(productionId, capUsd))}
               onProduce={(redo) => void produce(redo)}
             />
-            <ShotBoard scenes={production.scenes} />
+            <ShotBoard
+              productionId={productionId}
+              title={production.title}
+              scenes={production.scenes}
+              takes={takes}
+            />
             {creative && (creative.plan || creative.style_guide || creative.set_aside) && (
               <CreativePlan creative={creative} />
             )}

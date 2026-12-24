@@ -101,7 +101,7 @@ test("a production goes from idea to a running shoot in the console", async ({ p
                   kind: "video",
                   role: "take",
                   shot_id: "s1",
-                  uri: "x",
+                  uri: "s3://media/take.mp4",
                   mime_type: "video/mp4",
                   duration_s: 4,
                   provider: "gemini",
@@ -251,6 +251,16 @@ test("a production goes from idea to a running shoot in the console", async ({ p
   await expect(page.getByText("In production", { exact: true })).toBeVisible();
   await expect(page.getByText("Shooting", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /video take \(s1\)/ })).toBeVisible();
+
+  // A filmed shot plays in the shot board while the rest is still being made.
+  await page.getByRole("button", { name: "Watch shot s1" }).click();
+  const shot = page.getByRole("group", { name: "Shot s1", exact: true });
+  await expect(shot.locator("video")).toHaveAttribute("src", /\/assets\/asset-1\/content$/);
+  await expect(shot.getByRole("link", { name: "Save video" })).toHaveAttribute("download", "Paper Boat - shot s1 take 1");
+  // Only the desktop app can open another program.
+  await expect(shot.getByRole("button", { name: "Open in my player" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Close shot s1" }).click();
+  await expect(shot).toHaveCount(0);
 
   const lock = posted.find((entry) => entry.path === `/v1/productions/${PID}/lock-brief`);
   expect(lock?.body).toMatchObject({ cost_cap_usd: 20 });

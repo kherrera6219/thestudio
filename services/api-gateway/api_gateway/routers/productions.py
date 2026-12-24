@@ -296,11 +296,13 @@ def build_productions_router() -> APIRouter:
     async def assets(
         production_id: str,
         kind: str | None = Query(default=None, max_length=20),
+        limit: int | None = Query(default=None, ge=1, le=1000),
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        params = {"kind": kind} if kind else None
+        given = {"kind": kind, "limit": limit}
+        params = {key: value for key, value in given.items() if value} or None
         return await gateway_main._proxy_get_internal(
             f"/internal/productions/{_safe(production_id)}/assets", params=params
         )

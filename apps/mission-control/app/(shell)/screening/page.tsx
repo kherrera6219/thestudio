@@ -6,6 +6,7 @@ import { OperatorAuthErrorAction } from "../../components/operator-auth-error-ac
 import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
+import { VideoActions } from "../../components/video-actions";
 import {
   chapterTimestamp,
   getStudioActs,
@@ -228,6 +229,12 @@ export default function ScreeningPage() {
                     preload="metadata"
                     src={studioAssetUrl(masters.production_id, activeMaster.asset_id)}
                     style={{ maxWidth: "100%", maxHeight: "70vh", background: "#000" }}
+                  />
+                  <VideoActions
+                    key={`actions-${activeMaster.asset_id}`}
+                    productionId={masters.production_id}
+                    assetId={activeMaster.asset_id}
+                    name={`${productions.find((p) => p.production_id === masters.production_id)?.title ?? "Video"} - ${studioMasterLabel(activeMaster)}`}
                   />
                   {timeline.length > 0 && (
                     <div className="studio-timeline" role="group" aria-label="Shot timeline">
