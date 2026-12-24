@@ -51,9 +51,14 @@ describe("generateEnvFile", () => {
     const env = parseEnvText(fs.readFileSync(out, "utf-8"));
     // vault.ts isValidEncryptionKey: exactly 64 hex chars (AES-256).
     expect(env.MISSION_CONTROL_ADMIN_KEY).toMatch(/^[0-9a-f]{64}$/);
-    // ORCHESTRATOR_API_KEYS is "<key>=<scopes>": the gateway must accept the
-    // very key Mission Control calls it with.
-    expect(env.ORCHESTRATOR_API_KEYS.split("=")[0]).toBe(env.INTERNAL_SERVICE_API_KEY);
+    // ORCHESTRATOR_API_KEYS is "<key>=<roles>" and overrides the roles of any
+    // key it repeats. Listing the internal key there would take away its
+    // "internal" role, and the orchestrator would answer the gateway with 403.
+    const [operatorKey, roles] = env.ORCHESTRATOR_API_KEYS.split("=");
+    expect(operatorKey).toMatch(/^[0-9a-f]{64}$/);
+    expect(roles).toBe("mutate,read");
+    expect(env.INTERNAL_SERVICE_API_KEY).toMatch(/^[0-9a-f]{64}$/);
+    expect(operatorKey).not.toBe(env.INTERNAL_SERVICE_API_KEY);
     expect(Object.values(env).some((v) => v.includes("CHANGE_ME"))).toBe(false);
   });
 });

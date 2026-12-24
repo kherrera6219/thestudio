@@ -44,12 +44,13 @@ const SECRET_FAMILY_BY_VAR: Record<string, string> = {
   VAULT_ADMIN_KEY: "vault_admin_key",
   ORCHESTRATOR_ADMIN_API_KEY: "orchestrator_admin_api_key",
   ORCHESTRATOR_READONLY_API_KEY: "orchestrator_readonly_api_key",
-  // The gateway's accepted-key list and Mission Control's fallback caller
-  // key (INTERNAL_SERVICE_API_KEY, used when no OPERATOR-API-KEY vault slot
-  // is set yet) must be the SAME value, or a fresh install can't
-  // authenticate its own first request.
+  // These two must differ. ORCHESTRATOR_API_KEYS gives its key only the roles
+  // listed beside it, so reusing the internal key there strips the "internal"
+  // role and the orchestrator refuses every request the gateway forwards. The
+  // gateway accepts INTERNAL_SERVICE_API_KEY (Mission Control's fallback
+  // caller key) without it being on that list.
   ORCHESTRATOR_API_KEYS: "operator_key",
-  INTERNAL_SERVICE_API_KEY: "operator_key",
+  INTERNAL_SERVICE_API_KEY: "internal_service_api_key",
   MCP_API_KEY: "mcp_api_key",
   APPROVAL_HMAC_SECRET: "approval_hmac_secret",
   RATE_LIMIT_HMAC_KEY: "rate_limit_hmac_key",

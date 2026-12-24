@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-24
 Status: Canonical
 
@@ -40,6 +40,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Fix: the desktop app no longer reuses local images named for theFactory. With both products at the same version on one PC it would have run theFactory's services as theStudio's.
 - Fix: `PGBOUNCER_HOST_PORT` is `5534` in `.env.example`, as in Compose. The old value, `5432`, stopped the installed app from starting next to another PostgreSQL.
 - Fix: the desktop app's own certificate generator adds the key identifiers Python 3.14 requires. Without them the installed app never got past *Wait for services*; the earlier certificate fix covered only the scripts.
+- Fix: the desktop app creates separate operator and internal service keys. It used one value for both, which cost the gateway its internal role, so a new install started but could not load productions, spend or alerts.
 - TLS certificates for the installed app are kept in `%APPDATA%\theStudio Console\tls` instead of the install folder (`FACTORY_REDIS_CERTS`, `FACTORY_POSTGRES_CERTS`).
 - A console page that fails to load or crashes is recorded locally and can be reloaded, instead of leaving an empty window.
 
