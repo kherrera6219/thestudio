@@ -515,6 +515,7 @@ def production_progress(settings: Settings, production_id: str) -> dict[str, Any
                 JOIN production_scenes c ON c.scene_id = s.scene_id
                 LEFT JOIN production_takes t ON t.take_id = s.selected_take_id
                 WHERE s.production_id = %s
+                  AND COALESCE(s.metadata_json->>'left_out', '') <> 'true'
                 ORDER BY c.ordinal, s.ordinal
                 """,
             (production_id,),

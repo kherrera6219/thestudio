@@ -20,6 +20,7 @@ from .. import (
     storage_benchmark,
     storage_spend,
     studio_benchmark,
+    studio_changes,
     studio_direction,
     studio_generation,
     studio_intake,
@@ -31,7 +32,7 @@ from .. import (
 )
 from .. import storage_productions as sp
 from ..auth import AuthContext
-from ..studio import activity, art, producer, rights, status_sheet
+from ..studio import activity, art, changes, producer, rights, status_sheet
 from ..studio import bible as story_bible
 from ..studio import production_records as pr
 from ..studio import script as sc
@@ -133,6 +134,24 @@ class ReviewRequest(BaseModel):
     notes: str = Field(default="", max_length=4000)
     reviewer: str = Field(default="operator", max_length=120)
     master_asset_id: str | None = None
+
+
+class ChangePlanRequest(BaseModel):
+    # One more note, for a cut that is already back in production.
+    notes: str = Field(default="", max_length=4000)
+    vault: dict[str, str] = Field(
+        default_factory=dict, description="per-request provider keys; never stored"
+    )
+
+
+class ApplyChangesRequest(BaseModel):
+    plan_id: str = Field(min_length=1, max_length=128)
+    # The changes to make; leave it out for all of them, or send none to keep the cut as it is.
+    items: list[str] | None = Field(default=None, max_length=100)
+    wait: bool = False
+    vault: dict[str, str] = Field(
+        default_factory=dict, description="per-request provider keys; never stored"
+    )
 
 
 class ProduceRequest(BaseModel):
@@ -980,6 +999,15 @@ def _claim_task(app: Any, pid: str, job: str, task: asyncio.Task[Any]) -> None:
     task.add_done_callback(lambda _done: _release_claim(app, pid, job))
 
 
+def _settle_notes_first(production: dict[str, Any]) -> None:
+    """Filming goes on once the user has agreed to what their notes change and cost."""
+    if production["status"] == "in_production" and changes.open_notes(production["metadata"]):
+        raise HTTPException(
+            status_code=409,
+            detail="your notes are waiting: agree to the changes in the screening room first",
+        )
+
+
 def _shoot_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
     tasks = getattr(app.state, "studio_shoots", None)
     if tasks is None:
@@ -1000,6 +1028,7 @@ async def start_shoot(
     production = _generation_guard(await _call(request, sp.get_production, pid))
     if production["status"] == "in_review":
         raise HTTPException(status_code=409, detail="the production is in review")
+    _settle_notes_first(production)
     tasks = _shoot_tasks(request.app)
     try:
         studio_generation.registry_for(payload.vault)
@@ -1387,6 +1416,7 @@ async def start_production_run(
     production = _generation_guard(await _call(request, sp.get_production, pid))
     if production["status"] == "in_review":
         raise HTTPException(status_code=409, detail="the production is in review")
+    _settle_notes_first(production)
     registry, client = _clients(payload.vault)
     settings = request.app.state.settings
     return await _start(
@@ -1408,6 +1438,86 @@ async def start_production_run(
     )
 
 
+# ---------------------------------------------------------------------------
+# Changes from the screening notes
+# ---------------------------------------------------------------------------
+
+
+@router.get("/internal/productions/{production_id}/changes")
+async def get_changes(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """The notes still open, the plan that waits for an answer and what is left to spend."""
+    pid = _route_id(production_id, "production_id")
+    busy = _busy(request.app).get(pid)  # before the report, as in get_shoot
+    current = await _call(request, studio_changes.state, pid)
+    return {**current, "busy": busy}
+
+
+@router.post("/internal/productions/{production_id}/changes")
+async def plan_changes(
+    request: Request,
+    production_id: str,
+    payload: ChangePlanRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Turn the open screening notes into a priced plan. Nothing is changed or generated yet."""
+    pid = _route_id(production_id, "production_id")
+    try:
+        registry = studio_generation.registry_for(payload.vault)
+    except LookupError as exc:
+        raise HTTPException(status_code=503, detail=str(exc).strip("'\"")) from exc
+    _claim(request.app, pid, "notes")
+    try:
+        if payload.notes.strip():
+            await _call(request, studio_changes.add_note, pid, payload.notes)
+        await _with_vault(
+            payload.vault,
+            lambda: studio_changes.make_plan(request.app.state.settings, pid, registry),
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        _release_claim(request.app, pid, "notes")
+    return {**await _call(request, studio_changes.state, pid), "busy": None}
+
+
+@router.post("/internal/productions/{production_id}/apply-changes", status_code=202)
+async def apply_changes(
+    request: Request,
+    production_id: str,
+    payload: ApplyChangesRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Make the agreed changes, inside the approved cap, and run the studio to a new cut."""
+    pid = _route_id(production_id, "production_id")
+    registry, client = _clients(payload.vault)
+    settings = request.app.state.settings
+    _claim(request.app, pid, "notes")
+    try:
+        applied = await _call(request, studio_changes.agree, pid, payload.plan_id, payload.items)
+    finally:
+        _release_claim(request.app, pid, "notes")
+    # Nothing awaits between the release and the run's own claim, so no other job gets in.
+    run = await _start(
+        request,
+        pid,
+        payload.wait,
+        "pipeline",
+        lambda: _with_vault(
+            payload.vault,
+            lambda: studio_qc.run_production(
+                settings, pid, payload.vault, registry=registry, client=client
+            ),
+        ),
+    )
+    return {**run, "agreed_usd": applied["agreed_usd"], "skipped": applied["skipped"]}
+
+
 @router.get("/internal/productions/{production_id}/produce")
 async def get_production_run(
     request: Request,
@@ -1426,6 +1536,7 @@ async def get_production_run(
         "production_id": pid,
         "status": production["status"],
         "running": running,
+        "notes_waiting": production["status"] == "in_production" and bool(changes.open_notes(meta)),
         "pipeline": meta.get("pipeline") or {},
         "qc": meta.get("qc") or {},
         "render": meta.get("render") or {},

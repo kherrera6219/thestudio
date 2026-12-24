@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from .brief import ProductionBrief
+from .shoot import left_out
 
 NARRATION_ROLE: Final[str] = "narration"
 WORDS_PER_SECOND: Final[float] = 2.5  # the script's speaking pace
@@ -106,7 +107,7 @@ def narration_jobs(
         for shot in scene.get("shots") or []:
             sid = str(shot.get("id"))
             text = str(shot.get("narration") or "").strip()
-            if not text or sid in done or shot.get("status") == "rejected":
+            if not text or sid in done or shot.get("status") == "rejected" or left_out(shot):
                 continue
             jobs.append(
                 NarrationJob(sid, text, line_prompt(text, brief), spoken_seconds(text), voice)

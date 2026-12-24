@@ -308,3 +308,30 @@ def spend_summary(settings: Settings, period: str | None = None) -> dict[str, An
         "monthly_cap_usd": cap,
         "remaining_usd": None if cap is None else round(max(0.0, cap - committed), 4),
     }
+
+
+def production_budget(settings: Settings, production_id: str) -> dict[str, Any]:
+    """What a production may still spend: under its own cap and under the monthly one."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+                SELECT p.cost_cap_usd, p.cost_actual_usd, COALESCE((
+                    SELECT SUM(r.amount_usd) FROM studio_spend_reservations r
+                    WHERE r.production_id = p.production_id AND r.status = 'reserved'
+                ), 0)
+                FROM productions p WHERE p.production_id = %s
+                """,
+            (production_id,),
+        )
+        row = cur.fetchone()
+    if not row:
+        raise LookupError("production not found")
+    spent, held = _num(row[1]), _num(row[2])
+    cap = None if row[0] is None else float(row[0])
+    return {
+        "cost_cap_usd": cap,
+        "spent_usd": round(spent, 4),
+        "reserved_usd": round(held, 4),
+        "left_usd": None if cap is None else round(max(0.0, cap - spent - held), 4),
+        "monthly_left_usd": spend_summary(settings)["remaining_usd"],
+    }

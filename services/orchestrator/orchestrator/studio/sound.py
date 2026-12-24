@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from .brief import ProductionBrief
+from .shoot import left_out
 
 SFX_ROLE: Final[str] = "sfx"
 SCORE_ROLE: Final[str] = "music"
@@ -59,7 +60,7 @@ def effect_jobs(
     for scene in plan:
         for shot in scene.get("shots") or []:
             sid = str(shot.get("id"))
-            if sid in done or shot.get("status") == "rejected":
+            if sid in done or shot.get("status") == "rejected" or left_out(shot):
                 continue
             seconds = float(shot.get("duration_s") or 0)
             if seconds < EFFECT_MIN_S:
@@ -75,14 +76,18 @@ def effect_jobs(
     return jobs
 
 
-def score_prompt(brief: ProductionBrief) -> str:
-    """The score's prompt: an original instrumental bed in the production's mood."""
+def score_prompt(brief: ProductionBrief, wanted: str = "") -> str:
+    """The score's prompt: an original instrumental bed in the production's mood.
+
+    ``wanted`` is what the user asked for after hearing the last one.
+    """
     mood = brief.tone or "warm"
     return (
         f'Original instrumental film score for "{brief.title}": {brief.logline} '
         f"Mood: {mood}. Style to fit {brief.visual_style} visuals and a "
         f"{brief.content_type} piece. Sits under dialogue, builds gently, ends cleanly. "
-        "No vocals, no lyrics, no existing melodies."
+        + (f"The client asked for: {wanted}. " if wanted else "")
+        + "No vocals, no lyrics, no existing melodies."
     )
 
 

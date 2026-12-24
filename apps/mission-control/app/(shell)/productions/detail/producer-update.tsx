@@ -20,6 +20,7 @@ export function ProducerUpdate({
   busy,
   running,
   stopped,
+  notesWaiting,
   waitingArt,
   cap,
   onCapChange,
@@ -31,6 +32,7 @@ export function ProducerUpdate({
   busy: string | null;
   running: boolean;
   stopped: boolean;
+  notesWaiting: boolean;
   waitingArt: StudioArtDecision[];
   cap: string;
   onCapChange: (value: string) => void;
@@ -44,7 +46,7 @@ export function ProducerUpdate({
   const decision = SCRIPT_DECISIONS[scriptStatus(production.metadata)];
   const capValue = Number(cap);
   const capValid = Number.isFinite(capValue) && capValue > 0;
-  const stoppedBy = status === "in_production" && stopped ? capStop(production) : null;
+  const stoppedBy = status === "in_production" && stopped && !notesWaiting ? capStop(production) : null;
   // The cap can only be raised where the studio is waiting for that answer.
   const canRaiseCap =
     (status === "brief_locked" && Boolean(production.metadata.cost_hold)) || stoppedBy === "production";
@@ -54,7 +56,7 @@ export function ProducerUpdate({
     <section className="panel producer-update" aria-label="Producer">
       <ProducerMessage>
         <p aria-live="polite">
-          {producerUpdate(production, { shots, running, stopped, artWaiting: waitingArt.length })}
+          {producerUpdate(production, { shots, running, stopped, artWaiting: waitingArt.length, notesWaiting })}
         </p>
 
         {status === "brief_locked" && decision && (
@@ -145,14 +147,14 @@ export function ProducerUpdate({
           </>
         )}
 
-        {status === "in_production" && stopped && waitingArt.length === 0 && (
+        {status === "in_production" && stopped && !notesWaiting && waitingArt.length === 0 && (
           <div className="inline-actions">
             <button type="button" className="primary-button" disabled={busy !== null} onClick={() => onProduce()}>
               {busy === "produce" ? "Starting..." : "Carry on"}
             </button>
           </div>
         )}
-        {(status === "in_review" || status === "delivered") && (
+        {(status === "in_review" || status === "delivered" || (notesWaiting && !running)) && (
           <div className="inline-actions">
             <Link href="/screening" className="primary-button shell-link-button">
               Open the screening room

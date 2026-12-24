@@ -59,7 +59,18 @@ monthly cap. The same figures are at `GET /v1/studio/spend` and
 - **Screening** lists productions with masters. Pick one to play its cut, see each shot on
   the timeline, the technical check, the chapters (episodes) and the provenance panel.
 - **Approve** delivers it. **Send back with notes** returns it to `in_production` with your
-  notes on the review record (notes are required).
+  notes on the review record (notes are required). Name a shot or a time, such as 0:12,
+  when you can.
+- The Director then lists **what your notes change**, with a price for each change and the
+  total against what is left of the cap. Untick what you don't want. Nothing is filmed or
+  charged until you choose **Make these changes**. Reading the notes is one text model call.
+- When the total is over the production's cap, the page asks for a higher cap first. The
+  monthly cap can only be raised in the settings file.
+- A new shot that fails Creative QC is filmed once more, like any other shot. That second
+  take is not in the total, and it never passes the cap.
+- Untick everything to keep the cut as it is; the studio renders it again for your approval.
+- You can add another note while the changes wait. The list is worked out again from all
+  open notes. A production that stopped during the shoot takes notes the same way.
 - The page shows the AI label to set when you upload (TikTok "AI-generated content",
   YouTube "Altered or synthetic content", Meta "AI info"). Set it every time.
 

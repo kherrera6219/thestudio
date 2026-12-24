@@ -2556,6 +2556,35 @@ button:disabled,
   margin: 0.75rem 0 1rem;
 }
 
+.change-plan {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.change-plan h3,
+.change-plan p {
+  margin: 0;
+}
+
+.change-plan label.change-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.change-plan label.change-choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.change-plan .info-card > p,
+.change-plan .info-card > details {
+  margin: 4px 0 0 28px;
+}
+
 .info-card.selected {
   outline: 2px solid var(--accent);
 }

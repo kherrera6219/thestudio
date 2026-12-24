@@ -94,6 +94,8 @@ reviewer, `specialist`, `support`), `specialties` and `runtime_class`. Plus
 | `StoryboardRequest` | `/storyboard/generate` | `limit`, `vault` |
 | `RenderRequest` | `/render` | `allow_gaps`, `wait` |
 | `ReviewRequest`, `ActReviewRequest` | `/review`, `/acts/{act}/review` | `decision` (`approve` or `changes`), `notes`, `reviewer`, `master_asset_id` |
+| `ChangePlanRequest` | `/changes` | `notes`, `vault` |
+| `ApplyChangesRequest` | `/apply-changes` | `plan_id`, `items`, `wait`, `vault` |
 | `CleanupRequest` | `/cleanup` | `dry_run` (default true) |
 | `BenchmarkRequest` | `/studio/benchmark` | `label`, `keys`, `vault` |
 

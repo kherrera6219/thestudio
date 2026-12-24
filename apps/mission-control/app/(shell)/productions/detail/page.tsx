@@ -134,7 +134,8 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   const inDraft = status === "draft";
   const running = run?.running === true || busy === "produce";
   const creative = production.metadata.direction as StudioCreativePlan | undefined;
-  const waitingArt = status === "in_production" && !running ? artDecisions(production.metadata.pipeline) : [];
+  const notesWaiting = status === "in_production" && run?.notes_waiting === true;
+  const waitingArt = status === "in_production" && !running && !notesWaiting ? artDecisions(production.metadata.pipeline) : [];
 
   const produce = (redoReferences: string[] = []) =>
     act("produce", async () => {
@@ -182,6 +183,7 @@ function ProductionDetail({ productionId }: { productionId: string }) {
               busy={busy}
               running={running}
               stopped={run !== null && !running}
+              notesWaiting={notesWaiting}
               waitingArt={waitingArt}
               cap={cap}
               onCapChange={setCap}

@@ -261,6 +261,8 @@ def _audio_beds(
     # The newest voice line and the newest sound effect of each shot in the cut.
     latest: dict[tuple[str, str], dict[str, Any]] = {}
     for asset in real:
+        if (asset.get("metadata") or {}).get("dropped"):
+            continue  # a line the user's notes removed
         if asset.get("kind") in {"voice", "sfx"} and asset.get("shot_id") in shots:
             slot = (str(asset["kind"]), str(asset["shot_id"]))
             current = latest.get(slot)
