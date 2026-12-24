@@ -73,7 +73,7 @@ export function describe(args: string[]): string {
   const verb = args.find((a) => a === "stop" || a === "down");
   if (verb === "stop") return `Stopping the ${COMPOSE_PROJECT} containers`;
   if (args.includes("--volumes")) {
-    return `Removing the ${COMPOSE_PROJECT} containers and ALL factory data volumes`;
+    return `Removing the ${COMPOSE_PROJECT} containers and ALL theStudio data volumes`;
   }
   return `Removing the ${COMPOSE_PROJECT} containers (data volumes are kept)`;
 }
@@ -86,9 +86,9 @@ export function runMaintenance(
 ): number {
   const probe = run(["version", "--format", "{{.Server.Version}}"]);
   if (probe.status !== 0) {
-    log("Docker is not running or not installed: there is no factory stack to stop.");
+    log("Docker is not running or not installed: there is no theStudio stack to stop.");
     if (args.action === "purge") {
-      log("WARNING: factory data volumes could not be removed. Start Docker Desktop and run");
+      log("WARNING: theStudio data volumes could not be removed. Start Docker Desktop and run");
       log(`  docker compose --project-name ${COMPOSE_PROJECT} down --volumes`);
       log("to remove them later.");
     }
@@ -97,7 +97,7 @@ export function runMaintenance(
   if (!fileExists(args.envPath)) {
     // Without the generated .env compose cannot interpolate the stack, but the
     // project name alone still identifies its containers and volumes.
-    log(`No backend configuration at ${args.envPath}: the factory was never started.`);
+    log(`No backend configuration at ${args.envPath}: theStudio was never started.`);
     return 0;
   }
 

@@ -6,9 +6,9 @@ import path from "path";
 import { app, BrowserWindow, dialog, ipcMain, Notification, session, shell } from "electron";
 import { setupTray, type TrayController } from "./tray";
 import { setupUpdater } from "./updater";  // version IPC only — auto-update disabled
-import { installCrashHandlers, generateDiagnostics } from "./diagnostics";
+import { installCrashHandlers, generateDiagnostics, recordProcessIncident } from "./diagnostics";
 import { IPC_CHANNELS } from "../app/lib/electron-bridge";
-import { ensureTlsCertificates } from "./tls-certs";
+import { desktopTlsMounts } from "./tls-certs";
 import { generateEnvFile, releaseModelDefaults, upsertEnvValues, type LlmProviderKeys } from "./env-generator";
 import {
   SETUP_WIZARD_CHANNELS,
@@ -243,6 +243,10 @@ async function startEmbeddedServer(): Promise<string> {
   });
   embeddedServerProcess.on("exit", (code) => {
     console.log(`Embedded Next.js server exited with code ${code}`);
+    if (!isQuitting && code !== 0) {
+      logLine(`embedded server exited unexpectedly with code ${code ?? "null"}`);
+      recordProcessIncident("embedded-server-exit", { exitCode: code });
+    }
     embeddedServerProcess = null;
   });
 
@@ -467,8 +471,8 @@ async function runFirstRunWizard(): Promise<LlmProviderKeys> {
  * Returns a ready-to-use backend .env, running the first-run wizard only when
  * none exists. Values that must track the INSTALLED app, not the day of first
  * install, are refreshed on every start: the image tag (an upgraded app runs
- * the images released with it), the output folder, and the TLS certs
- * (they live under the install directory, which an upgrade replaces).
+ * the images released with it), the output folder, and the TLS
+ * certificate folders (kept with the user's data, never in the install folder).
  */
 async function ensureBackendConfigured(): Promise<string | null> {
   const { deployDir, envPath } = stackPaths();
@@ -487,7 +491,7 @@ async function ensureBackendConfigured(): Promise<string | null> {
     stepReport("configure", "Generated a private configuration with fresh secrets.", 0.5);
   }
 
-  ensureTlsCertificates(path.join(deployDir, ".local"));
+  const tlsMounts = desktopTlsMounts(app.getPath("userData"));
   // Delivered production output lives with the user's data, not in the install
   // folder: the uninstaller removes that folder (taking the output with it),
   // and an all-users install under Program Files cannot write there at all.
@@ -505,6 +509,7 @@ async function ensureBackendConfigured(): Promise<string | null> {
     FACTORY_IMAGE_TAG: imageTag(),
     MISSION_OUTPUT_HOST_ROOT: missionOutput,
     COMPOSE_PROJECT_DIR: deployDir,
+    ...tlsMounts,
     // Model defaults ship with the release; refresh them like the image tag.
     ...(fs.existsSync(templatePath) ? releaseModelDefaults(templatePath) : {}),
   });
@@ -646,7 +651,7 @@ async function ensureBackendReady(options: { interactive: boolean }): Promise<bo
     return false;
   }
 
-  tray?.setBusy("Factory starting…");
+  tray?.setBusy("Studio starting…");
   if (options.interactive) showStatusWindow();
   lastStatus = {};
   report({ title: "Starting theStudio", steps: STARTUP_STEPS, progress: 0 });
@@ -663,7 +668,7 @@ async function ensureBackendReady(options: { interactive: boolean }): Promise<bo
 }
 
 async function stopFactory(): Promise<void> {
-  tray?.setBusy("Stopping factory…");
+  tray?.setBusy("Stopping studio…");
   logLine("stopping factory (containers kept, data kept)");
   for (const argv of stackCommands("stop", stackPaths(), imageTag())) {
     await runDocker(argv, (line) => logLine(line));
@@ -746,6 +751,86 @@ async function createWindow(): Promise<void> {
     return;
   }
 
+  let loadRetries = 0;
+  mainWindow.webContents.on("did-finish-load", () => {
+    loadRetries = 0;
+  });
+  mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3 || isQuitting) return;
+    logLine(`renderer did-fail-load (${errorCode}): ${errorDescription} [${validatedURL}]`);
+    recordProcessIncident("did-fail-load", { errorCode, errorDescription, validatedURL });
+    if (loadRetries < 1) {
+      loadRetries += 1;
+      setTimeout(() => {
+        if (!isQuitting && mainWindow && !mainWindow.isDestroyed()) {
+          void mainWindow.loadURL(appUrl).catch((error) => {
+            logLine(`retry loadURL failed: ${String(error)}`);
+          });
+        }
+      }, 1_500);
+      return;
+    }
+    if (isE2E || !mainWindow || mainWindow.isDestroyed()) return;
+    void dialog
+      .showMessageBox(mainWindow, {
+        type: "error",
+        title: "theStudio Console failed to load",
+        message: "The interface could not load from the local server.",
+        detail: `${errorDescription} (code ${errorCode})`,
+        buttons: ["Reload console", "Open Logs Folder", "Quit"],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      })
+      .then(({ response }) => {
+        if (response === 0 && mainWindow && !mainWindow.isDestroyed()) {
+          loadRetries = 0;
+          void mainWindow.loadURL(appUrl).catch((error) => {
+            logLine(`manual reload failed: ${String(error)}`);
+          });
+        } else if (response === 1) {
+          openLogs();
+        } else if (response === 2) {
+          isQuitting = true;
+          app.quit();
+        }
+      });
+  });
+
+  mainWindow.webContents.on("render-process-gone", (_event, details) => {
+    if (isQuitting || details.reason === "clean-exit") return;
+    logLine(`render-process-gone: reason=${details.reason} exitCode=${details.exitCode}`);
+    recordProcessIncident("render-process-gone", {
+      reason: details.reason,
+      exitCode: details.exitCode,
+    });
+    if (isE2E || !mainWindow || mainWindow.isDestroyed()) return;
+    void dialog
+      .showMessageBox(mainWindow, {
+        type: "error",
+        title: "theStudio Console crashed",
+        message: "The console window stopped unexpectedly.",
+        detail: `Reason: ${details.reason} (exit code ${details.exitCode}).`,
+        buttons: ["Reload console", "Open Logs Folder", "Quit"],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      })
+      .then(({ response }) => {
+        if (response === 0 && mainWindow && !mainWindow.isDestroyed()) {
+          loadRetries = 0;
+          void mainWindow.loadURL(appUrl).catch((error) => {
+            logLine(`reload after renderer crash failed: ${String(error)}`);
+          });
+        } else if (response === 1) {
+          openLogs();
+        } else if (response === 2) {
+          isQuitting = true;
+          app.quit();
+        }
+      });
+  });
+
   mainWindow.once("ready-to-show", () => {
     if (!startHidden) mainWindow?.show();
   });
@@ -784,7 +869,7 @@ async function createWindow(): Promise<void> {
     mainWindow?.webContents.send(IPC_CHANNELS.WINDOW_STATE_CHANGED, false),
   );
 
-  // Operator decision (2026-09-27): closing the window keeps theFactory
+  // Operator decision (2026-09-27): closing the window keeps theStudio
   // running in the tray. Only an explicit quit ends the app.
   mainWindow.on("close", (event) => {
     if (isQuitting || isE2E || !tray) return;
@@ -794,7 +879,7 @@ async function createWindow(): Promise<void> {
       trayHintShown = true;
       new Notification({
         title: "theStudio is still running",
-        body: "Missions keep running. Use the tray icon to reopen, stop the factory, or quit.",
+        body: "Productions keep running. Use the tray icon to reopen, stop the studio, or quit.",
       }).show();
     }
   });
@@ -836,7 +921,7 @@ app.whenReady().then(async () => {
       const { response } = await dialog.showMessageBox({
         type: "error",
         title: "theStudio could not start",
-        message: "The factory backend did not start.",
+        message: "theStudio's services did not start.",
         detail: "The status window and the logs folder show what happened. You can retry from the tray.",
         buttons: ["Open logs folder", "Keep in tray", "Quit"],
         defaultId: 1,
@@ -969,6 +1054,15 @@ app.on("window-all-closed", () => {
   if (!tray && process.platform !== "darwin") {
     app.quit();
   }
+});
+
+app.on("child-process-gone", (_event, details) => {
+  logLine(`child-process-gone: type=${details.type} reason=${details.reason} exitCode=${details.exitCode}`);
+  recordProcessIncident("child-process-gone", {
+    type: details.type,
+    reason: details.reason,
+    exitCode: details.exitCode,
+  });
 });
 
 app.on("before-quit", () => {

@@ -1,8 +1,8 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-23
 Status: Canonical
 Audience: Operators, release engineers, and console developers
 
@@ -24,7 +24,8 @@ in [setup/06-windows-desktop-build-and-install.md](setup/06-windows-desktop-buil
 
 ## What the user sees
 
-**Install.** A per-user install by default (no UAC). The finish page offers *Launch
+**Install.** A per-user install by default (no UAC). It puts two icons on the desktop,
+*theStudio Console* and *Uninstall theStudio Console*. The finish page offers *Launch
 theStudio Console now* and *Start theStudio when Windows starts (runs in the tray)*.
 
 **First launch.** A status window walks through:
@@ -33,23 +34,25 @@ theStudio Console now* and *Start theStudio when Windows starts (runs in the tra
 |---|---|
 | Check Docker Desktop | Detects Docker and WSL 2 and guides the user if either is missing. |
 | Prepare configuration | First run: the AI-provider key wizard, then a private `backend.env` with fresh 32-byte secrets. Every run: TLS certificates, the image tag and release model defaults are refreshed without touching secrets or keys. |
-| Download factory images | Pulls the six theStudio images (`orchestrator`, `api-gateway`, `protocol-bus-mcp`, `dashboard`, `render-worker`, `mission-control`) when absent; Compose pulls the data-service images on start. |
+| Download studio images | Pulls the six theStudio images (`orchestrator`, `api-gateway`, `protocol-bus-mcp`, `dashboard`, `render-worker`, `mission-control`) when absent; Compose pulls the data-service images on start. |
 | Start services | `docker compose up -d --no-build` as Compose project **`thestudio-app`**, so it never shares containers, volumes or networks with a developer checkout (`thestudio`) or with theFactory. |
 | Wait for services | Polls health until the stack is ready, then opens the console. |
 
 App data and logs live in `%APPDATA%\theStudio Console`; the log is `Logs\factory.log`.
+The PostgreSQL and Redis TLS certificates are in its `tls` folder, passed to Compose as
+`FACTORY_POSTGRES_CERTS` and `FACTORY_REDIS_CERTS`, so nothing is written to the install
+folder. If the console page fails to load or crashes, the app records the incident in
+`Diagnostics\crash-report.json` and offers to reload.
 The embedded console server listens on `127.0.0.1:47731`.
 
 **Every day.** The tray shows the stack's state, polled every 15 s, and offers: *Open
-Mission Control*, *New Production*, *Screening*, *Show factory status*, *Start factory*,
-*Stop factory*, *Open logs folder*, *Start with Windows*, *Quit (factory keeps running)* and
-*Quit and stop factory*. Several of these labels still use theFactory's wording; renaming
-them is on the [TODO list](CURRENT_TODO.md).
+theStudio Console*, *New Production*, *Screening*, *Show studio status*, *Start studio*,
+*Stop studio*, *Open logs folder*, *Start with Windows*, *Quit (studio keeps running)* and
+*Quit and stop studio*.
 
-**Uninstall.** The data page offers *Keep my data (recommended)*, which removes the
+**Uninstall.** Use the desktop or Start-menu uninstall icon, or Settings > Apps. The data page offers *Keep my data (recommended)*, which removes the
 containers and keeps productions, media, settings and the vault for a reinstall, or
-*Remove everything*, which also deletes the volumes and images. The page text still says
-"factory data" and "missions".
+*Remove everything*, which also deletes the volumes and images after a second warning.
 
 ## How it works
 
@@ -68,6 +71,9 @@ Guarded by tests:
 
 - The installed app always passes `--project-name thestudio-app`, so an uninstall's
   `down --volumes` can't touch a developer's stack.
+- The app id, product name, autostart value and Compose project are theStudio's in every
+  file that uses them, and the app never reuses an image named for theFactory.
+- The default host ports in `.env.example` match Compose and don't repeat.
 - Nothing is built from source on a user's machine
   (`test_installer_overlay_replaces_every_build_context`), and every image the app pulls
   is published by the release (`test_release_publishes_every_image_the_installed_app_pulls`).

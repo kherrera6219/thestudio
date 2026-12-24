@@ -1,7 +1,7 @@
 # Current TODO
 
 Document number: TS-0.08
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
@@ -20,7 +20,7 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 ## Next
 
 - [ ] Let the console set `brief.series` so episodes can join a series without the API.
-- [ ] Rename the remaining theFactory names (gateway OpenAPI title, tray labels,
+- [ ] Rename the remaining theFactory names (gateway OpenAPI title,
       `FACTORY_IMAGE_TAG`, `factory.log`, alert and dashboard files, `thefactory_common`,
       `FactoryError`, the `factory_*` metric names, the `mission-audit-artifacts` bucket
       name, `.env.example` comments).
@@ -28,7 +28,6 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 - [ ] Delete the stale Trivy code-scanning configurations for removed services.
 - [ ] Decide whether to use Qdrant and Neo4j (bible search, continuity graph) or remove them.
 - [ ] Get a C2PA certificate from a trusted issuer for published masters.
-- [ ] Set `PGBOUNCER_HOST_PORT=5534` in `.env.example`.
 - [ ] Add media models to the model inventory the promotion gate reads; two defaults are
       preview models.
 - [ ] Rename the last factory agent ids inside the message bus and cost reports

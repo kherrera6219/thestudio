@@ -9,6 +9,7 @@ exist.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -66,3 +67,61 @@ def test_release_publishes_every_image_the_installed_app_pulls() -> None:
     assert service, "factory-stack.ts lists no service images"
     missing = sorted((overlay_images | service) - published)
     assert not missing, f"installed app would pull images the release never publishes: {missing}"
+
+
+# theFactory's desktop app is often installed on the same PC. Its installer,
+# uninstaller and stack are found by the names below, so sharing any of them
+# would let one product's uninstaller act on the other.
+
+INSTALLER_NSH = ROOT / "apps" / "mission-control" / "build" / "installer.nsh"
+ELECTRON_MAIN = ROOT / "apps" / "mission-control" / "electron" / "main.ts"
+PACKAGE_JSON = ROOT / "apps" / "mission-control" / "package.json"
+
+
+def test_desktop_app_identity_is_thestudios_everywhere() -> None:
+    build = json.loads(PACKAGE_JSON.read_text(encoding="utf-8"))["build"]
+    main = ELECTRON_MAIN.read_text(encoding="utf-8")
+    nsh = INSTALLER_NSH.read_text(encoding="utf-8")
+
+    assert build["appId"] == "com.thestudio.console"
+    assert f'AUTOSTART_NAME = "{build["appId"]}"' in main
+    assert f'FACTORY_AUTOSTART_NAME "{build["appId"]}"' in nsh
+    # The uninstaller deletes $APPDATA\${PRODUCT_NAME}; the app must write there.
+    assert build["productName"] == "theStudio Console"
+    assert f'PRODUCT_NAME = "{build["productName"]}"' in main
+    assert 'COMPOSE_PROJECT = "thestudio-app"' in FACTORY_STACK.read_text(encoding="utf-8")
+    assert "thefactory" not in nsh.lower()
+
+
+def test_uninstall_shortcut_is_created_and_removed() -> None:
+    nsh = INSTALLER_NSH.read_text(encoding="utf-8")
+    install, uninstall = nsh.split("!macro customUnInstall", 1)
+    for desktop in ("$DESKTOP", "$PROFILE\\Desktop"):
+        shortcut = f'"{desktop}\\Uninstall ${{SHORTCUT_NAME}}.lnk"'
+        assert f"CreateShortCut {shortcut}" in install
+        assert f"Delete {shortcut}" in uninstall
+
+
+def test_host_ports_in_env_example_match_compose_and_are_unique() -> None:
+    """The desktop app generates its configuration from .env.example."""
+    env = dict(
+        line.split("=", 1)
+        for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+        if re.match(r"^[A-Z0-9_]+_HOST_PORT=", line)
+    )
+    compose = BASE.read_text(encoding="utf-8")
+    defaults = dict(re.findall(r"\$\{([A-Z0-9_]+_HOST_PORT):-(\d+)\}", compose))
+    assert defaults
+    assert {k: env.get(k, v) for k, v in defaults.items()} == defaults
+    assert len(set(defaults.values())) == len(defaults)
+
+
+def test_tls_certificate_mounts_can_live_outside_the_install_folder() -> None:
+    mounts = re.findall(
+        r"^\s+- (\S+):/\S*certs:ro$", BASE.read_text(encoding="utf-8"), re.MULTILINE
+    )
+    assert mounts
+    assert set(mounts) == {
+        "${FACTORY_REDIS_CERTS:-./.local/redis-certs}",
+        "${FACTORY_POSTGRES_CERTS:-./.local/postgres-certs}",
+    }

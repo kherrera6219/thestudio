@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -60,7 +60,7 @@ Protocol bus MCP (:8202) ◄─► Redis streams
 | `render-worker` | none | `render-net` only (`internal: true`, no route out) |
 | `protocol-bus-mcp` | 8202 → 8090 | `hgr-network` |
 | `dashboard` | 8280 → 8080 | `hgr-network` |
-| `postgres`, `pgbouncer` | 5533 → 5432, `PGBOUNCER_HOST_PORT` → 5432 | `hgr-network` |
+| `postgres`, `pgbouncer` | 5533 → 5432, 5534 → 5432 | `hgr-network` |
 | `redis` | 6480 → 6380 (TLS) | `hgr-network` |
 | `qdrant` | 6434 → 6333 | `hgr-network` |
 | `neo4j` | 7574 → 7474, 7787 → 7687 | `hgr-network` |

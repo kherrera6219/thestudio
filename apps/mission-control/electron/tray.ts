@@ -2,9 +2,9 @@
  * System tray: the app's home while the window is closed.
  *
  * Operator decision (2026-09-27): closing the window keeps theStudio running
- * in the tray -- missions in flight are never interrupted by closing a window.
- * The tray shows live factory health and offers the explicit actions:
- * start/stop the factory, quit (factory keeps running) or quit and stop it,
+ * in the tray -- productions in flight are never interrupted by closing a window.
+ * The tray shows live studio health and offers the explicit actions:
+ * start/stop the studio, quit (studio keeps running) or quit and stop it,
  * and the opt-in "Start with Windows" setting (off by default).
  */
 
@@ -42,18 +42,18 @@ export function buildTrayTemplate(
   return [
     { label: busy ?? healthLabel(health), enabled: false },
     { type: "separator" },
-    { label: "Open Mission Control", click: () => actions.showWindow() },
+    { label: "Open theStudio Console", click: () => actions.showWindow() },
     { label: "New Production", click: () => actions.showWindow("/productions") },
     { label: "Screening", click: () => actions.showWindow("/screening") },
     { type: "separator" },
-    { label: "Show factory status", click: () => actions.showStatus() },
+    { label: "Show studio status", click: () => actions.showStatus() },
     {
-      label: "Start factory",
+      label: "Start studio",
       enabled: !busy && !running,
       click: () => actions.startFactory(),
     },
     {
-      label: "Stop factory",
+      label: "Stop studio",
       enabled: !busy && running,
       click: () => actions.stopFactory(),
     },
@@ -66,8 +66,8 @@ export function buildTrayTemplate(
       click: (item) => actions.setAutoStart(Boolean(item.checked)),
     },
     { type: "separator" },
-    { label: "Quit (factory keeps running)", click: () => actions.quit() },
-    { label: "Quit and stop factory", enabled: !busy, click: () => actions.quitAndStop() },
+    { label: "Quit (studio keeps running)", click: () => actions.quit() },
+    { label: "Quit and stop studio", enabled: !busy, click: () => actions.quitAndStop() },
   ];
 }
 
