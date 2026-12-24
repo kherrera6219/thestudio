@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-23
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -122,9 +122,15 @@ agent integrations snapshot and the console's Agents page all report it. PR 3 ad
 roster behind a `STUDIO_MODE` flag; PR 10d removed the flag and the factory's 43 agents, so
 the studio roster is the only one.
 
-- **Personas.** Each role has a film-production persona in `studio/personas.py` (scope,
-  methods, tools) plus the studio's standing rules, and `agent_personas.py` uses it for
-  every `STUDIO-*` id in place of the software personas.
+- **Personas.** Each role has its own film-production persona in `studio/personas.py` (scope,
+  background, traits, methods, standards, mistakes to avoid, what it works from) plus the
+  studio's standing rules. `agent_personas.py` sends all of it as the system prompt of the
+  role's model calls. The Head Writer and Creative QC also carry the craft of the roles they
+  cover (`roster.covered_by`).
+- **Guidance by project.** `studio/project_guidance.py` says how each role changes its
+  approach for each content type and visual style. Task prompts add it once the brief is
+  known, so the system prompt stays the same on every call and can be cached. Fixed-step
+  roles have a persona and guidance on the Agents page, but no model reads them.
 - **Models.** Each role has a tier (`studio/roster.py` `STUDIO_MODEL_TIER`): flagship,
   advanced or economy, from the build plan. It resolves to a model the same way the
   factory's tiers do (Gemini 4 Carbon, Neon or Hydrogen; the matching OpenAI and Claude

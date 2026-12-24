@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from .brief import ProductionBrief
+from .project_guidance import guidance
 from .qc import image_block
 from .script import style_bible
 from .shoot import ReferenceJob
@@ -38,6 +39,7 @@ def build_review_prompt(job: ReferenceJob, brief: ProductionBrief, *, mime: str,
             f"Production look: {style_bible(brief)}",
             "Score each item from 0 to 10. Reject warped anatomy, garbled text, logos and "
             "anything that looks like a real person or an existing character.",
+            *guidance("ART_REVIEWER", brief.content_type, brief.visual_style),
             "",
             image_block("Reference", mime, b64),
             "",

@@ -19,6 +19,12 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.3 | 2026-12-23 | CHANGELOG.md | Full personas for all 38 roles and guidance by project type |
+| TS-6.02 | 2.2 | 2026-12-23 | AGENTS.md | Full personas for all 38 roles and guidance by project type |
+| TS-2.01 | 2.2 | 2026-12-23 | docs/ARCHITECTURE.md | Full personas for all 38 roles and guidance by project type |
+| TS-0.09 | 2.2 | 2026-12-23 | docs/STUDIO_FOUNDATION.md | Full personas for all 38 roles and guidance by project type |
+| TS-4.06 | 2.2 | 2026-12-23 | docs/PROMPT_REGISTRY_AND_ASSETS.md | Full personas for all 38 roles and guidance by project type |
+| TS-4.03 | 2.2 | 2026-12-23 | docs/SUPPORTING_MODULES.md | Full personas for all 38 roles and guidance by project type |
 | TS-0.10 | 2.2 | 2026-12-23 | CHANGELOG.md | Local certificates pass Python 3.14's strict checks; old ones are replaced |
 | TS-1.04 | 2.1 | 2026-12-23 | docs/setup/03-tls-certificates.md | Local certificates pass Python 3.14's strict checks; old ones are replaced |
 | TS-0.10 | 2.1 | 2026-12-23 | CHANGELOG.md | The idle studio roles now work: creative plan, art review, final review, color matching, real activity |

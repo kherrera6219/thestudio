@@ -14,6 +14,7 @@ from typing import Any
 
 from .brief import CONTENT_TYPES, VISUAL_STYLES, normalize_brief
 from .production_tiers import tier_clarifying_question
+from .project_guidance import guidance
 
 # Brief fields the Producer may set from conversation. Content rules,
 # deliverables and lock state are not among them.
@@ -145,6 +146,7 @@ def build_producer_prompt(
     """The text sent to the Producer model for one turn."""
     import json
 
+    advice = guidance("PRODUCER", brief.get("content_type"), brief.get("visual_style"))
     convo = "\n".join(f"{t['role'].upper()}: {t['content']}" for t in history) or "(none yet)"
     return (
         "You are the Producer of an AI movie studio. A person brings you an idea for a video. "
@@ -158,7 +160,8 @@ def build_producer_prompt(
         f"Allowed content_type values: {', '.join(CONTENT_TYPES)}.\n"
         f"Allowed visual_style values: {', '.join(VISUAL_STYLES)}.\n"
         "Tiers: short (15 s to 3 min), episode (3 to 30 min), feature (30 min and up).\n\n"
-        f"Current brief (JSON): {json.dumps(brief, ensure_ascii=False)[:6000]}\n"
+        + ("\n".join(advice) + "\n\n" if advice else "")
+        + f"Current brief (JSON): {json.dumps(brief, ensure_ascii=False)[:6000]}\n"
         f"Open problems: {json.dumps(issues, ensure_ascii=False)}\n"
         f"Conversation so far:\n{convo}\n\n"
         f"New message from the person:\n{message[:MAX_MESSAGE_CHARS]}\n\n"

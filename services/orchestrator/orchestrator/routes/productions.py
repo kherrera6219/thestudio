@@ -671,7 +671,10 @@ async def _write_script(
         return {"production_id": pid, **record}
 
     review = await _with_vault(
-        payload.vault, lambda: studio_writing.review_script_rights(result.scenes)
+        payload.vault,
+        lambda: studio_writing.review_script_rights(
+            result.scenes, content_type=str((current.get("brief") or {}).get("content_type") or "")
+        ),
     )
     record["rights_review"] = review.to_dict()
     if review.flags or review.phrase_flags:

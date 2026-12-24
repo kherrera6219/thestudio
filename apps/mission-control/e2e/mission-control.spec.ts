@@ -27,6 +27,9 @@ function personaProfile(agentId: string) {
     education_certifications: ["B.S. Computer Science", "SRE Practitioner"],
     traits_skills: ["Systems thinking", "Incident triage"],
     methods_procedures: ["Runbook-first diagnostics", "Risk-first planning"],
+    quality_standards: ["Every incident has an owner"],
+    avoid: ["Guessing at a cause"],
+    project_guidance: [{ kind: "type", key: "music_video", text: "Follow the music" }],
     tools: ["Prometheus", "Grafana", "Playwright"],
     master_instruction: "Deliver safely with measurable reliability outcomes.",
     protocol: {
@@ -703,7 +706,11 @@ test("operations views render runtime and agent persona detail", async ({ page }
   await page.getByRole("button", { name: /Agent One PM/i }).first().click();
   await expect(page.getByRole("heading", { name: /Agent Detail - AGENT-01-PM/i })).toBeVisible();
   await expect(page.getByText(/log entries \(windowed\)/i)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "8-Part Persona Profile" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Persona", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What good work looks like" })).toBeVisible();
+  await expect(page.getByText("Guessing at a cause")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "By kind of production" })).toBeVisible();
+  await expect(page.getByText("Follow the music")).toBeVisible();
 });
 
 test("settings and vault flows are regression covered", async ({ page }) => {
