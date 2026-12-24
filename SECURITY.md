@@ -1,8 +1,8 @@
 # Security Policy
 
 Document number: TS-7.01
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 
 theStudio (AI movie studio). Applies to `kherrera6219/thestudio`.
@@ -66,8 +66,8 @@ Content, rights and spend controls specific to theStudio are listed in
 
 - Credentials come from environment variables or the console vault, never source code.
 - Provider API keys (Gemini, xAI, ElevenLabs and per-role keys) are entered in the console
-  vault. The local backend encrypts them at rest with AES-256-GCM (`~/.thefactory/vault.json`
-  by default, a leftover name); an optional HashiCorp Vault KV backend is used when
+  vault. The local backend encrypts them at rest with AES-256-GCM (`~/.thestudio/vault.json`
+  by default); an optional HashiCorp Vault KV backend is used when
   `VAULT_ADDR` and a token or AppRole are set. Never paste keys into chats, issues or briefs.
 - Generate API keys with `openssl rand -hex 32`. Production deployments should use distinct
   values for `MISSION_CONTROL_ADMIN_KEY`, `MISSION_CONTROL_SESSION_SECRET` and

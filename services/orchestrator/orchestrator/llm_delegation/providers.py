@@ -172,7 +172,7 @@ async def _send_rho_traffic_control(
         )
 
 
-# Set when the last Gemini call in this context returned a reply that was cut
+# Set when the last Gemini or Anthropic call in this context returned a reply that was cut
 # off at the model's output cap. A truncated codegen reply is a request-size
 # problem, not a provider outage, so it must not open the circuit breaker
 # (five truncated "Dungeon Chomp" replies did, 2026-11-30).
@@ -564,13 +564,14 @@ async def _call_anthropic(
     *,
     call_context: str,
     system_prompt: str | None = None,
-    max_tokens: int = 900,
+    max_tokens: int | None = None,
 ) -> dict[str, Any] | None:
     # Per-mission vault keys set by runtime.py from the Mission Control vault take
     # precedence over the process-level .env keys. This is what lets operators
     # manage provider keys entirely from the Settings page (required for the
     # packaged Windows app, where editing .env is not an option). Read the
     # ContextVar directly from .config so it works regardless of package exports.
+    from .capabilities import get_model_capabilities
     from .config import current_vault_secrets
 
     vault_map = current_vault_secrets.get() or {}
@@ -592,9 +593,12 @@ async def _call_anthropic(
         user_content = [{"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}]
     else:
         user_content = prompt
+    caps = get_model_capabilities("anthropic", model)
     payload: dict[str, Any] = {
         "model": model,
-        "max_tokens": max(1, int(max_tokens)),
+        # The API needs a limit. Scripts and shot lists are long, and a reply cut short is
+        # lost whole, so ask for all the model can write unless the caller says less.
+        "max_tokens": max(1, int(max_tokens or caps.max_output_tokens)),
         "messages": [{"role": "user", "content": user_content}],
     }
     if system_prompt:
@@ -624,6 +628,8 @@ async def _call_anthropic(
     except ValueError:
         return None
     text = _extract_anthropic_text(body)
+    if body.get("stop_reason") == "max_tokens":
+        _LAST_REPLY_TRUNCATED.set(True)
     parsed = _extract_decision_payload(text)
     if isinstance(parsed, dict):
         usage = body.get("usage") or {}
@@ -1079,6 +1085,7 @@ async def _call_with_recommendation(
         parsed = None
     else:
         _LAST_QUOTA_EXHAUSTED.set("")
+        _LAST_REPLY_TRUNCATED.set(False)
         parsed = await _provider_call(
             route_provider=provider,
             route_model=model,

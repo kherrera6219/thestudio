@@ -425,6 +425,9 @@ export type StudioMaster = {
     technical_issues?: string[];
     measurements?: { integrated_lufs?: number | null; true_peak_db?: number | null };
     stills?: string[];
+    /** The shots in this cut, in order, and how long each one runs in it. */
+    shots?: string[];
+    shot_seconds?: number[];
     /** Episodes: chapter markers embedded in the master (build-out PR 12). */
     chapters?: { start_s: number; title: string }[];
     /** Episodes: set on a vertical cutdown master. */

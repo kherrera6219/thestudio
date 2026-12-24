@@ -1,8 +1,8 @@
 # API Integration Guide
 
 Document number: TS-3.01
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Developers and integrators
 
@@ -99,7 +99,9 @@ Notes:
 - `lock-brief` answers `409` with `brief_issues` and `rights_issues` while the brief is not
   ready.
 - If the shot-list estimate is over the cap after step 4, call
-  `POST /v1/productions/{id}/approve-estimate` with a new `cost_cap_usd`.
+  `POST /v1/productions/{id}/approve-estimate` with a new `cost_cap_usd`. Call it the same
+  way when a shoot stops at the cap, then `/produce` again.
+- `assets/{asset_id}/content` answers `Range` requests with `206`, so players can seek.
 - `review` with `"decision": "changes"` needs `notes`.
 - Features: approve each act with `POST /v1/productions/{id}/acts/{act}/review` first.
 

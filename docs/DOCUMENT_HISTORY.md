@@ -19,6 +19,15 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.7 | 2026-12-24 | CHANGELOG.md | Fixes from the error sweep and code review |
+| TS-0.09 | 2.5 | 2026-12-24 | docs/STUDIO_FOUNDATION.md | Fixes from the error sweep and code review |
+| TS-3.03 | 2.2 | 2026-12-24 | docs/ROUTES_REFERENCE.md | Fixes from the error sweep and code review |
+| TS-4.02 | 2.2 | 2026-12-24 | docs/STORAGE_LAYER.md | Fixes from the error sweep and code review |
+| TS-3.01 | 2.1 | 2026-12-24 | docs/API_INTEGRATION_GUIDE.md | Fixes from the error sweep and code review |
+| TS-0.05 | 2.1 | 2026-12-24 | docs/00_PRODUCT_OVERVIEW.md | Fixes from the error sweep and code review |
+| TS-3.04 | 2.1 | 2026-12-24 | docs/SETTINGS_REFERENCE.md | Fixes from the error sweep and code review |
+| TS-7.01 | 2.1 | 2026-12-24 | SECURITY.md | Fixes from the error sweep and code review |
+| TS-1.12 | 2.2 | 2026-12-24 | apps/mission-control/README.md | Fixes from the error sweep and code review |
 | TS-1.13 | 1.0 | 2026-12-24 | docs/DESIGN_SYSTEM.md | First version: the console's design system and voice |
 | TS-0.10 | 2.6 | 2026-12-24 | CHANGELOG.md | New blue Windows-style console and the Producer conversation |
 | TS-1.09 | 2.1 | 2026-12-24 | docs/user/GETTING_STARTED.md | New blue Windows-style console and the Producer conversation |

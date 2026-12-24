@@ -1,8 +1,8 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators and developers
 
@@ -22,7 +22,7 @@ studio settings in the first section are read where they are used, at call time.
 | Env var | Default | What it does | Read by |
 |---|---|---|---|
 | `STUDIO_MEDIA_PROVIDER` | `gemini` | `gemini` or `dry-run` (placeholder media, no network, no cost) | `studio_generation.py` |
-| `STUDIO_MONTHLY_CAP_USD` | unset (no cap) | Most the studio may spend in a calendar month, across productions | `storage_spend.py` |
+| `STUDIO_MONTHLY_CAP_USD` | unset (no cap) | Most the studio may spend in a calendar month, across productions. A value that is not an amount stops all spending | `storage_spend.py` |
 | `STUDIO_RATES_JSON` | built-in rates | Planning rates for estimates. Keys: `video_per_second` (0.12), `xai_video_per_second` (0.05), `image_per_item` (0.04), `voice_per_second` (0.01), `music_per_second` (0.005), `sfx_per_item` (0.06), `sfx_per_second` (0.009), `qc_per_second` (0.01), `llm_flat` (0.5), `retake_factor` (1.5) | `studio_intake.py` |
 | `STUDIO_VIDEO_ROUTES` | `dialogue`, `photoreal`, `stylized` → gemini; `long`, `vfx`, `animation` → xai | Shot type to video provider, as `type=provider,...`. xAI routes need an xAI key | `studio_shoot.py`, `studio/routing.py` |
 | `STUDIO_COMPARE_TAKES` | `off` | `off`, `sample` (first shot of each scene) or `all`: alternate takes on the second video model for Creative QC to compare. A production's `metadata.compare_models` wins | `studio_shoot.py` |

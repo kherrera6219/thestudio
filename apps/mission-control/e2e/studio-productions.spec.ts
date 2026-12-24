@@ -261,3 +261,47 @@ test("a production goes from idea to a running shoot in the console", async ({ p
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 });
+
+test("a shoot stopped at its cap carries on once the cap is raised", async ({ page }) => {
+  let production: MockProduction = {
+    ...baseProduction("in_production"),
+    cost_actual_usd: 19,
+    metadata: {
+      script: { status: "ready" },
+      pipeline: {
+        status: "shoot_stopped_at_cap",
+        shoot: { stop_reason: "this $4.00 job would pass the production's $20.00 cap ($19.00 spent)" },
+      },
+    },
+  };
+  const approvals: unknown[] = [];
+  await page.route("**/api/gateway/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/api\/gateway/, "");
+    if (path === `/v1/productions/${PID}/approve-estimate`) {
+      const body = route.request().postDataJSON() as { cost_cap_usd: number };
+      approvals.push(body);
+      production = { ...production, cost_cap_usd: body.cost_cap_usd };
+      return fulfillJson(route, 200, production);
+    }
+    if (path === `/v1/productions/${PID}`) {
+      return fulfillJson(route, 200, production);
+    }
+    if (path === `/v1/productions/${PID}/produce`) {
+      return fulfillJson(route, 200, { production_id: PID, status: "in_production", running: false, pipeline: {}, qc: {}, render: {} });
+    }
+    if (path === `/v1/productions/${PID}/assets`) {
+      return fulfillJson(route, 200, { assets: [] });
+    }
+    return fulfillJson(route, 404, { detail: "not mocked" });
+  });
+
+  await page.goto(`/productions/detail?id=${PID}`);
+  await expect(page.getByText("The spending cap stopped the shoot")).toBeVisible();
+  const raise = page.getByRole("button", { name: "Raise the cap" });
+  await expect(raise).toBeDisabled();
+  await page.getByLabel("Approved cap (USD)").fill("30");
+  await raise.click();
+  await expect(page.getByText("The spending cap stopped the shoot")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Carry on" })).toBeVisible();
+  expect(approvals).toEqual([expect.objectContaining({ cost_cap_usd: 30 })]);
+});

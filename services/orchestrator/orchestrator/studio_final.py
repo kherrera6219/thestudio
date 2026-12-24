@@ -57,7 +57,9 @@ async def _review(
     report: dict[str, Any],
 ) -> None:
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
-    masters = await asyncio.to_thread(sp.list_assets, settings, production_id, kind="master")
+    masters = await asyncio.to_thread(
+        sp.list_assets, settings, production_id, kind="master", limit=None
+    )
     master = next((m for m in masters if m["asset_id"] == master_asset_id), None)
     if production is None or master is None:
         report["reason"] = "the master is missing"

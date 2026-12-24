@@ -83,6 +83,12 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
     ok = client.get("/v1/productions/p1/assets/a1/content")
     assert ok.status_code == 200 and ok.content == b"....ftyp"
     assert ok.headers["content-type"] == "video/mp4" and seen[0].headers["x-api-key"] == "internal"
+    assert ok.headers["accept-ranges"] == "bytes"
+    part = client.get("/v1/productions/p1/assets/a1/content", headers={"Range": "bytes=4-5"})
+    assert part.status_code == 206 and part.content == b"ft"
+    assert part.headers["content-range"] == "bytes 4-5/8"
+    late = client.get("/v1/productions/p1/assets/a1/content", headers={"Range": "bytes=8-"})
+    assert late.status_code == 416 and late.headers["content-range"] == "bytes */8"
     assert client.get("/v1/productions/p1/assets/a2/content").status_code == 404
     assert client.get("/v1/productions/p1/assets/a3/content").status_code == 502
     assert client.get("/v1/productions/p1/assets/a4/content").status_code == 502

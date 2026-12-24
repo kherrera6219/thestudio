@@ -47,12 +47,12 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.02 | [theStudio Documentation Index](DOCUMENTATION_INDEX.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-0.03 | [Document History](DOCUMENT_HISTORY.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-0.04 | [theStudio Docs](README.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-0.05 | [Product Overview](00_PRODUCT_OVERVIEW.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-0.05 | [Product Overview](00_PRODUCT_OVERVIEW.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.2 | 2026-12-23 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.3 | 2026-12-23 | Canonical |
-| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.4 | 2026-12-24 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.6 | 2026-12-24 | Canonical |
+| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.5 | 2026-12-24 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.7 | 2026-12-24 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use
@@ -70,7 +70,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.1 | 2026-12-23 | Canonical |
-| TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.1 | 2026-12-24 | Canonical |
+| TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.0 | 2026-12-24 | Canonical |
 
 ### 2. Architecture
@@ -86,10 +86,10 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-3.02 | [API Reference](api/README.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.1 | 2026-12-23 | Canonical |
-| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.2 | 2026-12-24 | Canonical |
+| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-3.07 | [Schema Registry and Versioning](SCHEMA_REGISTRY_AND_VERSIONING.md) | 2.0 | 2026-12-21 | Canonical (Governance) |
@@ -100,7 +100,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
 | TS-4.01 | [Orchestrator Service — `main.py` Reference](ORCHESTRATOR_MAIN.md) | 2.2 | 2026-12-23 | Canonical |
-| TS-4.02 | [Storage Layer Reference](STORAGE_LAYER.md) | 2.1 | 2026-12-23 | Canonical |
+| TS-4.02 | [Storage Layer Reference](STORAGE_LAYER.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-4.03 | [Supporting Modules Reference](SUPPORTING_MODULES.md) | 2.3 | 2026-12-23 | Canonical |
 | TS-4.04 | [LLM Delegation Layer](LLM_DELEGATION.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-4.05 | [LLM Safety Checks](LLM_SAFETY_AND_DOCUMENT_PARSER.md) | 2.0 | 2026-12-21 | Canonical |
@@ -146,7 +146,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-7.01 | [Security Policy](../SECURITY.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-7.01 | [Security Policy](../SECURITY.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-7.02 | [Security and Compliance Controls](SECURITY_COMPLIANCE_MODULE.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-7.03 | [ADR - Security Model: API Keys vs JWT/OIDC (2026-03-04)](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) | 2.0 | 2026-12-21 | Accepted |
 | TS-7.04 | [Data Classification Policy](DATA_CLASSIFICATION_POLICY.md) | 2.0 | 2026-12-21 | Canonical |

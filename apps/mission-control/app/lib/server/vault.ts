@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -135,9 +135,14 @@ const ENFORCE_SLOT_TTL =
 
 // Local encrypted file backend — uses MISSION_CONTROL_ADMIN_KEY for AES-256-GCM
 const VAULT_ENCRYPTION_KEY = process.env.MISSION_CONTROL_ADMIN_KEY?.trim() ?? "";
+const CUSTOM_VAULT_FILE = process.env.VAULT_DATA_PATH?.trim() ?? "";
 const VAULT_DATA_FILE =
-  process.env.VAULT_DATA_PATH?.trim() ||
-  join(/* turbopackIgnore: true */ homedir(), ".thefactory", "vault.json");
+  CUSTOM_VAULT_FILE || join(/* turbopackIgnore: true */ homedir(), ".thestudio", "vault.json");
+// Earlier versions shared this file with theFactory. It is read once to carry the
+// studio's keys over, and never written.
+const LEGACY_VAULT_FILE = CUSTOM_VAULT_FILE
+  ? ""
+  : join(/* turbopackIgnore: true */ homedir(), ".thefactory", "vault.json");
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -300,20 +305,56 @@ function decryptSecret(blob: EncryptedBlob, keyHex: string): string {
 
 // ─── Local encrypted file backend ─────────────────────────────────────────────
 
+/** The entries as stored, still encrypted; null when the file cannot be read as a vault. */
+function storedEntries(file: string): Record<string, VaultFileEntry> | null {
+  try {
+    const data = JSON.parse(readFileSync(/* turbopackIgnore: true */ file, "utf8")) as VaultFileData | null;
+    const entries = data?.entries ?? {};
+    return typeof entries === "object" && !Array.isArray(entries) ? entries : null;
+  } catch {
+    return null;
+  }
+}
+
+function opensWithOurKey(entry: VaultFileEntry): boolean {
+  try {
+    decryptSecret(entry.secret, VAULT_ENCRYPTION_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Entries this server cannot open, which a write must keep: they belong to another
+ * MISSION_CONTROL_ADMIN_KEY and open again when that key is back. A damaged file is
+ * copied aside first.
+ */
+function entriesToKeep(): Record<string, VaultFileEntry> {
+  if (!existsSync(/* turbopackIgnore: true */ VAULT_DATA_FILE)) return {};
+  const stored = storedEntries(VAULT_DATA_FILE);
+  if (stored === null) {
+    copyFileSync(/* turbopackIgnore: true */ VAULT_DATA_FILE, `${VAULT_DATA_FILE}.damaged-${Date.now()}`);
+    return {};
+  }
+  return Object.fromEntries(Object.entries(stored).filter(([, entry]) => !opensWithOurKey(entry)));
+}
+
 function readLocalVaultFile(): Map<string, VaultEntry> {
   const map = new Map<string, VaultEntry>();
   try {
-    if (!existsSync(/* turbopackIgnore: true */ VAULT_DATA_FILE)) return map;
-    const raw = readFileSync(/* turbopackIgnore: true */ VAULT_DATA_FILE, "utf8");
-    const data = JSON.parse(raw) as VaultFileData;
-    for (const [slotId, entry] of Object.entries(data.entries ?? {})) {
+    const file = [VAULT_DATA_FILE, LEGACY_VAULT_FILE].find(
+      (path) => path && existsSync(/* turbopackIgnore: true */ path),
+    );
+    if (!file) return map;
+    for (const [slotId, entry] of Object.entries(storedEntries(file) ?? {})) {
       try {
         const secret = decryptSecret(entry.secret, VAULT_ENCRYPTION_KEY);
         const provider = normalizeProvider(String(entry.provider ?? "operator"));
         const model = normalizeModel(entry.model, provider);
         map.set(slotId, { ...entry, provider, model, secret });
       } catch {
-        // Entry encrypted with a different key — skip silently
+        // Entry encrypted with a different key: not usable here, but kept on write.
       }
     }
   } catch {
@@ -323,7 +364,7 @@ function readLocalVaultFile(): Map<string, VaultEntry> {
 }
 
 function writeLocalVaultFile(memory: Map<string, VaultEntry>): void {
-  const entries: Record<string, VaultFileEntry> = {};
+  const entries: Record<string, VaultFileEntry> = entriesToKeep();
   for (const [slotId, entry] of memory) {
     entries[slotId] = { ...entry, secret: encryptSecret(entry.secret, VAULT_ENCRYPTION_KEY) };
   }

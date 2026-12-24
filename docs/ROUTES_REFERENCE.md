@@ -1,8 +1,8 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.1
-Last updated: 2026-12-23
+Document version: 2.2
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Developers and integrators
 
@@ -50,7 +50,7 @@ unless noted.
 | `GET` | `/v1/productions/{production_id}` | One production with brief, estimate, cap, spend and status. |
 | `GET` | `/v1/productions/{production_id}/acts` | Each act's newest master, the decision on it, and the trailer. |
 | `POST` | `/v1/productions/{production_id}/acts/{act}/review` | Screen one act: approve it, or send the film back with notes on that act. |
-| `POST` | `/v1/productions/{production_id}/approve-estimate` | Approve a higher cap after the Line Producer stopped on the shot-list estimate. |
+| `POST` | `/v1/productions/{production_id}/approve-estimate` | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
 | `GET` | `/v1/productions/{production_id}/assets` | Assets of a production (filter by kind). |
 | `GET` | `/v1/productions/{production_id}/assets/{asset_id}/content` | The stored bytes of one asset, for the player. |
 | `GET` | `/v1/productions/{production_id}/bible` | The production's story and style bible, with each subject's reference images. |
@@ -105,7 +105,7 @@ whole chain through `/produce`.
 | `PATCH` | `/internal/productions/{production_id}` | `productions.py` | mutation | Change title, status (allowed moves only), brief or metadata. |
 | `GET` | `/internal/productions/{production_id}/acts` | `productions.py` | internal | Each act's newest master, the decision on it, and the trailer. |
 | `POST` | `/internal/productions/{production_id}/acts/{act}/review` | `productions.py` | mutation | Screen one act: approve it, or send the film back with notes on that act. |
-| `POST` | `/internal/productions/{production_id}/approve-estimate` | `productions.py` | mutation | Approve a higher cap after the Line Producer stopped on the shot-list estimate. |
+| `POST` | `/internal/productions/{production_id}/approve-estimate` | `productions.py` | mutation | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
 | `GET` | `/internal/productions/{production_id}/assets` | `productions.py` | internal | Assets of a production (filter by kind). |
 | `POST` | `/internal/productions/{production_id}/assets` | `productions.py` | mutation | Record an asset (tools and tests). |
 | `GET` | `/internal/productions/{production_id}/assets/{asset_id}/content` | `productions.py` | internal | The stored bytes of one asset, for the player. |

@@ -180,6 +180,16 @@ def shots_to_generate(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def rejected_shots(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Shots that stopped for a person: refused, held by Legal, or escalated by QC."""
+    return [
+        shot
+        for scene in plan
+        for shot in scene.get("shots") or []
+        if shot.get("status") == "rejected"
+    ]
+
+
 def final_status(report: ShootReport, pending: int) -> str:
     """complete, stopped_at_cap, needs_decision or partial."""
     if report.stop_reason:

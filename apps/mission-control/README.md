@@ -1,7 +1,7 @@
 # theStudio Console
 
 Document number: TS-1.12
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-24
 Status: Canonical
 
@@ -79,7 +79,7 @@ The look and the wording are described in
 | `MISSION_CONTROL_ADMIN_KEY` | Vault encryption key (64 hex chars, AES-256-GCM) and admin key for locked profiles |
 | `MISSION_CONTROL_SESSION_SECRET`, `MISSION_CONTROL_SESSION_TTL_SECONDS`, `MISSION_CONTROL_SESSION_SECURE` | Operator session signing, lifetime and secure cookies |
 | `VAULT_ADMIN_KEY` | Break-glass `x-vault-admin-key` header for scripted `/api/vault` access |
-| `VAULT_DATA_PATH` | Local vault file (default `~/.thefactory/vault.json`) |
+| `VAULT_DATA_PATH` | Local vault file (default `~/.thestudio/vault.json`; keys are carried over once from the old `~/.thefactory/vault.json`) |
 | `VAULT_SLOT_TTL_DAYS`, `VAULT_SLOT_ROTATION_WARNING_DAYS`, `VAULT_ENFORCE_SLOT_TTL` | Key expiry and rotation warnings |
 | `VAULT_ADDR` with `VAULT_TOKEN` or `VAULT_ROLE_ID` and `VAULT_SECRET_ID`; `VAULT_NAMESPACE`, `VAULT_KV_MOUNT`, `VAULT_KV_PREFIX` | Optional HashiCorp Vault KV backend instead of the local file |
 

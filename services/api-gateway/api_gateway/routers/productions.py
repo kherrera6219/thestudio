@@ -8,6 +8,7 @@ routes with the internal service key; the browser never sees that key.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 import httpx
@@ -129,6 +130,7 @@ def build_productions_router() -> APIRouter:
     async def get_asset_content(
         production_id: str,
         asset_id: str,
+        byte_range: str | None = Header(default=None, alias="Range"),
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Response:
@@ -147,10 +149,26 @@ def build_productions_router() -> APIRouter:
             raise HTTPException(status_code=404, detail="asset not found")
         if upstream.status_code >= 400:
             raise HTTPException(status_code=502, detail="asset could not be loaded")
+        body = upstream.content
+        headers = {
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+        }
+        try:
+            span = _byte_span(byte_range, len(body))
+        except ValueError:
+            return Response(
+                status_code=416, headers={**headers, "Content-Range": f"bytes */{len(body)}"}
+            )
+        if span:
+            headers["Content-Range"] = f"bytes {span[0]}-{span[1]}/{len(body)}"
+            body = body[span[0] : span[1] + 1]
         return Response(
-            content=upstream.content,
+            content=body,
+            status_code=206 if span else 200,
             media_type=upstream.headers.get("content-type", "application/octet-stream"),
-            headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
+            headers=headers,
         )
 
     @router.post("/v1/productions/{production_id}/review")
@@ -406,3 +424,23 @@ def _safe(value: str) -> str:
     if not text or len(text) > 128 or not all(ch.isalnum() or ch in "-_" for ch in text):
         raise HTTPException(status_code=400, detail="invalid id")
     return text
+
+
+def _byte_span(header: str | None, size: int) -> tuple[int, int] | None:
+    """First and last byte a ``Range`` header asks for, or None to send the whole file.
+
+    Players need this to seek. A header that is malformed or names several ranges is
+    ignored, as RFC 9110 allows; one that starts past the end raises ``ValueError``.
+    """
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", (header or "").strip(), re.ASCII)
+    if not match or match[1] == match[2] == "":
+        return None
+    if match[1] == "":
+        first, last = max(0, size - int(match[2])), size - 1
+    else:
+        first, last = int(match[1]), int(match[2]) if match[2] else size - 1
+        if last < first and match[2]:
+            return None
+    if first >= size:
+        raise ValueError("range starts past the end")
+    return first, min(last, size - 1)

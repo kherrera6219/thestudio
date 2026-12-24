@@ -17,6 +17,9 @@ COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/node_modules ./node_modules
+# The vault volume mounts here; a new volume takes its owner from the image, and a
+# folder that only the mount creates belongs to root, so keys could not be saved.
+RUN mkdir -p /home/node/.thefactory && chown node:node /home/node/.thefactory
 USER node
 EXPOSE 3000
 CMD ["npm", "run", "start"]

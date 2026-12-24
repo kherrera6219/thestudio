@@ -7,6 +7,7 @@ import {
   producerUpdate,
   questionOptions,
   runtimeText,
+  scriptStatus,
   stageIndex,
   suggestedCap,
   suggestedOption,
@@ -83,5 +84,12 @@ describe("producer helpers", () => {
     expect(at("draft")).toBe("");
     expect(stageIndex("in_review")).toBe(3);
     expect(stageIndex("cancelled")).toBe(-1);
+  });
+
+  it("reads the script outcome from the production", () => {
+    expect(scriptStatus({ script: { status: "needs_revision" } })).toBe("needs_revision");
+    expect(scriptStatus({ script: { status: "needs_approval" }, cost_hold: { estimate_usd: 9 } })).toBe("needs_approval");
+    expect(scriptStatus({ script: { status: "needs_approval" } })).toBe("ready");
+    expect(scriptStatus({})).toBe("");
   });
 });

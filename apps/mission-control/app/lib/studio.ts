@@ -63,6 +63,42 @@ export function timelineSegments(
   });
 }
 
+/** The shots a rendered cut holds. A cutdown, an act or a trailer has only some of the plan. */
+export function masterShots<T extends { id: string; duration_s: number | null }>(
+  master: { metadata: { shots?: string[]; shot_seconds?: number[] } } | null,
+  planned: T[],
+): Array<{ id: string; duration_s: number | null; description?: string }> {
+  const order = master?.metadata.shots;
+  if (!order) {
+    return planned;
+  }
+  const byId = new Map(planned.map((shot) => [shot.id, shot]));
+  return order.map((id, index) => ({
+    ...byId.get(id),
+    id,
+    duration_s: master.metadata.shot_seconds?.[index] ?? byId.get(id)?.duration_s ?? null,
+  }));
+}
+
+/**
+ * Which spending cap ended the last run: the production's own, the studio's monthly one, or
+ * none. A production cap that was raised since then no longer stops anything.
+ */
+export function capStop(
+  production: { cost_cap_usd: number | null; metadata: Record<string, unknown> },
+): "production" | "monthly" | null {
+  const report = JSON.stringify(production.metadata.pipeline ?? production.metadata.shoot ?? null);
+  if (/would pass the \$[\d,.]+ monthly cap/.test(report)) {
+    return "monthly";
+  }
+  const hit = /would pass the production's \$([\d,]+(?:\.\d+)?) cap/.exec(report);
+  if (!hit) {
+    return null;
+  }
+  const raised = (production.cost_cap_usd ?? 0) > Number(hit[1].replace(/,/g, "")) + 0.005;
+  return raised ? null : "production";
+}
+
 export function shotVerdictTone(verdict: string | undefined): StudioTone {
   if (verdict === "pass") {
     return "healthy";

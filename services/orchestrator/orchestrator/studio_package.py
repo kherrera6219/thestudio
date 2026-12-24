@@ -82,7 +82,7 @@ async def make_thumbnail(
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     if production is None:
         raise LookupError("production not found")
-    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=2000)
+    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=None)
     existing = _newest(assets, episode.THUMBNAIL_ROLE)
     if existing is not None and not force:
         return {"status": "existing", "asset_id": existing["asset_id"]}

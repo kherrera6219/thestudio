@@ -77,7 +77,7 @@ async def run_sound(
     registry = registry or studio_generation.registry_for(vault)
     brief = normalize_brief({"title": production["title"], **(production["brief"] or {})})[0]
     plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
-    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=5000)
+    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=None)
     kinds = set(registry.configured_kinds())
     report: dict[str, Any] = {
         "effects_made": 0,

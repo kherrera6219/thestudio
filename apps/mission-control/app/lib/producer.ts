@@ -144,6 +144,14 @@ export function stageIndex(status: string): number {
   return ["draft", "brief_locked", "in_production", "in_review", "delivered"].indexOf(status);
 }
 
+/** How the last script attempt ended, as stored on the production. */
+export function scriptStatus(metadata: Record<string, unknown>): string {
+  const script = metadata.script as { status?: unknown } | null | undefined;
+  const status = typeof script?.status === "string" ? script.status : "";
+  // Approving the estimate clears the hold and leaves the script record as it was.
+  return status === "needs_approval" && !metadata.cost_hold ? "ready" : status;
+}
+
 /** What the Producer tells the person once the brief is locked. */
 export function producerUpdate(
   production: Pick<StudioProductionDetail, "status" | "cost_estimate_usd" | "cost_cap_usd">,

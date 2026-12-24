@@ -111,7 +111,7 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
 
     try:
         runtime = int(float(raw.get("target_runtime_s") or 0))
-    except TypeError, ValueError:
+    except TypeError, ValueError, OverflowError:
         runtime = 0
     if runtime <= 0:
         issues.append("A target runtime in seconds is needed.")

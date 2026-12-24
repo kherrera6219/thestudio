@@ -1,8 +1,8 @@
 # Product Overview
 
 Document number: TS-0.05
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators, developers, evaluators, and new contributors
 
@@ -67,7 +67,8 @@ video and a film master (`studio/platform_specs.py`).
 ## Money
 
 - Every production has a cap, approved with the brief. The shot list is re-estimated after
-  the script; an estimate over the cap stops the production until you approve it.
+  the script; an estimate over the cap stops the production until you approve it. A shoot that reaches the cap stops too, and
+  carries on once you raise it.
 - `STUDIO_MONTHLY_CAP_USD` caps spend across all productions in a calendar month.
 - Each generation job reserves its cost before it starts and settles it afterwards, so two
   jobs cannot both spend the last dollar.

@@ -390,6 +390,7 @@ async def _render_master(
                 "captions_burned": captioned,
                 "captions_asset_id": (caption_asset or {}).get("asset_id"),
                 "shots": [i.shot_id for i in cut.items],
+                "shot_seconds": [i.duration_s for i in cut.items],
                 "stills": [i.shot_id for i in cut.items if i.still],
                 "render_seconds": result.get("render_seconds"),
                 "color_matched_shots": int(result.get("color_matched") or 0),
@@ -440,7 +441,7 @@ async def run_render(
         raise ProductionError(f"a {production['status']} production cannot be rendered")
     client = client or default_client()
     plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
-    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=2000)
+    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=None)
     selected = await asyncio.to_thread(_selected_assets, settings, production_id, plan)
     cut = edit.build_cut(plan, assets, selected_assets=selected)
     if not cut.items:
@@ -581,7 +582,7 @@ async def run_render(
 def _require_publishable(settings: Any, production_id: str) -> None:
     """Approval needs the newest master of every platform to carry its provenance and AI label."""
     newest: dict[str, dict[str, Any]] = {}
-    for master in sp.list_assets(settings, production_id, kind="master"):
+    for master in sp.list_assets(settings, production_id, kind="master", limit=None):
         current = newest.get(master.get("role") or "")
         if current is None or str(master.get("created_at")) > str(current.get("created_at")):
             newest[master.get("role") or ""] = master
@@ -639,7 +640,7 @@ def record_review(
 
 def act_screenings(settings: Any, production: dict[str, Any]) -> list[dict[str, Any]]:
     """Each act's newest master and the decision on it."""
-    masters = sp.list_assets(settings, production["production_id"], kind="master")
+    masters = sp.list_assets(settings, production["production_id"], kind="master", limit=None)
     reviews = list((production.get("metadata") or {}).get("act_reviews") or [])
     return feature.screening_state(masters, reviews)
 
