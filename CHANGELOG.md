@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-24
 Status: Canonical
 
@@ -10,6 +10,18 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Error sweep and code review (2026-12-24)
+
+- **A clip that failed review can no longer ship.** When Creative QC asked for a redo and the redo was not filmed, the failed clip passed. The run now stops for a decision. A take you chose yourself is never replaced.
+- **Stopped shoots can carry on.** Carry on films rejected shots again, and a production that hits its cap during the shoot shows Raise the cap. Before, both were dead ends.
+- **Spending stays bounded.** An error or a storage failure during a shoot stops it, instead of leaving other shots generating. A malformed provider answer is charged at its estimate. A `STUDIO_MONTHLY_CAP_USD` that is not an amount now stops spending; it used to mean no cap.
+- **Claude models can write whole scripts.** Replies were limited to 900 tokens, which cut scripts and shot lists short.
+- **Briefs lock when only the length is set.** Length and tier now stay in step.
+- **Provider keys are kept.** The console's default key file moved from `~/.thefactory/vault.json`, which theFactory also writes, to `~/.thestudio/vault.json`; existing keys are carried over. Entries saved under another admin key are no longer erased, and the Docker volume is writable by the console.
+- **Screening room.** The timeline shows the shots of the cut on screen, and the player can seek (HTTP `Range`).
+- **Long productions** no longer lose files past a fixed list limit in review, sound, render or cleanup.
+- Smaller fixes: odd Producer replies are read safely, failed storyboard frames are tried again, the script step waits for a running job, a failed background shoot is recorded, and the script's outcome survives a reload.
 
 ### A new look, and a Producer you can talk to (2026-12-24)
 

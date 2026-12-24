@@ -11,6 +11,8 @@ advisory lock, which is cheap at the studio's job rate.
 
 from __future__ import annotations
 
+import logging
+import math
 import os
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -18,6 +20,8 @@ from typing import Any, Final
 from .settings import Settings
 from .storage_core import get_connection
 from .studio import production_records as pr
+
+LOGGER = logging.getLogger(__name__)
 
 _LOCK_KEY: Final[int] = 0x57D10_5BE4D  # "studio spend"
 MONTHLY_CAP_ENV: Final[str] = "STUDIO_MONTHLY_CAP_USD"
@@ -40,15 +44,22 @@ def current_period(now: datetime | None = None) -> str:
 
 
 def monthly_cap() -> float | None:
-    """The studio-wide monthly cap in USD, or None when unset or invalid."""
+    """The studio-wide monthly cap in USD, or None when unset.
+
+    ``$1,500`` reads as 1500. A value that is not an amount counts as a cap of zero:
+    a typing mistake must stop spending, never remove the limit.
+    """
     raw = os.getenv(MONTHLY_CAP_ENV, "").strip()
     if not raw:
         return None
     try:
-        value = float(raw)
+        value = float(raw.removeprefix("$").replace(",", ""))
     except ValueError:
-        return None
-    return value if value >= 0 else None
+        value = math.nan
+    if math.isfinite(value) and value >= 0:
+        return value
+    LOGGER.warning("%s is not an amount in USD; nothing is generated until it is", MONTHLY_CAP_ENV)
+    return 0.0
 
 
 def _num(value: Any) -> float:
@@ -116,7 +127,7 @@ def reserve(
             if committed + amount > month_cap + 1e-9:
                 raise SpendRefused(
                     f"this ${amount:,.2f} job would pass the ${month_cap:,.2f} monthly cap "
-                    f"(${committed:,.2f} committed in {period})",
+                    f"(${committed:,.2f} committed in {period}); it is set with {MONTHLY_CAP_ENV}",
                     scope="monthly",
                 )
         reservation_id = pr.new_id("rsv")

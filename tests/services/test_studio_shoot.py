@@ -175,7 +175,15 @@ def test_reserve_guards(db, monkeypatch) -> None:
     draft = sp.create_production(None, title="Draft")["production_id"]
     with pytest.raises(sp.pr.ProductionError):
         spend.reserve(None, draft, 1)
-    for raw, expected in (("", None), ("abc", None), ("-1", None), ("12.5", 12.5)):
+    for raw, expected in (
+        ("", None),
+        # A cap that is not an amount stops spending instead of lifting the limit.
+        ("abc", 0.0),
+        ("-1", 0.0),
+        ("nan", 0.0),
+        ("12.5", 12.5),
+        ("$1,500", 1500.0),
+    ):
         monkeypatch.setenv(spend.MONTHLY_CAP_ENV, raw)
         assert spend.monthly_cap() == expected
     assert len(spend.current_period()) == 7

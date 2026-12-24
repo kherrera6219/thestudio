@@ -692,7 +692,12 @@ def test_storyboard_generation_records_failures(client, db, monkeypatch) -> None
     )
     board = client.post(f"/internal/productions/{pid}/storyboard/generate", json={}).json()
     assert board["generated"] == 11 and board["failed"][0]["status"] == 409
-    assert board["storyboard"][0]["status"] == "failed"
+    assert board["storyboard"][0]["status"] == "failed" and board["remaining"] == 1
+    # A second call tries the failed frame again and leaves the others alone.
+    monkeypatch.setattr(gen, "screen_text_for_rights", lambda text, subject: [])
+    again = client.post(f"/internal/productions/{pid}/storyboard/generate", json={}).json()
+    assert again["generated"] == 1 and again["remaining"] == 0
+    assert again["storyboard"][0]["status"] == "generated" and "error" not in again["storyboard"][0]
 
 
 @pytest.mark.skipif(

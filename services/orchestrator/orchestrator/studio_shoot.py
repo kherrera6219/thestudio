@@ -263,9 +263,16 @@ def _reuse_reference(
 
 def _reference_images(settings: Any, assets: list[dict[str, Any]]) -> list[dict[str, str]]:
     """Load stored reference images for a shot as inline image parts."""
+    return [image for _asset, image in _loaded_references(settings, assets)]
+
+
+def _loaded_references(
+    settings: Any, assets: list[dict[str, Any]]
+) -> list[tuple[dict[str, Any], dict[str, str]]]:
+    """Each reference that could be loaded, with its image; the others are left out."""
     from . import object_store
 
-    images: list[dict[str, str]] = []
+    images: list[tuple[dict[str, Any], dict[str, str]]] = []
     for asset in assets:
         uri = str(asset.get("uri") or "")
         if not uri.startswith("s3://"):
@@ -278,10 +285,13 @@ def _reference_images(settings: Any, assets: list[dict[str, Any]]) -> list[dict[
             data = None
         if data:
             images.append(
-                {
-                    "bytesBase64Encoded": base64.b64encode(data).decode("ascii"),
-                    "mimeType": str(asset.get("mime_type") or "image/png"),
-                }
+                (
+                    asset,
+                    {
+                        "bytesBase64Encoded": base64.b64encode(data).decode("ascii"),
+                        "mimeType": str(asset.get("mime_type") or "image/png"),
+                    },
+                )
             )
     return images
 
@@ -387,10 +397,13 @@ async def run_shoot(
     max_parallel: int = plan.MAX_PARALLEL,
     max_attempts: int = plan.MAX_ATTEMPTS,
     redo_references: list[str] | None = None,
+    retry_rejected: bool = False,
 ) -> dict[str, Any]:
     """Run the shoot to the end, to the cap, or to a decision. Returns the report.
 
     ``redo_references`` names references (``character:pip``) to make again first.
+    ``retry_rejected`` films the shots that stopped for a person again; only a run a
+    person started sets it, so Creative QC's own redos never override a stop.
     """
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     if production is None:
@@ -404,6 +417,12 @@ async def run_shoot(
     shot_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
     if not shot_plan:
         raise sp.pr.ProductionError("write the script before the shoot")
+    if retry_rejected and (rejected := plan.rejected_shots(shot_plan)):
+        for shot in rejected:
+            await asyncio.to_thread(
+                sp.set_shot_status, settings, production_id, str(shot["id"]), "planned"
+            )
+        shot_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
     if production["status"] == "brief_locked":
         production = await asyncio.to_thread(
             lambda: sp.update_production(settings, production_id, status="in_production")
@@ -416,7 +435,7 @@ async def run_shoot(
 
     # 1. References, one at a time: there are few and every shot depends on them.
     assets = await asyncio.to_thread(
-        sp.list_assets, settings, production_id, kind="image", limit=1000
+        functools.partial(sp.list_assets, settings, production_id, kind="image", limit=None)
     )
     if redo_references:
         await _retire_references(settings, production_id, assets, set(redo_references))
@@ -552,7 +571,14 @@ async def run_shoot(
                         "error": str(exc)[:300],
                     }
                 )
+                if isinstance(exc, StorageUnavailable):
+                    # The clip was paid for and could not be kept; so would the next one be.
+                    stop.set()
+                    return "failed"
                 continue
+            except Exception as exc:
+                await _fail_take(settings, production_id, take, type(exc).__name__)
+                raise
             await asyncio.to_thread(
                 functools.partial(
                     sp.update_take,
@@ -632,7 +658,22 @@ async def run_shoot(
             status = "rejected" if "decision" in outcomes else "planned"
             await asyncio.to_thread(sp.set_shot_status, settings, production_id, shot_id, status)
 
-    await asyncio.gather(*(shoot_one(shot) for shot in pending))
+    async def shoot_guarded(shot: dict[str, Any]) -> None:
+        """An unexpected error ends one shot and stops the shoot; running clips finish.
+
+        Without this, one error would end the run while the other shots kept generating
+        (and spending) with nothing holding the production.
+        """
+        try:
+            await shoot_one(shot)
+        except Exception as exc:
+            LOGGER.exception("shot %s stopped the shoot", shot["id"])
+            stop.set()
+            report.failures.append(
+                {"shot_id": str(shot["id"]), "error": f"{type(exc).__name__}: {exc}"[:300]}
+            )
+
+    await asyncio.gather(*(shoot_guarded(shot) for shot in pending))
     remaining = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
     report.status = plan.final_status(report, len(plan.shots_to_generate(remaining)))
     await asyncio.to_thread(

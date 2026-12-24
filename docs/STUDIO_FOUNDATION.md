@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -171,7 +171,8 @@ the studio roster is the only one.
    prompt per shot. The frames are recorded as planned; PR 5 generates their images.
 5. The Line Producer re-prices from the shot list. When that passes the cap, the
    production keeps the plan but stops (`metadata.cost_hold`) and cannot move to
-   `in_production` until `POST .../approve-estimate` sets a cap that covers it.
+   `in_production` until `POST .../approve-estimate` sets a cap that covers it. The same route raises the
+   cap of a production whose shoot stopped at it; the next run then carries on.
 
 The answer's `status` is `ready`, `needs_approval`, `needs_revision` or `rights_blocked`,
 and the whole record is kept in `metadata.script`. With no model available the writer

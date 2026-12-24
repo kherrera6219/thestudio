@@ -446,7 +446,7 @@ def test_lock_with_written_rights_override(client, db, monkeypatch) -> None:
         _fake_call({"reply": "Noted.", "brief_updates": {"target_runtime_s": "soon"}}),
     )
     odd = client.post(f"/internal/productions/{pid}/producer", json={"message": "soon"}).json()
-    assert odd["brief"]["target_runtime_s"] == "soon" and odd["brief_issues"]
+    assert odd["brief"]["target_runtime_s"] == GOOD_BRIEF["target_runtime_s"]
     monkeypatch.setattr(
         llm,
         "_call_with_agent_system",

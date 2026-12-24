@@ -9,12 +9,18 @@ person does, together with the cost estimate.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from .brief import CONTENT_TYPES, VISUAL_STYLES, normalize_brief
-from .production_tiers import PRODUCTION_TIERS, tier_clarifying_question
+from .production_tiers import (
+    PRODUCTION_TIERS,
+    normalize_tier,
+    tier_clarifying_question,
+    tier_for_runtime,
+)
 from .project_guidance import guidance
 
 # Brief fields the Producer may set from conversation. Content rules,
@@ -38,6 +44,9 @@ EDITABLE_BRIEF_FIELDS = (
 
 # Runtime a picked length stands for, until the person or the model names an exact one.
 TIER_START_RUNTIME_S = {"short": 90, "episode": 600, "feature": 5400}
+
+# The longest runtime a production can have (the API limit).
+MAX_RUNTIME_S = 36000
 
 MAX_HISTORY_TURNS = 20
 # Turns kept on the production, so the conversation survives a reload.
@@ -72,10 +81,39 @@ def merge_brief(current: dict[str, Any], updates: Any) -> dict[str, Any]:
         if key not in updates:
             continue
         value = updates[key]
-        if value in (None, "", []):
+        if value in (None, "", []) or (key == "target_runtime_s" and not _seconds(value)):
             continue
         merged[key] = value
+    _match_length(merged, updates)
     return merged
+
+
+def _seconds(value: Any) -> float:
+    """A runtime as a number of seconds; 0 when it is not a usable one."""
+    try:
+        seconds = float(value or 0)
+    except TypeError, ValueError:
+        return 0.0
+    return seconds if math.isfinite(seconds) and 0 < seconds <= MAX_RUNTIME_S else 0.0
+
+
+def _match_length(merged: dict[str, Any], updates: dict[str, Any]) -> None:
+    """Keep the tier and the runtime of a draft in step after a change to either.
+
+    A named runtime decides the tier. A new tier with no runtime of its own starts at
+    that tier's usual length when the old runtime does not fit it.
+    """
+    runtime = _seconds(merged.get("target_runtime_s"))
+    if _seconds(updates.get("target_runtime_s")):
+        merged["tier"] = tier_for_runtime(runtime)
+    elif updates.get("tier"):
+        tier = normalize_tier(str(updates["tier"]))
+        if tier is None:
+            merged.pop("tier", None)
+        else:
+            merged["tier"] = tier
+            if runtime and tier_for_runtime(runtime) != tier:
+                merged["target_runtime_s"] = TIER_START_RUNTIME_S[tier]
 
 
 def trim_history(history: Any) -> list[dict[str, str]]:
@@ -163,6 +201,12 @@ def answer_updates(answers: Any) -> dict[str, Any]:
     return updates
 
 
+def is_rights_issue(issue: str) -> bool:
+    """Whether a brief problem came from the phrase screen (``brief.screen_text_for_rights``)."""
+    lowered = issue.lower()
+    return any(phrase in lowered for phrase in ("real people", "copyright", "real footage"))
+
+
 def questions_for(issues: list[str], brief: dict[str, Any]) -> list[dict[str, Any]]:
     """Turn open brief problems into the PM-chat question shape the console renders."""
     questions: list[dict[str, Any]] = []
@@ -199,7 +243,7 @@ def questions_for(issues: list[str], brief: dict[str, Any]) -> list[dict[str, An
             }
         )
     for issue in issues:
-        if "rights" in issue.lower() or "copyright" in issue.lower() or "real" in issue.lower():
+        if is_rights_issue(issue):
             questions.append(
                 {
                     "id": "rights",
@@ -278,13 +322,24 @@ def parse_producer_response(parsed: Any) -> tuple[str, dict[str, Any], list[dict
     raw_updates = parsed.get("brief_updates")
     updates: dict[str, Any] = raw_updates if isinstance(raw_updates, dict) else {}
     questions: list[dict[str, Any]] = []
-    for raw in parsed.get("questions") or []:
+    raw_questions = parsed.get("questions")
+    for raw in raw_questions if isinstance(raw_questions, list) else []:
         if isinstance(raw, dict) and str(raw.get("question") or "").strip():
+            default = raw.get("recommended_default")
+            options = raw.get("options")
             question = {
                 "id": str(raw.get("id") or f"q{len(questions) + 1}")[:60],
                 "question": str(raw["question"]).strip()[:500],
-                "recommended_default": raw.get("recommended_default"),
-                "options": [str(o)[:200] for o in raw.get("options") or []][:8],
+                "recommended_default": (
+                    str(default).strip()[:200] or None
+                    if isinstance(default, str | int | float)
+                    else None
+                ),
+                "options": [
+                    str(o).strip()[:200]
+                    for o in (options if isinstance(options, list) else [])
+                    if isinstance(o, str | int | float) and str(o).strip()
+                ][:8],
             }
             if str(raw.get("impact") or "").strip():
                 question["impact"] = str(raw["impact"]).strip()[:300]

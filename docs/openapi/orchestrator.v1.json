@@ -2031,7 +2031,7 @@
     },
     "/internal/productions/{production_id}/approve-estimate": {
       "post": {
-        "description": "Approve a higher cap after the Line Producer stopped on the shot-list estimate.",
+        "description": "Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it.",
         "operationId": "approve_estimate_internal_productions__production_id__approve_estimate_post",
         "parameters": [
           {

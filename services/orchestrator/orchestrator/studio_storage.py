@@ -46,7 +46,7 @@ def _plan(
     production = sp.get_production(settings, production_id)
     if production is None:
         raise LookupError("production not found")
-    assets = sp.list_assets(settings, production_id, limit=5000)
+    assets = sp.list_assets(settings, production_id, limit=None)
     takes = sp.list_production_takes(settings, production_id)
     used = _used_clips(settings, production_id)
     return production, rules.plan_cleanup(production, assets, takes, used, policy(), now=now)

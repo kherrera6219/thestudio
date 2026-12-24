@@ -1,8 +1,8 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.1
-Last updated: 2026-12-23
+Document version: 2.2
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -62,7 +62,8 @@ All functions are synchronous (psycopg 3); async code calls them with
   (`studio/production_records.py`).
 - `lock_production_brief` stores the brief, estimate and cap and moves to `brief_locked`;
   `record_script_outcome` stores the script result and the shot-list estimate;
-  `approve_estimate` raises the cap after the shot-list hold.
+  `approve_estimate` raises the cap after the shot-list hold, or while a shoot is stopped
+  at it.
 - `replace_shot_plan` only works before generation (`PLAN_EDITABLE_STATUSES`).
 - `record_asset` and `record_take` charge the production in the same transaction
   (`_charge`, `_charge_reserved`), and refuse a charge over the cap.
@@ -77,7 +78,7 @@ All functions are synchronous (psycopg 3); async code calls them with
 - `settle_in_transaction` settles a reservation with the actual cost alongside the asset
   write; `settle_without_asset` and `release` cover failures; `settle_interrupted` cleans
   up reservations left by a crash or restart.
-- `monthly_cap()` reads `STUDIO_MONTHLY_CAP_USD`; `spend_summary` feeds `/v1/studio/spend`.
+- `monthly_cap()` reads `STUDIO_MONTHLY_CAP_USD` (a value that is not an amount stops spending); `spend_summary` feeds `/v1/studio/spend`.
 
 ## `storage_agents.py`
 

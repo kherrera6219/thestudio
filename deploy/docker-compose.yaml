@@ -666,6 +666,8 @@ services:
       VAULT_ADMIN_KEY: ${VAULT_ADMIN_KEY:-}
       OPERATOR_SESSION_BYPASS: ${OPERATOR_SESSION_BYPASS:-true}
       MISSION_CONTROL_ALLOWED_HOSTS: ${MISSION_CONTROL_ALLOWED_HOSTS:-}
+      # The volume keeps its first path, so keys saved by earlier versions stay readable.
+      VAULT_DATA_PATH: /home/node/.thefactory/vault.json
     ports:
       - "${MISSION_CONTROL_HOST_BIND:-127.0.0.1}:${MISSION_CONTROL_HOST_PORT:-3200}:3000"
     volumes:

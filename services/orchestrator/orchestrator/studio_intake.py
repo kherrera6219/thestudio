@@ -127,8 +127,9 @@ async def producer_turn(
             )
     return prod.finish_turn(
         current=brief,
-        # Answers already say which field they fill, so their text is not more story.
-        updates={} if answers else prod.fallback_updates(text, brief or {}),
+        # Answers that filled a field are in the brief already, so their text is not more
+        # story. An answer to any other question is kept as part of the story.
+        updates={} if picked else prod.fallback_updates(text, brief or {}),
         reply=None,
         questions=None,
         source="fallback",

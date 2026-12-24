@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   artDecisions,
+  capStop,
   capUsedPercent,
+  masterShots,
   productionStatusLabel,
   productionStatusTone,
   shotVerdictTone,
@@ -61,5 +63,34 @@ describe("studio helpers", () => {
     ]);
     expect(artDecisions({ shoot: { decisions: "bad" } })).toEqual([]);
     expect(artDecisions(undefined)).toEqual([]);
+  });
+
+  it("takes a cut's timeline from the shots it holds", () => {
+    const planned = [
+      { id: "s1", duration_s: 3, description: "open" },
+      { id: "s2", duration_s: 5, description: "chase" },
+      { id: "s3", duration_s: 4, description: "end" },
+    ];
+    const cutdown = { metadata: { shots: ["s3", "s1"], shot_seconds: [2, 3] } };
+    expect(timelineSegments(masterShots(cutdown, planned))).toEqual([
+      { shotId: "s3", startS: 0, durationS: 2, label: "end" },
+      { shotId: "s1", startS: 2, durationS: 3, label: "open" },
+    ]);
+    // Cuts rendered before the lengths were recorded use the planned ones.
+    expect(masterShots({ metadata: { shots: ["s2"] } }, planned)).toEqual([planned[1]]);
+    expect(masterShots(null, planned)).toEqual(planned);
+  });
+
+  it("says which cap stopped a run", () => {
+    const stopped = (reason: string, cap = 20) => ({
+      cost_cap_usd: cap,
+      metadata: { pipeline: { shoot: { stop_reason: reason } } },
+    });
+    const own = "this $4.00 job would pass the production's $20.00 cap ($18.00 spent)";
+    expect(capStop(stopped(own))).toBe("production");
+    expect(capStop(stopped(own, 30))).toBeNull();
+    expect(capStop(stopped("this $4.00 job would pass the $1,500.00 monthly cap"))).toBe("monthly");
+    expect(capStop(stopped("the shoot is complete"))).toBeNull();
+    expect(capStop({ cost_cap_usd: 5, metadata: {} })).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ answer 400 or 409, missing records 404.
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -39,6 +40,8 @@ from ..studio.cost import estimate_from_runtime
 from ..studio.direction import directed_brief
 from ..studio.media_providers import MediaKind, MediaRequest, ProviderError
 from ._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
+
+LOGGER = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -227,9 +230,19 @@ def _brief_review(
     """Normalize a submitted brief and collect what the Producer still has to resolve."""
     if not raw_brief:
         return {}, ["no brief yet"]
-    merged = {"title": title, "tier": tier, **raw_brief}
-    brief, issues = normalize_brief(merged)
+    brief, issues = normalize_brief({"title": title, **_with_tier(raw_brief, tier)})
     return brief.to_dict(), list(dict.fromkeys(issues))
+
+
+def _with_tier(raw_brief: dict[str, Any], tier: str) -> dict[str, Any]:
+    """The brief with its tier: its own, else what its runtime means, else ``tier``.
+
+    A production starts as a Short before anyone has said how long it is, so its stored
+    tier must not overrule a length the brief names.
+    """
+    if raw_brief.get("tier") or raw_brief.get("target_runtime_s"):
+        return raw_brief
+    return {**raw_brief, "tier": tier}
 
 
 def _runtime_estimate(production: dict[str, Any]) -> dict[str, Any]:
@@ -283,6 +296,8 @@ async def create_production(
     except pr.ProductionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     brief, issues = _brief_review(payload.brief, payload.title, tier)
+    if brief:
+        tier = brief["tier"]
     target = payload.target_runtime_s or (brief.get("target_runtime_s") if brief else None)
     production = await _call(
         request,
@@ -337,6 +352,7 @@ async def patch_production(
         status=payload.status,
         mission_id=_route_id(payload.mission_id, "mission_id") if payload.mission_id else None,
         brief=brief,
+        tier=brief["tier"] if brief else None,
         target_runtime_s=payload.target_runtime_s,
         metadata=payload.metadata,
     )
@@ -398,6 +414,7 @@ async def producer_message(
         sp.update_production,
         pid,
         brief=turn.brief,
+        tier=normalize_brief(_with_tier(turn.brief, current["tier"]))[0].tier,
         title=str(turn.brief.get("title") or "").strip() or None,
         target_runtime_s=new_runtime,
         metadata={
@@ -450,8 +467,8 @@ async def lock_brief(
     current = await _call(request, sp.get_production, pid)
     if current is None:
         raise HTTPException(status_code=404, detail="production not found")
-    _normalized, issues = _brief_review(current["brief"], current["title"], current["tier"])
-    issues = [issue for issue in issues if not _is_rights_phrase(issue)]
+    normalized, issues = _brief_review(current["brief"], current["title"], current["tier"])
+    issues = [issue for issue in issues if not producer.is_rights_issue(issue)]
     review = rights.review_from_dict(current["metadata"].get("rights_review"))
     rights_problems = rights.lock_blockers(
         review,
@@ -467,6 +484,8 @@ async def lock_brief(
                 "rights_issues": rights_problems,
             },
         )
+    if normalized["tier"] != current["tier"]:
+        await _call(request, sp.update_production, pid, tier=normalized["tier"])
     estimate = _runtime_estimate(current)
     total = max(estimate["total_usd"], payload.cost_estimate_usd or 0.0)
     extra: dict[str, Any] = {"estimate_at_lock": estimate}
@@ -484,12 +503,6 @@ async def lock_brief(
         locked_by=payload.locked_by,
         metadata=extra,
     )
-
-
-def _is_rights_phrase(issue: str) -> bool:
-    """Phrase-screen hits are handled by the rights review, not as brief issues."""
-    lowered = issue.lower()
-    return "real people" in lowered or "copyright" in lowered or "real footage" in lowered
 
 
 @router.put("/internal/productions/{production_id}/shot-plan")
@@ -637,8 +650,14 @@ async def write_script(
     if current["status"] != "brief_locked":
         raise HTTPException(status_code=409, detail="the script is written after the brief locks")
     brief_dict = {"title": current["title"], **(current["brief"] or {})}
-    with activity.for_production(pid):
-        return await _write_script(request, pid, payload, current, brief_dict)
+    # Held like a shoot: two writers would pay twice, and a shoot must not start on a
+    # shot plan that is about to be replaced.
+    _claim(request.app, pid, "script")
+    try:
+        with activity.for_production(pid):
+            return await _write_script(request, pid, payload, current, brief_dict)
+    finally:
+        _release_claim(request.app, pid, "script")
 
 
 async def _creative_plan(
@@ -742,7 +761,7 @@ async def approve_estimate(
     payload: EstimateApproval,
     _: AuthContext = MUTATION_AUTH_DEP,
 ) -> dict[str, Any]:
-    """Approve a higher cap after the Line Producer stopped on the shot-list estimate."""
+    """Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it."""
     pid = _route_id(production_id, "production_id")
     return await _call(
         request,
@@ -859,14 +878,7 @@ async def generate_storyboard(
     frames = [dict(f) for f in script.get("storyboard") or [] if isinstance(f, dict)]
     if not frames:
         raise HTTPException(status_code=409, detail="write the script before the storyboard")
-    aspect = (
-        "9:16"
-        if any(
-            p in {"tiktok", "youtube_shorts", "instagram_reels"}
-            for p in (production.get("brief") or {}).get("platforms") or []
-        )
-        else "16:9"
-    )
+    aspect = studio_shoot._aspect(production)
     failures: list[dict[str, Any]] = []
     _claim(request.app, pid, "storyboard")
     try:
@@ -880,7 +892,7 @@ async def generate_storyboard(
         "production_id": pid,
         "generated": made,
         "failed": failures,
-        "remaining": sum(1 for f in frames if f.get("status") == "planned"),
+        "remaining": sum(1 for f in frames if f.get("status") != "generated"),
         "storyboard": frames,
     }
 
@@ -893,11 +905,16 @@ async def _make_storyboard_frames(
     aspect: str,
     failures: list[dict[str, Any]],
 ) -> None:
-    """Generate up to ``payload.limit`` planned frames; marks each frame made now."""
+    """Generate up to ``payload.limit`` missing frames; marks each frame made now.
+
+    Frames that failed in an earlier call are tried again.
+    """
     made = 0
     for frame in frames:
-        if frame.get("status") != "planned" or made >= payload.limit:
+        if frame.get("status") == "generated":
             continue
+        if made >= payload.limit:
+            break
         media = MediaRequest(kind=MediaKind.IMAGE, prompt=str(frame["prompt"]), aspect_ratio=aspect)
         try:
             asset = await _generate_and_record(
@@ -912,9 +929,11 @@ async def _make_storyboard_frames(
             frame["status"] = "failed"
             frame["error"] = exc.detail
             failures.append({"shot_id": frame["shot_id"], "status": exc.status_code})
-            if exc.status_code in {409, 502, 503} and not isinstance(exc.detail, dict):
+            blocked = isinstance(exc.detail, dict) and exc.detail.get("status") != "over_cap"
+            if exc.status_code in {409, 502, 503} and not blocked:
                 break  # budget, provider or storage trouble: stop the run
             continue
+        frame.pop("error", None)
         frame["status"] = "generated"
         frame["asset_id"] = asset["asset_id"]
         frame["_made_now"] = True
@@ -996,6 +1015,7 @@ async def start_shoot(
             payload.vault,
             max_parallel=payload.max_parallel,
             redo_references=payload.redo_references,
+            retry_rejected=True,
         )
 
     if payload.wait:
@@ -1008,17 +1028,21 @@ async def start_shoot(
         finally:
             _release_claim(request.app, pid, "shoot")
         return {"production_id": pid, "running": False, **report}
-    task = asyncio.create_task(_run(), name=f"studio-shoot-{pid}")
+
+    async def _background() -> dict[str, Any]:
+        try:
+            return await _run()
+        except Exception as exc:
+            LOGGER.warning("shoot for %s failed", pid, exc_info=True)
+            failure = {"status": "failed", "error": str(exc)[:500]}
+            await asyncio.to_thread(
+                lambda: sp.update_production(settings, pid, metadata={"shoot": failure})
+            )
+            return failure
+
+    task = asyncio.create_task(_background(), name=f"studio-shoot-{pid}")
     tasks[pid] = task
     _claim_task(request.app, pid, "shoot", task)
-
-    def _log_failure(done: asyncio.Task[Any]) -> None:
-        if not done.cancelled() and done.exception() is not None:
-            import logging
-
-            logging.getLogger(__name__).warning("shoot for %s failed: %s", pid, done.exception())
-
-    task.add_done_callback(_log_failure)
     return {"production_id": pid, "running": True, "status": "started"}
 
 
@@ -1155,9 +1179,9 @@ async def list_masters(
     production = await _call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    masters = await _call(request, sp.list_assets, pid, kind="master")
+    masters = await _call(request, sp.list_assets, pid, kind="master", limit=None)
     masters.sort(key=lambda a: str(a.get("created_at") or ""), reverse=True)
-    images = await _call(request, sp.list_assets, pid, kind="image")
+    images = await _call(request, sp.list_assets, pid, kind="image", limit=None)
     thumbnails = sorted(
         (
             a
@@ -1192,7 +1216,7 @@ async def get_asset_content(
     """The stored bytes of one asset, for the player."""
     pid = _route_id(production_id, "production_id")
     aid = _route_id(asset_id, "asset_id")
-    assets = await _call(request, sp.list_assets, pid, limit=5000)
+    assets = await _call(request, sp.list_assets, pid, limit=None)
     asset = next((a for a in assets if a["asset_id"] == aid), None)
     if asset is None or asset.get("kind") not in _PLAYABLE_KINDS:
         raise HTTPException(status_code=404, detail="asset not found")
@@ -1223,7 +1247,7 @@ async def get_master_provenance(
 
     pid = _route_id(production_id, "production_id")
     aid = _route_id(asset_id, "asset_id")
-    masters = await _call(request, sp.list_assets, pid, kind="master")
+    masters = await _call(request, sp.list_assets, pid, kind="master", limit=None)
     master = next((m for m in masters if m["asset_id"] == aid), None)
     record = ((master or {}).get("metadata") or {}).get("provenance") or {}
     if not record.get("manifest_uri"):
@@ -1484,7 +1508,7 @@ async def get_production_bible(
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
     brief = directed_brief(production)
-    images = await _call(request, sp.list_assets, pid, kind="image", limit=1000)
+    images = await _call(request, sp.list_assets, pid, kind="image", limit=None)
     references = [
         a
         for a in images

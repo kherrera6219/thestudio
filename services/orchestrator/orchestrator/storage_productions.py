@@ -183,6 +183,7 @@ def update_production(
     status: str | None = None,
     mission_id: str | None = None,
     brief: dict[str, Any] | None = None,
+    tier: str | None = None,
     target_runtime_s: float | None = None,
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -217,6 +218,7 @@ def update_production(
                     status = COALESCE(%s, status),
                     mission_id = COALESCE(%s, mission_id),
                     brief_json = COALESCE(%s::jsonb, brief_json),
+                    tier = COALESCE(%s, tier),
                     target_runtime_s = COALESCE(%s, target_runtime_s),
                     metadata_json = metadata_json || %s::jsonb,
                     brief_locked_at = CASE WHEN %s::text = 'draft' THEN NULL ELSE brief_locked_at END,
@@ -231,6 +233,7 @@ def update_production(
                     status,
                     mission_id,
                     json.dumps(brief) if isinstance(brief, dict) else None,
+                    pr.clean_tier(tier) if tier is not None else None,
                     target_runtime_s,
                     json.dumps(metadata if isinstance(metadata, dict) else {}),
                     status,
@@ -346,19 +349,31 @@ def approve_estimate(
     cost_cap_usd: float,
     approved_by: str = "operator",
 ) -> dict[str, Any]:
-    """Clear the Line Producer's stop by approving a cap that covers the estimate."""
+    """Approve a higher cap: for a shot list that costs more, or a shoot that hit the cap.
+
+    Before the shoot this clears the Line Producer's hold, so the cap must cover the
+    estimate. In production there is no hold; the new cap must be above the current one.
+    """
     cap = pr.clean_money(cost_cap_usd, "cost_cap_usd")
     with get_connection() as conn, conn.cursor() as cur:
         current = _lock_production_row(cur, production_id)
         hold = (current.get("metadata") or {}).get("cost_hold")
-        if not isinstance(hold, dict):
+        previous = current.get("cost_cap_usd")
+        if isinstance(hold, dict):
+            needed = float(hold.get("estimate_usd") or 0)
+            if cap is None or cap < needed:
+                raise pr.ProductionError(f"the new cap must cover the ${needed:,.2f} estimate")
+        elif current["status"] == "in_production":
+            needed = float(current.get("cost_estimate_usd") or 0)
+            if cap is None or previous is None or cap <= float(previous):
+                raise pr.ProductionError(
+                    f"the new cap must be above the current ${float(previous or 0):,.2f}"
+                )
+        else:
             raise pr.ProductionError("there is no estimate waiting for approval")
-        needed = float(hold.get("estimate_usd") or 0)
-        if cap is None or cap < needed:
-            raise pr.ProductionError(f"the new cap must cover the ${needed:,.2f} estimate")
         approval = {
             "estimate_usd": needed,
-            "previous_cap_usd": current.get("cost_cap_usd"),
+            "previous_cap_usd": previous,
             "cost_cap_usd": cap,
             "approved_by": pr.clean_text(approved_by, 160) or "operator",
         }
@@ -597,20 +612,36 @@ def _charge_reserved(cur: Any, production_id: str, cost: float) -> None:
 
 
 def set_shot_status(settings: Settings, production_id: str, shot_plan_id: str, status: str) -> None:
-    """Move one shot through planned, generating, generated or rejected."""
+    """Move one shot through planned, generating, generated or rejected.
+
+    Leaving ``approved`` drops the chosen take, or the old clip would stay in the cut
+    after a new one is made.
+    """
     if status not in pr.SHOT_STATUSES:
         raise pr.ProductionError(f"shot status must be one of {', '.join(pr.SHOT_STATUSES)}")
     shot_id = pr.scoped_id(production_id, shot_plan_id)
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             """
-                UPDATE production_shots SET status = %s, updated_at = NOW()
+                UPDATE production_shots SET
+                    status = %s,
+                    selected_take_id =
+                        CASE WHEN %s::text = 'approved' THEN selected_take_id ELSE NULL END,
+                    updated_at = NOW()
                 WHERE production_id = %s AND shot_id = %s
                 """,
-            (status, production_id, shot_id),
+            (status, status, production_id, shot_id),
         )
         if cur.rowcount != 1:
             raise LookupError("shot not found in this production")
+        if status != "approved":
+            cur.execute(
+                """
+                    UPDATE production_takes SET status = 'succeeded', updated_at = NOW()
+                    WHERE production_id = %s AND shot_id = %s AND status = 'selected'
+                    """,
+                (production_id, shot_id),
+            )
 
 
 def merge_shot_metadata(
@@ -711,10 +742,15 @@ def list_assets(
     production_id: str,
     *,
     kind: str | None = None,
-    limit: int = 200,
+    limit: int | None = 200,
 ) -> list[dict[str, Any]]:
-    """List a production's assets, newest first, optionally of one kind."""
-    limit = max(1, min(int(limit), 5000))
+    """List a production's assets, newest first, optionally of one kind.
+
+    ``limit=None`` returns all of them. The steps that shoot, review and render need
+    that: with a limit, the oldest clips of a long film would silently drop out.
+    """
+    if limit is not None:
+        limit = max(1, min(int(limit), 5000))
     params: list[Any] = [production_id]
     kind_clause = ""
     if kind:

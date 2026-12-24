@@ -48,7 +48,6 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   const [sheet, setSheet] = useState<StudioStatusSheet | null>(null);
   const [run, setRun] = useState<StudioRunState | null>(null);
   const [cap, setCap] = useState("");
-  const [scriptStatus, setScriptStatus] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -183,16 +182,10 @@ function ProductionDetail({ productionId }: { productionId: string }) {
               busy={busy}
               running={running}
               stopped={run !== null && !running}
-              scriptStatus={scriptStatus}
               waitingArt={waitingArt}
               cap={cap}
               onCapChange={setCap}
-              onScript={() =>
-                void act("script", async () => {
-                  const result = await writeStudioScript(productionId);
-                  setScriptStatus(String(result.status ?? ""));
-                })
-              }
+              onScript={() => void act("script", () => writeStudioScript(productionId))}
               onApprove={(capUsd) => void act("approve", () => approveStudioEstimate(productionId, capUsd))}
               onProduce={(redo) => void produce(redo)}
             />

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -197,7 +197,6 @@ describe("vault backend", () => {
       };
       disk.entries["AGENT-01-PM-API-KEY"].model = "gemini-3.8-flash";
       disk.entries["ACTIVE-LLM-ROUTE"].model = "gemini-4-argon";
-      const { writeFileSync } = await import("node:fs");
       writeFileSync(tempFile, JSON.stringify(disk, null, 2), "utf8");
 
       const reloaded = await importVaultModule();
@@ -310,6 +309,67 @@ describe("vault backend", () => {
     });
     expect(removed).toBe(true);
     expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it("keeps entries saved with another admin key when it writes", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "vault-keep-"));
+    const file = join(folder, "vault.json");
+    process.env.VAULT_DATA_PATH = file;
+    try {
+      process.env.MISSION_CONTROL_ADMIN_KEY = "d".repeat(64);
+      await (await importVaultModule()).upsertVaultSlot("GEMINI-API-KEY", "gemini", "AIza-first-key");
+
+      process.env.MISSION_CONTROL_ADMIN_KEY = "e".repeat(64);
+      const second = await importVaultModule();
+      expect(await second.getVaultSecret("GEMINI-API-KEY")).toBeNull();
+      await second.upsertVaultSlot("XAI-API-KEY", "xai", "xai-second-key");
+      await second.deleteVaultSlot("XAI-API-KEY");
+
+      process.env.MISSION_CONTROL_ADMIN_KEY = "d".repeat(64);
+      expect(await (await importVaultModule()).getVaultSecret("GEMINI-API-KEY")).toBe("AIza-first-key");
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+
+  it("copies a damaged vault file aside before it writes", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "vault-damaged-"));
+    const file = join(folder, "vault.json");
+    writeFileSync(file, '{"entries": {"GEM');
+    process.env.VAULT_DATA_PATH = file;
+    process.env.MISSION_CONTROL_ADMIN_KEY = "d".repeat(64);
+    try {
+      await (await importVaultModule()).upsertVaultSlot("XAI-API-KEY", "xai", "xai-key-123");
+      const copy = readdirSync(folder).find((name) => name.includes(".damaged-"));
+      expect(readFileSync(join(folder, String(copy)), "utf8")).toBe('{"entries": {"GEM');
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+
+  it("carries keys over from the file shared with theFactory without changing it", async () => {
+    const home = mkdtempSync(join(tmpdir(), "vault-home-"));
+    const shared = join(home, ".thefactory", "vault.json");
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("USERPROFILE", home);
+    process.env.MISSION_CONTROL_ADMIN_KEY = "d".repeat(64);
+    try {
+      process.env.VAULT_DATA_PATH = shared;
+      await (await importVaultModule()).upsertVaultSlot("GEMINI-API-KEY", "gemini", "AIza-shared");
+      const before = readFileSync(shared, "utf8");
+
+      delete process.env.VAULT_DATA_PATH;
+      const vault = await importVaultModule();
+      expect(await vault.getVaultSecret("GEMINI-API-KEY")).toBe("AIza-shared");
+      await vault.upsertVaultSlot("XAI-API-KEY", "xai", "xai-new-key");
+
+      expect(readFileSync(shared, "utf8")).toBe(before);
+      const own = JSON.parse(readFileSync(join(home, ".thestudio", "vault.json"), "utf8"));
+      expect(Object.keys(own.entries).sort()).toEqual(["GEMINI-API-KEY", "XAI-API-KEY"]);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(home, { recursive: true });
+    }
   });
 
   it("updates slot provider/model metadata without overwriting the saved secret", async () => {

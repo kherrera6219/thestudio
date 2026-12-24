@@ -180,7 +180,19 @@ class MediaProviderRegistry:
         return self.provider_for(request.kind, request.provider).estimate_cost(request)
 
     async def generate(self, request: MediaRequest) -> MediaResult:
-        return await self.provider_for(request.kind, request.provider).generate(request)
+        """Generate with the named provider.
+
+        An answer the adapter cannot read (broken JSON or base64, a missing field) came
+        back after the provider did the work, so it counts as charged.
+        """
+        provider = self.provider_for(request.kind, request.provider)
+        try:
+            return await provider.generate(request)
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+            raise ProviderCharged(
+                f"{provider.name} sent an answer the studio could not read ({type(exc).__name__})",
+                cost_usd=provider.estimate_cost(request),
+            ) from exc
 
 
 def dry_run_registry() -> MediaProviderRegistry:

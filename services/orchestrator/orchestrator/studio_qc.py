@@ -157,15 +157,18 @@ async def review_shot(
         }
     )
     refs = plan.shot_references(shot, references)[:MAX_REFERENCE_IMAGES]
-    images = await asyncio.to_thread(studio_shoot._reference_images, settings, refs)
-    labels = [str((r.get("metadata") or {}).get("subject") or r.get("role")) for r in refs]
+    loaded = await asyncio.to_thread(studio_shoot._loaded_references, settings, refs)
     prompt = rules.build_review_prompt(
         brief,
         shot,
         frames=list(sampled.get("frames") or []),
         references=[
-            (label, img["mimeType"], img["bytesBase64Encoded"])
-            for label, img in zip(labels, images, strict=False)
+            (
+                str((ref.get("metadata") or {}).get("subject") or ref.get("role")),
+                img["mimeType"],
+                img["bytesBase64Encoded"],
+            )
+            for ref, img in loaded
         ],
         neighbours=neighbours,
     )
@@ -202,6 +205,27 @@ async def review_shot(
     return review
 
 
+async def _unfilmed_redos(
+    settings: Any, production_id: str, shot_ids: list[str]
+) -> list[dict[str, Any]]:
+    """Decisions for shots whose redo did not make a new clip.
+
+    The clip that failed review is still the shot's newest one, so passing the shot
+    would put it in the cut.
+    """
+    plan_now = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    status = {str(s["id"]): s.get("status") for scene in plan_now for s in scene.get("shots") or []}
+    return [
+        {
+            "shot_id": sid,
+            "reason": "the redo was not filmed",
+            "issues": ["The last clip failed review and there is no new one yet"],
+        }
+        for sid in shot_ids
+        if status.get(sid) != "generated"
+    ]
+
+
 @activity.step()
 async def run_qc(
     settings: Any,
@@ -227,7 +251,7 @@ async def run_qc(
     shoots: list[dict[str, Any]] = []
     for round_number in range(max_redos + 1):
         production_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
-        assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=2000)
+        assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=None)
         references = studio_shoot._existing_references(assets)
         selected = await asyncio.to_thread(
             studio_render._selected_assets, settings, production_id, production_plan
@@ -268,11 +292,21 @@ async def run_qc(
             final[sid] = review
             if review.verdict == rules.ESCALATE:
                 decisions.append({"shot_id": sid, "reason": "safety", "issues": review.issues})
+                # If a person carries on, the shot is filmed again and told what to avoid.
+                await asyncio.to_thread(
+                    sp.merge_shot_metadata,
+                    settings,
+                    production_id,
+                    sid,
+                    {"qc_feedback": rules.redo_feedback(review)},
+                )
                 await asyncio.to_thread(
                     sp.set_shot_status, settings, production_id, sid, "rejected"
                 )
             elif review.verdict == rules.REDO:
-                to_redo.append((shot, review))
+                # A take a person chose stays chosen: the notes are kept, the clip is too.
+                if not shot.get("selected_take_id"):
+                    to_redo.append((shot, review))
             elif review.verdict == rules.UNREVIEWED and not unreviewed_allowed():
                 # No model could look at the shot: a person decides, QC never passes it blind.
                 decisions.append(
@@ -315,6 +349,9 @@ async def run_qc(
             await asyncio.to_thread(sp.set_shot_status, settings, production_id, sid, "planned")
         shoot = await studio_shoot.run_shoot(settings, production_id, vault, registry=registry)
         shoots.append({k: shoot.get(k) for k in ("status", "shots_generated", "stop_reason")})
+        decisions.extend(
+            await _unfilmed_redos(settings, production_id, [str(s["id"]) for s, _ in to_redo])
+        )
         if shoot.get("status") == "stopped_at_cap":
             decisions.append(
                 {"reason": "stopped at the cap during redos", "detail": shoot.get("stop_reason")}
@@ -365,7 +402,12 @@ async def run_production(
         return report
 
     shoot = await studio_shoot.run_shoot(
-        settings, production_id, vault, registry=registry, redo_references=redo_references
+        settings,
+        production_id,
+        vault,
+        registry=registry,
+        redo_references=redo_references,
+        retry_rejected=True,
     )
     steps["shoot"] = {
         k: shoot.get(k)

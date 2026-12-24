@@ -4,7 +4,8 @@ import Link from "next/link";
 
 import { SystemMessage } from "../../../components/status";
 import { studioAssetUrl, type StudioArtDecision, type StudioProductionDetail } from "../../../lib/api-client";
-import { producerUpdate } from "../../../lib/producer";
+import { producerUpdate, scriptStatus } from "../../../lib/producer";
+import { capStop, usd } from "../../../lib/studio";
 import { ChatTranscript, ProducerMessage } from "./producer-chat";
 
 const SCRIPT_DECISIONS: Record<string, string> = {
@@ -19,7 +20,6 @@ export function ProducerUpdate({
   busy,
   running,
   stopped,
-  scriptStatus,
   waitingArt,
   cap,
   onCapChange,
@@ -31,7 +31,6 @@ export function ProducerUpdate({
   busy: string | null;
   running: boolean;
   stopped: boolean;
-  scriptStatus: string | null;
   waitingArt: StudioArtDecision[];
   cap: string;
   onCapChange: (value: string) => void;
@@ -42,9 +41,14 @@ export function ProducerUpdate({
   const { production_id: productionId, status } = production;
   const shots = production.scenes.reduce((count, scene) => count + scene.shots.length, 0);
   const chat = production.metadata.producer?.chat ?? [];
-  const decision = SCRIPT_DECISIONS[scriptStatus ?? ""];
+  const decision = SCRIPT_DECISIONS[scriptStatus(production.metadata)];
   const capValue = Number(cap);
   const capValid = Number.isFinite(capValue) && capValue > 0;
+  const stoppedBy = status === "in_production" && stopped ? capStop(production) : null;
+  // The cap can only be raised where the studio is waiting for that answer.
+  const canRaiseCap =
+    (status === "brief_locked" && Boolean(production.metadata.cost_hold)) || stoppedBy === "production";
+  const raiseValid = capValid && (stoppedBy === null || capValue > (production.cost_cap_usd ?? 0));
 
   return (
     <section className="panel producer-update" aria-label="Producer">
@@ -67,7 +71,6 @@ export function ProducerUpdate({
           </div>
         )}
         {status === "brief_locked" && shots > 0 && (
-          <>
             <div className="inline-actions">
               <button type="button" className="primary-button" disabled={busy !== null} onClick={() => onProduce()}>
                 {busy === "produce" ? "Starting..." : "Make it"}
@@ -76,28 +79,36 @@ export function ProducerUpdate({
                 {busy === "script" ? "Writing..." : "Rewrite script"}
               </button>
             </div>
-            <div className="field-row">
-              <div className="field">
-                <label htmlFor="estimate-cap">Approved cap (USD)</label>
-                <input
-                  id="estimate-cap"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={cap}
-                  onChange={(event) => onCapChange(event.target.value)}
-                />
-              </div>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={busy !== null || !capValid}
-                onClick={() => onApprove(capValue)}
-              >
-                Approve estimate
-              </button>
+        )}
+        {stoppedBy && (
+          <SystemMessage tone="warning" title="The spending cap stopped the shoot">
+            {stoppedBy === "production"
+              ? `The next clip would go over the ${usd(production.cost_cap_usd)} cap for this production. Raise the cap, then carry on.`
+              : "The next clip would go over the studio's monthly cap. Raise STUDIO_MONTHLY_CAP_USD in the studio's settings file and restart, or carry on next month."}
+          </SystemMessage>
+        )}
+        {canRaiseCap && (
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="estimate-cap">Approved cap (USD)</label>
+              <input
+                id="estimate-cap"
+                type="number"
+                min={0}
+                step="0.01"
+                value={cap}
+                onChange={(event) => onCapChange(event.target.value)}
+              />
             </div>
-          </>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={busy !== null || !raiseValid}
+              onClick={() => onApprove(capValue)}
+            >
+              {stoppedBy ? "Raise the cap" : "Approve estimate"}
+            </button>
+          </div>
         )}
 
         {waitingArt.length > 0 && (

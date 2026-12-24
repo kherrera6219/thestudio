@@ -1861,6 +1861,22 @@
           },
           {
             "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Range"
+            }
+          },
+          {
+            "in": "header",
             "name": "x-api-key",
             "required": false,
             "schema": {

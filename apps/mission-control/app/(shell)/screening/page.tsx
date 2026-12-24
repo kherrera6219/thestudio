@@ -20,10 +20,11 @@ import {
   type StudioActs,
   type StudioMasters,
   type StudioProduction,
+  type StudioShot,
 } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
-import { productionStatusLabel, productionStatusTone, timelineSegments, type TimelineSegment } from "../../lib/studio";
+import { masterShots, productionStatusLabel, productionStatusTone, timelineSegments } from "../../lib/studio";
 import { useLoadData } from "../../lib/use-load-data";
 
 const SCREENING_STATUSES = ["in_review", "in_production", "delivered"] as const;
@@ -38,7 +39,7 @@ export default function ScreeningPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [timeline, setTimeline] = useState<TimelineSegment[]>([]);
+  const [plannedShots, setPlannedShots] = useState<StudioShot[]>([]);
   // Features (build-out PR 13): each act is screened on its own before the film.
   const [acts, setActs] = useState<StudioActs | null>(null);
   const playerRef = useRef<HTMLVideoElement | null>(null);
@@ -68,7 +69,7 @@ export default function ScreeningPage() {
     setShownId(selectedId);
     setMasters(null);
     setActionError(null);
-    setTimeline([]);
+    setPlannedShots([]);
     setActs(null);
   }
 
@@ -80,7 +81,7 @@ export default function ScreeningPage() {
     getStudioProduction(selectedId)
       .then((detail) => {
         if (!cancelled) {
-          setTimeline(timelineSegments(detail.scenes.flatMap((scene) => scene.shots)));
+          setPlannedShots(detail.scenes.flatMap((scene) => scene.shots));
         }
       })
       .catch(() => undefined);
@@ -143,6 +144,7 @@ export default function ScreeningPage() {
   }
 
   const activeMaster = masters?.masters.find((m) => m.asset_id === activeMasterId) ?? null;
+  const timeline = timelineSegments(masterShots(activeMaster, plannedShots));
   const inReview = masters?.status === "in_review";
   // Notes on an earlier render say nothing about this one.
   const finalReview =

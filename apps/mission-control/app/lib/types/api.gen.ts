@@ -1642,6 +1642,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                Range?: string | null;
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
             };
