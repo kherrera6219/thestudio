@@ -1,8 +1,8 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.4
-Last updated: 2026-12-23
+Document version: 2.5
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
 
@@ -228,7 +228,7 @@ effects when its key is present.
 |---|---|
 | PostgreSQL 16 (`ulr`, through PgBouncer) | Productions, scenes, shots, takes, assets, spend reservations, benchmark runs, film playbooks, agent heartbeats and action events, the LLM cost ledger, audit tables |
 | Object store (SeaweedFS, S3 API) | Media: references, takes, voice, music, effects, captions, masters, thumbnails |
-| Redis 7 (TLS) | The state stream for live updates, protocol bus streams, task locks |
+| Redis 8 (TLS) | The state stream for live updates, protocol bus streams, task locks |
 | Qdrant | Running and health-checked, but no studio code writes to it yet (carried over from theFactory's knowledge lake) |
 | Neo4j | The same: running and health-checked, unused by the studio so far |
 
