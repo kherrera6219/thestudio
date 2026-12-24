@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Inter, JetBrains_Mono } from "next/font/google";
+
+import { THEME_SCRIPT } from "./lib/theme";
 import "./globals.css";
 
 const displayFont = Inter({
@@ -19,7 +21,7 @@ const monoFont = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "theStudio — Studio Console",
-  description: "Multi-agent AI software manufacturing system — mission intake, orchestration, and operator control.",
+  description: "AI film studio: talk an idea through with the Producer, follow the shoot and screen the cut.",
 };
 
 type RootLayoutProps = {
@@ -44,16 +46,16 @@ export default function RootLayout({ children }: RootLayoutProps) {
   ].join("; ") + ";";
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${displayFont.variable} ${monoFont.variable}`} suppressHydrationWarning>
       <head>
         {/* CSP for standalone/Electron builds. */}
         <meta
           httpEquiv="Content-Security-Policy"
           content={cspContent}
         />
-
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className={`${displayFont.variable} ${monoFont.variable}`}>
+      <body>
         <a className="skip-link" href="#main-content">
           Skip to main content
         </a>

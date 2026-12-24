@@ -35,6 +35,7 @@ class ProduceBody(VaultBody):
 class ProducerBody(VaultBody):
     message: str = Field(min_length=1, max_length=4000)
     history: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
+    answers: dict[str, str] = Field(default_factory=dict, max_length=20)
 
 
 class LockBody(BaseModel):

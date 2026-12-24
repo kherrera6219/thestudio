@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { getOperationsAgents, listStudioProductions, type StudioProduction } from "../lib/api-client";
 import { formatDateTime } from "../lib/format";
 import { NAV_GROUPS } from "../lib/navigation";
+import { Icon } from "./icons";
 import { productionStatusLabel } from "../lib/studio";
 
 const DEBOUNCE_MS = 180;
@@ -23,8 +24,8 @@ const NAV_SHORTCUTS: Record<string, string> = {
 /** Icons for nav groups. */
 const GROUP_ICONS: Record<string, string> = {
   Studio: "⟳",
-  Observability: "◉",
-  Configuration: "⚙",
+  Monitor: "◉",
+  System: "⚙",
 };
 
 type PaletteItem = {
@@ -157,7 +158,7 @@ export function CommandPalette() {
       {
         id: "action-shortcuts",
         group: "Actions",
-        label: "Open Keyboard Shortcuts",
+        label: "Keyboard shortcuts",
         sublabel: "See all keyboard shortcuts",
         shortcut: "Ctrl+?",
         icon: "⌨",
@@ -168,7 +169,7 @@ export function CommandPalette() {
       {
         id: "action-refresh",
         group: "Actions",
-        label: "Refresh Page",
+        label: "Refresh page",
         sublabel: "Hard reload current view",
         shortcut: "Ctrl+R",
         icon: "↺",
@@ -210,7 +211,7 @@ export function CommandPalette() {
       .slice(0, MAX_RESULTS_PER_GROUP)
       .map((a) => ({
         id: `agent-${a.agent_id}`,
-        group: "Agents",
+        group: "Crew",
         label: a.name,
         sublabel: `${a.state} · ${a.pod}`,
         icon: "◈",
@@ -277,7 +278,7 @@ export function CommandPalette() {
       <div className="cmd-palette">
         {/* Search input */}
         <div className="cmd-palette-input-wrap">
-          <span className="cmd-palette-icon" aria-hidden="true">⌕</span>
+          <Icon name="search" />
           <input
             ref={inputRef}
             type="text"
@@ -387,7 +388,7 @@ export function CommandPaletteTrigger() {
   }
   return (
     <button type="button" className="cmd-palette-trigger" onClick={open} title="Open command palette (Ctrl+K)">
-      <span className="cmd-palette-trigger-icon" aria-hidden="true">⌕</span>
+      <Icon name="search" size={16} />
       <span className="cmd-palette-trigger-label">Search…</span>
       <kbd className="cmd-palette-trigger-badge">Ctrl+K</kbd>
     </button>

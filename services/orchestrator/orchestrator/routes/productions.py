@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -29,7 +30,7 @@ from .. import (
 )
 from .. import storage_productions as sp
 from ..auth import AuthContext
-from ..studio import activity, art, rights, status_sheet
+from ..studio import activity, art, producer, rights, status_sheet
 from ..studio import bible as story_bible
 from ..studio import production_records as pr
 from ..studio import script as sc
@@ -72,7 +73,10 @@ class BriefLockRequest(BaseModel):
 
 class ProducerMessage(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
+    # Used only until the production has a saved conversation of its own.
     history: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
+    # Picks from the question cards, keyed by question id.
+    answers: dict[str, str] = Field(default_factory=dict, max_length=20)
     # Provider keys for this call only; never stored.
     vault: dict[str, str] = Field(default_factory=dict)
 
@@ -366,13 +370,15 @@ async def producer_message(
         raise HTTPException(status_code=404, detail="production not found")
     if current["status"] != "draft":
         raise HTTPException(status_code=409, detail="the brief is locked; re-open it to change it")
+    saved = producer.stored_conversation(current.get("metadata"))
     with activity.for_production(pid):
         turn = await _with_vault(
             payload.vault,
             lambda: studio_intake.producer_turn(
                 brief={"title": current["title"], **(current["brief"] or {})},
                 message=payload.message,
-                history=payload.history,
+                history=saved.get("chat") or payload.history,
+                answers=payload.answers,
             ),
         )
     runtime = turn.brief.get("target_runtime_s")
@@ -380,18 +386,36 @@ async def producer_message(
         runtime_value = float(runtime) if runtime not in (None, "") else None
     except TypeError, ValueError:
         runtime_value = None
-    updated = await _call(
+    new_runtime = runtime_value if runtime_value and runtime_value > 0 else None
+    estimate = _runtime_estimate(
+        {
+            "brief": turn.brief,
+            "target_runtime_s": new_runtime or current.get("target_runtime_s"),
+        }
+    )
+    await _call(
         request,
         sp.update_production,
         pid,
         brief=turn.brief,
         title=str(turn.brief.get("title") or "").strip() or None,
-        target_runtime_s=runtime_value if runtime_value and runtime_value > 0 else None,
+        target_runtime_s=new_runtime,
+        metadata={
+            "producer": {
+                **producer.conversation_after(
+                    current.get("metadata"),
+                    payload.message,
+                    turn,
+                    datetime.now(UTC).isoformat(),
+                ),
+                "estimate": estimate,
+            }
+        },
     )
     return {
         "production_id": pid,
         **turn.to_dict(),
-        "estimate": _runtime_estimate(updated),
+        "estimate": estimate,
     }
 
 

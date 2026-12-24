@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 
 import { getGatewayHealth } from "../lib/api-client";
 import { electronGetAppVersion, isElectron } from "../lib/electron-bridge";
@@ -45,11 +44,6 @@ export function ShellFooter() {
               : "Checking runtime…"}
         </span>
       </div>
-      <nav className="shell-footer-links" aria-label="Footer navigation">
-        <Link href="/settings">Settings</Link>
-        <Link href="/productions">Productions</Link>
-        <Link href="/audit">Audit &amp; Compliance</Link>
-      </nav>
     </footer>
   );
 }

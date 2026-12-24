@@ -7,11 +7,9 @@ import { GuidedTour } from "../components/guided-tour";
 import { KeyboardShortcuts } from "../components/keyboard-shortcuts";
 import { NotificationBell } from "../components/notification-bell";
 import { ReconnectBanner } from "../components/reconnect-banner";
+import { ShellBrand } from "../components/shell-brand";
 import { ShellFooter } from "../components/shell-footer";
-import { ShellHeaderMeta } from "../components/shell-header-meta";
 import { ShellNav } from "../components/shell-nav";
-
-import { StatusBadge } from "../components/status";
 
 type ShellLayoutProps = {
   children: ReactNode;
@@ -26,34 +24,20 @@ export default function ShellLayout({ children }: ShellLayoutProps) {
       <ReconnectBanner isVisible={false} status="retrying" />
 
       <aside className="shell-sidebar">
-        <div className="shell-brand">
-          <p className="eyebrow">theStudio</p>
-          <h2>Studio Console</h2>
-          <p className="muted">AI film studio, run from your desk</p>
-        </div>
+        <ShellBrand />
         <ShellNav />
       </aside>
 
       <div className="shell-main-column">
         <header className="shell-header">
-          <ShellHeaderMeta />
           <div className="shell-header-search">
             <CommandPaletteTrigger />
           </div>
           <div className="shell-header-actions">
-            <StatusBadge
-              tone="warning"
-              label="Offline-capable shell. Live data still requires API keys and a running local runtime."
-            >
-              Runtime Shell
-            </StatusBadge>
             {/* 5A — Notification bell */}
             <NotificationBell />
             <Link href="/productions" className="primary-button shell-link-button">
               New production
-            </Link>
-            <Link href="/screening" className="secondary-button shell-link-button">
-              Screening
             </Link>
           </div>
         </header>

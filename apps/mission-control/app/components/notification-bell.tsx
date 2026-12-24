@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
+import { Icon } from "./icons";
 import { listOperationsAlerts } from "../lib/api-client";
 import { formatDateTime } from "../lib/format";
 import type { OperationsAlertRecord } from "../lib/types";
@@ -36,7 +37,7 @@ export function NotificationBell() {
           (a) => a.state === "open" && a.severity === "critical",
         );
         for (const alert of critical.slice(0, 2)) {
-          new Notification(`⚠ Mission Control — Critical Alert`, {
+          new Notification(`theStudio: critical alert`, {
             body: alert.title,
             tag: alert.alert_id,
           });
@@ -103,7 +104,7 @@ export function NotificationBell() {
         aria-haspopup="dialog"
         onClick={handleOpen}
       >
-        <span className="notif-bell-icon" aria-hidden="true">🔔</span>
+        <Icon name="alert" size={20} />
         {openCount > 0 && (
           <span className="notif-badge" aria-hidden="true">
             {openCount > 9 ? "9+" : openCount}
@@ -154,7 +155,7 @@ export function NotificationBell() {
                   </p>
                   {alert.mission_ids && alert.mission_ids.length > 0 ? (
                     <p className="notif-alert-rec">
-                      Missions: {alert.mission_ids.slice(0, 4).map((id) => id.slice(0, 16)).join(", ")}
+                      Productions: {alert.mission_ids.slice(0, 4).map((id) => id.slice(0, 16)).join(", ")}
                       {alert.mission_ids.length > 4 ? ` +${alert.mission_ids.length - 4} more` : ""}
                     </p>
                   ) : alert.recommendation ? (

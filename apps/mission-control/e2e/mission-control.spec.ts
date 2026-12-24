@@ -694,13 +694,13 @@ test("operations views render runtime and agent persona detail", async ({ page }
   await setupMissionControlApiMocks(page);
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Studio", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Runtime Health" })).toBeVisible();
-  await expect(page.getByText("Gateway readiness")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Studio services" })).toBeVisible();
+  await expect(page.getByText("Gateway", { exact: true })).toBeVisible();
 
   await page.goto("/agents");
-  await expect(page.getByRole("heading", { name: "Studio Crew" })).toBeVisible();
-  await expect(page.getByText("Total agents")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Crew", exact: true })).toBeVisible();
+  await expect(page.getByText("Roles on the crew")).toBeVisible();
   // All rows render (no windowing); busy means a step is really running.
   await expect(page.getByText(/busy only while one of its steps is running/i)).toBeVisible();
   await page.getByRole("button", { name: /Agent One PM/i }).first().click();
@@ -717,7 +717,7 @@ test("settings and vault flows are regression covered", async ({ page }) => {
   await setupMissionControlApiMocks(page);
 
   await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Local Runtime and Integrations" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
   const slotRow = page.locator("tr", { hasText: "AGENT-01-PM-API-KEY" });
   await slotRow.getByRole("button", { name: "Configure" }).click();
@@ -752,7 +752,7 @@ test("accessibility checks pass on studio pages", async ({ page }) => {
   await setupMissionControlApiMocks(page);
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Studio", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.locator(".skip-link")).toBeFocused();
   const homeA11y = await new AxeBuilder({ page }).analyze();
@@ -762,4 +762,42 @@ test("accessibility checks pass on studio pages", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Productions", exact: true })).toBeVisible();
   const listA11y = await new AxeBuilder({ page }).analyze();
   expect(listA11y.violations).toEqual([]);
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`every page passes the accessibility check in ${colorScheme} mode`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme });
+    await setupMissionControlApiMocks(page);
+
+    const found: string[] = [];
+    for (const path of ["/", "/productions", "/screening", "/agents", "/protocol-bus", "/alerts", "/databases", "/audit", "/settings"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      found.push(...violations.map((v) => `${path} ${v.id}: ${v.nodes.map((node) => node.target.join(" ")).join(", ")}`));
+    }
+    expect(found).toEqual([]);
+  });
+}
+
+test("the color mode can be chosen in Settings and is remembered", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await setupMissionControlApiMocks(page);
+
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the menu can be used in a narrow window", async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 900 });
+  await setupMissionControlApiMocks(page);
+
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Productions" }).click();
+  await expect(page).toHaveURL(/\/productions$/);
 });

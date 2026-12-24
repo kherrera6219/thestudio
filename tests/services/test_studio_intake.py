@@ -117,6 +117,51 @@ def test_parse_producer_response() -> None:
     assert updates == {}
 
 
+def test_parse_producer_response_keeps_the_impact_line() -> None:
+    _, _, questions = producer.parse_producer_response(
+        {"reply": "ok", "questions": [{"question": "Who is it for?", "impact": "Sets the pace."}]}
+    )
+    assert questions[0]["impact"] == "Sets the pace."
+
+
+def test_answer_updates_read_picks_without_a_model() -> None:
+    assert producer.answer_updates("nope") == {}
+    assert producer.answer_updates(
+        {
+            "visual_style": "Animation",
+            "content_type": "music video",
+            "audience": " Families ",
+            "tone": "",
+            "ending": "The boat gets home",
+        }
+    ) == {"visual_style": "animation", "content_type": "music_video", "audience": "Families"}
+    assert producer.answer_updates({"visual_style": "claymation"}) == {}
+    tier = producer.tier_clarifying_question()
+    for option, key in zip(tier["options"], ("short", "episode", "feature"), strict=True):
+        picked = producer.answer_updates({tier["id"]: option})
+        assert picked == {"tier": key, "target_runtime_s": producer.TIER_START_RUNTIME_S[key]}
+        _, issues = producer.normalize_brief({"title": "T", "logline": "x", **picked})
+        assert issues == []
+    assert producer.answer_updates({"target_runtime_s": "75 seconds"}) == {"target_runtime_s": 75}
+    assert producer.answer_updates({"target_runtime_s": "2 min"}) == {"target_runtime_s": 120}
+    assert producer.answer_updates({"target_runtime_s": "0"}) == {}
+    assert producer.answer_updates({"target_runtime_s": "soon"}) == {}
+
+
+def test_conversation_is_saved_and_capped() -> None:
+    turn = producer.ProducerTurn(reply="Hello", questions=[{"id": "tone"}], issues=["x"])
+    saved: dict = {}
+    for index in range(40):
+        saved = {"producer": producer.conversation_after(saved, f"m{index}", turn, "2026-12-24")}
+    chat = producer.stored_conversation(saved)["chat"]
+    assert len(chat) == producer.MAX_STORED_TURNS
+    assert chat[-2] == {"role": "user", "content": "m39", "at": "2026-12-24"}
+    assert chat[-1]["role"] == "producer"
+    assert producer.stored_conversation(saved)["questions"] == [{"id": "tone"}]
+    assert producer.stored_conversation(None) == {}
+    assert producer.stored_conversation({"producer": "bad"}) == {}
+
+
 def test_finish_turn_asks_for_what_is_missing() -> None:
     turn = producer.finish_turn(
         current={}, updates={}, reply=None, questions=None, source="fallback"
@@ -267,6 +312,20 @@ def test_producer_turn_uses_model_then_falls_back(monkeypatch) -> None:
     assert turn.source == "fallback"
 
 
+def test_picked_answers_count_without_a_model(monkeypatch) -> None:
+    monkeypatch.setattr(llm, "_call_with_agent_system", _fake_call(None))
+    turn = asyncio.run(
+        intake.producer_turn(
+            brief={"title": "Paper Boat", "logline": "A boat"},
+            message="What should it look like? Animation",
+            history=[],
+            answers={"visual_style": "animation"},
+        )
+    )
+    assert turn.brief["visual_style"] == "animation" and "synopsis" not in turn.brief
+    assert "visual_style" not in [q["id"] for q in turn.questions]
+
+
 def test_review_rights_model_and_phrase_only(monkeypatch) -> None:
     brief = {"title": "Boat", **GOOD_BRIEF}
     monkeypatch.setattr(llm, "_call_with_agent_system", _fake_call({"flags": []}))
@@ -315,7 +374,10 @@ def test_producer_chat_rights_and_lock_routes(client, db, monkeypatch) -> None:
     assert body["source"] == "fallback" and body["estimate"]["basis"] == "runtime"
     assert any(q["id"] == "production_tier" for q in body["questions"])
     stored = client.get(f"/internal/productions/{pid}").json()
-    assert "vault" not in str(stored)
+    assert "vault" not in str(stored) and "test-only" not in str(stored)
+    saved = stored["metadata"]["producer"]
+    assert [line["role"] for line in saved["chat"]] == ["user", "producer"]
+    assert saved["questions"] == body["questions"] and saved["estimate"] == body["estimate"]
 
     monkeypatch.setattr(
         llm,
@@ -335,6 +397,8 @@ def test_producer_chat_rights_and_lock_routes(client, db, monkeypatch) -> None:
     )
     second = client.post(f"/internal/productions/{pid}/producer", json={"message": "90s"}).json()
     assert second["source"] == "model" and second["brief_issues"] == []
+    saved = client.get(f"/internal/productions/{pid}").json()["metadata"]["producer"]
+    assert len(saved["chat"]) == 4 and saved["chat"][-1]["content"] == "90 seconds, animated."
     estimate = client.get(f"/internal/productions/{pid}/estimate").json()
     assert estimate["planned_shots"] == 15 and estimate["total_usd"] > 16
 

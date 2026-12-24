@@ -1,57 +1,63 @@
 /* Generated from ../../assets/design-tokens/tokens.css. Do not edit manually. */
+/* theStudio design tokens. Guide: docs/DESIGN_SYSTEM.md
+   Each color is light-dark(light, dark). The page follows Windows' light or dark
+   mode unless the person picks one in Settings (data-theme on <html>). */
 :root {
-  --hgr-bg: #0f172a;
-  --hgr-bg-surface: #1e293b;
-  --hgr-bg-elevated: #253347;
-  --hgr-panel: #1e293bcc;
-  --hgr-ink: #f1f5f9;
-  --hgr-ink-muted: #94a3b8;
-  --hgr-ink-dim: #64748b;
-  --hgr-accent: #8b5cf6;
-  --hgr-accent-strong: #7c3aed;
-  --hgr-accent-dim: #6d28d9;
-  --hgr-accent-glow: rgba(139, 92, 246, 0.15);
-  --hgr-success: #10b981;
-  --hgr-success-bg: rgba(16, 185, 129, 0.12);
-  --hgr-danger: #ef4444;
-  --hgr-danger-bg: rgba(239, 68, 68, 0.12);
-  --hgr-warning: #f59e0b;
-  --hgr-warning-bg: rgba(245, 158, 11, 0.12);
-  --hgr-info: #38bdf8;
-  --hgr-info-bg: rgba(56, 189, 248, 0.12);
-  --hgr-border: #334155;
-  --hgr-border-strong: #475569;
-  --hgr-ring: rgba(139, 92, 246, 0.5);
+  color-scheme: light dark;
 
-  --color-brand-violet: #8b5cf6;
-  --color-brand-blue: #3b82f6;
-  --color-brand-teal: #0d9488;
-  --color-brand-amber: #f59e0b;
+  /* Surfaces, back to front */
+  --ts-bg: light-dark(#e9eff7, #151a21);
+  --ts-layer: light-dark(#f7fafd, #1b2129);
+  --ts-surface: light-dark(#ffffff, #232a34);
+  --ts-elevated: light-dark(#f1f5fa, #2c3541);
+  --ts-code: light-dark(#f1f5fa, #11161c);
 
-  --color-pod-a: #f97316;
-  --color-pod-b: #71717a;
-  --color-pod-c: #1e40af;
-  --color-pod-d: #0d9488;
+  /* Text */
+  --ts-ink: light-dark(#1a1d21, #f5f7fa);
+  --ts-ink-muted: light-dark(#525d6b, #b6bfcb);
+  --ts-ink-dim: light-dark(#5d6876, #93a0b0);
 
-  --color-semantic-success: #10b981;
-  --color-semantic-warning: #f59e0b;
-  --color-semantic-error: #ef4444;
-  --color-semantic-info: #3b82f6;
+  /* Studio blue */
+  --ts-accent: light-dark(#0067c0, #4cc2ff);
+  --ts-accent-hover: light-dark(#1a76c6, #47b1e8);
+  --ts-accent-pressed: light-dark(#3183ca, #42a1d2);
+  --ts-on-accent: light-dark(#ffffff, #00233a);
+  --ts-accent-text: light-dark(#005a9e, #8ad8ff);
+  --ts-accent-soft: light-dark(#dfecf9, #1d3a50);
+  --ts-ring: light-dark(#005fb8, #8ad8ff);
 
-  --bg-primary: #ffffff;
-  --bg-secondary: #f9fafb;
-  --text-primary: #111827;
-  --text-secondary: #6b7280;
-  --border-default: #e5e7eb;
+  /* Status: text color, then its fill */
+  --ts-success: light-dark(#0e6b0e, #7ed672);
+  --ts-success-bg: light-dark(#dff6dd, #1f3622);
+  --ts-warning: light-dark(#7a4a00, #ffd166);
+  --ts-warning-bg: light-dark(#fff4ce, #413418);
+  --ts-danger: light-dark(#b3261b, #ff9fa8);
+  --ts-danger-bg: light-dark(#fde7e9, #45272a);
+  --ts-danger-fill: #c42b1c;
+  --ts-info: light-dark(#005a9e, #8ad8ff);
+  --ts-info-bg: light-dark(#e3f0fb, #1a344a);
 
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-4: 1rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
+  /* Lines */
+  --ts-border: light-dark(#d9e1ea, #36404d);
+  --ts-border-strong: light-dark(#bcc7d3, #505d6d);
+  --ts-border-input: light-dark(#7e8a98, #93a0b0);
 
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* Depth */
+  --ts-smoke: rgb(0 0 0 / 0.45);
+  --ts-shadow-card: 0 1px 2px light-dark(rgb(20 40 70 / 0.07), rgb(0 0 0 / 0.25));
+  --ts-shadow-flyout: 0 8px 24px light-dark(rgb(20 40 70 / 0.18), rgb(0 0 0 / 0.45));
+
+  /* Type: the Windows ramp */
+  --ts-font-ui: "Segoe UI Variable Text", "Segoe UI", var(--font-display, "Inter"), system-ui, sans-serif;
+  --ts-font-display: "Segoe UI Variable Display", "Segoe UI", var(--font-display, "Inter"), system-ui, sans-serif;
+  --ts-font-code: "Cascadia Code", var(--font-mono, "JetBrains Mono"), monospace;
+  --ts-text-caption: 0.75rem;
+  --ts-text-body: 0.875rem;
+  --ts-text-body-large: 1.125rem;
+  --ts-text-subtitle: 1.25rem;
+  --ts-text-title: 1.75rem;
+
+  /* Shape: 4px for controls, 8px for cards and flyouts */
+  --ts-radius-control: 4px;
+  --ts-radius-card: 8px;
 }

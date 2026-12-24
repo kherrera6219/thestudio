@@ -1,8 +1,8 @@
 # Architecture Data Flows
 
 Document number: TS-2.02
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Developers, operators, and reviewers
 
@@ -29,11 +29,11 @@ sequenceDiagram
     participant O as Orchestrator
     participant L as Text model
     participant DB as PostgreSQL
-    C->>G: POST /v1/productions/{id}/producer (message, history, vault)
+    C->>G: POST /v1/productions/{id}/producer (message, answers, vault)
     G->>O: /internal/productions/{id}/producer
     O->>L: Producer prompt (studio/producer.py)
     L-->>O: proposed brief fields + reply
-    O->>DB: brief (editable fields only), status draft
+    O->>DB: brief (editable fields only), conversation, status draft
     C->>G: POST /rights-review
     O->>L: Legal reviews the brief text
     O->>DB: verdict bound to a digest of the brief

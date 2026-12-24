@@ -13,6 +13,7 @@ import {
   parseLiveStateStreamMessage,
 } from "../../lib/api-client";
 import { downloadJson } from "../../lib/export";
+import { plainName } from "../../lib/producer";
 import { formatDateTime } from "../../lib/format";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
 import type {
@@ -134,7 +135,7 @@ function mapEventToBusRecord(event: ProductionActivityEvent, index: number): Bus
     consumer: "derived (not a bus consumer)",
     message_type: event.event_type,
     topic: `production.status.${event.new_state.toLowerCase()}`,
-    summary: `${event.title || productionId}: ${event.event_type}`,
+    summary: event.title || productionId,
     priority: event.run_status?.startsWith("shoot_") ? "HIGH" : "NORMAL",
     payload: {
       production_id: productionId,
@@ -371,18 +372,16 @@ export default function ProtocolBusPage() {
   return (
     <div className="page shell-page">
       <PageHeader
-        compact
-        eyebrow="Protocol Bus"
-        title="Protocol Event Monitor"
-        description="Lane Activity is the real Protocol Bus. The table below is mission-state events with derived lane labels — not live bus subscribers."
+        title="Protocol bus"
+        description="The messages the crew send each other. Lane activity counts real bus messages; the table under it lists production changes."
       />
 
       <Panel
-        title="Stream Filters"
+        title="Filters"
         actions={
           <div className="inline-actions">
             <StatusBadge tone={isLive ? (transportMode === "stream" ? "healthy" : "warning") : "neutral"}>
-              {isLive ? `LIVE (${transportMode})` : "PAUSED"}
+              {isLive ? (transportMode === "stream" ? "Live" : "Live, checking every 2 s") : "Paused"}
             </StatusBadge>
             <button type="button" className="secondary-button" onClick={() => setIsLive((current) => !current)}>
               {isLive ? "Pause" : "Resume"}
@@ -430,7 +429,7 @@ export default function ProtocolBusPage() {
             Search
             <input
               type="search"
-              placeholder="Search by mission, topic, producer, type, or summary"
+              placeholder="Search by production, topic, producer, type, or summary"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -438,8 +437,8 @@ export default function ProtocolBusPage() {
         </div>
       </Panel>
 
-      <Panel title="Lane Activity" actions={<StatusBadge tone={laneActivity ? "healthy" : "warning"}>
-        {laneActivity ? "LIVE" : "UNAVAILABLE"}
+      <Panel title="Lane activity" actions={<StatusBadge tone={laneActivity ? "healthy" : "warning"}>
+        {laneActivity ? "Live" : "Unavailable"}
       </StatusBadge>}>
         {laneActivityError && !laneActivity && (
           <SystemMessage tone="warning" title="Lane activity is unavailable">
@@ -448,8 +447,7 @@ export default function ProtocolBusPage() {
           </SystemMessage>
         )}
         <p className="help-text">
-          Real per-lane Protocol Bus counters (PBLA-05) — queued/DLQ/dedup/replay totals reported
-          directly by protocol-bus-mcp, distinct from the mission-event-derived stream below.
+          Counted by the protocol bus itself. Dead letters are messages that could not be delivered.
         </p>
         <div className="table-wrap">
           <table className="data-table">
@@ -458,10 +456,10 @@ export default function ProtocolBusPage() {
               <tr>
                 <th scope="col">Lane</th>
                 <th scope="col">Queued</th>
-                <th scope="col">DLQ writes</th>
+                <th scope="col">Dead letters</th>
                 <th scope="col">Deduplicated</th>
                 <th scope="col">Replayed</th>
-                <th scope="col">DLQ depth</th>
+                <th scope="col">Dead letters waiting</th>
               </tr>
             </thead>
             <tbody>
@@ -484,7 +482,7 @@ export default function ProtocolBusPage() {
       </Panel>
 
       <Panel
-        title="Mission state events (derived)"
+        title="Production events"
         actions={
           <button
             type="button"
@@ -502,9 +500,8 @@ export default function ProtocolBusPage() {
         }
       >
         <p className="help-text">
-          Derived from mission lifecycle events. Protocol and consumer columns are
-          labels, not evidence that a lane consumer handled the message. EDCP is
-          off unless EVENT_DRIVEN_CONTROL_PLANE_ENABLED is set.
+          Derived from production status changes. The protocol is a label, not proof that a message
+          went through that lane.
         </p>
         {loading && <p className="muted">Loading recent protocol bus events...</p>}
         {error && (
@@ -515,7 +512,7 @@ export default function ProtocolBusPage() {
         )}
         <p className="muted">
           {filteredEvents.length} event{filteredEvents.length === 1 ? "" : "s"}
-          {showHeartbeats ? "" : " (agent heartbeats hidden)"} — scroll the table for older rows.{" "}
+          {showHeartbeats ? "" : " (agent heartbeats hidden)"}. Scroll the table for older rows.{" "}
           <label className="inline-toggle">
             <input
               type="checkbox"
@@ -534,24 +531,22 @@ export default function ProtocolBusPage() {
         >
           <table className="data-table">
             <caption className="sr-only">
-              Mission state events with derived protocol labels. Not the Protocol Bus send log.
+              Production events with derived protocol labels. Not the Protocol Bus send log.
             </caption>
             <thead>
               <tr>
-                <th scope="col">Timestamp</th>
+                <th scope="col">Time</th>
                 <th scope="col">Protocol</th>
                 <th scope="col">Producer</th>
-                <th scope="col">Consumer</th>
                 <th scope="col">Type</th>
-                <th scope="col">Topic</th>
                 <th scope="col">Priority</th>
-                <th scope="col">Summary</th>
+                <th scope="col">Production</th>
               </tr>
             </thead>
             <tbody>
               {virtualizedEvents.topSpacerHeight > 0 && (
                 <tr className="virtual-spacer" aria-hidden="true">
-                  <td colSpan={8} style={{ height: `${virtualizedEvents.topSpacerHeight}px` }} />
+                  <td colSpan={6} style={{ height: `${virtualizedEvents.topSpacerHeight}px` }} />
                 </tr>
               )}
               {virtualizedEvents.rows.map((event) => (
@@ -571,16 +566,14 @@ export default function ProtocolBusPage() {
                   <td>{formatDateTime(event.ts)}</td>
                   <td>{event.protocol}</td>
                   <td>{event.producer}</td>
-                  <td>{event.consumer ?? "-"}</td>
-                  <td>{event.message_type ?? "-"}</td>
-                  <td>{event.topic}</td>
-                  <td>{event.priority}</td>
+                  <td>{plainName(event.message_type ?? "")}</td>
+                  <td>{plainName(event.priority)}</td>
                   <td>{event.summary}</td>
                 </tr>
               ))}
               {virtualizedEvents.bottomSpacerHeight > 0 && (
                 <tr className="virtual-spacer" aria-hidden="true">
-                  <td colSpan={8} style={{ height: `${virtualizedEvents.bottomSpacerHeight}px` }} />
+                  <td colSpan={6} style={{ height: `${virtualizedEvents.bottomSpacerHeight}px` }} />
                 </tr>
               )}
             </tbody>

@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.4
-Last updated: 2026-12-23
+Document version: 2.5
+Last updated: 2026-12-24
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,16 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### A new look, and a Producer you can talk to (2026-12-24)
+
+- **Start with the idea.** Home and Productions open with one box, "What do you want to make?". The idea becomes the first message to the Producer and gives the production its working title.
+- **The Producer talks like theFactory's PM did.** It welcomes you, reacts to the idea and asks one or two questions as cards, with a suggested answer, what the choice changes and room for your own answer. "You decide the rest" accepts the suggestions.
+- **The conversation is saved** on the production (`metadata.producer`), so it survives a reload. Picked answers go straight into the brief, even when no language model answers (`answers` on `/producer`). If a message fails, your words stay in the box.
+- **The production page follows the work.** Conversation beside a live brief with estimate and suggested cap; after the lock, the Producer says where things are, with the next button beside it. A run that stopped can be carried on from the page.
+- **New design system** ([docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)): blue, in line with Windows 11, light and dark. It follows Windows, or your choice in Settings, Appearance.
+- **Every page restyled** in plain words, with factory wording, all-capitals labels and duplicate buttons removed. Agents is now Crew and the audit log is Activity log.
+- **Accessibility:** the Playwright suite runs axe on every page in both color modes.
 
 ### Film playbooks and a shared status sheet (2026-12-23)
 

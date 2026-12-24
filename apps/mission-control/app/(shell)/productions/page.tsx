@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { IdeaComposer } from "../../components/idea-composer";
 import { OperatorAuthErrorAction } from "../../components/operator-auth-error-action";
 import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { EmptyState, MetricCard, StatusBadge, SystemMessage } from "../../components/status";
 import {
-  createStudioProduction,
   getStudioSpend,
   listStudioProductions,
   type StudioProduction,
@@ -19,13 +18,10 @@ import { formatDateTime } from "../../lib/format";
 import { productionStatusLabel, productionStatusTone, usd } from "../../lib/studio";
 
 export default function ProductionsPage() {
-  const router = useRouter();
   const [productions, setProductions] = useState<StudioProduction[]>([]);
   const [spend, setSpend] = useState<StudioSpend | null>(null);
-  const [title, setTitle] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,69 +47,13 @@ export default function ProductionsPage() {
     };
   }, []);
 
-  async function create() {
-    const name = title.trim();
-    if (!name) {
-      return;
-    }
-    setCreating(true);
-    setError(null);
-    try {
-      const created = await createStudioProduction(name);
-      router.push(`/productions/detail?id=${encodeURIComponent(created.production_id)}`);
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Unable to create the production.");
-      setCreating(false);
-    }
-  }
-
   return (
     <div className="page shell-page">
       <PageHeader
-        compact
-        eyebrow="Studio"
         title="Productions"
-        description="Bring an idea to the Producer, lock the brief and budget, then let the studio make it."
       />
 
-      <Panel title="New production">
-        <form
-          className="inline-actions"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void create();
-          }}
-        >
-          <label htmlFor="new-production-title" className="sr-only">
-            Working title
-          </label>
-          <input
-            id="new-production-title"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Working title, for example: Paper Boat"
-            maxLength={300}
-          />
-          <button type="submit" className="primary-button" disabled={creating || !title.trim()}>
-            {creating ? "Creating..." : "Start with the Producer"}
-          </button>
-        </form>
-      </Panel>
-
-      {spend && (
-        <Panel title={`Spend this month (${spend.period})`}>
-          <div className="kpi-grid" aria-label="Monthly spend">
-            <MetricCard label="Spent" value={usd(spend.settled_usd)} />
-            <MetricCard label="Held for running jobs" value={usd(spend.reserved_usd)} />
-            <MetricCard
-              label="Monthly cap"
-              value={spend.monthly_cap_usd === null ? "None set" : usd(spend.monthly_cap_usd)}
-              tone={spend.remaining_usd !== null && spend.remaining_usd <= 0 ? "critical" : "neutral"}
-              detail={spend.remaining_usd === null ? undefined : `${usd(spend.remaining_usd)} left`}
-            />
-          </div>
-        </Panel>
-      )}
+      <IdeaComposer />
 
       <Panel title="All productions">
         {loading && <p className="muted">Loading productions...</p>}
@@ -125,7 +65,7 @@ export default function ProductionsPage() {
         )}
         {!loading && !error && productions.length === 0 && (
           <EmptyState title="No productions yet" compact>
-            Start one above. The Producer will ask what it needs to write the brief.
+            Say what you want to make above, and the Producer takes it from there.
           </EmptyState>
         )}
         <ul className="card-list" aria-label="Productions">
@@ -145,7 +85,8 @@ export default function ProductionsPage() {
                 <div>
                   <dt>Spent</dt>
                   <dd>
-                    {usd(production.cost_actual_usd)} of {usd(production.cost_cap_usd)}
+                    {usd(production.cost_actual_usd ?? 0)}
+                    {production.cost_cap_usd ? ` of ${usd(production.cost_cap_usd)}` : ", no cap yet"}
                   </dd>
                 </div>
                 <div>
@@ -157,6 +98,21 @@ export default function ProductionsPage() {
           ))}
         </ul>
       </Panel>
+
+      {spend && (
+        <Panel title={`Spend this month (${spend.period})`}>
+          <div className="kpi-grid" aria-label="Monthly spend">
+            <MetricCard label="Spent" value={usd(spend.settled_usd)} />
+            <MetricCard label="Held for running jobs" value={usd(spend.reserved_usd)} />
+            <MetricCard
+              label="Monthly cap"
+              value={spend.monthly_cap_usd === null ? "None set" : usd(spend.monthly_cap_usd)}
+              tone={spend.remaining_usd !== null && spend.remaining_usd <= 0 ? "critical" : "neutral"}
+              detail={spend.remaining_usd === null ? undefined : `${usd(spend.remaining_usd)} left`}
+            />
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }

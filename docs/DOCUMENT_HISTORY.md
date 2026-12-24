@@ -19,6 +19,15 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-1.13 | 1.0 | 2026-12-24 | docs/DESIGN_SYSTEM.md | First version: the console's design system and voice |
+| TS-0.10 | 2.5 | 2026-12-24 | CHANGELOG.md | New blue Windows-style console and the Producer conversation |
+| TS-1.09 | 2.1 | 2026-12-24 | docs/user/GETTING_STARTED.md | New blue Windows-style console and the Producer conversation |
+| TS-1.06 | 2.2 | 2026-12-24 | docs/setup/05-first-production.md | New blue Windows-style console and the Producer conversation |
+| TS-1.12 | 2.1 | 2026-12-24 | apps/mission-control/README.md | New blue Windows-style console and the Producer conversation |
+| TS-8.03 | 2.1 | 2026-12-24 | docs/ACCESSIBILITY_STATEMENT.md | Every page is checked with axe in light and dark mode |
+| TS-3.06 | 2.1 | 2026-12-24 | docs/MODELS_AND_DOMAIN_SCHEMA.md | Answers on the Producer message |
+| TS-2.02 | 2.1 | 2026-12-24 | docs/ARCHITECTURE_DATA_FLOWS.md | Answers and the saved Producer conversation |
+| TS-0.09 | 2.4 | 2026-12-24 | docs/STUDIO_FOUNDATION.md | The saved Producer conversation and answers |
 | TS-0.10 | 2.4 | 2026-12-23 | CHANGELOG.md | Film playbooks and the production status sheet |
 | TS-6.02 | 2.3 | 2026-12-23 | AGENTS.md | Film playbooks and the production status sheet |
 | TS-2.01 | 2.3 | 2026-12-23 | docs/ARCHITECTURE.md | Film playbooks and the production status sheet |

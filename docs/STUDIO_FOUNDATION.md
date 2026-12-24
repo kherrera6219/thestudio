@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.3
-Last updated: 2026-12-23
+Document version: 2.4
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -99,6 +99,11 @@ The person and the Producer build the brief together, one turn at a time, throug
 the Producer's reply, the questions still open, and a runtime-based estimate. Turns run
 on the Producer's own model route (`STUDIO-01-PRODUCER`, advanced tier) and fall back to a
 deterministic turn with no provider key, so intake always works.
+
+- **Saved conversation.** `metadata.producer` holds the last 60 messages, the open questions,
+  what is still missing and the estimate, so the console can show the conversation again.
+- **Picked answers.** `answers` maps a question's id to the option picked. They go into the
+  brief before the model runs (`producer.answer_updates`).
 
 - **Estimate at lock.** No shot list exists when the brief locks, so the Line Producer
   prices it from runtime and tier (`cost.estimate_from_runtime`): video with retakes,

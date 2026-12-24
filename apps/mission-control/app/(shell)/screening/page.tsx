@@ -23,27 +23,10 @@ import {
 } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
-import { timelineSegments, type TimelineSegment } from "../../lib/studio";
+import { productionStatusLabel, productionStatusTone, timelineSegments, type TimelineSegment } from "../../lib/studio";
 import { useLoadData } from "../../lib/use-load-data";
 
 const SCREENING_STATUSES = ["in_review", "in_production", "delivered"] as const;
-
-function statusTone(status: string): "healthy" | "warning" | "info" | "neutral" {
-  if (status === "delivered") {
-    return "healthy";
-  }
-  if (status === "in_review") {
-    return "warning";
-  }
-  if (status === "in_production") {
-    return "info";
-  }
-  return "neutral";
-}
-
-function statusLabel(status: string): string {
-  return status.replace(/_/g, " ");
-}
 
 export default function ScreeningPage() {
   const [productions, setProductions] = useState<StudioProduction[]>([]);
@@ -170,8 +153,6 @@ export default function ScreeningPage() {
   return (
     <div className="page shell-page">
       <PageHeader
-        compact
-        eyebrow="Screening"
         title="Screening room"
         description="Watch each rendered cut, then approve it for delivery or send it back with notes."
       />
@@ -206,7 +187,9 @@ export default function ScreeningPage() {
                     {production.title}
                   </button>
                 </h3>
-                <StatusBadge tone={statusTone(production.status)}>{statusLabel(production.status)}</StatusBadge>
+                <StatusBadge tone={productionStatusTone(production.status)}>
+                  {productionStatusLabel(production.status)}
+                </StatusBadge>
               </div>
               <p className="muted">Updated {formatDateTime(production.updated_at)}</p>
             </li>
@@ -217,12 +200,12 @@ export default function ScreeningPage() {
       {masters && (
         <Panel title="Cut">
           {masters.masters.length === 0 ? (
-            <EmptyState title="No master rendered yet" compact>
+            <EmptyState title="No cut rendered yet" compact>
               The cut appears here after the render step.
             </EmptyState>
           ) : (
             <>
-              <div className="filter-tabs" aria-label="Masters">
+              <div className="filter-tabs" role="group" aria-label="Versions of the cut">
                 {masters.masters.map((master) => (
                   <button
                     key={master.asset_id}

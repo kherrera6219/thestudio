@@ -102,9 +102,16 @@ async def producer_turn(
     brief: dict[str, Any],
     message: str,
     history: Any,
+    answers: dict[str, str] | None = None,
 ) -> prod.ProducerTurn:
-    """Run one Producer turn: update the draft brief and say what is still needed."""
+    """Run one Producer turn: update the draft brief and say what is still needed.
+
+    ``answers`` are picks from the question cards, keyed by question id. They go into the
+    brief first, so they count even when no model answers.
+    """
     text = str(message or "").strip()[: prod.MAX_MESSAGE_CHARS]
+    picked = prod.answer_updates(answers)
+    brief = prod.merge_brief(brief, picked)
     turns = prod.trim_history(history)
     _, issues = normalize_brief(brief or {})
     if text and _delegation().check_user_input(text, "producer intake"):
@@ -120,7 +127,8 @@ async def producer_turn(
             )
     return prod.finish_turn(
         current=brief,
-        updates=prod.fallback_updates(text, brief or {}),
+        # Answers already say which field they fill, so their text is not more story.
+        updates={} if answers else prod.fallback_updates(text, brief or {}),
         reply=None,
         questions=None,
         source="fallback",

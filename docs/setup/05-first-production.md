@@ -1,8 +1,8 @@
 # Step 05 — First Production
 
 Document number: TS-1.06  
-Document version: 2.1  
-Last updated: 2026-12-23  
+Document version: 2.2  
+Last updated: 2026-12-24  
 Status: Canonical  
 Audience: Operators
 
@@ -75,17 +75,18 @@ whole flow, the render and the screening room without spending anything.
 
 ## 5. The first real production
 
-1. Open **Productions** (`http://localhost:3200/productions`), give the production a title
-   and create it.
-2. Talk to the Producer: the idea, the platform (for example YouTube Shorts or TikTok), the
-   length (65 seconds to 2 minutes is the first target), the style and the tone. Answer its
-   open questions until **Still missing from the brief** is empty.
+1. Open the console (`http://localhost:3200`), say what you want to make and click
+   **Start with the Producer**.
+2. Talk it through: the platform (for example YouTube Shorts or TikTok), the length (65
+   seconds to 2 minutes is the first target), the look and the tone. Pick from the
+   Producer's suggestions, type your own or click **You decide the rest**, until **Needed
+   before we can start** is gone.
 3. Click **Run rights check**. Everything must be generated: no real people, no real
    footage, no copyrighted characters, music or logos.
-4. Set the production cap and click **Lock brief and cap**. The estimate is shown next to it.
+4. Set the production cap and click **Lock brief and cap**. The estimate and a suggested cap are shown next to it.
 5. Click **Write script and storyboard**. The **Creative plan** panel shows the Director's
    vision and the Production Designer's look. Read the script and the shot board. Use
-   **Rewrite script** with notes if it is not right.
+   **Rewrite script** if it is not right.
 6. If the shot-list estimate is over the cap, the production waits: raise the cap and
    click **Approve estimate**, or rewrite for fewer shots.
 7. Click **Make it**. The studio makes the reference images first, and the Art Reviewer

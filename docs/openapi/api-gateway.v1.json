@@ -166,6 +166,14 @@
       },
       "ProducerBody": {
         "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 20,
+            "title": "Answers",
+            "type": "object"
+          },
           "history": {
             "items": {
               "additionalProperties": true,

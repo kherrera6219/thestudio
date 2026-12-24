@@ -303,8 +303,8 @@ describe("episode screening helpers", () => {
   });
 
   it("labels cutdowns by their own label and masters by platform", () => {
-    expect(studioMasterLabel(master({ platform: "youtube", aspect_ratio: "16:9" }))).toBe("youtube 16:9");
-    expect(studioMasterLabel(master({}))).toBe("youtube");
+    expect(studioMasterLabel(master({ platform: "youtube", aspect_ratio: "16:9" }))).toBe("YouTube 16:9");
+    expect(studioMasterLabel(master({}))).toBe("YouTube");
     expect(
       studioMasterLabel(master({
         platform: "youtube_shorts", aspect_ratio: "9:16",

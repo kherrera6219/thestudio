@@ -1,7 +1,10 @@
+import type { IconName } from "../components/icons";
+
 export type NavItem = {
   href: string;
   label: string;
   description: string;
+  icon?: IconName;
 };
 
 export type NavGroup = {
@@ -18,25 +21,25 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Studio",
     items: [
-      { href: "/", label: "Home", description: "Studio overview and system health" },
-      { href: "/productions", label: "Productions", description: "Producer chat, brief, shot board and cost" },
-      { href: "/screening", label: "Screening", description: "Watch rendered cuts, approve or send notes" },
+      { href: "/", label: "Home", icon: "home", description: "Studio overview and system health" },
+      { href: "/productions", label: "Productions", icon: "productions", description: "Producer chat, brief, shot board and cost" },
+      { href: "/screening", label: "Screening", icon: "screening", description: "Watch rendered cuts, approve or send notes" },
     ],
   },
   {
-    label: "Observability",
+    label: "Monitor",
     items: [
-      { href: "/agents", label: "Agents", description: "The crew and who is working" },
-      { href: "/protocol-bus", label: "Protocol Bus", description: "Live protocol stream and filters" },
-      { href: "/alerts", label: "Alerts", description: "System alerts and health events" },
+      { href: "/agents", label: "Crew", icon: "crew", description: "The crew and who is working" },
+      { href: "/protocol-bus", label: "Protocol bus", icon: "bus", description: "Live protocol stream and filters" },
+      { href: "/alerts", label: "Alerts", icon: "alert", description: "System alerts and health events" },
     ],
   },
   {
-    label: "Configuration",
+    label: "System",
     items: [
-      { href: "/databases", label: "Databases", description: "Database health and diagnostics" },
-      { href: "/audit", label: "Audit Log", description: "Chronological system activity and event log" },
-      { href: "/settings", label: "Settings", description: "Local runtime and integration controls" },
+      { href: "/databases", label: "Databases", icon: "database", description: "Database health and diagnostics" },
+      { href: "/audit", label: "Activity log", icon: "log", description: "Chronological system activity and event log" },
+      { href: "/settings", label: "Settings", icon: "settings", description: "Local runtime and integration controls" },
     ],
   },
 ];

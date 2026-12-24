@@ -11,6 +11,7 @@ import {
   missionStateStreamUrl,
   parseLiveStateStreamMessage,
 } from "../../lib/api-client";
+import { plainName } from "../../lib/producer";
 import { formatDateTime } from "../../lib/format";
 import { useLastRefreshed } from "../../lib/use-last-refreshed";
 import type { OperationsAgentRecord, OperationsAgentsSnapshot } from "../../lib/types";
@@ -316,11 +317,48 @@ export default function AgentsPage() {
   return (
     <div className="page shell-page">
       <PageHeader
-        compact
-        eyebrow="Agents"
-        title="Studio Crew"
+        title="Crew"
         description="The studio's roles, how each one does its job, and who is working on a production now."
       />
+
+      {/* Suppress snapshot + distribution panels entirely when telemetry is unavailable */}
+      {error && (
+        <SystemMessage
+          tone="critical"
+          title="Agent telemetry is unavailable"
+          action={
+            <Link href="/settings" className="secondary-button shell-link-button">
+              Configure in Settings →
+            </Link>
+          }
+        >
+          {error} Ensure the backend gateway is running and API keys are configured.
+        </SystemMessage>
+      )}
+
+      {!error && <Panel title="At a glance">
+        {loading && <p className="muted">Loading studio workload summary...</p>}
+        {!loading && snapshot && (
+          <ul className="summary-list">
+            <li>
+              <strong>Roles on the crew</strong>
+              <span>{snapshot.total_agents}</span>
+            </li>
+            <li>
+              <strong>Productions in progress</strong>
+              <span>{snapshot.production_backlog.active}</span>
+            </li>
+            <li>
+              <strong>Waiting on you</strong>
+              <span>{snapshot.production_backlog.waiting_on_you.length}</span>
+            </li>
+            <li>
+              <strong>Delivered</strong>
+              <span>{snapshot.production_backlog.status_counts.delivered ?? 0}</span>
+            </li>
+          </ul>
+        )}
+      </Panel>}
 
       <Panel title="Filters">
         <div className="inline-actions" style={{ marginBottom: "0.75rem" }}>
@@ -348,7 +386,7 @@ export default function AgentsPage() {
             <select value={tierFilter} onChange={(event) => setTierFilter(event.target.value)}>
               {tiers.map((tier) => (
                 <option key={tier} value={tier}>
-                  {tier === "ALL" ? "All tiers" : tier}
+                  {tier === "ALL" ? "All tiers" : plainName(tier)}
                 </option>
               ))}
             </select>
@@ -358,7 +396,7 @@ export default function AgentsPage() {
             <select value={podFilter} onChange={(event) => setPodFilter(event.target.value)}>
               {pods.map((pod) => (
                 <option key={pod} value={pod}>
-                  {pod === "ALL" ? "All departments" : pod}
+                  {pod === "ALL" ? "All departments" : plainName(pod)}
                 </option>
               ))}
             </select>
@@ -368,7 +406,7 @@ export default function AgentsPage() {
             <select value={stateFilter} onChange={(event) => setStateFilter(event.target.value)}>
               {states.map((state) => (
                 <option key={state} value={state}>
-                  {state === "ALL" ? "All states" : state}
+                  {state === "ALL" ? "All states" : plainName(state)}
                 </option>
               ))}
             </select>
@@ -376,20 +414,85 @@ export default function AgentsPage() {
         </div>
       </Panel>
 
-      <Panel title="Runtime Dependencies">
-        {error && (
-          <SystemMessage
-            tone="critical"
-            title="Agent telemetry is unavailable"
+      <Panel
+        title="Roles"
+        actions={lastSnapshotLabel ? <span className="last-refreshed">{lastSnapshotLabel}</span> : undefined}
+      >
+        <p className="muted">
+          {filteredAgents.length === agents.length
+            ? `${agents.length} agents.`
+            : `${filteredAgents.length} of ${agents.length} agents match the filters.`}{" "}
+          A role shows as busy only while one of its steps is running.
+          Last snapshot: {snapshot ? formatDateTime(snapshot.generated_at) : "n/a"}.
+        </p>
+        <div className="table-wrap">
+          <table className="data-table">
+            <caption className="sr-only">
+              Full agent roster with state, workload, and specialization.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Agent</th>
+                <th scope="col">Tier</th>
+                <th scope="col">Department</th>
+                <th scope="col">State</th>
+                <th scope="col">Workload</th>
+                <th scope="col">Specialties</th>
+                <th scope="col">How it works</th>
+                <th scope="col">Last heartbeat</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredAgents.map((agent) => (
+                <AgentRow
+                  key={agent.agent_id}
+                  agent={agent}
+                  onSelect={() => setSelectedAgent(agent)}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {filteredAgents.length === 0 && !loading && agents.length === 0 && (
+          <EmptyState
+            title="No runtime agents available"
             action={
               <Link href="/settings" className="secondary-button shell-link-button">
-                Configure in Settings →
+                Check Settings
               </Link>
             }
           >
-            {error} Ensure the backend gateway is running and API keys are configured.
-          </SystemMessage>
+            Ensure the backend gateway is running and reachable, then verify the API base URL.
+          </EmptyState>
         )}
+        {filteredAgents.length === 0 && !loading && agents.length > 0 && (
+          <EmptyState title="No agents match these filters" compact>
+            Try All roles, or clear the tier, department and state filters.
+          </EmptyState>
+        )}
+      </Panel>
+
+      <Panel title="Departments">
+        {!loading && snapshot && (
+          <ul className="summary-list">
+            {Object.entries(snapshot.pod_counts).map(([pod, count]) => (
+              <li key={pod}>
+                <strong>{plainName(pod)}</strong>
+                <span>{count === 1 ? "1 role" : `${count} roles`}</span>
+              </li>
+            ))}
+            {Object.keys(snapshot.pod_counts).length === 0 && (
+              <li>
+                <strong>No departments</strong>
+                <span>The roster is currently unavailable.</span>
+              </li>
+            )}
+          </ul>
+        )}
+      </Panel>
+
+      {!error && (
+        <Panel title="Services">
         {!error && snapshot && (
           <div role="alert" aria-live="polite">
             {!snapshot.runtime.consumer_running && (
@@ -466,123 +569,8 @@ export default function AgentsPage() {
             </li>
           </ul>
         )}
-      </Panel>
-
-      {/* Suppress snapshot + distribution panels entirely when telemetry is unavailable */}
-      {!error && <Panel title="Studio and Production Snapshot">
-        {loading && <p className="muted">Loading studio workload summary...</p>}
-        {!loading && snapshot && (
-          <ul className="summary-list">
-            <li>
-              <strong>Total agents</strong>
-              <span>{snapshot.total_agents}</span>
-            </li>
-            <li>
-              <strong>Productions in progress</strong>
-              <span>{snapshot.production_backlog.active}</span>
-            </li>
-            <li>
-              <strong>Waiting on you</strong>
-              <span>{snapshot.production_backlog.waiting_on_you.length}</span>
-            </li>
-            <li>
-              <strong>Delivered</strong>
-              <span>{snapshot.production_backlog.status_counts.delivered ?? 0}</span>
-            </li>
-          </ul>
-        )}
-      </Panel>}
-
-      {!error && <Panel title="State Distribution">
-        {!loading && snapshot && (
-          <ul className="summary-list">
-            {Object.entries(snapshot.state_counts).map(([state, count]) => (
-              <li key={state}>
-                <strong>{state}</strong>
-                <span>{count} agent(s)</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>}
-
-      <Panel
-        title="Agent Grid"
-        actions={lastSnapshotLabel ? <span className="last-refreshed">{lastSnapshotLabel}</span> : undefined}
-      >
-        <p className="muted">
-          {filteredAgents.length === agents.length
-            ? `${agents.length} agents.`
-            : `${filteredAgents.length} of ${agents.length} agents match the filters.`}{" "}
-          A role shows as busy only while one of its steps is running.
-          Last snapshot: {snapshot ? formatDateTime(snapshot.generated_at) : "n/a"}.
-        </p>
-        <div className="table-wrap">
-          <table className="data-table">
-            <caption className="sr-only">
-              Full agent roster with state, queue depth, workload, and specialization.
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Agent</th>
-                <th scope="col">Tier</th>
-                <th scope="col">Department</th>
-                <th scope="col">State</th>
-                <th scope="col">Queue</th>
-                <th scope="col">Workload</th>
-                <th scope="col">Specialties</th>
-                <th scope="col">How it works</th>
-                <th scope="col">Last heartbeat</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredAgents.map((agent) => (
-                <AgentRow
-                  key={agent.agent_id}
-                  agent={agent}
-                  onSelect={() => setSelectedAgent(agent)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {filteredAgents.length === 0 && !loading && agents.length === 0 && (
-          <EmptyState
-            title="No runtime agents available"
-            action={
-              <Link href="/settings" className="secondary-button shell-link-button">
-                Check Settings
-              </Link>
-            }
-          >
-            Ensure the backend gateway is running and reachable, then verify the API base URL.
-          </EmptyState>
-        )}
-        {filteredAgents.length === 0 && !loading && agents.length > 0 && (
-          <EmptyState title="No agents match these filters" compact>
-            Try All roles, or clear the tier, department and state filters.
-          </EmptyState>
-        )}
-      </Panel>
-
-      <Panel title="Departments">
-        {!loading && snapshot && (
-          <ul className="summary-list">
-            {Object.entries(snapshot.pod_counts).map(([pod, count]) => (
-              <li key={pod}>
-                <strong>{pod}</strong>
-                <span>{count} agent(s)</span>
-              </li>
-            ))}
-            {Object.keys(snapshot.pod_counts).length === 0 && (
-              <li>
-                <strong>No departments</strong>
-                <span>The roster is currently unavailable.</span>
-              </li>
-            )}
-          </ul>
-        )}
-      </Panel>
+        </Panel>
+      )}
 
       {selectedAgent && (
         <Panel
@@ -834,13 +822,12 @@ function AgentRow({
           )}
         </button>
       </td>
-      <td>{agent.model_tier ? `${agent.tier} · ${agent.model_tier} model` : agent.tier}</td>
-      <td>{agent.pod}</td>
+      <td>{plainName(agent.model_tier ? `${agent.tier}, ${agent.model_tier} model` : agent.tier)}</td>
+      <td>{plainName(agent.pod)}</td>
       <td>
         <span className={`status-dot ${stateClass}`} aria-hidden="true" />
-        {agent.state}
+        {plainName(agent.state)}
       </td>
-      <td>{agent.queue_depth}</td>
       <td>{agent.workload_pct}%</td>
       <td title={specialties}>{specialties}</td>
       <td>

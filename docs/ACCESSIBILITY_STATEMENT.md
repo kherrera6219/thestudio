@@ -1,8 +1,8 @@
 # Accessibility Statement — theStudio Console
 
 Document number: TS-8.03
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Draft; accessibility review required  
 Audience: Operators, users, accessibility reviewers, and legal reviewers
 
@@ -17,15 +17,14 @@ The current UI includes:
 - visible focus styles for interactive controls
 - reduced-motion handling in the global stylesheet
 - accessible status and alert messaging on the production and screening pages
-- automated axe checks on the agents, settings and studio pages in the Playwright suite
+- automated axe checks on every page, in light and dark mode, in the Playwright suite
+- light and dark color modes that follow the system or a choice in Settings
 - keyboard support for the global shortcuts dialog
 
 ## 3. Known Limitations
 
 The following areas still need improvement:
-- full end-to-end accessibility regression coverage across all routes
 - broader screen-reader validation across complex data tables
-- stronger consistency in tokenized visual styling across every page
 - more explicit accessibility review of newly added features before release
 - captions in masters come from the script's dialogue, timed per shot rather than to the audio; check them before publishing
 - the screening player's keyboard controls depend on the browser's native video controls
