@@ -700,6 +700,10 @@ export interface components {
         };
         /** ProducerBody */
         ProducerBody: {
+            /** Answers */
+            answers?: {
+                [key: string]: string;
+            };
             /** History */
             history?: {
                 [key: string]: unknown;

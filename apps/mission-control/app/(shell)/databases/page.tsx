@@ -76,7 +76,7 @@ function buildCards(summary: OperationsSummary | null, health: GatewayHealth | n
       name: "State Graph",
       engine: "PostgreSQL",
       status: dbHealthy ? "healthy" : "degraded",
-      details: dbHealthy ? "Mission and telemetry persistence ready." : "Database dependency unavailable.",
+      details: dbHealthy ? "Productions and history are being saved." : "Database dependency unavailable.",
       lastWrite,
     },
     adapterCard({
@@ -218,14 +218,12 @@ export default function DatabasesPage() {
   return (
     <div className="page shell-page">
       <PageHeader
-        compact
-        eyebrow="Database Health"
-        title="Data Plane Status"
-        description="Track the live readiness of the shared data systems used by the refinery control plane."
+        title="Databases"
+        description="Where the studio keeps its productions, media and messages, and whether each store is up."
       />
 
       <Panel
-        title="Health Overview"
+        title="Overview"
         actions={lastRefreshed ? <span className="last-refreshed">Updated {lastRefreshed}</span> : undefined}
       >
         {loading && <p className="muted">Collecting database diagnostics...</p>}
@@ -267,7 +265,7 @@ export default function DatabasesPage() {
         )}
       </Panel>
 
-      <Panel title="Database Cards">
+      <Panel title="Stores">
         <ul className="card-list">
           {cards.map((card) => (
             <li key={card.id} className={`info-card db-${card.status}`}>

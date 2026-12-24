@@ -1,7 +1,7 @@
 # Repository Build Map
 
-Document version: 2026.12.23
-Generated at: 2026-12-23T23:07:27+00:00
+Document version: 2026.12.24
+Generated at: 2026-12-24T07:13:56+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
@@ -15,7 +15,7 @@ This map is generated from the current filesystem so it can be reproduced and re
 ## Summary
 
 - Directories included: `148`
-- Files included: `1171`
+- Files included: `1188`
 
 ## Tree
 
@@ -71,13 +71,22 @@ thestudio
 │       │   │   │   └── page.tsx
 │       │   │   ├── productions
 │       │   │   │   ├── detail
-│       │   │   │   │   └── page.tsx
+│       │   │   │   │   ├── asset-library.tsx
+│       │   │   │   │   ├── brief-panel.tsx
+│       │   │   │   │   ├── creative-plan.tsx
+│       │   │   │   │   ├── page.tsx
+│       │   │   │   │   ├── producer-chat.tsx
+│       │   │   │   │   ├── producer-update.tsx
+│       │   │   │   │   ├── shot-board.tsx
+│       │   │   │   │   ├── side-panels.tsx
+│       │   │   │   │   └── stage-bar.tsx
 │       │   │   │   └── page.tsx
 │       │   │   ├── protocol-bus
 │       │   │   │   └── page.tsx
 │       │   │   ├── screening
 │       │   │   │   └── page.tsx
 │       │   │   ├── settings
+│       │   │   │   ├── appearance-panel.tsx
 │       │   │   │   ├── model-options.ts
 │       │   │   │   ├── model-recommendations.test.ts
 │       │   │   │   ├── model-recommendations.ts
@@ -115,6 +124,8 @@ thestudio
 │       │   │   ├── electron-titlebar.tsx
 │       │   │   ├── error-boundary.tsx
 │       │   │   ├── guided-tour.tsx
+│       │   │   ├── icons.tsx
+│       │   │   ├── idea-composer.tsx
 │       │   │   ├── keyboard-shortcuts.tsx
 │       │   │   ├── logout-button.tsx
 │       │   │   ├── notification-bell.tsx
@@ -123,8 +134,8 @@ thestudio
 │       │   │   ├── page-header.tsx
 │       │   │   ├── panel.tsx
 │       │   │   ├── reconnect-banner.tsx
+│       │   │   ├── shell-brand.tsx
 │       │   │   ├── shell-footer.tsx
-│       │   │   ├── shell-header-meta.tsx
 │       │   │   ├── shell-nav.tsx
 │       │   │   ├── status.test.ts
 │       │   │   ├── status.tsx
@@ -157,9 +168,13 @@ thestudio
 │       │   │   ├── navigation.ts
 │       │   │   ├── operator-auth-error.test.ts
 │       │   │   ├── operator-auth-error.ts
+│       │   │   ├── producer.test.ts
+│       │   │   ├── producer.ts
 │       │   │   ├── security.ts
 │       │   │   ├── studio.test.ts
 │       │   │   ├── studio.ts
+│       │   │   ├── theme.test.ts
+│       │   │   ├── theme.ts
 │       │   │   ├── types.ts
 │       │   │   ├── use-last-refreshed.ts
 │       │   │   └── use-load-data.ts
@@ -213,6 +228,7 @@ thestudio
 │       ├── .gitignore
 │       ├── .npmrc
 │       ├── .nvmrc
+│       ├── AGENTS.md
 │       ├── Dockerfile
 │       ├── eslint.config.mjs
 │       ├── lighthouserc.json
@@ -864,6 +880,7 @@ thestudio
 │   ├── CURRENT_TODO.md
 │   ├── DATA_CLASSIFICATION_POLICY.md
 │   ├── DEPLOYMENT_DR_PLAYBOOK.md
+│   ├── DESIGN_SYSTEM.md
 │   ├── DEVELOPER_GUIDE.md
 │   ├── DEVELOPER_ONBOARDING_GUIDE.md
 │   ├── DIAGRAM_STANDARDS.md
@@ -891,7 +908,7 @@ thestudio
 │   ├── PROTOCOL_ENVELOPES.md
 │   ├── README.md
 │   ├── RELEASE_TRUST_PROMOTION_GATE.md
-│   ├── REPOSITORY_BUILD_MAP_2026-12-23.md
+│   ├── REPOSITORY_BUILD_MAP_2026-12-24.md
 │   ├── ROUTES_REFERENCE.md
 │   ├── SCHEMA_REGISTRY_AND_VERSIONING.md
 │   ├── SECURITY_ALERT_REMEDIATION.md

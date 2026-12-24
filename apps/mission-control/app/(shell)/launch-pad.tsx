@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 
+import { IdeaComposer } from "../components/idea-composer";
 import { PageHeader } from "../components/page-header";
 import { Panel } from "../components/panel";
 import { EmptyState, MetricCard, StatusBadge, SystemMessage } from "../components/status";
@@ -78,59 +79,9 @@ export default function LaunchPad() {
 
   return (
     <div className="page shell-page">
-      <PageHeader
-        compact
-        eyebrow="Home"
-        title="Studio"
-        description="Bring an idea to the Producer, watch the studio make it, then screen and approve the cut."
-        actions={
-          <div className="inline-actions">
-            <Link href="/productions" className="primary-button shell-link-button">
-              New production
-            </Link>
-            <Link href="/screening" className="secondary-button shell-link-button">
-              Screening room
-            </Link>
-          </div>
-        }
-      />
+      <PageHeader title="Home" />
 
-      <Panel
-        title="Productions"
-        actions={lastRefreshedLabel ? <span className="last-refreshed">{lastRefreshedLabel}</span> : null}
-      >
-        {error && (
-          <SystemMessage
-            tone="critical"
-            title="The studio is unavailable"
-            action={
-              <Link href="/settings" className="secondary-button shell-link-button">
-                Open Settings
-              </Link>
-            }
-          >
-            The console is running, but the gateway did not answer. Check the runtime in Settings, then refresh.
-          </SystemMessage>
-        )}
-        <div className="kpi-grid" aria-label="Production counts">
-          <MetricCard label="Productions" value={error ? "-" : counts.total} loading={loading} tone="info" />
-          <MetricCard label="Briefing" value={error ? "-" : counts.briefing} loading={loading} />
-          <MetricCard label="In production" value={error ? "-" : counts.inProduction} loading={loading} tone="warning" />
-          <MetricCard
-            label="Ready to screen"
-            value={error ? "-" : counts.toScreen}
-            loading={loading}
-            tone={counts.toScreen > 0 ? "critical" : "neutral"}
-          />
-          <MetricCard label="Delivered" value={error ? "-" : counts.delivered} loading={loading} tone="healthy" />
-        </div>
-        {spend && (
-          <p className="muted">
-            This month: {usd(spend.settled_usd)} spent
-            {spend.monthly_cap_usd !== null ? ` of a ${usd(spend.monthly_cap_usd)} cap` : ""}.
-          </p>
-        )}
-      </Panel>
+      <IdeaComposer />
 
       <Panel title="Waiting for you">
         {toScreen.length === 0 ? (
@@ -158,16 +109,53 @@ export default function LaunchPad() {
         )}
       </Panel>
 
-      <Panel title="Runtime Health">
+      <Panel
+        title="Productions"
+        actions={lastRefreshedLabel ? <span className="last-refreshed">{lastRefreshedLabel}</span> : null}
+      >
+        {error && (
+          <SystemMessage
+            tone="critical"
+            title="The studio is unavailable"
+            action={
+              <Link href="/settings" className="secondary-button shell-link-button">
+                Open Settings
+              </Link>
+            }
+          >
+            The console is running, but the gateway did not answer. Check the runtime in Settings, then refresh.
+          </SystemMessage>
+        )}
+        <div className="kpi-grid" aria-label="Production counts">
+          <MetricCard label="Productions" value={error ? "-" : counts.total} loading={loading} />
+          <MetricCard label="Briefing" value={error ? "-" : counts.briefing} loading={loading} />
+          <MetricCard label="In production" value={error ? "-" : counts.inProduction} loading={loading} tone="info" />
+          <MetricCard
+            label="Ready to screen"
+            value={error ? "-" : counts.toScreen}
+            loading={loading}
+            tone={counts.toScreen > 0 ? "warning" : "neutral"}
+          />
+          <MetricCard label="Delivered" value={error ? "-" : counts.delivered} loading={loading} tone="healthy" />
+        </div>
+        {spend && (
+          <p className="muted">
+            This month: {usd(spend.settled_usd)} spent
+            {spend.monthly_cap_usd !== null ? ` of a ${usd(spend.monthly_cap_usd)} cap` : ""}.
+          </p>
+        )}
+      </Panel>
+
+      <Panel title="Studio services">
         <ul className="summary-list">
           <li>
-            <strong>Gateway readiness</strong>
+            <strong>Gateway</strong>
             <StatusBadge tone={readyState?.ready ? "healthy" : "critical"}>
               {readyState?.ready ? "Ready" : readyState?.detail ?? "Unavailable"}
             </StatusBadge>
           </li>
           <li>
-            <strong>Redis</strong>
+            <strong>Messages (Redis)</strong>
             <StatusBadge tone={health?.redis_healthy ? "healthy" : "critical"}>
               {health?.redis_healthy ? "Healthy" : "Unavailable"}
             </StatusBadge>
@@ -179,27 +167,6 @@ export default function LaunchPad() {
             </StatusBadge>
           </li>
         </ul>
-      </Panel>
-
-      <Panel title="Shortcuts">
-        <div className="shortcut-grid">
-          <Link href="/productions" className="shortcut-card">
-            <h3>Productions</h3>
-            <p>Talk to the Producer, lock the brief and budget, and follow the shoot.</p>
-          </Link>
-          <Link href="/screening" className="shortcut-card">
-            <h3>Screening</h3>
-            <p>Watch each cut, approve it for delivery or send notes.</p>
-          </Link>
-          <Link href="/agents" className="shortcut-card">
-            <h3>Crew</h3>
-            <p>See the studio roster and what each role is doing.</p>
-          </Link>
-          <Link href="/settings" className="shortcut-card">
-            <h3>Settings</h3>
-            <p>Provider keys, media models and spend caps.</p>
-          </Link>
-        </div>
       </Panel>
     </div>
   );

@@ -1,3 +1,4 @@
+import { plainName } from "./producer";
 import type {
   GatewayHealth,
   LiveStateStreamEvent,
@@ -480,7 +481,7 @@ export function studioMasterLabel(master: StudioMaster): string {
   if (master.metadata.cutdown?.label) {
     return `${master.metadata.cutdown.label} ${master.metadata.aspect_ratio ?? ""}`.trim();
   }
-  return `${master.metadata.platform ?? master.role} ${master.metadata.aspect_ratio ?? ""}`.trim();
+  return `${plainName(master.metadata.platform ?? master.role)} ${master.metadata.aspect_ratio ?? ""}`.trim();
 }
 
 /** "m:ss" (or "h:mm:ss") for a chapter start. */
@@ -556,17 +557,38 @@ export type StudioProductionDetail = StudioProduction & {
   brief: Record<string, unknown>;
   cost_estimate_usd: number | null;
   cost_remaining_usd: number | null;
-  metadata: Record<string, unknown>;
+  metadata: Record<string, unknown> & { producer?: StudioProducerConversation };
   scenes: StudioScene[];
+};
+
+/** One decision the Producer asks for, shown as a card with options to pick. */
+export type StudioProducerQuestion = {
+  id: string;
+  question: string;
+  options?: string[];
+  recommended_default?: string | null;
+  impact?: string;
+};
+
+export type StudioEstimate = { total_usd?: number; planned_shots?: number; runtime_s?: number };
+
+/** The conversation saved on the production: `metadata.producer`. */
+export type StudioProducerConversation = {
+  chat?: Array<{ role: "user" | "producer"; content: string; at?: string }>;
+  questions?: StudioProducerQuestion[];
+  issues?: string[];
+  /** "fallback" when no language model answered. */
+  source?: string;
+  estimate?: StudioEstimate | null;
 };
 
 export type StudioProducerTurn = {
   reply: string;
-  questions: Array<{ question?: string; recommended?: string } | Record<string, unknown>>;
+  questions: StudioProducerQuestion[];
   brief: Record<string, unknown>;
   brief_issues: string[];
   source: string;
-  estimate?: { estimate_usd?: number; total_usd?: number } & Record<string, unknown>;
+  estimate?: StudioEstimate | null;
 };
 
 export type StudioAsset = {
@@ -647,9 +669,9 @@ export async function getStudioProduction(productionId: string): Promise<StudioP
 export async function sendProducerMessage(
   productionId: string,
   message: string,
-  history: Array<{ role: string; content: string }>,
+  answers: Record<string, string> = {},
 ): Promise<StudioProducerTurn> {
-  return postJson<StudioProducerTurn>(productionPath(productionId, "/producer"), { message, history });
+  return postJson<StudioProducerTurn>(productionPath(productionId, "/producer"), { message, answers });
 }
 
 export async function reviewStudioRights(productionId: string): Promise<Record<string, unknown>> {

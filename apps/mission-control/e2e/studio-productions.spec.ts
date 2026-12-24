@@ -49,6 +49,7 @@ test.beforeEach(async ({ page }) => {
 test("a production goes from idea to a running shoot in the console", async ({ page }) => {
   let production = baseProduction("draft");
   const posted: Record<string, unknown>[] = [];
+  let failNextTurn = false;
 
   await page.route("**/api/gateway/v1/**", async (route) => {
     const url = new URL(route.request().url());
@@ -112,19 +113,49 @@ test("a production goes from idea to a running shoot in the console", async ({ p
       });
     }
     if (path === `/v1/productions/${PID}/producer`) {
-      production = { ...production, brief: { ...production.brief, tone: "warm" } };
-      return fulfillJson(route, 200, {
-        reply: "Lovely. Who is it for?",
-        questions: [{ question: "Who is the audience?" }],
-        brief: production.brief,
-        brief_issues: ["audience is missing"],
-        source: "model",
-      });
+      const { message, answers } = route.request().postDataJSON() as {
+        message: string;
+        answers: Record<string, string>;
+      };
+      if (failNextTurn) {
+        failNextTurn = false;
+        return fulfillJson(route, 503, { detail: "The Producer is busy." });
+      }
+      const saved = (production.metadata.producer as { chat: unknown[] } | undefined)?.chat ?? [];
+      const answered = Boolean(answers.audience);
+      const reply = answered ? "Families it is. The brief is ready to lock." : "Lovely. Two of these are easy.";
+      const questions = answered
+        ? []
+        : [
+            {
+              id: "audience",
+              question: "Who is it for?",
+              options: ["Families", "Young adults"],
+              recommended_default: "Families",
+              impact: "Sets the pace.",
+            },
+          ];
+      const issues = answered ? [] : ["The audience is still open."];
+      production = {
+        ...production,
+        brief: { ...production.brief, tone: "warm", ...answers },
+        metadata: {
+          ...production.metadata,
+          producer: {
+            chat: [...saved, { role: "user", content: message }, { role: "producer", content: reply }],
+            questions,
+            issues,
+            source: "model",
+            estimate: { total_usd: 12.5, planned_shots: 9, runtime_s: 75 },
+          },
+        },
+      };
+      return fulfillJson(route, 200, { reply, questions, brief: production.brief, brief_issues: issues, source: "model" });
     }
     if (path === `/v1/productions/${PID}/rights-review`) {
       production = {
         ...production,
-        metadata: { rights_review: { clear: true, flags: [], phrase_flags: [] } },
+        metadata: { ...production.metadata, rights_review: { clear: true, flags: [], phrase_flags: [] } },
       };
       return fulfillJson(route, 200, production.metadata.rights_review);
     }
@@ -176,14 +207,33 @@ test("a production goes from idea to a running shoot in the console", async ({ p
   await page.goto("/productions");
   await expect(page.getByRole("heading", { name: "Productions", exact: true })).toBeVisible();
   await expect(page.getByText("$95.00 left")).toBeVisible();
-  await page.getByLabel("Working title").fill("Paper Boat");
+  const idea = "A paper boat crosses a rainy city at night, warm and hopeful.";
+  await page.getByRole("textbox", { name: "What do you want to make?" }).fill(idea);
   await page.getByRole("button", { name: "Start with the Producer" }).click();
   await expect(page).toHaveURL(/\/productions\/detail\?id=prod-e2e-001/);
 
-  await page.getByLabel("Message to the Producer").fill("A paper boat in the rain, warm and hopeful.");
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Lovely. Who is it for?")).toBeVisible();
-  await expect(page.getByText("audience is missing")).toBeVisible();
+  // The idea is already the first message, and the Producer answers with a choice to make.
+  const conversation = page.getByRole("log", { name: "Producer conversation" });
+  await expect(conversation.getByText(idea)).toBeVisible();
+  await expect(conversation.getByText("Lovely. Two of these are easy.")).toBeVisible();
+  await expect(page.getByText("The audience is still open.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Families/ })).toBeChecked();
+
+  // A failed turn keeps the words in the box.
+  failNextTurn = true;
+  await page.getByLabel("Message to the Producer").fill("No dialogue, please.");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("The Producer did not get that")).toBeVisible();
+  await expect(page.getByLabel("Message to the Producer")).toHaveValue("No dialogue, please.");
+
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await expect(conversation.getByText("Families it is. The brief is ready to lock.")).toBeVisible();
+
+  // The conversation is saved with the production.
+  await page.reload();
+  await expect(conversation.getByText(idea)).toBeVisible();
+  const talkA11y = await new AxeBuilder({ page }).analyze();
+  expect(talkA11y.violations).toEqual([]);
 
   await page.getByRole("button", { name: "Run rights check" }).click();
   await expect(page.getByText(/No real people, brands or copyrighted work found/)).toBeVisible();
@@ -198,13 +248,16 @@ test("a production goes from idea to a running shoot in the console", async ({ p
   await expect(page.getByRole("cell", { name: "The boat on a gutter stream" })).toBeVisible();
 
   await page.getByRole("button", { name: "Make it" }).click();
-  await expect(page.getByText("In production")).toBeVisible();
-  await expect(page.getByText("shooting")).toBeVisible();
+  await expect(page.getByText("In production", { exact: true })).toBeVisible();
+  await expect(page.getByText("Shooting", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /video take \(s1\)/ })).toBeVisible();
 
   const lock = posted.find((entry) => entry.path === `/v1/productions/${PID}/lock-brief`);
   expect(lock?.body).toMatchObject({ cost_cap_usd: 20 });
+  const turns = posted.filter((entry) => entry.path === `/v1/productions/${PID}/producer`);
+  expect(turns.at(0)?.body).toMatchObject({ message: idea });
+  expect(turns.at(-1)?.body).toMatchObject({ message: "Who is it for? Families", answers: { audience: "Families" } });
 
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-  expect(results.violations.filter((v) => v.impact === "critical")).toEqual([]);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
 });

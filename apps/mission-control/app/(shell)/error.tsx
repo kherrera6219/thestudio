@@ -15,15 +15,15 @@ export default function ShellError({ error, reset }: ShellErrorProps) {
   return (
     <div className="page shell-page">
       <section className="panel">
-        <h1>Workspace Error</h1>
+        <h1>This page hit a problem</h1>
         <p className="error-box">
           {message}
         </p>
         <p className="help-text">
-          Review service health and retry. If the issue persists, capture logs from the local stack.
+          Try again. If it keeps happening, check that the studio is running and export a diagnostic bundle from Settings.
         </p>
         <button type="button" onClick={reset}>
-          Retry Page
+          Try again
         </button>
       </section>
     </div>

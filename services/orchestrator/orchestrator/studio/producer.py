@@ -9,11 +9,12 @@ person does, together with the cost estimate.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from .brief import CONTENT_TYPES, VISUAL_STYLES, normalize_brief
-from .production_tiers import tier_clarifying_question
+from .production_tiers import PRODUCTION_TIERS, tier_clarifying_question
 from .project_guidance import guidance
 
 # Brief fields the Producer may set from conversation. Content rules,
@@ -35,7 +36,12 @@ EDITABLE_BRIEF_FIELDS = (
     "out_of_scope",
 )
 
+# Runtime a picked length stands for, until the person or the model names an exact one.
+TIER_START_RUNTIME_S = {"short": 90, "episode": 600, "feature": 5400}
+
 MAX_HISTORY_TURNS = 20
+# Turns kept on the production, so the conversation survives a reload.
+MAX_STORED_TURNS = 60
 MAX_MESSAGE_CHARS = 4000
 
 
@@ -85,6 +91,76 @@ def trim_history(history: Any) -> list[dict[str, str]]:
         if content:
             turns.append({"role": role, "content": content})
     return turns
+
+
+def stored_conversation(metadata: Any) -> dict[str, Any]:
+    """The conversation saved on a production: ``chat``, ``questions``, ``issues``, ``source``."""
+    saved = metadata.get("producer") if isinstance(metadata, dict) else None
+    return saved if isinstance(saved, dict) else {}
+
+
+def conversation_after(metadata: Any, message: str, turn: ProducerTurn, at: str) -> dict[str, Any]:
+    """The saved conversation with this turn added and the oldest turns dropped."""
+    chat = stored_conversation(metadata).get("chat")
+    lines = list(chat) if isinstance(chat, list) else []
+    lines += [
+        {"role": "user", "content": message.strip()[:MAX_MESSAGE_CHARS], "at": at},
+        {"role": "producer", "content": turn.reply, "at": at},
+    ]
+    return {
+        "chat": lines[-MAX_STORED_TURNS:],
+        "questions": turn.questions,
+        "issues": turn.issues,
+        "source": turn.source,
+    }
+
+
+def _picked(value: str, allowed: tuple[str, ...]) -> str | None:
+    raw = value.strip().lower().replace(" ", "_").replace("-", "_")
+    return raw if raw in allowed else None
+
+
+def _runtime_answer(value: str) -> dict[str, Any]:
+    """Read "Short ...", "75 seconds" or "2 minutes" as a runtime."""
+    text = value.strip().lower()
+    for tier in PRODUCTION_TIERS:
+        if text.startswith(tier):
+            return {"tier": tier, "target_runtime_s": TIER_START_RUNTIME_S[tier]}
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(s|sec|secs|seconds?|m|min|mins|minutes?)?", text)
+    if match is None:
+        return {}
+    unit = match.group(2) or "s"
+    seconds = round(float(match.group(1)) * (60 if unit.startswith("m") else 1))
+    return {"target_runtime_s": seconds} if seconds > 0 else {}
+
+
+def answer_updates(answers: Any) -> dict[str, Any]:
+    """Brief changes from answers picked on the Producer's question cards.
+
+    These are read without a model, so picking an option always lands in the brief.
+    Answers this does not recognize still reach the model in the message text.
+    """
+    if not isinstance(answers, dict):
+        return {}
+    updates: dict[str, Any] = {}
+    for key, raw in answers.items():
+        value = str(raw or "").strip()[:MAX_MESSAGE_CHARS]
+        if not value:
+            continue
+        if key == "visual_style":
+            picked = _picked(value, VISUAL_STYLES)
+        elif key == "content_type":
+            picked = _picked(value, CONTENT_TYPES)
+        elif key in {"production_tier", "target_runtime_s"}:
+            updates.update(_runtime_answer(value))
+            continue
+        elif key in {"logline", "tone", "audience"}:
+            picked = value
+        else:
+            continue
+        if picked:
+            updates[key] = picked
+    return updates
 
 
 def questions_for(issues: list[str], brief: dict[str, Any]) -> list[dict[str, Any]]:
@@ -152,6 +228,25 @@ def build_producer_prompt(
         "You are the Producer of an AI movie studio. A person brings you an idea for a video. "
         "Your job is to turn it into a production brief by asking only what you need, one or "
         "two questions at a time, and proposing sensible defaults.\n"
+        "How you talk: like a producer who is glad to be making this. In two to four plain "
+        "sentences, say what you like or see in the idea, what you just put in the brief, and "
+        "any trade-off worth knowing (length, cost, how hard a shot is to generate). No jargon, "
+        "no lists, no field names. Put questions in the questions list, not in the reply.\n"
+        "How you ask:\n"
+        "- Never ask for something the brief or the conversation already answers.\n"
+        "- Ask about choices that change the video: the ending, the look, the length, who it is "
+        "for, whether anyone speaks. Make each one a decision, not an open prompt.\n"
+        "- Give every question two to four short options, a recommended_default that is one of "
+        "those options, and an impact line saying what the choice changes.\n"
+        "- When the question fills in a brief field, use that field's name as its id and its "
+        "allowed values as the options.\n"
+        "- If the person says to use your recommendations, or that you decide, choose "
+        "everything still open yourself, say what you chose, and ask nothing unless the brief "
+        "cannot be made without it.\n"
+        "- If the title is only the opening words of the idea, propose a better one in "
+        "brief_updates.title and mention it.\n"
+        "- When nothing is missing, return no questions and say the brief is ready to check "
+        "and lock.\n"
         "Studio rules you must keep: everything is generated (no real footage), no "
         "identifiable real people, and no copyrighted characters, brands, songs or lyrics. "
         "If the idea depends on any of those, suggest an original alternative.\n"
@@ -169,7 +264,7 @@ def build_producer_prompt(
         "brief_updates (object with any of: "
         + ", ".join(EDITABLE_BRIEF_FIELDS)
         + "; characters is a list of {name, description, voice}), questions (list of "
-        "{id, question, recommended_default, options}). No markdown."
+        "{id, question, recommended_default, options, impact}). No markdown."
     )
 
 
@@ -185,14 +280,15 @@ def parse_producer_response(parsed: Any) -> tuple[str, dict[str, Any], list[dict
     questions: list[dict[str, Any]] = []
     for raw in parsed.get("questions") or []:
         if isinstance(raw, dict) and str(raw.get("question") or "").strip():
-            questions.append(
-                {
-                    "id": str(raw.get("id") or f"q{len(questions) + 1}")[:60],
-                    "question": str(raw["question"]).strip()[:500],
-                    "recommended_default": raw.get("recommended_default"),
-                    "options": [str(o)[:200] for o in raw.get("options") or []][:8],
-                }
-            )
+            question = {
+                "id": str(raw.get("id") or f"q{len(questions) + 1}")[:60],
+                "question": str(raw["question"]).strip()[:500],
+                "recommended_default": raw.get("recommended_default"),
+                "options": [str(o)[:200] for o in raw.get("options") or []][:8],
+            }
+            if str(raw.get("impact") or "").strip():
+                question["impact"] = str(raw["impact"]).strip()[:300]
+            questions.append(question)
     return reply[:MAX_MESSAGE_CHARS], updates, questions[:4]
 
 

@@ -9,6 +9,7 @@ import {
 
 import { OperatorUnlockForm } from "../../components/operator-unlock-form";
 import { PageHeader } from "../../components/page-header";
+import { AppearancePanel } from "./appearance-panel";
 import { StudioProvidersPanel } from "./studio-providers-panel";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
@@ -498,9 +499,6 @@ export default function SettingsPage() {
       document.getElementById("vault-edit-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }, 50);
   }
-
-  // FIX #3: Section numbering helper for visual hierarchy
-  const SECTION = (n: number, title: string) => `${n}. ${title}`;
   const vaultColumnWidths = hasAnyKeyData
     ? ["30%", "10%", "16%", "10%", "14%", "10%", "10%", "10%"]
     : ["30%", "10%", "16%", "10%", "10%"];
@@ -508,10 +506,8 @@ export default function SettingsPage() {
   return (
     <div className="page shell-page">
       <PageHeader
-        compact
-        eyebrow="Settings"
-        title="Local Runtime and Integrations"
-        description="Configure API endpoints, execution limits, and local integration credentials for enterprise operations."
+        title="Settings"
+        description="Look, provider keys, models and maintenance."
       />
 
       {/* FIX #3: Clear section hierarchy — numbered panels */}
@@ -522,14 +518,16 @@ export default function SettingsPage() {
         </SystemMessage>
       )}
 
+      <AppearancePanel />
+
       <OperatorUnlockForm />
 
       {/* SECTION 1 — Runtime. These used to be editable "preferences" (parallel
           agents, CPU/memory %, topology) that were saved to browser storage and
           read by nothing, so changing them did nothing. Show the real values. */}
       <Panel
-        title={SECTION(1, "Runtime")}
-        description="Read from the running factory. Change them in the stack's environment, then restart the factory."
+        title="Runtime"
+        description="Read from the running studio. Change them in the stack's environment, then restart the studio."
       >
         <ul className="summary-list">
           <li>
@@ -566,7 +564,7 @@ export default function SettingsPage() {
 
       {/* SECTION 2 — Vault */}
       <Panel
-        title={SECTION(2, "API Key Vault Slots")}
+        title="API keys"
         actions={
           <button type="button" className="secondary-button" onClick={() => void loadVaultAndAgents()}>
             Refresh
@@ -800,15 +798,14 @@ export default function SettingsPage() {
       )}
 
       {/* SECTION 3 — Primary LLM Provider (vault-path override of LLM_PROVIDER/*_MODEL env defaults) */}
-      <Panel title={SECTION(3, "Primary LLM Provider")}>
+      <Panel title="Main language model">
         <p className="help-text">
           Choose a role-tiered preset (<strong>Gemini 4 Tiered</strong>, <strong>OpenAI Tiered</strong>,
-          or <strong>Claude Tiered</strong>) to automatically match model tiers to each of the 43 agents
-          (<strong>T1 Flagship</strong> for executive/security/compliance/RQCA/design;{" "}
-          <strong>T2 Advanced</strong> for specialists/PM/managers/testing;{" "}
-          <strong>T4 Economy</strong> for pod audits/knowledge/VC/deploy/ops — with automatic flagship
-          escalation on complex or failing pod audits). Individual per-agent overrides in Section 2 always
-          take precedence (<strong>Custom</strong> mode).
+          or <strong>Claude Tiered</strong>) to automatically match model tiers to each of the 38 roles
+          (<strong>T1 Flagship</strong> for lead creative roles;{" "}
+          <strong>T2 Advanced</strong> for specialists;{" "}
+          <strong>T4 Economy</strong> for routine steps). A key set for one role under API keys always
+          takes precedence (<strong>Custom</strong> mode).
         </p>
         <div className="inline-actions" role="group" aria-label="Tiered routing presets" style={{ marginBottom: "10px", flexWrap: "wrap" }}>
           {MODEL_OPTIONS.filter((option) => option.tier === "Preset").map((option) => {
@@ -870,10 +867,10 @@ export default function SettingsPage() {
       </Panel>
 
       {/* Studio media providers (build-out PR 9) */}
-      <StudioProvidersPanel title="Studio Media Providers" />
+      <StudioProvidersPanel title="Media providers" />
 
       {/* SECTION 4 — Knowledge Embeddings */}
-      <Panel title={SECTION(4, "Knowledge Embeddings")}>
+      <Panel title="Knowledge search">
         <p className="help-text">
           The orchestrator embeds knowledge-lake documents so agents can perform semantic similarity
           search over library documentation. Store the embedding key in the vault slot below for
@@ -960,7 +957,7 @@ export default function SettingsPage() {
       </Panel>
 
       {/* SECTION 4 — Software Version */}
-      <Panel title={SECTION(5, "Software Version")}>
+      <Panel title="Version">
         <div className="filters-grid">
           <div>
             <p className="eyebrow">Current version</p>
@@ -978,10 +975,10 @@ export default function SettingsPage() {
       </Panel>
 
       {/* SECTION 5 — Maintenance */}
-      <Panel title={SECTION(6, "System Maintenance")}>
+      <Panel title="Maintenance">
         <p className="help-text">
-          Enterprise tools for data resilience and diagnostics. Export system state for support or
-          trigger a full backup of all factory database volumes.
+          Export system state for support or
+          trigger a full backup of all studio database volumes.
         </p>
         <div className="inline-actions">
           <button type="button" className="secondary-button" onClick={() => void handleCreateDiagnostics()} disabled={maintenanceLoading}>

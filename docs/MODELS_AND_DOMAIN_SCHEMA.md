@@ -1,8 +1,8 @@
 # Domain Models Reference
 
 Document number: TS-3.06
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -84,7 +84,7 @@ reviewer, `specialist`, `support`), `specialties` and `runtime_class`. Plus
 |---|---|---|
 | `ProductionCreate` | `POST /productions` | `title`, `tier`, `brief`, `target_runtime_s`, `metadata` (`project_id`, `mission_id` are unused leftovers) |
 | `ProductionPatch` | `PATCH /productions/{id}` | `title`, `status`, `brief`, `target_runtime_s`, `metadata` |
-| `ProducerMessage` | `/producer` | `message`, `history` (≤ 40 turns), `vault` |
+| `ProducerMessage` | `/producer` | `message`, `history` (≤ 40 turns; used only until the production has a saved conversation), `answers` (question id to picked answer, ≤ 20), `vault` |
 | `BriefLockRequest` | `/lock-brief` | `cost_cap_usd`, `cost_estimate_usd`, `locked_by`, `rights_override_note` |
 | `EstimateApproval` | `/approve-estimate` | `cost_cap_usd`, `approved_by` |
 | `ScriptRequest`, `RightsReviewRequest` | `/script`, `/rights-review` | `vault` |

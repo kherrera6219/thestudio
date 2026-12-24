@@ -1,8 +1,8 @@
 # Getting Started with the theStudio Console
 
 Document number: TS-1.09
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 Audience: Operators and new users
 
@@ -40,16 +40,16 @@ The local console starts unlocked. `/unlock` only redirects to **Settings**.
 1. Open **Settings** and put your Gemini API key in a studio role slot, with **Apply this
    key to all 38 role slots** ticked. Add xAI and ElevenLabs keys if you have them, and
    click **Test** on each row.
-2. Open **Productions**, enter a title and create the production.
-3. In the **Producer** panel, describe the idea: what happens, the platform, the length,
-   the style and the tone. Answer the Producer's questions until **Still missing from the
-   brief** is gone.
+2. On **Home**, say what you want to make and click **Start with the Producer**.
+3. Talk it through. The Producer asks about the choices that matter, with a suggestion for
+   each; pick one, type your own or click **You decide the rest**. The brief beside the
+   conversation fills in as you talk.
 4. Click **Run rights check**, set the cap, and click **Lock brief and cap**.
 5. Click **Write script and storyboard**. Read the script and the shot board; use
-   **Rewrite script** with notes if needed. If the shot-list estimate is over the cap,
+   **Rewrite script** if needed. If the shot-list estimate is over the cap,
    raise the cap and click **Approve estimate**.
-6. Click **Make it**. The **Production run** panel and the **Cost** panel update as the
-   studio works.
+6. Click **Make it**. The Producer's message, **Progress** and **Cost** update as the studio
+   works.
 7. Open **Screening**, play each master and click **Approve** or **Send back with notes**.
 
 The full walk-through, including a no-cost dry run and spend limits, is
@@ -59,15 +59,15 @@ The full walk-through, including a no-cost dry run and spend limits, is
 
 | Group | Screen | What it shows |
 |---|---|---|
-| Studio | **Home** | Productions by stage (briefing, in production, to screen, delivered), monthly spend and system health |
-| Studio | **Productions** | The production list; each production's Cost, Producer, Brief, Script and shot board, Production run and Asset library panels |
+| Studio | **Home** | The box to start a production, what waits for you, productions by stage and system health |
+| Studio | **Productions** | The production list and monthly spend; each production's conversation with the Producer, brief, shot board, progress, cost and everything made so far |
 | Studio | **Screening** | The cut with its shot timeline, chapters, technical check, provenance and AI label, and the approve or send-back decision; act-by-act review for features |
-| Observability | **Agents** | The 38 studio roles, their model tier, heartbeat and current work |
-| Observability | **Protocol Bus** | Live protocol traffic |
-| Observability | **Alerts** | Productions that need a person and system health alerts |
-| Configuration | **Databases** | Data-plane health |
-| Configuration | **Audit Log** | Activity log |
-| Configuration | **Settings** | Runtime, API key vault slots, primary LLM provider, studio media providers, knowledge embeddings, version and maintenance |
+| Monitor | **Crew** | The 38 studio roles, their model tier, heartbeat and current work |
+| Monitor | **Protocol bus** | Live protocol traffic |
+| Monitor | **Alerts** | Productions that need a person and system health alerts |
+| System | **Databases** | Data-plane health |
+| System | **Activity log** | Every production change and alert |
+| System | **Settings** | Light or dark mode, runtime, API keys, main language model, media providers, knowledge search, version and maintenance |
 
 Press **Ctrl+K** anywhere to search screens and productions.
 

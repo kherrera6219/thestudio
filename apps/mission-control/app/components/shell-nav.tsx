@@ -3,18 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { Icon } from "./icons";
 import { NAV_GROUPS, isNavItemActive } from "../lib/navigation";
 
 export function ShellNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Primary">
-      {NAV_GROUPS.map((group, groupIndex) => (
+    <nav aria-label="Primary" className="shell-nav">
+      {NAV_GROUPS.map((group) => (
         <div key={group.label} className="shell-nav-group">
-          {groupIndex > 0 && (
-            <hr className="shell-nav-divider" aria-hidden="true" />
-          )}
           <span className="shell-nav-group-label" aria-hidden="true">
             {group.label}
           </span>
@@ -27,9 +25,10 @@ export function ShellNav() {
                     href={item.href}
                     className={`shell-nav-item ${active ? "active" : ""}`}
                     aria-current={active ? "page" : undefined}
+                    title={item.description}
                   >
+                    {item.icon && <Icon name={item.icon} />}
                     <span className="shell-nav-label">{item.label}</span>
-                    <span className="shell-nav-description">{item.description}</span>
                   </Link>
                 </li>
               );

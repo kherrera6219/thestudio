@@ -102,12 +102,13 @@ def test_console_production_steps(api) -> None:
     assert client.post("/v1/productions", json={"title": ""}).status_code == 422
 
     client.post(
-        "/v1/productions/p1/producer", json={"message": "a boat", "history": [], "vault": vault}
+        "/v1/productions/p1/producer",
+        json={"message": "a boat", "answers": {"tone": "warm"}, "vault": vault},
     )
     assert calls[-1] == (
         "POST",
         "/internal/productions/p1/producer",
-        {"vault": vault, "message": "a boat", "history": []},
+        {"vault": vault, "message": "a boat", "history": [], "answers": {"tone": "warm"}},
     )
     client.post("/v1/productions/p1/rights-review", json={"vault": vault})
     assert calls[-1] == ("POST", "/internal/productions/p1/rights-review", {"vault": vault})

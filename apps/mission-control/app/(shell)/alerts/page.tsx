@@ -9,6 +9,7 @@ import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import { listOperationsAlerts, updateAlertState } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
+import { plainName } from "../../lib/producer";
 import { shortMissionId } from "../../lib/mission-status";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
 import type { AlertRecord, OperationsAlertRecord } from "../../lib/types";
@@ -113,13 +114,11 @@ export default function AlertsPage() {
   return (
     <div className="page shell-page">
       <PageHeader
-        compact
-        eyebrow="Alerts"
-        title="Incident and Alert Center"
-        description="Review current operational alerts, acknowledge ownership, and guide remediation actions."
+        title="Alerts"
+        description="What went wrong, and what to do about it."
       />
 
-      <Panel title="Alert Summary">
+      <Panel title="Summary">
         {loading && <p className="muted">Collecting live alert signals...</p>}
         {error && (
           <SystemMessage
@@ -127,7 +126,7 @@ export default function AlertsPage() {
             title="Alert signals are unavailable"
             action={
               <Link href="/settings" className="secondary-button shell-link-button">
-                Configure Runtime
+                Open Settings
               </Link>
             }
           >
@@ -137,7 +136,7 @@ export default function AlertsPage() {
         {!loading && !error && <p className="muted">Open alerts: {openCount}</p>}
       </Panel>
 
-      <Panel title="Active and Recent Alerts">
+      <Panel title="Active and recent">
         <div className="filter-tabs" aria-label="Alert severity filters">
           {(["all", "critical", "high", "medium", "low"] as const).map((severity) => (
             <button
@@ -146,7 +145,7 @@ export default function AlertsPage() {
               className={severityFilter === severity ? "active" : ""}
               onClick={() => setSeverityFilter(severity)}
             >
-              {severity === "all" ? "All" : severity}
+              {plainName(severity)}
             </button>
           ))}
         </div>
@@ -172,15 +171,17 @@ export default function AlertsPage() {
               <div className="panel-title-row">
                 <h3>{alert.title}</h3>
                 <StatusBadge tone={alert.state === "resolved" ? "healthy" : alert.state === "acknowledged" ? "warning" : "critical"}>
-                  {alert.state}
+                  {plainName(alert.state)}
                 </StatusBadge>
               </div>
               <p>{alert.recommendation}</p>
               {alert.missionIds && alert.missionIds.length > 0 ? (
-                <ul className="alert-mission-links" aria-label="Affected runs">
+                <ul className="alert-mission-links" aria-label="Affected productions">
                   {alert.missionIds.map((missionId) => (
                     <li key={missionId}>
-                      <span className="mono-id">{shortMissionId(missionId)}</span>
+                      <Link href={`/productions/detail?id=${encodeURIComponent(missionId)}`}>
+                        Open production {shortMissionId(missionId)}
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -188,11 +189,11 @@ export default function AlertsPage() {
               <dl className="card-meta">
                 <div>
                   <dt>Severity</dt>
-                  <dd>{alert.severity}</dd>
+                  <dd>{plainName(alert.severity)}</dd>
                 </div>
                 <div>
                   <dt>Source</dt>
-                  <dd>{alert.source}</dd>
+                  <dd>{plainName(alert.source)}</dd>
                 </div>
                 <div>
                   <dt>{alert.missionIds ? "Blocked since" : "Observed"}</dt>
@@ -210,7 +211,7 @@ export default function AlertsPage() {
                     ? "Saving..."
                     : alert.state === "open"
                       ? "Acknowledge"
-                      : "Mark Resolved"}
+                      : "Mark resolved"}
                 </button>
               )}
             </li>

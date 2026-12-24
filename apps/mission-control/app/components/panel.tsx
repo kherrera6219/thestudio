@@ -16,7 +16,7 @@ export function Panel({ id, title, description, actions, children, className }: 
       {(title || actions) && (
         <div className="panel-title-row">
           {title ? <h2 id={`panel-title-${title.replace(/\s+/g, "-").toLowerCase()}`}>{title}</h2> : <span />}
-          {actions}
+          {actions ? <div className="panel-actions">{actions}</div> : null}
         </div>
       )}
       {description ? <p className="panel-description muted">{description}</p> : null}

@@ -1,8 +1,8 @@
 # theStudio Console
 
 Document number: TS-1.12
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-24
 Status: Canonical
 
 The console is theStudio's Next.js 16 operator app, also packaged as the Electron desktop
@@ -39,20 +39,26 @@ run `npm run gen:api` to regenerate the typed client.
 
 | Route | What it does |
 |---|---|
-| `/` | Studio overview: production counts, cuts waiting to be screened, runtime health |
+| `/` | The box to start a production, cuts waiting to be screened, production counts, service health |
 | `/dashboard` | Redirects to `/` |
 | `/productions` | Productions list, monthly spend and a new production |
-| `/productions/detail?id=…` | Producer chat, brief, rights check, brief lock, script and shot board, estimate approval, the production run, cost meter and asset library |
+| `/productions/detail?id=…` | Conversation with the Producer beside the live brief; after the lock, the Producer's update, shot board, creative plan, progress, cost and assets |
 | `/screening` | Screening room with a shot timeline, AI label, approve or notes |
-| `/agents` | Studio crew grid with persona detail (some labels still say "mission") |
+| `/agents` | The crew, with persona detail |
 | `/protocol-bus` | Protocol and event monitor |
 | `/alerts` | System alerts |
 | `/audit` | Activity log |
 | `/databases` | Data-plane status |
-| `/settings` | Runtime, vault slots and studio media providers |
+| `/settings` | Color mode, runtime, vault slots and media providers |
 
 Series and feature-film options are API-only for now; see
 [docs/API_INTEGRATION_GUIDE.md](../../docs/API_INTEGRATION_GUIDE.md).
+
+## Design
+
+The look and the wording are described in
+[docs/DESIGN_SYSTEM.md](../../docs/DESIGN_SYSTEM.md). Colors, type and shape come from
+`assets/design-tokens/tokens.css`; run `npm run tokens:sync` after changing it.
 
 ## Server Routes
 

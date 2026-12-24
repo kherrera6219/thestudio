@@ -79,8 +79,8 @@ function eventToEntry(
     ts: ev.ts,
     category: "event",
     severity: sev,
-    title: ev.event_type,
-    detail: `${name} · ${transition}${run}`,
+    title: name,
+    detail: `${transition}${run}`,
     source: ev.production_id,
     productionId: ev.production_id,
   };
@@ -212,14 +212,12 @@ export default function AuditPage() {
   return (
     <div className="page shell-page">
       <PageHeader
-        compact
-        eyebrow="Observability"
-        title="Audit &amp; Activity Log"
-        description="Chronological activity log aggregating production changes, system alerts, and protocol bus events."
+        title="Activity log"
+        description="Every production change and alert, newest first."
       />
 
       <Panel
-        title="Activity Log"
+        title="Everything that happened"
         actions={
           <>
             {lastRefreshedLabel && (

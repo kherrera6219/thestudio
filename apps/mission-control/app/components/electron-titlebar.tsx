@@ -53,7 +53,7 @@ export function ElectronTitlebar() {
           <div className="electron-titlebar-mac-traffic" aria-hidden="true" />
           <div className="electron-titlebar-drag" aria-hidden="true" />
           <span className="electron-titlebar-title" aria-hidden="true">
-            Mission Control
+            theStudio Console
           </span>
           <div style={{ width: 80 }} />
         </>
