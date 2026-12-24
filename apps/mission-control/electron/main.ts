@@ -258,7 +258,7 @@ async function startEmbeddedServer(): Promise<string> {
     spawnFailure,
   ]);
   if (outcome instanceof Error) {
-    throw new Error(`Mission Control's built-in server could not start (${outcome.message}).`);
+    throw new Error(`theStudio Console's built-in server could not start (${outcome.message}).`);
   }
   if (!outcome) {
     throw new Error("Embedded Next.js server did not become ready in time.");
@@ -748,7 +748,7 @@ async function createWindow(): Promise<void> {
   } catch (error) {
     console.error("Failed to start embedded Next.js server:", error);
     dialog.showErrorBox(
-      "Failed to Start Mission Control",
+      "theStudio Console could not start",
       error instanceof Error ? error.message : "Unknown error starting the embedded server.",
     );
     isQuitting = true;

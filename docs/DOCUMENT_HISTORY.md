@@ -20,6 +20,10 @@ Add new rows at the top of the table.
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
 | TS-0.01 | 3.0 | 2026-12-24 | README.md | Rewritten for newcomers: what it makes, how it works, cost, screenshots |
+| TS-2.01 | 2.5 | 2026-12-24 | docs/ARCHITECTURE.md | Redis 8 |
+| TS-0.08 | 2.5 | 2026-12-24 | docs/CURRENT_TODO.md | Redis 8 is done |
+| TS-0.06 | 2.2 | 2026-12-24 | docs/HANDOFF_CURRENT.md | Redis 8 is in |
+| TS-0.10 | 2.12 | 2026-12-24 | CHANGELOG.md | Redis 8 and studio wording in the Windows app |
 | TS-0.01 | 2.1 | 2026-12-24 | README.md | Current pipeline, screening changes and playback; Node 26 |
 | TS-6.02 | 2.4 | 2026-12-24 | AGENTS.md | Node 26 |
 | TS-7.01 | 2.2 | 2026-12-24 | SECURITY.md | Node 26 image |
