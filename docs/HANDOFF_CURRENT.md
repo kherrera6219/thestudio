@@ -1,7 +1,7 @@
 # Current Handoff
 
 Document number: TS-0.06
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-24
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
@@ -28,8 +28,8 @@ project. Nothing syncs back to theFactory.
   feed the agents, the Windows app installs with its own keys, the console has a new design
   that opens dark, the Producer talks an idea through with you, screening notes become priced
   shot changes, and videos can be played, saved and opened in another player.
-- PR #133 moved the console to Node 26 and brought the dependencies up to date. Redis 8 is the
-  one Dependabot update held back; see [CURRENT_TODO.md](CURRENT_TODO.md).
+- PR #133 moved the console to Node 26 and brought the dependencies up to date. Redis 8
+  followed: it opens existing 7.2 data as it is, but 7.2 cannot open that data afterwards.
 - The documentation has been rewritten for theStudio; theFactory-era documents are in
   [archive/factory-era/](archive/factory-era/README.md).
 - No production has been made with paid provider calls yet. The first-run guide is
