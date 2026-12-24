@@ -52,7 +52,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.2 | 2026-12-23 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.3 | 2026-12-23 | Canonical |
 | TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.5 | 2026-12-24 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.7 | 2026-12-24 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.9 | 2026-12-24 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use
@@ -71,7 +71,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.1 | 2026-12-23 | Canonical |
 | TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.2 | 2026-12-24 | Canonical |
-| TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.0 | 2026-12-24 | Canonical |
+| TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.1 | 2026-12-24 | Canonical |
 
 ### 2. Architecture
 
@@ -160,7 +160,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-8.01 | [Privacy Policy — theStudio](PRIVACY_POLICY.md) | 2.0 | 2026-12-21 | Draft; legal review required |
 | TS-8.02 | [Terms of Service — theStudio](TERMS_OF_SERVICE.md) | 2.0 | 2026-12-21 | Draft; legal review required |
-| TS-8.03 | [Accessibility Statement — theStudio Console](ACCESSIBILITY_STATEMENT.md) | 2.1 | 2026-12-24 | Draft; accessibility review required |
+| TS-8.03 | [Accessibility Statement — theStudio Console](ACCESSIBILITY_STATEMENT.md) | 2.2 | 2026-12-24 | Draft; accessibility review required |
 | TS-8.04 | [License Strategy](LICENSE_STRATEGY.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-8.05 | [Contributor License Agreement (CLA)](../CLA.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-8.06 | [Code of Conduct](../CODE_OF_CONDUCT.md) | 2.0 | 2026-12-21 | Canonical |

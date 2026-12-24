@@ -1,7 +1,7 @@
 # Console Design System
 
 Document number: TS-1.13
-Document version: 1.0
+Document version: 1.1
 Last updated: 2026-12-24
 Status: Canonical
 Audience: Anyone changing the console's look or words
@@ -18,7 +18,8 @@ mistaken for theFactory's violet console.
    else is a standard button.
 3. **Plain words.** Say what happened and what to do. Service names, codes and counters belong
    on the Monitor and System pages only.
-4. **Light and dark are equals.** Every color is defined for both, and both are tested.
+4. **Dark first, light as a choice.** The console opens dark. Every color is defined for both
+   modes, and both are tested.
 
 ## Tokens
 
@@ -40,8 +41,8 @@ Text and its background keep a contrast of at least 4.5 to 1.
 
 ### Color mode
 
-Each color is `light-dark(light, dark)`. The console follows Windows by default. **Settings,
-Appearance** can fix it to light or dark; the choice is kept in this browser or desktop app and
+Each color is `light-dark(light, dark)`. The console is dark by default, whatever
+Windows uses. **Settings, Appearance** can change it to light or to the Windows setting; the choice is kept in this browser or desktop app and
 is applied before the first paint (`app/lib/theme.ts`).
 
 ## Type
