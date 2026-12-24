@@ -43,7 +43,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-0.01 | [theStudio](../README.md) | 2.1 | 2026-12-24 | Canonical |
+| TS-0.01 | [theStudio](../README.md) | 3.0 | 2026-12-24 | Canonical |
 | TS-0.02 | [theStudio Documentation Index](DOCUMENTATION_INDEX.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-0.03 | [Document History](DOCUMENT_HISTORY.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-0.04 | [theStudio Docs](README.md) | 2.0 | 2026-12-21 | Canonical |
