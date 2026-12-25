@@ -1,8 +1,8 @@
 # Architecture Diagrams
 
 Document number: TS-2.03
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, operators, and maintainers
 
@@ -49,7 +49,7 @@ flowchart TB
 
     subgraph Cloud["Cloud model APIs (your keys)"]
         TextLLM["Text models\nGemini, OpenAI, Anthropic"]
-        Google["Google media\nVeo, Imagen, Gemini TTS, Lyria"]
+        Google["Google media\nOmni, Nano Banana, Gemini TTS, Lyria"]
         XAI["xAI\nGrok Imagine (optional)"]
         Eleven["ElevenLabs\nsound effects (optional)"]
     end

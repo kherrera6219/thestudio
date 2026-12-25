@@ -1,8 +1,8 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.2
-Last updated: 2026-12-24
+Document version: 2.3
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -17,7 +17,7 @@ digests.
 | `storage_core.py` | Connections, the pool, schema migration, JSON and time helpers, database diagnostics |
 | `storage_productions.py` | Productions, scenes, shots, takes and assets; brief lock, script outcome, estimate approval, purges |
 | `storage_changes.py` | Writes the changes a client agreed to after a screening, in one transaction |
-| `storage_spend.py` | Spend reservations, the monthly cap, settlement and the spend summary |
+| `storage_spend.py` | Spend reservations for media and text calls, the monthly cap, settlement and the spend summary |
 | `storage_benchmark.py` | Writing benchmark runs |
 | `storage_agents.py` | Role heartbeats, agent action events and audit-table pruning |
 | `storage.py` | Re-exports `storage_core` and the heartbeat functions for older imports |
@@ -47,7 +47,7 @@ All functions are synchronous (psycopg 3); async code calls them with
 | `production_shots` | V015 | `shot_id`, `scene_id`, `ordinal`, `description`, `duration_s`, `style`, `location`, `camera`, `dialogue`, `characters_json`, `status`, `selected_take_id`, `metadata_json` (narration, references) |
 | `production_takes` | V015 | `take_id`, `shot_id`, `take_number`, `asset_id`, `provider`, `model`, `prompt`, `status`, `score`, `review_notes`, `cost_usd` |
 | `production_assets` | V015 | `asset_id`, `shot_id`, `kind` (image, video, voice, music, sfx, caption, master), `role`, `uri`, `content_digest`, `mime_type`, `duration_s`, `width`, `height`, `provider`, `model`, `cost_usd`, `metadata_json` |
-| `studio_spend_reservations` | V016 | `reservation_id`, `production_id`, `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at` |
+| `studio_spend_reservations` | V016, V019 | `reservation_id`, `production_id` (empty for work outside a production), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at` |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |

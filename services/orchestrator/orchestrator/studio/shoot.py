@@ -20,7 +20,7 @@ LOCATION_REF_ROLE: Final[str] = "location_ref"
 REFERENCE_ROLES: Final[frozenset[str]] = frozenset({CHARACTER_REF_ROLE, LOCATION_REF_ROLE})
 MAX_ATTEMPTS: Final[int] = 2  # the first take plus one retry
 MAX_PARALLEL: Final[int] = 3
-MAX_SHOT_REFERENCES: Final[int] = 3  # Veo accepts up to three reference images
+MAX_SHOT_REFERENCES: Final[int] = 3  # what both video models accept
 
 
 @dataclass(frozen=True, slots=True)

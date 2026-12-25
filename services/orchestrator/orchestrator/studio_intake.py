@@ -13,7 +13,8 @@ import logging
 import os
 from typing import Any
 
-from . import studio_context
+from . import studio_context, studio_text_spend
+from .storage_spend import SpendRefused
 from .studio import activity, rights
 from .studio import producer as prod
 from .studio.brief import normalize_brief, screen_brief_for_rights
@@ -29,22 +30,26 @@ PRODUCER_AGENT_ID = "STUDIO-01-PRODUCER"
 LEGAL_AGENT_ID = "STUDIO-30-LEGAL"
 
 # Planning rates in USD for estimates when STUDIO_RATES_JSON is not set.
-# Based on the Gemini API price list on 2026-12-20: Veo 3.1 Fast at 1080p
-# ($0.12/s), Imagen 4 Standard ($0.04/image). Voice, music, effects and review
-# are conservative planning figures. Set STUDIO_RATES_JSON to override any key.
+# From the Gemini API price list on 2026-12-25: Omni 1.2 Flash at 1080p ($0.104/s), Nano
+# Banana 2.1 at 1K ($0.034/image), Lyria 3.5 ($0.08/piece) and 3.8 Flash TTS (under
+# $0.001/s, also after its price doubles on 2027-01-01). Text and review are planning
+# figures; what each call really used is what counts toward the caps.
 DEFAULT_STUDIO_RATES: dict[str, float] = {
-    "video_per_second": 0.12,
-    # An estimate for reservations; the provider's own bill replaces it after each clip.
-    "xai_video_per_second": 0.05,
+    "video_per_second": 0.11,
+    # Grok Imagine Video 1.5; the provider's own bill replaces these after each clip.
+    "xai_video_per_second": 0.25,
+    "xai_video_720p_per_second": 0.14,
     "image_per_item": 0.04,
-    "voice_per_second": 0.01,
-    "music_per_second": 0.005,
+    "voice_per_second": 0.001,
+    "music_per_item": 0.08,
+    "music_per_second": 0.0,
     # ElevenLabs bills 40 credits per second of effect, about $0.009/s on the Creator
     # plan; an effect runs about six seconds.
     "sfx_per_item": 0.06,
     "sfx_per_second": 0.009,
     "qc_per_second": 0.01,
-    "llm_flat": 0.5,
+    "llm_flat": 1.0,
+    "llm_per_shot": 0.15,
     "retake_factor": 1.5,
 }
 
@@ -78,19 +83,24 @@ def _delegation() -> Any:
 async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any, str]:
     """One routed model call. Returns (parsed JSON or None, "provider/model").
 
-    The production's status sheet and the guides for the job go ahead of ``prompt``.
+    The production's status sheet and the guides for the job go ahead of ``prompt``. The
+    call's cost counts toward the production's cap and the monthly cap; a call that would
+    pass either raises ``SpendRefused`` and is not made.
     """
     prompt = await studio_context.with_context(agent_id, prompt, call_context)
     llm = _delegation()
     recommendation = llm._agent_recommendation(agent_id)
     try:
         with activity.working(STUDIO_ROSTER_BY_ID[agent_id].short_code):
-            parsed, provider, model, _route = await llm._call_with_agent_system(
-                recommendation=recommendation,
-                prompt=prompt,
-                call_context=call_context,
-                agent_id=agent_id,
-            )
+            async with studio_text_spend.counted(recommendation, prompt, purpose=call_context):
+                parsed, provider, model, _route = await llm._call_with_agent_system(
+                    recommendation=recommendation,
+                    prompt=prompt,
+                    call_context=call_context,
+                    agent_id=agent_id,
+                )
+    except SpendRefused:
+        raise
     except Exception:
         LOGGER.warning("%s model call failed; using fallback", call_context, exc_info=True)
         return None, ""

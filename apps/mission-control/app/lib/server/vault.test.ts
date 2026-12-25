@@ -115,7 +115,7 @@ describe("vault backend", () => {
 
     const ctx = await vault.getMissionVaultContext();
     const parsedRoutes = JSON.parse(ctx.agent_routes_json ?? "{}");
-    expect(parsedRoutes["STUDIO-16-SHOT-PHOTOREAL"]).toEqual({ provider: "gemini", model: "gemini-4-helium" });
+    expect(parsedRoutes["STUDIO-16-SHOT-PHOTOREAL"]).toEqual({ provider: "gemini", model: "gemini-helium" });
     expect(parsedRoutes["AGENT-22-RUST"]).toEqual({ provider: "openai", model: "gpt-6.3-astra" });
     expect(parsedRoutes["AGENT-14-PYTHON"]).toBeUndefined();
   });

@@ -83,9 +83,9 @@ async def run_narration(
                         production_id,
                         MediaRequest(
                             kind=MediaKind.VOICE,
-                            prompt=job.prompt,
+                            prompt=job.text,
                             duration_s=job.duration_s,
-                            options={"voice": job.voice},
+                            options={"voice": job.voice, "delivery": job.delivery},
                         ),
                         vault,
                         role=narration.NARRATION_ROLE,

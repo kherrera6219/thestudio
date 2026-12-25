@@ -1,8 +1,8 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.1
-Last updated: 2026-12-24
+Document version: 2.2
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, reviewers, and technical users
 
@@ -48,6 +48,10 @@ The rules are in `studio/production_records.py` (`PRODUCTION_TRANSITIONS`).
 | "The studio is already working on this production" | A run, shoot, render or storyboard is still going | Wait; only one step runs per production at a time |
 
 Dry runs (`STUDIO_MEDIA_PROVIDER=dry-run`) are exempt from the prompt and QC holds.
+
+Everything the studio pays for counts toward both caps: clips, pictures, voices, music, and the
+writing and review calls too, from the first message to the Producer. A call that would pass a
+cap is not made.
 
 The **Cost** panel shows the approved cap, the estimate, what is spent, what is held for
 running jobs, and the share of the cap used. **Home** shows monthly spend against the

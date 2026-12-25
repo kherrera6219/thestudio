@@ -69,8 +69,8 @@ def test_narrator_voice_and_jobs() -> None:
     ]
     jobs = narration.narration_jobs(plan, _brief(tone="calm", audience="kids"), {"d"}, voice="Kore")
     assert [j.shot_id for j in jobs] == ["a"]
-    assert jobs[0].prompt.endswith(": One two three four five.")
-    assert "for kids" in jobs[0].prompt and "calm" in jobs[0].prompt
+    assert jobs[0].text == "One two three four five."
+    assert "for kids" in jobs[0].delivery and "calm" in jobs[0].delivery
     assert jobs[0].duration_s == 2.0 and jobs[0].voice == "Kore"
     assert narration.runs_long(5.0, 4.0) and not narration.runs_long(4.4, 4.0)
     assert not narration.runs_long(None, 4.0)

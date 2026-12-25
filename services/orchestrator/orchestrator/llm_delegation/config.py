@@ -57,6 +57,37 @@ current_grounding_enabled: ContextVar[bool] = ContextVar(
     default=False,
 )
 # Per-call adaptive reasoning effort (minimal | low | medium | high) and telemetry tags.
+# Collects what each answered call billed, whether or not its reply could be used. The
+# studio's text spending sets a list here; None means nobody is counting.
+current_billed_usage: ContextVar[list[dict[str, Any]] | None] = ContextVar(
+    "current_billed_usage", default=None
+)
+
+
+def note_billed_usage(
+    provider: str,
+    model: str,
+    input_tokens: Any,
+    output_tokens: Any,
+    *,
+    cached_input_tokens: Any = 0,
+    cache_write_tokens: Any = 0,
+) -> None:
+    """Report one answered call's tokens; ``output_tokens`` includes thinking."""
+    calls = current_billed_usage.get()
+    if calls is not None:
+        calls.append(
+            {
+                "provider": provider,
+                "model": model,
+                "input_tokens": int(input_tokens or 0),
+                "output_tokens": int(output_tokens or 0),
+                "cached_input_tokens": int(cached_input_tokens or 0),
+                "cache_write_tokens": int(cache_write_tokens or 0),
+            }
+        )
+
+
 current_thinking_level: ContextVar[str | None] = ContextVar(
     "current_thinking_level",
     default=None,

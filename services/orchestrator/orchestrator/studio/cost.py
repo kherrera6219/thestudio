@@ -8,6 +8,7 @@ provider prices change; nothing here hard-codes a provider's price.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,10 +21,13 @@ class Rates:
 
     video_per_second: float = 0.0
     xai_video_per_second: float = 0.0  # Grok Imagine, the second video model (PR 11)
+    xai_video_720p_per_second: float = 0.0  # its clips with reference images stop at 720p
     image_per_item: float = 0.0
     voice_per_second: float = 0.0
     music_per_second: float = 0.0
-    llm_flat: float = 0.0
+    music_per_item: float = 0.0  # Lyria bills each piece, however long
+    llm_flat: float = 0.0  # planning, writing and the final reviews
+    llm_per_shot: float = 0.0  # Legal reads every prompt; most prompts belong to a shot
     sfx_per_item: float = 0.0
     sfx_per_second: float = 0.0  # the effects provider's reservation rate
     qc_per_second: float = 0.0  # a multimodal model watching the footage
@@ -53,20 +57,22 @@ DIALOGUE_SHARE = 0.5  # share of runtime with voice
 REFERENCE_IMAGES_PER_CHARACTER = 3  # front, side and expression sheet
 REFERENCE_IMAGES_PER_LOCATION = 2
 SFX_PER_SHOT = 1
-# Video models bill whole clip lengths: Veo makes 4, 6 or 8 s clips, and always
-# 8 s when the shot sends reference images (characters, locations).
-BILLED_CLIP_SECONDS = (4.0, 6.0, 8.0)
+# Video models make and bill whole seconds: Gemini Omni 3 to 15 s, Grok Imagine 1 to 15 s.
+MIN_CLIP_SECONDS = 3
+MAX_CLIP_SECONDS = 15
 
 
-def billed_clip_seconds(duration_s: float, *, with_references: bool) -> float:
-    """The seconds a provider bills for one shot's clip."""
-    if with_references:
-        return BILLED_CLIP_SECONDS[-1]
-    wanted = max(0.0, float(duration_s or 0))
-    for allowed in BILLED_CLIP_SECONDS:
-        if wanted <= allowed:
-            return allowed
-    return BILLED_CLIP_SECONDS[-1]
+def billed_clip_seconds(duration_s: float) -> float:
+    """The seconds the default video model bills for one shot's clip."""
+    wanted = math.ceil(max(0.0, float(duration_s or 0)))
+    return float(min(MAX_CLIP_SECONDS, max(MIN_CLIP_SECONDS, wanted)))
+
+
+def _music_cost(runtime_s: float, rates: Rates) -> float:
+    """One score for the production; nothing without a runtime to score."""
+    if runtime_s <= 0:
+        return 0.0
+    return rates.music_per_item + runtime_s * rates.music_per_second
 
 
 def estimate_from_runtime(
@@ -88,16 +94,17 @@ def estimate_from_runtime(
         max(0, characters) * REFERENCE_IMAGES_PER_CHARACTER
         + max(0, locations) * REFERENCE_IMAGES_PER_LOCATION
     )
-    video_s = shots * BILLED_CLIP_SECONDS[-1] if references else runtime
+    # Shots seldom end on a whole second, so about half a second per clip is cut away.
+    video_s = runtime + shots * 0.5
     lines = {
         "video": video_s * rates.video_per_second * rates.retake_factor,
         "reference_images": references * rates.image_per_item,
         "storyboard": shots * rates.image_per_item,
         "voice": runtime * DIALOGUE_SHARE * rates.voice_per_second,
-        "music": runtime * rates.music_per_second,
+        "music": _music_cost(runtime, rates),
         "sound_effects": shots * SFX_PER_SHOT * rates.sfx_per_item,
         "quality_review": runtime * rates.retake_factor * rates.qc_per_second,
-        "writing_and_review": rates.llm_flat,
+        "writing_and_review": rates.llm_flat + shots * rates.llm_per_shot,
     }
     lines = {k: round(v, 2) for k, v in lines.items()}
     return CostEstimate(
@@ -117,18 +124,16 @@ def estimate_production_cost(
     runtime = sum(s.duration_s for s in shot_list)
     # Dialogue comes with the video model's own audio; only narration is synthesized.
     narration_s = sum(s.duration_s for s in shot_list if s.narration.strip())
-    video_s = sum(
-        billed_clip_seconds(s.duration_s, with_references=reference_images > 0) for s in shot_list
-    )
+    video_s = sum(billed_clip_seconds(s.duration_s) for s in shot_list)
     lines = {
         "video": video_s * rates.video_per_second * rates.retake_factor,
         "reference_images": reference_images * rates.image_per_item,
         "voice": narration_s * rates.voice_per_second,
-        "music": (runtime if music_runtime_s is None else music_runtime_s) * rates.music_per_second,
+        "music": _music_cost(runtime if music_runtime_s is None else music_runtime_s, rates),
         "storyboard": len(shot_list) * rates.image_per_item,
         "sound_effects": len(shot_list) * SFX_PER_SHOT * rates.sfx_per_item,
         "quality_review": runtime * rates.retake_factor * rates.qc_per_second,
-        "writing_and_review": rates.llm_flat,
+        "writing_and_review": rates.llm_flat + len(shot_list) * rates.llm_per_shot,
     }
     lines = {k: round(v, 2) for k, v in lines.items()}
     return CostEstimate(

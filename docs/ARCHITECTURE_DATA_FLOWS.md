@@ -1,8 +1,8 @@
 # Architecture Data Flows
 
 Document number: TS-2.02
-Document version: 2.1
-Last updated: 2026-12-24
+Document version: 2.2
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, operators, and reviewers
 
@@ -58,7 +58,7 @@ flowchart TB
     Reserve -->|refused| Hold["Stop: cap reached"]
     Reserve -->|ok| Screen{"Legal's model read the prompt?"}
     Screen -->|no, and phrase-only not allowed| HoldP["Hold the shot for a person"]
-    Screen -->|yes| Call["Provider call\nVeo, Grok Imagine, Imagen"]
+    Screen -->|yes| Call["Provider call\nOmni, Grok Imagine, Nano Banana"]
     Call -->|refused by provider| Rewrite["Rewrite once, retry"]
     Call -->|ok| Settle["Store take and asset\nsettle reservation"]
     Call -->|failed| Release["Release reservation"]

@@ -24,11 +24,12 @@ VFX_AGENT_ID: Final[str] = "STUDIO-20-VFX"
 DIALOGUE_KEY: Final[str] = "dialogue"
 VFX_KEY: Final[str] = "vfx"
 LONG_KEY: Final[str] = "long"
-# Clips longer than this go to the model with the longest single clip.
+# Clips longer than this route as long shots.
 LONG_SHOT_S: Final[float] = 8.0
 
-# Veo generates speech with the picture, so dialogue stays on Gemini (lip sync
-# relies on it). Grok Imagine runs to 15 s per clip, so long shots go there.
+# Gemini Omni generates speech with the picture, so dialogue stays on Gemini (lip sync
+# relies on it). Both models run to 15 s per clip; long shots go to Grok Imagine, whose
+# 1080p is native.
 DEFAULT_ROUTES: Final[dict[str, str]] = {
     DIALOGUE_KEY: "gemini",
     LONG_KEY: "xai",
@@ -230,7 +231,7 @@ def shot_comparisons(plan: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 
 def tally_wins(comparisons: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
-    """Wins per model, split by shot type: ``{"gemini/veo": {"dialogue": 2}}``."""
+    """Wins per model, split by shot type: ``{"gemini/omni": {"dialogue": 2}}``."""
     wins: dict[str, dict[str, int]] = {}
     for record in comparisons:
         label = f"{record.get('winner_provider')}/{record.get('winner_model')}"

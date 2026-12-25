@@ -290,6 +290,7 @@ def _loaded_references(
                     {
                         "bytesBase64Encoded": base64.b64encode(data).decode("ascii"),
                         "mimeType": str(asset.get("mime_type") or "image/png"),
+                        "subject": str((asset.get("metadata") or {}).get("subject") or ""),
                     },
                 )
             )

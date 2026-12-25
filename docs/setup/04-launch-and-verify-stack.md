@@ -1,8 +1,8 @@
 # Step 04 — Launch and Verify the Stack
 
 Document number: TS-1.05
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators and developers
 
@@ -67,7 +67,7 @@ With the default `GEMINI_MODEL=gemini-4-tiered`, the 38 roles split by tier:
   "llm_provider_counts": { "gemini": 38 },
   "llm_model_counts": {
     "gemini-4-carbon": 8,
-    "gemini-4-hydrogen": 13,
+    "gemini-helium": 13,
     "gemini-4-neon": 17
   }
 }

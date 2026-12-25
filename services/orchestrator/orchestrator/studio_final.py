@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import storage_productions as sp
-from . import studio_intake, studio_render
+from . import storage_spend, studio_intake, studio_render
 from .studio import activity, edit
 from .studio import final_review as rules
 from .studio.direction import directed_brief
@@ -40,6 +40,8 @@ async def review_cut(
     }
     try:
         await _review(settings, production_id, master_asset_id, client, report)
+    except storage_spend.SpendRefused as exc:
+        report["reason"] = f"stopped at cap: {exc}"
     except Exception as exc:
         LOGGER.warning("the final review of %s failed", production_id, exc_info=True)
         report["reason"] = f"the review could not run ({type(exc).__name__})"

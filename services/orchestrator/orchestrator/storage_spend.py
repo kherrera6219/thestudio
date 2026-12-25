@@ -1,11 +1,12 @@
-"""storage_spend.py — theStudio spend reservations (V016, build-out PR 6).
+"""storage_spend.py — theStudio spend reservations (V016, V019, build-out PR 6).
 
 A generation job reserves its expected cost before it calls a provider and
 settles with the actual cost after (``storage_productions.record_asset`` with a
 ``reservation_id``), or releases the reservation when it fails. Open
 reservations count against both the production's cap and the studio-wide
 monthly cap (``STUDIO_MONTHLY_CAP_USD``), so jobs running in parallel cannot
-overspend either. Reservations are serialized with one transaction-scoped
+overspend either. Text calls (writing, review, the Producer chat) reserve and
+settle the same way (``reserve_text``, ``settle_text``). Reservations are serialized with one transaction-scoped
 advisory lock, which is cheap at the studio's job rate.
 """
 
@@ -90,38 +91,40 @@ def reserve(
 
     ``cap_usd`` overrides the monthly cap from the environment (tests, tools).
     """
+    return _reserve(
+        settings, production_id, amount_usd, purpose=purpose, cap_usd=cap_usd, any_status=False
+    )
+
+
+def reserve_text(
+    settings: Settings, production_id: str | None, amount_usd: float, *, purpose: str
+) -> dict[str, Any]:
+    """Reserve one writing or review call, or raise ``SpendRefused``.
+
+    The Producer and Legal work on drafts, so the production may have any status. Without
+    a production (the benchmark) only the monthly cap applies.
+    """
+    return _reserve(
+        settings, production_id, amount_usd, purpose=purpose, cap_usd=None, any_status=True
+    )
+
+
+def _reserve(
+    settings: Settings,
+    production_id: str | None,
+    amount_usd: float,
+    *,
+    purpose: str,
+    cap_usd: float | None,
+    any_status: bool,
+) -> dict[str, Any]:
     amount = pr.clean_money(amount_usd, "amount_usd") or 0.0
     month_cap = cap_usd if cap_usd is not None else monthly_cap()
     period = current_period()
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
-        cur.execute(
-            """
-                SELECT status, cost_cap_usd, cost_actual_usd FROM productions
-                WHERE production_id = %s FOR UPDATE
-                """,
-            (production_id,),
-        )
-        row = cur.fetchone()
-        if not row:
-            raise LookupError("production not found")
-        status, cap, actual = row[0], row[1], _num(row[2])
-        if status not in RESERVABLE_STATUSES:
-            raise pr.ProductionError(f"nothing is generated while the production is {status}")
-        cur.execute(
-            """
-                SELECT COALESCE(SUM(amount_usd), 0) FROM studio_spend_reservations
-                WHERE production_id = %s AND status = 'reserved'
-                """,
-            (production_id,),
-        )
-        held = _num(cur.fetchone()[0])
-        if cap is not None and actual + held + amount > float(cap) + 1e-9:
-            raise SpendRefused(
-                f"this ${amount:,.2f} job would pass the production's ${float(cap):,.2f} cap "
-                f"(${actual:,.2f} spent, ${held:,.2f} reserved)",
-                scope="production",
-            )
+        if production_id is not None:
+            _check_production_cap(cur, production_id, amount, any_status=any_status)
         if month_cap is not None:
             committed = _month_committed(cur, period)
             if committed + amount > month_cap + 1e-9:
@@ -152,6 +155,67 @@ def reserve(
         "period": period,
         "status": "reserved",
     }
+
+
+def _check_production_cap(cur: Any, production_id: str, amount: float, *, any_status: bool) -> None:
+    """Raise unless the production exists, may spend now and has ``amount`` left."""
+    cur.execute(
+        """
+            SELECT status, cost_cap_usd, cost_actual_usd FROM productions
+            WHERE production_id = %s FOR UPDATE
+            """,
+        (production_id,),
+    )
+    row = cur.fetchone()
+    if not row:
+        raise LookupError("production not found")
+    status, cap, actual = row[0], row[1], _num(row[2])
+    if not any_status and status not in RESERVABLE_STATUSES:
+        raise pr.ProductionError(f"nothing is generated while the production is {status}")
+    cur.execute(
+        """
+            SELECT COALESCE(SUM(amount_usd), 0) FROM studio_spend_reservations
+            WHERE production_id = %s AND status = 'reserved'
+            """,
+        (production_id,),
+    )
+    held = _num(cur.fetchone()[0])
+    if cap is not None and actual + held + amount > float(cap) + 1e-9:
+        raise SpendRefused(
+            f"this ${amount:,.2f} job would pass the production's ${float(cap):,.2f} cap "
+            f"(${actual:,.2f} spent, ${held:,.2f} reserved)",
+            scope="production",
+        )
+
+
+def settle_text(settings: Settings, reservation_id: str, actual_usd: float) -> bool:
+    """Close a text call with its real cost; one that cost nothing is released."""
+    cost = pr.clean_money(actual_usd, "actual_usd") or 0.0
+    if cost <= 0:
+        return release(settings, reservation_id)
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+                UPDATE studio_spend_reservations
+                SET status = 'settled', actual_usd = %s, settled_at = NOW()
+                WHERE reservation_id = %s AND status = 'reserved'
+                RETURNING production_id
+                """,
+            (cost, reservation_id),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return False
+        if row[0] is not None:
+            cur.execute(
+                """
+                    UPDATE productions
+                    SET cost_actual_usd = cost_actual_usd + %s, updated_at = NOW()
+                    WHERE production_id = %s
+                    """,
+                (cost, row[0]),
+            )
+        return True
 
 
 def release(settings: Settings, reservation_id: str) -> bool:
@@ -256,6 +320,8 @@ def settle_interrupted(
         closed = cur.fetchall()
         charged: dict[str, float] = {}
         for pid, amount in closed:
+            if pid is None:
+                continue  # studio work outside a production: the monthly total has it
             charged[pid] = charged.get(pid, 0.0) + _num(amount)
         for pid, amount in charged.items():
             if amount > 0:

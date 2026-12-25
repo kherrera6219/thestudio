@@ -4,7 +4,7 @@ Like the Gemini adapters it takes the API key per call, so the key arrives from
 the vault for one request and is never stored. The HTTP transport is injectable
 for tests.
 
-Endpoints follow the xAI API documentation as of 2026-12-20:
+Endpoints follow the xAI API documentation as of 2026-12-25:
 
 - ``POST {base}/videos/generations`` with ``model``, ``prompt``, ``duration``
   (1 to 15 s), ``aspect_ratio``, ``resolution`` and optional ``image`` /
@@ -35,6 +35,7 @@ from ..media_providers import (
     ProviderError,
     ProviderRefusal,
 )
+from .polling import patient_get
 
 PROVIDER: Final[str] = "xai"
 # The docs moved from api.x.ai to api.grok.com in 2026; override if that changes again.
@@ -46,7 +47,9 @@ ASPECTS: Final[frozenset[str]] = frozenset(
     {"1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "5:2"}
 )
 RESOLUTIONS: Final[frozenset[str]] = frozenset({"480p", "720p", "1080p"})
-DEFAULT_RESOLUTION: Final[str] = "720p"
+DEFAULT_RESOLUTION: Final[str] = "1080p"
+# Grok Imagine makes 1080p from text only; with reference images it stops at 720p.
+REFERENCE_RESOLUTION: Final[str] = "720p"
 MAX_REFERENCE_IMAGES: Final[int] = 3
 USD_TICKS: Final[int] = 10_000_000_000  # xAI bills in ticks: 1 USD = 1e10 ticks
 POLL_SECONDS: Final[float] = 5.0
@@ -99,6 +102,24 @@ def _data_url(image: dict[str, Any]) -> str | None:
     return f"data:{mime};base64,{data}"
 
 
+def _reference_urls(request: MediaRequest) -> list[str]:
+    return [
+        url
+        for image in request.options.get("reference_images", [])
+        if isinstance(image, dict) and (url := _data_url(image))
+    ][:MAX_REFERENCE_IMAGES]
+
+
+def _resolution(request: MediaRequest) -> str:
+    """The size to ask for: 1080p unless the request says less or carries references."""
+    wanted = str(request.options.get("resolution") or DEFAULT_RESOLUTION)
+    if wanted not in RESOLUTIONS:
+        wanted = DEFAULT_RESOLUTION
+    if wanted == "1080p" and _reference_urls(request):
+        return REFERENCE_RESOLUTION
+    return wanted
+
+
 class XaiVideoProvider:
     """Grok Imagine text-to-video, with up to three reference images."""
 
@@ -110,6 +131,7 @@ class XaiVideoProvider:
         *,
         api_key: str,
         video_per_second: float,
+        video_720p_per_second: float | None = None,
         client_factory: ClientFactory | None = None,
         poll_seconds: float = POLL_SECONDS,
         max_polls: int = MAX_POLLS,
@@ -119,12 +141,15 @@ class XaiVideoProvider:
         self.model = video_model()
         self._key = api_key
         self._per_second = max(0.0, float(video_per_second))
+        lower = video_per_second if video_720p_per_second is None else video_720p_per_second
+        self._per_second_720p = max(0.0, float(lower))
         self._client_factory = client_factory or _default_client
         self._poll_seconds = poll_seconds
         self._max_polls = max_polls
 
     def estimate_cost(self, request: MediaRequest) -> float:
-        return round(clip_seconds(request.duration_s) * self._per_second, 4)
+        rate = self._per_second if _resolution(request) == "1080p" else self._per_second_720p
+        return round(clip_seconds(request.duration_s) * rate, 4)
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}
@@ -140,21 +165,14 @@ class XaiVideoProvider:
 
     def _body(self, request: MediaRequest) -> dict[str, Any]:
         aspect = request.aspect_ratio if request.aspect_ratio in ASPECTS else "16:9"
-        resolution = str(request.options.get("resolution") or DEFAULT_RESOLUTION)
-        if resolution not in RESOLUTIONS:
-            resolution = DEFAULT_RESOLUTION
         body: dict[str, Any] = {
             "model": self.model,
             "prompt": request.prompt,
             "duration": clip_seconds(request.duration_s),
             "aspect_ratio": aspect,
-            "resolution": resolution,
+            "resolution": _resolution(request),
         }
-        refs = [
-            url
-            for image in request.options.get("reference_images", [])
-            if isinstance(image, dict) and (url := _data_url(image))
-        ][:MAX_REFERENCE_IMAGES]
+        refs = _reference_urls(request)
         if refs:
             body["reference_images"] = [{"url": url} for url in refs]
         return body
@@ -180,7 +198,7 @@ class XaiVideoProvider:
             if video.get("respect_moderation") is False or not video.get("url"):
                 raise ProviderRefusal("xAI moderation withheld the video")
             try:
-                download = await client.get(str(video["url"]))
+                download = await patient_get(client, str(video["url"]), pause_s=self._poll_seconds)
             except httpx.HTTPError as exc:
                 raise ProviderCharged(f"xAI download failed: {exc}", cost_usd=charged) from exc
             if download.status_code >= 400:
@@ -218,8 +236,11 @@ class XaiVideoProvider:
         """Poll the job. Once it was accepted, losing track of it counts as charged."""
         for _ in range(self._max_polls):
             try:
-                polled = await client.get(
-                    f"{base_url()}/videos/{request_id}", headers=self._headers()
+                polled = await patient_get(
+                    client,
+                    f"{base_url()}/videos/{request_id}",
+                    pause_s=self._poll_seconds,
+                    headers=self._headers(),
                 )
             except httpx.HTTPError as exc:
                 raise ProviderCharged(f"xAI poll failed: {exc}", cost_usd=charged) from exc

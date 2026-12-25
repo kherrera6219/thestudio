@@ -1,7 +1,7 @@
 <!--
 Document number: TS-0.01
-Document version: 3.0
-Last updated: 2026-12-24
+Document version: 3.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Everyone
 -->
@@ -117,7 +117,7 @@ theStudio is free. You pay the AI providers directly, through your own API keys.
 subscriptions such as Gemini Ultra or ChatGPT Pro don't include API use.
 
 - **An estimate comes first.** With the default planning rates, a 75-second video with one
-  character and one location is estimated at about $21, most of it for video. No paid run has
+  character and one location is estimated at about $19, most of it for video. No paid run has
   tested that figure yet.
 - **Two caps limit spending.** One is for each production, and an optional one covers all
   productions in a calendar month. Each job reserves its cost against both before it starts.
@@ -199,8 +199,8 @@ prompts are sent to the providers you use. These are the models it uses today:
 | Job | Default provider | Alternatives |
 |---|---|---|
 | Writing, review, QC | Gemini (tiered by role) | OpenAI, Anthropic Claude, local Ollama or vLLM |
-| Video | Google Veo | xAI Grok Imagine, routed by shot type when an xAI key is present |
-| Frames and references | Google Imagen | |
+| Video | Google Gemini Omni | xAI Grok Imagine, routed by shot type when an xAI key is present |
+| Frames and references | Google Nano Banana | |
 | Voice and narration | Gemini TTS | |
 | Music | Google Lyria | |
 | Sound effects | ElevenLabs (optional) | |
