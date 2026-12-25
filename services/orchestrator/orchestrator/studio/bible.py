@@ -10,7 +10,7 @@ new one each time.
 Reference search finds earlier reference images by name and description. It is
 a text search over what each reference was made from (its subject and prompt),
 not a visual similarity search. Pure: storage queries live in
-``storage_productions.py`` and the routes in ``routes/productions.py``.
+``storage_productions.py`` and the routes in ``routes/productions/``.
 """
 
 from __future__ import annotations

@@ -43,7 +43,6 @@ _SINGLE_TOKEN_KEYS = {
     "LLM_PROVIDER",
     "AUTH_MODE",
     "GATEWAY_AUTH_MODE",
-    "TOPOLOGY_MODE",
 }
 
 _ASSIGNMENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")

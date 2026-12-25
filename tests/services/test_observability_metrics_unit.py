@@ -18,6 +18,7 @@ for _p in (
 orchestrator_metrics = importlib.import_module("orchestrator.orchestrator_metrics")
 llm_metrics = importlib.import_module("orchestrator.llm_delegation.metrics")
 api_gateway_main = importlib.import_module("api_gateway.main")
+gateway_http = importlib.import_module("api_gateway.http_middleware")
 
 
 def _counter_value(counter, **labels) -> float:
@@ -201,7 +202,7 @@ def test_llm_usage_unknown_model_no_cost_no_raise() -> None:
 # Gateway auth-failure classification helpers
 # ---------------------------------------------------------------------------
 def test_auth_failure_classification_and_route_prefix() -> None:
-    gw = api_gateway_main
+    gw = gateway_http
 
     assert gw._classify_auth_failure_reason(403, "insufficient oidc role") == "insufficient_role"
     assert gw._classify_auth_failure_reason(401, "expired bearer token") == "expired_token"
@@ -229,10 +230,10 @@ def test_auth_failure_handler_increments_on_401_and_403() -> None:
 
     client = TestClient(gw.app, raise_server_exceptions=False)
 
-    missing_before = gw.AUTH_FAILURES_TOTAL.labels(
+    missing_before = gateway_http.gateway_metrics.AUTH_FAILURES_TOTAL.labels(
         reason="missing_auth", route_prefix="/v1/__metrics_authtest__"
     )._value.get()
-    role_before = gw.AUTH_FAILURES_TOTAL.labels(
+    role_before = gateway_http.gateway_metrics.AUTH_FAILURES_TOTAL.labels(
         reason="insufficient_role", route_prefix="/v1/__metrics_roletest__"
     )._value.get()
 
@@ -245,13 +246,13 @@ def test_auth_failure_handler_increments_on_401_and_403() -> None:
     assert r403.status_code == 403
 
     assert (
-        gw.AUTH_FAILURES_TOTAL.labels(
+        gateway_http.gateway_metrics.AUTH_FAILURES_TOTAL.labels(
             reason="missing_auth", route_prefix="/v1/__metrics_authtest__"
         )._value.get()
         == missing_before + 1
     )
     assert (
-        gw.AUTH_FAILURES_TOTAL.labels(
+        gateway_http.gateway_metrics.AUTH_FAILURES_TOTAL.labels(
             reason="insufficient_role", route_prefix="/v1/__metrics_roletest__"
         )._value.get()
         == role_before + 1

@@ -1,8 +1,8 @@
 # Data Classification Policy
 
 Document number: TS-7.04
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and security reviewers
 
@@ -11,9 +11,8 @@ Audience: Operators, developers, maintainers, and security reviewers
 theFactory tagged each mission with a `DataClassification` (`TIER_0_PUBLIC`,
 `TIER_1_INTERNAL`, `TIER_2_SENSITIVE`, `TIER_3_REGULATED`) and blocked delivery of
 regulated missions on failed security checks. That enforcement lived in the software
-pipeline and was removed with it. The enum and the `data_classification` fields remain on
-the leftover mission models (`orchestrator/models.py`, `api_gateway/schemas.py`) but
-**nothing in theStudio sets or reads them**, and productions carry no classification.
+pipeline and was removed with it. The enum and the mission
+models that carried it were removed on 2026-12-25; productions carry no classification.
 theFactory's version of this policy is in
 [archive/factory-era/DATA_CLASSIFICATION_POLICY.md](archive/factory-era/DATA_CLASSIFICATION_POLICY.md).
 

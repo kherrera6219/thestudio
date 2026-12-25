@@ -1,7 +1,7 @@
 # Current TODO
 
 Document number: TS-0.08
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
@@ -20,10 +20,9 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 ## Next
 
 - [ ] Let the console set `brief.series` so episodes can join a series without the API.
-- [ ] Rename the remaining theFactory names (gateway OpenAPI title,
-      `FACTORY_IMAGE_TAG`, `factory.log`, alert and dashboard files, `thefactory_common`,
-      `FactoryError`, the `factory_*` metric names, the `mission-audit-artifacts` bucket
-      name, `.env.example` comments).
+- [ ] Rename the last theFactory names. They need a migration, because saved data and
+      installed apps use them: `FACTORY_IMAGE_TAG`, `factory.log`, the `factory_*` metric
+      names, the `mission-audit-artifacts` bucket name.
 - [ ] Drop the leftover mission tables with a migration.
 - [ ] Delete the stale Trivy code-scanning configurations for removed services.
 - [ ] Check the playbooks and status sheet on the first real run: read the prompts and the

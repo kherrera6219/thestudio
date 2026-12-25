@@ -177,35 +177,24 @@ ORCHESTRATOR_BUS_AGENT_ID = "AGENT-03-BROKER"
 
 
 async def _handle_rho_traffic_control(message: dict[str, Any]) -> None:
-    """Rho lane handler: apply AGENT-03-BROKER rate-limit/throttle directives."""
-    from .broker_throttle import record_rho_throttle
+    """Note a rate limit another part of the studio ran into.
 
-    raw_payload = message.get("payload")
-    payload: dict[str, Any] = raw_payload if isinstance(raw_payload, dict) else {}
-    action = str(payload.get("rate_limit_action") or "").strip()
-    target = str(payload.get("agent_target") or "global").strip() or "global"
-    meta = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
-    if not action:
-        LOGGER.debug("Rho traffic-control message without rate_limit_action; ignoring")
-        return
-    result = record_rho_throttle(
-        rate_limit_action=action,
-        agent_target=target,
-        metadata=meta,
-    )
-    LOGGER.info(
-        "Rho traffic-control consumed: target=%s action=%s active=%s max_workers=%s",
-        target,
-        action,
-        result.get("active"),
-        result.get("max_workers"),
-    )
+    Whoever makes a call waits and tries again itself (``llm_delegation.transport``), so
+    there is nothing to slow down here.
+    """
+    payload = message.get("payload")
+    if isinstance(payload, dict) and payload.get("rate_limit_action"):
+        LOGGER.info(
+            "rate limit reported: role=%s action=%s",
+            payload.get("agent_target") or "unknown",
+            payload["rate_limit_action"],
+        )
 
 
 async def protocol_bus_consumer_loop(app: FastAPI) -> None:
     """Run the Protocol Bus consumer, restarting it if the Redis client rotates.
 
-    Subscribes the orchestrator to the Rho (traffic-control throttling) lane. The consumer is
+    Subscribes the orchestrator to the Rho (rate limit) lane. The consumer is
     resilient: it waits for the async Redis client to be ready and restarts on
     transient failures without crashing the lifespan.
     """
@@ -217,7 +206,6 @@ async def protocol_bus_consumer_loop(app: FastAPI) -> None:
         return
 
     handlers: dict[str, Handler] = {
-        # Rho activates AGENT-03-BROKER concurrency backoff on HTTP 429 bursts.
         "rho": _handle_rho_traffic_control,
     }
 

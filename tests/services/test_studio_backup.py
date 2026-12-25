@@ -210,9 +210,9 @@ def test_backups_run_in_the_background_one_at_a_time(monkeypatch) -> None:
                 await client.post("/internal/maintenance/restore", json=restore)
             ).status_code == 202
             # No production may start while the database is being replaced.
-            routes = importlib.import_module("orchestrator.routes.productions")
+            routes = importlib.import_module("orchestrator.routes.productions._jobs")
             with pytest.raises(routes.HTTPException):
-                routes._claim(app, "p1", "shoot")
+                routes.claim(app, "p1", "shoot")
             await finished()
 
             outcome[0] = backup.BackupError("no space")

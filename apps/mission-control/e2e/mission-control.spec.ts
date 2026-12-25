@@ -732,9 +732,7 @@ test("settings and vault flows are regression covered", async ({ page }) => {
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(page.getByText(/Cleared AGENT-01-PM-API-KEY\./)).toBeVisible();
 
-  // Runtime values are read-only now (the old browser-only "preferences" did
-  // nothing server-side), so assert the live runtime panel instead.
-  await expect(page.getByText("Agent topology")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Runtime", exact: true })).toBeVisible();
 });
 
 test("a backup can be made and restored from Settings", async ({ page }) => {

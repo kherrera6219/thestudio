@@ -1231,11 +1231,6 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
 }
 
 
-def is_studio_agent(agent: AgentDefinition) -> bool:
-    """Return True for a ``STUDIO-*`` roster entry."""
-    return agent.agent_id.startswith("STUDIO-")
-
-
 def studio_persona(agent: AgentDefinition) -> StudioPersona:
     """Return the persona for a studio role, raising ``KeyError`` if unknown."""
     return STUDIO_PERSONAS[agent.short_code]

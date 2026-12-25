@@ -112,14 +112,6 @@ def _read_event_schema_cached(resolved_path: str, mtime_ns: int, size: int) -> d
     return cast("dict[str, Any]", json.loads(Path(resolved_path).read_text(encoding="utf-8")))
 
 
-def load_event_schema(path: Path) -> dict[str, Any]:
-    """Load the canonical event-envelope JSON schema from disk."""
-    if not path.exists():
-        raise ProtocolValidationError(f"event schema not found: {path}")
-    stat = path.stat()
-    return dict(_read_event_schema_cached(str(path.resolve()), stat.st_mtime_ns, stat.st_size))
-
-
 @lru_cache(maxsize=16)
 def _read_topics_cached(resolved_path: str, mtime_ns: int, size: int) -> frozenset[str]:
     _ = (mtime_ns, size)
@@ -128,18 +120,6 @@ def _read_topics_cached(resolved_path: str, mtime_ns: int, size: int) -> frozens
         for raw_line in Path(resolved_path).read_text(encoding="utf-8").splitlines()
         if raw_line.strip().startswith("- ")
     )
-
-
-def load_topics(path: Path) -> set[str]:
-    """Load the protocol topic allow-list from a YAML-style file."""
-    if not path.exists():
-        raise ProtocolValidationError(f"topics file not found: {path}")
-    stat = path.stat()
-    topics = set(_read_topics_cached(str(path.resolve()), stat.st_mtime_ns, stat.st_size))
-
-    if not topics:
-        raise ProtocolValidationError("no topics configured")
-    return topics
 
 
 @lru_cache(maxsize=16)

@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -53,7 +53,7 @@ pure and side-effect free; the `studio_*` service modules next to them do the I/
 | `brief.py` | The SOW / feature contract | `ProductionBrief`, `normalize_brief`, the rights screen, `lock_brief`, and `brief_to_sow` (a leftover from the conversion, which expressed a brief in theFactory's SOW fields) |
 | `platform_specs.py` | Toolchain syntax gates | Delivery specs for TikTok, YouTube Shorts, Instagram and Facebook Reels, YouTube, Facebook and a film master, plus `check_master` |
 | `shots.py` | Slice planning for code files | `Scene`, `Shot`, and slice planning from look development through masters |
-| `cost.py` | `sow_estimator.py`, `llm_cost_ledger.py` (tokens) | Cost per production from the shot list and configured rates, and the budget gate |
+| `cost.py` | `sow_estimator.py`, `llm_pricing.py` (text model prices) | Cost per production from the shot list and configured rates, and the budget gate |
 | `media_providers.py` | `llm_delegation` (text only) | The `MediaProvider` interface for image, video, voice, music and sound effects, a registry that fails closed, and a no-network dry-run provider |
 | `producer.py` | The PM chat intake | The Producer's turn: editable brief fields, questions for what is open, the model prompt and its parser, and the no-model fallback |
 | `personas.py` | `agent_personas.py` | Film-production personas and the standing rules for every studio role |
@@ -89,7 +89,7 @@ replaced only before generation starts. A take or asset whose cost would pass th
 refused, and selecting a take marks the shot approved.
 
 `storage_productions.py` reads and writes these rows. The orchestrator serves them under
-`/internal/productions` (`routes/productions.py`): list, create, read with the shot plan,
+`/internal/productions` (`routes/productions/`): list, create, read with the shot plan,
 update, `lock-brief`, `shot-plan`, `assets`, and per-shot `takes`. `PRODUCE_VIDEO` is the
 mission type for a production; the pipeline that acts on it arrives in later build-out PRs.
 Tests run against a real PostgreSQL 16 (`tests/services/test_studio_productions.py`).

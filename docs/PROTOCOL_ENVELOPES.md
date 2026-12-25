@@ -1,8 +1,8 @@
 # Protocol Envelopes
 
 Document number: TS-3.08
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Maintainers, AI coding agents, and anyone building a bus consumer
 
@@ -115,7 +115,7 @@ the payload, not match by equality.
 
 | Lane | Producer | Consumer | Effect |
 |---|---|---|---|
-| Rho (ρ) | `llm_delegation/providers.py` on an HTTP 429 from a text provider | Orchestrator's protocol bus consumer (`main.py`, `_handle_rho_traffic_control`) | `broker_throttle.py` lowers concurrency for a while |
+| Rho (ρ) | `llm_delegation/transport.py` on an HTTP 429 from a text provider | Orchestrator's protocol bus consumer (`main.py`, `_handle_rho_traffic_control`) | It is logged; the call itself waits and retries |
 
 The other lanes (alpha, beta, delta, sigma, omega) still exist on the bus and have
 producer helpers in `protocol_bus_producer.py`, but nothing in theStudio sends on them.

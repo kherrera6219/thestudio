@@ -69,8 +69,8 @@ if [ "$force" != "--force" ] && bundle_is_current "$postgres_dir" "server" && bu
   exit 0
 fi
 
-generate_bundle "$postgres_dir" "server" "postgres" "theFactory Postgres Dev CA" "DNS:postgres,DNS:localhost,IP:127.0.0.1"
-generate_bundle "$redis_dir" "redis" "redis" "theFactory Redis Dev CA" "DNS:redis,DNS:localhost,IP:127.0.0.1"
+generate_bundle "$postgres_dir" "server" "postgres" "theStudio Postgres Dev CA" "DNS:postgres,DNS:localhost,IP:127.0.0.1"
+generate_bundle "$redis_dir" "redis" "redis" "theStudio Redis Dev CA" "DNS:redis,DNS:localhost,IP:127.0.0.1"
 
 echo "Generated local TLS certs under deploy/.local/postgres-certs and deploy/.local/redis-certs."
 echo "If postgres, pgbouncer or redis is running, restart it to load the new files."

@@ -1,8 +1,8 @@
 # Security and Compliance Controls
 
 Document number: TS-7.02
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, security reviewers, and auditors
 
@@ -32,13 +32,13 @@ This document lists the controls that gate a production instead.
 |---|---|
 | Cost estimate at lock and shot-list re-estimate | `studio/cost.py`, `studio_writing.py` |
 | Spend reservation before every paid call; production and monthly caps (`STUDIO_MONTHLY_CAP_USD`) | `storage_spend.py` |
-| Release on failure unless the provider charged (`ProviderCharged`) | `studio_shoot.py`, `studio/media_providers.py` |
+| Release on failure unless the provider charged (`ProviderCharged`) | `studio_takes.py`, `studio_references.py`, `studio/media_providers.py` |
 
 ## Platform controls
 
 | Control | Where |
 |---|---|
-| API key roles (`read`, `mutate`, `admin`, `internal`) and OIDC | `api_gateway/main.py`, `orchestrator/auth.py`, [ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) |
+| API key roles (`read`, `mutate`, `admin`, `internal`) and OIDC | `api_gateway/auth.py`, `orchestrator/auth.py`, [ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) |
 | Encrypted vault for provider keys | `apps/mission-control/app/lib/server/vault.ts` |
 | PII redaction, secret scan and prompt-injection screen on text calls | [LLM_SAFETY_AND_DOCUMENT_PARSER.md](LLM_SAFETY_AND_DOCUMENT_PARSER.md) |
 | Render worker on an internal-only network with its own key and input size limit | `deploy/docker-compose.yaml` (`render-net`), `services/render-worker/` |

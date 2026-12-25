@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-25
 Status: Canonical
 
@@ -62,9 +62,9 @@ PR 10e.
   adapters) calls provider APIs. Keep the rest side-effect free.
 - **Services around it:** `studio_intake.py` (Producer chat and brief lock),
   `studio_direction.py` (creative plan, research, fact check), `studio_art.py` (reference
-  review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py`, `studio_generation.py`, `studio_qc.py`,
+  review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py` (with `studio_references.py`, `studio_takes.py`, `studio_jobs.py`), `studio_generation.py`, `studio_qc.py`,
   `studio_narration.py`, `studio_sound.py`, `studio_render.py`, `studio_package.py`,
-  `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions.py`.
+  `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions/`.
 - **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_changes.py`, `storage_benchmark.py`, `storage_knowledge.py`,
   `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
   agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.

@@ -19,6 +19,28 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-6.02 | 2.7 | 2026-12-25 | AGENTS.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-0.10 | 2.16 | 2026-12-25 | CHANGELOG.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-2.01 | 2.8 | 2026-12-25 | docs/ARCHITECTURE.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-7.05 | 2.1 | 2026-12-25 | docs/COMPLIANCE_EVIDENCE_MAPPING.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-0.08 | 2.8 | 2026-12-25 | docs/CURRENT_TODO.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-7.04 | 2.1 | 2026-12-25 | docs/DATA_CLASSIFICATION_POLICY.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-6.04 | 2.1 | 2026-12-25 | docs/DEVELOPER_ONBOARDING_GUIDE.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-0.07 | 2.6 | 2026-12-25 | docs/IMPLEMENTATION_STATUS.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-4.04 | 2.2 | 2026-12-25 | docs/LLM_DELEGATION.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-4.10 | 2.1 | 2026-12-25 | docs/METRICS_SOURCE_MODULES.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-3.06 | 2.2 | 2026-12-25 | docs/MODELS_AND_DOMAIN_SCHEMA.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-5.03 | 2.3 | 2026-12-25 | docs/OBSERVABILITY_STACK.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-4.01 | 2.5 | 2026-12-25 | docs/ORCHESTRATOR_MAIN.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-8.01 | 2.3 | 2026-12-25 | docs/PRIVACY_POLICY.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-3.08 | 2.1 | 2026-12-25 | docs/PROTOCOL_ENVELOPES.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-3.03 | 2.6 | 2026-12-25 | docs/ROUTES_REFERENCE.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-3.07 | 2.1 | 2026-12-25 | docs/SCHEMA_REGISTRY_AND_VERSIONING.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-7.02 | 2.1 | 2026-12-25 | docs/SECURITY_COMPLIANCE_MODULE.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-3.04 | 2.6 | 2026-12-25 | docs/SETTINGS_REFERENCE.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-0.09 | 2.9 | 2026-12-25 | docs/STUDIO_FOUNDATION.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-4.03 | 2.7 | 2026-12-25 | docs/SUPPORTING_MODULES.md | Code clean-up: modules split, theFactory leftovers removed |
+| TS-5.07 | 2.2 | 2026-12-25 | docs/runbooks/optional_data_plane_incident_runbook.md | Code clean-up: modules split, theFactory leftovers removed |
 | TS-6.02 | 2.6 | 2026-12-25 | AGENTS.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
 | TS-0.10 | 2.15 | 2026-12-25 | CHANGELOG.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
 | TS-0.01 | 3.2 | 2026-12-25 | README.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |

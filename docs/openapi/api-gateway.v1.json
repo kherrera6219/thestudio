@@ -377,8 +377,8 @@
     }
   },
   "info": {
-    "description": "Public ingress for theFactory (Holy Grail Refinery). Mission, operations, builder, and maintenance routes require an `X-API-Key` header; system health/metrics routes are public.",
-    "title": "HolyGrail API Gateway",
+    "description": "Public ingress for theStudio. Production, operations and maintenance routes require an `X-API-Key` header; system health/metrics routes are public.",
+    "title": "theStudio API Gateway",
     "version": "0.3.0"
   },
   "openapi": "3.1.0",
@@ -1506,7 +1506,7 @@
         ],
         "summary": "List Productions",
         "tags": [
-          "missions"
+          "productions"
         ]
       },
       "post": {
@@ -1590,7 +1590,7 @@
         ],
         "summary": "Create Production",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -1675,7 +1675,7 @@
         ],
         "summary": "Get Production",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -1760,7 +1760,7 @@
         ],
         "summary": "Acts",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -1864,7 +1864,7 @@
         ],
         "summary": "Review Act",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -1959,7 +1959,7 @@
         ],
         "summary": "Apply Changes",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2054,7 +2054,7 @@
         ],
         "summary": "Approve Estimate",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2174,7 +2174,7 @@
         ],
         "summary": "Assets",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2282,7 +2282,7 @@
         ],
         "summary": "Get Asset Content",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2367,7 +2367,7 @@
         ],
         "summary": "Bible",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2452,7 +2452,7 @@
         ],
         "summary": "Get Changes",
         "tags": [
-          "missions"
+          "productions"
         ]
       },
       "post": {
@@ -2545,7 +2545,7 @@
         ],
         "summary": "Plan Changes",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2640,7 +2640,7 @@
         ],
         "summary": "Cleanup",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2725,7 +2725,7 @@
         ],
         "summary": "Creative Record",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2820,7 +2820,7 @@
         ],
         "summary": "Lock Brief",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2905,7 +2905,7 @@
         ],
         "summary": "Get Masters",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -2999,7 +2999,7 @@
         ],
         "summary": "Get Master Provenance",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -3084,7 +3084,7 @@
         ],
         "summary": "Produce Status",
         "tags": [
-          "missions"
+          "productions"
         ]
       },
       "post": {
@@ -3177,7 +3177,7 @@
         ],
         "summary": "Produce",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -3272,7 +3272,7 @@
         ],
         "summary": "Producer",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -3367,7 +3367,7 @@
         ],
         "summary": "Review",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -3462,7 +3462,7 @@
         ],
         "summary": "Rights Review",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -3557,7 +3557,7 @@
         ],
         "summary": "Script",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -3642,7 +3642,7 @@
         ],
         "summary": "Status Sheet",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -3759,7 +3759,7 @@
         ],
         "summary": "Stream State Events",
         "tags": [
-          "missions"
+          "operations"
         ]
       }
     },
@@ -3835,7 +3835,7 @@
         ],
         "summary": "Benchmark Runs",
         "tags": [
-          "missions"
+          "productions"
         ]
       },
       "post": {
@@ -3919,7 +3919,7 @@
         ],
         "summary": "Run Benchmark",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -3995,7 +3995,7 @@
         ],
         "summary": "Providers",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -4116,7 +4116,7 @@
         ],
         "summary": "References",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     },
@@ -4192,7 +4192,7 @@
         ],
         "summary": "Spend",
         "tags": [
-          "missions"
+          "productions"
         ]
       }
     }
@@ -4203,20 +4203,12 @@
       "name": "system"
     },
     {
-      "description": "Mission lifecycle: create, inspect, stream state, and retrieve artifacts.",
-      "name": "missions"
+      "description": "Productions from brief to master: script, shots, takes, review and spend.",
+      "name": "productions"
     },
     {
-      "description": "Per-mission audit reports, build artifacts, knowledge, and logic nodes.",
-      "name": "mission-evidence"
-    },
-    {
-      "description": "Operator/console aggregate views across all missions and agents.",
+      "description": "Operator/console aggregate views across all agents, and the live stream.",
       "name": "operations"
-    },
-    {
-      "description": "Builder and PM authoring endpoints (feature contracts, previews).",
-      "name": "builder"
     },
     {
       "description": "Operator maintenance actions (diagnostics, backups).",

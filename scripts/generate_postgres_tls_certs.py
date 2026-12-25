@@ -45,7 +45,7 @@ def main() -> int:
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     ca_name = x509.Name(
         [
-            x509.NameAttribute(NameOID.COMMON_NAME, "theFactory Postgres CA"),
+            x509.NameAttribute(NameOID.COMMON_NAME, "theStudio Postgres CA"),
         ]
     )
     ca_cert = (

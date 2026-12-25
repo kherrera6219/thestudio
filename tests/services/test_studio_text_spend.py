@@ -22,7 +22,6 @@ benchmark = importlib.import_module("orchestrator.studio_benchmark")
 config = importlib.import_module("orchestrator.llm_delegation.config")
 delegation = importlib.import_module("orchestrator.llm_delegation")
 intake = importlib.import_module("orchestrator.studio_intake")
-providers = importlib.import_module("orchestrator.llm_delegation.providers")
 spend = importlib.import_module("orchestrator.storage_spend")
 text_spend = importlib.import_module("orchestrator.studio_text_spend")
 
@@ -217,7 +216,7 @@ def test_every_provider_reports_tokens_of_unusable_replies(
     calls: list = []
     token = config.current_billed_usage.set(calls)
     try:
-        asyncio.run(getattr(providers, function)("some-model", "Read.", call_context="test"))
+        asyncio.run(getattr(delegation, function)("some-model", "Read.", call_context="test"))
     finally:
         config.current_billed_usage.reset(token)
     (call,) = calls

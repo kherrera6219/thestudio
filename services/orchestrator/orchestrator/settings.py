@@ -52,9 +52,6 @@ class Settings:
     object_storage_legal_hold_on_fail: bool = True
     object_storage_force_path_style: bool = True
     object_storage_require_tls: bool = False
-    # topology_mode is reported by the operations snapshot; "condensed" is the only
-    # studio topology (synthesized heartbeats for every role).
-    topology_mode: str = "condensed"
     # Protocol Bus MCP — typed protocol-lane router (:8090 in-network, :8202 host).
     # protocol_bus_api_key is the shared MCP_API_KEY the bus validates via
     # hmac.compare_digest; producers also send X-Agent-Id matching their sender.
@@ -227,7 +224,6 @@ def load_settings() -> Settings:
         object_storage_require_tls=_as_bool(
             os.getenv("OBJECT_STORAGE_REQUIRE_TLS", "false"), False
         ),
-        topology_mode=os.getenv("TOPOLOGY_MODE", "condensed").strip().lower() or "condensed",
         # In-network the bus listens on :8090 (the :8202 in compose is the host
         # port mapping). PROTOCOL_BUS_API_KEY is the canonical name; MCP_API_KEY
         # is accepted as a backward-compatible alias since the bus validates that
@@ -248,21 +244,4 @@ def load_settings() -> Settings:
         provider_preflight_required=_as_bool(
             os.getenv("PROVIDER_PREFLIGHT_REQUIRED", "false"), False
         ),
-    )
-
-
-def resolve_mission_fallback_policy(
-    raw_value: str | None = None,
-    *,
-    environment: str = "development",
-) -> str:
-    """Resolve effective fallback policy ('block', 'warn', or 'allow')."""
-    normalized = str(raw_value or "auto").strip().lower()
-    if not normalized or normalized == "auto":
-        env_norm = str(environment or "development").strip().lower()
-        return "block" if env_norm in {"production", "prod", "staging"} else "warn"
-    if normalized in {"block", "warn", "allow"}:
-        return normalized
-    raise ValueError(
-        f"Invalid MISSION_FALLBACK_POLICY {raw_value!r}; expected auto, block, warn, or allow"
     )

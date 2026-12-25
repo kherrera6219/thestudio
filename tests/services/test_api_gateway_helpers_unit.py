@@ -15,6 +15,12 @@ sys.path.insert(0, str(ROOT / "services" / "api-gateway"))
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 api_gateway_main = importlib.import_module("api_gateway.main")
+gateway_auth = importlib.import_module("api_gateway.auth")
+gateway_health = importlib.import_module("api_gateway.health")
+gateway_proxy = importlib.import_module("api_gateway.proxy")
+gateway_rate_limit = importlib.import_module("api_gateway.rate_limit")
+gateway_settings = importlib.import_module("api_gateway.settings")
+gateway_stream = importlib.import_module("api_gateway.stream_helpers")
 orchestrator_models = importlib.import_module("orchestrator.models")
 
 
@@ -113,27 +119,27 @@ def test_dependency_status_covers_http_and_redis_failure_paths(monkeypatch) -> N
             return _FakeResponse(503)
 
     redis_client = SimpleNamespace(ping=lambda: (_ for _ in ()).throw(RuntimeError("ping failed")))
-    monkeypatch.setattr(api_gateway_main.httpx, "AsyncClient", lambda *args, **kwargs: _Client())
+    monkeypatch.setattr(gateway_proxy.httpx, "AsyncClient", lambda *args, **kwargs: _Client())
     monkeypatch.setitem(api_gateway_main.app.state._state, "redis", redis_client)
     monkeypatch.setitem(api_gateway_main.app.state._state, "redis_ready", True)
 
-    result = asyncio.run(api_gateway_main._dependency_status())
+    result = asyncio.run(gateway_health.dependency_status(api_gateway_main.app))
 
     assert result == {"orchestrator_healthy": False, "redis_healthy": False}
     assert api_gateway_main.app.state.redis_ready is False
 
 
 def test_client_identifier_prefers_api_key_then_forwarded_for_then_unknown(monkeypatch) -> None:
-    with_api_key = api_gateway_main._client_identifier(_request({"x-api-key": "secret"}))
+    with_api_key = gateway_rate_limit.client_identifier(_request({"x-api-key": "secret"}))
     assert with_api_key.startswith("api-key:")
 
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_TRUST_PROXY_HEADERS", True)
-    forwarded = api_gateway_main._client_identifier(
+    monkeypatch.setattr(gateway_settings, "GATEWAY_TRUST_PROXY_HEADERS", True)
+    forwarded = gateway_rate_limit.client_identifier(
         _request({"x-forwarded-for": "198.51.100.12, 203.0.113.8"})
     )
     assert forwarded == "ip:198.51.100.12"
 
-    unknown = api_gateway_main._client_identifier(_request({}, client_host=None))
+    unknown = gateway_rate_limit.client_identifier(_request({}, client_host=None))
     assert unknown == "ip:unknown"
 
 
@@ -144,8 +150,8 @@ def test_client_identifier_ignores_forwarded_for_by_default(monkeypatch) -> None
     # It must only be trusted when an operator explicitly opts in via
     # GATEWAY_TRUST_PROXY_HEADERS (i.e. there is a real reverse proxy in front
     # that overwrites the header before it reaches this service).
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_TRUST_PROXY_HEADERS", False)
-    identifier = api_gateway_main._client_identifier(
+    monkeypatch.setattr(gateway_settings, "GATEWAY_TRUST_PROXY_HEADERS", False)
+    identifier = gateway_rate_limit.client_identifier(
         _request({"x-forwarded-for": "198.51.100.12"}, client_host="10.0.0.5")
     )
     assert identifier == "ip:10.0.0.5"
@@ -153,32 +159,32 @@ def test_client_identifier_ignores_forwarded_for_by_default(monkeypatch) -> None
 
 def test_check_rate_limit_sets_expiry_and_blocks(monkeypatch) -> None:
     redis_client = _MemoryRedis()
-    monkeypatch.setattr(api_gateway_main, "API_RATE_LIMIT_PER_MINUTE", 1)
-    monkeypatch.setattr(api_gateway_main.time, "time", lambda: 120.0)
+    monkeypatch.setattr(gateway_settings, "API_RATE_LIMIT_PER_MINUTE", 1)
+    monkeypatch.setattr(gateway_rate_limit.time, "time", lambda: 120.0)
 
     blocked, retry_after, remaining = asyncio.run(
-        api_gateway_main._check_rate_limit(redis_client, "client-a")
+        gateway_rate_limit.check_rate_limit(redis_client, "client-a")
     )
     assert blocked is False
-    assert retry_after == api_gateway_main.RATE_LIMIT_WINDOW_SECONDS
+    assert retry_after == gateway_settings.RATE_LIMIT_WINDOW_SECONDS
     assert remaining == 0
     assert redis_client.expire_calls
 
     blocked, retry_after, remaining = asyncio.run(
-        api_gateway_main._check_rate_limit(redis_client, "client-a")
+        gateway_rate_limit.check_rate_limit(redis_client, "client-a")
     )
     assert blocked is True
-    assert retry_after == api_gateway_main.RATE_LIMIT_WINDOW_SECONDS
+    assert retry_after == gateway_settings.RATE_LIMIT_WINDOW_SECONDS
     assert remaining == 0
 
 
 def test_stream_helper_functions_cover_invalid_and_default_paths() -> None:
-    assert api_gateway_main._parse_stream_json({"ok": True}) == {"ok": True}
-    assert api_gateway_main._parse_stream_json("{not-json") == {}
-    assert api_gateway_main._parse_stream_json(json.dumps(["bad"])) == {}
-    assert api_gateway_main._parse_stream_json(123) == {}
+    assert gateway_stream.parse_stream_json({"ok": True}) == {"ok": True}
+    assert gateway_stream.parse_stream_json("{not-json") == {}
+    assert gateway_stream.parse_stream_json(json.dumps(["bad"])) == {}
+    assert gateway_stream.parse_stream_json(123) == {}
 
-    decoded = api_gateway_main._decode_state_stream_event(
+    decoded = gateway_stream.decode_state_stream_event(
         "9-0",
         {
             "payload": "{not-json",
@@ -196,10 +202,10 @@ def test_stream_helper_functions_cover_invalid_and_default_paths() -> None:
     assert decoded["producer"] == "gateway"
     assert decoded["payload"] == {}
 
-    block = api_gateway_main._sse_event_block(event_name="state_event", data={"ok": True})
+    block = gateway_stream.sse_event_block(event_name="state_event", data={"ok": True})
     assert block.startswith("event: state_event\n")
     assert "id:" not in block
-    assert api_gateway_main._is_stream_event_allowed(
+    assert gateway_stream.is_stream_event_allowed(
         {"event_type": "AGENT_HEARTBEAT", "mission_id": None},
         mission_id=None,
         include_agent_events=True,
@@ -207,91 +213,89 @@ def test_stream_helper_functions_cover_invalid_and_default_paths() -> None:
 
 
 def test_oidc_small_helpers_cover_token_and_claim_branches() -> None:
-    assert api_gateway_main._extract_bearer_token(None) is None
-    assert api_gateway_main._extract_bearer_token("Basic token") is None
-    assert api_gateway_main._extract_bearer_token("Bearer   ") is None
-    assert api_gateway_main._extract_bearer_token("Bearer abc123") == "abc123"
+    assert gateway_auth.extract_bearer_token(None) is None
+    assert gateway_auth.extract_bearer_token("Basic token") is None
+    assert gateway_auth.extract_bearer_token("Bearer   ") is None
+    assert gateway_auth.extract_bearer_token("Bearer abc123") == "abc123"
 
-    assert api_gateway_main._tokens_from_claim_value("read, write mutate") == {
+    assert gateway_auth.tokens_from_claim_value("read, write mutate") == {
         "read",
         "write",
         "mutate",
     }
-    assert api_gateway_main._tokens_from_claim_value(["Mutate", "", 3]) == {"mutate"}
-    assert api_gateway_main._tokens_from_claim_value(None) == set()
+    assert gateway_auth.tokens_from_claim_value(["Mutate", "", 3]) == {"mutate"}
+    assert gateway_auth.tokens_from_claim_value(None) == set()
 
-    assert api_gateway_main._claim_includes_required_role({"roles": "mutate"}, "") is True
-    assert api_gateway_main._claim_includes_required_role({"scope": "mutate observe"}, "mutate")
-    assert not api_gateway_main._claim_includes_required_role({"roles": "observe"}, "mutate")
+    assert gateway_auth.claim_includes_required_role({"roles": "mutate"}, "") is True
+    assert gateway_auth.claim_includes_required_role({"scope": "mutate observe"}, "mutate")
+    assert not gateway_auth.claim_includes_required_role({"roles": "observe"}, "mutate")
 
 
 def test_decode_oidc_token_covers_missing_dependency_and_jwks_errors(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "jwt", None)
+    monkeypatch.setattr(gateway_auth, "jwt", None)
     with pytest.raises(HTTPException, match="dependencies are unavailable"):
-        api_gateway_main._decode_oidc_token("token")
+        gateway_auth.decode_oidc_token("token")
 
-    monkeypatch.setattr(api_gateway_main, "jwt", SimpleNamespace(decode=lambda *args, **kwargs: {}))
-    monkeypatch.setattr(api_gateway_main, "PyJWKClient", None)
-    monkeypatch.setattr(api_gateway_main, "OIDC_SHARED_SECRET", "")
-    monkeypatch.setattr(api_gateway_main, "OIDC_JWKS_URL", "")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ISSUER_URL", "https://issuer.example")
+    monkeypatch.setattr(gateway_auth, "jwt", SimpleNamespace(decode=lambda *args, **kwargs: {}))
+    monkeypatch.setattr(gateway_auth, "PyJWKClient", None)
+    monkeypatch.setattr(gateway_settings, "OIDC_SHARED_SECRET", "")
+    monkeypatch.setattr(gateway_settings, "OIDC_JWKS_URL", "")
+    monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "https://issuer.example")
     with pytest.raises(HTTPException, match="jwks validation is unavailable"):
-        api_gateway_main._decode_oidc_token("token")
+        gateway_auth.decode_oidc_token("token")
 
 
 def test_decode_oidc_token_covers_invalid_and_successful_shared_secret_paths(monkeypatch) -> None:
     monkeypatch.setattr(
-        api_gateway_main,
+        gateway_auth,
         "jwt",
         SimpleNamespace(decode=lambda *args, **kwargs: []),
     )
-    monkeypatch.setattr(api_gateway_main, "OIDC_SHARED_SECRET", "shared-secret")
-    monkeypatch.setattr(api_gateway_main, "OIDC_AUDIENCE", "")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ISSUER_URL", "")
+    monkeypatch.setattr(gateway_settings, "OIDC_SHARED_SECRET", "shared-secret")
+    monkeypatch.setattr(gateway_settings, "OIDC_AUDIENCE", "")
+    monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "")
     with pytest.raises(HTTPException, match="invalid bearer token"):
-        api_gateway_main._decode_oidc_token("token")
+        gateway_auth.decode_oidc_token("token")
 
     def _decode(_token: str, _secret: str, **_kwargs: Any) -> dict[str, Any]:
         return {"sub": "user-1", "roles": ["mutate"]}
 
-    monkeypatch.setattr(api_gateway_main, "jwt", SimpleNamespace(decode=_decode))
-    decoded = api_gateway_main._decode_oidc_token("token")
+    monkeypatch.setattr(gateway_auth, "jwt", SimpleNamespace(decode=_decode))
+    decoded = gateway_auth.decode_oidc_token("token")
     assert decoded["sub"] == "user-1"
 
 
 def test_require_operator_access_covers_hybrid_oidc_and_invalid_modes(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", False)
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", False)
     # Non-api_key mode with operator enforcement disabled is a no-op.
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "hybrid")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ENFORCE_OPERATOR_ROUTES", False)
-    api_gateway_main._require_operator_access(x_api_key=None, authorization=None)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "hybrid")
+    monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", False)
+    gateway_auth.require_operator_access(x_api_key=None, authorization=None)
 
-    monkeypatch.setattr(api_gateway_main, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "hybrid")
+    monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "hybrid")
     monkeypatch.setattr(
-        api_gateway_main,
-        "_decode_oidc_token",
+        gateway_auth,
+        "decode_oidc_token",
         lambda _token: {"roles": ["observe"]},
     )
-    monkeypatch.setattr(api_gateway_main, "_claim_includes_required_role", lambda *_args: False)
+    monkeypatch.setattr(gateway_auth, "claim_includes_required_role", lambda *_args: False)
     with pytest.raises(HTTPException, match="insufficient oidc role for operator route"):
-        api_gateway_main._require_operator_access(
+        gateway_auth.require_operator_access(
             x_api_key=None,
             authorization="Bearer token-1",
         )
 
-    monkeypatch.setattr(
-        api_gateway_main, "_gateway_api_key_roles", lambda: {"worker-key": {"read"}}
-    )
-    api_gateway_main._require_operator_access(x_api_key="worker-key", authorization=None)
+    monkeypatch.setattr(gateway_auth, "gateway_api_key_roles", lambda: {"worker-key": {"read"}})
+    gateway_auth.require_operator_access(x_api_key="worker-key", authorization=None)
 
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "oidc")
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "oidc")
     with pytest.raises(HTTPException, match="authorization bearer token is required"):
-        api_gateway_main._require_operator_access(x_api_key=None, authorization=None)
+        gateway_auth.require_operator_access(x_api_key=None, authorization=None)
 
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "broken")
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "broken")
     with pytest.raises(HTTPException, match="configuration error"):
-        api_gateway_main._require_operator_access(x_api_key="worker-key", authorization=None)
+        gateway_auth.require_operator_access(x_api_key="worker-key", authorization=None)
 
 
 def test_proxy_helpers_cover_success_and_error_paths(monkeypatch) -> None:
@@ -319,71 +323,71 @@ def test_proxy_helpers_cover_success_and_error_paths(monkeypatch) -> None:
             return self._response
 
     monkeypatch.setattr(
-        api_gateway_main,
-        "_require_internal_service_api_key",
+        gateway_proxy,
+        "require_internal_service_api_key",
         lambda: "internal-key",
     )
     monkeypatch.setattr(
-        api_gateway_main.httpx,
+        gateway_proxy.httpx,
         "AsyncClient",
         lambda *args, **kwargs: _Client(_FakeResponse(200, {"ok": True})),
     )
-    assert asyncio.run(api_gateway_main._proxy_get_internal("/missions")) == {"ok": True}
+    assert asyncio.run(gateway_proxy.get_internal("/missions")) == {"ok": True}
 
     monkeypatch.setattr(
-        api_gateway_main.httpx,
+        gateway_proxy.httpx,
         "AsyncClient",
         lambda *args, **kwargs: _Client(_FakeResponse(404, {})),
     )
     with pytest.raises(HTTPException, match="resource not found"):
-        asyncio.run(api_gateway_main._proxy_get_internal("/missions/missing"))
+        asyncio.run(gateway_proxy.get_internal("/missions/missing"))
 
     monkeypatch.setattr(
-        api_gateway_main.httpx,
+        gateway_proxy.httpx,
         "AsyncClient",
         lambda *args, **kwargs: _Client(_FakeResponse(500, {})),
     )
     with pytest.raises(HTTPException, match="query failed"):
-        asyncio.run(api_gateway_main._proxy_get_internal("/missions/error"))
+        asyncio.run(gateway_proxy.get_internal("/missions/error"))
 
     monkeypatch.setattr(
-        api_gateway_main.httpx,
+        gateway_proxy.httpx,
         "AsyncClient",
-        lambda *args, **kwargs: _Client(error=api_gateway_main.httpx.ConnectError("offline")),
+        lambda *args, **kwargs: _Client(error=gateway_proxy.httpx.ConnectError("offline")),
     )
     with pytest.raises(HTTPException, match="orchestrator unavailable"):
-        asyncio.run(api_gateway_main._proxy_get_internal("/missions/offline"))
+        asyncio.run(gateway_proxy.get_internal("/missions/offline"))
 
     monkeypatch.setattr(
-        api_gateway_main.httpx,
+        gateway_proxy.httpx,
         "AsyncClient",
         lambda *args, **kwargs: _Client(_FakeResponse(401, {"detail": "forbidden"})),
     )
     with pytest.raises(HTTPException, match="internal auth rejected"):
-        asyncio.run(api_gateway_main._proxy_get_internal("/internal/thing"))
+        asyncio.run(gateway_proxy.get_internal("/internal/thing"))
 
     monkeypatch.setattr(
-        api_gateway_main.httpx,
+        gateway_proxy.httpx,
         "AsyncClient",
         lambda *args, **kwargs: _Client(_FakeResponse(500, {})),
     )
     with pytest.raises(HTTPException, match="internal query failed"):
-        asyncio.run(api_gateway_main._proxy_get_internal("/internal/thing"))
+        asyncio.run(gateway_proxy.get_internal("/internal/thing"))
 
     monkeypatch.setattr(
-        api_gateway_main.httpx,
+        gateway_proxy.httpx,
         "AsyncClient",
         lambda *args, **kwargs: _Client(_FakeResponse(500, {"detail": "bad write"})),
     )
     with pytest.raises(HTTPException, match="bad write"):
-        asyncio.run(api_gateway_main._proxy_post_internal("/missions", json_body={"a": 1}))
+        asyncio.run(gateway_proxy.post_internal("/missions", json_body={"a": 1}))
 
     monkeypatch.setattr(
-        api_gateway_main.httpx,
+        gateway_proxy.httpx,
         "AsyncClient",
         lambda *args, **kwargs: _Client(_FakeResponse(200, {"status": "ok"})),
     )
-    assert asyncio.run(api_gateway_main._proxy_post_internal("/missions", json_body={"a": 1})) == {
+    assert asyncio.run(gateway_proxy.post_internal("/missions", json_body={"a": 1})) == {
         "status": "ok"
     }
 
@@ -405,10 +409,8 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
             calls.append((url, kwargs))
             return self._responses[url]
 
-    monkeypatch.setattr(
-        api_gateway_main, "_require_internal_service_api_key", lambda: "internal-key"
-    )
-    monkeypatch.setattr(api_gateway_main, "ORCHESTRATOR_URL", "http://orchestrator:8001")
+    monkeypatch.setattr(gateway_proxy, "require_internal_service_api_key", lambda: "internal-key")
+    monkeypatch.setattr(gateway_settings, "ORCHESTRATOR_URL", "http://orchestrator:8001")
 
     internal_url = (
         "http://orchestrator:8001/internal/missions/m1/build-artifacts/generated-code-output"
@@ -434,14 +436,12 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
         ),
     }
     monkeypatch.setattr(
-        api_gateway_main,
-        "_create_internal_client",
+        gateway_proxy,
+        "create_internal_client",
         lambda timeout=4.0: _RedirectClient(responses_internal),
     )
     proxied = asyncio.run(
-        api_gateway_main._proxy_get_internal(
-            "/internal/missions/m1/build-artifacts/generated-code-output"
-        )
+        gateway_proxy.get_internal("/internal/missions/m1/build-artifacts/generated-code-output")
     )
     assert proxied.status_code == 200
     assert proxied.body == b'{"artifact_id":"generated-code-output"}'
@@ -458,14 +458,12 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
         ),
     }
     monkeypatch.setattr(
-        api_gateway_main,
-        "_create_internal_client",
+        gateway_proxy,
+        "create_internal_client",
         lambda timeout=4.0: _RedirectClient(responses_external),
     )
     ext_resp = asyncio.run(
-        api_gateway_main._proxy_get_internal(
-            "/internal/missions/m1/build-artifacts/generated-code-output"
-        )
+        gateway_proxy.get_internal("/internal/missions/m1/build-artifacts/generated-code-output")
     )
     assert ext_resp.status_code == 302
     assert ext_resp.headers.get("location") == external_url
@@ -482,47 +480,12 @@ def test_proxy_get_internal_handles_302_redirects_and_empty_body(monkeypatch) ->
         ),
     }
     monkeypatch.setattr(
-        api_gateway_main,
-        "_create_internal_client",
+        gateway_proxy,
+        "create_internal_client",
         lambda timeout=4.0: _RedirectClient(responses_empty),
     )
     empty_resp = asyncio.run(
-        api_gateway_main._proxy_get_internal(
-            "/internal/missions/m1/build-artifacts/generated-code-output"
-        )
+        gateway_proxy.get_internal("/internal/missions/m1/build-artifacts/generated-code-output")
     )
     assert empty_resp.status_code == 204
     assert empty_resp.body == b""
-
-
-def test_mission_create_excludes_transient_vault_from_metadata_4096_cap() -> None:
-    routes = {
-        f"AGENT-{i:02d}-TEST": {"provider": "gemini", "model": "gemini-4-carbon"}
-        for i in range(1, 44)
-    }
-    vault_payload = {
-        "gemini_api_key": "AIza-test-key",
-        "agent_routes_json": json.dumps(routes, separators=(",", ":")),
-    }
-    # Combined metadata + vault exceeds 4096 bytes, while non-vault metadata fits.
-    combined = api_gateway_main.MissionCreate(
-        prompt="Build a tactical strategy game",
-        metadata={"note": "x" * 3500, "vault": vault_payload},
-    )
-    assert combined.metadata["vault"] == vault_payload
-
-    # Non-vault metadata over 4096 bytes is still rejected.
-    with pytest.raises(ValueError, match="metadata exceeds maximum allowed size of 4096 bytes"):
-        api_gateway_main.MissionCreate(
-            prompt="Build a tactical strategy game",
-            metadata={"note": "x" * 4200},
-        )
-
-    # Oversized vault payload over 16384 bytes is rejected separately.
-    with pytest.raises(
-        ValueError, match=r"metadata\.vault exceeds maximum allowed size of 16384 bytes"
-    ):
-        api_gateway_main.MissionCreate(
-            prompt="Build a tactical strategy game",
-            metadata={"vault": {"blob": "v" * 16500}},
-        )

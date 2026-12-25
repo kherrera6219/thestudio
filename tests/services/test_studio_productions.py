@@ -29,7 +29,6 @@ orchestrator_auth = importlib.import_module("orchestrator.auth")
 sp = importlib.import_module("orchestrator.storage_productions")
 pr = importlib.import_module("orchestrator.studio.production_records")
 models = importlib.import_module("orchestrator.models")
-mission_types = importlib.import_module("shared_runtime.mission_types")
 
 MIGRATION_DIR = ROOT / "services" / "orchestrator" / "orchestrator" / "migrations"
 STUDIO_MIGRATIONS = (
@@ -87,9 +86,6 @@ def _plan() -> list[dict]:
 
 def test_produce_video_mission_type_is_official() -> None:
     assert models.MissionType.produce_video.value == "PRODUCE_VIDEO"
-    assert "PRODUCE_VIDEO" in mission_types.OFFICIAL_MISSION_TYPES
-    for alias in ("VIDEO", "FILM", "PRODUCE", "PRODUCE_VIDEO"):
-        assert mission_types.MISSION_TYPE_ALIASES[alias] == "PRODUCE_VIDEO"
 
 
 def test_transitions_follow_the_production_flow() -> None:

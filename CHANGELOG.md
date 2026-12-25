@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.15
+Document version: 2.16
 Last updated: 2026-12-25
 Status: Canonical
 
@@ -10,6 +10,15 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Code clean-up (2026-12-25)
+
+- **`start_app.bat` can be run again while the stack is up.** It compared the running stack with a second layout that no longer exists and refused. The `--condensed` option and the `*-condensed` make targets are gone; use `make up` and `make down`.
+- **A Gemini reply cut off at the output limit no longer counts as an outage.** Several in a row could stop all text calls for a minute.
+- **Text model metrics count every answered call**, thinking and cached tokens included.
+- The largest files are split: the shoot, the production routes, the gateway, the provider calls and the screening page. No route or saved data changes.
+- Removed code that nothing used: theFactory's mission models, code generation settings (`LLM_CODEGEN_*`, `OPENAI_REASONING_EFFORT`, `ANTHROPIC_THINKING_*`), `TOPOLOGY_MODE`, its pipeline schemas and one-time scripts.
+- The remaining theFactory and HolyGrail titles now say theStudio, including the monitoring alerts and dashboards.
 
 ### Industry standards items (2026-12-25)
 

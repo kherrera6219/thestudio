@@ -65,4 +65,4 @@ def test_snapshot_failure(monkeypatch) -> None:
 
 def test_index_contains_dashboard_title() -> None:
     html = dashboard_main.index()
-    assert "HolyGrail Dashboard" in html
+    assert "theStudio Dashboard" in html

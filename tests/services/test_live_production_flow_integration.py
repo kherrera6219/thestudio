@@ -45,7 +45,7 @@ def _request_json(
 ) -> tuple[int, Any]:
     request_headers = {"Accept": "application/json"}
     # Authenticate every request from one place. The gateway runs
-    # AUTH_MODE=api_key and every /v1/* route calls _require_reader_access,
+    # AUTH_MODE=api_key and every /v1/* route calls require_operator_access,
     # which 401s without an x-api-key carrying the `read` role. Injecting it
     # per-call keeps a write from going out bare.
     # /readyz and /health ignore the header harmlessly.

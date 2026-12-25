@@ -1,7 +1,7 @@
 # Incident Runbook: Object Storage
 
 Document number: TS-5.07
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
@@ -49,5 +49,5 @@ LIVE_ENABLE_DISRUPTION_TESTS=true make test-live-extended
 
 If it is not back in 30 minutes, check the PC's disk and memory and Docker's own log.
 
-Alert rules: `deploy/monitoring/prometheus/rules/thefactory-alerts.yml`. Metrics:
+Alert rules: `deploy/monitoring/prometheus/rules/thestudio-alerts.yml`. Metrics:
 [OBSERVABILITY_STACK.md](../OBSERVABILITY_STACK.md).

@@ -1,4 +1,4 @@
-"""pii_guard.py — PII detection and redaction for theFactory.
+"""pii_guard.py — PII detection and redaction for theStudio.
 
 2026 standard: OWASP LLM Top 10 requires PII detection at all API boundaries.
 This module provides:

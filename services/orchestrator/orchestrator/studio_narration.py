@@ -1,7 +1,7 @@
 """studio_narration.py — the narration pass: one narrator line per narrated shot.
 
 Runs after Creative QC and before the sound pass. Each line reserves its cost
-like any other generation (``studio_shoot.run_job``) and goes through Legal.
+like any other generation (``studio_jobs.run_job``) and goes through Legal.
 Unlike sound, narration carries the piece: a narrated shot without its line
 is a problem the production run stops for, so a person decides whether to
 render without it. Pure rules live in ``studio/narration.py``.

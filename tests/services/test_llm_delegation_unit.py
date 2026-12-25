@@ -127,21 +127,21 @@ def test_extract_decision_payload_returns_none_for_invalid_json() -> None:
 def test_call_provider_routes_to_expected_backend(monkeypatch) -> None:
     calls: list[tuple[str, str]] = []
 
-    async def _openai(model: str, prompt: str, *, call_context: str):
+    async def _openai(model: str, prompt: str, *, call_context: str, **_kwargs):
         calls.append(("openai", model))
         assert prompt == "prompt"
         assert call_context == "ctx"
         return {"ok": True}
 
-    async def _anthropic(model: str, prompt: str, *, call_context: str):
+    async def _anthropic(model: str, prompt: str, *, call_context: str, **_kwargs):
         calls.append(("anthropic", model))
         return {"ok": True}
 
-    async def _gemini(model: str, prompt: str, *, call_context: str):
+    async def _gemini(model: str, prompt: str, *, call_context: str, **_kwargs):
         calls.append(("gemini", model))
         return {"ok": True}
 
-    async def _ollama(model: str, prompt: str, *, call_context: str):
+    async def _ollama(model: str, prompt: str, *, call_context: str, **_kwargs):
         calls.append(("ollama", model))
         return {"ok": True}
 
@@ -199,7 +199,9 @@ def test_call_with_recommendation_uses_fallback_route(monkeypatch) -> None:
     # Cross-provider fallback applies only when no provider is explicitly pinned.
     monkeypatch.delenv("LLM_PROVIDER", raising=False)
 
-    async def _call_provider(*, provider: str, model: str, prompt: str, call_context: str):
+    async def _call_provider(
+        *, provider: str, model: str, prompt: str, call_context: str, **_kwargs
+    ):
         _ = prompt, call_context
         if provider == "anthropic":
             return None
@@ -232,31 +234,17 @@ def test_call_with_recommendation_records_primary_failure_and_fallback_success(
     llm_delegation.reset_circuit_breakers()
     calls: list[tuple[str, str]] = []
     health_events: list[tuple[str, str]] = []
-    usage_events: list[tuple[str, str, str]] = []
 
-    async def _call_provider(*, provider: str, model: str, prompt: str, call_context: str):
+    async def _call_provider(
+        *, provider: str, model: str, prompt: str, call_context: str, **_kwargs
+    ):
         _ = prompt, call_context
         calls.append((provider, model))
         if provider == "anthropic":
             return None
         return {
             "specialist_agent_id": "AGENT-14-PYTHON",
-            "__input_tokens__": 7,
-            "__output_tokens__": 3,
         }
-
-    def _record_usage_event(
-        _settings,
-        _mission_id,
-        _agent_id,
-        provider,
-        model,
-        _input_tokens,
-        _output_tokens,
-        _success,
-        route,
-    ) -> None:
-        usage_events.append((provider, model, route))
 
     monkeypatch.setattr(llm_delegation, "_call_provider", _call_provider)
     monkeypatch.setattr(
@@ -269,7 +257,6 @@ def test_call_with_recommendation_records_primary_failure_and_fallback_success(
         "record_success",
         lambda provider: health_events.append(("success", provider)),
     )
-    monkeypatch.setattr(llm_delegation.providers, "_record_usage_event", _record_usage_event)
 
     parsed, provider, model, route = asyncio.run(
         llm_delegation._call_with_recommendation(
@@ -288,7 +275,6 @@ def test_call_with_recommendation_records_primary_failure_and_fallback_success(
     assert parsed == {"specialist_agent_id": "AGENT-14-PYTHON"}
     assert (provider, model, route) == ("openai", "gpt-5.5", "fallback")
     assert health_events == [("failure", "anthropic"), ("success", "openai")]
-    assert usage_events == [("openai", "gpt-5.5", "fallback")]
 
 
 def test_call_with_recommendation_skips_cross_provider_fallback_when_pinned(monkeypatch) -> None:
@@ -299,7 +285,9 @@ def test_call_with_recommendation_skips_cross_provider_fallback_when_pinned(monk
     llm_delegation.reset_circuit_breakers()
     calls: list[str] = []
 
-    async def _call_provider(*, provider: str, model: str, prompt: str, call_context: str):
+    async def _call_provider(
+        *, provider: str, model: str, prompt: str, call_context: str, **_kwargs
+    ):
         _ = model, prompt, call_context
         calls.append(provider)
         return None  # primary (gemini) fails
@@ -327,7 +315,9 @@ def test_call_with_recommendation_allows_fallback_when_provider_is_auto(monkeypa
     monkeypatch.setenv("LLM_PROVIDER", "auto")
     llm_delegation.reset_circuit_breakers()
 
-    async def _call_provider(*, provider: str, model: str, prompt: str, call_context: str):
+    async def _call_provider(
+        *, provider: str, model: str, prompt: str, call_context: str, **_kwargs
+    ):
         _ = model, prompt, call_context
         if provider == "gemini":
             return None
@@ -352,7 +342,9 @@ def test_call_with_recommendation_allows_fallback_when_provider_is_auto(monkeypa
 
 
 def test_call_with_recommendation_returns_primary_when_fallback_is_same(monkeypatch) -> None:
-    async def _call_provider(*, provider: str, model: str, prompt: str, call_context: str):
+    async def _call_provider(
+        *, provider: str, model: str, prompt: str, call_context: str, **_kwargs
+    ):
         _ = provider, model, prompt, call_context
         return None
 
@@ -535,7 +527,9 @@ def test_extract_text_helpers_return_none_for_invalid_shapes() -> None:
 
 
 def test_call_with_recommendation_without_fallback_returns_primary(monkeypatch) -> None:
-    async def _call_provider(*, provider: str, model: str, prompt: str, call_context: str):
+    async def _call_provider(
+        *, provider: str, model: str, prompt: str, call_context: str, **_kwargs
+    ):
         _ = provider, model, prompt, call_context
         return None
 
@@ -610,7 +604,9 @@ def test_circuit_breaker_skips_open_primary_and_uses_fallback(monkeypatch) -> No
 
     calls: list[str] = []
 
-    async def _call_provider(*, provider: str, model: str, prompt: str, call_context: str):
+    async def _call_provider(
+        *, provider: str, model: str, prompt: str, call_context: str, **_kwargs
+    ):
         _ = model, prompt, call_context
         calls.append(provider)
         return {"specialist_agent_id": "AGENT-14-PYTHON"}
@@ -650,17 +646,11 @@ def test_circuit_breaker_state_surfaced_in_health_summary() -> None:
     llm_delegation._provider_health_samples.clear()
 
 
-# ---------------------------------------------------------------------------
-# Phase 2 Fix 2: FUSION dedup keys on (domain, concept), no silent truncation
-# ---------------------------------------------------------------------------
-def _fusion_standards(nodes: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    return {"podA": {"canonical_logicnodes": nodes}}
+# --- Looking facts up instead of guessing ------------------------------------
 
 
-# --- PM contract grounding (search lookup instead of guessing) ---------------
-
-
-providers = importlib.import_module("orchestrator.llm_delegation.providers")
+gemini_api = importlib.import_module("orchestrator.llm_delegation.gemini_api")
+transport = importlib.import_module("orchestrator.llm_delegation.transport")
 delegation_config = importlib.import_module("orchestrator.llm_delegation.config")
 
 
@@ -684,13 +674,13 @@ def test_extract_gemini_grounding_sources_dedupes_and_caps() -> None:
             }
         ]
     }
-    sources = providers._extract_gemini_grounding_sources(body)
+    sources = gemini_api._extract_gemini_grounding_sources(body)
     assert sources == [{"uri": "https://example.com/megabonk", "title": "Megabonk"}]
 
 
 def test_extract_gemini_grounding_sources_tolerates_missing_metadata() -> None:
-    assert providers._extract_gemini_grounding_sources({}) == []
-    assert providers._extract_gemini_grounding_sources({"candidates": [{}]}) == []
+    assert gemini_api._extract_gemini_grounding_sources({}) == []
+    assert gemini_api._extract_gemini_grounding_sources({"candidates": [{}]}) == []
 
 
 def _capture_gemini_payload(monkeypatch) -> dict[str, Any]:
@@ -753,85 +743,98 @@ def test_gemini_grounding_honours_the_global_kill_switch(monkeypatch) -> None:
     assert "tools" not in captured
 
 
-def test_gemini_codegen_requests_full_output_budget_and_lighter_thinking(monkeypatch) -> None:
-    """2026-11-25: a 4-file codegen reply stopped at MAX_TOKENS with high-effort
-    thinking and no explicit limit. Codegen calls set maxOutputTokens and use
-    the codegen thinking level; other calls are unchanged."""
-    from orchestrator.llm_delegation import config as llm_config
+def test_a_cut_off_gemini_answer_is_not_counted_against_google(monkeypatch) -> None:
+    """The answer was too long; Google is working, so the circuit must stay closed."""
+    failures: list[str] = []
+    monkeypatch.setattr(llm_delegation.providers, "record_failure", failures.append)
 
-    captured: list[dict] = []
-
-    async def _fake_post(url, *, json_payload, headers, timeout, call_context, params=None):
-        _ = url, headers, params
-        captured.append({"payload": json_payload, "timeout": timeout, "ctx": call_context})
-        request = httpx.Request("POST", url)
-        body = {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}
-        return httpx.Response(200, request=request, json=body)
-
-    monkeypatch.setattr(llm_delegation, "_post_with_retry", _fake_post)
-    monkeypatch.setattr(llm_delegation, "GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(llm_config, "LLM_CODEGEN_MAX_OUTPUT_TOKENS", 65536)
-    monkeypatch.setattr(llm_config, "LLM_CODEGEN_THINKING_LEVEL", "medium")
-    monkeypatch.setattr(llm_config, "LLM_CODEGEN_TIMEOUT_SECONDS", 600.0)
-
-    asyncio.run(
-        llm_delegation._call_gemini(
-            "gemini-4-argon", "x", call_context="specialist codegen AGENT-15"
-        )
-    )
-    asyncio.run(
-        llm_delegation._call_gemini("gemini-4-argon", "x", call_context="pod manager delegation")
-    )
-
-    codegen, other = captured
-    assert codegen["payload"]["generationConfig"]["maxOutputTokens"] == 65536
-    assert codegen["payload"]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "medium"
-    assert codegen["timeout"] == 600.0
-    assert "maxOutputTokens" not in other["payload"]["generationConfig"]
-    assert other["timeout"] < 600.0
-
-
-def test_truncated_gemini_codegen_reply_is_continued_and_joined(monkeypatch) -> None:
-    payloads: list[dict] = []
-    full = '{"generated_code": "", "files": [{"path": "a.js", "content": "const a = 1;"}]}'
-    replies = [(full[:30], "CONTINUATION"), (full[30:], "STOP")]
-
-    async def _fake_post(url, *, json_payload, headers, timeout, call_context, params=None):
-        _ = headers, timeout, call_context, params
-        payloads.append(json_payload)
-        text, finish = replies.pop(0)
-        body = {"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": finish}]}
+    async def _post(url, **_kwargs):
+        body = {
+            "candidates": [
+                {"content": {"parts": [{"text": '{"shots": [{"id"'}]}, "finishReason": "MAX_TOKENS"}
+            ]
+        }
         return httpx.Response(200, request=httpx.Request("POST", url), json=body)
 
-    monkeypatch.setattr(llm_delegation, "_post_with_retry", _fake_post)
+    monkeypatch.setattr(llm_delegation, "_post_with_retry", _post)
     monkeypatch.setattr(llm_delegation, "GEMINI_API_KEY", "test-key")
-
-    parsed = asyncio.run(
-        llm_delegation._call_gemini(
-            "gemini-4-argon", "write a.js", call_context="specialist codegen X"
+    parsed, *_rest = asyncio.run(
+        llm_delegation._call_with_recommendation(
+            recommendation={"provider": "gemini", "model": "gemini-4-neon"},
+            prompt="x",
+            call_context="shot list",
         )
     )
-
-    assert isinstance(parsed, dict)
-    assert parsed["files"][0]["path"] == "a.js"
-    assert len(payloads) == 2
-    continuation = payloads[1]["contents"]
-    assert continuation[1]["role"] == "model" and continuation[1]["parts"][0]["text"] == full[:30]
-    assert "Continue EXACTLY" in continuation[2]["parts"][0]["text"]
+    assert parsed is None
+    assert failures == []
 
 
-def test_truncated_codegen_reply_does_not_trip_the_circuit_breaker(monkeypatch) -> None:
+def test_inline_pictures_reach_each_provider_in_its_own_format(monkeypatch) -> None:
+    sent: list[dict[str, Any]] = []
+
+    async def _post(url, *, json_payload, **_kwargs):
+        sent.append(json_payload)
+        return httpx.Response(200, request=httpx.Request("POST", url), json={})
+
+    monkeypatch.setattr(llm_delegation, "_post_with_retry", _post)
+    for name in ("OPENAI", "ANTHROPIC", "GEMINI"):
+        monkeypatch.setattr(llm_delegation, f"{name}_API_KEY", "test-key")
+    prompt = "Look: data:image/png;base64,QUJD\n and data:audio/wav;base64,REVG"
+    for call in (
+        llm_delegation._call_openai,
+        llm_delegation._call_anthropic,
+        llm_delegation._call_gemini,
+    ):
+        asyncio.run(call("model", prompt, call_context="ctx"))
+
+    openai, anthropic, gemini = sent
+    assert [part["type"] for part in openai["input"][0]["content"]] == [
+        "text",
+        "image_url",
+        "text",
+        "text",
+    ]
+    assert anthropic["messages"][0]["content"][1]["source"] == {
+        "type": "base64",
+        "media_type": "image/png",
+        "data": "QUJD",
+    }
+    assert gemini["contents"][0]["parts"] == [
+        {"text": "Look:"},
+        {"inlineData": {"mimeType": "image/png", "data": "QUJD"}},
+        {"text": "and"},
+        {"inlineData": {"mimeType": "audio/wav", "data": "REVG"}},
+    ]
+
+
+def test_a_local_server_without_ollamas_own_route_is_asked_the_openai_way(monkeypatch) -> None:
+    urls: list[str] = []
+
+    async def _post(url, **_kwargs):
+        urls.append(url)
+        request = httpx.Request("POST", url)
+        if url.endswith("/api/chat"):
+            return httpx.Response(404, request=request)
+        body = {"choices": [{"message": {"content": '{"ok": true}'}}]}
+        return httpx.Response(200, request=request, json=body)
+
+    monkeypatch.setattr(llm_delegation, "_post_with_retry", _post)
+    assert asyncio.run(llm_delegation._call_ollama("m", "p", call_context="ctx")) == {"ok": True}
+    assert [url.rsplit("/", 1)[1] for url in urls] == ["chat", "completions"]
+
+
+def test_a_cut_off_reply_does_not_trip_the_circuit_breaker(monkeypatch) -> None:
     providers = importlib.import_module("orchestrator.llm_delegation.providers")
     failures: list[str] = []
     monkeypatch.setattr(providers, "record_failure", lambda name: failures.append(name))
     monkeypatch.setattr(providers, "is_circuit_open", lambda _name: False)
 
     async def _truncated_provider(**_kwargs):
-        providers._LAST_REPLY_TRUNCATED.set(True)
+        transport._LAST_REPLY_TRUNCATED.set(True)
         return None
 
     async def _failing_provider(**_kwargs):
-        providers._LAST_REPLY_TRUNCATED.set(False)
+        transport._LAST_REPLY_TRUNCATED.set(False)
         return None
 
     for fake in (_truncated_provider, _failing_provider):
@@ -840,7 +843,7 @@ def test_truncated_codegen_reply_does_not_trip_the_circuit_breaker(monkeypatch) 
             providers._call_with_recommendation(
                 recommendation={"provider": "gemini", "model": "gemini-4-argon"},
                 prompt="x",
-                call_context="specialist codegen X",
+                call_context="shot list",
             )
         )
 

@@ -1,7 +1,7 @@
 [project]
 name = "thestudio"
 version = "2.2.0"
-description = "theStudio: AI movie studio built on the theFactory platform"
+description = "theStudio: AI movie studio for productions from a brief to a finished master"
 requires-python = ">=3.14"
 license = { text = "MIT" }
 
@@ -79,7 +79,6 @@ packages = [
     "render_worker",
     "dashboard",
     "shared_runtime",
-    "thefactory_common",
 ]
 explicit_package_bases = true
 strict = false
@@ -93,6 +92,6 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = [
-    "thefactory_common.*",
+    "shared_runtime.trace_context",
 ]
 disallow_untyped_defs = true

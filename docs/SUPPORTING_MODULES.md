@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and maintainers
@@ -45,12 +45,12 @@ constant time), checks the roles (403 if none match) and returns an `AuthContext
 The heartbeat loop and per-role state and workload. See
 [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md#heartbeats-and-workload).
 
-## `llm_delegation/`, `llm_safety.py`, `llm_cost_ledger.py`, `broker_throttle.py`
+## `llm_delegation/`, `llm_safety.py`, `llm_pricing.py`
 
-Text model calls: provider routing, retries, circuit breaking, PII redaction and the
-outbound safety check (`llm_safety.py`), token and cost recording in `llm_usage_events`
-(`llm_cost_ledger.py`), and the `rho` lane throttle that backs off concurrency after
-provider `429` bursts (`broker_throttle.py`). See [LLM_DELEGATION.md](LLM_DELEGATION.md).
+Text model calls: provider routing, retries, circuit breaking, PII redaction, the outbound
+safety check (`llm_safety.py`) and the price list (`llm_pricing.py`). What each call cost is
+kept in the production's spend records and the `factory_llm_*` metrics. See
+[LLM_DELEGATION.md](LLM_DELEGATION.md).
 
 ## `prompt_registry.py` and `prompt_assets/`
 
@@ -102,4 +102,4 @@ OpenTelemetry setup. See [METRICS_SOURCE_MODULES.md](METRICS_SOURCE_MODULES.md) 
 Shared by the Python services: `agent_auth.py` and `agent_keys.py` (per-role service keys),
 `crypto_keystore.py` and `crypto_signing.py` (signing keys), `errors.py` (`FactoryError`
 and severities), `logging_config.py`, `pii_guard.py`, `prompt_guard.py`, `protocol.py`,
-`atomic_io.py`. `mission_types.py` and `thefactory_common/` are theFactory leftovers.
+`atomic_io.py` and `trace_context.py` (carries trace ids inside bus messages).

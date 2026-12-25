@@ -141,7 +141,7 @@ export function ensureTlsCertificates(certsRoot: string): void {
   if (!bundleExists(postgresDir, "server")) {
     const bundle = generateBundle({
       commonName: "postgres",
-      caName: "theFactory Postgres Dev CA",
+      caName: "theStudio Postgres Dev CA",
       sans: [
         { type: "DNS", value: "postgres" },
         { type: "DNS", value: "localhost" },
@@ -154,7 +154,7 @@ export function ensureTlsCertificates(certsRoot: string): void {
   if (!bundleExists(redisDir, "redis")) {
     const bundle = generateBundle({
       commonName: "redis",
-      caName: "theFactory Redis Dev CA",
+      caName: "theStudio Redis Dev CA",
       sans: [
         { type: "DNS", value: "redis" },
         { type: "DNS", value: "localhost" },

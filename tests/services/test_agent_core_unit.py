@@ -73,101 +73,30 @@ def test_persona_model_routing_omits_mode_when_empty() -> None:
     assert "mode" not in route
 
 
-def test_llm_recommendation_provider_and_override_branches(monkeypatch) -> None:
-    cfg = importlib.import_module("orchestrator.llm_delegation.config")
+def test_llm_recommendation_follows_the_environment(monkeypatch) -> None:
+    def recommend(**env: str) -> dict:
+        for name in ("LLM_PROVIDER", "OPENAI_MODEL", "GEMINI_MODEL", "OPENAI_API_KEY"):
+            monkeypatch.setenv(name, env.get(name, ""))
+        monkeypatch.setenv("GEMINI_API_KEY", env.get("GEMINI_API_KEY", ""))
+        return agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
 
-    # LLM_PROVIDER=openai forces the OpenAI path; a gemini_* profile is mapped to
-    # its OpenAI equivalent (gemini_stem -> openai_codegen).
-    monkeypatch.setenv("LLM_PROVIDER", "openai")
-    monkeypatch.setenv("OPENAI_MODEL", "gpt-4.1")
-    monkeypatch.setattr(agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_stem"})
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["profile"] == "openai_codegen"
-    assert rec["provider"] == "openai"
-    assert rec["model"] == "gpt-4.1"
+    openai = recommend(LLM_PROVIDER="openai", OPENAI_MODEL="gpt-4.1")
+    assert (openai["provider"], openai["model"]) == ("openai", "gpt-4.1")
 
-    # LLM_PROVIDER=gemini keeps the Gemini path; gemini_ops_fast carries an OpenAI
-    # fallback, which picks up the configured OPENAI_MODEL.
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setenv("OPENAI_MODEL", "gpt-6.1-terrea")
-    monkeypatch.setattr(
-        agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_ops_fast"}
-    )
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["provider"] == "gemini"
-    assert rec["fallback_model"] == "gpt-6.1-terrea"
+    # An unset name keeps the model of the role's tier.
+    assert recommend(LLM_PROVIDER="openai")["model"] == "gpt-6.1-terrea"
+    assert recommend(LLM_PROVIDER="gemini")["model"] == "gemini-4-neon"
+    pinned = recommend(LLM_PROVIDER="gemini", GEMINI_MODEL="gemini-4-argon")
+    assert pinned["model"] == "gemini-4-argon"
 
-    # OPENAI_MODEL is honoured rather than second-guessed. This previously
-    # forced gpt-4o whenever the resolved model matched the profile default, so
-    # the OpenAI route silently ran an older model than Settings offered and
-    # .env named.
-    monkeypatch.setenv("OPENAI_MODEL", "gpt-5.5")
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["fallback_model"] == "gpt-5.5"
+    # Without LLM_PROVIDER, OpenAI only when it is the one with a key.
+    assert recommend(OPENAI_API_KEY="k")["provider"] == "openai"
+    assert recommend(GEMINI_API_KEY="k")["provider"] == "gemini"
+    assert recommend(OPENAI_API_KEY="k", GEMINI_API_KEY="k")["provider"] == "gemini"
 
-    # An unset OPENAI_MODEL leaves the profile's own model in place.
-    monkeypatch.setenv("OPENAI_MODEL", "")
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["fallback_model"] == "gpt-6.1-terrea"
-
-    # No LLM_PROVIDER + an OpenAI key but no Gemini key auto-selects OpenAI.
-    monkeypatch.setenv("LLM_PROVIDER", "")
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
-    monkeypatch.setenv("GEMINI_API_KEY", "")
-    monkeypatch.setenv("OPENAI_MODEL", "gpt-6.1-terrea")
-    monkeypatch.setattr(agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "openai_exec"})
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["provider"] == "openai"
-    assert rec["model"] == "gpt-6.1-terrea"
-
-    # Auto-detect with a Gemini key present (and no OpenAI key) stays on Gemini.
-    monkeypatch.setenv("LLM_PROVIDER", "")
-    monkeypatch.setenv("OPENAI_API_KEY", "")
-    monkeypatch.setenv("GEMINI_API_KEY", "g-test-key")
-    monkeypatch.setattr(
-        agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_flash_high"}
-    )
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["provider"] == "gemini"
-
-    # Explicit Gemini mode downgrades an OpenAI-pinned profile to Gemini even when
-    # an OpenAI key IS configured (regression guard: previously the agent stayed on
-    # OpenAI whenever any OpenAI key was present, silently overriding LLM_PROVIDER=gemini).
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-present-but-should-be-ignored")
-    monkeypatch.setattr(agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "openai_exec"})
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["profile"] == "gemini_neon_build"
-    assert rec["provider"] == "gemini"
-    assert rec["model"] == "gemini-4-neon"
-
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setenv("GEMINI_MODEL", "gemini-4-argon")
-    monkeypatch.setattr(agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "openai_exec"})
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["provider"] == "gemini"
-    assert rec["model"] == "gemini-4-argon"
-
-    # Fallback rewrite leaves a non-placeholder OPENAI_MODEL untouched.
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setenv("OPENAI_MODEL", "gpt-4.1")
-    monkeypatch.setattr(
-        agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_ops_fast"}
-    )
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["fallback_model"] == "gpt-4.1"
-
-    # Vault lookup failure is swallowed and falls back to an empty vault.
-    class _RaisingVar:
-        def get(self):
-            raise RuntimeError("vault unavailable")
-
-    monkeypatch.setattr(cfg, "current_vault_secrets", _RaisingVar())
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setattr(agent_integrations, "_AGENT_LLM_PROFILE_MAP", {})
-    rec = agent_integrations._llm_recommendation_for_agent(_agent(agent_id="AGENT-TEST"))
-    assert rec["provider"] == "gemini"
+    # An OpenAI key on its own does not override LLM_PROVIDER=gemini.
+    named = recommend(LLM_PROVIDER="gemini", OPENAI_API_KEY="k")
+    assert (named["provider"], named["profile"]) == ("gemini", "gemini_neon_build")
 
 
 def test_llm_recommendation_vault_override_takes_priority_over_env(monkeypatch) -> None:
@@ -202,9 +131,6 @@ def test_llm_recommendation_ignores_incomplete_vault_override(monkeypatch) -> No
     # env-based resolution instead.
     cfg = importlib.import_module("orchestrator.llm_delegation.config")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setattr(
-        agent_integrations, "_AGENT_LLM_PROFILE_MAP", {"AGENT-TEST": "gemini_flash_high"}
-    )
 
     token = cfg.current_vault_secrets.set({"llm_provider": "anthropic", "llm_model": ""})
     try:

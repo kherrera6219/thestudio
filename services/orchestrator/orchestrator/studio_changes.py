@@ -22,7 +22,7 @@ from . import (
     storage_spend,
     studio_intake,
     studio_render,
-    studio_shoot,
+    studio_takes,
 )
 from . import storage_productions as sp
 from .studio import activity, changes, narration, rights, routing, sound
@@ -121,8 +121,8 @@ class _Pricer:
     ):
         self.registry = registry
         self.brief = brief
-        self.mode = studio_shoot.comparison_mode(production)
-        self.routes = routing.parse_routes(os.getenv(studio_shoot.ROUTES_ENV, ""))
+        self.mode = studio_takes.comparison_mode(production)
+        self.routes = routing.parse_routes(os.getenv(studio_takes.ROUTES_ENV, ""))
         self.first = {str(s["shots"][0]["id"]) for s in plan if s.get("shots")}
         self.kinds = set(registry.configured_kinds())
 
@@ -133,7 +133,7 @@ class _Pricer:
 
     def shot(self, shot: dict[str, Any]) -> float:
         """One clip from each model that would film the shot, plus its new sound effect."""
-        route = studio_shoot.route_for_shot(
+        route = studio_takes.route_for_shot(
             shot,
             self.registry.provider_names(MediaKind.VIDEO),
             routes=self.routes,

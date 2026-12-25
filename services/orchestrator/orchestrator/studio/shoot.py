@@ -173,6 +173,13 @@ def shot_references(
     return picked[:MAX_SHOT_REFERENCES]
 
 
+def aspect_ratio(production: Mapping[str, Any]) -> str:
+    """Vertical when any of the brief's platforms is."""
+    platforms = (production.get("brief") or {}).get("platforms") or []
+    vertical = {"tiktok", "youtube_shorts", "instagram_reels", "facebook_reels"}
+    return "9:16" if any(p in vertical for p in platforms) else "16:9"
+
+
 def left_out(shot: Mapping[str, Any]) -> bool:
     """Whether the user's notes took this shot out of the cut."""
     return (shot.get("metadata") or {}).get("left_out") is True

@@ -1,4 +1,4 @@
-"""prompt_guard.py — Prompt injection detection for theFactory.
+"""prompt_guard.py — Prompt injection detection for theStudio.
 
 2026 standard: OWASP LLM01 (Prompt Injection) is the #1 LLM vulnerability.
 This module provides detection of common prompt injection patterns including:

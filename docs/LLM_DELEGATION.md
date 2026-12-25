@@ -1,7 +1,7 @@
 # LLM Delegation Layer
 
 Document number: TS-4.04
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, Architects
@@ -35,8 +35,10 @@ set (dry runs are exempt).
 |---|---|
 | `__init__.py` | Re-exports the public functions |
 | `agents.py` | Role lookup, persona system prompt, and the provider/model recommendation from `agent_integrations.build_agent_integration_record` |
-| `providers.py` | HTTP calls (`_call_gemini`, `_call_openai`, `_call_anthropic`, `_call_ollama`), `_post_with_retry`, `_call_provider`, `_call_with_recommendation`, `_call_with_agent_system`, `check_user_input` |
-| `config.py` | Environment settings, `ContextVar`s (current settings, role, vault secrets), usage recording into `llm_usage_events`, and `note_billed_usage`, which reports every answered call to the studio's spending caps |
+| `providers.py` | `_call_provider`, `_call_with_recommendation`, `_call_with_agent_system`, `check_user_input` |
+| `gemini_api.py`, `openai_api.py`, `anthropic_api.py`, `ollama_api.py` | One provider's request and reply each |
+| `transport.py` | Retries (`_post_with_retry`), JSON replies, inline pictures, and whether a reply was cut off or the quota ran out |
+| `config.py` | Environment settings, `ContextVar`s (current settings, role, vault secrets), and `note_billed_usage`, which reports every answered call to the metrics and the studio's spending caps |
 | `health.py` | Per-provider circuit breaker, health summary, startup provider preflight |
 | `capabilities.py` | Per-model limits: context window, output tokens, thinking and caching support |
 | `metrics.py` | `factory_llm_*` Prometheus metrics |
@@ -67,12 +69,14 @@ Provider keys come from the console vault for the call when present
    fallback provider.
 4. **Call and retry.** `_post_with_retry` retries 429, 5xx and connection errors up to
    `LLM_MAX_RETRIES` (3) with backoff, honouring `Retry-After`. Read timeouts are not
-   retried. On 429 it also sends a Protocol Rho traffic-control message so
-   `broker_throttle` can back off concurrency.
+   retried. On 429 it also sends a Protocol Rho traffic-control message that
+   the orchestrator logs. A reply cut off at the output limit is not a provider failure and
+   does not count toward opening the circuit.
 5. **Fallback provider.** If the primary fails, try the recommendation's fallback provider
    and model, unless a provider is pinned or its circuit is open.
 6. **Record usage.** Tokens, cached tokens, thinking tokens, duration and estimated cost go
-   to `llm_usage_events` and the `factory_llm_*` metrics.
+   to the `factory_llm_*` metrics and, inside a production, to its spend records
+   (`studio_text_spend.py`). The `llm_usage_events` table is left in the database, unused.
 
 Separately, the Producer chat screens the user's own message with
 `check_user_input` (OWASP LLM01 prompt-injection detection from
@@ -83,8 +87,7 @@ Separately, the Producer chat screens the user's own message with
 ## Timeouts
 
 `GEMINI_TIMEOUT_SECONDS`, `OPENAI_TIMEOUT_SECONDS` and `ANTHROPIC_TIMEOUT_SECONDS` default
-to 180 s, `OLLAMA_TIMEOUT_SECONDS` to 60 s. `LLM_CODEGEN_TIMEOUT_SECONDS` (600 s) only
-applies to calls whose context contains "codegen", which no studio call uses.
+to 180 s, `OLLAMA_TIMEOUT_SECONDS` to 60 s.
 
 ## Circuit breaker and health
 
@@ -96,8 +99,8 @@ runs at startup and its result is shown in the orchestrator's `/health`.
 
 ## Adding a text provider
 
-1. Add `_call_<provider>()` in `providers.py` in the shape of the existing ones.
+1. Add `_call_<provider>()` in its own `<provider>_api.py` in the shape of the existing ones.
 2. Add a response extractor in `text.py` if the response shape is new.
 3. Wire it into `_call_provider()`; the circuit breaker keys on the provider name.
 4. Add its key and model settings in `config.py` and `settings.py`, its capabilities in
-   `capabilities.py`, and its pricing in `llm_cost_ledger.py`.
+   `capabilities.py`, and its pricing in `llm_pricing.py`.

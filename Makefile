@@ -1,16 +1,12 @@
 
-.PHONY: check-env force-stop topology
+.PHONY: check-env force-stop
 check-env:
 	@python scripts/check_env.py
 
 force-stop:
 	@python scripts/force_stop.py
 
-# Report the running topology and the correct paired commands for it.
-topology:
-	@python scripts/compose_topology.py
-
-.PHONY: check-env up down down-wipe up-condensed down-condensed down-condensed-wipe validate lint test test-ui test-ui-e2e test-fast test-live-extended eval-ai audit promotion-gate release-evidence-verify qualification-summary dora-metrics compose-validate sweep openapi predeploy backup backup-verify dr dr-ps1 perf reliability oidc-matrix monitor-up monitor-down monitor-down-wipe agent-keys tls-certs prune-audit
+.PHONY: check-env up down down-wipe validate lint test test-ui test-ui-e2e test-fast test-live-extended eval-ai audit promotion-gate release-evidence-verify qualification-summary dora-metrics compose-validate sweep openapi predeploy backup backup-verify dr dr-ps1 perf reliability oidc-matrix monitor-up monitor-down monitor-down-wipe agent-keys tls-certs prune-audit
 # validate: full pre-merge gate — lint + schema check + pytest + UI lint/test
 
 up: check-env tls-certs
@@ -35,16 +31,6 @@ down:
 	docker compose --env-file .env -f deploy/docker-compose.yaml down
 
 down-wipe:
-	@echo "WARNING: removing ALL named volumes — production database, knowledge stores, and the operator vault."
-	docker compose --env-file .env -f deploy/docker-compose.yaml down -v
-
-up-condensed: check-env tls-certs
-	docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build
-
-down-condensed:
-	docker compose --env-file .env -f deploy/docker-compose.yaml down
-
-down-condensed-wipe:
 	@echo "WARNING: removing ALL named volumes — production database, knowledge stores, and the operator vault."
 	docker compose --env-file .env -f deploy/docker-compose.yaml down -v
 

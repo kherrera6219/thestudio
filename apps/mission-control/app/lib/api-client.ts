@@ -6,13 +6,11 @@ import type {
   OperationsAgentIntegrationsSnapshot,
   OperationsAgentsSnapshot,
   OperationsAlertRecord,
-  OperationsLogicNodeRecord,
   OperationsSummary,
 } from "./types";
 import type {
   ErrorResponseBody,
   FactoryErrorPayload,
-  OperationsLogicNodesQuery,
 } from "./types/api";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -300,26 +298,6 @@ export function parseLiveStateStreamMessage(raw: string): LiveStateStreamEvent |
   }
 }
 
-export type MissionOutputFolderStatus = {
-  missionId: string;
-  path: string;
-  exists: boolean;
-  fileCount: number;
-  totalBytes: number;
-  files: Array<{
-    path: string;
-    sizeBytes: number;
-  }>;
-  canOpenFolder: boolean;
-  canOpenVsCode: boolean;
-};
-
-export type ResolveQcBlockPayload = {
-  operator_decision?: string;
-  selected_options?: Record<string, string>;
-  max_repair_attempts?: number;
-};
-
 export async function getGatewayHealth(): Promise<GatewayHealth> {
   return fetchJson<GatewayHealth>(missionApiUrl("/health"));
 }
@@ -352,12 +330,6 @@ export async function listOperationsEvents(limit: number): Promise<ProductionAct
   return fetchJson<ProductionActivityEvent[]>(
     missionApiUrl(`/v1/operations/events?limit=${limit}`),
   );
-}
-
-export async function listOperationsLogicNodes(params: OperationsLogicNodesQuery): Promise<OperationsLogicNodeRecord[]> {
-  const searchParams = new URLSearchParams({ limit: String(params.limit) });
-  if (params.missionId) searchParams.set("mission_id", params.missionId);
-  return fetchJson<OperationsLogicNodeRecord[]>(missionApiUrl(`/v1/operations/logicnodes?${searchParams.toString()}`));
 }
 
 export async function listOperationsAlerts(limit: number): Promise<OperationsAlertRecord[]> {

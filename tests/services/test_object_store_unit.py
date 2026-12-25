@@ -1,6 +1,6 @@
 import importlib
 import sys
-from datetime import UTC, datetime
+from datetime import UTC
 from pathlib import Path
 from types import ModuleType
 
@@ -465,65 +465,6 @@ def test_put_audit_report_warns_and_writes_for_retention_only(monkeypatch, caplo
     assert record["etag"] == "etag-retention"
     assert record["legal_hold"] is False
     assert any("retention will not be enforced" in message for message in caplog.messages)
-
-
-def test_list_audit_artifacts_sorts_last_modified(monkeypatch) -> None:
-    fake = _FakeS3Client()
-    fake.contents = [
-        {
-            "Key": "missions/mission-1/audit-reports/a-old.json",
-            "Size": 10,
-            "ETag": '"old"',
-            "LastModified": datetime(2026, 3, 3, 0, 0, 0, tzinfo=UTC),
-        },
-        {
-            "Key": "missions/mission-1/audit-reports/a-new.json",
-            "Size": 11,
-            "ETag": '"new"',
-            "LastModified": datetime(2026, 3, 4, 0, 0, 0, tzinfo=UTC),
-        },
-    ]
-    monkeypatch.setattr(object_store, "ensure_bucket", lambda _settings: None)
-    monkeypatch.setattr(object_store, "_s3_client", lambda _settings: fake)
-
-    records = object_store.list_audit_artifacts(_settings(), "mission-1", 10)
-
-    assert [record["etag"] for record in records] == ["new", "old"]
-    assert records[0]["size_bytes"] == 11
-
-
-def test_list_audit_artifacts_filters_invalid_entries(monkeypatch) -> None:
-    fake = _FakeS3Client()
-    fake.contents = [
-        {
-            "Key": "missions/mission-1/audit-reports/audit-1.txt",
-            "Size": 1,
-            "ETag": '"skip"',
-            "LastModified": "bad-date",
-        },
-        {
-            "Key": "missions/mission-1/audit-reports/audit-2.json",
-            "Size": 2,
-            "ETag": '"ok"',
-            "LastModified": "unknown",
-        },
-        "not-a-dict",
-    ]
-    monkeypatch.setattr(object_store, "ensure_bucket", lambda _settings: None)
-    monkeypatch.setattr(object_store, "_s3_client", lambda _settings: fake)
-
-    records = object_store.list_audit_artifacts(_settings(), "mission-1", 999)
-
-    assert records == [
-        {
-            "bucket": "mission-audit-artifacts",
-            "key": "missions/mission-1/audit-reports/audit-2.json",
-            "size_bytes": 2,
-            "etag": "ok",
-            "last_modified": "unknown",
-            "url": "http://minio:9000/mission-audit-artifacts/missions/mission-1/audit-reports/audit-2.json",
-        }
-    ]
 
 
 def test_object_storage_ready_returns_false_when_disabled() -> None:

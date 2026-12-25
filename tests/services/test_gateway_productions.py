@@ -15,13 +15,16 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "api-gateway"))
 
 gateway = importlib.import_module("api_gateway.main")
+gateway_auth = importlib.import_module("api_gateway.auth")
+gateway_proxy = importlib.import_module("api_gateway.proxy")
+gateway_settings = importlib.import_module("api_gateway.settings")
 
 
 @pytest.fixture
 def api(monkeypatch):
-    monkeypatch.setattr(gateway, "GATEWAY_ADMIN_BYPASS", True)
-    monkeypatch.setattr(gateway, "AUTH_MODE", "api_key")
-    monkeypatch.setattr(gateway, "_require_internal_service_api_key", lambda: "internal")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", True)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_proxy, "require_internal_service_api_key", lambda: "internal")
     calls: list[tuple[str, str, Any]] = []
 
     async def fake_get(path: str, *, params: dict[str, Any] | None = None) -> Any:
@@ -32,8 +35,8 @@ def api(monkeypatch):
         calls.append(("POST", path, json_body))
         return {"status": "delivered"}
 
-    monkeypatch.setattr(gateway, "_proxy_get_internal", fake_get)
-    monkeypatch.setattr(gateway, "_proxy_post_internal", fake_post)
+    monkeypatch.setattr(gateway_proxy, "get_internal", fake_get)
+    monkeypatch.setattr(gateway_proxy, "post_internal", fake_post)
     with TestClient(gateway.app) as client:
         yield client, calls
 
@@ -78,8 +81,8 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
         return answers[request.url.path.split("/")[-2]]
 
     monkeypatch.setattr(
-        gateway,
-        "_create_internal_client",
+        gateway_proxy,
+        "create_internal_client",
         lambda timeout: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
     )
     ok = client.get("/v1/productions/p1/assets/a1/content")
@@ -220,11 +223,11 @@ def test_console_read_routes(api) -> None:
 def test_least_privilege_and_rate_limit(monkeypatch) -> None:
     """A read key can't start model-backed steps, maintenance needs admin, and the
     per-key rate limit still applies to studio routes (moved from the mission tests)."""
-    monkeypatch.setattr(gateway, "GATEWAY_ADMIN_BYPASS", False)
-    monkeypatch.setattr(gateway, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", False)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
     monkeypatch.setattr(
-        gateway,
-        "_gateway_api_key_roles",
+        gateway_auth,
+        "gateway_api_key_roles",
         lambda: {
             "read-key": {"read"},
             "mutate-key": {"mutate", "read"},
@@ -235,7 +238,7 @@ def test_least_privilege_and_rate_limit(monkeypatch) -> None:
     async def fake_post(path: str, *, json_body=None, params=None, timeout=4.0) -> Any:
         return {"ok": True, "path": path}
 
-    monkeypatch.setattr(gateway, "_proxy_post_internal", fake_post)
+    monkeypatch.setattr(gateway_proxy, "post_internal", fake_post)
     with TestClient(gateway.app) as client:
         assert (
             client.post(
@@ -258,8 +261,8 @@ def test_least_privilege_and_rate_limit(monkeypatch) -> None:
             == 202
         )
 
-    monkeypatch.setattr(gateway, "API_RATE_LIMIT_PER_MINUTE", 1)
-    monkeypatch.setattr(gateway, "GATEWAY_ADMIN_BYPASS", True)
+    monkeypatch.setattr(gateway_settings, "API_RATE_LIMIT_PER_MINUTE", 1)
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", True)
 
     class _Redis:
         def __init__(self) -> None:
@@ -297,13 +300,13 @@ def test_errors_keep_their_details_and_a_slow_step_is_not_an_outage(monkeypatch)
             raise httpx.ConnectError("refused")
         return httpx.Response(409, json={"detail": refused})
 
-    monkeypatch.setattr(gateway, "_require_internal_service_api_key", lambda: "internal")
+    monkeypatch.setattr(gateway_proxy, "require_internal_service_api_key", lambda: "internal")
     monkeypatch.setattr(
-        gateway,
-        "_create_internal_client",
+        gateway_proxy,
+        "create_internal_client",
         lambda timeout: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
     )
-    monkeypatch.setattr(gateway, "_require_mutation_access", lambda **_kwargs: None)
+    monkeypatch.setattr(gateway_auth, "require_mutation_access", lambda **_kwargs: None)
     client = TestClient(gateway.app)
     locked = client.post("/v1/productions/p1/lock-brief", json={"cost_cap_usd": 5})
     assert locked.status_code == 409 and locked.json()["detail"] == refused

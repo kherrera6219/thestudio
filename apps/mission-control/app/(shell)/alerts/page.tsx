@@ -10,7 +10,6 @@ import { EmptyState, StatusBadge, SystemMessage } from "../../components/status"
 import { listOperationsAlerts, updateAlertState } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { plainName } from "../../lib/producer";
-import { shortMissionId } from "../../lib/mission-status";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
 import type { AlertRecord, OperationsAlertRecord } from "../../lib/types";
 
@@ -23,7 +22,6 @@ function mapAlertRecord(record: OperationsAlertRecord): AlertRecord {
     source: record.source,
     createdAt: record.created_at,
     recommendation: record.recommendation,
-    missionIds: record.mission_ids,
   };
 }
 
@@ -175,17 +173,6 @@ export default function AlertsPage() {
                 </StatusBadge>
               </div>
               <p>{alert.recommendation}</p>
-              {alert.missionIds && alert.missionIds.length > 0 ? (
-                <ul className="alert-mission-links" aria-label="Affected productions">
-                  {alert.missionIds.map((missionId) => (
-                    <li key={missionId}>
-                      <Link href={`/productions/detail?id=${encodeURIComponent(missionId)}`}>
-                        Open production {shortMissionId(missionId)}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
               <dl className="card-meta">
                 <div>
                   <dt>Severity</dt>
@@ -196,7 +183,7 @@ export default function AlertsPage() {
                   <dd>{plainName(alert.source)}</dd>
                 </div>
                 <div>
-                  <dt>{alert.missionIds ? "Blocked since" : "Observed"}</dt>
+                  <dt>Observed</dt>
                   <dd>{formatDateTime(alert.createdAt)}</dd>
                 </div>
               </dl>

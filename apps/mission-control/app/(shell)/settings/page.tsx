@@ -18,12 +18,11 @@ import {
   createDiagnosticReport,
   fetchJson,
   getOperationsAgentIntegrations,
-  getOperationsSummary,
 } from "../../lib/api-client";
 import { downloadJson } from "../../lib/export";
 import { formatDateTime } from "../../lib/format";
 import { useIsElectron } from "../../lib/use-is-electron";
-import type { OperationsAgentIntegrationsSnapshot, OperationsSummary } from "../../lib/types";
+import type { OperationsAgentIntegrationsSnapshot } from "../../lib/types";
 import {
   DEFAULT_MODEL_OPTION,
   MODEL_OPTIONS,
@@ -149,7 +148,6 @@ export default function SettingsPage() {
   // FIX #4: Slide-in edit panel visibility — opens when a row is clicked
   const [editPanelOpen, setEditPanelOpen] = useState(false);
   const [appVersion, setAppVersion] = useState<string | null>(null);
-  const [runtimeSummary, setRuntimeSummary] = useState<OperationsSummary | null>(null);
   // Every agent normally uses the same provider key; setting 38 slots one by
   // one was the only option.
   const [applyToAllAgents, setApplyToAllAgents] = useState(false);
@@ -161,9 +159,6 @@ export default function SettingsPage() {
     if (isElectron()) {
       void electronGetAppVersion().then((v) => v && setAppVersion(v));
     }
-    void getOperationsSummary()
-      .then(setRuntimeSummary)
-      .catch(() => setRuntimeSummary(null));
   }, []);
 
   async function loadVaultAndAgents() {
@@ -526,24 +521,12 @@ export default function SettingsPage() {
 
       <OperatorUnlockForm />
 
-      {/* SECTION 1 — Runtime. These used to be editable "preferences" (parallel
-          agents, CPU/memory %, topology) that were saved to browser storage and
-          read by nothing, so changing them did nothing. Show the real values. */}
+      {/* SECTION 1: Runtime */}
       <Panel
         title="Runtime"
-        description="Read from the running studio. Change them in the stack's environment, then restart the studio."
+        description="Change these in the stack's environment, then restart the studio."
       >
         <ul className="summary-list">
-          <li>
-            <strong>Agent topology</strong>
-            <span>
-              {runtimeSummary?.topology_mode
-                ? runtimeSummary.topology_mode === "condensed"
-                  ? "Condensed — shared pod workers"
-                  : runtimeSummary.topology_mode
-                : "Unavailable"}
-            </span>
-          </li>
           <li>
             <strong>Gateway</strong>
             <span>Reached through this app&apos;s <code>/api/gateway</code> proxy</span>
@@ -551,8 +534,7 @@ export default function SettingsPage() {
         </ul>
         <p className="help-text" style={{ marginTop: "12px" }}>
           Desktop app: edit <code>%APPDATA%\theStudio Console\backend.env</code>. Docker:
-          edit the repository <code>.env</code>. Topology is set by <code>TOPOLOGY_MODE</code>; the
-          dedicated per-language containers use the <code>full-dedicated-agents</code> compose profile.
+          edit the repository <code>.env</code>.
         </p>
       </Panel>
 

@@ -17,7 +17,7 @@ import json
 import logging
 import os
 import tempfile
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -293,6 +293,86 @@ def _audio_beds(
     return music, list(latest.values())
 
 
+async def _render_to_file(
+    settings: Any,
+    client: RenderClient,
+    spec: dict[str, Any],
+    sources: dict[str, str],
+    cache: dict[str, str] | None,
+    path: str,
+) -> dict[str, Any]:
+    """Have the worker render ``spec`` and put the master at ``path``."""
+    staged = getattr(client, "render_staged", None)
+    if staged is not None:
+        return cast(
+            "dict[str, Any]",
+            await staged(spec, sources, functools.partial(load_bytes, settings), path),
+        )
+    cache = cache if cache is not None else {}
+    for name, uri in sources.items():
+        if name not in cache:
+            data = await asyncio.to_thread(load_bytes, settings, uri)
+            cache[name] = base64.b64encode(data).decode("ascii")
+    result = await client.render({"spec": spec, "inputs": {n: cache[n] for n in sources}})
+    await asyncio.to_thread(Path(path).write_bytes, base64.b64decode(result["master_b64"]))
+    return result
+
+
+async def _store_manifest(
+    settings: Any,
+    production_id: str,
+    draft: dict[str, Any],
+    manifest: dict[str, Any],
+    tags: dict[str, Any],
+) -> dict[str, Any]:
+    """Store the provenance manifest; return what the master's record says about it."""
+    body = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
+    saved = await asyncio.to_thread(
+        _put, settings, production_id, "provenance", body, "application/json", "json"
+    )
+    return {
+        "manifest_sha256": provenance.manifest_digest(manifest),
+        "manifest_uri": saved["uri"],
+        "ai_generated": True,
+        "disclosure": draft["disclosure"],
+        "ingredients": draft["ingredients"],
+        "embedded_tags": tags,
+        "c2pa_signed": manifest["c2pa_signed"],
+        "c2pa": manifest["c2pa"],
+    }
+
+
+async def _store_captions(
+    settings: Any, production_id: str, role: str, platform: Any, captions: Any
+) -> str | None:
+    """Store the captions as a file of their own; return its asset id."""
+    if not captions:
+        return None
+    saved = await asyncio.to_thread(
+        _put,
+        settings,
+        production_id,
+        "caption",
+        str(captions).encode("utf-8"),
+        "application/x-subrip",
+        "srt",
+    )
+    asset = await asyncio.to_thread(
+        functools.partial(
+            sp.record_asset,
+            settings,
+            production_id,
+            kind="caption",
+            uri=saved["uri"],
+            role=role,
+            content_digest=saved["digest"],
+            mime_type="application/x-subrip",
+            metadata={"platform": platform.key, "bytes": saved["bytes"]},
+        )
+    )
+    return str(asset["asset_id"])
+
+
 async def _render_master(
     settings: Any,
     production: dict[str, Any],
@@ -326,23 +406,9 @@ async def _render_master(
     spec["metadata"] = tags
     spec["c2pa"] = provenance.c2pa_block(draft, tags)
     sources = {n: uri for n, uri in inputs.items() if n in names}
-    staged = getattr(client, "render_staged", None)
     with tempfile.TemporaryDirectory(prefix="studio-master-") as scratch:
         master_path = str(Path(scratch) / "master.mp4")
-        if staged is not None:
-            result = await staged(
-                spec, sources, functools.partial(load_bytes, settings), master_path
-            )
-        else:
-            cache = cache if cache is not None else {}
-            for name, uri in sources.items():
-                if name not in cache:
-                    data = await asyncio.to_thread(load_bytes, settings, uri)
-                    cache[name] = base64.b64encode(data).decode("ascii")
-            result = await client.render({"spec": spec, "inputs": {n: cache[n] for n in sources}})
-            await asyncio.to_thread(
-                Path(master_path).write_bytes, base64.b64decode(result["master_b64"])
-            )
+        result = await _render_to_file(settings, client, spec, sources, cache, master_path)
         stored = await asyncio.to_thread(
             _put_file, settings, production_id, "master", master_path, "video/mp4", "mp4"
         )
@@ -354,42 +420,13 @@ async def _render_master(
     manifest = provenance.final_manifest(
         draft, master_sha256=str(stored["digest"]), embedded=tags, c2pa=result.get("c2pa")
     )
-    manifest_body = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
-    saved_manifest = await asyncio.to_thread(
-        _put, settings, production_id, "provenance", manifest_body, "application/json", "json"
-    )
-    record = {
-        "manifest_sha256": provenance.manifest_digest(manifest),
-        "manifest_uri": saved_manifest["uri"],
-        "ai_generated": True,
-        "disclosure": draft["disclosure"],
-        "ingredients": draft["ingredients"],
-        "embedded_tags": tags,
-        "c2pa_signed": manifest["c2pa_signed"],
-        "c2pa": manifest["c2pa"],
-    }
+    record = await _store_manifest(settings, production_id, draft, manifest, tags)
     issues += provenance.check_master(
         {"metadata": {"provenance": record, "measurements": measurements}}
     )
-    caption_asset = None
-    if result.get("captions_srt"):
-        srt = str(result["captions_srt"]).encode("utf-8")
-        saved = await asyncio.to_thread(
-            _put, settings, production_id, "caption", srt, "application/x-subrip", "srt"
-        )
-        caption_asset = await asyncio.to_thread(
-            functools.partial(
-                sp.record_asset,
-                settings,
-                production_id,
-                kind="caption",
-                uri=saved["uri"],
-                role=role,
-                content_digest=saved["digest"],
-                mime_type="application/x-subrip",
-                metadata={"platform": platform.key, "bytes": saved["bytes"]},
-            )
-        )
+    captions_asset_id = await _store_captions(
+        settings, production_id, role, platform, result.get("captions_srt")
+    )
     asset = await asyncio.to_thread(
         functools.partial(
             sp.record_asset,
@@ -413,7 +450,7 @@ async def _render_master(
                 "technical_issues": issues,
                 "captions_burned": captioned,
                 "captions_too_fast": edit.hard_to_read(cues),
-                "captions_asset_id": (caption_asset or {}).get("asset_id"),
+                "captions_asset_id": captions_asset_id,
                 "shots": [i.shot_id for i in cut.items],
                 "shot_seconds": [i.duration_s for i in cut.items],
                 "stills": [i.shot_id for i in cut.items if i.still],
@@ -436,6 +473,77 @@ async def _render_master(
         "issues": issues,
         "passed": not issues,
     }
+
+
+def _voice_for(voice: list[dict[str, Any]], shot_ids: Iterable[str]) -> list[dict[str, Any]]:
+    shots = set(shot_ids)
+    return [v for v in voice if v.get("shot_id") in shots]
+
+
+async def _render_cutdowns(
+    render: Callable[..., Awaitable[dict[str, Any]]],
+    plan: list[dict[str, Any]],
+    cut: edit.Cut,
+    voice: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """The short vertical versions of an episode or feature."""
+    vertical = get_platform_spec(episode.CUTDOWN_PLATFORM)
+    cutdowns: list[dict[str, Any]] = []
+    for planned in episode.plan_cutdowns(plan, cut):
+        summary = await render(
+            planned.cut,
+            vertical,
+            role=planned.key,
+            voice=_voice_for(voice, (i.shot_id for i in planned.cut.items)),
+            extra_metadata={"cutdown": planned.to_dict()},
+        )
+        cutdowns.append({**summary, "label": planned.label})
+    return cutdowns
+
+
+async def _render_acts(
+    render: Callable[..., Awaitable[dict[str, Any]]],
+    cut: edit.Cut,
+    acts: list[feature.Act],
+    chapters: list[episode.Chapter],
+    platform: Any,
+    voice: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Each act of a feature as its own master, for its own screening."""
+    masters: list[dict[str, Any]] = []
+    for act in acts:
+        inside = feature.act_chapters(chapters, act)
+        summary = await render(
+            feature.act_cut(cut, act),
+            platform,
+            role=act.role,
+            voice=_voice_for(voice, act.shot_ids),
+            chapters=episode.render_markers(inside) if len(inside) > 1 else None,
+            extra_metadata={"act": act.to_dict()},
+        )
+        masters.append({**summary, "act": act.number, "title": act.title})
+    return masters
+
+
+async def _render_trailer(
+    render: Callable[..., Awaitable[dict[str, Any]]],
+    plan: list[dict[str, Any]],
+    cut: edit.Cut,
+    acts: list[feature.Act],
+    platform: Any,
+    voice: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    planned = feature.plan_trailer(plan, cut, acts)
+    if planned is None:
+        return None
+    summary = await render(
+        planned.cut,
+        platform,
+        role=feature.TRAILER_ROLE,
+        voice=_voice_for(voice, (i.shot_id for i in planned.cut.items)),
+        extra_metadata={"trailer": planned.to_dict()},
+    )
+    return {**summary, **planned.to_dict()}
 
 
 @activity.step(
@@ -501,79 +609,23 @@ async def run_render(
     if chaptered:
         chapters = episode.youtube_chapters(episode.chapters_for_cut(plan, cut))
     markers = episode.render_markers(chapters) if len(chapters) > 1 else None
-    masters: list[dict[str, Any]] = []
-    for platform in edit.masters_for(platforms):
-        masters.append(
-            await _render_master(
-                settings,
-                production,
-                client,
-                cut,
-                platform,
-                role=platform.key,
-                voice=voice,
-                chapters=markers,
-                **common,
-            )
-        )
-    cutdowns: list[dict[str, Any]] = []
-    if chaptered:
-        vertical = get_platform_spec(episode.CUTDOWN_PLATFORM)
-        for plan_cut in episode.plan_cutdowns(plan, cut):
-            shots = {i.shot_id for i in plan_cut.cut.items}
-            summary = await _render_master(
-                settings,
-                production,
-                client,
-                plan_cut.cut,
-                vertical,
-                role=plan_cut.key,
-                voice=[v for v in voice if v.get("shot_id") in shots],
-                extra_metadata={"cutdown": plan_cut.to_dict()},
-                **common,
-            )
-            cutdowns.append({**summary, "label": plan_cut.label})
+    render: Callable[..., Awaitable[dict[str, Any]]] = functools.partial(
+        _render_master, settings, production, client, **common
+    )
+    masters = [
+        await render(cut, platform, role=platform.key, voice=voice, chapters=markers)
+        for platform in edit.masters_for(platforms)
+    ]
+    cutdowns = await _render_cutdowns(render, plan, cut, voice) if chaptered else []
     acts: list[feature.Act] = []
     act_masters: list[dict[str, Any]] = []
     trailer: dict[str, Any] | None = None
     if feature.uses_acts(brief):
-        # Each act is its own master for its screening, then a trailer from the first acts.
-        wide = next(
-            (m for m in edit.masters_for(platforms) if m.width >= m.height),
-            edit.masters_for(platforms)[0],
-        )
         acts = feature.acts_for_cut(plan, cut)
-        for act in acts:
-            inside = feature.act_chapters(chapters, act)
-            shots = set(act.shot_ids)
-            summary = await _render_master(
-                settings,
-                production,
-                client,
-                feature.act_cut(cut, act),
-                wide,
-                role=act.role,
-                voice=[v for v in voice if v.get("shot_id") in shots],
-                chapters=episode.render_markers(inside) if len(inside) > 1 else None,
-                extra_metadata={"act": act.to_dict()},
-                **common,
-            )
-            act_masters.append({**summary, "act": act.number, "title": act.title})
-        planned = feature.plan_trailer(plan, cut, acts)
-        if planned is not None:
-            shots = {i.shot_id for i in planned.cut.items}
-            summary = await _render_master(
-                settings,
-                production,
-                client,
-                planned.cut,
-                wide,
-                role=feature.TRAILER_ROLE,
-                voice=[v for v in voice if v.get("shot_id") in shots],
-                extra_metadata={"trailer": planned.to_dict()},
-                **common,
-            )
-            trailer = {**summary, **planned.to_dict()}
+        wide = edit.masters_for(platforms)
+        wide_spec = next((m for m in wide if m.width >= m.height), wide[0])
+        act_masters = await _render_acts(render, cut, acts, chapters, wide_spec, voice)
+        trailer = await _render_trailer(render, plan, cut, acts, wide_spec, voice)
     passed = all(
         m["passed"] for m in masters + cutdowns + act_masters + ([trailer] if trailer else [])
     )

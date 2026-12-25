@@ -108,29 +108,11 @@ def test_claude_tiered_vault_route(vault):
     assert flagship["profile"] == "claude_tiered_flagship"
 
 
-def test_openai_fallback_keeps_profile_model_when_openai_model_unset(vault, monkeypatch):
+@pytest.mark.parametrize("openai_model", ["", "gpt-pinned"])
+def test_openai_from_the_environment(vault, monkeypatch, openai_model):
     vault({})
     monkeypatch.setenv("LLM_PROVIDER", "openai")
-    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    monkeypatch.setenv("OPENAI_MODEL", openai_model)
     rec = ai._llm_recommendation_for_agent(CEO)
     assert rec["provider"] == "openai"
-    expected = ai._LLM_PROFILES[rec["profile"]]
-    assert rec["model"] == expected["model"]
-    if expected.get("fallback_provider") == "openai":
-        assert rec["fallback_model"] == expected["fallback_model"]
-
-
-def test_gemini_profile_with_openai_fallback_keeps_fallback_when_unset(monkeypatch):
-    profile = dict(ai._LLM_PROFILES["gemini_neon_build"])
-    profile.update({"fallback_provider": "openai", "fallback_model": "gpt-profile"})
-    monkeypatch.setitem(ai._LLM_PROFILES, "gemini_neon_build", profile)
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.delenv("OPENAI_MODEL", raising=False)
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
-    token = current_vault_secrets.set({})
-    try:
-        rec = ai._llm_recommendation_for_agent(PM)
-    finally:
-        current_vault_secrets.reset(token)
-    assert rec["fallback_provider"] == "openai"
-    assert rec["fallback_model"] == "gpt-profile"
+    assert rec["model"] == (openai_model or ai._LLM_PROFILES[rec["profile"]]["model"])

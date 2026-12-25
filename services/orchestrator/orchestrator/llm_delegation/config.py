@@ -1,17 +1,10 @@
 from __future__ import annotations
 
-import logging
 import os
 from contextvars import ContextVar
 from typing import Any
 
 import httpx
-
-LOGGER = logging.getLogger(__name__)
-
-# Fire-and-forget cost-ledger writes, held until they finish (the event loop
-# keeps only a weak reference to a task).
-_BACKGROUND_TASKS: set[Any] = set()
 
 LLM_SAFETY_BLOCK_ENABLED = os.getenv("LLM_SAFETY_BLOCK_ENABLED", "false").strip().lower() in {
     "1",
@@ -30,33 +23,25 @@ PROMPT_GUARD_BLOCK_ENABLED = os.getenv("PROMPT_GUARD_BLOCK_ENABLED", "true").str
 # Minimum risk level (low < medium < high < critical) that triggers a block.
 PROMPT_GUARD_BLOCK_LEVEL = os.getenv("PROMPT_GUARD_BLOCK_LEVEL", "high").strip().lower()
 
-# Search grounding lets a Gemini call resolve facts it does not know rather than
-# inventing them — the failure mode behind missions whose contract is built on a
-# guess about an unfamiliar product name. It is opt-in per call site (see
-# current_grounding_enabled) and this flag is the global kill switch, because
-# grounding introduces an input channel the operator did not author.
+# Lets a Gemini call look facts up instead of inventing them. A step asks for it with
+# current_grounding_enabled; this switch turns it off everywhere.
 GEMINI_GROUNDING_ENABLED = os.getenv("GEMINI_GROUNDING_ENABLED", "true").strip().lower() in {
     "1",
     "true",
     "yes",
 }
 
-current_mission_id: ContextVar[str | None] = ContextVar("current_mission_id", default=None)
-current_settings: ContextVar[Any | None] = ContextVar("current_settings", default=None)
 current_agent_id: ContextVar[str | None] = ContextVar("current_agent_id", default=None)
 current_vault_secrets: ContextVar[dict[str, str] | None] = ContextVar(
     "current_vault_secrets",
     default=None,
 )
-# Opt-in per call site rather than per agent: only the call that writes the
-# feature contract turns this on. Specialists generate executable code, so
-# giving them their own retrieval path would widen the injection surface far
-# more than it would improve correctness.
+# On only for the calls that look facts up. Every other role works from what it is given,
+# so text from the web cannot reach it.
 current_grounding_enabled: ContextVar[bool] = ContextVar(
     "current_grounding_enabled",
     default=False,
 )
-# Per-call adaptive reasoning effort (minimal | low | medium | high) and telemetry tags.
 # Collects what each answered call billed, whether or not its reply could be used. The
 # studio's text spending sets a list here; None means nobody is counting.
 current_billed_usage: ContextVar[list[dict[str, Any]] | None] = ContextVar(
@@ -74,6 +59,16 @@ def note_billed_usage(
     cache_write_tokens: Any = 0,
 ) -> None:
     """Report one answered call's tokens; ``output_tokens`` includes thinking."""
+    from .metrics import record_llm_usage
+
+    record_llm_usage(
+        provider=provider,
+        model=model,
+        input_tokens=int(input_tokens or 0),
+        output_tokens=int(output_tokens or 0),
+        cached_input_tokens=int(cached_input_tokens or 0),
+        cache_write_tokens=int(cache_write_tokens or 0),
+    )
     calls = current_billed_usage.get()
     if calls is not None:
         calls.append(
@@ -86,150 +81,6 @@ def note_billed_usage(
                 "cache_write_tokens": int(cache_write_tokens or 0),
             }
         )
-
-
-current_thinking_level: ContextVar[str | None] = ContextVar(
-    "current_thinking_level",
-    default=None,
-)
-current_phase_category: ContextVar[str] = ContextVar(
-    "current_phase_category",
-    default="general",
-)
-
-_HIGH_THINKING_FILE_TOKENS = (
-    "simulation",
-    "combat",
-    "tactical",
-    "pathfind",
-    "ai.",
-    "ai/",
-    "crypto",
-    "security",
-    "auth",
-    "cipher",
-    "engine",
-    "solver",
-    "parser",
-)
-_MINIMAL_THINKING_FILES = (
-    "package.json",
-    "tsconfig.json",
-    "vite.config",
-    ".eslintrc",
-    ".prettierrc",
-    "index.html",
-    ".gitignore",
-    "dockerfile",
-)
-_LOW_THINKING_EXTS = (".md", ".txt", ".css", ".scss", ".svg", ".toml", ".yaml", ".yml")
-
-
-def select_adaptive_thinking_level(
-    target_files: list[str] | None = None,
-    *,
-    task_kind: str = "codegen",
-) -> str:
-    """Choose Gemini thinkingLevel based on task & file complexity."""
-    kind = str(task_kind or "codegen").strip().lower()
-    if kind in {"architecture", "planning", "security", "repair", "qc_research", "audit"}:
-        return "high"
-    files = [
-        str(f or "").strip().lower().replace("\\", "/")
-        for f in (target_files or [])
-        if str(f or "").strip()
-    ]
-    if not files:
-        return LLM_CODEGEN_THINKING_LEVEL
-    if any(any(tok in f for tok in _HIGH_THINKING_FILE_TOKENS) for f in files):
-        return "high"
-    if all(
-        any(f.endswith(name) or f"/{name}" in f for name in _MINIMAL_THINKING_FILES) for f in files
-    ):
-        return "minimal"
-    if all(f.endswith(_LOW_THINKING_EXTS) for f in files):
-        return "low"
-    return "medium"
-
-
-# Lazy import to avoid circular — resolved at call time.
-def _record_usage_event(
-    settings,
-    mission_id,
-    agent_id,
-    provider,
-    model,
-    inp,
-    out,
-    succeeded,
-    route,
-    *,
-    thinking_tokens: int = 0,
-    duration_ms: int = 0,
-    phase_category: str | None = None,
-    reasoning_effort: str | None = None,
-    cached_input_tokens: int = 0,
-    cache_write_tokens: int = 0,
-):
-    """Fire-and-forget token usage recording. Never raises."""
-    if not settings:
-        settings = current_settings.get()
-    if not mission_id:
-        mission_id = current_mission_id.get() or ""
-    if not agent_id:
-        agent_id = current_agent_id.get() or ""
-    eff_phase = phase_category or current_phase_category.get() or "general"
-    eff_reasoning = reasoning_effort or current_thinking_level.get()
-
-    # Prometheus token/cost metrics are independent of the per-mission DB
-    # ledger and must be recorded even when mission_id is unknown.
-    try:
-        from .metrics import record_llm_usage as _record_metric_usage
-
-        _record_metric_usage(
-            provider=provider,
-            model=model,
-            input_tokens=int(inp or 0),
-            output_tokens=int(out or 0),
-        )
-    except Exception as exc:
-        LOGGER.debug("failed to record prometheus llm usage metric: %s", exc)
-
-    if not mission_id:
-        return
-    try:
-        import asyncio as _asyncio
-
-        from ..llm_cost_ledger import record_llm_usage as _record
-
-        coro = _record(
-            settings=settings,
-            mission_id=mission_id,
-            agent_id=agent_id,
-            provider=provider,
-            model=model,
-            input_tokens=inp,
-            output_tokens=out,
-            call_succeeded=succeeded,
-            routing_source=route,
-            thinking_tokens=int(thinking_tokens or 0),
-            duration_ms=int(duration_ms or 0),
-            phase_category=eff_phase,
-            reasoning_effort=eff_reasoning,
-            cached_input_tokens=int(cached_input_tokens or 0),
-            cache_write_tokens=int(cache_write_tokens or 0),
-        )
-        try:
-            loop = _asyncio.get_running_loop()
-            task = loop.create_task(coro)
-            _BACKGROUND_TASKS.add(task)
-            task.add_done_callback(_BACKGROUND_TASKS.discard)
-        except RuntimeError:
-            # No running loop: close the coroutine so it is not left un-awaited.
-            coro.close()
-            LOGGER.debug("no running event loop; skipped cost-ledger write for %s", mission_id)
-    except Exception as exc:
-        LOGGER.debug("failed to schedule llm cost-ledger write: %s", exc)
 
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
@@ -249,26 +100,12 @@ GEMINI_BASE_URL = os.getenv(
     "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
 ).rstrip("/")
 GEMINI_TIMEOUT_SECONDS = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "180"))
-# Code generation writes whole files (often several) with high-effort thinking;
-# one substantial file routinely takes longer than the 180 s used for planning
-# and review calls. "Dungeon Chomp" (2026-11-23) timed out on every attempt at
-# exactly 180 s, including a single-file slice. Codegen calls get their own,
-# longer read timeout; every other call keeps its provider timeout.
-LLM_CODEGEN_TIMEOUT_SECONDS = float(os.getenv("LLM_CODEGEN_TIMEOUT_SECONDS", "600"))
 # Gemini 3.5+ thinking level: minimal | low | medium | high (default: high).
 # Replaces the old integer thinking_budget used in Gemini 2.x/3.0.
 _GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", "high").strip().lower()
 _GEMINI_VALID_THINKING_LEVELS = {"minimal", "low", "medium", "high"}
 if _GEMINI_THINKING_LEVEL not in _GEMINI_VALID_THINKING_LEVELS:
     _GEMINI_THINKING_LEVEL = "high"
-# Codegen output budget and thinking level. Thinking tokens count against the
-# output limit, so code generation uses lighter thinking than planning calls.
-LLM_CODEGEN_MAX_OUTPUT_TOKENS = int(os.getenv("LLM_CODEGEN_MAX_OUTPUT_TOKENS", "65536"))
-LLM_CODEGEN_THINKING_LEVEL = os.getenv("LLM_CODEGEN_THINKING_LEVEL", "medium").strip().lower()
-if LLM_CODEGEN_THINKING_LEVEL not in _GEMINI_VALID_THINKING_LEVELS:
-    LLM_CODEGEN_THINKING_LEVEL = "medium"
-
-
 _PROVIDER_HEALTH_WINDOW_SECONDS = 300.0
 _PROVIDER_HEALTH_MAX_SAMPLES = 200
 
@@ -280,9 +117,3 @@ _RETRYABLE_HTTP_ERRORS = (
     httpx.ConnectError,
     httpx.RemoteProtocolError,
 )
-
-
-# Maximum bytes allowed for serialized mission context embedded in prompts.
-# Prevents oversized or adversarially crafted context from consuming the model
-# context window or injecting rogue instructions.
-_PROMPT_CONTEXT_MAX_BYTES = 4096

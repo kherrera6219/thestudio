@@ -31,8 +31,8 @@ describe("ensureTlsCertificates", () => {
     ensureTlsCertificates(certsRoot);
 
     for (const [subDir, base, cn, caCn, dnsName] of [
-      ["postgres-certs", "server", "postgres", "theFactory Postgres Dev CA", "postgres"],
-      ["redis-certs", "redis", "redis", "theFactory Redis Dev CA", "redis"],
+      ["postgres-certs", "server", "postgres", "theStudio Postgres Dev CA", "postgres"],
+      ["redis-certs", "redis", "redis", "theStudio Redis Dev CA", "redis"],
     ] as const) {
       const dir = path.join(certsRoot, subDir);
       const caPem = fs.readFileSync(path.join(dir, "ca.crt"), "utf-8");

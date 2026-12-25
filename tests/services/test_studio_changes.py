@@ -378,7 +378,9 @@ def test_every_kind_of_change_reaches_the_cut(client, studio) -> None:
     assert "The rain stops." in prompts[mp.MediaKind.VOICE][0]
     if old_music:
         assert "a slow piano" in prompts[mp.MediaKind.MUSIC][0]
-    references = studio_qc.studio_shoot._existing_references(sp.list_assets(None, pid, limit=None))
+    references = studio_qc.studio_references.existing_references(
+        sp.list_assets(None, pid, limit=None)
+    )
     assert references["character:mara"]["asset_id"] != old_ref["character:mara"]
     assert references["character:pip"]["asset_id"] == old_ref["character:pip"]
 

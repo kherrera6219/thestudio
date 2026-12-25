@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators and developers
@@ -69,8 +69,8 @@ Gemini media uses the Gemini key from the request vault, then `GEMINI_API_KEY`.
 | `LLM_PROVIDER` | `gemini` | `gemini`, `openai`, `anthropic`, `ollama` or `vllm` |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | empty, `gemini-4-tiered` | Tiered routing by role: flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemini-helium` |
 | `GEMINI_THINKING_LEVEL`, `GEMINI_TIMEOUT_SECONDS`, `GEMINI_BASE_URL` | `high`, 180, Google API | Gemini call options |
-| `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, `OPENAI_TIMEOUT_SECONDS` | empty, `gpt-6.1-terrea`, `high`, 180 | OpenAI |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_THINKING_MODE`, `ANTHROPIC_THINKING_BUDGET_TOKENS` | empty, `claude-opus-5-5`, `enabled`, 8192 | Anthropic |
+| `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_TIMEOUT_SECONDS` | empty, `gpt-6.1-terrea`, 180 | OpenAI |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | empty, `claude-opus-5-5` | Anthropic |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama |
 | `LLM_MAX_RETRIES`, `LLM_RETRY_BASE_SECONDS` | see `.env.example` | Retries with backoff |
 
@@ -157,7 +157,6 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 | Field | Env var | Default | Description |
 |---|---|---|---|
 | `audit_retention_days` | `AUDIT_RETENTION_DAYS` | 90 | Retention for audit tables (`make prune-audit`) |
-| `topology_mode` | `TOPOLOGY_MODE` | `condensed` | Reported on the operations summary; theStudio has one topology |
 
 `AUTO_TRANSITION_ENABLED`, `TRANSITION_STEP_SECONDS`, `INTAKE_STREAM` and
 `EVENT_DRIVEN_CONTROL_PLANE_ENABLED` are still parsed but nothing uses them since the mission
@@ -191,7 +190,6 @@ the service's `environment` in Compose as well.
 | `OIDC_ROLE_CLAIMS`, `OIDC_SCOPE_CLAIMS` | `roles,role,permissions`, `scope,scp` | Token claims that carry roles and scopes | gateway |
 | `OIDC_STRICT_CLAIMS`, `OIDC_REQUIRED_TENANT`, `OIDC_SHARED_SECRET` | `false`, empty, empty | Stricter claim checks, one allowed tenant, secret for shared-key tokens | gateway |
 | `INTERNAL_MTLS_ENABLED`, `INTERNAL_MTLS_CA_CERT`, `INTERNAL_MTLS_CLIENT_CERT`, `INTERNAL_MTLS_CLIENT_KEY` | `false`, empty | Client certificates on internal calls | gateway |
-| `IDEMPOTENCY_TTL_SECONDS`, `IDEMPOTENCY_PROCESSING_TTL_SECONDS` | 86400, 120 | How long an idempotency key is remembered, and held while a request runs | gateway |
 | `LIVE_STREAM_BLOCK_MS`, `LIVE_STREAM_COUNT`, `LIVE_STREAM_KEEPALIVE_SECONDS` | 5000, 50, 15 | Live update stream: wait, batch size and keepalive | gateway |
 | `PROMPT_GUARD_BLOCK_LEVEL` | `high` | Risk level at which the prompt-injection guard refuses a text | orchestrator |
 | `PROMPT_GUARD_BLOCK_ENABLED`, `LLM_SAFETY_BLOCK_ENABLED` | `true`, `false` | Whether the model layer blocks flagged prompts and unsafe output | orchestrator |

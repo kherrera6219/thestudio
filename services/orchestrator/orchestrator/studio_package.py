@@ -15,7 +15,7 @@ import logging
 from typing import Any
 
 from . import storage_productions as sp
-from . import storage_spend, studio_generation, studio_shoot
+from . import storage_spend, studio_generation, studio_jobs, studio_references
 from .studio import episode
 from .studio import shoot as plan_rules
 from .studio.direction import directed_brief
@@ -90,8 +90,10 @@ async def make_thumbnail(
     plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
     shot = episode.thumbnail_shot(plan)
     shot_id = str((shot or {}).get("id") or "")
-    refs = plan_rules.shot_references(dict(shot or {}), studio_shoot._existing_references(assets))
-    images = await asyncio.to_thread(studio_shoot._reference_images, settings, refs)
+    refs = plan_rules.shot_references(
+        dict(shot or {}), studio_references.existing_references(assets)
+    )
+    images = await asyncio.to_thread(studio_references.reference_images, settings, refs)
     media = MediaRequest(
         kind=MediaKind.IMAGE,
         prompt=episode.thumbnail_prompt(brief, shot),
@@ -102,7 +104,7 @@ async def make_thumbnail(
     reason = ""
     try:
         registry = registry or studio_generation.registry_for(vault)
-        asset = await studio_shoot.run_job(
+        asset = await studio_jobs.run_job(
             settings,
             registry,
             production_id,
@@ -117,7 +119,7 @@ async def make_thumbnail(
         reason = f"stopped at cap: {exc}"
     except (studio_generation.GenerationBlocked, studio_generation.GenerationEscalated) as exc:
         reason = f"prompt refused: {exc}"
-    except (LookupError, ProviderError, studio_shoot.StorageUnavailable) as exc:
+    except (LookupError, ProviderError, studio_jobs.StorageUnavailable) as exc:
         reason = str(exc)
     LOGGER.info("thumbnail for %s falls back to a storyboard frame: %s", production_id, reason)
     fallback = await asyncio.to_thread(

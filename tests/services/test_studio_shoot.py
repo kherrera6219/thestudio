@@ -19,6 +19,8 @@ brief_mod = importlib.import_module("orchestrator.studio.brief")
 spend = importlib.import_module("orchestrator.storage_spend")
 sp = importlib.import_module("orchestrator.storage_productions")
 engine = importlib.import_module("orchestrator.studio_shoot")
+references = importlib.import_module("orchestrator.studio_references")
+take_runner = importlib.import_module("orchestrator.studio_takes")
 gen = importlib.import_module("orchestrator.studio_generation")
 llm = importlib.import_module("orchestrator.llm_delegation")
 object_store = importlib.import_module("orchestrator.object_store")
@@ -419,7 +421,7 @@ def test_reference_images_skip_unreadable(monkeypatch) -> None:
 
     monkeypatch.setattr(object_store, "get_object", boom)
     assets = [{"uri": "s3://b/k.png"}, {"uri": "dryrun://image/x.png"}, {"uri": "s3://b"}]
-    assert engine._reference_images(None, assets) == []
+    assert references.reference_images(None, assets) == []
 
 
 # ---------------------------------------------------------------------------
@@ -523,8 +525,8 @@ def _shoot_two(pid, gemini, grok, **kwargs):
 
 
 def test_shoot_routes_by_type_and_compares_models(db, storage, legal_clear, monkeypatch) -> None:
-    monkeypatch.setenv(engine.COMPARE_ENV, "all")
-    monkeypatch.delenv(engine.ROUTES_ENV, raising=False)
+    monkeypatch.setenv(take_runner.COMPARE_ENV, "all")
+    monkeypatch.delenv(take_runner.ROUTES_ENV, raising=False)
     pid = _locked(db)
     gemini, grok = _Provider(), _Grok()
     report = _shoot_two(pid, gemini, grok)
@@ -543,8 +545,8 @@ def test_shoot_routes_by_type_and_compares_models(db, storage, legal_clear, monk
 
 
 def test_shoot_fails_over_to_the_other_model(db, storage, legal_clear, monkeypatch) -> None:
-    monkeypatch.setenv(engine.COMPARE_ENV, "off")
-    monkeypatch.setenv(engine.ROUTES_ENV, "animation=xai")
+    monkeypatch.setenv(take_runner.COMPARE_ENV, "off")
+    monkeypatch.setenv(take_runner.ROUTES_ENV, "animation=xai")
     pid = _locked(db)
     report = _shoot_two(pid, _Provider(), _Grok(always_fail=["Pip shot 2"]))
     assert report["status"] == "complete", report
@@ -555,7 +557,7 @@ def test_shoot_fails_over_to_the_other_model(db, storage, legal_clear, monkeypat
 
 
 def test_a_refusing_alternate_is_only_a_loss(db, storage, legal_clear, monkeypatch) -> None:
-    monkeypatch.setenv(engine.COMPARE_ENV, "all")
+    monkeypatch.setenv(take_runner.COMPARE_ENV, "all")
     pid = _locked(db)
     report = _shoot_two(pid, _Provider(refuse=["Pip shot 1"]), _Grok())
     assert report["status"] == "complete", report
@@ -572,10 +574,10 @@ def test_route_for_shot_keeps_the_comparison_winner(monkeypatch) -> None:
         "duration_s": 4,
         "metadata": {"model_comparison": {"winner_provider": "gemini"}},
     }
-    kept = engine.route_for_shot(shot, ["gemini", "xai"], routes={}, compare=True)
+    kept = take_runner.route_for_shot(shot, ["gemini", "xai"], routes={}, compare=True)
     assert kept.provider == "gemini" and kept.alternate == "" and "won" in kept.reason
-    lost = engine.route_for_shot(shot, ["xai"], routes={"animation": "xai"}, compare=True)
+    lost = take_runner.route_for_shot(shot, ["xai"], routes={"animation": "xai"}, compare=True)
     assert lost.provider == "xai"
-    monkeypatch.setenv(engine.COMPARE_ENV, "sample")
-    assert engine.comparison_mode({"metadata": {}}) == "sample"
-    assert engine.comparison_mode({"metadata": {"compare_models": "all"}}) == "all"
+    monkeypatch.setenv(take_runner.COMPARE_ENV, "sample")
+    assert take_runner.comparison_mode({"metadata": {}}) == "sample"
+    assert take_runner.comparison_mode({"metadata": {"compare_models": "all"}}) == "all"

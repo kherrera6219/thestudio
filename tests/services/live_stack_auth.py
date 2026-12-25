@@ -49,7 +49,7 @@ def resolve_internal_service_api_key() -> str:
 
     ``INTERNAL_SERVICE_API_KEY`` is registered at the gateway with roles
     ``{worker, mutate, internal, read}``, which is what every ``/v1/*`` route
-    (``_require_reader_access``) and ``/internal/*`` route demands. Guessing a
+    (``require_operator_access``) and ``/internal/*`` route demands. Guessing a
     placeholder key here would only turn a missing-config error into an opaque
     401, so callers should skip when this returns an empty string.
     """

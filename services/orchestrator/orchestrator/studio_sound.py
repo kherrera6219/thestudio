@@ -1,7 +1,7 @@
 """studio_sound.py — the sound pass: effects under each shot and a score.
 
 Runs after Creative QC and before the render. Each job reserves its cost like
-any other generation (``studio_shoot.run_job``), and every prompt goes through
+any other generation (``studio_jobs.run_job``), and every prompt goes through
 Legal. Sound never stops a production: a missing provider, a refusal, a
 failure or the cap is recorded and the cut renders with what it has. Pure
 rules live in ``studio/sound.py``.
@@ -13,7 +13,7 @@ import asyncio
 from typing import Any
 
 from . import storage_productions as sp
-from . import storage_spend, studio_generation, studio_shoot
+from . import storage_spend, studio_generation, studio_jobs
 from .studio import activity, sound
 from .studio.brief import normalize_brief
 from .studio.media_providers import MediaKind, MediaProviderRegistry, MediaRequest, ProviderError
@@ -46,7 +46,7 @@ async def _job(
     """One sound job. Returns (asset, problem); exactly one is set."""
     where = {"shot_id": shot_id} if shot_id else {"cue": role}
     try:
-        asset = await studio_shoot.run_job(
+        asset = await studio_jobs.run_job(
             settings,
             registry,
             production_id,
@@ -60,7 +60,7 @@ async def _job(
         return None, {**where, "reason": "cap", "detail": str(exc)}
     except (studio_generation.GenerationBlocked, studio_generation.GenerationEscalated) as exc:
         return None, {**where, "reason": "refused", "detail": str(exc)[:300]}
-    except (ProviderError, studio_shoot.StorageUnavailable) as exc:
+    except (ProviderError, studio_jobs.StorageUnavailable) as exc:
         return None, {**where, "reason": "failed", "detail": str(exc)[:300]}
     return asset, None
 

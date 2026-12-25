@@ -1,8 +1,8 @@
 # Schema Registry and Versioning
 
 Document number: TS-3.07
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical (Governance)
 Audience: Service developers, agent developers, schema authors, integrators
 
@@ -42,19 +42,11 @@ All schemas live in `/schemas/` at the repository root.
 ```
 schemas/
   event.envelope.schema.json
-  logicnode.schema.json
-  mission_charter.v1.json
-  mission_charter.v1.schema.json
-  rir.fn.schema.json
-  rir.module.schema.json
 ```
 
-Only `event.envelope.schema.json` is used by theStudio (heartbeat telemetry, see
-[PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md)). The other five describe theFactory's
-software pipeline (LogicNodes, mission charters, the refined IR) and are still checked by
-`scripts/validate_schemas.py` (and the production audit expects `logicnode.schema.json`), but
-no studio code reads or writes them. They can be retired
-with the steps under "Deprecation and Retirement".
+`event.envelope.schema.json` is used for heartbeat telemetry (see
+[PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md)). theFactory's five pipeline schemas and their
+examples were removed on 2026-12-25; nothing in the studio read them.
 
 Studio data (briefs, shot plans, takes, render timelines, provenance manifests) is shaped
 by Pydantic models and dataclasses in the code, not by files here: see
