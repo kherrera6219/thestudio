@@ -442,7 +442,6 @@ def check_release_trust_controls() -> AuditResult:
     required_tokens = [
         "attest-build-provenance",
         "gh attestation verify",
-        "git tag -v",
         "cosign sign-blob",
         "cosign verify-blob",
         "promotion_gate.py",
@@ -455,8 +454,16 @@ def check_release_trust_controls() -> AuditResult:
         missing_items.append("workflow tokens missing: " + ", ".join(missing_tokens))
     if not policy_path.exists():
         missing_items.append(f"missing policy file: {policy_path}")
-    if "tags:" not in ci_text or '"v*"' not in ci_text:
-        missing_items.append("ci workflow missing release tag push trigger")
+    # A release tag starts release.yml, which checks the tag before it calls ci.yml.
+    release_text = _read_text(REPO_ROOT / ".github" / "workflows" / "release.yml").lower()
+    if "tags:" not in release_text or not any(tag in release_text for tag in ('"v*"', "'v*'")):
+        missing_items.append("release workflow missing release tag push trigger")
+    if "scripts/verify_release_tag.sh" not in release_text:
+        missing_items.append("release workflow does not check the tag")
+    tag_check = _read_text(REPO_ROOT / "scripts" / "verify_release_tag.sh")
+    for token in ("--is-ancestor", ".verification.verified"):
+        if token not in tag_check:
+            missing_items.append(f"tag check missing: {token}")
     passed = not missing_items
     return _result(
         check_id="REL-001",
