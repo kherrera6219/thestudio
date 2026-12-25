@@ -269,6 +269,22 @@ def test_xai_posts_polls_and_downloads(monkeypatch) -> None:
     assert result.provider == "xai" and result.mime_type == "video/mp4"
 
 
+def test_xai_passing_errors_do_not_lose_the_job() -> None:
+    flow, seen, tries = _flow(DONE), [], {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.method)
+        tries[request.url.path] = tries.get(request.url.path, 0) + 1
+        if request.method == "GET" and tries[request.url.path] == 1:
+            return httpx.Response(429)
+        if request.method == "GET" and tries[request.url.path] == 2:
+            raise httpx.ReadError("dropped")
+        return flow(request)
+
+    assert asyncio.run(_xai(handler).generate(_video(duration_s=6))).content == MP4
+    assert seen.count("POST") == 1
+
+
 def test_xai_prices_the_size_it_films() -> None:
     provider = xai.XaiVideoProvider(api_key="k", video_per_second=0.25, video_720p_per_second=0.14)
     refs = {"reference_images": [{"bytesBase64Encoded": "WA=="}]}

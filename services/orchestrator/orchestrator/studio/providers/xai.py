@@ -35,6 +35,7 @@ from ..media_providers import (
     ProviderError,
     ProviderRefusal,
 )
+from .polling import patient_get
 
 PROVIDER: Final[str] = "xai"
 # The docs moved from api.x.ai to api.grok.com in 2026; override if that changes again.
@@ -197,7 +198,7 @@ class XaiVideoProvider:
             if video.get("respect_moderation") is False or not video.get("url"):
                 raise ProviderRefusal("xAI moderation withheld the video")
             try:
-                download = await client.get(str(video["url"]))
+                download = await patient_get(client, str(video["url"]), pause_s=self._poll_seconds)
             except httpx.HTTPError as exc:
                 raise ProviderCharged(f"xAI download failed: {exc}", cost_usd=charged) from exc
             if download.status_code >= 400:
@@ -235,8 +236,11 @@ class XaiVideoProvider:
         """Poll the job. Once it was accepted, losing track of it counts as charged."""
         for _ in range(self._max_polls):
             try:
-                polled = await client.get(
-                    f"{base_url()}/videos/{request_id}", headers=self._headers()
+                polled = await patient_get(
+                    client,
+                    f"{base_url()}/videos/{request_id}",
+                    pause_s=self._poll_seconds,
+                    headers=self._headers(),
                 )
             except httpx.HTTPError as exc:
                 raise ProviderCharged(f"xAI poll failed: {exc}", cost_usd=charged) from exc

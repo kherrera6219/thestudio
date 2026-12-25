@@ -37,6 +37,7 @@ from ..media_providers import (
     ProviderError,
     ProviderRefusal,
 )
+from .polling import patient_get
 
 BASE_URL: Final[str] = "https://generativelanguage.googleapis.com/v1beta"
 PROVIDER: Final[str] = "gemini"
@@ -400,7 +401,9 @@ class GeminiMediaProvider:
         url = f"{BASE_URL}/files/{name.group(1)}"
         try:
             for _ in range(self._max_polls):
-                polled = await client.get(url, headers=self._headers())
+                polled = await patient_get(
+                    client, url, pause_s=self._poll_seconds, headers=self._headers()
+                )
                 polled.raise_for_status()
                 state = str(polled.json().get("state") or "")
                 if state == "ACTIVE":
@@ -410,8 +413,12 @@ class GeminiMediaProvider:
                 await asyncio.sleep(self._poll_seconds)
             else:
                 raise ProviderCharged("the video file was not ready in time", cost_usd=charged)
-            download = await client.get(
-                f"{url}:download", params={"alt": "media"}, headers=self._headers()
+            download = await patient_get(
+                client,
+                f"{url}:download",
+                pause_s=self._poll_seconds,
+                params={"alt": "media"},
+                headers=self._headers(),
             )
             download.raise_for_status()
         except httpx.HTTPError as exc:

@@ -18,6 +18,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Clips are filmed in 1080p.** Grok Imagine stops at 720p when a shot has reference images.
 - Thumbnails now follow the character and place references. Narration sends how to speak apart from the words, because the new voice model reads everything else aloud.
 - **Writing and review calls count toward the production cap and the monthly cap**, from the first Producer message, by the tokens used. A call that would pass a cap is not made, and the answer says which cap. Estimates include these calls per shot.
+- **A dropped connection no longer loses a paid clip.** Status checks and downloads of a video job are tried up to five times before the studio gives up on it and films the shot again.
 - Estimates follow today's prices: video by the whole second, music by the piece, Grok Imagine at $0.25 a second (it was set to $0.05).
 - **Settings warns when a model setting names a model Google has shut down**, and nothing is sent to it.
 - Database migration V019: a spend record can belong to no production (the benchmark).

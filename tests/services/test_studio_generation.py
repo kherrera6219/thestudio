@@ -260,6 +260,31 @@ def test_a_finished_video_that_cannot_be_fetched_is_charged(handler) -> None:
     assert info.value.cost_usd == pytest.approx(8 * RATES.video_per_second)
 
 
+def _stumbling(handler, failures: int):
+    """``handler``, with every GET first failing ``failures`` times, in turn by 503 and network."""
+    tries: dict = {}
+
+    def stumble(req: httpx.Request) -> httpx.Response:
+        if req.method == "GET":
+            tries[req.url.path] = tries.get(req.url.path, 0) + 1
+            if tries[req.url.path] <= failures:
+                if tries[req.url.path] % 2:
+                    return httpx.Response(503)
+                raise httpx.ConnectError("dropped")
+        return handler(req)
+
+    return stumble
+
+
+def test_a_passing_error_does_not_lose_a_paid_video() -> None:
+    calls: list = []
+    handler = _stumbling(_video_handler(calls), 2)
+    result = _run(_provider(mp.MediaKind.VIDEO, handler), prompt="x", duration_s=5)
+    assert result.content == MP4 and sum(r.method == "POST" for r in calls) == 1
+    with pytest.raises(mp.ProviderCharged):
+        _run(_provider(mp.MediaKind.VIDEO, _stumbling(_video_handler([]), 99)), prompt="x")
+
+
 def test_voice_speaks_the_text_and_takes_the_style_apart() -> None:
     seen: dict = {}
     handler = _recording(_answer({"type": "audio", "data": _b64(_wav())}), seen)
