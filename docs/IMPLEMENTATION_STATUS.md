@@ -1,8 +1,8 @@
 # Implementation Status
 
 Document number: TS-0.07
-Document version: 2.3
-Last updated: 2026-12-24
+Document version: 2.4
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
@@ -31,9 +31,9 @@ which returns placeholder media at no cost.
 |---|---|---|
 | Producer intake and brief lock | Done, with runtime estimate and rights review at lock | `studio/brief.py`, `studio/producer.py`, `studio_intake.py` |
 | Script, Script Editor review, storyboard, shot list re-estimate | Done | `studio/script.py`, `studio_writing.py` |
-| Media providers: Gemini (Veo, Imagen, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound | Adapters done; live calls only tested with mocks | `studio/providers/`, `studio_generation.py` |
+| Media providers: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound | Adapters done; live calls only tested with mocks | `studio/providers/`, `studio_generation.py` |
 | Prompt rights checks, refusal rewrite | Done, fail closed unless `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS` | `studio/rights.py`, `studio_generation.py` |
-| Shot engine, spend reservations, monthly cap | Done | `studio/shoot.py`, `studio_shoot.py`, `storage_spend.py` |
+| Shot engine, spend reservations (media and text calls), monthly cap | Done | `studio/shoot.py`, `studio_shoot.py`, `storage_spend.py`, `studio_text_spend.py` |
 | Creative QC with redos | Done, fail closed unless `STUDIO_ALLOW_UNREVIEWED_QC` | `studio/qc.py`, `studio_qc.py` |
 | Narration and sound passes | Done | `studio_narration.py`, `studio_sound.py`, `studio/sound.py` |
 | Render worker, masters, cutdowns, chapters, thumbnails | Done; FFmpeg on internal `render-net` | `services/render-worker/`, `studio_render.py`, `studio_package.py` |

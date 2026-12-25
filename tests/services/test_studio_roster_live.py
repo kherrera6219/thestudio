@@ -97,7 +97,7 @@ def test_roles_route_to_models_by_tier(gemini_only: None) -> None:
     assert model("STUDIO-02-DIRECTOR") == "gemini-4-carbon"
     assert model("STUDIO-30-LEGAL") == "gemini-4-carbon"
     assert model("STUDIO-01-PRODUCER") == "gemini-4-neon"
-    assert model("STUDIO-29-LINE-PRODUCER") == "gemini-4-hydrogen"
+    assert model("STUDIO-29-LINE-PRODUCER") == "gemini-helium"
     assert llm_agents._agent_recommendation("studio-02-director")["agent_id"] == (
         "STUDIO-02-DIRECTOR"
     )

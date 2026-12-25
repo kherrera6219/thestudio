@@ -20,7 +20,6 @@ export type ModelOption = {
     | "gemini-4-tiered"
     | "gemini-4-carbon"
     | "gemini-4-neon"
-    | "gemini-4-helium"
     | "gemini-helium"
     | "gemini-4-hydrogen"
     | "gemini-4-argon"
@@ -34,10 +33,10 @@ export const ROUTING_PRESETS = ["Gemini Tiered", "OpenAI Tiered", "Claude Tiered
 
 export const MODEL_OPTIONS: ModelOption[] = [
   {
-    label: "Gemini 4 Tiered (Carbon / Neon / Hydrogen)",
+    label: "Gemini Tiered (Carbon / Neon / Helium)",
     provider: "gemini",
     model: "gemini-4-tiered",
-    endpoint: "Role-tiered: Carbon (5) · Neon (27) · Hydrogen (11)",
+    endpoint: "Role-tiered: Carbon (8) · Neon (17) · Helium (13)",
     tier: "Preset",
     effort: "high",
   },
@@ -45,7 +44,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
     label: "OpenAI Tiered (Astra / Sol / Luna)",
     provider: "openai",
     model: "openai-tiered",
-    endpoint: "Role-tiered: Astra (5) · Sol (27) · Luna (11)",
+    endpoint: "Role-tiered: Astra (8) · Sol (17) · Luna (13)",
     tier: "Preset",
     effort: "high",
   },
@@ -53,7 +52,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
     label: "Claude Tiered (Fable / Opus / Haiku)",
     provider: "anthropic",
     model: "claude-tiered",
-    endpoint: "Role-tiered: Fable (5) · Opus (27) · Haiku (11)",
+    endpoint: "Role-tiered: Fable (8) · Opus (17) · Haiku (13)",
     tier: "Preset",
     effort: "high",
   },
@@ -74,10 +73,10 @@ export const MODEL_OPTIONS: ModelOption[] = [
     effort: "high",
   },
   {
-    label: "Gemini 4 Helium (T3)",
+    label: "Gemini Helium (T3)",
     provider: "gemini",
-    model: "gemini-4-helium",
-    endpoint: "POST /v1beta/models/gemini-4-helium:generateContent",
+    model: "gemini-helium",
+    endpoint: "POST /v1beta/models/gemini-helium:generateContent",
     tier: "T3",
     effort: "high",
   },
@@ -168,8 +167,8 @@ export function modelOptionFor(model: string | null | undefined): ModelOption {
   const normalized =
     model === "gpt-6.1-terrea"
       ? "gpt-6.1-terra"
-      : model === "gemini-helium"
-        ? "gemini-4-helium"
+      : model === "gemini-4-helium"
+        ? "gemini-helium"
         : model;
   return MODEL_OPTIONS.find((option) => option.model === normalized) ?? DEFAULT_MODEL_OPTION;
 }
@@ -187,7 +186,7 @@ const GEMINI_CARBON_AGENT_IDS = new Set([
   "STUDIO-36-CREATIVE-QC",
 ]);
 
-const GEMINI_HYDROGEN_AGENT_IDS = new Set([
+const GEMINI_HELIUM_AGENT_IDS = new Set([
   "STUDIO-21-POST-SUPERVISOR",
   "STUDIO-23-VOICE",
   "STUDIO-24-COMPOSER",
@@ -254,7 +253,7 @@ export const STATIC_AGENT_SLOTS: Array<{
   provider: "gemini",
   model: GEMINI_CARBON_AGENT_IDS.has(agentId)
     ? "gemini-4-carbon"
-    : GEMINI_HYDROGEN_AGENT_IDS.has(agentId)
-      ? "gemini-4-hydrogen"
+    : GEMINI_HELIUM_AGENT_IDS.has(agentId)
+      ? "gemini-helium"
       : "gemini-4-neon",
 }));

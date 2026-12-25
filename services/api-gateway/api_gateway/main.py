@@ -251,6 +251,7 @@ ALLOWED_LLM_MODELS: dict[str, str] = {
     "gemini-4-tiered": "gemini",
     "gemini-4-carbon": "gemini",
     "gemini-4-neon": "gemini",
+    "gemini-helium": "gemini",
     "gemini-4-hydrogen": "gemini",
     "gemini-4-argon": "gemini",
     "gemini-3.8-flash": "gemini",

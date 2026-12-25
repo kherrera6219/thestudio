@@ -1,8 +1,8 @@
 # Model Promotion Governance
 
 Document number: TS-6.11
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Maintainers, AI operators, and release reviewers
 
@@ -19,7 +19,7 @@ versions without an explicit, recorded waiver.
   `rolling`. `allowlist_models` is empty, so no waivers are active.
 - All 38 roles default to **Gemini 4 role-tiered routing** (`gemini-4-tiered`):
   `gemini-4-carbon` for the 8 flagship roles, `gemini-4-neon` for the 17 advanced roles,
-  `gemini-4-hydrogen` for the 13 economy roles (`studio/roster.py`).
+  `gemini-helium` for the 13 economy roles (`studio/roster.py`).
 - The console's model picker (`apps/mission-control/app/(shell)/settings/model-options.ts`)
   offers three tiered presets (`gemini-4-tiered`, `openai-tiered`, `claude-tiered`) and
   single models from Gemini 4, OpenAI GPT-6 and Anthropic Claude 5. A per-role override is
@@ -28,16 +28,19 @@ versions without an explicit, recorded waiver.
 ## Media models (not gated yet)
 
 Media models are set by environment variables and are **not** in the inventory the gate
-reads. Two of today's defaults are preview models:
+reads. None of today's defaults is a preview model:
 
 | Kind | Default | Variable |
 |---|---|---|
-| Video (Gemini) | `veo-3.1-fast-generate-preview` (preview) | `STUDIO_GEMINI_VIDEO_MODEL` |
-| Image | `imagen-4.0-generate-001` | `STUDIO_GEMINI_IMAGE_MODEL` |
-| Voice | `gemini-2.5-flash-preview-tts` (preview) | `STUDIO_GEMINI_VOICE_MODEL` |
+| Video (Gemini) | `gemini-omni-1.2-flash` | `STUDIO_GEMINI_VIDEO_MODEL` |
+| Image | `gemini-nano-banana-2.1` | `STUDIO_GEMINI_IMAGE_MODEL` |
+| Voice | `gemini-3.8-flash-tts` | `STUDIO_GEMINI_VOICE_MODEL` |
 | Music | `lyria-3.5` | `STUDIO_GEMINI_MUSIC_MODEL` |
 | Video (xAI) | `grok-imagine-video-1.5` | `STUDIO_XAI_VIDEO_MODEL` |
 | Sound effects | `eleven_text_to_sound_v3` | `STUDIO_ELEVENLABS_SFX_MODEL` |
+
+Settings warns when a variable still names a model Google has shut down, and nothing is sent
+to it (`RETIRED_MODELS` in `studio/providers/gemini.py`; add a line when Google announces one).
 
 Until the inventory covers them, check these by hand before a release (step 4 below).
 Adding them to `export_agent_model_inventory.py` is on the [TODO list](CURRENT_TODO.md).

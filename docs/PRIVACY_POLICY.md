@@ -1,8 +1,8 @@
 # Privacy Policy — theStudio
 
 Document number: TS-8.01
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers
 
@@ -37,7 +37,7 @@ theStudio calls cloud AI providers chosen by the operator:
 
 | Provider | What is sent |
 |---|---|
-| Google Gemini (text, Veo video, Imagen images, TTS, Lyria music) | Role prompts built from the brief and script; shot prompts; reference images for video; narration text |
+| Google Gemini (text, Omni video, Nano Banana images, TTS, Lyria music) | Role prompts built from the brief and script; shot prompts; reference images for video and thumbnails; narration text. Media requests ask Google not to store them (`store: false`) |
 | xAI Grok Imagine (optional) | Shot prompts and reference images |
 | ElevenLabs (optional) | Sound-effect descriptions |
 | OpenAI, Anthropic (optional) | Role prompts when chosen for a role |

@@ -1,8 +1,8 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.2
-Last updated: 2026-12-24
+Document version: 2.3
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators and developers
 
@@ -22,16 +22,16 @@ studio settings in the first section are read where they are used, at call time.
 | Env var | Default | What it does | Read by |
 |---|---|---|---|
 | `STUDIO_MEDIA_PROVIDER` | `gemini` | `gemini` or `dry-run` (placeholder media, no network, no cost) | `studio_generation.py` |
-| `STUDIO_MONTHLY_CAP_USD` | unset (no cap) | Most the studio may spend in a calendar month, across productions. A value that is not an amount stops all spending | `storage_spend.py` |
-| `STUDIO_RATES_JSON` | built-in rates | Planning rates for estimates. Keys: `video_per_second` (0.12), `xai_video_per_second` (0.05), `image_per_item` (0.04), `voice_per_second` (0.01), `music_per_second` (0.005), `sfx_per_item` (0.06), `sfx_per_second` (0.009), `qc_per_second` (0.01), `llm_flat` (0.5), `retake_factor` (1.5) | `studio_intake.py` |
+| `STUDIO_MONTHLY_CAP_USD` | unset (no cap) | Most the studio may spend in a calendar month, across productions, writing and review calls included. A value that is not an amount stops all spending | `storage_spend.py` |
+| `STUDIO_RATES_JSON` | built-in rates | Planning rates for estimates. Keys: `video_per_second` (0.11, at 1080p), `xai_video_per_second` (0.25, at 1080p), `xai_video_720p_per_second` (0.14), `image_per_item` (0.04), `voice_per_second` (0.001), `music_per_item` (0.08), `music_per_second` (0), `sfx_per_item` (0.06), `sfx_per_second` (0.009), `qc_per_second` (0.01), `llm_flat` (1.0), `llm_per_shot` (0.15), `retake_factor` (1.5) | `studio_intake.py` |
 | `STUDIO_VIDEO_ROUTES` | `dialogue`, `photoreal`, `stylized` → gemini; `long`, `vfx`, `animation` → xai | Shot type to video provider, as `type=provider,...`. xAI routes need an xAI key | `studio_shoot.py`, `studio/routing.py` |
 | `STUDIO_COMPARE_TAKES` | `off` | `off`, `sample` (first shot of each scene) or `all`: alternate takes on the second video model for Creative QC to compare. A production's `metadata.compare_models` wins | `studio_shoot.py` |
 | `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS` | `0` | `1` lets a prompt go to a paid provider on the phrase screen alone when no model can review it | `studio_generation.py` |
 | `STUDIO_ALLOW_UNREVIEWED_QC` | `0` | `1` lets shots Creative QC could not review pass | `studio_qc.py` |
 | `STUDIO_STORAGE_POLICY_JSON` | limits in MB: image 25, video 512, voice 100, music 200, sfx 50, caption 5, master 4096; `retention_days` 14 | Media size limits and how long unused media is kept before a cleanup may delete it | `studio/storage_policy.py` |
-| `STUDIO_GEMINI_IMAGE_MODEL` | `imagen-4.0-generate-001` | Image model | `studio/providers/gemini.py` |
-| `STUDIO_GEMINI_VIDEO_MODEL` | `veo-3.1-fast-generate-preview` | Video model | same |
-| `STUDIO_GEMINI_VOICE_MODEL` | `gemini-2.5-flash-preview-tts` | Voice model | same |
+| `STUDIO_GEMINI_IMAGE_MODEL` | `gemini-nano-banana-2.1` | Image model | `studio/providers/gemini.py` |
+| `STUDIO_GEMINI_VIDEO_MODEL` | `gemini-omni-1.2-flash` | Video model | same |
+| `STUDIO_GEMINI_VOICE_MODEL` | `gemini-3.8-flash-tts` | Voice model | same |
 | `STUDIO_GEMINI_MUSIC_MODEL` | `lyria-3.5` | Music model | same |
 | `XAI_API_KEY` | empty | xAI key when no vault key is sent | `studio/providers/xai.py` |
 | `STUDIO_XAI_VIDEO_MODEL` | `grok-imagine-video-1.5` | xAI video model | same |
@@ -66,7 +66,7 @@ Gemini media uses the Gemini key from the request vault, then `GEMINI_API_KEY`.
 | Env var | Default | What it does |
 |---|---|---|
 | `LLM_PROVIDER` | `gemini` | `gemini`, `openai`, `anthropic`, `ollama` or `vllm` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | empty, `gemini-4-tiered` | Tiered routing by role: flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemini-4-hydrogen` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | empty, `gemini-4-tiered` | Tiered routing by role: flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemini-helium` |
 | `GEMINI_THINKING_LEVEL`, `GEMINI_TIMEOUT_SECONDS`, `GEMINI_BASE_URL` | `high`, 180, Google API | Gemini call options |
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, `OPENAI_TIMEOUT_SECONDS` | empty, `gpt-6.1-terrea`, `high`, 180 | OpenAI |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_THINKING_MODE`, `ANTHROPIC_THINKING_BUDGET_TOKENS` | empty, `claude-opus-5-5`, `enabled`, 8192 | Anthropic |

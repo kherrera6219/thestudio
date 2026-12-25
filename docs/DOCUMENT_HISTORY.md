@@ -19,8 +19,30 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
-| TS-0.10 | 2.13 | 2026-12-25 | CHANGELOG.md | Fixes from the code quality review |
-| TS-0.09 | 2.6 | 2026-12-25 | docs/STUDIO_FOUNDATION.md | Missing reference pictures stop the shoot |
+| TS-0.10 | 2.14 | 2026-12-25 | CHANGELOG.md | Fixes from the code quality review |
+| TS-0.09 | 2.7 | 2026-12-25 | docs/STUDIO_FOUNDATION.md | Missing reference pictures stop the shoot |
+| TS-0.01 | 3.1 | 2026-12-25 | README.md | Google models of December 2026 |
+| TS-6.02 | 2.5 | 2026-12-25 | AGENTS.md | Google models of December 2026; text calls count toward the caps |
+| TS-2.03 | 2.1 | 2026-12-25 | docs/ARCHITECTURE_DIAGRAMS.md | Google models of December 2026 |
+| TS-2.02 | 2.2 | 2026-12-25 | docs/ARCHITECTURE_DATA_FLOWS.md | Google models of December 2026 |
+| TS-2.01 | 2.6 | 2026-12-25 | docs/ARCHITECTURE.md | Google models of December 2026; V019 and text spending |
+| TS-0.07 | 2.4 | 2026-12-25 | docs/IMPLEMENTATION_STATUS.md | Google models of December 2026 |
+| TS-0.04 | 2.1 | 2026-12-25 | docs/README.md | Google models of December 2026 |
+| TS-0.08 | 2.6 | 2026-12-25 | docs/CURRENT_TODO.md | Google models of December 2026 |
+| TS-8.01 | 2.1 | 2026-12-25 | docs/PRIVACY_POLICY.md | Google models of December 2026 |
+| TS-7.07 | 2.1 | 2026-12-25 | docs/PRODUCTION_STANDARDS_REFERENCES.md | Google models of December 2026 |
+| TS-6.11 | 2.1 | 2026-12-25 | docs/MODEL_PROMOTION_GOVERNANCE.md | Google models of December 2026; retired models |
+| TS-3.04 | 2.3 | 2026-12-25 | docs/SETTINGS_REFERENCE.md | Google models of December 2026, rates and text spending |
+| TS-4.02 | 2.3 | 2026-12-25 | docs/STORAGE_LAYER.md | V019 and text spending |
+| TS-4.01 | 2.3 | 2026-12-25 | docs/ORCHESTRATOR_MAIN.md | V019 |
+| TS-4.03 | 2.4 | 2026-12-25 | docs/SUPPORTING_MODULES.md | V019 |
+| TS-4.04 | 2.1 | 2026-12-25 | docs/LLM_DELEGATION.md | Google models of December 2026; billed usage |
+| TS-1.03 | 2.2 | 2026-12-25 | docs/setup/02-environment-and-secrets.md | Google models of December 2026 |
+| TS-1.05 | 2.1 | 2026-12-25 | docs/setup/04-launch-and-verify-stack.md | Google models of December 2026 |
+| TS-1.06 | 2.3 | 2026-12-25 | docs/setup/05-first-production.md | Google models of December 2026 |
+| TS-1.10 | 2.2 | 2026-12-25 | docs/user/OPERATOR_GUIDE.md | Text calls count toward the caps |
+| TS-0.09 | 2.6 | 2026-12-25 | docs/STUDIO_FOUNDATION.md | Google models of December 2026, 1080p clips and text spending |
+| TS-0.10 | 2.13 | 2026-12-25 | CHANGELOG.md | Google models of December 2026, 1080p, text spending |
 | TS-0.01 | 3.0 | 2026-12-24 | README.md | Rewritten for newcomers: what it makes, how it works, cost, screenshots |
 | TS-2.01 | 2.5 | 2026-12-24 | docs/ARCHITECTURE.md | Redis 8 |
 | TS-0.08 | 2.5 | 2026-12-24 | docs/CURRENT_TODO.md | Redis 8 is done |

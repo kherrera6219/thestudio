@@ -1,8 +1,8 @@
 # Current TODO
 
 Document number: TS-0.08
-Document version: 2.5
-Last updated: 2026-12-24
+Document version: 2.6
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
@@ -32,8 +32,7 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 - [ ] Feed lessons from finished productions into the knowledge lake.
 - [ ] Decide whether to use Qdrant and Neo4j (bible search, continuity graph) or remove them.
 - [ ] Get a C2PA certificate from a trusted issuer for published masters.
-- [ ] Add media models to the model inventory the promotion gate reads; two defaults are
-      preview models.
+- [ ] Add media models to the model inventory the promotion gate reads.
 - [ ] Rename the last factory agent ids inside the message bus and cost reports
       (`AGENT-03-BROKER`, `AGENT-04-ACCOUNTANT`, `AGENT-00-ORCHESTRATOR`).
 - [ ] Add a Songwriter (lyrics and sung vocals) when music videos are next.
@@ -41,6 +40,6 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 ## Later
 
 - [ ] Platform uploads (publishing is manual for now).
-- [ ] Lip sync beyond what Veo's own audio gives.
+- [ ] Lip sync beyond what the video model's own audio gives.
 - [ ] Migrate Postgres 16 to 17 or newer (needs a dump and restore), and replace Jaeger 1.x,
       which is out of support.

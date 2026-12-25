@@ -8,10 +8,14 @@ import { getStudioProviders, getStudioSpend, type StudioProviders, type StudioSp
 import { usd } from "../../lib/studio";
 
 const RATE_LABELS: Record<string, string> = {
-  video_per_second: "Video, per second",
+  video_per_second: "Video at 1080p, per second",
   image_per_item: "Image, each",
   voice_per_second: "Voice, per second",
+  music_per_item: "Music, each piece",
   music_per_second: "Music, per second",
+  xai_video_per_second: "Grok video, per second",
+  xai_video_720p_per_second: "Grok video at 720p, per second",
+  sfx_per_second: "Sound effects, per second",
 };
 
 /** Read-only view of the studio's media providers, rates and monthly spend (build-out PR 9). */
@@ -57,6 +61,11 @@ export function StudioProvidersPanel({ title }: { title: string }) {
               {providers.key_in_environment ? "Key set on the server" : "Key comes from the vault"}
             </StatusBadge>
           </p>
+          {(providers.model_warnings ?? []).length > 0 && (
+            <SystemMessage tone="warning" title="A model setting is out of date">
+              {providers.model_warnings?.join(" ")}
+            </SystemMessage>
+          )}
           <dl className="card-meta" aria-label="Models">
             {Object.entries(providers.models).map(([kind, model]) => (
               <div key={kind}>
@@ -66,10 +75,10 @@ export function StudioProvidersPanel({ title }: { title: string }) {
             ))}
           </dl>
           <dl className="card-meta" aria-label="Estimate rates">
-            {Object.entries(providers.rates).map(([name, rate]) => (
+            {Object.entries(providers.rates).filter(([, rate]) => rate > 0).map(([name, rate]) => (
               <div key={name}>
                 <dt>{RATE_LABELS[name] ?? name}</dt>
-                <dd>{usd(rate)}</dd>
+                <dd>{rate < 0.01 ? `$${rate.toFixed(3)}` : usd(rate)}</dd>
               </div>
             ))}
           </dl>

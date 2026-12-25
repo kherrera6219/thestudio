@@ -315,7 +315,7 @@ def test_gemini_tiered_routing_follows_studio_model_tiers(monkeypatch) -> None:
     cfg = importlib.import_module("orchestrator.llm_delegation.config")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-4-tiered")
-    expected = {"gemini-4-carbon": 8, "gemini-4-hydrogen": 13, "gemini-4-neon": 17}
+    expected = {"gemini-4-carbon": 8, "gemini-helium": 13, "gemini-4-neon": 17}
 
     snapshot = agent_integrations.build_agent_integrations_snapshot()
     assert snapshot["total_agents"] == 38
@@ -323,7 +323,7 @@ def test_gemini_tiered_routing_follows_studio_model_tiers(monkeypatch) -> None:
     by_id = {r["agent_id"]: r["llm_recommendation"]["model"] for r in snapshot["agents"]}
     assert by_id["STUDIO-02-DIRECTOR"] == "gemini-4-carbon"
     assert by_id["STUDIO-01-PRODUCER"] == "gemini-4-neon"
-    assert by_id["STUDIO-29-LINE-PRODUCER"] == "gemini-4-hydrogen"
+    assert by_id["STUDIO-29-LINE-PRODUCER"] == "gemini-helium"
 
     token = cfg.current_vault_secrets.set(
         {"llm_provider": "gemini", "llm_model": "gemini-4-tiered"}

@@ -312,12 +312,12 @@ def test_shoot_makes_references_then_clips(db, storage, legal_clear) -> None:
 
 def test_shoot_stops_at_the_cap(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
-    pid = _locked(db, cap=3.0)
+    pid = _locked(db, cap=3.3)  # Legal's calls hold a little of it too
     report = _shoot(pid, _Provider(cost=0.5), max_parallel=1)
     assert report["status"] == "stopped_at_cap" and "cap" in report["stop_reason"]
     assert report["references_made"] == 4 and report["shots_generated"] == 2
     production = sp.get_production(None, pid)
-    assert production["cost_actual_usd"] <= 3.0
+    assert production["cost_actual_usd"] <= 3.3
     statuses = [s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]]
     assert statuses.count("generated") == 2 and statuses.count("planned") == 2
 
@@ -479,8 +479,8 @@ def test_shoot_route_without_provider(client, db, monkeypatch) -> None:
 
 def test_generate_route_reports_the_cap_scope(client, db, storage, monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
-    monkeypatch.setenv(spend.MONTHLY_CAP_ENV, "0")
     pid = _locked_via_api(client, monkeypatch)
+    monkeypatch.setenv(spend.MONTHLY_CAP_ENV, "0")
     monkeypatch.setattr(gen, "registry_for", lambda _v: _registry(_Provider(cost=1)))
     out = client.post(
         f"/internal/productions/{pid}/generate", json={"kind": "image", "prompt": "boat"}

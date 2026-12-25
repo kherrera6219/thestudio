@@ -11,7 +11,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from . import storage_benchmark, studio_writing
+from . import storage_benchmark, storage_spend, studio_writing
+from .studio import activity
 from .studio import benchmark as bench
 
 
@@ -23,6 +24,8 @@ async def score_brief(raw: dict[str, Any]) -> dict[str, Any]:
         rights = await studio_writing.review_script_rights(
             result.scenes, content_type=brief.content_type
         )
+    except storage_spend.SpendRefused:
+        raise
     except Exception as exc:
         return {"key": raw["key"], "score": None, "error": str(exc)[:300]}
     scored = bench.score_script(
@@ -49,7 +52,8 @@ async def run_benchmark(
     briefs = [b for b in bench.TEST_BRIEFS if not keys or b["key"] in keys]
     if not briefs:
         raise LookupError("no test brief matches")
-    results = [await score_brief(raw) for raw in briefs]
+    with activity.studio_work():
+        results = [await score_brief(raw) for raw in briefs]
     summary = bench.aggregate(results)
     models = sorted({r.get("writer_model") or "" for r in results} - {""})
     previous = await asyncio.to_thread(storage_benchmark.list_runs, settings, limit=1)

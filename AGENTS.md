@@ -1,8 +1,8 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.4
-Last updated: 2026-12-24
+Document version: 2.5
+Last updated: 2026-12-25
 Status: Canonical
 
 > Last validated: 2026-12-24 (documentation refresh). theStudio is an AI movie studio: a user
@@ -26,7 +26,7 @@ Status: Canonical
   no copyrighted material. `studio/brief.py` `DEFAULT_CONTENT_RULES` carries them; the rights
   check (`studio/rights.py`) screens the brief, the script and every prompt.
 - **Approval model.** Nothing is generated before the brief is locked together with its
-  estimate and cap. Spend is reserved per job against the production cap and the monthly cap
+  estimate and cap. Spend is reserved per job, text calls included, against the production cap and the monthly cap
   (`STUDIO_MONTHLY_CAP_USD`); a shot-list estimate over the cap holds the production until
   the user approves it.
 - **Keys.** Provider keys arrive per request in `vault`, are visible only to that request's
@@ -91,7 +91,7 @@ PR 10e.
   `activity.working(...)`. Alerts and `/v1/operations/events` use `studio/workload.py`. Prometheus exports `studio_production_*` metrics; the
   alert rules are in `deploy/monitoring/prometheus/rules/`.
 - **Media providers:** `STUDIO_MEDIA_PROVIDER=dry-run` produces placeholders; the Gemini
-  adapters (Veo, Imagen, Gemini TTS, Lyria) need a key. xAI Grok Imagine is a second video
+  adapters (Omni, Nano Banana, Gemini TTS, Lyria) need a key. xAI Grok Imagine is a second video
   model when an xAI key is present (vault `xai_api_key` or `XAI_API_KEY`).
   `studio/routing.py` routes shots by type (`STUDIO_VIDEO_ROUTES`), and
   `STUDIO_COMPARE_TAKES` adds alternate takes that Creative QC compares. ElevenLabs makes

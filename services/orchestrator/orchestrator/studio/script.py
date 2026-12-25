@@ -26,8 +26,8 @@ from .cost import (
 from .project_guidance import guidance
 from .shots import Scene, total_runtime_s
 
-# Generated clips run from about 2 to 8 seconds per call (Veo 3.1 caps a clip at
-# 8 s), so the writer plans shots inside that range.
+# The video models can make up to 15 s per clip, but motion and faces hold up best in
+# short ones, so the writer plans shots inside this range.
 MIN_SHOT_S: Final[float] = 2.0
 MAX_SHOT_S: Final[float] = 8.0
 RUNTIME_TOLERANCE: Final[float] = 0.1

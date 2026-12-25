@@ -1,8 +1,8 @@
 # Production Standards References
 
 Document number: TS-7.07  
-Document version: 2.0  
-Last updated: 2026-12-21  
+Document version: 2.1  
+Last updated: 2026-12-25  
 Status: Canonical  
 Audience: Maintainers, auditors, security reviewers, and technical leads
 
@@ -136,12 +136,15 @@ Official external standards and primary-source guidance used to drive completion
   - https://ai.google.dev/gemini-api/docs/models
 - Gemini thinking guide
   - https://ai.google.dev/gemini-api/docs/thinking
-- Gemini API video generation (Veo)
-  - https://ai.google.dev/gemini-api/docs/video
-- Gemini API image generation (Imagen)
-  - https://ai.google.dev/gemini-api/docs/imagen
+- Gemini API video generation (Omni)
+  - https://aistudio.google.com/docs/omni
+- Gemini API image generation (Nano Banana)
+  - https://aistudio.google.com/docs/image-generation
+- Gemini API prices and deprecations
+  - https://aistudio.google.com/docs/pricing
+  - https://aistudio.google.com/docs/deprecations
 - Gemini API speech generation (TTS)
-  - https://ai.google.dev/gemini-api/docs/speech-generation
+  - https://aistudio.google.com/docs/speech-generation
 - xAI API documentation (Grok Imagine)
   - https://docs.x.ai/
 - ElevenLabs API documentation (sound effects)

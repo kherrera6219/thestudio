@@ -1,8 +1,8 @@
 # theStudio Docs
 
 Document number: TS-0.04
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
@@ -29,7 +29,7 @@ The documentation for theStudio, an AI movie studio. The full map is
   render-worker (FFmpeg on an isolated network), protocol-bus-mcp, dashboard, PostgreSQL
   through PgBouncer, Redis, SeaweedFS, Qdrant and Neo4j (running but unused), Jaeger.
 - 38 AI roles: Producer, Director, four departments and a support ring; text models tiered flagship, advanced and economy.
-- Media: Gemini (Veo, Imagen, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound.
+- Media: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound.
 - CI runs the production audit (23 checks) and the documentation validator on every PR.
 
 ## Writing docs

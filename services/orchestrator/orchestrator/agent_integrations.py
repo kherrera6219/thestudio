@@ -50,17 +50,17 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "mode": "thinking",
         "thinking_level": "high",
         "fallback_provider": "gemini",
-        "fallback_model": "gemini-4-hydrogen",
+        "fallback_model": "gemini-helium",
         "reason": "Gemini 4 Neon: strong reasoning with room for long answers, for shot planning, design and sound.",
     },
-    "gemini_hydrogen_fast": {
+    "gemini_helium_fast": {
         "provider": "gemini",
-        "model": "gemini-4-hydrogen",
+        "model": "gemini-helium",
         "mode": "thinking",
         "thinking_level": "low",
         "fallback_provider": "gemini",
         "fallback_model": "gemini-4-neon",
-        "reason": "Gemini 4 Hydrogen: fast and low cost, for checks, versions, packaging and scheduling.",
+        "reason": "Gemini Helium: fast and low cost, for checks, versions, packaging and scheduling.",
     },
     "gemini_flash_high": {
         "provider": "gemini",
@@ -108,21 +108,21 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
     },
     "gemini_ops_fast": {
         "provider": "gemini",
-        "model": "gemini-4-hydrogen",
+        "model": "gemini-helium",
         "mode": "thinking",
         "thinking_level": "low",
         "fallback_provider": "openai",
         "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini 4 Hydrogen: the quickest choice for many small steps.",
+        "reason": "Gemini Helium: the quickest choice for many small steps.",
     },
     "gemini_ops_balanced": {
         "provider": "gemini",
-        "model": "gemini-4-hydrogen",
+        "model": "gemini-helium",
         "mode": "thinking",
         "thinking_level": "medium",
         "fallback_provider": "openai",
         "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini 4 Hydrogen: fast, structured answers for packaging and delivery.",
+        "reason": "Gemini Helium: fast, structured answers for packaging and delivery.",
     },
     "gemini_stem": {
         "provider": "gemini",
@@ -135,19 +135,19 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
     },
     "gemini_knowledge": {
         "provider": "gemini",
-        "model": "gemini-4-hydrogen",
+        "model": "gemini-helium",
         "mode": "thinking",
         "thinking_level": "medium",
         "fallback_provider": "openai",
         "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini 4 Hydrogen: reads very long material quickly, for research and archives.",
+        "reason": "Gemini Helium: reads very long material quickly, for research and archives.",
     },
 }
 # Studio roles route by their model tier (studio/roster.py STUDIO_MODEL_TIER).
 _STUDIO_GEMINI_PROFILE_BY_TIER: Final[dict[str, str]] = {
     "flagship": "gemini_carbon_deep",
     "advanced": "gemini_neon_build",
-    "economy": "gemini_hydrogen_fast",
+    "economy": "gemini_helium_fast",
 }
 _STUDIO_OPENAI_PROFILE_BY_TIER: Final[dict[str, str]] = {
     "flagship": "openai_deep_audit",
@@ -169,12 +169,12 @@ def _tier_key_for_agent(agent_id: str) -> str:
 
 
 def gemini_tiered_model_for_agent(agent_id: str) -> str:
-    """Return the concrete Gemini 4 model assigned to an agent role under tiered routing."""
+    """Return the concrete Gemini model assigned to an agent role under tiered routing."""
     tier = _tier_key_for_agent(agent_id)
     if tier == "flagship":
         return "gemini-4-carbon"
     if tier == "economy":
-        return "gemini-4-hydrogen"
+        return "gemini-helium"
     return "gemini-4-neon"
 
 
@@ -419,7 +419,7 @@ def _llm_recommendation_for_agent(agent: AgentDefinition) -> dict[str, Any]:
             mapping = {
                 "gemini_carbon_deep": "openai_deep_audit",
                 "gemini_neon_build": "openai_codegen",
-                "gemini_hydrogen_fast": "openai_instant_ops",
+                "gemini_helium_fast": "openai_instant_ops",
                 "gemini_ops_fast": "openai_instant_ops",
                 "gemini_ops_balanced": "openai_exec",
                 "gemini_stem": "openai_codegen",
@@ -430,7 +430,7 @@ def _llm_recommendation_for_agent(agent: AgentDefinition) -> dict[str, Any]:
     else:
         # Not in OpenAI mode (explicit LLM_PROVIDER=gemini, or auto-detect without
         # an OpenAI-only setup). Resolve each role through the Gemini 4 tiered map
-        # (Carbon / Neon / Hydrogen by model tier); unknown agents get Neon.
+        # (Carbon / Neon / Helium by model tier); unknown agents get Neon.
         profile_key = _GEMINI_AGENT_PROFILE_MAP.get(agent.agent_id) or _AGENT_LLM_PROFILE_MAP.get(
             agent.agent_id, "gemini_neon_build"
         )

@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.13
+Document version: 2.14
 Last updated: 2026-12-25
 Status: Canonical
 
@@ -23,6 +23,18 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The screening room opens on the whole film, not on a trailer or cutdown made after it.
 - Protocol bus: a message refused because the queue is full can be sent again, and the failed-message list has working pages.
 - Settings: saving one key no longer closes the panel of the next one.
+
+### Current Google models, 1080p clips and full spending caps (2026-12-25)
+
+- **Google shut down three of the four media models theStudio used** (Imagen 4, Veo 3.1 preview, Gemini 2.5 TTS preview). Images now use Nano Banana 2.1, video Gemini Omni 1.2 Flash, voices Gemini 3.8 Flash TTS. Music stays on Lyria 3.5.
+- **Economy text roles use Gemini Helium** in place of Gemini 4 Hydrogen, at the same price. The console used to save it under an id Google does not have (`gemini-4-helium`); saved settings are corrected when read.
+- **Clips are filmed in 1080p.** Grok Imagine stops at 720p when a shot has reference images.
+- Thumbnails now follow the character and place references. Narration sends how to speak apart from the words, because the new voice model reads everything else aloud.
+- **Writing and review calls count toward the production cap and the monthly cap**, from the first Producer message, by the tokens used. A call that would pass a cap is not made, and the answer says which cap. Estimates include these calls per shot.
+- **A dropped connection no longer loses a paid clip.** Status checks and downloads of a video job are tried up to five times before the studio gives up on it and films the shot again.
+- Estimates follow today's prices: video by the whole second, music by the piece, Grok Imagine at $0.25 a second (it was set to $0.05).
+- **Settings warns when a model setting names a model Google has shut down**, and nothing is sent to it.
+- Database migration V019: a spend record can belong to no production (the benchmark).
 
 ### Redis 8 (2026-12-24)
 

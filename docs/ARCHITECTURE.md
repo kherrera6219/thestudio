@@ -1,8 +1,8 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.5
-Last updated: 2026-12-24
+Document version: 2.6
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
 
@@ -90,7 +90,7 @@ up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V018`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V019`), publishes the film
 playbooks, checks Redis, Qdrant,
 Neo4j and the object store, runs a provider preflight and loads the prompt registry. Three
 background tasks run for its life: the runtime self-heal loop, the agent heartbeat loop
@@ -165,7 +165,7 @@ network.
 | `activity.py` | Which roles have a step running right now, for heartbeats and the Agents page |
 | `workload.py` | Work per role, the operator's waiting list and activity events |
 | `media_providers.py` | The `MediaProvider` interface, registry and the dry-run provider |
-| `providers/` | Gemini (Veo, Imagen, TTS, Lyria), xAI (Grok Imagine), ElevenLabs adapters |
+| `providers/` | Gemini (Omni, Nano Banana, TTS, Lyria), xAI (Grok Imagine), ElevenLabs adapters |
 
 Around it, orchestrator modules do the I/O: `studio_context.py` (the status sheet and guides
 put ahead of each model prompt), `studio_intake.py` (Producer chat, rights
@@ -194,7 +194,8 @@ act review), `studio_changes.py` (screening notes to priced changes), `studio_st
    step per production at a time):
    - **Shoot:** references first, then shots in waves. Each job reserves its cost in
      `studio_spend_reservations` against the production cap and the monthly cap before it
-     calls a provider, and settles or releases it afterwards. A prompt reaches a paid
+     calls a provider, and settles or releases it afterwards. Writing and review calls do
+     the same with the tokens they used (`studio_text_spend.py`). A prompt reaches a paid
      provider only after Legal's model has read it; a refused prompt is rewritten once.
    - **QC:** Creative QC scores each take against the brief and decides redos within a
      budget; unreviewed shots stop the run for a person.
@@ -215,7 +216,7 @@ only to that request's calls, and are never stored.
 Text roles call `llm_delegation` (`services/orchestrator/orchestrator/llm_delegation/`),
 which supports Gemini, OpenAI, Anthropic, Ollama and vLLM, with retries, a cost ledger and a
 provider preflight. With `GEMINI_MODEL=gemini-4-tiered`, each role's tier picks the model:
-flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemini-4-hydrogen`
+flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemini-helium`
 (`agent_integrations.py`). See [LLM_DELEGATION.md](LLM_DELEGATION.md).
 
 Media calls go through the `MediaProvider` registry. `STUDIO_MEDIA_PROVIDER` picks `gemini`
@@ -237,7 +238,7 @@ PostgreSQL with token matching, not on vectors.
 
 Schema migrations are plain SQL files applied in order at startup
 (`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations,
-V017 benchmark runs and V018 the film playbooks. Tables from theFactory's mission pipeline are still in V001 to V014 and
+V017 benchmark runs, V018 the film playbooks and V019 text spending without a production. Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 
 ## Events and the protocol bus

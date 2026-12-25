@@ -1,8 +1,8 @@
 # Step 02 — Environment and Secrets
 
 Document number: TS-1.03
-Document version: 2.1
-Last updated: 2026-12-23
+Document version: 2.2
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators and developers
 
@@ -110,9 +110,9 @@ With `gemini-4-tiered`, each studio role gets a model by its tier in
 |---|---|---|
 | flagship (8) | `gemini-4-carbon` | Director, Script Editor, Art Reviewer, Continuity Reviewer, Mix Reviewer, Legal and Clearances, Safety, Creative QC |
 | advanced (17) | `gemini-4-neon` | Producer, Head Writer and the writers, Production Designer and the designers, Storyboard Artist, Director of Photography, shot specialists, Performance, VFX, Editor |
-| economy (13) | `gemini-4-hydrogen` | Post Supervisor, Voice, Composer, Sound Effects, Colorist, Titles, Line Producer, Archivist, Version Keeper, Render Wrangler, Technical QC, Packager, Audience Analyst |
+| economy (13) | `gemini-helium` | Post Supervisor, Voice, Composer, Sound Effects, Colorist, Titles, Line Producer, Archivist, Version Keeper, Render Wrangler, Technical QC, Packager, Audience Analyst |
 
-The same Gemini API key also drives the media adapters (Veo, Imagen, Gemini TTS, Lyria).
+The same Gemini API key also drives the media adapters (Omni, Nano Banana, Gemini TTS, Lyria).
 
 ### OpenAI or Anthropic for text
 
@@ -147,7 +147,7 @@ These are near the end of `.env.example`; most are commented out until you need 
 | Setting | Default | What it does |
 |---|---|---|
 | `STUDIO_MEDIA_PROVIDER` | `gemini` | `dry-run` makes placeholder media at no cost |
-| `STUDIO_MONTHLY_CAP_USD` | unset (no monthly cap) | Most the studio may spend in a calendar month |
+| `STUDIO_MONTHLY_CAP_USD` | unset (no monthly cap) | Most the studio may spend in a calendar month, writing and review included |
 | `STUDIO_COMPARE_TAKES` | `off` | `sample` or `all` makes alternate takes on a second video model for Creative QC to compare |
 | `STUDIO_COLOR_MATCH` | `1` | Evens out small color differences between shots of one place in the render; `0` turns it off |
 | `STUDIO_VIDEO_ROUTES` | dialogue, photoreal, stylized on Gemini; long, VFX, animation on xAI | Which video model gets which shot type (xAI only with an xAI key) |

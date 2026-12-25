@@ -22,7 +22,7 @@ REFERENCE_ROLES: Final[frozenset[str]] = frozenset({CHARACTER_REF_ROLE, LOCATION
 FILMED_WITHOUT: Final[str] = "filmed_without"
 MAX_ATTEMPTS: Final[int] = 2  # the first take plus one retry
 MAX_PARALLEL: Final[int] = 3
-MAX_SHOT_REFERENCES: Final[int] = 3  # Veo accepts up to three reference images
+MAX_SHOT_REFERENCES: Final[int] = 3  # what both video models accept
 
 
 @dataclass(frozen=True, slots=True)

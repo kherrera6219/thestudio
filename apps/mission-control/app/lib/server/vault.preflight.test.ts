@@ -106,9 +106,9 @@ describe("preflightProviderCall", () => {
 
     await preflightProviderCall("gemini", "AIzaTestKey-test-123456", "gemini-4-argon");
 
-    // Superseded/tiered pins preflight against concrete gemini-4-hydrogen.
+    // Superseded/tiered pins preflight against concrete gemini-helium.
     const [url] = fetchMock.mock.calls[0];
-    expect(url).toContain("gemini-4-hydrogen:generateContent");
+    expect(url).toContain("gemini-helium:generateContent");
     expect(url).not.toContain("gemini-4-argon");
   });
 
