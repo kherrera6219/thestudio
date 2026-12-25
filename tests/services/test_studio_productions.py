@@ -37,6 +37,7 @@ STUDIO_MIGRATIONS = (
     "V016_studio_spend.sql",
     "V017_studio_benchmark.sql",
     "V018_knowledge_playbooks.sql",
+    "V019_studio_text_spend.sql",
 )
 
 GOOD_BRIEF = {

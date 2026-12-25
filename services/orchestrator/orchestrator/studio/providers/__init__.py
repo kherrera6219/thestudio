@@ -14,7 +14,7 @@ from typing import Final
 # advice: the linked terms govern. Re-check before publishing commercially.
 PROVIDER_TERMS: Final[dict[str, dict[str, str]]] = {
     "gemini": {
-        "label": "Google Gemini API (Imagen, Veo, Gemini TTS, Lyria)",
+        "label": "Google Gemini API (Nano Banana, Omni, Gemini TTS, Lyria)",
         "commercial_use": (
             "Paid-tier output may be used commercially under the Gemini API Additional "
             "Terms; Google does not claim ownership of generated content. Generated "

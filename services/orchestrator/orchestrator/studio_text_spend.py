@@ -1,0 +1,100 @@
+"""studio_text_spend.py: writing and review calls count toward the spending caps.
+
+Each text call reserves what it could cost before it is made and settles with what the
+provider reported after (tokens, thinking included), like a generation job. Calls made
+while the brief is still a draft count too. A reply the studio could not use was still
+paid for, so its tokens count as well.
+
+Work outside any production, such as the benchmark, counts toward the monthly cap alone
+and says so with ``activity.studio_work``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import functools
+import logging
+import re
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from typing import Any, Final
+
+from . import llm_cost_ledger, storage_spend
+from .llm_delegation.config import current_billed_usage
+from .settings import load_settings
+from .studio import activity
+
+LOGGER = logging.getLogger(__name__)
+
+# Pictures and sound travel inside the prompt as data URLs. Models bill them by content,
+# not by the length of the encoding.
+_ATTACHMENT: Final[re.Pattern[str]] = re.compile(r"data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=\s]+")
+ATTACHMENT_TOKENS: Final[int] = 5_000
+# Room for the answer and the model's thinking, which is billed as output.
+RESERVED_OUTPUT_TOKENS: Final[int] = 8_192
+LOCAL_PROVIDERS: Final[frozenset[str]] = frozenset({"ollama", "vllm", "local"})
+
+
+def reservation_usd(provider: str, model: str, prompt: str) -> float:
+    """What a call could cost: its text, its attachments and a long answer."""
+    if provider in LOCAL_PROVIDERS:
+        return 0.0
+    text, attachments = _ATTACHMENT.subn("", prompt)
+    # The estimate reads four characters as one token.
+    padded = text + " " * (attachments * ATTACHMENT_TOKENS * 4)
+    return round(
+        llm_cost_ledger.estimate_call_cost_usd(
+            provider=provider, model=model, prompt=padded, max_tokens=RESERVED_OUTPUT_TOKENS
+        ),
+        4,
+    )
+
+
+def billed_usd(calls: list[dict[str, Any]], reserved: float) -> float:
+    """The cost of the answers that came back; an unpriced model costs what was reserved."""
+    total = 0.0
+    for call in calls:
+        if call["provider"] in LOCAL_PROVIDERS:
+            continue
+        cost = llm_cost_ledger.estimate_cost_with_cache_breakdown(**call)["cost_usd"]
+        total += reserved if cost is None else float(cost)
+    return round(total, 4)
+
+
+@asynccontextmanager
+async def counted(
+    recommendation: Mapping[str, Any], prompt: str, *, purpose: str
+) -> AsyncIterator[None]:
+    """Reserve one text call, let it run, then settle with what it cost.
+
+    Raises ``SpendRefused`` before the call when it would pass a cap.
+    """
+    production_id = activity.current_production.get() or None
+    if production_id is None and not activity.current_studio_work.get():
+        LOGGER.warning("%s runs outside a production, so its cost is not counted", purpose)
+        yield
+        return
+    settings = load_settings()
+    amount = reservation_usd(
+        str(recommendation.get("provider") or "gemini").lower(),
+        str(recommendation.get("model") or ""),
+        prompt,
+    )
+    reservation = await asyncio.to_thread(
+        functools.partial(
+            storage_spend.reserve_text, settings, production_id, amount, purpose=purpose
+        )
+    )
+    calls: list[dict[str, Any]] = []
+    token = current_billed_usage.set(calls)
+    try:
+        yield
+    finally:
+        current_billed_usage.reset(token)
+        cost = billed_usd(calls, amount)
+        rid = reservation["reservation_id"]
+        try:
+            await asyncio.to_thread(storage_spend.settle_text, settings, rid, cost)
+        except Exception:
+            # Left open, the reservation still counts, and ``settle_interrupted`` closes it.
+            LOGGER.warning("could not settle text call %s", rid, exc_info=True)

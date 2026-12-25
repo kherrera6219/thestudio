@@ -433,7 +433,9 @@ def test_legal_and_work_outside_a_production_get_the_task_alone(db, monkeypatch)
     pid = _make(db)["production_id"]
     assert _sent(monkeypatch, LEGAL, "studio rights review", pid) == "Return only JSON."
     assert _sent(monkeypatch, WRITER, "studio head writer") == "Return only JSON."
-    assert _sent(monkeypatch, WRITER, "studio head writer", "gone") == "Return only JSON."
+    with activity.for_production("gone"):
+        alone = studio_context.with_context(WRITER, "Return only JSON.", "studio head writer")
+        assert asyncio.run(alone) == "Return only JSON."
 
 
 def test_a_failure_never_stops_the_work(db, monkeypatch) -> None:

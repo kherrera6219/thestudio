@@ -55,9 +55,9 @@ _PRICING: dict[str, dict[str, tuple[float, float]]] = {
     "gemini": {
         "gemini-4-carbon": (0.004, 0.020),  # T1 Flagship — $4.00/$20.00 per 1M
         "gemini-4-neon": (0.003, 0.015),  # T2 Advanced — $3.00/$15.00 per 1M
-        "gemini-4-helium": (0.002, 0.010),  # T3 Production — $2.00/$10.00 per 1M
-        "gemini-helium": (0.002, 0.010),  # Alias for gemini-4-helium
-        "gemini-4-hydrogen": (0.0015, 0.0075),  # T4 Economy — $1.50/$7.50 per 1M
+        "gemini-helium": (0.0015, 0.0075),  # Economy — $1.50/$7.50 per 1M
+        "gemini-4-helium": (0.0015, 0.0075),  # An old spelling of gemini-helium
+        "gemini-4-hydrogen": (0.0015, 0.0075),  # Before Helium — $1.50/$7.50 per 1M
         "gemini-4-argon": (0.00075, 0.00375),  # kept for legacy recorded events
         "gemini-3.8-flash": (0.00075, 0.00375),
         "gemini-3.7-flash": (0.00075, 0.00375),  # superseded 2026-09-27; kept for recorded events

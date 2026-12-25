@@ -43,6 +43,7 @@ from .orchestrator_metrics import REQUEST_COUNTER, REQUEST_LATENCY
 from .protocol import EnvelopeValidator, ProtocolValidationError
 from .runtime import ensure_runtime_ready, runtime_self_heal_loop
 from .settings import load_settings
+from .storage_spend import SpendRefused
 from .tracing import configure_tracing, current_trace_id
 
 configure_logging("orchestrator")
@@ -393,6 +394,12 @@ async def _factory_error_handler(request: Request, exc: FactoryError) -> JSONRes
     LOGGER.warning("FactoryError %s: %s", exc.error_code, exc.to_dict())
     status = _SEVERITY_STATUS.get(exc.severity, 500)
     return JSONResponse(status_code=status, content={"detail": exc.to_user_payload()})
+
+
+@app.exception_handler(SpendRefused)
+async def _spend_refused_handler(_request: Request, exc: SpendRefused) -> JSONResponse:
+    """A writing or review call that would pass a spending cap: say which one."""
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 def _request_correlation_id(request) -> str:

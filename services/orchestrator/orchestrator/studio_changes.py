@@ -141,7 +141,7 @@ class _Pricer:
                 self.mode, first_in_scene=str(shot["id"]) in self.first
             ),
         )
-        # A clip made against references can bill longer than the shot runs.
+        # References can change a clip's size, and so its price.
         referenced = bool(shot.get("characters") or shot.get("location"))
         seconds = float(shot["duration_s"])
         clips = sum(

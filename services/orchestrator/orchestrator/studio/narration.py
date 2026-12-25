@@ -63,7 +63,7 @@ MUSIC_GAIN_UNDER_NARRATION_DB: Final[float] = -22.0
 class NarrationJob:
     shot_id: str
     text: str
-    prompt: str
+    delivery: str  # how to say it; the model speaks ``text`` word for word
     duration_s: float
     voice: str
 
@@ -82,11 +82,6 @@ def delivery(brief: ProductionBrief) -> str:
     tone = brief.tone or "warm and clear"
     who = f" for {brief.audience}" if brief.audience else ""
     return f"Read as a narrator{who}, {tone}, natural pace, no music"
-
-
-def line_prompt(text: str, brief: ProductionBrief) -> str:
-    """The text-to-speech prompt: a short delivery note, then the exact words."""
-    return f"{delivery(brief)}: {text.strip()}"
 
 
 def spoken_seconds(text: str) -> float:
@@ -109,9 +104,7 @@ def narration_jobs(
             text = str(shot.get("narration") or "").strip()
             if not text or sid in done or shot.get("status") == "rejected" or left_out(shot):
                 continue
-            jobs.append(
-                NarrationJob(sid, text, line_prompt(text, brief), spoken_seconds(text), voice)
-            )
+            jobs.append(NarrationJob(sid, text, delivery(brief), spoken_seconds(text), voice))
     return jobs
 
 

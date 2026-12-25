@@ -649,6 +649,8 @@ export type StudioSpend = {
 export type StudioProviders = {
   provider: string;
   models: Record<string, string>;
+  /** One line per model setting that names a model its provider shut down. */
+  model_warnings?: string[];
   unconfigured_kinds: string[];
   key_in_environment: boolean;
   rates: Record<string, number>;

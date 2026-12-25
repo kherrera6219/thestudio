@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import wave
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -61,45 +62,70 @@ def _run(provider, **request):
 # ---------------------------------------------------------------------------
 
 
-def test_imagen_request_and_result() -> None:
-    seen = {}
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode()
 
+
+def _wav(seconds: float = 1.0) -> bytes:
+    return gemini.pcm_to_wav(b"\x00\x01" * int(24000 * seconds))
+
+
+def _answer(*content: dict) -> dict:
+    """An Interactions API reply whose model output is ``content``."""
+    return {
+        "status": "completed",
+        "steps": [{"type": "user_input"}, {"type": "model_output", "content": list(content)}],
+    }
+
+
+def _recording(answer: dict, seen: dict):
     def handler(req: httpx.Request) -> httpx.Response:
         seen["url"] = str(req.url)
         seen["key"] = req.headers["x-goog-api-key"]
         seen["body"] = json.loads(req.content)
-        return httpx.Response(
-            200,
-            json={
-                "predictions": [
-                    {"bytesBase64Encoded": base64.b64encode(PNG).decode(), "mimeType": "image/png"}
-                ]
-            },
-        )
+        return httpx.Response(200, json=answer)
 
+    return handler
+
+
+def test_image_request_and_result() -> None:
+    seen: dict = {}
+    draft = {"type": "image", "data": _b64(b"draft"), "mime_type": "image/jpeg"}
+    final = {"type": "image", "data": _b64(PNG), "mime_type": "image/png"}
+    handler = _recording(_answer({"type": "text", "text": "ok"}, draft, final), seen)
     result = _run(
-        _provider(mp.MediaKind.IMAGE, handler), prompt="a paper boat", aspect_ratio="9:16"
+        _provider(mp.MediaKind.IMAGE, handler),
+        prompt="a paper boat",
+        aspect_ratio="9:16",
+        options={"reference_images": [{"bytesBase64Encoded": "AA==", "mimeType": "image/webp"}]},
     )
-    assert seen["url"].endswith("/models/imagen-4.0-generate-001:predict")
-    assert seen["key"] == "test-key"
-    assert seen["body"]["parameters"] == {"sampleCount": 1, "aspectRatio": "9:16"}
+    assert seen["url"].endswith("/v1beta/interactions") and seen["key"] == "test-key"
+    body = seen["body"]
+    assert body["model"] == "gemini-nano-banana-2.1" and body["store"] is False
+    assert body["response_format"]["aspect_ratio"] == "9:16"
+    assert body["input"] == [
+        {"type": "text", "text": "a paper boat"},
+        {"type": "image", "mime_type": "image/webp", "data": "AA=="},
+    ]
     assert result.content == PNG and result.mime_type == "image/png"
     assert result.cost_usd == pytest.approx(RATES.image_per_item)
     assert result.asset_uri == "" and result.provider == "gemini"
 
 
-def test_imagen_filtered_is_a_refusal() -> None:
-    def handler(_req):
-        return httpx.Response(200, json={"predictions": [{"raiFilteredReason": "unsafe"}]})
-
-    with pytest.raises(mp.ProviderRefusal, match="unsafe"):
-        _run(_provider(mp.MediaKind.IMAGE, handler), prompt="x")
-
-    def empty(_req):
-        return httpx.Response(200, json={})
-
-    with pytest.raises(mp.ProviderRefusal):
-        _run(_provider(mp.MediaKind.IMAGE, empty), prompt="x")
+@pytest.mark.parametrize("kind", [mp.MediaKind.IMAGE, mp.MediaKind.VIDEO, mp.MediaKind.VOICE])
+@pytest.mark.parametrize(
+    ("answer", "error", "match"),
+    [
+        (_answer({"type": "text", "text": "I can't make that."}), mp.ProviderRefusal, "can't"),
+        ({}, mp.ProviderRefusal, "returned no"),
+        ({"error": {"message": "blocked by safety filters"}}, mp.ProviderRefusal, "safety"),
+        ({"status": "failed", "error": {"message": "internal"}}, mp.ProviderError, "internal"),
+    ],
+)
+def test_answers_without_media(kind, answer, error, match) -> None:
+    provider = _provider(kind, lambda _r: httpx.Response(200, json=answer))
+    with pytest.raises(error, match=match):
+        _run(provider, prompt="x")
 
 
 def test_http_errors_split_refusals_from_failures() -> None:
@@ -115,201 +141,186 @@ def test_http_errors_split_refusals_from_failures() -> None:
     with pytest.raises(mp.ProviderError, match="429"):
         _run(_provider(mp.MediaKind.IMAGE, quota), prompt="x")
 
+    def gone(_req):
+        return httpx.Response(404, text="not found")
+
+    with pytest.raises(mp.ProviderError, match=r"does not offer .*STUDIO_GEMINI_IMAGE_MODEL"):
+        _run(_provider(mp.MediaKind.IMAGE, gone), prompt="x")
+
     def broken(_req):
         raise httpx.ConnectError("down")
 
-    with pytest.raises(mp.ProviderError, match="request failed"):
+    with pytest.raises(mp.ProviderError, match="request failed") as info:
         _run(_provider(mp.MediaKind.IMAGE, broken), prompt="x")
+    assert not isinstance(info.value, mp.ProviderCharged)
+
+    def silent(_req):
+        raise httpx.ReadTimeout("slow")
+
+    # The request went out, so Google may have made and billed the clip.
+    with pytest.raises(mp.ProviderCharged) as charged:
+        _run(_provider(mp.MediaKind.VIDEO, silent), prompt="x", duration_s=6)
+    assert charged.value.cost_usd == pytest.approx(6 * RATES.video_per_second)
 
 
-def _veo_handler(final: dict, polls: list):
+FILE_URI = "https://generativelanguage.googleapis.com/v1beta/files/abc-1:download?alt=media"
+
+
+def _video_handler(calls: list, *, uri: str = FILE_URI, states=("PROCESSING", "ACTIVE")):
+    left = list(states)
+
     def handler(req: httpx.Request) -> httpx.Response:
-        url = str(req.url)
-        if url.endswith(":predictLongRunning"):
-            polls.append(json.loads(req.content))
-            return httpx.Response(200, json={"name": "models/veo/operations/op1"})
-        if url.endswith("operations/op1"):
-            polls.append("poll")
-            if polls.count("poll") < 2:
-                return httpx.Response(200, json={"done": False})
-            return httpx.Response(200, json=final)
-        if url == "https://files.example/video.mp4":
+        calls.append(req)
+        if req.method == "POST":
+            return httpx.Response(200, json=_answer({"type": "video", "uri": uri}))
+        assert req.url.host == "generativelanguage.googleapis.com"
+        if req.url.path.endswith("/files/abc-1"):
+            return httpx.Response(200, json={"state": left.pop(0) if len(left) > 1 else left[0]})
+        if req.url.path.endswith("/files/abc-1:download"):
             return httpx.Response(200, content=MP4)
         return httpx.Response(404)
 
     return handler
 
 
-def test_veo_polls_then_downloads() -> None:
+def test_video_is_made_in_1080p_and_downloaded() -> None:
     calls: list = []
-    final = {
-        "done": True,
-        "response": {
-            "generateVideoResponse": {
-                "generatedSamples": [{"video": {"uri": "https://files.example/video.mp4"}}]
-            }
-        },
+    provider = _provider(mp.MediaKind.VIDEO, _video_handler(calls))
+    result = _run(provider, prompt="boat", duration_s=4.2, aspect_ratio="9:16")
+    body = json.loads(calls[0].content)
+    assert body["model"] == provider.model == "gemini-omni-1.2-flash"
+    assert body["response_format"] == {
+        "type": "video",
+        "duration": "5s",
+        "aspect_ratio": "9:16",
+        "resolution": "1080p",
+        "delivery": "uri",
     }
-    provider = _provider(mp.MediaKind.VIDEO, _veo_handler(final, calls))
-    result = _run(
-        provider, prompt="boat", duration_s=5, aspect_ratio="9:16", options={"resolution": "1080p"}
-    )
-    body = calls[0]
-    assert body["parameters"]["durationSeconds"] == "6"
-    assert body["parameters"]["resolution"] == "720p"  # 1080p needs 8 s
-    assert body["parameters"]["aspectRatio"] == "9:16"
-    assert result.content == MP4 and result.duration_s == 6.0
-    assert result.cost_usd == pytest.approx(6 * RATES.video_per_second)
-    assert provider.model == "veo-3.1-fast-generate-preview"
+    assert "generation_config" not in body and body["input"] == [{"type": "text", "text": "boat"}]
+    assert len(calls) == 4  # asked, waited once, ready, downloaded
+    assert result.content == MP4 and result.duration_s == 5.0
+    assert result.metadata["resolution"] == "1080p"
+    assert result.cost_usd == pytest.approx(5 * RATES.video_per_second)
 
 
-def test_veo_reference_images_force_eight_seconds() -> None:
+def test_video_references_are_named_in_the_prompt() -> None:
     calls: list = []
-    final = {
-        "done": True,
-        "response": {
-            "generateVideoResponse": {
-                "generatedSamples": [{"video": {"uri": "https://files.example/video.mp4"}}]
-            }
-        },
-    }
-    provider = _provider(mp.MediaKind.VIDEO, _veo_handler(final, calls))
+    refs = [
+        {"bytesBase64Encoded": "AA==", "mimeType": "image/png", "subject": "character:pip"},
+        {"bytesBase64Encoded": "BB=="},
+    ]
     _run(
-        provider,
+        _provider(mp.MediaKind.VIDEO, _video_handler(calls)),
         prompt="boat",
         duration_s=4,
-        options={"reference_images": [{"bytesBase64Encoded": "AA==", "mimeType": "image/png"}]},
+        options={"reference_images": refs},
     )
-    params = calls[0]["parameters"]
-    assert params["durationSeconds"] == "8" and params["personGeneration"] == "allow_adult"
-    assert calls[0]["instances"][0]["referenceImages"][0]["referenceType"] == "asset"
+    body = json.loads(calls[0].content)
+    assert body["generation_config"]["video_config"]["task"] == "reference_to_video"
+    assert [p["type"] for p in body["input"]] == ["image", "image", "text"]
+    assert "<IMAGE_REF_0> shows the character pip" in body["input"][2]["text"]
+    assert "<IMAGE_REF_1> shows a character or place" in body["input"][2]["text"]
+    assert body["response_format"]["duration"] == "4s"
+
+
+def test_video_inline_and_other_sizes() -> None:
+    inline = _answer({"type": "video", "data": _b64(MP4)})
+    provider = _provider(mp.MediaKind.VIDEO, lambda _r: httpx.Response(200, json=inline))
+    assert _run(provider, prompt="x", options={"resolution": "720p"}).content == MP4
+
+    def cost(resolution: str) -> float:
+        return provider.estimate_cost(
+            mp.MediaRequest(
+                kind=mp.MediaKind.VIDEO,
+                prompt="x",
+                duration_s=10,
+                options={"resolution": resolution},
+            )
+        )
+
+    assert cost("720p") < cost("1080p") < cost("4k")
+    assert cost("4k") == pytest.approx(2 * cost("1080p"))
+    assert cost("8k") == cost("1080p")
 
 
 @pytest.mark.parametrize(
-    ("final", "error"),
+    "handler",
     [
-        ({"done": True, "error": {"message": "blocked by safety filters"}}, mp.ProviderRefusal),
-        ({"done": True, "error": {"message": "internal"}}, mp.ProviderError),
-        (
-            {
-                "done": True,
-                "response": {"generateVideoResponse": {"raiMediaFilteredReasons": ["celebrity"]}},
-            },
-            mp.ProviderRefusal,
-        ),
-        (
-            {"done": True, "response": {"generateVideoResponse": {"generatedSamples": [{}]}}},
-            mp.ProviderError,
-        ),
+        _video_handler([], states=("FAILED",)),
+        _video_handler([], states=("PROCESSING",)),
+        _video_handler([], uri="https://files.example/video.mp4"),
+        _video_handler([], uri="https://files.example/files/other"),
     ],
+    ids=["failed", "never ready", "no file name", "missing file"],
 )
-def test_veo_failures(final, error) -> None:
-    with pytest.raises(error):
-        _run(_provider(mp.MediaKind.VIDEO, _veo_handler(final, [])), prompt="x")
+def test_a_finished_video_that_cannot_be_fetched_is_charged(handler) -> None:
+    # The mock also fails if anything but Google is asked for the file.
+    with pytest.raises(mp.ProviderCharged) as info:
+        _run(_provider(mp.MediaKind.VIDEO, handler, max_polls=2), prompt="x", duration_s=8)
+    assert info.value.cost_usd == pytest.approx(8 * RATES.video_per_second)
 
 
-def test_veo_times_out_and_needs_an_operation() -> None:
-    def never(req):
-        if str(req.url).endswith(":predictLongRunning"):
-            return httpx.Response(200, json={"name": "op"})
-        return httpx.Response(200, json={"done": False})
-
-    provider = _provider(mp.MediaKind.VIDEO, never, max_polls=2)
-    with pytest.raises(mp.ProviderError, match="did not finish"):
-        _run(provider, prompt="x")
-
-    def nameless(_req):
-        return httpx.Response(200, json={})
-
-    with pytest.raises(mp.ProviderError, match="operation name"):
-        _run(_provider(mp.MediaKind.VIDEO, nameless), prompt="x")
-
-
-def test_tts_wraps_pcm_as_wav() -> None:
-    pcm = b"\x00\x01" * 24000  # one second
-    seen = {}
-
-    def handler(req):
-        seen["body"] = json.loads(req.content)
-        return httpx.Response(
-            200,
-            json={
-                "candidates": [
-                    {
-                        "content": {
-                            "parts": [
-                                {
-                                    "inlineData": {
-                                        "mimeType": "audio/L16;rate=24000",
-                                        "data": base64.b64encode(pcm).decode(),
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                ]
-            },
-        )
-
+def test_voice_speaks_the_text_and_takes_the_style_apart() -> None:
+    seen: dict = {}
+    handler = _recording(_answer({"type": "audio", "data": _b64(_wav())}), seen)
     result = _run(
         _provider(mp.MediaKind.VOICE, handler),
         prompt="Hello",
         duration_s=1,
-        options={"voice": "Puck"},
+        options={"voice": "Puck", "delivery": "warm and slow"},
     )
-    voice = seen["body"]["generationConfig"]["speechConfig"]["voiceConfig"]
-    assert voice["prebuiltVoiceConfig"]["voiceName"] == "Puck"
+    body = seen["body"]
+    assert body["model"] == "gemini-3.8-flash-tts"
+    assert body["generation_config"] == {"speech_config": [{"voice": "Puck"}]}
+    assert body["input"][0]["content"] == [
+        {
+            "type": "text",
+            "text": "Hello",
+            "annotations": [{"type": "speech_metadata", "style": "warm and slow"}],
+        }
+    ]
     assert result.mime_type == "audio/wav" and result.duration_s == 1.0
+
+
+def test_voice_wraps_raw_pcm_and_reads_the_length() -> None:
+    pcm = _answer({"type": "audio", "data": _b64(b"\x00\x01" * 48000)})
+    result = _run(
+        _provider(mp.MediaKind.VOICE, lambda _r: httpx.Response(200, json=pcm)), prompt="Hi"
+    )
+    assert result.duration_s == 2.0
     with wave.open(io.BytesIO(result.content)) as wav:
-        assert wav.getframerate() == 24000 and wav.getnframes() == 24000
-
-
-@pytest.mark.parametrize(
-    "answer",
-    [
-        {"promptFeedback": {"blockReason": "SAFETY"}},
-        {"candidates": [{"content": {"parts": [{"text": "no"}]}, "finishReason": "SAFETY"}]},
-    ],
-)
-def test_tts_without_audio_is_a_refusal(answer) -> None:
-    with pytest.raises(mp.ProviderRefusal):
-        _run(_provider(mp.MediaKind.VOICE, lambda _r: httpx.Response(200, json=answer)), prompt="x")
+        assert wav.getframerate() == 24000 and wav.getnframes() == 48000
 
 
 def test_lyria_reads_audio_step() -> None:
-    seen = {}
-
-    def handler(req):
-        seen["url"] = str(req.url)
-        seen["body"] = json.loads(req.content)
-        return httpx.Response(
-            200,
-            json={
-                "steps": [
-                    {"type": "user_input"},
-                    {
-                        "type": "model_output",
-                        "content": [
-                            {"type": "text", "text": "structure"},
-                            {"type": "audio", "data": base64.b64encode(b"RIFFwav").decode()},
-                        ],
-                    },
-                ]
-            },
-        )
-
-    result = _run(_provider(mp.MediaKind.MUSIC, handler), prompt="gentle piano", duration_s=60)
-    assert seen["url"].endswith("/interactions")
+    seen: dict = {}
+    answer = _answer(
+        {"type": "text", "text": "structure"}, {"type": "audio", "data": _b64(b"RIFFwav")}
+    )
+    result = _run(
+        _provider(mp.MediaKind.MUSIC, _recording(answer, seen)),
+        prompt="gentle piano",
+        duration_s=60,
+    )
     assert seen["body"]["model"] == "lyria-3.5"
     assert seen["body"]["response_format"] == {"type": "audio"}
     assert "about 60 seconds" in seen["body"]["input"]
     assert result.content == b"RIFFwav" and result.mime_type == "audio/wav"
-    assert result.cost_usd == pytest.approx(60 * RATES.music_per_second)
-    with pytest.raises(mp.ProviderRefusal):
-        _run(
-            _provider(mp.MediaKind.MUSIC, lambda _r: httpx.Response(200, json={"steps": []})),
-            prompt="x",
-        )
+    assert result.cost_usd == pytest.approx(RATES.music_per_item)  # one price per piece
+
+
+def test_a_retired_model_is_reported_and_never_called(monkeypatch) -> None:
+    assert gemini.model_warnings() == []
+    assert not any(gemini.retired_on(model) for model in gemini.DEFAULT_MODELS.values())
+    assert gemini.retired_on("veo-3.1-generate-preview", date(2026, 10, 21)) is None
+    monkeypatch.setenv("STUDIO_GEMINI_VIDEO_MODEL", "veo-3.1-fast-generate-preview")
+    monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "gemini")
+    warning = gen.providers_snapshot()["model_warnings"][0]
+    assert "2026-10-22" in warning and "gemini-omni-1.2-flash" in warning
+    calls: list = []
+    with pytest.raises(mp.ProviderError, match="shut down"):
+        _run(_provider(mp.MediaKind.VIDEO, _video_handler(calls)), prompt="x")
+    assert calls == []
 
 
 def test_adapter_guards_and_config(monkeypatch) -> None:
@@ -320,9 +331,8 @@ def test_adapter_guards_and_config(monkeypatch) -> None:
     provider = _provider(mp.MediaKind.IMAGE, lambda _r: httpx.Response(500))
     with pytest.raises(ValueError):
         asyncio.run(provider.generate(mp.MediaRequest(kind=mp.MediaKind.VIDEO, prompt="x")))
-    monkeypatch.setenv("STUDIO_GEMINI_VIDEO_MODEL", "veo-3.1-generate-preview")
-    assert gemini.model_for(mp.MediaKind.VIDEO) == "veo-3.1-generate-preview"
-    assert gemini._veo_duration(None) == 8 and gemini._veo_duration(30) == 8
+    monkeypatch.setenv("STUDIO_GEMINI_VIDEO_MODEL", "gemini-omni-2")
+    assert gemini.model_for(mp.MediaKind.VIDEO) == "gemini-omni-2"
     registry = gemini.gemini_registry("k", RATES)
     assert [k.value for k in registry.configured_kinds()] == ["image", "music", "video", "voice"]
 
@@ -391,6 +401,22 @@ def test_clean_prompt_generates(monkeypatch) -> None:
     )
     assert not out.rewritten and out.rights_reviews[0]["clear"]
     assert calls == ["STUDIO-30-LEGAL"]
+
+
+def test_legal_reads_how_a_line_is_spoken(monkeypatch) -> None:
+    prompts = []
+
+    async def fake(**kwargs):
+        prompts.append(kwargs["prompt"])
+        return {"flags": []}, "gemini", "g", "r"
+
+    monkeypatch.setattr(llm, "_call_with_agent_system", fake)
+    provider = _Scripted(0)
+    request = mp.MediaRequest(
+        kind=mp.MediaKind.VOICE, prompt="Hello", options={"delivery": "like a pirate"}
+    )
+    asyncio.run(gen.generate(_registry(provider), request))
+    assert "like a pirate: Hello" in prompts[0] and provider.prompts == ["Hello"]
 
 
 def test_flagged_prompt_is_blocked(monkeypatch) -> None:
@@ -478,7 +504,9 @@ def test_registry_selection_and_snapshot(monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "nonsense")
     assert gen.provider_name() == "gemini"
     snap = gen.providers_snapshot()
-    assert snap["models"]["video"].startswith("veo") and snap["unconfigured_kinds"] == ["sfx"]
+    assert snap["models"]["video"].startswith("gemini-omni") and snap["unconfigured_kinds"] == [
+        "sfx"
+    ]
     assert snap["terms"]["terms_url"] and snap["key_in_environment"] is False
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     assert gen.registry_for({}).configured_kinds()

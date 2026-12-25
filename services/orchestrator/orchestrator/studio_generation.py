@@ -10,7 +10,7 @@ Every generation goes through the same steps:
 
 Provider keys come from the request's vault (``gemini_api_key``, ``xai_api_key``)
 or the ``GEMINI_API_KEY`` / ``XAI_API_KEY`` environment variables, and are never
-stored. With an xAI key, Grok Imagine joins Veo as a second video model
+stored. With an xAI key, Grok Imagine joins Gemini Omni as a second video model
 (build-out PR 11) and the Director of Photography routes shots between them.
 """
 
@@ -150,7 +150,11 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
         from .studio.providers.xai import XaiVideoProvider
 
         registry.register(
-            XaiVideoProvider(api_key=second, video_per_second=rates.xai_video_per_second)
+            XaiVideoProvider(
+                api_key=second,
+                video_per_second=rates.xai_video_per_second,
+                video_720p_per_second=rates.xai_video_720p_per_second,
+            )
         )
     effects = elevenlabs_key(vault)
     if effects:
@@ -166,7 +170,7 @@ def providers_snapshot() -> dict[str, Any]:
     """What Settings shows: the providers, their models and prices, routing and terms."""
     from .studio import routing
     from .studio.providers import elevenlabs, xai
-    from .studio.providers.gemini import DEFAULT_MODELS, model_for
+    from .studio.providers.gemini import DEFAULT_MODELS, model_for, model_warnings
 
     name = provider_name()
     xai_ready = name == "gemini" and bool(os.getenv("XAI_API_KEY", "").strip())
@@ -179,6 +183,7 @@ def providers_snapshot() -> dict[str, Any]:
     return {
         "provider": name,
         "models": models,
+        "model_warnings": model_warnings() if name == "gemini" else [],
         "unconfigured_kinds": [k.value for k in MediaKind if k.value not in models],
         "key_in_environment": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "video_providers": (
@@ -211,8 +216,10 @@ def providers_snapshot() -> dict[str, Any]:
         "rates": {
             "video_per_second": rates.video_per_second,
             "xai_video_per_second": rates.xai_video_per_second,
+            "xai_video_720p_per_second": rates.xai_video_720p_per_second,
             "image_per_item": rates.image_per_item,
             "voice_per_second": rates.voice_per_second,
+            "music_per_item": rates.music_per_item,
             "music_per_second": rates.music_per_second,
             "sfx_per_second": rates.sfx_per_second,
         },
@@ -231,6 +238,12 @@ async def review_prompt(prompt: str) -> rights.RightsReview:
         phrase_flags=screen_text_for_rights(prompt, subject="prompt"),
         call_context="studio prompt rights review",
     )
+
+
+def _review_material(prompt: str, request: MediaRequest) -> str:
+    """Everything the provider will read: the prompt and how a line should be spoken."""
+    delivery = str(request.options.get("delivery") or "").strip()
+    return f"{delivery}: {prompt}" if delivery else prompt
 
 
 def phrase_only_allowed() -> bool:
@@ -283,7 +296,7 @@ async def rewrite_prompt(prompt: str, reason: str, style: str = "") -> str | Non
 async def generate(registry: MediaProviderRegistry, request: MediaRequest) -> Generation:
     """Review, generate, and handle one refusal by rewriting."""
     reviews: list[dict[str, Any]] = []
-    review = await review_prompt(request.prompt)
+    review = await review_prompt(_review_material(request.prompt, request))
     reviews.append(review.to_dict())
     if _blocks(review):
         raise GenerationBlocked(review)
@@ -295,7 +308,7 @@ async def generate(registry: MediaProviderRegistry, request: MediaRequest) -> Ge
     rewritten = await rewrite_prompt(request.prompt, reason, request.style)
     if rewritten is None:
         raise GenerationEscalated([reason], [request.prompt])
-    second_review = await review_prompt(rewritten)
+    second_review = await review_prompt(_review_material(rewritten, request))
     reviews.append(second_review.to_dict())
     if _blocks(second_review):
         raise GenerationBlocked(second_review)

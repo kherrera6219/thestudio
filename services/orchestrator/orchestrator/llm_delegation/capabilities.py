@@ -82,10 +82,10 @@ _CAPABILITY_CATALOG: dict[tuple[str, str], ModelCapabilities] = {
     ),
     (
         "gemini",
-        "gemini-4-helium",
+        "gemini-helium",
     ): ModelCapabilities(
         provider="gemini",
-        model="gemini-4-helium",
+        model="gemini-helium",
         context_window=1_048_576,
         max_output_tokens=65_536,
         supports_tools=True,
@@ -407,7 +407,7 @@ _MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("openai", "gpt-6.1-terrea"): "gpt-6.1-terra",
     ("openai", "openai-tiered"): "gpt-6.2-sol",
     ("gemini", "gemini-4-tiered"): "gemini-4-neon",
-    ("gemini", "gemini-helium"): "gemini-4-helium",
+    ("gemini", "gemini-4-helium"): "gemini-helium",
 }
 
 _CONFIRMED_PROVIDERS: dict[str, bool] = {}

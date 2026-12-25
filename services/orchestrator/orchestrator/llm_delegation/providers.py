@@ -36,6 +36,7 @@ from .config import (
     current_agent_id,
     current_mission_id,
     current_settings,
+    note_billed_usage,
 )
 from .health import (
     _record_provider_health,
@@ -422,6 +423,7 @@ async def _call_openai(
         body = response.json()
     except ValueError:
         return None
+    _note_openai_usage(model, body)
     text = _extract_openai_text(body)
     parsed = _extract_decision_payload(text)
     if isinstance(parsed, dict):
@@ -438,6 +440,47 @@ async def _call_openai(
         if isinstance(input_details, dict):
             parsed["__cached_input_tokens__"] = int(input_details.get("cached_tokens", 0) or 0)
     return parsed
+
+
+def _usage_dict(body: Any, key: str) -> dict[str, Any]:
+    usage = body.get(key) if isinstance(body, dict) else None
+    return usage if isinstance(usage, dict) else {}
+
+
+def _note_openai_usage(model: str, body: Any) -> None:
+    usage = _usage_dict(body, "usage")
+    details = usage.get("input_tokens_details") or usage.get("prompt_tokens_details") or {}
+    note_billed_usage(
+        "openai",
+        model,
+        usage.get("input_tokens") or usage.get("prompt_tokens"),
+        usage.get("output_tokens") or usage.get("completion_tokens"),
+        cached_input_tokens=details.get("cached_tokens") if isinstance(details, dict) else 0,
+    )
+
+
+def _note_anthropic_usage(model: str, body: Any) -> None:
+    usage = _usage_dict(body, "usage")
+    note_billed_usage(
+        "anthropic",
+        model,
+        usage.get("input_tokens"),
+        usage.get("output_tokens"),
+        cached_input_tokens=usage.get("cache_read_input_tokens"),
+        cache_write_tokens=usage.get("cache_creation_input_tokens"),
+    )
+
+
+def _note_gemini_usage(model: str, body: Any) -> None:
+    usage = _usage_dict(body, "usageMetadata")
+    note_billed_usage(
+        "gemini",
+        model,
+        usage.get("promptTokenCount"),
+        # Gemini reports thinking apart from the answer and bills both as output.
+        int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0),
+        cached_input_tokens=usage.get("cachedContentTokenCount"),
+    )
 
 
 async def _call_ollama(
@@ -627,6 +670,7 @@ async def _call_anthropic(
         body = response.json()
     except ValueError:
         return None
+    _note_anthropic_usage(model, body)
     text = _extract_anthropic_text(body)
     if body.get("stop_reason") == "max_tokens":
         _LAST_REPLY_TRUNCATED.set(True)
@@ -657,6 +701,8 @@ async def _call_gemini(
 
     if str(model or "").strip().lower() in {"", "auto", "tiered", "gemini-4-tiered"}:
         model = "gemini-4-neon"
+    elif model == "gemini-4-helium":
+        model = "gemini-helium"  # the id settings saved before 2026-12-25; Google has no "4" in it
     vault_map = current_vault_secrets.get() or {}
     gemini_api_key = vault_map.get("gemini_api_key") or _pkg().GEMINI_API_KEY
     if not gemini_api_key:
@@ -753,6 +799,7 @@ async def _call_gemini(
         body = response.json()
     except ValueError:
         return None
+    _note_gemini_usage(model, body)
     text = _extract_gemini_text(body)
     parsed = _extract_decision_payload(text)
     _LAST_REPLY_TRUNCATED.set(False)
@@ -802,6 +849,7 @@ async def _call_gemini(
                 more_body = more.json()
             except ValueError:
                 break
+            _note_gemini_usage(model, more_body)
             more_text, finish_reason = _gemini_raw_text(more_body)
             _more_meta = more_body.get("usageMetadata") if isinstance(more_body, dict) else None
             if isinstance(_more_meta, dict):

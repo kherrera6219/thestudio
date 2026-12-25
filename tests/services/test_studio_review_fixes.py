@@ -39,25 +39,25 @@ RATES = cost.Rates(video_per_second=0.5)
 REF = {"bytesBase64Encoded": "AA==", "mimeType": "image/png"}
 
 
-# --- 1. Veo bills 8 s when reference images are sent ---------------------------
+# --- 1. The estimate is the clip length the model bills ---------------------------
 
 
-def test_veo_estimate_matches_the_billed_length() -> None:
+def test_video_estimate_matches_the_billed_length() -> None:
     plain = mp.MediaRequest(kind=mp.MediaKind.VIDEO, prompt="x", duration_s=4)
     with_refs = mp.MediaRequest(
         kind=mp.MediaKind.VIDEO, prompt="x", duration_s=4, options={"reference_images": [REF]}
     )
-    assert gemini.video_seconds(plain) == 4 and gemini.video_seconds(with_refs) == 8
+    assert gemini.video_seconds(plain) == gemini.video_seconds(with_refs) == 4
     provider = gemini.GeminiMediaProvider(mp.MediaKind.VIDEO, api_key="k", rates=RATES)
     assert provider.estimate_cost(plain) == pytest.approx(2.0)
-    assert provider.estimate_cost(with_refs) == pytest.approx(4.0)
+    assert provider.estimate_cost(with_refs) == pytest.approx(2.0)
 
 
 def test_shot_list_estimate_prices_billed_clip_lengths() -> None:
-    assert cost.billed_clip_seconds(3, with_references=False) == 4
-    assert cost.billed_clip_seconds(5, with_references=False) == 6
-    assert cost.billed_clip_seconds(5, with_references=True) == 8
-    assert cost.billed_clip_seconds(12, with_references=False) == 8
+    assert cost.billed_clip_seconds(2) == 3
+    assert cost.billed_clip_seconds(5) == 5
+    assert cost.billed_clip_seconds(5.1) == 6
+    assert cost.billed_clip_seconds(40) == 15
 
 
 # --- 2. A paid job is charged even when it leaves no asset ------------------------

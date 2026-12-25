@@ -22,6 +22,8 @@ from typing import Any, Final
 LINGER_S: Final[float] = 12.0
 
 current_production: ContextVar[str] = ContextVar("studio_current_production", default="")
+# Work for the studio itself, such as the benchmark: paid for, but by no production.
+current_studio_work: ContextVar[bool] = ContextVar("studio_current_studio_work", default=False)
 
 _lock = threading.Lock()
 _running: dict[tuple[str, str], int] = {}
@@ -36,6 +38,16 @@ def for_production(production_id: str) -> Iterator[None]:
         yield
     finally:
         current_production.reset(token)
+
+
+@contextmanager
+def studio_work() -> Iterator[None]:
+    """Count the paid calls inside toward the monthly cap although no production owns them."""
+    token = current_studio_work.set(True)
+    try:
+        yield
+    finally:
+        current_studio_work.reset(token)
 
 
 @contextmanager

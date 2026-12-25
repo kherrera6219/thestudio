@@ -1,8 +1,8 @@
 # Step 05 — First Production
 
 Document number: TS-1.06  
-Document version: 2.2  
-Last updated: 2026-12-24  
+Document version: 2.3  
+Last updated: 2026-12-25  
 Status: Canonical  
 Audience: Operators
 
@@ -19,7 +19,7 @@ use. Each provider bills API calls separately, so create API keys with billing t
 
 | Provider | What the studio uses it for | Where to get a key | Needed? |
 |---|---|---|---|
-| Google Gemini API | Writing and review, Veo video, Imagen frames, Gemini TTS voices, Lyria music | Google AI Studio, API keys (billing on the project) | Yes |
+| Google Gemini API | Writing and review, Omni video, Nano Banana frames, Gemini TTS voices, Lyria music | Google AI Studio, API keys (billing on the project) | Yes |
 | xAI | Grok Imagine, the second video model (long, VFX and animation shots) | xAI console, API keys | Optional |
 | ElevenLabs | Sound effects and ambience under each shot | ElevenLabs, Developers, API keys (starts with `sk_`) | Optional |
 

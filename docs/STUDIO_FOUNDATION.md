@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.5
-Last updated: 2026-12-24
+Document version: 2.6
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -148,7 +148,7 @@ the studio roster is the only one.
   and the Art Reviewer do not see their own earlier verdicts, and Legal sees no sheet or guides.
 - **Models.** Each role has a tier (`studio/roster.py` `STUDIO_MODEL_TIER`): flagship,
   advanced or economy, from the build plan. It resolves to a model the same way the
-  factory's tiers do (Gemini 4 Carbon, Neon or Hydrogen; the matching OpenAI and Claude
+  factory's tiers do (Gemini 4 Carbon, Gemini 4 Neon or Gemini Helium; the matching OpenAI and Claude
   tiers when those are selected). Per-role overrides in Settings accept studio ids.
 - **Build status.** `ONLINE_IN_BUILD_PR` records the PR in which each role starts real
   work. The Agents page labels roles whose PR has not landed as planned.
@@ -183,10 +183,13 @@ edit with `PUT .../shot-plan`.
 
 ## Media providers (build-out PR 5)
 
-Gemini API is the first real provider (`studio/providers/gemini.py`): Imagen 4 for images,
-Veo 3.1 Fast for video (4, 6 or 8 s clips; 1080p and 4k need 8 s), Gemini TTS for voice
-(24 kHz PCM, stored as WAV) and Lyria 3.5 for music. Model ids are settings
-(`STUDIO_GEMINI_*_MODEL`) because preview ids change. `STUDIO_MEDIA_PROVIDER=dry-run`
+Gemini API is the first real provider (`studio/providers/gemini.py`): Nano Banana
+2.1 for images, Omni 1.2 Flash for video (whole seconds, 3 to 15; speech and sound included),
+Gemini 3.8 Flash TTS for voice (WAV) and Lyria 3.5 for music, all through the Interactions
+API with `store: false`. Model ids are settings (`STUDIO_GEMINI_*_MODEL`). A setting that
+names a model Google has shut down shows a warning in Settings and is never called.
+Clips are asked for in 1080p; Omni enlarges them to that size itself, and Grok Imagine films
+1080p natively but stops at 720p for shots with reference images. `STUDIO_MEDIA_PROVIDER=dry-run`
 swaps in placeholders with no network and no cost.
 
 - **Keys.** `gemini_api_key` in the request's `vault`, else `GEMINI_API_KEY`. Never stored.
@@ -206,7 +209,7 @@ swaps in placeholders with no network and no cost.
   `POST .../storyboard/generate` turns the script's planned frames into images.
 
 Sound effects come from ElevenLabs (added after PR 13, see "Sound pass" below); lip sync
-still relies on Veo's native dialogue audio. The console Settings panel for this
+still relies on the video model's own dialogue audio. The console Settings panel for this
 lands with the studio console (PR 9). Live adapter tests run only with
 `STUDIO_LIVE_MEDIA_TESTS=1` and a real key.
 
@@ -229,7 +232,10 @@ Spend is reserved before every job (`storage_spend.py`, table `studio_spend_rese
 A reservation counts against the production cap together with spend already charged, and
 against `STUDIO_MONTHLY_CAP_USD` across every production in the calendar month (UTC). A
 refused reservation stops the shoot before the provider is called; the finished asset
-settles the reservation at the actual cost, and a failed job releases it.
+settles the reservation at the actual cost, and a failed job releases it. Text calls (the
+Producer chat, writing, Legal, QC) reserve and settle the same way from the tokens the
+provider reports (`studio_text_spend.py`), also while the brief is a draft; the benchmark
+counts toward the monthly cap alone.
 `GET /internal/studio/spend?period=YYYY-MM` shows settled, held and remaining spend.
 
 ## Render, masters and screening (build-out PR 7)
@@ -366,7 +372,7 @@ PR 10 removes the software factory in three slices.
   `XAI-API-KEY`) or in `XAI_API_KEY`. The registry now holds several providers per kind;
   the first is the default and a request can name another.
 - **Routing.** `studio/routing.py` sends each shot to a model by type: dialogue to Gemini
-  (Veo generates the speech), clips over 8 s, visual effects and animation to Grok Imagine,
+  (Omni generates the speech), clips over 8 s, visual effects and animation to Grok Imagine,
   photoreal and stylized to Gemini. `STUDIO_VIDEO_ROUTES` overrides the table, and a
   missing provider falls back to the default. Visual-effects shots (the writer marks them
   `"vfx": true`) belong to the VFX Specialist, who comes online in this PR, so every role in

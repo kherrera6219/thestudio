@@ -37,7 +37,7 @@ def vault():
     ("agent_id", "gemini", "openai", "claude"),
     [
         ("STUDIO-02-DIRECTOR", "gemini-4-carbon", "gpt-6.3-astra", "claude-fable-5-2"),
-        ("STUDIO-29-LINE-PRODUCER", "gemini-4-hydrogen", "gpt-6-luna", "claude-haiku-5-5"),
+        ("STUDIO-29-LINE-PRODUCER", "gemini-helium", "gpt-6-luna", "claude-haiku-5-5"),
         ("STUDIO-01-PRODUCER", "gemini-4-neon", "gpt-6.2-sol", "claude-opus-5-5"),
         ("STUDIO-99-UNKNOWN", "gemini-4-neon", "gpt-6.2-sol", "claude-opus-5-5"),
     ],

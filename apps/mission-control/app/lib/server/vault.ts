@@ -25,7 +25,6 @@ type VaultModel =
   | "gemini-4-tiered"
   | "gemini-4-carbon"
   | "gemini-4-neon"
-  | "gemini-4-helium"
   | "gemini-helium"
   | "gemini-4-hydrogen"
   | "gemini-4-argon"
@@ -182,7 +181,7 @@ function normalizeModel(value: string | undefined, provider: VaultProvider): Vau
   if (candidate === "gemini-4-tiered") return "gemini-4-tiered";
   if (candidate === "gemini-4-carbon") return "gemini-4-carbon";
   if (candidate === "gemini-4-neon") return "gemini-4-neon";
-  if (candidate === "gemini-4-helium" || candidate === "gemini-helium") return "gemini-4-helium";
+  if (candidate === "gemini-4-helium" || candidate === "gemini-helium") return "gemini-helium";
   if (candidate === "gemini-4-hydrogen") return "gemini-4-hydrogen";
   if (SUPERSEDED_GEMINI_MODELS.has(candidate)) return CURRENT_GEMINI_MODEL;
   if (candidate === "gemini-4-argon") return "gemini-4-argon";
@@ -1004,7 +1003,7 @@ export async function preflightProviderCall(
 
     if (normalizedProvider === "gemini") {
       const candidateModel = resolvedModel || CURRENT_GEMINI_MODEL;
-      const geminiModel = candidateModel === "gemini-4-tiered" ? "gemini-4-hydrogen" : candidateModel;
+      const geminiModel = candidateModel === "gemini-4-tiered" ? "gemini-helium" : candidateModel;
 
       const response = await fetchWithTimeout(
         `${GEMINI_BASE_URL}/models/${geminiModel}:generateContent`,

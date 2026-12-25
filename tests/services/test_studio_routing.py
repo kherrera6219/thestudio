@@ -258,9 +258,7 @@ def test_xai_posts_polls_and_downloads(monkeypatch) -> None:
     assert (
         seen[0].url.host == "api.grok.com" and seen[0].headers["authorization"] == "Bearer xai-test"
     )
-    assert (
-        body["duration"] == 6 and body["aspect_ratio"] == "9:16" and body["resolution"] == "1080p"
-    )
+    assert body["duration"] == 6 and body["aspect_ratio"] == "9:16" and body["resolution"] == "720p"
     assert body["model"] == "grok-imagine-video-1.5"
     assert len(body["reference_images"]) == 3
     assert body["reference_images"][0]["url"] == "data:image/jpeg;base64,QUJD"
@@ -269,6 +267,14 @@ def test_xai_posts_polls_and_downloads(monkeypatch) -> None:
         result.metadata["billed_by_provider"] is True and result.metadata["request_id"] == "req-1"
     )
     assert result.provider == "xai" and result.mime_type == "video/mp4"
+
+
+def test_xai_prices_the_size_it_films() -> None:
+    provider = xai.XaiVideoProvider(api_key="k", video_per_second=0.25, video_720p_per_second=0.14)
+    refs = {"reference_images": [{"bytesBase64Encoded": "WA=="}]}
+    assert provider.estimate_cost(_video(duration_s=10)) == 2.5
+    # Grok Imagine stops at 720p when it is given reference images.
+    assert provider.estimate_cost(_video(duration_s=10, options=refs)) == 1.4
 
 
 def test_xai_defaults_and_estimate(monkeypatch) -> None:
@@ -283,7 +289,7 @@ def test_xai_defaults_and_estimate(monkeypatch) -> None:
     body = json.loads(seen[0].content)
     assert str(seen[0].url) == "https://xai.example/v2/videos/generations"
     assert (
-        body["duration"] == 15 and body["aspect_ratio"] == "16:9" and body["resolution"] == "720p"
+        body["duration"] == 15 and body["aspect_ratio"] == "16:9" and body["resolution"] == "1080p"
     )
     assert "reference_images" not in body
     assert result.model == "grok-imagine-video-1.5-lite"

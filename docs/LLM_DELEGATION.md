@@ -1,8 +1,8 @@
 # LLM Delegation Layer
 
 Document number: TS-4.04
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, Architects
 
@@ -36,7 +36,7 @@ set (dry runs are exempt).
 | `__init__.py` | Re-exports the public functions |
 | `agents.py` | Role lookup, persona system prompt, and the provider/model recommendation from `agent_integrations.build_agent_integration_record` |
 | `providers.py` | HTTP calls (`_call_gemini`, `_call_openai`, `_call_anthropic`, `_call_ollama`), `_post_with_retry`, `_call_provider`, `_call_with_recommendation`, `_call_with_agent_system`, `check_user_input` |
-| `config.py` | Environment settings, `ContextVar`s (current settings, role, vault secrets), usage recording into `llm_usage_events` |
+| `config.py` | Environment settings, `ContextVar`s (current settings, role, vault secrets), usage recording into `llm_usage_events`, and `note_billed_usage`, which reports every answered call to the studio's spending caps |
 | `health.py` | Per-provider circuit breaker, health summary, startup provider preflight |
 | `capabilities.py` | Per-model limits: context window, output tokens, thinking and caching support |
 | `metrics.py` | `factory_llm_*` Prometheus metrics |
@@ -46,7 +46,7 @@ set (dry runs are exempt).
 
 With `GEMINI_MODEL=gemini-4-tiered` (the default) each role's tier picks its model:
 flagship roles use `gemini-4-carbon`, advanced roles `gemini-4-neon`, economy roles
-`gemini-4-hydrogen`. A per-role override can be set in the console vault (provider and
+`gemini-helium`. A per-role override can be set in the console vault (provider and
 model per `STUDIO-NN-…` slot). `LLM_PROVIDER` pins one provider; when pinned, a failed call
 does not cascade to another provider.
 
