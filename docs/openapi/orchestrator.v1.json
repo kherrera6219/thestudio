@@ -519,6 +519,14 @@
       },
       "ProduceRequest": {
         "properties": {
+          "film_without": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Film Without",
+            "type": "array"
+          },
           "redo_references": {
             "items": {
               "type": "string"
@@ -811,6 +819,14 @@
       },
       "ShootRequest": {
         "properties": {
+          "film_without": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Film Without",
+            "type": "array"
+          },
           "max_parallel": {
             "default": 3,
             "maximum": 8.0,
@@ -2381,7 +2397,7 @@
     },
     "/internal/productions/{production_id}/assets/{asset_id}/content": {
       "get": {
-        "description": "The stored bytes of one asset, for the player.",
+        "description": "The stored bytes of one asset, or the ``Range`` a player asks for, as a stream.",
         "operationId": "get_asset_content_internal_productions__production_id__assets__asset_id__content_get",
         "parameters": [
           {

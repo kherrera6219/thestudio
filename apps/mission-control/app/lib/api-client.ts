@@ -167,7 +167,12 @@ async function parseError(response: Response): Promise<ParsedError> {
       "message" in payload.detail &&
       typeof (payload.detail as { message?: unknown }).message === "string"
     ) {
-      return normalizeApiErrorMessage((payload.detail as { message: string }).message);
+      const { message, ...rest } = payload.detail as { message: string } & Record<string, unknown>;
+      // A refused brief lists what to fix next to its message.
+      const issues = [rest.brief_issues, rest.rights_issues]
+        .flatMap((list) => (Array.isArray(list) ? list : []))
+        .filter((issue): issue is string => typeof issue === "string");
+      return normalizeApiErrorMessage(issues.length > 0 ? `${message}: ${issues.join("; ")}` : message);
     }
   } catch {
     // ignore
@@ -421,6 +426,8 @@ export type StudioMaster = {
   created_at: string;
   metadata: {
     platform?: string;
+    /** Which render of the film this cut is from. */
+    revision?: number;
     aspect_ratio?: string;
     technical_issues?: string[];
     measurements?: { integrated_lufs?: number | null; true_peak_db?: number | null };
@@ -626,6 +633,15 @@ export type StudioArtDecision = {
   issues: string[];
 };
 
+/** A reference with no picture, after trying; nothing is filmed until a person decides. */
+export type StudioMissingReference = {
+  reference: string;
+  missing: true;
+  /** The stored picture is gone, so it has to be made again. */
+  remake?: boolean;
+  reason: string;
+};
+
 export type StudioRunState = {
   production_id: string;
   status: string;
@@ -704,14 +720,21 @@ export async function approveStudioEstimate(productionId: string, costCapUsd: nu
   return postJson(productionPath(productionId, "/approve-estimate"), { cost_cap_usd: costCapUsd }, 30_000);
 }
 
-/** Start or continue the run. `redoReferences` names references to make again first. */
+/**
+ * Start or continue the run. `redoReferences` names references to make again first, and
+ * `filmWithout` the ones to go without.
+ */
 export async function startStudioProduction(
   productionId: string,
   redoReferences: string[] = [],
+  filmWithout: string[] = [],
 ): Promise<{ running: boolean; status: string }> {
   return postJson(
     productionPath(productionId, "/produce"),
-    redoReferences.length > 0 ? { redo_references: redoReferences } : {},
+    {
+      ...(redoReferences.length > 0 ? { redo_references: redoReferences } : {}),
+      ...(filmWithout.length > 0 ? { film_without: filmWithout } : {}),
+    },
     30_000,
   );
 }

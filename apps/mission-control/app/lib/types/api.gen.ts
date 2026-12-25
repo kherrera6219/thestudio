@@ -749,6 +749,8 @@ export interface components {
         };
         /** ProduceBody */
         ProduceBody: {
+            /** Film Without */
+            film_without?: string[];
             /** Redo References */
             redo_references?: string[];
             /** Vault */

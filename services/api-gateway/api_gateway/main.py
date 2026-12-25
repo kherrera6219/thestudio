@@ -1098,7 +1098,11 @@ async def _security_and_rate_limit(request: Request, call_next):
     response.headers["Content-Security-Policy"] = (
         "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     )
-    response.headers["Cache-Control"] = "no-store"
+    if path.endswith("/content"):
+        # The media route says how long the browser may keep a clip. Its errors don't.
+        response.headers.setdefault("Cache-Control", "no-store")
+    else:
+        response.headers["Cache-Control"] = "no-store"
     response.headers["X-Correlation-Id"] = correlation_id
     trace_id = current_trace_id()
     if trace_id:
@@ -1197,6 +1201,12 @@ def _create_internal_client(timeout: float = 4.0) -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=timeout)
 
 
+STILL_WORKING_DETAIL = (
+    "This step is taking longer than the console waits. The studio is still working on it: "
+    "reload the page in a few minutes before you start it again."
+)
+
+
 async def _proxy_post_internal(
     path: str,
     *,
@@ -1213,6 +1223,10 @@ async def _proxy_post_internal(
                 params=params,
                 headers={"x-api-key": internal_key},
             )
+    except httpx.ReadTimeout as exc:
+        # The step was accepted and goes on in the orchestrator.
+        LOGGER.warning("orchestrator did not answer %s within %.0f s", path, timeout)
+        raise HTTPException(status_code=504, detail=STILL_WORKING_DETAIL) from exc
     except httpx.RequestError as exc:
         LOGGER.warning("orchestrator internal mutation failed for %s: %s", path, exc)
         raise HTTPException(status_code=502, detail="orchestrator unavailable") from exc
@@ -1226,7 +1240,7 @@ async def _proxy_post_internal(
         detail = payload.get("detail") if isinstance(payload, dict) else None
         raise HTTPException(
             status_code=response.status_code,
-            detail=str(detail or "orchestrator rejected request"),
+            detail=detail or "orchestrator rejected request",
         )
     if response.status_code >= 400:
         try:
@@ -1237,7 +1251,7 @@ async def _proxy_post_internal(
         detail = payload.get("detail") if isinstance(payload, dict) else None
         raise HTTPException(
             status_code=502,
-            detail=str(detail or "orchestrator internal write failed"),
+            detail=detail or "orchestrator internal write failed",
         )
     return response.json()
 
@@ -1313,7 +1327,7 @@ async def _proxy_get_internal(path: str, *, params: dict[str, Any] | None = None
         detail = err_payload.get("detail") if isinstance(err_payload, dict) else None
         raise HTTPException(
             status_code=response.status_code,
-            detail=str(detail or "orchestrator rejected request"),
+            detail=detail or "orchestrator rejected request",
         )
     if response.status_code >= 500:
         raise HTTPException(status_code=502, detail="orchestrator internal query failed")

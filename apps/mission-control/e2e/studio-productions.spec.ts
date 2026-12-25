@@ -315,3 +315,54 @@ test("a shoot stopped at its cap carries on once the cap is raised", async ({ pa
   await expect(page.getByRole("button", { name: "Carry on" })).toBeVisible();
   expect(approvals).toEqual([expect.objectContaining({ cost_cap_usd: 30 })]);
 });
+
+test("nothing is filmed without a reference picture until a person says so", async ({ page }) => {
+  const production: MockProduction = {
+    ...baseProduction("in_production"),
+    metadata: {
+      script: { status: "ready" },
+      pipeline: {
+        status: "needs_decision",
+        shoot: {
+          status: "needs_decision",
+          decisions: [
+            { reference: "character:mara", missing: true, remake: false, reason: "The image service did not answer." },
+            { reference: "location:workshop", missing: true, remake: true, reason: "Its picture is no longer in storage." },
+          ],
+        },
+      },
+    },
+  };
+  const runs: unknown[] = [];
+  await page.route("**/api/gateway/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/api\/gateway/, "");
+    if (path === `/v1/productions/${PID}`) {
+      return fulfillJson(route, 200, production);
+    }
+    if (path === `/v1/productions/${PID}/produce`) {
+      if (route.request().method() === "POST") {
+        runs.push(route.request().postDataJSON());
+      }
+      return fulfillJson(route, 200, { production_id: PID, status: "in_production", running: false, pipeline: {}, qc: {}, render: {} });
+    }
+    if (path === `/v1/productions/${PID}/assets`) {
+      return fulfillJson(route, 200, { assets: [] });
+    }
+    return fulfillJson(route, 404, { detail: "not mocked" });
+  });
+
+  await page.goto(`/productions/detail?id=${PID}`);
+  await expect(page.getByText("Some reference pictures are missing")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Missing references" })).toContainText("The image service did not answer.");
+  // "Carry on" would only stop here again.
+  await expect(page.getByRole("button", { name: "Carry on" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => runs.length).toBe(1);
+  await page.getByRole("button", { name: "Film without them" }).click();
+  await expect.poll(() => runs.length).toBe(2);
+  expect(runs).toEqual([
+    { redo_references: ["location:workshop"] },
+    { film_without: ["character:mara", "location:workshop"] },
+  ]);
+});

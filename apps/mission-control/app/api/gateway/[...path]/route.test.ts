@@ -4,6 +4,12 @@ import { deleteVaultSlot, upsertVaultSlot } from "../../../lib/server/vault";
 import { GET, POST } from "./route";
 
 const fetchMock = vi.fn<typeof fetch>();
+
+// The route's own long-waiting fetch; gateway-fetch.test.ts covers it.
+vi.mock("../../../lib/server/gateway-fetch", async (original) => ({
+  ...(await original<typeof import("../../../lib/server/gateway-fetch")>()),
+  gatewayFetch: (url: string, init: RequestInit) => fetchMock(url, init),
+}));
 const ORIGINAL_BYPASS = process.env.MISSION_CONTROL_BYPASS_AUTH;
 const ORIGINAL_SESSION_SECRET = process.env.MISSION_CONTROL_SESSION_SECRET;
 const ORIGINAL_ADMIN_KEY = process.env.MISSION_CONTROL_ADMIN_KEY;
@@ -103,6 +109,18 @@ describe("gateway proxy route", () => {
     );
 
     expect(response.status).toBe(500);
+  });
+
+  it("says the studio is still working when the answer takes too long", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    fetchMock.mockRejectedValueOnce(
+      new TypeError("fetch failed", { cause: { code: "UND_ERR_HEADERS_TIMEOUT" } }),
+    );
+
+    const response = await GET(new Request("http://localhost/api/gateway/health"), context(["health"]));
+
+    expect(response.status).toBe(504);
+    expect(((await response.json()) as { detail: string }).detail).toContain("still working");
   });
 
   it("returns 503 with a detail message when the backend is unreachable", async () => {

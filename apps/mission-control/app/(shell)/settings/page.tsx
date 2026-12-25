@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   isElectron,
   electronGetAppVersion,
@@ -340,6 +340,17 @@ export default function SettingsPage() {
 
   const AGENT_SLOT_PATTERN = /^(STUDIO|AGENT)-.+-API-KEY$/i;
 
+  // The panel closes itself after a save, unless another slot was opened meanwhile.
+  const closeTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
+  function closeEditPanelSoon() {
+    window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => {
+      setSlotMessage(null);
+      setEditPanelOpen(false);
+    }, 2000);
+  }
+
   async function saveVaultSlot() {
     if (!selectedSlot) { setSlotError("Select a slot before saving."); return; }
     const secret = slotSecretInput.trim();
@@ -363,7 +374,7 @@ export default function SettingsPage() {
           }),
         });
         setSlotMessage(`Updated model for ${selectedSlot.slotId}.`);
-        setTimeout(() => { setSlotMessage(null); setEditPanelOpen(false); }, 2000);
+        closeEditPanelSoon();
         await loadVaultAndAgents();
       } catch (requestError) {
         setSlotError(requestError instanceof Error ? requestError.message : "Unable to update slot model.");
@@ -379,6 +390,7 @@ export default function SettingsPage() {
       applyToAllAgents && AGENT_SLOT_PATTERN.test(selectedSlot.slotId)
         ? rows.filter((row) => AGENT_SLOT_PATTERN.test(row.slotId))
         : [selectedSlot];
+    let saved = 0;
     try {
       for (const target of targets) {
         await fetchJson<VaultMutationResponse>("/api/vault", {
@@ -391,6 +403,7 @@ export default function SettingsPage() {
             secret,
           }),
         });
+        saved += 1;
       }
       setSlotSecretInput("");
       setApplyToAllAgents(false);
@@ -398,10 +411,18 @@ export default function SettingsPage() {
         targets.length > 1 ? `Saved the key to ${targets.length} role slots.` : `Saved ${selectedSlot.slotId}.`,
       );
       // FIX #10: auto-close edit panel on success
-      setTimeout(() => { setSlotMessage(null); setEditPanelOpen(false); }, 2000);
+      closeEditPanelSoon();
       await loadVaultAndAgents();
     } catch (requestError) {
-      setSlotError(requestError instanceof Error ? requestError.message : "Unable to save slot.");
+      const reason = requestError instanceof Error ? requestError.message : "Unable to save slot.";
+      if (targets.length > 1) {
+        if (saved > 0) {
+          await loadVaultAndAgents(); // clears the message, so it comes first
+        }
+        setSlotError(`Saved the key to ${saved} of ${targets.length} role slots, then stopped: ${reason} Save again to finish.`);
+      } else {
+        setSlotError(reason);
+      }
     } finally {
       setSlotLoading(false);
     }
@@ -441,7 +462,7 @@ export default function SettingsPage() {
       });
       setSlotSecretInput("");
       setSlotMessage(`Cleared ${selectedSlot.slotId}.`);
-      setTimeout(() => { setSlotMessage(null); setEditPanelOpen(false); }, 2000);
+      closeEditPanelSoon();
       await loadVaultAndAgents();
     } catch (requestError) {
       setSlotError(requestError instanceof Error ? requestError.message : "Unable to clear slot.");
@@ -487,6 +508,7 @@ export default function SettingsPage() {
 
   // FIX #4: Open edit panel and scroll to it
   function openEditPanel(slotId: string) {
+    window.clearTimeout(closeTimerRef.current);
     const row = rows.find((candidate) => candidate.slotId === slotId);
     setSelectedSlotId(slotId);
     setSelectedModel(modelOptionFor(row?.model).model);

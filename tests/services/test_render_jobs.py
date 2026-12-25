@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import importlib
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -185,3 +187,15 @@ def test_object_store_put_file(tmp_path, monkeypatch) -> None:
     )
     assert stored == {"bucket": "studio", "key": "k", "etag": "", "url": "u/k"}
     assert calls[0][3] == {"ContentType": "video/mp4", "Metadata": {"production": "p"}}
+
+
+def test_a_tool_that_runs_out_of_time_says_so(jobs, monkeypatch) -> None:
+    def slow(argv, *, timeout_s, max_file_bytes, cwd):
+        raise subprocess.TimeoutExpired(argv, timeout_s)
+
+    monkeypatch.setattr(worker, "tools", lambda: {"ffmpeg": "/bin/ffmpeg", "ffprobe": "/bin/ffp"})
+    monkeypatch.setattr(worker, "run_tool", slow)
+    clip = base64.b64encode(b"clip").decode()
+    answer = jobs.post("/keyframes", json={"name": "a.mp4", "data": clip, "count": 3})
+    assert answer.status_code == 504
+    assert answer.json()["detail"] == "reading the media timed out after 60 seconds"

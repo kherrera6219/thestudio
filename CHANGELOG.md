@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.13
+Document version: 2.14
 Last updated: 2026-12-25
 Status: Canonical
 
@@ -10,6 +10,19 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Fixes from the code quality review (2026-12-25)
+
+- **Nothing is filmed when a reference picture is missing.** A failed picture is tried again. If it still fails, is refused, or can't be read from storage, the run stops before any video is paid for and asks: try again, or film without it. `POST .../produce` and `.../shoot` accept `film_without`.
+- **The screening room keeps productions apart.** A list of changes that arrives after you open another production no longer shows, or raises a cap, there.
+- **Long steps no longer look like an outage.** The console waits as long as the gateway does (it gave up after 5 minutes), and says the studio is still working when a step takes longer.
+- **One unreadable clip no longer stops the review of every other shot.** It is listed for a decision, and carrying on films it again.
+- Failed background runs are logged with their cause and shown in plain words. Database start-up failures are logged. A render tool that runs out of time answers 504 with the reason.
+- A brief that can't be locked shows what to fix. The audit page says when a source did not load. Saving one key to many roles says how far it got.
+- Videos are streamed in the parts the player asks for, instead of the whole file being loaded for every request.
+- The screening room opens on the whole film, not on a trailer or cutdown made after it.
+- Protocol bus: a message refused because the queue is full can be sent again, and the failed-message list has working pages.
+- Settings: saving one key no longer closes the panel of the next one.
 
 ### Current Google models, 1080p clips and full spending caps (2026-12-25)
 

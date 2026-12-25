@@ -45,6 +45,14 @@ class RenderFailed(RuntimeError):
     """The render worker refused or failed the job."""
 
 
+class UnreadableMedia(RenderFailed):
+    """The worker could not read a file it was given, so trying again won't help."""
+
+
+class MissingMedia(ProductionError):
+    """A stored file is gone from object storage."""
+
+
 class RenderClient(Protocol):
     async def render(self, payload: dict[str, Any]) -> dict[str, Any]: ...
 
@@ -147,7 +155,8 @@ def _raise_for(response: Any) -> None:
             detail = response.json().get("detail")
         except ValueError:
             detail = response.text[:300]
-        raise RenderFailed(f"render worker answered {response.status_code}: {detail}")
+        message = f"render worker answered {response.status_code}: {detail}"
+        raise (UnreadableMedia if response.status_code == 422 else RenderFailed)(message)
 
 
 def default_client() -> HttpRenderClient:
@@ -175,8 +184,21 @@ def load_bytes(settings: Any, uri: str) -> bytes:
         raise ProductionError(f"asset {uri} is not in object storage")
     data = object_store.get_object(settings, key)
     if not data:
-        raise ProductionError(f"asset {uri} is missing from object storage")
+        raise MissingMedia(f"asset {uri} is missing from object storage")
     return data
+
+
+def open_media(settings: Any, uri: str, byte_range: str | None = None) -> Any:
+    """Open an asset, or one range of it, to stream to a player."""
+    from . import object_store
+
+    key = _key_of(uri)
+    if not key:
+        raise ProductionError(f"asset {uri} is not in object storage")
+    opened = object_store.open_object(settings, key, object_store.single_range(byte_range))
+    if opened is None:
+        raise MissingMedia(f"asset {uri} is missing from object storage")
+    return opened
 
 
 def _put(

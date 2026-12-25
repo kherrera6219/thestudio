@@ -201,6 +201,14 @@
       },
       "ProduceBody": {
         "properties": {
+          "film_without": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Film Without",
+            "type": "array"
+          },
           "redo_references": {
             "items": {
               "type": "string"

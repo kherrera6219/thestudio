@@ -459,6 +459,15 @@ def storage(monkeypatch):
 
     monkeypatch.setattr(object_store, "put_object", put)
     monkeypatch.setattr(object_store, "get_object", lambda settings, key: stored.get(key))
+    monkeypatch.setattr(
+        object_store,
+        "open_object",
+        lambda settings, key, byte_range=None: (
+            object_store.OpenObject(iter([stored[key]]), len(stored[key]), None)
+            if key in stored
+            else None
+        ),
+    )
     return stored
 
 
@@ -675,11 +684,39 @@ def test_asset_content_errors(client, db, storage, monkeypatch) -> None:
     )
     real = sp.record_asset(None, pid, kind="image", uri="s3://studio/x.png", mime_type="image/png")
 
-    def down(settings, key):
+    def down(settings, key, byte_range=None):
         raise RuntimeError("storage down")
 
-    monkeypatch.setattr(object_store, "get_object", down)
-    assert (
-        client.get(f"/internal/productions/{pid}/assets/{real['asset_id']}/content").status_code
-        == 503
-    )
+    path = f"/internal/productions/{pid}/assets/{real['asset_id']}/content"
+    monkeypatch.setattr(object_store, "open_object", down)
+    assert client.get(path).status_code == 503
+    monkeypatch.setattr(object_store, "open_object", lambda *_args: None)
+    assert client.get(path).status_code == 404
+
+
+def test_asset_content_streams_the_range_a_player_asks_for(client, db, monkeypatch) -> None:
+    pid = client.post("/internal/productions", json={"title": "P"}).json()["production_id"]
+    asset = sp.record_asset(None, pid, kind="video", uri="s3://studio/v.mp4", mime_type="video/mp4")
+    asked: list[str | None] = []
+
+    def open_object(settings, key, byte_range=None):
+        asked.append(byte_range)
+        if byte_range == "bytes=99-":
+            raise object_store.RangeNotSatisfiable(8)
+        if byte_range:
+            return object_store.OpenObject(iter([b"f", b"t"]), 2, "bytes 4-5/8")
+        return object_store.OpenObject(iter([b"....", b"ftyp"]), 8, None)
+
+    monkeypatch.setattr(object_store, "open_object", open_object)
+    path = f"/internal/productions/{pid}/assets/{asset['asset_id']}/content"
+    part = client.get(path, headers={"Range": "bytes=4-5"})
+    assert part.status_code == 206 and part.content == b"ft"
+    assert part.headers["content-range"] == "bytes 4-5/8"
+    whole = client.get(path)
+    assert whole.status_code == 200 and whole.content == b"....ftyp"
+    assert whole.headers["accept-ranges"] == "bytes" and whole.headers["content-length"] == "8"
+    late = client.get(path, headers={"Range": "bytes=99-"})
+    assert late.status_code == 416 and late.headers["content-range"] == "bytes */8"
+    # Several ranges, or a malformed one, get the whole file.
+    assert client.get(path, headers={"Range": "bytes=0-1,4-5"}).status_code == 200
+    assert asked == ["bytes=4-5", None, "bytes=99-", None]

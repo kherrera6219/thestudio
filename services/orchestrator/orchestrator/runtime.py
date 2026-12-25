@@ -67,8 +67,14 @@ async def ensure_runtime_ready(app: FastAPI) -> tuple[bool, bool]:
             try:
                 await asyncio.to_thread(storage.ensure_db_schema, settings)
                 db_ready = True
-            except Exception:
+                app.state.db_error = None
+            except Exception as exc:
                 db_ready = False
+                # The self-heal loop comes back every few seconds: log each new cause once.
+                cause = f"{type(exc).__name__}: {exc}"
+                if getattr(app.state, "db_error", None) != cause:
+                    app.state.db_error = cause
+                    LOGGER.exception("the database is not ready; trying again")
             app.state.db_ready = db_ready
             if db_ready:
                 await asyncio.to_thread(_publish_playbooks, settings)

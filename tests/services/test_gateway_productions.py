@@ -66,6 +66,8 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
         "a1": httpx.Response(200, content=b"....ftyp", headers={"content-type": "video/mp4"}),
         "a2": httpx.Response(404, json={"detail": "asset not found"}),
         "a3": httpx.Response(503, json={"detail": "down"}),
+        "a5": httpx.Response(206, content=b"ft", headers={"content-range": "bytes 4-5/8"}),
+        "a6": httpx.Response(416, headers={"content-range": "bytes */8"}),
     }
     seen: list[httpx.Request] = []
 
@@ -84,11 +86,16 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
     assert ok.status_code == 200 and ok.content == b"....ftyp"
     assert ok.headers["content-type"] == "video/mp4" and seen[0].headers["x-api-key"] == "internal"
     assert ok.headers["accept-ranges"] == "bytes"
-    part = client.get("/v1/productions/p1/assets/a1/content", headers={"Range": "bytes=4-5"})
+    assert ok.headers["cache-control"] == "private, max-age=300"
+    # The range is passed on, so only the part the player needs is read.
+    part = client.get("/v1/productions/p1/assets/a5/content", headers={"Range": "bytes=4-5"})
+    assert seen[-1].headers["range"] == "bytes=4-5"
     assert part.status_code == 206 and part.content == b"ft"
     assert part.headers["content-range"] == "bytes 4-5/8"
-    late = client.get("/v1/productions/p1/assets/a1/content", headers={"Range": "bytes=8-"})
+    late = client.get("/v1/productions/p1/assets/a6/content", headers={"Range": "bytes=8-"})
     assert late.status_code == 416 and late.headers["content-range"] == "bytes */8"
+    gone = client.get("/v1/productions/p1/assets/a2/content")
+    assert gone.headers["cache-control"] == "no-store"
     assert client.get("/v1/productions/p1/assets/a2/content").status_code == 404
     assert client.get("/v1/productions/p1/assets/a3/content").status_code == 502
     assert client.get("/v1/productions/p1/assets/a4/content").status_code == 502
@@ -149,7 +156,7 @@ def test_console_production_steps(api) -> None:
     assert calls[-1] == (
         "POST",
         "/internal/productions/p1/produce",
-        {"vault": vault, "redo_references": [], "wait": False},
+        {"vault": vault, "redo_references": [], "film_without": [], "wait": False},
     )
     client.post("/v1/productions/p1/produce", json={"redo_references": ["character:pip"]})
     assert calls[-1][2]["redo_references"] == ["character:pip"]
@@ -276,3 +283,29 @@ def test_least_privilege_and_rate_limit(monkeypatch) -> None:
         gateway.app.state.redis_ready = True
         assert client.post("/v1/productions", json={"title": "x"}).status_code == 201
         assert client.post("/v1/productions", json={"title": "x"}).status_code == 429
+
+
+def test_errors_keep_their_details_and_a_slow_step_is_not_an_outage(monkeypatch) -> None:
+    refused = {"message": "the brief can't lock yet", "brief_issues": ["add a logline"]}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/script"):
+            raise httpx.ReadTimeout("slow")
+        if request.url.path.endswith("/producer"):
+            raise httpx.ConnectError("refused")
+        return httpx.Response(409, json={"detail": refused})
+
+    monkeypatch.setattr(gateway, "_require_internal_service_api_key", lambda: "internal")
+    monkeypatch.setattr(
+        gateway,
+        "_create_internal_client",
+        lambda timeout: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    monkeypatch.setattr(gateway, "_require_mutation_access", lambda **_kwargs: None)
+    client = TestClient(gateway.app)
+    locked = client.post("/v1/productions/p1/lock-brief", json={"cost_cap_usd": 5})
+    assert locked.status_code == 409 and locked.json()["detail"] == refused
+    slow = client.post("/v1/productions/p1/script", json={})
+    assert slow.status_code == 504 and "still working" in slow.json()["detail"]
+    down = client.post("/v1/productions/p1/producer", json={"message": "hi"})
+    assert down.status_code == 502

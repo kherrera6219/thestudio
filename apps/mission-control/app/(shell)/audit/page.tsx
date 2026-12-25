@@ -101,6 +101,7 @@ export default function AuditPage() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState<string[]>([]);
   const [lastFetchAt, setLastFetchAt] = useState<string | null>(null);
   const [category, setCategory] = useState<CategoryFilter>("ALL");
   const [search, setSearch] = useState("");
@@ -118,6 +119,13 @@ export default function AuditPage() {
         listOperationsEvents(100),
       ]);
 
+      const failed = [
+        productions.status === "rejected" ? "productions" : "",
+        alerts.status === "rejected" ? "alerts" : "",
+        events.status === "rejected" ? "production changes" : "",
+      ].filter(Boolean);
+      setMissing(failed);
+
       const productionList = productions.status === "fulfilled" ? productions.value : [];
       const titles = new Map(productionList.map((p) => [p.production_id, p.title] as const));
       const productionEntries = productionList.map(productionToEntry);
@@ -132,14 +140,8 @@ export default function AuditPage() {
         (a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime(),
       );
 
-      if (all.length === 0) {
-        setError(
-          productions.status === "rejected" &&
-          alerts.status === "rejected" &&
-          events.status === "rejected"
-            ? "All audit data sources are unavailable. Start the local runtime to populate this log."
-            : null,
-        );
+      if (failed.length === 3) {
+        setError("All audit data sources are unavailable. Start the local runtime to populate this log.");
       }
 
       setEntries(all);
@@ -274,6 +276,11 @@ export default function AuditPage() {
           />
         </div>
 
+        {!error && missing.length > 0 && (
+          <SystemMessage tone="warning" title="This log is incomplete">
+            These could not be loaded: {missing.join(", ")}. Refresh to try again.
+          </SystemMessage>
+        )}
         {error && (
           <SystemMessage tone="critical" title="Audit data unavailable">
             {error}

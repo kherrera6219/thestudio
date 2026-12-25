@@ -19,6 +19,8 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.14 | 2026-12-25 | CHANGELOG.md | Fixes from the code quality review |
+| TS-0.09 | 2.7 | 2026-12-25 | docs/STUDIO_FOUNDATION.md | Missing reference pictures stop the shoot |
 | TS-0.01 | 3.1 | 2026-12-25 | README.md | Google models of December 2026 |
 | TS-6.02 | 2.5 | 2026-12-25 | AGENTS.md | Google models of December 2026; text calls count toward the caps |
 | TS-2.03 | 2.1 | 2026-12-25 | docs/ARCHITECTURE_DIAGRAMS.md | Google models of December 2026 |

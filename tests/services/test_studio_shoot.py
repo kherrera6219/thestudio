@@ -260,6 +260,15 @@ def storage(monkeypatch):
 
     monkeypatch.setattr(object_store, "put_object", put)
     monkeypatch.setattr(object_store, "get_object", lambda settings, key: stored.get(key))
+    monkeypatch.setattr(
+        object_store,
+        "open_object",
+        lambda settings, key, byte_range=None: (
+            object_store.OpenObject(iter([stored[key]]), len(stored[key]), None)
+            if key in stored
+            else None
+        ),
+    )
     return stored
 
 
@@ -324,15 +333,72 @@ def test_shoot_failures_and_decisions(db, storage, legal_clear) -> None:
     provider = _Provider(
         always_fail=["Pip shot 1", "workshop, no people"], refuse=["Pip shot 3", "Mara, a girl"]
     )
-    report = _shoot(pid, provider)
+    held = _shoot(pid, provider)
+    # Neither a refused nor a failed reference may be left out without asking.
+    assert held["status"] == "needs_decision" and held["shots_generated"] == 0
+    assert {d["reference"] for d in held["decisions"] if d["missing"]} == {
+        "character:mara",
+        "location:workshop",
+    }
+    failed = [f for f in held["failures"] if f["reference"] == "location:workshop"]
+    assert [f["attempt"] for f in failed] == [1, 2]
+    assert not [r for r in provider.requests if r.kind is mp.MediaKind.VIDEO]
+
+    # A person films without them. The choice holds for later runs of the same production.
+    report = _shoot(pid, provider, film_without=["character:mara", "location:workshop"])
     assert report["status"] == "needs_decision"
-    reasons = {d.get("shot_id") or d.get("reference") for d in report["decisions"]}
-    assert reasons == {"s3", "character:mara"}
-    failed = [f for f in report["failures"] if f.get("shot_id") == "s1"]
-    assert len(failed) == 2
-    assert any(f.get("reference") == "location:workshop" for f in report["failures"])
+    assert {d.get("shot_id") for d in report["decisions"]} == {"s3"}
+    assert len([f for f in report["failures"] if f.get("shot_id") == "s1"]) == 2
+    images = len([r for r in provider.requests if r.kind is mp.MediaKind.IMAGE])
+    _shoot(pid, provider)
+    assert len([r for r in provider.requests if r.kind is mp.MediaKind.IMAGE]) == images
     statuses = {s["id"]: s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]}
     assert statuses == {"s0": "generated", "s1": "planned", "s2": "generated", "s3": "rejected"}
+
+
+def test_a_reference_that_fails_once_is_made_again(db, storage, legal_clear) -> None:
+    pid = _locked(db)
+    provider = _Provider(fail_once=["Mara, a girl"])
+    report = _shoot(pid, provider)
+    assert report["status"] == "complete" and report["references_made"] == 4
+    assert not report["decisions"] and report["failures"][0]["reference"] == "character:mara"
+    videos = [r for r in provider.requests if r.kind is mp.MediaKind.VIDEO]
+    assert sorted(len(r.options["reference_images"]) for r in videos) == [2, 2, 3, 3]
+
+
+def test_redoing_a_reference_ends_filming_without_it(db, storage, legal_clear) -> None:
+    pid = _locked(db)
+    _shoot(pid, _Provider(always_fail=["Mara, a girl"]))
+    redone = _shoot(pid, _Provider(), redo_references=["character:mara"])
+    assert redone["status"] == "complete" and redone["references_made"] == 1
+    assert "filmed_without" not in sp.get_production(None, pid)["metadata"]
+    _shoot(pid, _Provider(), film_without=["character:mara"])
+    assert sp.get_production(None, pid)["metadata"]["filmed_without"] == ["character:mara"]
+    _shoot(pid, _Provider(), redo_references=["character:mara"])
+    assert sp.get_production(None, pid)["metadata"]["filmed_without"] == []
+
+
+def test_no_shot_is_filmed_when_a_stored_reference_does_not_load(
+    db, storage, legal_clear, monkeypatch
+) -> None:
+    pid = _locked(db)
+    _shoot(pid, _Provider(always_fail=["Pip shot"]))
+    pictures = dict(storage)
+    storage.clear()
+    provider = _Provider()
+    gone = _shoot(pid, provider)
+    assert gone["status"] == "needs_decision" and not provider.requests
+    assert all(d["missing"] and d["remake"] for d in gone["decisions"])
+
+    def down(settings, key):
+        raise RuntimeError("down")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(object_store, "get_object", down)
+        waiting = _shoot(pid, provider)
+    assert not provider.requests and not any(d["remake"] for d in waiting["decisions"])
+    storage.update(pictures)
+    assert _shoot(pid, provider)["status"] == "complete"
 
 
 def test_shoot_guards(db, legal_clear) -> None:

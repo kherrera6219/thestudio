@@ -1,3 +1,4 @@
+import { gatewayFetch, gaveUpWaiting } from "../../../lib/server/gateway-fetch";
 import { requireOperatorRequestSession } from "../../../lib/server/operator-session";
 import { getMissionVaultContext, getVaultSecret } from "../../../lib/server/vault";
 
@@ -163,11 +164,10 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
   }
 
   try {
-    let upstream = await fetch(resolvedUrl, {
+    let upstream = await gatewayFetch(resolvedUrl, {
       method,
       headers,
       body: requestBody,
-      cache: "no-store",
     });
 
     // Self-heal: if the gateway rejected a stale operator key from the local
@@ -186,11 +186,10 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
         isAdminRoute && adminApiKey ? adminApiKey : INTERNAL_SERVICE_API_KEY;
       if (fallbackKey) {
         retryHeaders.set("x-api-key", fallbackKey);
-        upstream = await fetch(resolvedUrl, {
+        upstream = await gatewayFetch(resolvedUrl, {
           method,
           headers: retryHeaders,
           body: requestBody,
-          cache: "no-store",
         });
       }
     }
@@ -208,6 +207,16 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
     });
   } catch (err) {
     console.error("Gateway proxy request failed:", err);
+    if (gaveUpWaiting(err)) {
+      // The gateway took the request, so the step goes on without us.
+      return Response.json(
+        {
+          detail:
+            "This step is taking longer than the console waits. The studio is still working on it: reload the page in a few minutes before you start it again.",
+        },
+        { status: 504 },
+      );
+    }
     // The backend is unreachable (connection refused, DNS failure, timeout).
     // Report it as a genuine 503 so the client treats it as a service outage.
     return Response.json(

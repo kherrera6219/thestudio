@@ -8,11 +8,12 @@ routes with the internal service key; the browser never sees that key.
 from __future__ import annotations
 
 import os
-import re
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException, Query, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 
@@ -31,6 +32,8 @@ class VaultBody(BaseModel):
 class ProduceBody(VaultBody):
     # References to make again before the shoot, such as "character:pip".
     redo_references: list[str] = Field(default_factory=list, max_length=50)
+    # References to film without, after they could not be made.
+    film_without: list[str] = Field(default_factory=list, max_length=50)
 
 
 class ChangePlanBody(VaultBody):
@@ -149,35 +152,45 @@ def build_productions_router() -> APIRouter:
         path = f"/internal/productions/{_safe(production_id)}/assets/{_safe(asset_id)}/content"
         internal_key = gateway_main._require_internal_service_api_key()
         timeout = max(5.0, float(os.getenv("GATEWAY_MEDIA_TIMEOUT_SECONDS", "120") or 120))
+        asked = {"x-api-key": internal_key, **({"Range": byte_range} if byte_range else {})}
+        client = gateway_main._create_internal_client(timeout=timeout)
         try:
-            async with gateway_main._create_internal_client(timeout=timeout) as client:
-                upstream = await client.get(
-                    f"{gateway_main.ORCHESTRATOR_URL}{path}", headers={"x-api-key": internal_key}
-                )
+            upstream = await client.send(
+                client.build_request(
+                    "GET", f"{gateway_main.ORCHESTRATOR_URL}{path}", headers=asked
+                ),
+                stream=True,
+            )
         except httpx.RequestError as exc:
+            await client.aclose()
             raise HTTPException(status_code=502, detail="orchestrator unavailable") from exc
-        if upstream.status_code == 404:
-            raise HTTPException(status_code=404, detail="asset not found")
-        if upstream.status_code >= 400:
+
+        async def body() -> AsyncIterator[bytes]:
+            # Passed on as it arrives: a long film never sits in this service's memory.
+            try:
+                async for chunk in upstream.aiter_bytes():
+                    yield chunk
+            finally:
+                await upstream.aclose()
+                await client.aclose()
+
+        if upstream.status_code >= 400 and upstream.status_code != 416:
+            await upstream.aclose()
+            await client.aclose()
+            if upstream.status_code == 404:
+                raise HTTPException(status_code=404, detail="asset not found")
             raise HTTPException(status_code=502, detail="asset could not be loaded")
-        body = upstream.content
         headers = {
             "Accept-Ranges": "bytes",
             "Cache-Control": "private, max-age=300",
             "X-Content-Type-Options": "nosniff",
         }
-        try:
-            span = _byte_span(byte_range, len(body))
-        except ValueError:
-            return Response(
-                status_code=416, headers={**headers, "Content-Range": f"bytes */{len(body)}"}
-            )
-        if span:
-            headers["Content-Range"] = f"bytes {span[0]}-{span[1]}/{len(body)}"
-            body = body[span[0] : span[1] + 1]
-        return Response(
-            content=body,
-            status_code=206 if span else 200,
+        for name in ("Content-Length", "Content-Range"):
+            if value := upstream.headers.get(name):
+                headers[name] = value
+        return StreamingResponse(
+            body(),
+            status_code=upstream.status_code,
             media_type=upstream.headers.get("content-type", "application/octet-stream"),
             headers=headers,
         )
@@ -472,23 +485,3 @@ def _safe(value: str) -> str:
     if not text or len(text) > 128 or not all(ch.isalnum() or ch in "-_" for ch in text):
         raise HTTPException(status_code=400, detail="invalid id")
     return text
-
-
-def _byte_span(header: str | None, size: int) -> tuple[int, int] | None:
-    """First and last byte a ``Range`` header asks for, or None to send the whole file.
-
-    Players need this to seek. A header that is malformed or names several ranges is
-    ignored, as RFC 9110 allows; one that starts past the end raises ``ValueError``.
-    """
-    match = re.fullmatch(r"bytes=(\d*)-(\d*)", (header or "").strip(), re.ASCII)
-    if not match or match[1] == match[2] == "":
-        return None
-    if match[1] == "":
-        first, last = max(0, size - int(match[2])), size - 1
-    else:
-        first, last = int(match[1]), int(match[2]) if match[2] else size - 1
-        if last < first and match[2]:
-            return None
-    if first >= size:
-        raise ValueError("range starts past the end")
-    return first, min(last, size - 1)
