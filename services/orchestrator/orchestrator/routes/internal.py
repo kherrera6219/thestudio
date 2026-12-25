@@ -52,12 +52,10 @@ async def create_diagnostics(
     request: Request,
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
-    """Generate a sanitized diagnostic bundle."""
-    from ..system_maintenance import get_maintenance_manager
+    """A report for support, without secrets. The console saves it as a file."""
+    from ..system_maintenance import diagnostic_report
 
-    manager = get_maintenance_manager(request.app)
-    path = await manager.create_diagnostic_bundle()
-    return {"ok": True, "bundle_path": path}
+    return await asyncio.to_thread(diagnostic_report, request.app.state.settings)
 
 
 class RestoreRequest(BaseModel):

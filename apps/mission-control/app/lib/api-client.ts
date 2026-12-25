@@ -391,11 +391,9 @@ export async function pruneAuditTables(retentionDays?: number): Promise<PruneAud
   });
 }
 
-export async function createDiagnosticBundle(missionId?: string): Promise<{ bundle_path: string }> {
-  const url = missionId 
-    ? missionApiUrl(`/v1/maintenance/diagnostics?mission_id=${encodeURIComponent(missionId)}`)
-    : missionApiUrl("/v1/maintenance/diagnostics");
-  return fetchJson(url, { method: "POST" });
+/** The studio's settings and state for support, without secrets. */
+export async function createDiagnosticReport(): Promise<{ name: string }> {
+  return fetchJson(missionApiUrl("/v1/maintenance/diagnostics"), { method: "POST" });
 }
 
 export type StudioBackup = {
@@ -458,6 +456,7 @@ export type StudioMaster = {
     revision?: number;
     aspect_ratio?: string;
     technical_issues?: string[];
+    captions_too_fast?: string[];
     measurements?: { integrated_lufs?: number | null; true_peak_db?: number | null };
     stills?: string[];
     /** The shots in this cut, in order, and how long each one runs in it. */
@@ -850,6 +849,13 @@ export interface StudioStatusSheet {
 
 export async function getStudioStatusSheet(productionId: string): Promise<StudioStatusSheet> {
   return fetchJson<StudioStatusSheet>(productionPath(productionId, "/status-sheet"));
+}
+
+/** What the person decided about a film, as a text they can keep. */
+export async function getStudioCreativeRecord(
+  productionId: string,
+): Promise<{ title: string; text: string }> {
+  return fetchJson(productionPath(productionId, "/creative-record"));
 }
 
 export async function getStudioBible(productionId: string): Promise<StudioBible> {

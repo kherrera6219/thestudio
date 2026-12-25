@@ -448,6 +448,12 @@ export default function ScreeningPage() {
                   ) : (
                     <p className="muted">Technical check passed.</p>
                   )}
+                  {(activeMaster.metadata.captions_too_fast ?? []).length > 0 && (
+                    <SystemMessage tone="info" title="Some captions go by fast">
+                      Most people can&apos;t read these in time. Ask for a longer shot or a shorter line:{" "}
+                      {(activeMaster.metadata.captions_too_fast ?? []).map((line) => `“${line}”`).join(", ")}
+                    </SystemMessage>
+                  )}
                 </div>
               )}
               {finalReview && (

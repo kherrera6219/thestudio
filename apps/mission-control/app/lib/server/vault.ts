@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -108,6 +108,8 @@ export type VaultSlotRecord = {
 const vaultMemory = new Map<string, VaultEntry>();
 // Local encrypted file cache — loaded once on first access
 let localVaultMemory: Map<string, VaultEntry> | null = null;
+/** Why saved keys are missing, for the Settings page. */
+let localVaultProblem: string | null = null;
 let cachedVaultToken: CachedToken | null = null;
 
 const VAULT_ADDR = process.env.VAULT_ADDR?.trim() ?? "";
@@ -347,7 +349,15 @@ function readLocalVaultFile(): Map<string, VaultEntry> {
       (path) => path && existsSync(/* turbopackIgnore: true */ path),
     );
     if (!file) return map;
-    for (const [slotId, entry] of Object.entries(storedEntries(file) ?? {})) {
+    const stored = storedEntries(file);
+    if (stored === null) {
+      console.error(`The saved keys in ${file} cannot be read: the file is damaged.`);
+      localVaultProblem =
+        "The file with your saved keys is damaged, so the studio cannot use them. Enter your keys again. The damaged file is kept beside the new one.";
+      return map;
+    }
+    let otherKey = 0;
+    for (const [slotId, entry] of Object.entries(stored)) {
       try {
         const secret = decryptSecret(entry.secret, VAULT_ENCRYPTION_KEY);
         const provider = normalizeProvider(String(entry.provider ?? "operator"));
@@ -355,10 +365,16 @@ function readLocalVaultFile(): Map<string, VaultEntry> {
         map.set(slotId, { ...entry, provider, model, secret });
       } catch {
         // Entry encrypted with a different key: not usable here, but kept on write.
+        otherKey += 1;
       }
     }
-  } catch {
-    // File missing or malformed — start with an empty vault
+    if (otherKey > 0) {
+      console.error(`${otherKey} saved keys in ${file} were locked with another MISSION_CONTROL_ADMIN_KEY.`);
+      localVaultProblem = `${otherKey === 1 ? "1 saved key was" : `${otherKey} saved keys were`} locked with another admin key, so the studio cannot open ${otherKey === 1 ? "it" : "them"}. Enter ${otherKey === 1 ? "that key" : "those keys"} again, or bring back the old MISSION_CONTROL_ADMIN_KEY.`;
+    }
+  } catch (error) {
+    console.error("The saved keys cannot be read:", error);
+    localVaultProblem = "The file with your saved keys cannot be read. The studio's log has the reason.";
   }
   return map;
 }
@@ -372,18 +388,30 @@ function writeLocalVaultFile(memory: Map<string, VaultEntry>): void {
   if (!existsSync(/* turbopackIgnore: true */ dir)) {
     mkdirSync(/* turbopackIgnore: true */ dir, { recursive: true, mode: 0o700 });
   }
+  // Written beside it and swapped in: a crash or a full disk leaves the old file whole.
+  const partial = `${VAULT_DATA_FILE}.partial`;
   writeFileSync(
-    /* turbopackIgnore: true */ VAULT_DATA_FILE,
+    /* turbopackIgnore: true */ partial,
     JSON.stringify({ version: 1, entries }, null, 2),
     { encoding: "utf8", mode: 0o600 },
   );
   if (process.platform !== "win32") {
     try {
-      chmodSync(/* turbopackIgnore: true */ VAULT_DATA_FILE, 0o600);
+      chmodSync(/* turbopackIgnore: true */ partial, 0o600);
     } catch {
       // Best-effort permission tightening on non-POSIX filesystems.
     }
   }
+  renameSync(/* turbopackIgnore: true */ partial, /* turbopackIgnore: true */ VAULT_DATA_FILE);
+}
+
+/** Saves a changed copy first and uses it after, so the console never shows a key the file lacks. */
+function changeLocalVault(change: (memory: Map<string, VaultEntry>) => void): void {
+  const next = new Map(getLocalVaultMemory());
+  change(next);
+  writeLocalVaultFile(next);
+  localVaultMemory = next;
+  localVaultProblem = null;
 }
 
 function getLocalVaultMemory(): Map<string, VaultEntry> {
@@ -424,8 +452,7 @@ function localUpsertVaultSlot(
     expiresAt: addSeconds(updatedAt, ttlSeconds),
     ttlSeconds,
   };
-  getLocalVaultMemory().set(normalizedSlot, entry);
-  writeLocalVaultFile(getLocalVaultMemory());
+  changeLocalVault((memory) => memory.set(normalizedSlot, entry));
   return toSlotRecord(entry, "local-encrypted");
 }
 
@@ -446,16 +473,15 @@ function localUpdateVaultSlotMetadata(
     model: normalizeModel(model, normalizedProvider),
     updatedAt: new Date().toISOString(),
   };
-  getLocalVaultMemory().set(normalizedSlot, entry);
-  writeLocalVaultFile(getLocalVaultMemory());
+  changeLocalVault((memory) => memory.set(normalizedSlot, entry));
   return toSlotRecord(entry, "local-encrypted");
 }
 
 function localDeleteVaultSlot(slotId: string): boolean {
   const normalizedSlot = normalizeSlotId(slotId);
-  const removed = getLocalVaultMemory().delete(normalizedSlot);
-  if (removed) writeLocalVaultFile(getLocalVaultMemory());
-  return removed;
+  if (!getLocalVaultMemory().has(normalizedSlot)) return false;
+  changeLocalVault((memory) => memory.delete(normalizedSlot));
+  return true;
 }
 
 function localGetVaultSecret(slotId: string): string | null {
@@ -794,6 +820,13 @@ async function vaultGetVaultSecret(slotId: string): Promise<string | null> {
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
+
+/** What is wrong with the saved keys, in words for the person; null when nothing is. */
+export async function vaultProblem(): Promise<string | null> {
+  if (getVaultBackend() !== "local-encrypted") return null;
+  getLocalVaultMemory();
+  return localVaultProblem;
+}
 
 export async function listVaultSlots(): Promise<VaultSlotRecord[]> {
   const backend = getVaultBackend();

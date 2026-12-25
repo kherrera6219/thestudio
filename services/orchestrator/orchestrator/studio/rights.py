@@ -22,7 +22,10 @@ RIGHTS_FLAG_KINDS = ("real_person", "character", "brand", "lyrics", "footage", "
 CHECKED_BY_MODEL = "model"
 CHECKED_BY_PHRASES = "phrases"
 
-MAX_REVIEW_CHARS = 12000
+# One model call reads this much. Longer material is read in parts, and each part
+# repeats the end of the one before, so a name on the edge is seen whole.
+REVIEW_PART_CHARS = 12000
+REVIEW_OVERLAP_CHARS = 300
 
 
 @dataclass(slots=True)
@@ -76,7 +79,28 @@ def brief_review_text(brief: dict[str, Any]) -> str:
             )
     for location in brief.get("locations") or []:
         parts.append(f"Location: {location}")
-    return "\n".join(part for part in parts if part.split(":", 1)[1].strip())[:MAX_REVIEW_CHARS]
+    return "\n".join(part for part in parts if part.split(":", 1)[1].strip())
+
+
+def review_parts(text: str) -> list[str]:
+    """All of ``text`` in overlapping parts, cut at a line end or a space where there is one."""
+    parts: list[str] = []
+    start = 0
+    while len(text) - start > REVIEW_PART_CHARS:
+        end = start + REVIEW_PART_CHARS
+        earliest = end - REVIEW_PART_CHARS // 4
+        end = max(text.rfind("\n", earliest, end), text.rfind(" ", earliest, end)) + 1 or end
+        parts.append(text[start:end])
+        start = end - REVIEW_OVERLAP_CHARS
+    return [*parts, text[start:]]
+
+
+def merge_flags(found: list[list[RightsFlag]]) -> list[RightsFlag]:
+    """The flags of every part, each name once."""
+    merged: dict[tuple[str, str], RightsFlag] = {}
+    for flag in (f for flags in found for f in flags):
+        merged.setdefault((flag.kind, flag.name.casefold()), flag)
+    return list(merged.values())
 
 
 def parse_model_review(parsed: Any) -> list[RightsFlag] | None:

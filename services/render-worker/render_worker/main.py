@@ -205,6 +205,22 @@ def _match_colors(
     return replace(spec, clips=clips), len(shifts)
 
 
+def _measure_mix(
+    spec: timeline.RenderSpec, inputs_dir: Path, work: str, ffmpeg: str
+) -> timeline.Loudness | None:
+    """How loud the mix is before the render. None (no sound, or no reading) means that
+    the render sets the loudness as it goes, in one pass."""
+    if timeline.is_silent(spec):
+        return None
+    cfg = limits()
+    argv = timeline.loudness_pass_command(
+        spec, inputs_dir=str(inputs_dir), ffmpeg=ffmpeg, threads=cfg["threads"]
+    )
+    done = run_tool(argv, timeout_s=cfg["timeout_s"], max_file_bytes=10_000_000, cwd=work)
+    found = measure.parse_loudnorm(done.stderr) if done.returncode == 0 else None
+    return timeline.Loudness(**found) if found else None
+
+
 def _render_in(
     work: str,
     inputs_dir: Path,
@@ -259,6 +275,7 @@ def _render_in(
         ffmpeg=str(found["ffmpeg"]),
         max_output_bytes=max_output_bytes,
         threads=cfg["threads"],
+        loudness=_measure_mix(spec, inputs_dir, work, str(found["ffmpeg"])),
     )
     try:
         done = run_tool(argv, timeout_s=cfg["timeout_s"], max_file_bytes=max_output_bytes, cwd=work)

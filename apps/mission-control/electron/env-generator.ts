@@ -34,7 +34,6 @@ const SECRET_BYTES = 32;
 const SECRET_FAMILY_BY_VAR: Record<string, string> = {
   REDIS_URL: "redis_password",
   REDIS_PASSWORD: "redis_password",
-  NEO4J_PASSWORD: "neo4j_password",
   POSTGRES_URL: "postgres_password",
   POSTGRES_PASSWORD: "postgres_password",
   MIGRATION_POSTGRES_URL: "postgres_password",
@@ -72,6 +71,11 @@ export function generateEnvFile(options: {
   llmKeys: LlmProviderKeys;
 }): void {
   const template = fs.readFileSync(options.templatePath, "utf-8");
+  fs.writeFileSync(options.outputEnvPath, renderEnv(template, options.llmKeys), { mode: 0o600 });
+}
+
+/** The template with fresh secrets and the given AI provider keys filled in. */
+export function renderEnv(template: string, llmKeys: LlmProviderKeys): string {
   const secretValues = new Map<string, string>();
 
   const lines = template.split("\n").map((line) => {
@@ -104,21 +108,21 @@ export function generateEnvFile(options: {
       return line.replace(/CHANGE_ME[A-Za-z0-9_+]*/, value);
     }
 
-    if (key === "GEMINI_API_KEY" && options.llmKeys.gemini) {
-      return `GEMINI_API_KEY=${options.llmKeys.gemini}`;
+    if (key === "GEMINI_API_KEY" && llmKeys.gemini) {
+      return `GEMINI_API_KEY=${llmKeys.gemini}`;
     }
-    if (key === "OPENAI_API_KEY" && options.llmKeys.openai) {
-      return `OPENAI_API_KEY=${options.llmKeys.openai}`;
+    if (key === "OPENAI_API_KEY" && llmKeys.openai) {
+      return `OPENAI_API_KEY=${llmKeys.openai}`;
     }
-    if (key === "ANTHROPIC_API_KEY" && options.llmKeys.anthropic) {
-      return `ANTHROPIC_API_KEY=${options.llmKeys.anthropic}`;
+    if (key === "ANTHROPIC_API_KEY" && llmKeys.anthropic) {
+      return `ANTHROPIC_API_KEY=${llmKeys.anthropic}`;
     }
     if (key === "LLM_PROVIDER") {
-      const provider = options.llmKeys.gemini
+      const provider = llmKeys.gemini
         ? "gemini"
-        : options.llmKeys.openai
+        : llmKeys.openai
           ? "openai"
-          : options.llmKeys.anthropic
+          : llmKeys.anthropic
             ? "anthropic"
             : "gemini";
       return `LLM_PROVIDER=${provider}`;
@@ -127,7 +131,7 @@ export function generateEnvFile(options: {
     return line;
   });
 
-  fs.writeFileSync(options.outputEnvPath, lines.join("\n"), { mode: 0o600 });
+  return lines.join("\n");
 }
 
 /**
@@ -148,19 +152,19 @@ export function upsertEnvValues(envPath: string, values: Record<string, string>)
   }
   const original = fs.existsSync(envPath) ? fs.readFileSync(envPath, "utf-8") : "";
   const newline = original.includes("\r\n") ? "\r\n" : "\n";
-  const pending = new Map(Object.entries(values));
+  const pending = new Set(Object.keys(values));
   const lines = original.length ? original.split(/\r?\n/) : [];
   const updated = lines.map((line) => {
     const eq = line.indexOf("=");
     if (eq === -1 || line.trimStart().startsWith("#")) return line;
     const key = line.slice(0, eq).trim();
-    if (!pending.has(key)) return line;
-    const value = pending.get(key) as string;
+    if (!(key in values)) return line;
+    // A key can be in the file twice, and the last one counts: change them all.
     pending.delete(key);
-    return `${key}=${value}`;
+    return `${key}=${values[key]}`;
   });
   while (updated.length && updated[updated.length - 1] === "") updated.pop();
-  for (const [key, value] of pending) updated.push(`${key}=${value}`);
+  for (const key of pending) updated.push(`${key}=${values[key]}`);
   fs.writeFileSync(envPath, updated.join(newline) + newline, { mode: 0o600 });
 }
 

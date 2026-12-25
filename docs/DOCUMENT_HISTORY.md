@@ -19,6 +19,43 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-6.02 | 2.6 | 2026-12-25 | AGENTS.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-0.10 | 2.15 | 2026-12-25 | CHANGELOG.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-0.01 | 3.2 | 2026-12-25 | README.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-5.10 | 2.1 | 2026-12-25 | deploy/c2pa/README.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-2.01 | 2.7 | 2026-12-25 | docs/ARCHITECTURE.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-2.03 | 2.2 | 2026-12-25 | docs/ARCHITECTURE_DIAGRAMS.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-5.04 | 2.2 | 2026-12-25 | docs/COMPOSE_ENVIRONMENT_PROFILES.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-0.08 | 2.7 | 2026-12-25 | docs/CURRENT_TODO.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-0.07 | 2.5 | 2026-12-25 | docs/IMPLEMENTATION_STATUS.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-4.07 | 2.2 | 2026-12-25 | docs/KNOWLEDGE_LAKE_AND_EMBEDDINGS.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-8.04 | 2.1 | 2026-12-25 | docs/LICENSE_STRATEGY.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-5.03 | 2.2 | 2026-12-25 | docs/OBSERVABILITY_STACK.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-5.01 | 2.1 | 2026-12-25 | docs/OPERATIONS_RUNBOOK.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-4.01 | 2.4 | 2026-12-25 | docs/ORCHESTRATOR_MAIN.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-8.01 | 2.2 | 2026-12-25 | docs/PRIVACY_POLICY.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-7.07 | 2.2 | 2026-12-25 | docs/PRODUCTION_STANDARDS_REFERENCES.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-0.04 | 2.2 | 2026-12-25 | docs/README.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-3.03 | 2.5 | 2026-12-25 | docs/ROUTES_REFERENCE.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-3.04 | 2.5 | 2026-12-25 | docs/SETTINGS_REFERENCE.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-0.09 | 2.8 | 2026-12-25 | docs/STUDIO_FOUNDATION.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-4.03 | 2.6 | 2026-12-25 | docs/SUPPORTING_MODULES.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-5.07 | 2.1 | 2026-12-25 | docs/runbooks/optional_data_plane_incident_runbook.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-5.09 | 2.1 | 2026-12-25 | docs/runbooks/qualification_matrix_runbook.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-1.03 | 2.3 | 2026-12-25 | docs/setup/02-environment-and-secrets.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-1.05 | 2.2 | 2026-12-25 | docs/setup/04-launch-and-verify-stack.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-1.06 | 2.4 | 2026-12-25 | docs/setup/05-first-production.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-1.01 | 2.2 | 2026-12-25 | docs/setup/README.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-1.10 | 2.3 | 2026-12-25 | docs/user/OPERATOR_GUIDE.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-5.10 | 2.2 | 2026-12-25 | deploy/c2pa/README.md | Unused databases removed; rights check, captions, sound, signing, creative record and standards list |
+| TS-5.04 | 2.1 | 2026-12-25 | docs/COMPOSE_ENVIRONMENT_PROFILES.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-1.11 | 2.3 | 2026-12-25 | docs/ELECTRON_INSTALLER.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-6.10 | 2.2 | 2026-12-25 | docs/RELEASE_TRUST_PROMOTION_GATE.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-3.03 | 2.4 | 2026-12-25 | docs/ROUTES_REFERENCE.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-3.04 | 2.4 | 2026-12-25 | docs/SETTINGS_REFERENCE.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-4.03 | 2.5 | 2026-12-25 | docs/SUPPORTING_MODULES.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-6.05 | 2.1 | 2026-12-25 | docs/TESTING_QUALITY_GATES.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-1.07 | 2.2 | 2026-12-25 | docs/setup/06-windows-desktop-build-and-install.md | Checks every release waits for, encrypted keys, page security policy |
 | TS-0.10 | 2.14 | 2026-12-25 | CHANGELOG.md | Fixes from the code quality review |
 | TS-0.09 | 2.7 | 2026-12-25 | docs/STUDIO_FOUNDATION.md | Missing reference pictures stop the shoot |
 | TS-0.01 | 3.1 | 2026-12-25 | README.md | Google models of December 2026 |

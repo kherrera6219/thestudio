@@ -7,9 +7,7 @@ flowchart LR
         Agents["agent heartbeats\nagent action events\nLLM cost ledger"]
     end
     S3["Object store\nreferences, takes, audio,\ncaptions, masters, thumbnails"]
-    Qdrant["Qdrant\nhealth-checked, unused by studio code"]
     Redis["Redis\nstate stream, protocol streams, locks"]
-    Neo4j["Neo4j\nhealth-checked, unused by studio code"]
     Render["render worker"]
 
     Orch -->|rows, row locks| Prod
@@ -17,8 +15,6 @@ flowchart LR
     Orch --> Bench
     Orch --> Agents
     Orch -->|put media| S3
-    Orch -.->|readiness| Qdrant
     Orch -->|heartbeats, events| Redis
-    Orch -.->|readiness| Neo4j
     S3 -->|inputs| Render
     Render -->|masters| Orch

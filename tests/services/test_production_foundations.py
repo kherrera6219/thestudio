@@ -224,8 +224,6 @@ def test_orchestrator_readyz_reports_ready(monkeypatch) -> None:
         return True, True
 
     monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
-    monkeypatch.setattr(orchestrator_main.qdrant_store, "qdrant_ready", lambda *_: True)
-    monkeypatch.setattr(orchestrator_main.neo4j_store, "neo4j_ready", lambda *_: True)
     monkeypatch.setattr(orchestrator_main.object_store, "object_storage_ready", lambda *_: True)
     with TestClient(orchestrator_app) as client:
         orchestrator_app.state.protocol_ready = True

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any
 
@@ -124,6 +125,26 @@ def parse_loudness(stderr: str) -> dict[str, float | None]:
         "integrated_lufs": float(lufs[-1]) if lufs else None,
         "true_peak_db": float(peak[-1]) if peak else None,
     }
+
+
+def parse_loudnorm(stderr: str) -> dict[str, float] | None:
+    """Read what loudnorm measured in its first pass; None when any number is missing."""
+    text = stderr or ""
+    try:
+        data = json.loads(text[text.rindex("{") : text.rindex("}") + 1])
+        found = {
+            name: float(data[key])
+            for name, key in (
+                ("integrated", "input_i"),
+                ("true_peak", "input_tp"),
+                ("range", "input_lra"),
+                ("threshold", "input_thresh"),
+                ("offset", "target_offset"),
+            )
+        }
+    except KeyError, TypeError, ValueError:
+        return None
+    return found if all(math.isfinite(v) for v in found.values()) else None
 
 
 def frame_command(

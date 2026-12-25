@@ -1,7 +1,7 @@
 # Step 04 — Launch and Verify the Stack
 
 Document number: TS-1.05
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators and developers
@@ -35,8 +35,6 @@ Every host port binds to `127.0.0.1` by default.
 | PostgreSQL | `127.0.0.1:5533` | System of record (database `ulr`) | container health check |
 | PgBouncer | `127.0.0.1:${PGBOUNCER_HOST_PORT}` | Connection pool in front of PostgreSQL | container health check |
 | Redis | `127.0.0.1:6480` | Protocol streams, locks, live events | container health check |
-| Qdrant | `127.0.0.1:6434` | Vector store (health-checked; not used by studio code yet) | container health check |
-| Neo4j | `127.0.0.1:7574` (HTTP), `7787` (Bolt) | Graph store (health-checked; not used by studio code yet) | container health check |
 | Object store (SeaweedFS) | `127.0.0.1:9100` | S3-compatible media and evidence store | container health check |
 | Jaeger | `http://127.0.0.1:16786` | Traces | UI |
 
@@ -76,7 +74,7 @@ With the default `GEMINI_MODEL=gemini-4-tiered`, the 38 roles split by tier:
 The orchestrator's own health report shows each data store and the heartbeats:
 
 ```powershell
-docker exec thestudio-orchestrator-1 python -c "import urllib.request, json; d=json.loads(urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=10).read()); print({k: d.get(k) for k in ('ok','db_ready','redis_healthy','qdrant_ready','neo4j_ready','object_storage_ready','protocol_ready','agents_total','agents_with_heartbeat')})"
+docker exec thestudio-orchestrator-1 python -c "import urllib.request, json; d=json.loads(urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=10).read()); print({k: d.get(k) for k in ('ok','db_ready','redis_healthy','object_storage_ready','protocol_ready','agents_total','agents_with_heartbeat')})"
 ```
 
 `agents_total` is 38. `make topology` prints the running Compose topology and the matching
@@ -98,7 +96,7 @@ alert rules. See [`../OBSERVABILITY_STACK.md`](../OBSERVABILITY_STACK.md).
 docker compose --env-file .env -f deploy/docker-compose.yaml down    # or: make down
 ```
 
-`down` keeps every named volume: `postgres-data`, `redis-data`, `qdrant-data`, `neo4j-data`,
+`down` keeps every named volume: `postgres-data`, `redis-data`, 
 `object-store-data`, `render-jobs` and `mission-control-vault` (the console vault with your
 keys). Only `make down-wipe` (`down -v`) deletes them, and that cannot be undone.
 

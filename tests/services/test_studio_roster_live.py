@@ -24,8 +24,6 @@ RUNTIME = {
     "db_ready": True,
     "protocol_ready": True,
     "consumer_running": True,
-    "qdrant_ready": True,
-    "neo4j_ready": True,
     "object_storage_ready": True,
 }
 

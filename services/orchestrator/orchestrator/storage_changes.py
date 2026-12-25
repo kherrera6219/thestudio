@@ -185,6 +185,15 @@ def apply_plan(
             "skipped": [i["id"] for i in plan["items"] if i["id"] not in chosen],
         }
         updates["changes"] = applied
+        # The plan is replaced by the next one; what was chosen stays, for the creative record.
+        chosen_now = {
+            "at": at,
+            "changes": [
+                f"Shot {i['shot_id']}: {i['change']}" if i.get("shot_id") else str(i["change"])
+                for i in items
+            ],
+        }
+        updates["agreed_changes"] = [*(meta.get("agreed_changes") or []), chosen_now][-50:]
         updates["notes_handled_through"] = plan["notes_through"]
         cur.execute(
             """

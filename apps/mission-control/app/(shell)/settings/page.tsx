@@ -15,12 +15,14 @@ import { StudioProvidersPanel } from "./studio-providers-panel";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
-  createDiagnosticBundle,
+  createDiagnosticReport,
   fetchJson,
   getOperationsAgentIntegrations,
   getOperationsSummary,
 } from "../../lib/api-client";
+import { downloadJson } from "../../lib/export";
 import { formatDateTime } from "../../lib/format";
+import { useIsElectron } from "../../lib/use-is-electron";
 import type { OperationsAgentIntegrationsSnapshot, OperationsSummary } from "../../lib/types";
 import {
   DEFAULT_MODEL_OPTION,
@@ -46,6 +48,7 @@ type VaultSlotRecord = {
 
 type VaultListResponse = {
   slots?: VaultSlotRecord[];
+  problem?: string | null;
 };
 
 type VaultMutationResponse = {
@@ -92,6 +95,8 @@ function vaultStatusTone(status: SlotRow["status"]): "healthy" | "warning" | "cr
 }
 
 export default function SettingsPage() {
+  const inElectron = useIsElectron();
+  const [vaultProblem, setVaultProblem] = useState<string | null>(null);
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState<string | null>(null);
   const [maintenanceError, setMaintenanceError] = useState<string | null>(null);
@@ -101,8 +106,9 @@ export default function SettingsPage() {
     setMaintenanceMessage(null);
     setMaintenanceError(null);
     try {
-      const res = await createDiagnosticBundle();
-      setMaintenanceMessage(`Diagnostic bundle generated at: ${res.bundle_path}`);
+      const res = await createDiagnosticReport();
+      downloadJson(res, res.name);
+      setMaintenanceMessage(`Saved ${res.name}.json with your downloads.`);
     } catch (err: unknown) {
       setMaintenanceError(err instanceof Error ? err.message : "Failed to generate diagnostics.");
     } finally {
@@ -166,6 +172,7 @@ export default function SettingsPage() {
     const vaultRequest = fetchJson<VaultListResponse>("/api/vault", { method: "GET" })
       .then((vaultPayload) => {
         setVaultSlots(Array.isArray(vaultPayload.slots) ? vaultPayload.slots : []);
+        setVaultProblem(vaultPayload.problem ?? null);
         setVaultLoaded(true);
       })
       .catch((reason: unknown) => {
@@ -245,17 +252,6 @@ export default function SettingsPage() {
     });
 
     const extraSlots: SlotRow[] = [
-      {
-        slotId: "KNOWLEDGE-EMBEDDING-API-KEY",
-        provider: slotMap.get("KNOWLEDGE-EMBEDDING-API-KEY")?.provider ?? "gemini",
-        model: slotMap.get("KNOWLEDGE-EMBEDDING-API-KEY")?.model ?? "gemini-embedding-2",
-        title: "Knowledge Embedding Key",
-        status: !vaultLoaded ? "loading" : (slotMap.get("KNOWLEDGE-EMBEDDING-API-KEY")?.status ?? "missing"),
-        lastRotatedAt: slotMap.get("KNOWLEDGE-EMBEDDING-API-KEY")?.last_rotated_at ?? null,
-        maskedPreview: slotMap.get("KNOWLEDGE-EMBEDDING-API-KEY")?.masked_preview ?? null,
-        expiresAt: slotMap.get("KNOWLEDGE-EMBEDDING-API-KEY")?.expires_at ?? null,
-        rotationDue: slotMap.get("KNOWLEDGE-EMBEDDING-API-KEY")?.rotation_due ?? false,
-      },
       {
         // Grok Imagine, the studio's second video model (build-out PR 11).
         slotId: "XAI-API-KEY",
@@ -549,16 +545,6 @@ export default function SettingsPage() {
             </span>
           </li>
           <li>
-            <strong>Knowledge embeddings</strong>
-            <span>
-              {runtimeSummary?.knowledge_embedding_provider
-                ? ["gemini", "openai"].includes(runtimeSummary.knowledge_embedding_provider)
-                  ? `${runtimeSummary.knowledge_embedding_provider} — semantic search on`
-                  : `${runtimeSummary.knowledge_embedding_provider} — semantic search off`
-                : "Unavailable"}
-            </span>
-          </li>
-          <li>
             <strong>Gateway</strong>
             <span>Reached through this app&apos;s <code>/api/gateway</code> proxy</span>
           </li>
@@ -582,6 +568,11 @@ export default function SettingsPage() {
         {slotError && !orchestratorOffline && (
           <SystemMessage tone="critical" title="Vault metadata could not be loaded">
             {slotError}
+          </SystemMessage>
+        )}
+        {vaultProblem && (
+          <SystemMessage tone="warning" title="Some saved keys can't be used">
+            {vaultProblem}
           </SystemMessage>
         )}
         <p className="help-text">
@@ -815,6 +806,10 @@ export default function SettingsPage() {
           <strong>T4 Economy</strong> for routine steps). A key set for one role under API keys always
           takes precedence (<strong>Custom</strong> mode).
         </p>
+        <p className="help-text">
+          Google keeps prompts, their context and its answers for 55 days to look for misuse, also
+          when the studio asks it not to store them.
+        </p>
         <div className="inline-actions" role="group" aria-label="Tiered routing presets" style={{ marginBottom: "10px", flexWrap: "wrap" }}>
           {MODEL_OPTIONS.filter((option) => option.tier === "Preset").map((option) => {
             const isActive =
@@ -877,100 +872,13 @@ export default function SettingsPage() {
       {/* Studio media providers (build-out PR 9) */}
       <StudioProvidersPanel title="Media providers" />
 
-      {/* SECTION 4 — Knowledge Embeddings */}
-      <Panel title="Knowledge search">
-        <p className="help-text">
-          The orchestrator embeds knowledge-lake documents so agents can perform semantic similarity
-          search over library documentation. Store the embedding key in the vault slot below for
-          operator setup tracking, and mirror it to the orchestrator environment when containers are
-          started.
-        </p>
-        <ul className="summary-list">
-          <li>
-            <strong>Vault slot</strong>
-            <span className="mono-id">KNOWLEDGE-EMBEDDING-API-KEY</span>
-          </li>
-          <li>
-            <strong>Provider env var</strong>
-            <span className="mono-id">KNOWLEDGE_EMBEDDING_PROVIDER</span>
-          </li>
-          <li>
-            <strong>Running provider</strong>
-            <span>
-              {runtimeSummary?.knowledge_embedding_provider ? (
-                <code>{runtimeSummary.knowledge_embedding_provider}</code>
-              ) : (
-                "Unavailable"
-              )}
-              {runtimeSummary?.knowledge_embedding_provider &&
-              !["gemini", "openai"].includes(runtimeSummary.knowledge_embedding_provider)
-                ? " — hash vectors only, no semantic search"
-                : ""}
-            </span>
-          </li>
-          <li>
-            <strong>Dedicated key env var</strong>
-            <span className="mono-id">KNOWLEDGE_EMBEDDING_API_KEY</span>
-          </li>
-          <li>
-            <strong>Key fallback</strong>
-            <span>
-              <code>GEMINI_API_KEY</code> or <code>OPENAI_API_KEY</code> (matched to provider)
-            </span>
-          </li>
-          <li>
-            <strong>Vector dimensions</strong>
-            <span>
-              <code>QDRANT_VECTOR_SIZE</code> — default 256 (minimum recommended for semantic separation)
-            </span>
-          </li>
-        </ul>
-        <div className="inline-actions" style={{ marginTop: "12px" }}>
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => openEditPanel("KNOWLEDGE-EMBEDDING-API-KEY")}
-          >
-            Configure embedding key
-          </button>
-        </div>
-        {(() => {
-          const embeddingSlot = vaultSlots.find(
-            (s) => s.slot_id.toUpperCase() === "KNOWLEDGE-EMBEDDING-API-KEY",
-          );
-          const embeddingSet = embeddingSlot && embeddingSlot.status !== "missing";
-          if (embeddingSet) {
-            return (
-              <SystemMessage tone="success" title="Embedding key configured">
-                The <code>KNOWLEDGE-EMBEDDING-API-KEY</code> vault slot is{" "}
-                <strong>{embeddingSlot.status}</strong>. Semantic search is{" "}
-                {runtimeSummary?.knowledge_embedding_provider &&
-                ["gemini", "openai"].includes(runtimeSummary.knowledge_embedding_provider)
-                  ? "on in the running orchestrator."
-                  : "on once the orchestrator runs with a real provider and this key in its environment."}
-              </SystemMessage>
-            );
-          }
-          return (
-            <SystemMessage tone="warning" title="Real embeddings are off by default">
-              To enable semantic search: set <code>KNOWLEDGE_EMBEDDING_PROVIDER=gemini</code> (or{" "}
-              <code>openai</code>) and supply an API key via{" "}
-              <code>KNOWLEDGE_EMBEDDING_API_KEY</code> (or the matching{" "}
-              <code>GEMINI_API_KEY</code> / <code>OPENAI_API_KEY</code>) in your{" "}
-              <code>.env</code> file, or use the <strong>Configure embedding key</strong> button
-              above to store it in the vault.
-            </SystemMessage>
-          );
-        })()}
-      </Panel>
-
       {/* SECTION 4 — Software Version */}
       <Panel title="Version">
         <div className="filters-grid">
           <div>
             <p className="eyebrow">Current version</p>
             <p className="mono-id">
-              {isElectron()
+              {inElectron
                 ? (appVersion ?? "…")
                 : (process.env.NEXT_PUBLIC_APP_VERSION ?? "2.2.0")}
             </p>
@@ -993,7 +901,7 @@ export default function SettingsPage() {
           <button type="button" className="secondary-button" onClick={() => void handleCreateDiagnostics()} disabled={maintenanceLoading}>
             {maintenanceLoading ? "Processing…" : "Export diagnostic bundle"}
           </button>
-          {isElectron() && (
+          {inElectron && (
             <button type="button" className="secondary-button" onClick={() => void handleOfflineDiagnostics()} disabled={maintenanceLoading}>
               {maintenanceLoading ? "Processing…" : "Generate offline diagnostics"}
             </button>

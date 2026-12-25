@@ -26,7 +26,7 @@ RUN apt-get update \
     && chown -R appuser:appuser /app
 USER appuser
 # Liveness probe: /health returns 200 whenever the process is serving, even if
-# an optional service (Qdrant/Neo4j/object storage) is unavailable. Container
+# the object store is unavailable. Container
 # health must reflect process liveness, not full readiness — /readyz (which
 # also gates on Redis, Postgres and the protocol bus) is used by orchestration
 # readiness probes, not as the restart/dependency signal.

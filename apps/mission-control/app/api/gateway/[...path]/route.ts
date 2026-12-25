@@ -170,13 +170,14 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
       body: requestBody,
     });
 
-    // Self-heal: if the gateway rejected a stale operator key from the local
-    // vault (401/403), retry once with the internal service key, which is always
+    // Self-heal: if the gateway does not know the operator key from the local
+    // vault (401), retry once with the internal service key, which is always
     // valid in local mode. Prevents a leftover OPERATOR-API-KEY from silently
     // breaking the operations/databases views after backend keys rotate.
+    // A 403 is an answer about a known key: a read-only key must stay read-only.
     if (
       injectedStaleableOperatorKey &&
-      (upstream.status === 401 || upstream.status === 403) &&
+      upstream.status === 401 &&
       (INTERNAL_SERVICE_API_KEY || (process.env.ORCHESTRATOR_ADMIN_API_KEY ?? "").trim())
     ) {
       const retryHeaders = new Headers(headers);

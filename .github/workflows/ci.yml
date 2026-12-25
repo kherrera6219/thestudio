@@ -5,10 +5,10 @@ on:
     branches:
       - main
       - develop
-    tags:
-      - "v*"
   pull_request:
   workflow_dispatch:
+  # release.yml runs all of this for a release tag and waits for it.
+  workflow_call:
 
 permissions:
   contents: read
@@ -195,7 +195,7 @@ jobs:
       - name: Start default data-plane stack
         run: |
           docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.dev.yaml \
-            up -d --build redis postgres qdrant neo4j object-store orchestrator api-gateway
+            up -d --build redis postgres object-store orchestrator api-gateway
 
       - name: Wait for API gateway health
         run: |
@@ -476,7 +476,7 @@ jobs:
               | tee reports/attestation-verification.txt
             exit 0
           fi
-          for attempt in 1 2 3 4 5 6; do
+          for _ in 1 2 3 4 5 6; do
             if gh attestation verify reports/release-manifest.json \
               --repo "${{ github.repository }}" \
               > reports/attestation-verification.txt \
@@ -488,24 +488,14 @@ jobs:
           done
           exit 1
 
-      - name: Import release tag verification key
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          RELEASE_TAG_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_TAG_GPG_PUBLIC_KEY }}
-        run: |
-          if [ -z "${RELEASE_TAG_GPG_PUBLIC_KEY}" ]; then
-            echo "Missing RELEASE_TAG_GPG_PUBLIC_KEY secret for release tag verification" >&2
-            exit 1
-          fi
-          printf '%s' "${RELEASE_TAG_GPG_PUBLIC_KEY}" > /tmp/release-tag.asc
-          gpg --batch --import /tmp/release-tag.asc
-
       - name: Verify signed release tag
         id: tag_verification
         if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p reports
-          git tag -v "${GITHUB_REF_NAME}" > reports/signed-tag-verification.txt 2>&1
+          bash scripts/verify_release_tag.sh "${GITHUB_REF_NAME}" | tee reports/signed-tag-verification.txt
           echo "signed_tag_verified=true" >> "${GITHUB_OUTPUT}"
 
       - name: Install cosign
@@ -539,6 +529,13 @@ jobs:
         run: |
           python scripts/export_agent_model_inventory.py \
             --output-file reports/agent-model-inventory.json
+
+      - name: Download the evidence of this release's qualification run
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: weekly-qualification-artifacts
+          path: docs/evidence
 
       - name: Summarize qualification evidence
         continue-on-error: ${{ github.ref == 'refs/heads/main' }}

@@ -35,12 +35,12 @@ DISCLOSURES: Final[dict[str, dict[str, str]]] = {
         "how": "In the post settings, turn on 'AI-generated content' before posting.",
     },
     "youtube": {
-        "label": "Altered or synthetic content",
-        "how": "In YouTube Studio's upload details, answer Yes to 'Altered or synthetic content'.",
+        "label": "AI use",
+        "how": "In YouTube Studio's upload details, under Attributes, answer Yes to 'AI use'.",
     },
     "youtube_shorts": {
-        "label": "Altered or synthetic content",
-        "how": "In the Shorts upload details, answer Yes to 'Altered or synthetic content'.",
+        "label": "AI use",
+        "how": "In the Shorts upload details, under Attributes, answer Yes to 'AI use'.",
     },
     "instagram_reels": {
         "label": "AI info",

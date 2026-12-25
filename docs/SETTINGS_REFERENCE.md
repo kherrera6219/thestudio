@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.3
+Document version: 2.5
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators and developers
@@ -141,19 +141,6 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 | `object_storage_force_path_style` | `OBJECT_STORAGE_FORCE_PATH_STYLE` | `true` | Path-style URLs |
 | `object_storage_require_tls` | `OBJECT_STORAGE_REQUIRE_TLS` | `false` | Refuse non-TLS endpoints (prod Compose sets `true`) |
 
-### Qdrant, Neo4j and embeddings
-
-These stores run and are health-checked; studio code does not write to them yet.
-
-| Field | Env var | Default |
-|---|---|---|
-| `qdrant_url`, `qdrant_api_key`, `qdrant_enabled` | `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_ENABLED` | `http://qdrant:6333`, empty, `true` |
-| `qdrant_collection`, `qdrant_vector_size`, `qdrant_timeout_seconds` | `QDRANT_COLLECTION`, `QDRANT_VECTOR_SIZE`, `QDRANT_TIMEOUT_SECONDS` | `mission_knowledge`, 256, 3.0 |
-| `neo4j_url`, `neo4j_enabled` | `NEO4J_URL`, `NEO4J_ENABLED` | `http://neo4j:7474`, `true` |
-| `neo4j_username`, `neo4j_password`, `neo4j_database`, `neo4j_timeout_seconds` | `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`, `NEO4J_TIMEOUT_SECONDS` | `neo4j`, empty, `neo4j`, 3.0 |
-| `knowledge_embedding_provider`, `knowledge_embedding_model` | `KNOWLEDGE_EMBEDDING_PROVIDER`, `KNOWLEDGE_EMBEDDING_MODEL` | `gemini`, provider default |
-| `knowledge_embedding_api_key`, `knowledge_embedding_timeout_seconds` | `KNOWLEDGE_EMBEDDING_API_KEY`, `KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS` | empty (reuses the provider key), 10.0 |
-
 ### Auth
 
 | Field | Env var | Default | Description |
@@ -206,7 +193,7 @@ the service's `environment` in Compose as well.
 | `INTERNAL_MTLS_ENABLED`, `INTERNAL_MTLS_CA_CERT`, `INTERNAL_MTLS_CLIENT_CERT`, `INTERNAL_MTLS_CLIENT_KEY` | `false`, empty | Client certificates on internal calls | gateway |
 | `IDEMPOTENCY_TTL_SECONDS`, `IDEMPOTENCY_PROCESSING_TTL_SECONDS` | 86400, 120 | How long an idempotency key is remembered, and held while a request runs | gateway |
 | `LIVE_STREAM_BLOCK_MS`, `LIVE_STREAM_COUNT`, `LIVE_STREAM_KEEPALIVE_SECONDS` | 5000, 50, 15 | Live update stream: wait, batch size and keepalive | gateway |
-| `PROMPT_GUARD_MODE`, `PROMPT_GUARD_BLOCK_LEVEL` | `block`, `high` | Prompt-injection guard and the risk level it acts on | gateway, orchestrator (level) |
+| `PROMPT_GUARD_BLOCK_LEVEL` | `high` | Risk level at which the prompt-injection guard refuses a text | orchestrator |
 | `PROMPT_GUARD_BLOCK_ENABLED`, `LLM_SAFETY_BLOCK_ENABLED` | `true`, `false` | Whether the model layer blocks flagged prompts and unsafe output | orchestrator |
 | `PROMPT_INTEGRITY_ENFORCED` | `false` | Refuse prompt asset files that have no integrity record (theStudio ships no prompt files) | orchestrator |
 | `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_VERSION` | provider defaults | Provider endpoints and API version | orchestrator |

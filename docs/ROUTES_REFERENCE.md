@@ -1,8 +1,8 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.3
-Last updated: 2026-12-24
+Document version: 2.5
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and integrators
 
@@ -39,7 +39,7 @@ unless noted.
 | `GET` | `/v1/maintenance/backups` | List the backups and the last backup or restore (admin key). |
 | `POST` | `/v1/maintenance/backup` | Start a backup of the database and all media (admin key). |
 | `POST` | `/v1/maintenance/restore` | Start restoring a backup by name (admin key). |
-| `POST` | `/v1/maintenance/diagnostics` | Build a sanitized diagnostics bundle (admin key). |
+| `POST` | `/v1/maintenance/diagnostics` | A support report without secrets, as JSON (admin key). |
 | `GET` | `/v1/operations/agent-events` | Recent agent action events. |
 | `GET` | `/v1/operations/agent-integrations` | Each role's model routing, provider and model counts. |
 | `GET` | `/v1/operations/agents` | The 38 roles with state, workload, model tier and heartbeat. |
@@ -60,6 +60,7 @@ unless noted.
 | `GET` | `/v1/productions/{production_id}/changes` | The notes still open, the plan that waits for an answer and what is left to spend. |
 | `POST` | `/v1/productions/{production_id}/changes` | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
 | `GET` | `/v1/productions/{production_id}/status-sheet` | The status sheet the crew reads before each job: decided, done, open, next. |
+| `GET` | `/v1/productions/{production_id}/creative-record` | What a person decided about this film, in order, with dates and their own words. |
 | `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
 | `POST` | `/v1/productions/{production_id}/lock-brief` | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
 | `GET` | `/v1/productions/{production_id}/masters` | Rendered masters, newest first, with their technical check and the review history. |
@@ -98,7 +99,7 @@ whole chain through `/produce`.
 | `GET` | `/internal/maintenance/backups` | `internal.py` | internal | List the backups and the last job. |
 | `POST` | `/internal/maintenance/backup` | `internal.py` | internal | Start a backup of the database and all media. |
 | `POST` | `/internal/maintenance/restore` | `internal.py` | internal | Start restoring a backup. |
-| `POST` | `/internal/maintenance/diagnostics` | `internal.py` | internal | Generate a sanitized diagnostic bundle. |
+| `POST` | `/internal/maintenance/diagnostics` | `internal.py` | internal | A support report without secrets. |
 | `GET` | `/internal/operations/agent-events` | `operations.py` | internal | Recent agent action events. |
 | `GET` | `/internal/operations/agent-integrations` | `operations.py` | internal | Each role's model routing, provider and model counts. |
 | `GET` | `/internal/operations/agents` | `operations.py` | internal | The 38 roles with state, workload, model tier and heartbeat. |
@@ -121,6 +122,7 @@ whole chain through `/produce`.
 | `GET` | `/internal/productions/{production_id}/changes` | `productions.py` | internal | The notes still open, the plan that waits for an answer and what is left to spend. |
 | `POST` | `/internal/productions/{production_id}/changes` | `productions.py` | mutation | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
 | `GET` | `/internal/productions/{production_id}/status-sheet` | `productions.py` | internal | The status sheet the crew reads before each job: decided, done, open, next. |
+| `GET` | `/internal/productions/{production_id}/creative-record` | `productions.py` | internal | What a person decided about this film, in order, with dates and their own words. |
 | `POST` | `/internal/productions/{production_id}/cleanup` | `productions.py` | mutation | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
 | `GET` | `/internal/productions/{production_id}/estimate` | `productions.py` | internal | The runtime estimate and, after the script, the shot-list estimate. |
 | `POST` | `/internal/productions/{production_id}/generate` | `productions.py` | mutation | Generate one image, clip, voice line or music cue and record it as an asset. |

@@ -7,6 +7,7 @@ masters against the platform specs.
 
 from __future__ import annotations
 
+import re
 import textwrap
 from dataclasses import dataclass, field
 from typing import Any
@@ -18,6 +19,11 @@ from .shots import slug
 
 CAPTION_LINE_CHARS = 42
 CAPTION_MAX_LINES = 2
+# Netflix allows 20 characters a second for adults and 5/6 to 7 seconds on screen.
+CAPTION_CHARS_PER_S = 17.0
+CAPTION_TOO_FAST_CHARS_PER_S = 20.0
+CAPTION_MIN_S = 0.85
+CAPTION_MAX_S = 7.0
 DEFAULT_PLATFORMS = ("youtube_shorts",)
 RENDERABLE_STATUSES = frozenset({"in_production", "in_review"})
 
@@ -120,29 +126,67 @@ def _look_group(scene: dict[str, Any], shot: dict[str, Any]) -> str:
     return f"{slug(str(scene.get('id') or ''))}.{slug(location)}"[:80]
 
 
+def _caption_blocks(text: str) -> list[str]:
+    """The line as captions of at most two rows, broken after a sentence where it can be."""
+    lines = textwrap.wrap(text, CAPTION_LINE_CHARS) or [text]
+    if len(lines) <= CAPTION_MAX_LINES:
+        return ["\n".join(lines)]
+    blocks: list[str] = []
+    current = ""
+    for sentence in re.split(r"(?<=[.!?…])\s+", text):
+        joined = f"{current} {sentence}".strip()
+        if current and len(textwrap.wrap(joined, CAPTION_LINE_CHARS)) > CAPTION_MAX_LINES:
+            blocks.append(current)
+            joined = sentence
+        current = joined
+    blocks.append(current)
+    rows = [textwrap.wrap(b, CAPTION_LINE_CHARS) for b in blocks]
+    return [
+        "\n".join(lines[i : i + CAPTION_MAX_LINES])
+        for lines in rows
+        for i in range(0, len(lines), CAPTION_MAX_LINES)
+    ]
+
+
 def caption_cues(cut: Cut) -> list[dict[str, Any]]:
-    """One caption cue per spoken shot, wrapped to two lines, split if longer."""
+    """Captions for every spoken shot, each on screen long enough to read.
+
+    A caption gets time in proportion to its length. A line too long for its own shot
+    stays up into the next shots, as far as the next line that is spoken.
+    """
     cues: list[dict[str, Any]] = []
+    starts: list[float] = []
     clock = 0.0
     for item in cut.items:
-        if item.dialogue:
-            lines = textwrap.wrap(item.dialogue, CAPTION_LINE_CHARS) or [item.dialogue]
-            chunks = [
-                "\n".join(lines[i : i + CAPTION_MAX_LINES])
-                for i in range(0, len(lines), CAPTION_MAX_LINES)
-            ]
-            span = item.duration_s / len(chunks)
-            for n, chunk in enumerate(chunks):
-                start = clock + n * span
-                cues.append(
-                    {
-                        "start_s": round(start, 3),
-                        "end_s": round(start + span - 0.05, 3),
-                        "text": chunk,
-                    }
-                )
+        starts.append(clock)
         clock += item.duration_s
+    spoken = [n for n, item in enumerate(cut.items) if item.dialogue.strip()]
+    for at, n in enumerate(spoken):
+        blocks = _caption_blocks(" ".join(cut.items[n].dialogue.split()))
+        needed = [max(CAPTION_MIN_S, len(b) / CAPTION_CHARS_PER_S) for b in blocks]
+        limit = starts[spoken[at + 1]] if at + 1 < len(spoken) else clock
+        span = min(max(cut.items[n].duration_s, sum(needed)), limit - starts[n])
+        start = starts[n]
+        for block, seconds in zip(blocks, needed, strict=True):
+            end = start + span * seconds / sum(needed)
+            cues.append(
+                {
+                    "start_s": round(start, 3),
+                    "end_s": round(min(end - 0.05, start + CAPTION_MAX_S), 3),
+                    "text": block,
+                }
+            )
+            start = end
     return cues
+
+
+def hard_to_read(cues: list[dict[str, Any]]) -> list[str]:
+    """Captions that go by faster than most people can read."""
+    return [
+        str(c["text"]).replace("\n", " ")
+        for c in cues
+        if len(str(c["text"])) > (c["end_s"] - c["start_s"]) * CAPTION_TOO_FAST_CHARS_PER_S
+    ]
 
 
 def masters_for(platforms: list[str] | tuple[str, ...]) -> list[PlatformSpec]:

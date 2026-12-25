@@ -7,7 +7,6 @@ services:
   orchestrator:
     environment:
       OBJECT_STORAGE_ENABLED: "true"
-      NEO4J_ENABLED: "true"
   dashboard:
     environment:
       API_GATEWAY_URL: http://api-gateway:8000

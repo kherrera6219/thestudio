@@ -369,12 +369,12 @@ async def get_operations_summary(
 
     # Optional adapter, observability, lane, and DB diagnostics probes run concurrently with bounds
     (
-        (qdrant_ready, neo4j_ready, object_storage_ready),
+        object_storage_ready,
         jaeger_ready,
         lane_activity,
         db_diagnostics,
     ) = await asyncio.gather(
-        _main.probe_optional_stores(app.state.settings, only_when_enabled=True),
+        _main.probe_object_storage(app.state.settings),
         _main.probe_jaeger_ready(),
         _main._run_bounded_probe(
             "lane_activity",
@@ -395,8 +395,6 @@ async def get_operations_summary(
         "runtime": {
             "redis_ready": redis_ready,
             "db_ready": db_ready,
-            "qdrant_ready": qdrant_ready,
-            "neo4j_ready": neo4j_ready,
             "object_storage_ready": object_storage_ready,
             "jaeger_ready": jaeger_ready,
             "protocol_ready": protocol_ready,
@@ -405,9 +403,6 @@ async def get_operations_summary(
         "waiting_production_ids": [
             item["production_id"] for item in production_backlog["waiting_on_you"]
         ],
-        "knowledge_embedding_provider": str(
-            getattr(app.state.settings, "knowledge_embedding_provider", "") or "none"
-        ).lower(),
         "lane_activity": lane_activity,
         "database_diagnostics": db_diagnostics,
     }
@@ -424,9 +419,7 @@ async def get_operations_agents(
     _main._initialize_app_state(app)
     redis_ready, db_ready = await _main.ensure_runtime_ready(app)
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
-    qdrant_ready, neo4j_ready, object_storage_ready = await _main.probe_optional_stores(
-        app.state.settings, only_when_enabled=False
-    )
+    object_storage_ready = await _main.probe_object_storage(app.state.settings)
 
     productions: list[dict[str, Any]] = []
     agent_heartbeats: list[dict[str, Any]] = []
@@ -457,8 +450,6 @@ async def get_operations_agents(
     runtime = {
         "redis_ready": redis_ready,
         "db_ready": db_ready,
-        "qdrant_ready": qdrant_ready,
-        "neo4j_ready": neo4j_ready,
         "object_storage_ready": object_storage_ready,
         "protocol_ready": protocol_ready,
     }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hmac
 import inspect
 import json
@@ -351,6 +352,25 @@ def _resolve_channels(protocol: str, recipients: list[str]) -> list[str]:
     return sorted(set(channels))
 
 
+async def _waiting_messages(redis_client: Any, channel: str) -> int:
+    """How many messages the slowest reader of a channel still has to handle.
+
+    The length of the stream says something else: messages stay in it after they are read,
+    until MAX_STREAM_LEN trims them.
+    """
+    try:
+        groups = await redis_client.xinfo_groups(channel)
+    except Exception as exc:
+        if "no such key" in str(exc).lower():
+            return 0  # nothing was ever sent to this channel
+        raise
+    # Redis leaves out the lag when it can't work it out, for example after a trim.
+    return max(
+        (int(group.get("pending") or 0) + int(group.get("lag") or 0) for group in groups),
+        default=0,
+    )
+
+
 async def _forget_message(redis_client: Any, correlation_id: str) -> None:
     """Drop the replay and dedup marks of a message that was not published, so it can be resent."""
     try:
@@ -672,14 +692,10 @@ async def send_message(
     # replay and dedup guards record the message, so the retry we ask for is accepted.
     use_pipeline = len(channels) > 1 and callable(getattr(redis_client, "pipeline", None))
     try:
-        if use_pipeline:
-            async with redis_client.pipeline(transaction=False) as pipe:
-                for channel in channels:
-                    pipe.xlen(channel)
-                depths = await pipe.execute()
-            queue_depths = dict(zip(channels, depths, strict=True))
-        else:
-            queue_depths = {channel: await redis_client.xlen(channel) for channel in channels}
+        waiting = await asyncio.gather(
+            *(_waiting_messages(redis_client, channel) for channel in channels)
+        )
+        queue_depths = dict(zip(channels, waiting, strict=True))
     except Exception as exc:
         LOGGER.error("protocol-bus-mcp: backpressure check failed: %s", exc)
         raise HTTPException(status_code=503, detail="Backpressure service unavailable") from exc

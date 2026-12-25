@@ -1,7 +1,7 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, reviewers, and technical users
@@ -81,7 +81,7 @@ monthly cap. The same figures are at `GET /v1/studio/spend` and
 - You can add another note while the changes wait. The list is worked out again from all
   open notes. A production that stopped during the shoot takes notes the same way.
 - The page shows the AI label to set when you upload (TikTok "AI-generated content",
-  YouTube "Altered or synthetic content", Meta "AI info"). Set it every time.
+  YouTube "AI use", Meta "AI info"). Set it every time.
 
 ## Episodes and series
 

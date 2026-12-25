@@ -1317,7 +1317,7 @@
     },
     "/internal/maintenance/diagnostics": {
       "post": {
-        "description": "Generate a sanitized diagnostic bundle.",
+        "description": "A report for support, without secrets. The console saves it as a file.",
         "operationId": "create_diagnostics_internal_maintenance_diagnostics_post",
         "parameters": [
           {
@@ -2829,6 +2829,64 @@
           }
         },
         "summary": "Cleanup Production Media"
+      }
+    },
+    "/internal/productions/{production_id}/creative-record": {
+      "get": {
+        "description": "What a person decided about this film, in order, with dates and their own words.",
+        "operationId": "get_creative_record_internal_productions__production_id__creative_record_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Creative Record Internal Productions  Production Id  Creative Record Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Creative Record"
       }
     },
     "/internal/productions/{production_id}/estimate": {
@@ -4645,7 +4703,7 @@
     },
     "/livez": {
       "get": {
-        "description": "Liveness probe \u2014 returns 200 as soon as the process can serve a request.\n\nThis is the signal the Docker healthcheck and the ``depends_on`` chain gate\non. Unlike ``/health`` \u2014 which additionally issues live readiness probes to\nthe optional backends (Qdrant/Neo4j/object storage) plus several DB\nqueries, making it slow under cold-start contention and prone to exceeding\nthe healthcheck timeout \u2014 ``/livez`` performs no blocking probes. It only\nreflects cached core-dependency state. ``/health`` and ``/readyz`` keep their\nfull payloads; ``/readyz`` remains the strict readiness signal that gates on\noptional-backend reachability.",
+        "description": "Liveness probe \u2014 returns 200 as soon as the process can serve a request.\n\nThis is the signal the Docker healthcheck and the ``depends_on`` chain gate\non. Unlike ``/health`` \u2014 which additionally issues live readiness probes to\nobject storage and tracing plus several DB\nqueries, making it slow under cold-start contention and prone to exceeding\nthe healthcheck timeout \u2014 ``/livez`` performs no blocking probes. It only\nreflects cached core-dependency state. ``/health`` and ``/readyz`` keep their\nfull payloads; ``/readyz`` remains the strict readiness signal that gates on\noptional-backend reachability.",
         "operationId": "livez_livez_get",
         "responses": {
           "200": {

@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.14
+Document version: 2.15
 Last updated: 2026-12-25
 Status: Canonical
 
@@ -10,6 +10,16 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Industry standards items (2026-12-25)
+
+- **The rights check reads the whole script.** Long material is read in parts; it used to stop after 12,000 characters.
+- **The installed app signs its videos with Content Credentials**, with a signer it makes itself.
+- **Captions stay up long enough to read.** Each gets time for its length and may run on over silent shots. The screening page names any that are still too fast.
+- **Sound:** loudness is measured before it is set, so the mix keeps its dynamics. AAC at 320 kbit/s (was 192).
+- **Your creative choices can be saved as a text file** on the production page, with dates (`GET /v1/productions/{id}/creative-record`).
+- YouTube's label is now called "AI use", and the app says so. Setup and Settings say that Google keeps prompts for 55 days.
+- **Qdrant, Neo4j and the embedding client are removed.** Nothing used them. *Remove everything* still deletes their old volumes. Jaeger is now version 2.
 
 ### Fixes from the code quality review (2026-12-25)
 

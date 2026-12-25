@@ -1,19 +1,18 @@
-import logging
+"""The support report behind Settings, Maintenance: what is running and how, without secrets."""
+
+from __future__ import annotations
+
 import os
+import platform
 import re
-import shutil
-import tarfile
-import tempfile
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
-from shared_runtime.atomic_io import atomic_write_json
+from . import storage
+from .llm_delegation import get_provider_health_summary
 
-LOGGER = logging.getLogger(__name__)
-
-# Name-based denylist substrings for env vars excluded outright from
-# diagnostic bundles. This used to only check _KEY/_SECRET/_PASSWORD, which
+# Name-based denylist substrings for env vars excluded outright from the
+# report. This used to only check _KEY/_SECRET/_PASSWORD, which
 # missed real vars like VAULT_TOKEN/VAULT_ROLE_ID (no matching substring) --
 # every credential-shaped suffix actually used in this repo's .env.example
 # is covered here.
@@ -36,82 +35,19 @@ def _sanitize_env_value(value: str) -> str:
     return _URL_USERINFO_PATTERN.sub(r"\1***\2", value)
 
 
-def _fallback_maintenance_root() -> Path:
-    fallback = Path(tempfile.gettempdir()) / "thefactory-maintenance"
-    fallback.mkdir(parents=True, exist_ok=True)
-    return fallback
-
-
-def _resolve_writable_root(raw_root: str | None = None) -> Path:
-    candidate = Path(raw_root or os.getenv("FACTORY_DATA_ROOT", "/data"))
-    try:
-        candidate.mkdir(parents=True, exist_ok=True)
-        if os.access(candidate, os.W_OK):
-            return candidate
-        LOGGER.warning(
-            "Maintenance data root %s is not writable; falling back to temp dir", candidate
-        )
-    except OSError as exc:
-        LOGGER.warning(
-            "Maintenance data root %s unavailable (%s); falling back to temp dir", candidate, exc
-        )
-    return _fallback_maintenance_root()
-
-
-class MaintenanceManager:
-    def __init__(self, settings: Any):
-        self.settings = settings
-        self.base_dir = _resolve_writable_root()
-        self.diag_dir = self.base_dir / "diagnostics"
-        try:
-            self.diag_dir.mkdir(parents=True, exist_ok=True)
-        except OSError as exc:
-            LOGGER.warning(
-                "Failed to prepare maintenance subdirs under %s (%s); using fallback",
-                self.base_dir,
-                exc,
-            )
-            self.base_dir = _fallback_maintenance_root()
-            self.diag_dir = self.base_dir / "diagnostics"
-            self.diag_dir.mkdir(parents=True, exist_ok=True)
-
-    async def create_diagnostic_bundle(self, mission_id: str | None = None) -> str:
-        """Generate a sanitized tarball of logs, health, and metadata."""
-        bundle_id = f"diag-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
-        bundle_path = self.diag_dir / f"{bundle_id}.tar.gz"
-        tmp_work_dir = self.diag_dir / bundle_id
-        tmp_work_dir.mkdir(parents=True, exist_ok=True)
-
-        try:
-            # 1. Collect System Health
-            # Mocking app for health check call if needed, or calling static parts
-            # For now, we'll just write a basic status file
-            status = {
-                "timestamp": datetime.now(UTC).isoformat(),
-                "version": "1.1.0",
-                "mission_id_context": mission_id,
-                "os": os.name,
-            }
-            atomic_write_json(tmp_work_dir / "system_status.json", status)
-
-            # 2. Collect Sanitized Environment (No Secrets)
-            env_data = {
-                k: _sanitize_env_value(v)
-                for k, v in os.environ.items()
-                if not any(marker in k for marker in _SENSITIVE_ENV_NAME_MARKERS)
-            }
-            atomic_write_json(tmp_work_dir / "environment_sanitized.json", env_data)
-
-            # 3. Create the tarball
-            with tarfile.open(bundle_path, "w:gz") as tar:
-                tar.add(tmp_work_dir, arcname=bundle_id)
-
-            return str(bundle_path)
-        finally:
-            shutil.rmtree(tmp_work_dir, ignore_errors=True)
-
-
-def get_maintenance_manager(app: Any) -> MaintenanceManager:
-    if not hasattr(app.state, "maintenance_manager"):
-        app.state.maintenance_manager = MaintenanceManager(app.state.settings)
-    return cast("MaintenanceManager", app.state.maintenance_manager)
+def diagnostic_report(settings: Any) -> dict[str, Any]:
+    """Settings without secrets, the state of the database and of the model providers."""
+    now = datetime.now(UTC)
+    return {
+        "name": f"studio-diagnostics-{now:%Y%m%d-%H%M%S}",
+        "created_at": now.isoformat(),
+        "python": platform.python_version(),
+        "system": platform.platform(),
+        "database": storage.get_database_diagnostics(settings),
+        "providers": get_provider_health_summary(),
+        "settings": {
+            name: _sanitize_env_value(value)
+            for name, value in sorted(os.environ.items())
+            if not any(marker in name.upper() for marker in _SENSITIVE_ENV_NAME_MARKERS)
+        },
+    }

@@ -122,16 +122,11 @@ def test_check_release_trust_controls_passes_with_required_artifacts(tmp_path, m
         tmp_path / ".github" / "workflows" / "ci.yml",
         """
 name: CI
-on:
-  push:
-    tags:
-      - "v*"
 jobs:
   release-trust:
     steps:
       - uses: actions/attest-build-provenance@v2
       - run: gh attestation verify reports/release-manifest.json --repo org/repo
-      - run: git tag -v v1.2.3
       - run: cosign sign-blob --yes reports/release-manifest.json
       - run: cosign verify-blob reports/release-manifest.json
       - run: |
@@ -146,9 +141,20 @@ jobs:
         '{"version":1,"fail_closed":true,"allowed_ref_patterns":["^refs/heads/main$"],"requirements":{"ci_status":"success","attestation_verified":true,"signed_tag_verified":true}}',
     )
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
-
     result = audit.check_release_trust_controls()
-    assert result.passed is True
+    assert result.passed is False
+    assert "tag" in result.notes
+
+    _write(
+        tmp_path / ".github" / "workflows" / "release.yml",
+        'on:\n  push:\n    tags: ["v*"]\njobs:\n  check: bash scripts/verify_release_tag.sh\n',
+    )
+    _write(
+        tmp_path / "scripts" / "verify_release_tag.sh",
+        "git merge-base --is-ancestor tag main\ngh api tag --jq .verification.verified\n",
+    )
+    result = audit.check_release_trust_controls()
+    assert result.passed is True, result.notes
 
 
 def test_check_release_trust_controls_fails_when_missing(tmp_path, monkeypatch) -> None:
@@ -164,7 +170,7 @@ def test_check_compose_environment_profile_controls_passes(tmp_path, monkeypatch
         tmp_path / "deploy" / "docker-compose.yaml",
         (
             "services:\n"
-            "  object-store:\n  neo4j:\n  render-worker:\n"
+            "  object-store:\n  render-worker:\n"
             "  api:\n"
             "    cap_drop: [ALL]\n"
             "    oom_score_adj: -500\n"
@@ -447,14 +453,11 @@ def test_check_optional_data_plane_observability_controls_passes(tmp_path, monke
 groups:
   - name: thefactory-optional-data-plane
     rules:
-      - alert: Neo4jAdapterNotReady
+      - alert: ObjectStorageAdapterNotReady
         annotations:
           runbook: docs/runbooks/optional_data_plane_incident_runbook.md
-      - alert: ObjectStorageAdapterNotReady
-      - alert: Neo4jMirrorWriteErrorRateHigh
-      - alert: ObjectStorageMirrorWriteErrorRateHigh
-      - alert: Neo4jMirrorWriteLatencyP95High
-      - alert: ObjectStorageMirrorWriteLatencyP95High
+      - alert: ObjectStorageOperationErrorRateHigh
+      - alert: ObjectStorageOperationLatencyP95High
 """.strip(),
     )
     _write(
@@ -466,11 +469,11 @@ groups:
         / "dashboards"
         / "json"
         / "thefactory-overview.json",
-        '{"panels":[{"targets":[{"expr":"orchestrator_optional_adapter_mirror_writes_total"}]}]}',
+        '{"panels":[{"targets":[{"expr":"orchestrator_optional_adapter_operations_total"}]}]}',
     )
     _write(
         tmp_path / "docs" / "runbooks" / "optional_data_plane_incident_runbook.md",
-        "# runbook\nNeo4jAdapterNotReady\n",
+        "# runbook\nObjectStorageAdapterNotReady\n",
     )
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
     result = audit.check_optional_data_plane_observability_controls()

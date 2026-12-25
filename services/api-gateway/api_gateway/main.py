@@ -42,15 +42,6 @@ from .schemas import (  # noqa: F401
     MissionRecord,
     MissionStateUpdate,
 )
-from .security_scans import (
-    build_prompt_input_scan as _build_prompt_input_scan,  # noqa: F401
-)
-from .security_scans import (
-    build_sensitive_input_scan as _build_sensitive_input_scan,  # noqa: F401
-)
-from .security_scans import (
-    metadata_prompt_fields as _metadata_prompt_fields,  # noqa: F401
-)
 from .stream_helpers import (
     decode_state_stream_event as _decode_state_stream_event,  # noqa: F401
 )
@@ -101,12 +92,6 @@ ORCHESTRATOR_ADMIN_API_KEY = os.getenv("ORCHESTRATOR_ADMIN_API_KEY", "").strip()
 ORCHESTRATOR_READONLY_API_KEY = os.getenv("ORCHESTRATOR_READONLY_API_KEY", "").strip()
 ORCHESTRATOR_API_KEYS = os.getenv("ORCHESTRATOR_API_KEYS", "")
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
-# Defaults to "block" (not "log"): OWASP LLM01 prompt-injection attempts
-# should be rejected out of the box, not merely recorded while the mission
-# proceeds. Operators can opt back into observability-only mode by setting
-# PROMPT_GUARD_MODE=log explicitly.
-PROMPT_GUARD_MODE = os.getenv("PROMPT_GUARD_MODE", "block").strip().lower()
-PROMPT_GUARD_BLOCK_LEVEL = os.getenv("PROMPT_GUARD_BLOCK_LEVEL", "high").strip().lower()
 AUTH_MODE = os.getenv("AUTH_MODE", "api_key").strip().lower()
 ALLOWED_AUTH_MODES = {"api_key", "hybrid", "oidc"}
 OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").strip()
@@ -1376,16 +1361,13 @@ app.include_router(build_productions_router())
 
 @app.post("/v1/maintenance/diagnostics")
 async def create_gateway_diagnostics(
-    mission_id: str | None = Query(default=None),
     x_api_key: str | None = Header(default=None),
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> dict[str, Any]:
     _require_admin_access(x_api_key=x_api_key, authorization=authorization)
     return cast(
         "dict[str, Any]",
-        await _proxy_post_internal(
-            "/internal/maintenance/diagnostics", params={"mission_id": mission_id}
-        ),
+        await _proxy_post_internal("/internal/maintenance/diagnostics", timeout=30.0),
     )
 
 

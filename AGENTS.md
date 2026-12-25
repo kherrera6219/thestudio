@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-25
 Status: Canonical
 
@@ -51,7 +51,7 @@ Status: Canonical
 
 Data plane: PostgreSQL (through PgBouncer), Redis and S3-compatible object storage
 (SeaweedFS). The knowledge lake's film playbooks are in
-PostgreSQL; Qdrant and Neo4j still run but no studio code uses them. Milvus was removed in
+PostgreSQL. Qdrant and Neo4j were removed on 2026-12-25 and Milvus in
 PR 10e.
 
 ## 3. The studio code

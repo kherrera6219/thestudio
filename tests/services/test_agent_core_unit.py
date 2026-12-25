@@ -232,12 +232,12 @@ def test_persona_tools_data_system_paths_and_model_route() -> None:
         llm_recommendation={"provider": "openai", "model": "gpt-5.5"},
         data_systems=[
             {"name": "redis", "status": "implemented"},
-            {"name": "qdrant", "status": ""},
+            {"name": "object_storage", "status": ""},
             {"name": None, "status": "planned"},
         ],
     )
     assert "redis (implemented)" in tools
-    assert "qdrant" in tools
+    assert "object_storage" in tools
     assert "Primary model route: openai/gpt-5.5" in tools
 
 
@@ -272,9 +272,7 @@ def test_integration_protocols_topics_and_stores(monkeypatch) -> None:
     def _stores(agent_id: str) -> set[str]:
         return {s["name"] for s in agent_integrations._store_bindings_for_agent(_role(agent_id))}
 
-    assert {"qdrant", "object_storage"} <= _stores("STUDIO-16-SHOT-PHOTOREAL")
-    assert "neo4j" not in _stores("STUDIO-16-SHOT-PHOTOREAL")
-    assert {"qdrant", "neo4j"} <= _stores("STUDIO-32-ARCHIVIST")
+    assert "object_storage" in _stores("STUDIO-16-SHOT-PHOTOREAL")
     assert _stores("STUDIO-01-PRODUCER") == {"redis", "postgresql"}
 
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
@@ -292,7 +290,7 @@ def test_integration_protocols_topics_and_stores(monkeypatch) -> None:
         },
         {
             "protocols": ["beta"],
-            "data_systems": [{"name": "qdrant"}],
+            "data_systems": [{"name": "object_storage"}],
             "llm_recommendation": {"provider": "openai", "model": "gpt-5.5"},
         },
     ]
@@ -306,7 +304,7 @@ def test_integration_protocols_topics_and_stores(monkeypatch) -> None:
     )
     snapshot = agent_integrations.build_agent_integrations_snapshot()
     assert snapshot["protocols"] == ["alpha", "beta", "rho"]
-    assert snapshot["data_systems"] == ["postgresql", "qdrant", "redis"]
+    assert snapshot["data_systems"] == ["object_storage", "postgresql", "redis"]
     assert snapshot["llm_provider_counts"] == {"openai": 1}
     assert snapshot["llm_model_counts"] == {"gpt-5.5": 1}
 

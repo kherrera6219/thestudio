@@ -1,6 +1,6 @@
 <!--
 Document number: TS-0.01
-Document version: 3.1
+Document version: 3.2
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Everyone
@@ -223,7 +223,7 @@ S3-compatible object storage.
 | `apps/mission-control` | The console (Next.js), also packaged as the Windows desktop app |
 
 The console is on port 3200, the API gateway on 8200, the orchestrator on 8201 and the protocol
-bus on 8202. Qdrant and Neo4j also start with the stack, but the studio doesn't use them yet.
+bus on 8202.
 
 </details>
 

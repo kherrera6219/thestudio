@@ -78,6 +78,12 @@ class FakeRedis:
     async def xlen(self, stream: str) -> int:
         return len(self.streams.get(stream, []))
 
+    async def xinfo_groups(self, stream: str) -> list[dict[str, Any]]:
+        """One reader that has read nothing yet."""
+        if stream not in self.streams:
+            raise RuntimeError("ERR no such key")
+        return [{"name": "studio", "pending": 0, "lag": len(self.streams[stream])}]
+
     async def xadd(
         self,
         stream: str,
@@ -991,16 +997,16 @@ def test_send_message_returns_503_when_backpressure_limit_exceeded(monkeypatch) 
     assert response.headers.get("retry-after") == "5"
 
 
-def test_send_message_returns_503_when_backpressure_xlen_raises() -> None:
-    """When xlen raises during the backpressure check the endpoint must fail
+def test_send_message_returns_503_when_the_backpressure_check_fails() -> None:
+    """When Redis fails during the backpressure check the endpoint must fail
     closed with 503 rather than silently letting the message through."""
 
-    class XlenFailingRedis(FakeRedis):
-        async def xlen(self, stream: str) -> int:
-            raise RuntimeError("simulated xlen failure")
+    class FailingRedis(FakeRedis):
+        async def xinfo_groups(self, stream: str) -> list[dict[str, Any]]:
+            raise RuntimeError("simulated failure")
 
     with TestClient(app) as client:
-        app.state.redis = XlenFailingRedis()
+        app.state.redis = FailingRedis()
         app.state.redis_ready = True
         response = client.post(
             "/send",
@@ -1071,7 +1077,7 @@ def test_send_uses_redis_pipeline_for_multi_recipient() -> None:
             json=payload,
         )
     assert response.status_code == 200
-    assert redis_client.pipeline_calls == 2
+    assert redis_client.pipeline_calls == 1
     assert len(redis_client.streams["protocol:alpha:AGENT-12-PODA-MGR"]) == 1
     assert len(redis_client.streams["protocol:alpha:broadcast"]) == 1
 

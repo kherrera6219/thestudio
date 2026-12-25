@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.4
+Document version: 2.6
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and maintainers
@@ -76,12 +76,6 @@ The film playbooks in PostgreSQL (`publish`, `search`), and the step that puts t
 sheet and matching guides ahead of a role's prompt. See
 [KNOWLEDGE_LAKE_AND_EMBEDDINGS.md](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md).
 
-## `qdrant_store.py`, `neo4j_store.py`, `knowledge_embeddings.py`
-
-Clients for Qdrant, Neo4j and embedding providers. They back the readiness checks; studio
-code does not write to these stores yet. See
-[KNOWLEDGE_LAKE_AND_EMBEDDINGS.md](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md).
-
 ## `studio_backup.py`
 
 Behind `/internal/maintenance/backup`, `/backups` and `/restore`, and the console's
@@ -93,9 +87,9 @@ refused. API keys are not part of a backup.
 
 ## `system_maintenance.py`
 
-`MaintenanceManager` behind `/internal/maintenance/diagnostics` (and the console's
-**Settings → Maintenance**): a sanitized diagnostics bundle with secrets stripped from
-environment values.
+`diagnostic_report` behind `/internal/maintenance/diagnostics` (and the console's
+**Settings → Maintenance**, which saves it as a file): settings without secrets, the state
+of the database and of the model providers.
 
 ## `orchestrator_metrics.py`, `data_plane_metrics.py`, `tracing.py`
 

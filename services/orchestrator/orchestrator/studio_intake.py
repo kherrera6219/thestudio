@@ -8,6 +8,7 @@ deterministic fallback, so intake works with no provider key configured.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -188,20 +189,31 @@ async def review_text_rights(
     call_context: str,
     content_type: str = "",
 ) -> rights.RightsReview:
-    """Legal's review of any material: a brief, a script or a generation prompt."""
-    text = str(text or "")[: rights.MAX_REVIEW_CHARS]
-    parsed, used = await _call_json(
-        LEGAL_AGENT_ID, _rights_prompt(text, content_type), call_context
+    """Legal's review of any material: a brief, a script or a generation prompt.
+
+    Long material is read in parts. One part without a usable answer means that the
+    model did not read everything, so the result counts as a phrase-only review; what
+    the other parts found is kept.
+    """
+    answers = await asyncio.gather(
+        *(
+            _call_json(LEGAL_AGENT_ID, _rights_prompt(part, content_type), call_context)
+            for part in rights.review_parts(str(text or ""))
+        )
     )
-    flags = rights.parse_model_review(parsed)
-    if flags is None:
+    parsed = [rights.parse_model_review(answer) for answer, _model in answers]
+    flags = rights.merge_flags([found for found in parsed if found is not None])
+    if any(found is None for found in parsed):
         return rights.RightsReview(
-            digest=digest, checked_by=rights.CHECKED_BY_PHRASES, phrase_flags=phrase_flags
+            digest=digest,
+            checked_by=rights.CHECKED_BY_PHRASES,
+            flags=flags,
+            phrase_flags=phrase_flags,
         )
     return rights.RightsReview(
         digest=digest,
         checked_by=rights.CHECKED_BY_MODEL,
         flags=flags,
         phrase_flags=phrase_flags,
-        model=used,
+        model=answers[0][1],
     )

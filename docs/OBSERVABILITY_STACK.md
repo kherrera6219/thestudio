@@ -1,8 +1,8 @@
 # Observability Stack
 
 Document number: TS-5.03
-Document version: 2.1
-Last updated: 2026-12-24
+Document version: 2.2
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
 
@@ -73,9 +73,8 @@ console's cost meter.
 ### Data plane (`orchestrator:/metrics`)
 
 `orchestrator_optional_adapter_enabled`, `_ready`, `_object_lock_enabled`,
-`_operations_total`, `_operation_latency_seconds`, `_mirror_writes_total` and
-`_mirror_write_latency_seconds`, each labelled by `adapter` (`qdrant`, `neo4j`,
-`object_storage`), plus `object_storage_legal_hold_fallback_total`.
+`_operations_total` and `_operation_latency_seconds`, labelled by `adapter`
+(`object_storage`), plus `object_storage_legal_hold_fallback_total`.
 
 ## Alert rules
 
@@ -90,9 +89,9 @@ is left from theFactory).
 | `ApiGatewayErrorBudgetBurnFast` / `Slow`, `OrchestratorErrorBudgetBurnFast` / `Slow` | critical / high | Error budget burning | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
 | `ProductionStalled` | high | A production is in production or in review and nothing has changed status for 2 hours | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md#a-production-is-stuck) |
 | `ProductionCancellationsHigh` | warning | More than 5 cancellations in an hour | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
-| `Neo4jAdapterNotReady`, `ObjectStorageAdapterNotReady` | high | Adapter not ready for 2 minutes | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
-| `Neo4jMirrorWriteErrorRateHigh`, `ObjectStorageMirrorWriteErrorRateHigh` | high | Write error rate over 5% | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
-| `Neo4jMirrorWriteLatencyP95High`, `ObjectStorageMirrorWriteLatencyP95High` | high | p95 over 2 s | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
+| `ObjectStorageAdapterNotReady` | high | Not ready for 5 minutes | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
+| `ObjectStorageOperationErrorRateHigh` | high | Error rate over 5% | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
+| `ObjectStorageOperationLatencyP95High` | warning | p95 over 1.5 s | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
 
 ## Tracing
 

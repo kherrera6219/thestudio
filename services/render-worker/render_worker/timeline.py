@@ -11,7 +11,7 @@ The graph:
 - voice lines and sound effects are delayed to their start time, music is
   repeated if it is short and trimmed to the cut,
   lowered and faded out, and everything is mixed;
-- the mix is normalized to the platform's loudness target;
+- the mix is measured first, then moved to the platform's loudness target with one gain;
 - captions, when asked for, are burned in from an SRT file;
 - chapter markers (episodes, build-out PR 12) are written to an FFMETADATA file
   and mapped into the master.
@@ -32,6 +32,9 @@ MAX_CHAPTERS = 200
 MAX_CHAPTER_TITLE = 100
 SAMPLE_RATE = 48000
 MIN_SLOT_S = 0.2
+# YouTube asks for 384 kbit/s stereo; FFmpeg's AAC encoder gains nothing past 320.
+AUDIO_BITRATE = "320k"
+LOUDNESS_RANGE = 11
 
 
 class SpecError(ValueError):
@@ -275,6 +278,139 @@ def _escape_filter_path(path: str) -> str:
     return path.replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
 
 
+@dataclass(frozen=True, slots=True)
+class Loudness:
+    """What the first pass measured, for a loudness change that keeps the mix's dynamics."""
+
+    integrated: float
+    true_peak: float
+    range: float
+    threshold: float
+    offset: float
+
+
+@dataclass(slots=True)
+class _Graph:
+    """The inputs and filters of one FFmpeg command, while it is put together."""
+
+    inputs_dir: str
+    argv: list[str]
+    filters: list[str] = field(default_factory=list)
+    inputs: int = 0
+
+    def add_input(self, name: str, *, loop_s: float | None = None, repeat: bool = False) -> int:
+        if loop_s is not None:
+            self.argv.extend(["-loop", "1", "-t", f"{loop_s:.3f}"])
+        if repeat:
+            # A score shorter than the cut repeats; atrim then cuts it to length.
+            self.argv.extend(["-stream_loop", "-1"])
+        self.argv.extend(["-protocol_whitelist", "file", "-i", f"{self.inputs_dir}/{name}"])
+        self.inputs += 1
+        return self.inputs - 1
+
+
+def is_silent(spec: RenderSpec) -> bool:
+    """True when nothing in the cut has sound."""
+    return (
+        not spec.voice
+        and spec.music is None
+        and not any(c.has_audio and not c.still for c in spec.clips)
+    )
+
+
+def _clip_sound(clip: Clip, src: int, n: int) -> str:
+    if clip.has_audio and not clip.still:
+        return (
+            f"[{src}:a]atrim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f},"
+            f"asetpts=PTS-STARTPTS,aresample={SAMPLE_RATE},"
+            f"aformat=channel_layouts=stereo,apad=whole_dur={clip.duration_s:.3f}[a{n}]"
+        )
+    return f"anullsrc=r={SAMPLE_RATE}:cl=stereo,atrim=duration={clip.duration_s:.3f}[a{n}]"
+
+
+def _clip_picture(clip: Clip, src: int, n: int, spec: RenderSpec) -> str:
+    w, h = spec.width, spec.height
+    trim = f"trim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f}," if not clip.still else ""
+    return (
+        f"[{src}:v]{trim}setpts=PTS-STARTPTS,"
+        f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
+        f"fps={spec.fps},setsar=1,format=yuv420p"
+        f"{',' + clip.shift.filter() if clip.shift else ''}[v{n}]"
+    )
+
+
+def _add_clips(graph: _Graph, spec: RenderSpec, *, picture: bool) -> None:
+    """Every clip in order, joined into [acat] and, with the picture, [vcat]."""
+    pairs = ""
+    for n, clip in enumerate(spec.clips):
+        sound = clip.has_audio and not clip.still
+        src = -1
+        if picture or sound:
+            src = graph.add_input(clip.name, loop_s=clip.duration_s if clip.still else None)
+        if picture:
+            graph.filters.append(_clip_picture(clip, src, n, spec))
+            pairs += f"[v{n}]"
+        graph.filters.append(_clip_sound(clip, src, n))
+        pairs += f"[a{n}]"
+    outputs = "[vcat][acat]" if picture else "[acat]"
+    graph.filters.append(f"{pairs}concat=n={len(spec.clips)}:v={int(picture)}:a=1{outputs}")
+
+
+def _add_mix(graph: _Graph, spec: RenderSpec) -> str:
+    """Lay voice, effects and music over [acat]; returns the label of the mix."""
+    mix = ["[acat]"]
+    for n, cue in enumerate(spec.voice):
+        src = graph.add_input(cue.name)
+        delay = round(cue.start_s * 1000)
+        graph.filters.append(
+            f"[{src}:a]aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,"
+            f"adelay={delay}|{delay},volume={cue.gain_db:g}dB[voice{n}]"
+        )
+        mix.append(f"[voice{n}]")
+    if spec.music is not None:
+        src = graph.add_input(spec.music.name, repeat=True)
+        fade_at = max(0.0, spec.duration_s - 2.0)
+        graph.filters.append(
+            f"[{src}:a]aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,"
+            f"atrim=duration={spec.duration_s:.3f},volume={spec.music.gain_db:g}dB,"
+            f"afade=t=out:st={fade_at:.3f}:d=2[music]"
+        )
+        mix.append("[music]")
+    if len(mix) == 1:
+        return "acat"
+    graph.filters.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[amix]")
+    return "amix"
+
+
+def _loudnorm(spec: RenderSpec, measured: Loudness | None = None) -> str:
+    """The loudness filter: one gain for the whole film once the mix has been measured."""
+    base = f"loudnorm=I={spec.target_lufs:g}:TP={spec.true_peak_db:g}"
+    if measured is None:
+        return f"{base}:LRA={LOUDNESS_RANGE}"
+    # One gain only works when the range asked for is at least the range that is there.
+    wanted = min(50.0, max(float(LOUDNESS_RANGE), measured.range))
+    return (
+        f"{base}:LRA={wanted:g}:measured_I={measured.integrated:g}"
+        f":measured_TP={measured.true_peak:g}:measured_LRA={measured.range:g}"
+        f":measured_thresh={measured.threshold:g}:offset={measured.offset:g}:linear=true"
+    )
+
+
+def loudness_pass_command(
+    spec: RenderSpec, *, inputs_dir: str, ffmpeg: str = "ffmpeg", threads: int = 2
+) -> list[str]:
+    """The FFmpeg argv that measures the finished mix, without the picture."""
+    graph = _Graph(inputs_dir, [ffmpeg, "-nostdin", "-hide_banner", "-nostats"])
+    _add_clips(graph, spec, picture=False)
+    mix = _add_mix(graph, spec)
+    graph.filters.append(f"[{mix}]{_loudnorm(spec)}:print_format=json[aout]")
+    return [
+        *graph.argv,
+        *("-filter_complex", ";".join(graph.filters), "-map", "[aout]"),
+        *("-threads", str(max(1, threads)), "-t", f"{spec.duration_s:.3f}", "-f", "null", "-"),
+    ]
+
+
 def build_command(
     spec: RenderSpec,
     *,
@@ -285,141 +421,46 @@ def build_command(
     ffmpeg: str = "ffmpeg",
     max_output_bytes: int = 2_000_000_000,
     threads: int = 2,
+    loudness: Loudness | None = None,
 ) -> list[str]:
     """The FFmpeg argv for ``spec``. Inputs are read only through the file protocol."""
-    argv = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
-    filters: list[str] = []
-    index = 0
-
-    def add_input(name: str, *, loop_s: float | None = None, repeat: bool = False) -> int:
-        nonlocal index
-        if loop_s is not None:
-            argv.extend(["-loop", "1", "-t", f"{loop_s:.3f}"])
-        if repeat:
-            # A score shorter than the cut repeats; atrim then cuts it to length.
-            argv.extend(["-stream_loop", "-1"])
-        argv.extend(["-protocol_whitelist", "file", "-i", f"{inputs_dir}/{name}"])
-        index += 1
-        return index - 1
-
-    w, h, fps = spec.width, spec.height, spec.fps
-    for n, clip in enumerate(spec.clips):
-        src = add_input(clip.name, loop_s=clip.duration_s if clip.still else None)
-        trim = (
-            f"trim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f}," if not clip.still else ""
-        )
-        filters.append(
-            f"[{src}:v]{trim}setpts=PTS-STARTPTS,"
-            f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
-            f"fps={fps},setsar=1,format=yuv420p"
-            f"{',' + clip.shift.filter() if clip.shift else ''}[v{n}]"
-        )
-        if clip.has_audio and not clip.still:
-            filters.append(
-                f"[{src}:a]atrim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f},"
-                f"asetpts=PTS-STARTPTS,aresample={SAMPLE_RATE},"
-                f"aformat=channel_layouts=stereo,apad=whole_dur={clip.duration_s:.3f}[a{n}]"
-            )
-        else:
-            filters.append(
-                f"anullsrc=r={SAMPLE_RATE}:cl=stereo,atrim=duration={clip.duration_s:.3f}[a{n}]"
-            )
-    pairs = "".join(f"[v{n}][a{n}]" for n in range(len(spec.clips)))
-    filters.append(f"{pairs}concat=n={len(spec.clips)}:v=1:a=1[vcat][acat]")
-
+    graph = _Graph(inputs_dir, [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y"])
+    _add_clips(graph, spec, picture=True)
     video_label = "vcat"
     if spec.burn_captions and spec.captions and captions_path:
         # libass sizes SRT styles on a 288-line canvas, whatever the frame size.
         # Portrait masters keep captions clear of the platform's bottom UI.
-        portrait = h > w
+        portrait = spec.height > spec.width
         style = (
             f"FontSize={12 if portrait else 18},Outline=1,Shadow=0,"
             f"MarginV={48 if portrait else 18},Alignment=2,WrapStyle=0"
         )
-        filters.append(
+        graph.filters.append(
             f"[vcat]subtitles='{_escape_filter_path(captions_path)}':force_style='{style}'[vsub]"
         )
         video_label = "vsub"
+    audio_label = _add_mix(graph, spec)
+    # loudnorm turns pure digital silence into NaN and the AAC encoder fails.
+    finish = "anull" if is_silent(spec) else f"{_loudnorm(spec, loudness)},aresample={SAMPLE_RATE}"
+    graph.filters.append(f"[{audio_label}]{finish}[aout]")
 
-    mix = ["[acat]"]
-    for n, cue in enumerate(spec.voice):
-        src = add_input(cue.name)
-        delay = round(cue.start_s * 1000)
-        filters.append(
-            f"[{src}:a]aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,"
-            f"adelay={delay}|{delay},volume={cue.gain_db:g}dB[voice{n}]"
-        )
-        mix.append(f"[voice{n}]")
-    if spec.music is not None:
-        src = add_input(spec.music.name, repeat=True)
-        fade_at = max(0.0, spec.duration_s - 2.0)
-        filters.append(
-            f"[{src}:a]aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,"
-            f"atrim=duration={spec.duration_s:.3f},volume={spec.music.gain_db:g}dB,"
-            f"afade=t=out:st={fade_at:.3f}:d=2[music]"
-        )
-        mix.append("[music]")
-    if len(mix) > 1:
-        filters.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0[amix]")
-        audio_label = "amix"
-    else:
-        audio_label = "acat"
-    silent = (
-        not spec.voice
-        and spec.music is None
-        and not any(c.has_audio and not c.still for c in spec.clips)
-    )
-    if silent:
-        # loudnorm turns pure digital silence into NaN and the AAC encoder fails.
-        filters.append(f"[{audio_label}]anull[aout]")
-    else:
-        filters.append(
-            f"[{audio_label}]loudnorm=I={spec.target_lufs:g}:TP={spec.true_peak_db:g}:LRA=11,"
-            f"aresample={SAMPLE_RATE}[aout]"
-        )
-
-    chapters_input = None
-    if spec.chapters and chapters_path:
-        argv.extend(["-f", "ffmetadata", "-protocol_whitelist", "file", "-i", chapters_path])
-        chapters_input = index
-        index += 1
-
-    argv.extend(["-filter_complex", ";".join(filters)])
+    argv = graph.argv
     # Input metadata is dropped (clips carry none forward); with chapters the
     # FFMETADATA file is the metadata source, because "-1" also drops the MP4
     # chapter text track that holds the titles.
-    source = str(chapters_input) if chapters_input is not None else "-1"
+    source = "-1"
+    if spec.chapters and chapters_path:
+        argv.extend(["-f", "ffmetadata", "-protocol_whitelist", "file", "-i", chapters_path])
+        source = str(graph.inputs)
+    argv.extend(["-filter_complex", ";".join(graph.filters)])
     argv.extend(["-map", f"[{video_label}]", "-map", "[aout]", "-map_metadata", source])
     argv.extend(["-map_chapters", source])
     for key, value in spec.tags.items():
         argv.extend(["-metadata", f"{key}={value}"])
-    argv.extend(
-        [
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            str(spec.crf),
-            "-pix_fmt",
-            "yuv420p",
-            "-r",
-            str(fps),
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-ar",
-            str(SAMPLE_RATE),
-            "-movflags",
-            "+faststart+use_metadata_tags",
-            "-threads",
-            str(max(1, threads)),
-            "-t",
-            f"{spec.duration_s:.3f}",
-            "-fs",
-            str(int(max_output_bytes)),
-            output_path,
-        ]
-    )
+    argv.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", str(spec.crf)])
+    argv.extend(["-pix_fmt", "yuv420p", "-r", str(spec.fps)])
+    argv.extend(["-c:a", "aac", "-b:a", AUDIO_BITRATE, "-ar", str(SAMPLE_RATE)])
+    argv.extend(["-movflags", "+faststart+use_metadata_tags"])
+    argv.extend(["-threads", str(max(1, threads)), "-t", f"{spec.duration_s:.3f}"])
+    argv.extend(["-fs", str(int(max_output_bytes)), output_path])
     return argv

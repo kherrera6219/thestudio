@@ -1,8 +1,8 @@
 # Qualification Matrix Runbook
 
 Document number: TS-5.09
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Maintainers, release engineers, and on-call responders
 
@@ -18,7 +18,7 @@ removed with the software pipeline (its runbook is archived in
 `.github/workflows/qualification.yml`, weekly and on demand:
 
 1. Generate dev TLS certificates and a CI `.env`.
-2. Start `redis`, `postgres`, `qdrant`, `neo4j`, `object-store`, `render-worker`,
+2. Start `redis`, `postgres`, `object-store`, `render-worker`,
    `orchestrator` and `api-gateway`, and wait for readiness (`scripts/wait_for_stack_ready.sh`).
 3. **Operator route auth matrix** across `api_key`, `hybrid` and `oidc`:
    `python scripts/operator_route_auth_matrix_qualification.py --execute`.

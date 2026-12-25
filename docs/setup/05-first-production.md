@@ -1,7 +1,7 @@
 # Step 05 — First Production
 
 Document number: TS-1.06  
-Document version: 2.3  
+Document version: 2.4  
 Last updated: 2026-12-25  
 Status: Canonical  
 Audience: Operators
@@ -96,11 +96,11 @@ whole flow, the render and the screening room without spending anything.
 8. In **Screening**, read the **Studio notes** from the Director and the Mix Reviewer (advice
    only) and watch each master. **Approve** it or **Send back with notes**.
 9. Upload by hand and set the platform's AI label shown on the screening page (TikTok
-   "AI-generated content", YouTube "Altered or synthetic content", Meta "AI info").
+   "AI-generated content", YouTube "AI use", Meta "AI info").
 
 ## 6. Optional: signed Content Credentials
 
-To sign masters with C2PA Content Credentials, make a local signer and restart the render
+The installed app does this by itself. In a development setup, make a local signer and restart the render
 worker:
 
 ```powershell
