@@ -434,8 +434,8 @@ async def _reference_or_none(
             report.failures.append(
                 {"reference": job.subject, "attempt": attempt, "error": reason[:300]}
             )
-            if isinstance(exc, StorageUnavailable):
-                break  # it was paid for and could not be kept; so would the next one be
+            if isinstance(exc, (StorageUnavailable, ProviderCharged)):
+                break  # it was paid for and is lost: a person decides about paying again
     _reference_missing(report, job.subject, reason)
     return None
 
@@ -675,6 +675,18 @@ async def run_shoot(
                     # The clip was paid for and could not be kept; so would the next one be.
                     stop.set()
                     return "failed"
+                if isinstance(exc, ProviderCharged):
+                    # Another try could buy the same clip twice, so a person decides.
+                    if alternate:
+                        return "failed"
+                    report.decisions.append(
+                        {
+                            "shot_id": shot_id,
+                            "reason": f"{provider} may have charged for this shot, but no clip "
+                            f"came back ({str(exc)[:200]}). Carrying on films it again.",
+                        }
+                    )
+                    return "decision"
                 continue
             except Exception as exc:
                 await _fail_take(settings, production_id, take, type(exc).__name__)

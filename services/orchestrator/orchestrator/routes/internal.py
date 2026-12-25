@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
 
+from .. import studio_backup
 from ..auth import AuthContext
 from ..llm_delegation import get_provider_health_summary
 from ..models import (
@@ -56,16 +60,66 @@ async def create_diagnostics(
     return {"ok": True, "bundle_path": path}
 
 
-@router.post("/internal/maintenance/backup")
-async def trigger_backup(
-    request: Request,
-    _: AuthContext = INTERNAL_AUTH_DEP,
-) -> dict[str, Any]:
-    """Trigger a full stateful backup."""
-    from ..system_maintenance import get_maintenance_manager
+class RestoreRequest(BaseModel):
+    """The backup to bring back, by the name the list gives."""
 
-    manager = get_maintenance_manager(request.app)
-    path = await manager.run_full_backup()
-    if path.startswith("ERROR"):
-        raise HTTPException(status_code=500, detail=path)
-    return {"ok": True, "backup_path": path}
+    name: str = Field(max_length=100)
+
+
+def _start_maintenance(app: Any, kind: str, work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """Run a backup or a restore in the background, one at a time."""
+    current = getattr(app.state, "maintenance_job", None)
+    if current and current["status"] == "running":
+        raise HTTPException(status_code=409, detail=f"a {current['kind']} is already running")
+    job: dict[str, Any] = {"kind": kind, "status": "running", "result": None, "error": None}
+    app.state.maintenance_job = job
+
+    async def _run() -> None:
+        try:
+            job["result"] = await asyncio.to_thread(work)
+            job["status"] = "finished"
+        except Exception as exc:
+            LOGGER.exception("the %s failed", kind)
+            job["error"] = (
+                str(exc)
+                if isinstance(exc, studio_backup.BackupError)
+                else f"the {kind} stopped ({type(exc).__name__}); the service log has details"
+            )
+            job["status"] = "failed"
+
+    app.state.maintenance_task = asyncio.create_task(_run(), name=f"studio-{kind}")
+    return dict(job)
+
+
+@router.get("/internal/maintenance/backups")
+async def list_backups(request: Request, _: AuthContext = INTERNAL_AUTH_DEP) -> dict[str, Any]:
+    """The backups on this PC, and the backup or restore that ran last."""
+    return {
+        "folder": studio_backup.shown_folder(),
+        "backups": await asyncio.to_thread(studio_backup.list_backups),
+        "job": getattr(request.app.state, "maintenance_job", None),
+    }
+
+
+@router.post("/internal/maintenance/backup", status_code=202)
+async def trigger_backup(request: Request, _: AuthContext = INTERNAL_AUTH_DEP) -> dict[str, Any]:
+    """Start copying the database and all media to the backup folder."""
+    app = request.app
+    return _start_maintenance(
+        app, "backup", lambda: studio_backup.create_backup(app.state.settings)
+    )
+
+
+@router.post("/internal/maintenance/restore", status_code=202)
+async def trigger_restore(
+    request: Request, payload: RestoreRequest, _: AuthContext = INTERNAL_AUTH_DEP
+) -> dict[str, Any]:
+    """Start bringing the studio back to a backup. Nothing else may be running."""
+    app = request.app
+    if getattr(app.state, "studio_busy", None):
+        raise HTTPException(
+            status_code=409, detail="a production is still being worked on; restore when it is done"
+        )
+    return _start_maintenance(
+        app, "restore", lambda: studio_backup.restore_backup(app.state.settings, payload.name)
+    )

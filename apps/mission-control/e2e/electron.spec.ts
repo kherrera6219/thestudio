@@ -87,17 +87,22 @@ test("app launches and shows the operator window", async () => {
   await expect(page).toHaveTitle(/Studio Console|theStudio/);
 });
 
-test("navigation guard blocks external URLs", async () => {
-  // setWindowOpenHandler denies any non-localhost / non-file:// URL and routes it
-  // to the system browser instead, so no second Electron window should appear.
-  const [newWindow] = await Promise.all([
-    app.waitForEvent("window", { timeout: 2_000 }).catch(() => null),
-    page.evaluate(() => {
-      window.open("https://example.com");
-    }),
-  ]);
-  expect(newWindow).toBeNull();
-});
+for (const outside of ["https://example.com", "http://localhost.example.com/", "http://localhost:1/"]) {
+  test(`navigation guard keeps ${outside} out of the app`, async () => {
+    // The guard refuses every page that isn't the console's own and hands it to the
+    // system browser instead, so no second window appears and the first one stays.
+    const before = page.url();
+    const [newWindow] = await Promise.all([
+      app.waitForEvent("window", { timeout: 2_000 }).catch(() => null),
+      page.evaluate((url) => {
+        window.open(url);
+        window.location.href = url;
+      }, outside),
+    ]);
+    expect(newWindow).toBeNull();
+    expect(page.url()).toBe(before);
+  });
+}
 
 test("a cut can be saved and opened in the PC's video app", async () => {
   const target = path.join(savedTo, "my cut.mp4");

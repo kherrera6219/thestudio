@@ -52,7 +52,7 @@ merge.
 - Operations: `/v1/operations/summary`, `/agents`, `/agent-integrations`, `/agent-events`,
   `/events`, `/alerts`
 - Live: `/v1/stream/state`
-- Maintenance: `/v1/maintenance/backup`, `/v1/maintenance/diagnostics`
+- Maintenance: `/v1/maintenance/backup`, `/v1/maintenance/backups`, `/v1/maintenance/restore`, `/v1/maintenance/diagnostics`
 
 The full list is in [../ROUTES_REFERENCE.md](../ROUTES_REFERENCE.md).
 

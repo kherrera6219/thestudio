@@ -12,9 +12,10 @@ configured provider raises instead of guessing.
 from __future__ import annotations
 
 import hashlib
+import wave
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Final, Protocol, runtime_checkable
 
 
 class MediaKind(StrEnum):
@@ -127,6 +128,18 @@ class DryRunProvider:
         )
 
 
+# What reading a broken answer raises: bad JSON or base64, a missing field, a cut-off WAV.
+_UNREADABLE: Final = (
+    ValueError,
+    KeyError,
+    TypeError,
+    AttributeError,
+    IndexError,
+    EOFError,
+    wave.Error,
+)
+
+
 class MediaProviderRegistry:
     """Holds the providers for each media kind (build-out PR 11: several per kind).
 
@@ -188,7 +201,7 @@ class MediaProviderRegistry:
         provider = self.provider_for(request.kind, request.provider)
         try:
             return await provider.generate(request)
-        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+        except _UNREADABLE as exc:
             raise ProviderCharged(
                 f"{provider.name} sent an answer the studio could not read ({type(exc).__name__})",
                 cost_usd=provider.estimate_cost(request),

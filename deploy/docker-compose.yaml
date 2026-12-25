@@ -309,6 +309,8 @@ services:
       STUDIO_COMPARE_TAKES: ${STUDIO_COMPARE_TAKES:-off}
       STUDIO_COLOR_MATCH: ${STUDIO_COLOR_MATCH:-1}
       STUDIO_STORAGE_POLICY_JSON: ${STUDIO_STORAGE_POLICY_JSON:-}
+      # Only shown in the console: where /app/output, and so the backups, are on the PC.
+      STUDIO_OUTPUT_HOST_ROOT: ${MISSION_OUTPUT_HOST_ROOT:-}
       QDRANT_URL: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       QDRANT_ENABLED: ${QDRANT_ENABLED:-true}

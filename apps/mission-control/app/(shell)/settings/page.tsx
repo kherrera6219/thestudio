@@ -10,6 +10,7 @@ import {
 import { OperatorUnlockForm } from "../../components/operator-unlock-form";
 import { PageHeader } from "../../components/page-header";
 import { AppearancePanel } from "./appearance-panel";
+import { BackupPanel } from "./backup-panel";
 import { StudioProvidersPanel } from "./studio-providers-panel";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
@@ -18,7 +19,6 @@ import {
   fetchJson,
   getOperationsAgentIntegrations,
   getOperationsSummary,
-  triggerBackup,
 } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import type { OperationsAgentIntegrationsSnapshot, OperationsSummary } from "../../lib/types";
@@ -76,7 +76,7 @@ type SlotRow = {
 // FIX #2 / #6: Consistent status description + tone mapping
 function describeVaultStatus(status: SlotRow["status"]): string {
   if (status === "loading") return "Checking…";
-  if (status === "expiring") return "Expiring";
+  if (status === "expiring") return "Change soon";
   if (status === "expired") return "Expired";
   if (status === "set") return "Set";
   return "Missing";
@@ -124,20 +124,6 @@ export default function SettingsPage() {
       }
     } catch (err: unknown) {
       setMaintenanceError(err instanceof Error ? err.message : "Failed to generate offline diagnostics.");
-    } finally {
-      setMaintenanceLoading(false);
-    }
-  }
-
-  async function handleTriggerBackup() {
-    setMaintenanceLoading(true);
-    setMaintenanceMessage(null);
-    setMaintenanceError(null);
-    try {
-      const res = await triggerBackup();
-      setMaintenanceMessage(`Backup successfully created at: ${res.backup_path}`);
-    } catch (err: unknown) {
-      setMaintenanceError(err instanceof Error ? err.message : "Failed to trigger backup.");
     } finally {
       setMaintenanceLoading(false);
     }
@@ -636,7 +622,7 @@ export default function SettingsPage() {
                 <th scope="col">Status</th>
                 {hasAnyKeyData && <th scope="col">Masked</th>}
                 {hasAnyKeyData && <th scope="col">Last rotated</th>}
-                {hasAnyKeyData && <th scope="col">Expires</th>}
+                {hasAnyKeyData && <th scope="col">Change by</th>}
                 <th scope="col">Actions</th>
               </tr>
             </thead>
@@ -724,7 +710,7 @@ export default function SettingsPage() {
                     </StatusBadge>
                   </span>
                 </li>
-                <li><strong>Expires</strong><span>{selectedSlot.expiresAt ? formatDateTime(selectedSlot.expiresAt) : "n/a"}</span></li>
+                <li><strong>Change by</strong><span>{selectedSlot.expiresAt ? formatDateTime(selectedSlot.expiresAt) : "n/a"}</span></li>
                 <li><strong>Rotation due</strong><span>{selectedSlot.rotationDue ? "Yes" : "No"}</span></li>
               </ul>
               {selectedSlotCanChooseModel && (
@@ -996,18 +982,16 @@ export default function SettingsPage() {
         </p>
       </Panel>
 
+      <BackupPanel title="Backups" />
+
       {/* SECTION 5 — Maintenance */}
       <Panel title="Maintenance">
         <p className="help-text">
-          Export system state for support or
-          trigger a full backup of all studio database volumes.
+          Export system state for support.
         </p>
         <div className="inline-actions">
           <button type="button" className="secondary-button" onClick={() => void handleCreateDiagnostics()} disabled={maintenanceLoading}>
             {maintenanceLoading ? "Processing…" : "Export diagnostic bundle"}
-          </button>
-          <button type="button" className="secondary-button" onClick={() => void handleTriggerBackup()} disabled={maintenanceLoading}>
-            {maintenanceLoading ? "Processing…" : "Run full stateful backup"}
           </button>
           {isElectron() && (
             <button type="button" className="secondary-button" onClick={() => void handleOfflineDiagnostics()} disabled={maintenanceLoading}>

@@ -398,8 +398,36 @@ export async function createDiagnosticBundle(missionId?: string): Promise<{ bund
   return fetchJson(url, { method: "POST" });
 }
 
-export async function triggerBackup(): Promise<{ backup_path: string }> {
-  return fetchJson(missionApiUrl("/v1/maintenance/backup"), { method: "POST" });
+export type StudioBackup = {
+  name: string;
+  created_at: string;
+  with_media: boolean;
+  productions: number;
+  media_files: number;
+  bytes: number;
+};
+
+export type MaintenanceJob = {
+  kind: "backup" | "restore";
+  status: "running" | "finished" | "failed";
+  error: string | null;
+};
+
+export type StudioBackups = { folder: string; backups: StudioBackup[]; job: MaintenanceJob | null };
+
+export async function listBackups(): Promise<StudioBackups> {
+  return fetchJson<StudioBackups>(missionApiUrl("/v1/maintenance/backups"));
+}
+
+export async function triggerBackup(): Promise<MaintenanceJob> {
+  return fetchJson<MaintenanceJob>(missionApiUrl("/v1/maintenance/backup"), { method: "POST" });
+}
+
+export async function restoreBackup(name: string): Promise<MaintenanceJob> {
+  return fetchJson<MaintenanceJob>(missionApiUrl("/v1/maintenance/restore"), {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
 }
 
 // ---------------------------------------------------------------------------

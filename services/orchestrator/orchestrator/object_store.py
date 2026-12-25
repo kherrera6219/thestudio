@@ -551,6 +551,7 @@ class OpenObject:
     chunks: Iterator[bytes]
     length: int | None
     content_range: str | None  # set when only a part is sent
+    content_type: str = "application/octet-stream"
 
 
 def single_range(header: str | None) -> str | None:
@@ -605,7 +606,10 @@ def open_object(
 
         length = response.get("ContentLength")
         return OpenObject(
-            chunks(), int(length) if length is not None else None, response.get("ContentRange")
+            chunks(),
+            int(length) if length is not None else None,
+            response.get("ContentRange"),
+            str(response.get("ContentType") or "application/octet-stream"),
         )
     finally:
         observe_optional_adapter_operation(
@@ -614,6 +618,17 @@ def open_object(
             duration_seconds=time.perf_counter() - started,
             success=success,
         )
+
+
+def list_objects(settings: Settings) -> list[tuple[str, int]]:
+    """The key and size of every stored object."""
+    ensure_bucket(settings)
+    pages = _s3_client(settings).get_paginator("list_objects_v2")
+    return [
+        (str(item["Key"]), int(item["Size"]))
+        for page in pages.paginate(Bucket=settings.object_storage_bucket)
+        for item in page.get("Contents") or []
+    ]
 
 
 def delete_object(settings: Settings, key: str) -> bool:

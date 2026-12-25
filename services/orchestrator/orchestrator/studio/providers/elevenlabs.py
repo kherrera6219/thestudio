@@ -32,6 +32,7 @@ from ..media_providers import (
     MediaKind,
     MediaRequest,
     MediaResult,
+    ProviderCharged,
     ProviderError,
     ProviderRefusal,
 )
@@ -137,8 +138,14 @@ class ElevenLabsSfxProvider:
                     json=body,
                     headers={"xi-api-key": self._key, "Content-Type": "application/json"},
                 )
-            except httpx.HTTPError as exc:
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:
                 raise ProviderError(f"ElevenLabs request failed: {exc}") from exc
+            except httpx.HTTPError as exc:
+                # The request was sent, so ElevenLabs may make the sound and bill it.
+                raise ProviderCharged(
+                    f"ElevenLabs did not answer: {type(exc).__name__}",
+                    cost_usd=self.estimate_cost(request),
+                ) from exc
         if response.status_code >= 400:
             text = response.text[:500]
             if response.status_code in {400, 403, 422} and any(

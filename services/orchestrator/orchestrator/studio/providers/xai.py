@@ -186,8 +186,14 @@ class XaiVideoProvider:
                 started = await client.post(
                     f"{base_url()}/videos/generations", json=body, headers=self._headers()
                 )
-            except httpx.HTTPError as exc:
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:
                 raise ProviderError(f"xAI request failed: {exc}") from exc
+            except httpx.HTTPError as exc:
+                # The request was sent, so xAI may make the clip and bill it.
+                raise ProviderCharged(
+                    f"xAI did not answer: {type(exc).__name__}",
+                    cost_usd=self.estimate_cost(request),
+                ) from exc
             self._raise_for(started)
             request_id = (started.json() or {}).get("request_id")
             if not request_id:

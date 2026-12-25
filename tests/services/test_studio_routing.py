@@ -428,3 +428,23 @@ def test_snapshot_lists_video_providers_and_routes(monkeypatch) -> None:
     assert (
         terms["terms_url"].startswith("https://x.ai/") and "human-made" in terms["commercial_use"]
     )
+
+
+def test_a_grok_order_without_an_answer_is_charged() -> None:
+    def ask(error: type[httpx.HTTPError]):
+        def handler(_req):
+            raise error("gone")
+
+        provider = xai.XaiVideoProvider(
+            api_key="k",
+            video_per_second=0.25,
+            client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        )
+        request = mp.MediaRequest(kind=mp.MediaKind.VIDEO, prompt="boat", duration_s=6)
+        with pytest.raises(mp.ProviderError) as info:
+            asyncio.run(provider.generate(request))
+        return info.value
+
+    lost = ask(httpx.ReadTimeout)
+    assert isinstance(lost, mp.ProviderCharged) and lost.cost_usd == pytest.approx(1.5)
+    assert not isinstance(ask(httpx.ConnectError), mp.ProviderCharged)

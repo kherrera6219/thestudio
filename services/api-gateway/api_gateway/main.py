@@ -16,6 +16,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from prometheus_client import REGISTRY, Counter, Histogram
+from pydantic import BaseModel, Field
 
 from api_gateway.routers.operations import build_operations_router
 from api_gateway.routers.productions import build_productions_router
@@ -1388,10 +1389,38 @@ async def create_gateway_diagnostics(
     )
 
 
-@app.post("/v1/maintenance/backup")
+class RestoreRequest(BaseModel):
+    name: str = Field(max_length=100)
+
+
+@app.get("/v1/maintenance/backups")
+async def list_gateway_backups(
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> dict[str, Any]:
+    _require_admin_access(x_api_key=x_api_key, authorization=authorization)
+    return cast("dict[str, Any]", await _proxy_get_internal("/internal/maintenance/backups"))
+
+
+@app.post("/v1/maintenance/backup", status_code=202)
 async def trigger_gateway_backup(
     x_api_key: str | None = Header(default=None),
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> dict[str, Any]:
     _require_admin_access(x_api_key=x_api_key, authorization=authorization)
     return cast("dict[str, Any]", await _proxy_post_internal("/internal/maintenance/backup"))
+
+
+@app.post("/v1/maintenance/restore", status_code=202)
+async def trigger_gateway_restore(
+    payload: RestoreRequest,
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> dict[str, Any]:
+    _require_admin_access(x_api_key=x_api_key, authorization=authorization)
+    return cast(
+        "dict[str, Any]",
+        await _proxy_post_internal(
+            "/internal/maintenance/restore", json_body={"name": payload.name}
+        ),
+    )

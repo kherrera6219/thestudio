@@ -82,11 +82,20 @@ Clients for Qdrant, Neo4j and embedding providers. They back the readiness check
 code does not write to these stores yet. See
 [KNOWLEDGE_LAKE_AND_EMBEDDINGS.md](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md).
 
+## `studio_backup.py`
+
+Behind `/internal/maintenance/backup`, `/backups` and `/restore`, and the console's
+**Settings → Backups**. A backup is a folder with a manifest, one file per table and every
+stored media file, each with its SHA-256. Restoring checks all of them, keeps the current
+database as a backup of its own, adds missing media and replaces the rows in one
+transaction. A backup from an older version can be restored, one from a newer version is
+refused. API keys are not part of a backup.
+
 ## `system_maintenance.py`
 
-`MaintenanceManager` behind `/internal/maintenance/backup` and `/diagnostics` (and the
-console's **Settings → System Maintenance**): a backup of the stateful stores and a
-sanitized diagnostics bundle with secrets stripped from environment values.
+`MaintenanceManager` behind `/internal/maintenance/diagnostics` (and the console's
+**Settings → Maintenance**): a sanitized diagnostics bundle with secrets stripped from
+environment values.
 
 ## `orchestrator_metrics.py`, `data_plane_metrics.py`, `tracing.py`
 

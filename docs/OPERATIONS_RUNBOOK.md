@@ -172,7 +172,8 @@ will point at missing files. Keep daily backups for 14 days and weekly for 8 wee
 procedure: [DEPLOYMENT_DR_PLAYBOOK.md](DEPLOYMENT_DR_PLAYBOOK.md) and
 [runbooks/dr_validation_runbook.md](runbooks/dr_validation_runbook.md).
 
-The console's **Settings → System Maintenance** can also take a backup and a sanitized
+In the console, **Settings → Backups** copies the database and all media to
+`output/backups` and brings a copy back. **Settings → Maintenance** builds a sanitized
 diagnostics bundle.
 
 ## Optional data plane

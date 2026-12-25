@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
+import wave
 from pathlib import Path
 
 import httpx
@@ -94,6 +95,36 @@ def test_a_malformed_provider_answer_is_charged_as_an_estimate() -> None:
     with pytest.raises(mp.ProviderCharged) as info:
         asyncio.run(registry.generate(request))
     assert info.value.cost_usd == pytest.approx(0.7)
+
+
+def test_a_cut_off_voice_file_is_charged_as_an_estimate() -> None:
+    class Broken(_Provider):
+        async def generate(self, request):
+            raise wave.Error("not a WAVE file")
+
+    request = mp.MediaRequest(kind=mp.MediaKind.VOICE, prompt="Hello")
+    with pytest.raises(mp.ProviderCharged):
+        asyncio.run(_registry(Broken(cost=0.1)).generate(request))
+
+
+def test_a_clip_that_may_be_paid_is_not_ordered_again(db, storage, legal_clear) -> None:
+    class Lost(_Provider):
+        async def generate(self, request):
+            result = await super().generate(request)
+            if request.kind is mp.MediaKind.VIDEO and "Pip shot 1" in request.prompt:
+                raise mp.ProviderCharged("no answer", cost_usd=self.cost)
+            return result
+
+    pid = _locked(db)
+    provider = Lost()
+    report = _shoot(pid, provider)
+    asked = [r for r in provider.requests if "Pip shot 1" in r.prompt]
+    assert len(asked) == 1 and report["status"] == "needs_decision"
+    assert "films it again" in report["decisions"][0]["reason"]
+    # The lost clip counts toward the spending caps like the others.
+    assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(
+        provider.cost * len(provider.requests)
+    )
 
 
 def test_the_cap_can_be_raised_during_a_shoot(db, storage, legal_clear) -> None:

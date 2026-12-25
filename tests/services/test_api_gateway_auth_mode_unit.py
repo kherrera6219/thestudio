@@ -283,11 +283,14 @@ def test_maintenance_routes_proxy_call_signatures(monkeypatch) -> None:
         diag = client.post("/v1/maintenance/diagnostics", params={"mission_id": "m-1"})
         assert diag.status_code == 200
         backup = client.post("/v1/maintenance/backup")
-        assert backup.status_code == 200
+        assert backup.status_code == 202
+        restore = client.post("/v1/maintenance/restore", json={"name": "studio-backup-x"})
+        assert restore.status_code == 202
 
     paths = [c[0] for c in captured]
     assert "/internal/maintenance/diagnostics" in paths
     assert "/internal/maintenance/backup" in paths
+    assert ("/internal/maintenance/restore", {"name": "studio-backup-x"}, None) in captured
 
 
 def test_read_and_write_rate_limits_use_separate_buckets() -> None:

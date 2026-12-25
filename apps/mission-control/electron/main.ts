@@ -8,6 +8,7 @@ import { setupTray, type TrayController } from "./tray";
 import { setupUpdater } from "./updater";  // version IPC only — auto-update disabled
 import { installCrashHandlers, generateDiagnostics, recordProcessIncident } from "./diagnostics";
 import { IPC_CHANNELS, type VideoFileResult } from "../app/lib/electron-bridge";
+import { isConsolePage, isWebLink } from "./links";
 import { desktopTlsMounts } from "./tls-certs";
 import { clearPlaybackCopies, playbackCopy, saveVideo, videoSource } from "./video-files";
 import { generateEnvFile, releaseModelDefaults, upsertEnvValues, type LlmProviderKeys } from "./env-generator";
@@ -75,6 +76,26 @@ let statusWindow: BrowserWindow | null = null;
 let embeddedServerProcess: ChildProcess | null = null;
 let tray: TrayController | null = null;
 let isQuitting = false;
+
+// Security: a window only ever shows the app's own pages. This covers every window,
+// also the ones a page opens itself.
+app.on("web-contents-created", (_event, contents) => {
+  const openOutside = (url: string) => {
+    if (!isE2E && isWebLink(url)) void shell.openExternal(url);
+  };
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isConsolePage(url, consoleUrl)) return { action: "allow" };
+    openOutside(url);
+    return { action: "deny" };
+  });
+  const keepInside = (event: Electron.Event, url: string) => {
+    if (isConsolePage(url, consoleUrl)) return;
+    event.preventDefault();
+    openOutside(url);
+  };
+  contents.on("will-navigate", keepInside);
+  contents.on("will-redirect", keepInside);
+});
 let trayHintShown = false;
 let lastStatus: StatusUpdate = {};
 
@@ -841,26 +862,6 @@ async function createWindow(): Promise<void> {
   });
   void mainWindow.loadURL(appUrl).catch((error) => {
     console.error(`Failed to load Mission Control UI from ${appUrl}:`, error);
-  });
-
-  // Security — keep external URLs out of the app window.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (!url.startsWith("http://localhost") && !url.startsWith("file://")) {
-      if (!isE2E) {
-        void shell.openExternal(url);
-      }
-      return { action: "deny" };
-    }
-    return { action: "allow" };
-  });
-
-  mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith("http://localhost") && !url.startsWith("file://")) {
-      event.preventDefault();
-      if (!isE2E) {
-        void shell.openExternal(url);
-      }
-    }
   });
 
   if (isDev) {
