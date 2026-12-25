@@ -8,9 +8,9 @@ import importlib
 import re
 import shutil
 import sys
-import time
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -399,19 +399,25 @@ def test_a_broken_run_is_logged_and_explained(client, db, storage, monkeypatch, 
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     monkeypatch.setenv("STUDIO_RENDER_URL", "http://render:1")
     pid = _locked(db)
+    routes = importlib.import_module("orchestrator.routes.productions")
 
     def run_with(error: Exception) -> str:
         async def broken(*args, **kwargs):
             raise error
 
+        async def produce_and_wait() -> dict:
+            # One event loop for all calls: TestClient ends its loop, and the job, per request.
+            transport = httpx.ASGITransport(app=client.app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
+                started = await api.post(f"/internal/productions/{pid}/produce", json={})
+                assert started.status_code == 202
+                await routes._pipeline_tasks(client.app)[pid]
+                return (await api.get(f"/internal/productions/{pid}/produce")).json()
+
         monkeypatch.setattr(studio_qc, "run_production", broken)
-        assert client.post(f"/internal/productions/{pid}/produce", json={}).status_code == 202
-        for _ in range(100):
-            state = client.get(f"/internal/productions/{pid}/produce").json()
-            if not state["running"]:
-                return state["pipeline"]["error"]
-            time.sleep(0.02)
-        raise AssertionError("the run did not end")
+        state = asyncio.run(produce_and_wait())
+        assert state["running"] is False
+        return state["pipeline"]["error"]
 
     assert "KeyError" in run_with(KeyError("scenes"))
     logged = [r for r in caplog.records if r.exc_info and pid in r.getMessage()]
