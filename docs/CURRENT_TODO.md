@@ -1,7 +1,7 @@
 # Current TODO
 
 Document number: TS-0.08
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
@@ -30,7 +30,6 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
       guide ids in the log, and drop guides that do not help.
 - [ ] Review the film playbooks by 2027-03-23; the advice on video models dates quickly.
 - [ ] Feed lessons from finished productions into the knowledge lake.
-- [ ] Decide whether to use Qdrant and Neo4j (bible search, continuity graph) or remove them.
 - [ ] Get a C2PA certificate from a trusted issuer for published masters.
 - [ ] Add media models to the model inventory the promotion gate reads.
 - [ ] Rename the last factory agent ids inside the message bus and cost reports

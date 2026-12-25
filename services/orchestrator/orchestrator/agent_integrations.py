@@ -239,10 +239,6 @@ def _topic_bindings_for_agent(agent: AgentDefinition) -> dict[str, list[str]]:
     }
 
 
-# Roles that keep references, rights and provenance, and so read the graph store.
-_GRAPH_ROLES: Final[frozenset[str]] = frozenset({"ARCHIVIST", "LEGAL", "SAFETY", "VERSION_KEEPER"})
-
-
 def _store_bindings_for_agent(agent: AgentDefinition) -> list[dict[str, Any]]:
     stores: list[dict[str, Any]] = [
         {
@@ -256,25 +252,6 @@ def _store_bindings_for_agent(agent: AgentDefinition) -> list[dict[str, Any]]:
             "usage": ["productions, shots, takes and spend", "agent telemetry"],
         },
     ]
-    if (
-        agent.category in {"specialist", "pod_manager", "pod_audit"}
-        or agent.short_code == "ARCHIVIST"
-    ):
-        stores.append(
-            {
-                "name": "qdrant",
-                "status": "implemented",
-                "usage": ["reference and style-bible retrieval"],
-            }
-        )
-    if agent.short_code in _GRAPH_ROLES or agent.category == "pod_audit":
-        stores.append(
-            {
-                "name": "neo4j",
-                "status": "feature_flagged",
-                "usage": ["character, location and rights relationships"],
-            }
-        )
     if agent.category in {"specialist", "pod_manager", "pod_audit", "support"}:
         stores.append(
             {
@@ -544,9 +521,9 @@ def build_agent_integrations_snapshot() -> dict[str, Any]:
         "standards_evidence_last_verified": "2026-03-02",
         "protocols": protocols,
         "data_systems": stores,
-        "implemented_data_plane": ["object_storage", "postgresql", "qdrant", "redis"],
+        "implemented_data_plane": ["object_storage", "postgresql", "redis"],
         "reserved_data_plane": [],
-        "feature_flagged_data_plane": ["neo4j"],
+        "feature_flagged_data_plane": [],
         "planned_data_plane": [],
         "llm_strategy_version": "2026-12-20",
         "llm_provider_counts": dict(sorted(provider_counts.items())),

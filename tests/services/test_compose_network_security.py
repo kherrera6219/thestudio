@@ -24,9 +24,6 @@ def test_compose_host_published_ports_default_to_loopback() -> None:
 
     expected_bind_vars = {
         "REDIS_HOST_BIND",
-        "QDRANT_HOST_BIND",
-        "NEO4J_HTTP_HOST_BIND",
-        "NEO4J_BOLT_HOST_BIND",
         "POSTGRES_HOST_BIND",
         "OBJECT_STORE_HOST_BIND",
         "JAEGER_UI_HOST_BIND",

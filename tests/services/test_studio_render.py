@@ -184,6 +184,37 @@ def test_build_command_graph() -> None:
     assert "FontSize=18" in wide[wide.index("-filter_complex") + 1]
 
 
+def test_loudness_is_measured_before_the_render() -> None:
+    spec = timeline.parse_spec(
+        _raw(voice=[{"name": "v.wav", "start_s": 1}]), {"a.mp4": {"has_audio": True}}
+    )
+    argv = timeline.loudness_pass_command(spec, inputs_dir="i")
+    graph = argv[argv.index("-filter_complex") + 1]
+    # Only the inputs that have sound, and no picture.
+    assert argv.count("-i") == 2 and ":v]" not in graph and "concat=n=2:v=0:a=1[acat]" in graph
+    assert "[1:a]" in graph and "print_format=json" in graph
+    found = measure.parse_loudnorm(
+        '[Parsed] {"input_i":"-30.1","input_tp":"-9.5","input_lra":"14.2",'
+        '"input_thresh":"-40.3","target_offset":"0.2"}'
+    )
+    assert found is not None
+    final = timeline.build_command(
+        spec, inputs_dir="i", output_path="o", loudness=timeline.Loudness(**found)
+    )
+    text = final[final.index("-filter_complex") + 1]
+    assert "LRA=14.2:measured_I=-30.1" in text and "linear=true" in text
+    assert final[final.index("-b:a") + 1] == "320k"
+    for bad in ("", "{}", '{"input_i":"-inf"}', "} {"):
+        assert measure.parse_loudnorm(bad) is None
+    assert (
+        measure.parse_loudnorm(
+            '{"input_i":"-inf","input_tp":"0","input_lra":"0","input_thresh":"0",'
+            '"target_offset":"0"}'
+        )
+        is None
+    )
+
+
 def test_srt_and_measure_parsers() -> None:
     text = timeline.srt(
         [timeline.Caption(0, 1.5, "Hello"), timeline.Caption(3661.25, 3661.25, "Hour")]
@@ -288,7 +319,7 @@ def test_worker_renders_a_master(media) -> None:
     m = body["measurements"]
     assert (m["width"], m["height"], m["fps"]) == (540, 960, 30)
     assert m["duration_s"] == pytest.approx(6, abs=0.1) and m["has_audio"]
-    assert m["integrated_lufs"] == pytest.approx(-14, abs=1.5)
+    assert m["integrated_lufs"] == pytest.approx(-14, abs=1)
     assert body["captions_burned"] and "Home: at last" in body["captions_srt"]
     assert base64.b64decode(body["master_b64"])[4:8] == b"ftyp"
     not_media = api.post(
@@ -398,6 +429,31 @@ def test_build_cut_picks_clips_frames_and_gaps() -> None:
     assert len(cues) == 3 and cues[-1]["text"] == "Go." and cues[-1]["start_s"] == 5.0
     assert all(c["text"].count("\n") <= 1 for c in cues)
     assert edit.caption_cues(edit.Cut()) == []
+
+
+def _spoken(*lines: tuple[str, float]) -> edit.Cut:
+    return edit.Cut(
+        items=[edit.CutItem(f"s{n}", f"a{n}", "u", s, dialogue=t) for n, (t, s) in enumerate(lines)]
+    )
+
+
+def test_captions_stay_long_enough_to_read() -> None:
+    line = "The harbour lights are out and nobody has seen the ferry since noon."
+    # Too long for its two seconds: it stays up over the silent shot that follows.
+    held = edit.caption_cues(_spoken((line, 2), ("", 6)))
+    assert len(held) == 1 and held[0]["end_s"] == pytest.approx(len(line) / 17, abs=0.1)
+    assert edit.hard_to_read(held) == []
+    # Never into the next spoken line, and then the master says so.
+    squeezed = edit.caption_cues(_spoken((line, 2), ("Go.", 1)))
+    assert squeezed[0]["end_s"] <= 2 and squeezed[1]["start_s"] == 2
+    assert edit.hard_to_read(squeezed) == [line]
+    # A short word in a long shot comes down again.
+    assert edit.caption_cues(_spoken(("Go.", 20)))[0]["end_s"] == 7
+    # A long speech breaks after a sentence and gives each part time for its length.
+    parts = edit.caption_cues(_spoken((f"Wait. {line} {line}", 12)))
+    assert [p["text"].replace("\n", " ") for p in parts] == [f"Wait. {line}", line]
+    first, second = (p["end_s"] - p["start_s"] for p in parts)
+    assert first > second
 
 
 def test_masters_spec_and_checks() -> None:

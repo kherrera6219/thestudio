@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -253,8 +253,11 @@ returns the master, its SRT captions and its measurements.
 - **Masters:** one per distinct shape the brief's platforms need (9:16 and 16:9 for
   TikTok plus YouTube). Clips are scaled to cover and cropped, given silence where they
   have no audio, voice lines land at their shot's start, music is lowered and faded, and
-  the mix is normalized to the platform's loudness target (-14 LUFS for social).
-  Dialogue becomes captions, burned in where the platform needs them and kept as SRT.
+  the mix is measured first and then moved to the platform's loudness target (-14 LUFS for
+  social) with one gain, so quiet and loud parts keep their distance. Sound is AAC at 320 kbit/s.
+  Dialogue becomes captions, burned in where the platform needs them and kept as SRT. Each
+  gets time for its length and may stay up over silent shots; captions faster than 20
+  characters a second are named on the screening page.
 - **Technical check:** ffprobe and the EBU R128 scanner measure every master; the
   platform spec checks size, frame rate, loudness, captions, an audio track and a true
   peak at or below -1 dBFS. Passing masters move the production to `in_review`.
@@ -300,14 +303,15 @@ returns the master, its SRT captions and its measurements.
 - **Approval needs it:** a production cannot be approved unless the newest master of each
   platform carries its manifest, the AI flag, the embedded tag and a disclosure step. The
   Screening page shows the label to set at upload (TikTok "AI-generated content", YouTube
-  "Altered or synthetic content", Meta "AI info") and links the manifest.
+  "AI use", Meta "AI info") and links the manifest.
 - **Signed C2PA Content Credentials:** when `deploy/c2pa` holds `chain.pem` and `key.pem`
   (mounted read-only at `/run/c2pa`), the render worker signs each master with c2pa-python
   after FFmpeg (`render_worker/c2pa_sign.py`). The signed claim says the media was made by
   generative AI (IPTC `trainedAlgorithmicMedia`) and carries the production, the platform,
   the providers and the provenance-manifest digest. The worker reads the file back, and
   the master record keeps `c2pa_signed`, the validation state and whether the signer is
-  trusted. A signing failure blocks approval; no certificate leaves the master unsigned.
+  trusted. The installed app makes a signer of its own on first start
+  (`c2pa` in its user data folder). A signing failure blocks approval; no certificate leaves the master unsigned.
   `python scripts/make_c2pa_cert.py` makes a local signer: verifiers show files signed
   with it as valid but from an untrusted signer. Public trust needs a certificate from a CA
   on the C2PA trust list, in the same two files. No timestamp authority is used, because
@@ -359,7 +363,7 @@ PR 10 removes the software factory in three slices.
   weekly qualification run keeps only the operator auth matrix.
 - **10d, studio-only roster.** The 43 factory agents, the `STUDIO_MODE` flag and the
   software personas left the registry; per-role keys and vault slots use `STUDIO-*` ids.
-- **10e, one vector store.** Milvus is gone (Qdrant is the one vector store), about fifty
+- **10e, one vector store.** Milvus is gone (Qdrant followed later: nothing used it), about fifty
   dead factory settings and env vars were removed, the mission alerts became production
   alerts (`studio_production_*` metrics, `ProductionStalled`, `ProductionCancellationsHigh`)
   and AGENTS.md was rewritten for the studio. This completes Milestone 2 (studio-only).
@@ -479,7 +483,7 @@ Songwriter for music videos, which is not on the roster yet.
 ## What carried over unchanged
 
 The API gateway and auth, the six-lane protocol bus (only the Rho lane carries traffic now),
-the knowledge stores (Qdrant and Neo4j, running but unused), the audit ledger, the encrypted vault, cost tracking, observability, the desktop app and the console
+the audit ledger, the encrypted vault, cost tracking, observability, the desktop app and the console
 shell are kept from theFactory v2.3.0.
 
 ## Branding and isolation from theFactory

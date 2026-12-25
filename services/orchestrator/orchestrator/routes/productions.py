@@ -34,7 +34,7 @@ from .. import (
 )
 from .. import storage_productions as sp
 from ..auth import AuthContext
-from ..studio import activity, art, changes, producer, rights, status_sheet
+from ..studio import activity, art, changes, creative_record, producer, rights, status_sheet
 from ..studio import bible as story_bible
 from ..studio import production_records as pr
 from ..studio import script as sc
@@ -1674,6 +1674,21 @@ async def get_status_sheet(
         raise HTTPException(status_code=404, detail="production not found")
     progress = await _call(request, sp.production_progress, pid)
     return {"production_id": pid, **status_sheet.build_sheet(production, progress)}
+
+
+@router.get("/internal/productions/{production_id}/creative-record")
+async def get_creative_record(
+    request: Request,
+    production_id: str,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """What a person decided about this film, in order, with dates and their own words."""
+    pid = _route_id(production_id, "production_id")
+    production = await _call(request, sp.get_production, pid)
+    if production is None:
+        raise HTTPException(status_code=404, detail="production not found")
+    scenes = await _call(request, sp.get_shot_plan, pid)
+    return {"production_id": pid, **creative_record.build_record(production, scenes)}
 
 
 @router.get("/internal/studio/references")

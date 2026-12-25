@@ -369,7 +369,6 @@ async def run(args: argparse.Namespace) -> int:
                 "-d",
                 "redis",
                 "postgres",
-                "qdrant",
                 "orchestrator",
             )
             if args.build_gateway:

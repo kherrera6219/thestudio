@@ -1,7 +1,7 @@
 # Architecture Diagrams
 
 Document number: TS-2.03
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, operators, and maintainers
@@ -44,7 +44,7 @@ flowchart TB
         GW["API gateway\nFastAPI :8200"]
         Orch["Orchestrator\nstudio roles, spend, operations :8201"]
         Render["Render worker\nFFmpeg, render-net only"]
-        Data["Data plane\nPostgreSQL, Redis, Qdrant, Neo4j, object store"]
+        Data["Data plane\nPostgreSQL, Redis, object store"]
     end
 
     subgraph Cloud["Cloud model APIs (your keys)"]
@@ -86,8 +86,6 @@ flowchart LR
             PG["postgres :5533"]
             PGB["pgbouncer"]
             Redis["redis (TLS) :6480"]
-            Qdrant["qdrant :6434"]
-            Neo4j["neo4j :7574 / :7787"]
             S3["object-store\nSeaweedFS :9100"]
             Jaeger["jaeger :16786"]
         end
@@ -101,8 +99,6 @@ flowchart LR
     GW -->|state stream| Redis
     Orch --> PGB --> PG
     Orch --> Redis
-    Orch --> Qdrant
-    Orch --> Neo4j
     Orch --> S3
     Orch -->|render jobs| Render
     Orch <--> Bus
@@ -329,9 +325,7 @@ flowchart LR
         Agents["agent heartbeats\nagent action events\nLLM cost ledger"]
     end
     S3["Object store\nreferences, takes, audio,\ncaptions, masters, thumbnails"]
-    Qdrant["Qdrant\nhealth-checked, unused by studio code"]
     Redis["Redis\nstate stream, protocol streams, locks"]
-    Neo4j["Neo4j\nhealth-checked, unused by studio code"]
     Render["render worker"]
 
     Orch -->|rows, row locks| Prod
@@ -339,9 +333,7 @@ flowchart LR
     Orch --> Bench
     Orch --> Agents
     Orch -->|put media| S3
-    Orch -.->|readiness| Qdrant
     Orch -->|heartbeats, events| Redis
-    Orch -.->|readiness| Neo4j
     S3 -->|inputs| Render
     Render -->|masters| Orch
 ```

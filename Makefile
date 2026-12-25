@@ -20,8 +20,8 @@ up: check-env tls-certs
 # Teardown targets.
 #
 # `down*` targets STOP the stack and PRESERVE volumes. They used to pass `-v`,
-# which removes every named volume — postgres-data, redis-data, qdrant-data,
-# neo4j-data, object-store-data, milvus-data, and mission-control-vault. That destroyed
+# which removes every named volume — postgres-data, redis-data,
+# object-store-data, and mission-control-vault. That destroyed
 # the mission database, the knowledge stores, AND the operator's stored provider
 # credentials on every ordinary stop, and it wiped the database at least once in
 # practice (2026-06-30).

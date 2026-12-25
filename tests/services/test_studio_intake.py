@@ -240,6 +240,43 @@ def test_rights_digest_text_and_parsing() -> None:
     ]
 
 
+def test_long_material_is_read_to_the_end(monkeypatch) -> None:
+    text = "The keeper lights the lamp. " * 1200 + "Then Famous Mouse walks in."
+    parts = rights.review_parts(text)
+    assert len(parts) == 3 and parts[-1].endswith("Famous Mouse walks in.")
+    assert all(len(p) <= rights.REVIEW_PART_CHARS for p in parts)
+    assert parts[0][-rights.REVIEW_OVERLAP_CHARS :] == parts[1][: rights.REVIEW_OVERLAP_CHARS]
+    assert rights.review_parts("x" * 13000)[1].endswith("x")  # nowhere to cut
+    assert rights.review_parts("") == [""]
+
+    asked: list[str] = []
+    broken = False
+
+    async def _answer(_agent, prompt, _context):
+        asked.append(prompt)
+        if broken and len(asked) == 1:
+            return None, ""
+        flags = [{"kind": "character", "name": n} for n in ("Famous Mouse", "famous mouse")]
+        return {"flags": flags if "Famous Mouse" in prompt else []}, "model-x"
+
+    monkeypatch.setattr(intake, "_call_json", _answer)
+
+    def _review():
+        return asyncio.run(
+            intake.review_text_rights(text, digest="d", phrase_flags=[], call_context="c")
+        )
+
+    found = _review()
+    assert len(asked) == 3 and found.checked_by == rights.CHECKED_BY_MODEL
+    assert [f.name for f in found.flags] == ["Famous Mouse"] and found.model == "model-x"
+
+    # One part without an answer: not a full reading, but what was found is kept.
+    broken = True
+    asked.clear()
+    partial = _review()
+    assert partial.checked_by == rights.CHECKED_BY_PHRASES and len(partial.flags) == 1
+
+
 def test_rights_lock_blockers() -> None:
     digest = "d1"
     clear = rights.RightsReview(digest=digest, checked_by=rights.CHECKED_BY_MODEL)

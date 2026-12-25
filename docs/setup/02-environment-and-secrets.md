@@ -1,7 +1,7 @@
 # Step 02 — Environment and Secrets
 
 Document number: TS-1.03
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators and developers
@@ -45,7 +45,7 @@ import secrets
 from pathlib import Path
 
 fam = {k: secrets.token_hex(32) for k in [
-    "pg", "redis", "neo4j", "obj", "grafana", "internal", "mc_admin", "mc_session",
+    "pg", "redis", "obj", "grafana", "internal", "mc_admin", "mc_session",
     "vault", "orch_admin", "orch_ro", "mcp", "approval", "rate", "render",
 ]}
 pg_url = (f"postgresql://postgres:{fam['pg']}@postgres:5432/ulr"
@@ -57,7 +57,6 @@ overrides = {
     "REDIS_PASSWORD": fam["redis"],
     "REDIS_URL": (f"rediss://:{fam['redis']}@redis:6380/0"
                   "?ssl_cert_reqs=required&ssl_ca_certs=deploy/.local/redis-certs/ca.crt"),
-    "NEO4J_PASSWORD": fam["neo4j"],
     "OBJECT_STORAGE_SECRET_KEY": fam["obj"],
     "GRAFANA_ADMIN_USER": "studio-admin",
     "GRAFANA_ADMIN_PASSWORD": fam["grafana"],
@@ -100,7 +99,6 @@ You can also change it later in **Settings → Primary LLM Provider**. The key c
 ```env
 LLM_PROVIDER=gemini
 GEMINI_MODEL=gemini-4-tiered
-KNOWLEDGE_EMBEDDING_PROVIDER=gemini
 ```
 
 With `gemini-4-tiered`, each studio role gets a model by its tier in
@@ -133,7 +131,6 @@ Media generation still needs a Gemini key (or `STUDIO_MEDIA_PROVIDER=dry-run`).
 ```env
 LLM_PROVIDER=ollama
 OLLAMA_BASE_URL=http://host.docker.internal:11434
-KNOWLEDGE_EMBEDDING_PROVIDER=none
 ```
 
 Only the text roles run locally; video, image, voice and music generation have no local

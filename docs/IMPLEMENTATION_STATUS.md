@@ -1,7 +1,7 @@
 # Implementation Status
 
 Document number: TS-0.07
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
@@ -52,7 +52,7 @@ which returns placeholder media at no cost.
   to 2 minute production with a spend cap. See [setup/05-first-production.md](setup/05-first-production.md).
 - **The film playbooks have not been tried with a live model.** They and the status sheet are
   tested up to the prompt, not on the result.
-- **Qdrant and Neo4j run but are unused.** The playbooks are searched in PostgreSQL. Story bible search is token matching on assets
+- **Search is in PostgreSQL.** Playbooks use its full-text search. Story bible search is token matching on assets
   in PostgreSQL.
 - **Names left from theFactory:** the gateway's OpenAPI title (`HolyGrail API Gateway`),
   the `FACTORY_IMAGE_TAG` variable, the `factory.log` file

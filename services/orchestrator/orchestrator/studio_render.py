@@ -412,6 +412,7 @@ async def _render_master(
                 "measurements": measurements,
                 "technical_issues": issues,
                 "captions_burned": captioned,
+                "captions_too_fast": edit.hard_to_read(cues),
                 "captions_asset_id": (caption_asset or {}).get("asset_id"),
                 "shots": [i.shot_id for i in cut.items],
                 "shot_seconds": [i.duration_s for i in cut.items],

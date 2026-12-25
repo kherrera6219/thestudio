@@ -17,10 +17,9 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import configure_logging
 
-from . import neo4j_store, object_store, qdrant_store, storage
+from . import object_store, storage
 from .agent_registry import AgentDefinition, active_roster
 from .auth import AuthContext, require_roles
-from .data_plane_metrics import observe_optional_adapter_mirror_write
 
 # Heartbeat synthesis lives in heartbeat_service. main.py kept its own stale
 # copies after the extraction, and the lifespan started *those*, so fixes made
@@ -120,27 +119,6 @@ async def _ensure_db_ready(app: FastAPI) -> tuple[bool, bool]:
     return redis_ready, db_ready
 
 
-async def _run_optional_mirror_write(
-    *,
-    adapter: str,
-    artifact: str,
-    fn: Any,
-    args: tuple[Any, ...],
-) -> None:
-    started = time.perf_counter()
-    success = False
-    try:
-        await asyncio.to_thread(fn, *args)
-        success = True
-    finally:
-        observe_optional_adapter_mirror_write(
-            adapter=adapter,
-            artifact=artifact,
-            duration_seconds=time.perf_counter() - started,
-            success=success,
-        )
-
-
 async def _run_bounded_probe(
     name: str,
     fn: Any,
@@ -177,39 +155,19 @@ async def probe_jaeger_ready() -> bool | None:
     )
 
 
-async def probe_optional_stores(
-    settings: Any,
-    *,
-    only_when_enabled: bool = True,
-) -> tuple[bool | None, bool | None, bool | None]:
-    async def _probe(enabled: bool, name: str, fn: Any, timeout_s: float) -> bool | None:
-        if only_when_enabled and not enabled:
-            return None
-        return bool(
-            await _run_bounded_probe(name, fn, settings, timeout_seconds=timeout_s, default=False)
-        )
-
-    results = await asyncio.gather(
-        _probe(
-            bool(getattr(settings, "qdrant_enabled", False)),
-            "qdrant",
-            qdrant_store.qdrant_ready,
-            float(getattr(settings, "qdrant_timeout_seconds", 3.0) or 3.0),
-        ),
-        _probe(
-            bool(getattr(settings, "neo4j_enabled", False)),
-            "neo4j",
-            neo4j_store.neo4j_ready,
-            float(getattr(settings, "neo4j_timeout_seconds", 3.0) or 3.0),
-        ),
-        _probe(
-            bool(getattr(settings, "object_storage_enabled", False)),
+async def probe_object_storage(settings: Any) -> bool | None:
+    """Whether the media store answers; None when it is switched off."""
+    if not getattr(settings, "object_storage_enabled", False):
+        return None
+    return bool(
+        await _run_bounded_probe(
             "object_storage",
             object_store.object_storage_ready,
-            float(getattr(settings, "object_storage_timeout_seconds", 5.0) or 5.0),
-        ),
+            settings,
+            timeout_seconds=float(getattr(settings, "object_storage_timeout_seconds", 5.0) or 5.0),
+            default=False,
+        )
     )
-    return results[0], results[1], results[2]
 
 
 # Agent identity the orchestrator uses when subscribing to the Protocol Bus.
@@ -450,8 +408,8 @@ async def health() -> dict[str, Any]:
             redis_ready = False
             redis_healthy = False
 
-    (qdrant_ready, neo4j_ready, object_storage_ready), jaeger_ready = await asyncio.gather(
-        probe_optional_stores(app.state.settings, only_when_enabled=True),
+    object_storage_ready, jaeger_ready = await asyncio.gather(
+        probe_object_storage(app.state.settings),
         probe_jaeger_ready(),
     )
 
@@ -487,9 +445,6 @@ async def health() -> dict[str, Any]:
         "service": "orchestrator",
         "redis_healthy": redis_healthy,
         "db_ready": db_ready,
-        "qdrant_ready": qdrant_ready,
-        "neo4j_ready": neo4j_ready,
-        "neo4j_url": app.state.settings.neo4j_url if app.state.settings.neo4j_enabled else None,
         "object_storage_ready": object_storage_ready,
         # Reachability and compliance capability are separate facts: the bucket can
         # be perfectly reachable and still be unable to hold a legal hold, in which
@@ -519,7 +474,7 @@ async def livez() -> dict[str, Any]:
 
     This is the signal the Docker healthcheck and the ``depends_on`` chain gate
     on. Unlike ``/health`` — which additionally issues live readiness probes to
-    the optional backends (Qdrant/Neo4j/object storage) plus several DB
+    object storage and tracing plus several DB
     queries, making it slow under cold-start contention and prone to exceeding
     the healthcheck timeout — ``/livez`` performs no blocking probes. It only
     reflects cached core-dependency state. ``/health`` and ``/readyz`` keep their
@@ -540,9 +495,7 @@ async def livez() -> dict[str, Any]:
 async def readyz() -> dict[str, Any]:
     _initialize_app_state(app)
     redis_ready, db_ready = await ensure_runtime_ready(app)
-    qdrant_ready, neo4j_ready, object_storage_ready = await probe_optional_stores(
-        app.state.settings, only_when_enabled=True
-    )
+    object_storage_ready = await probe_object_storage(app.state.settings)
     from .llm_delegation.health import get_provider_preflight_status
 
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
@@ -554,10 +507,6 @@ async def readyz() -> dict[str, Any]:
     ready = redis_ready and db_ready and protocol_ready
     if provider_preflight_required:
         ready = ready and provider_preflight_ready
-    if app.state.settings.qdrant_enabled:
-        ready = ready and bool(qdrant_ready)
-    if app.state.settings.neo4j_enabled:
-        ready = ready and bool(neo4j_ready)
     if app.state.settings.object_storage_enabled:
         ready = ready and bool(object_storage_ready)
     if not ready:
@@ -568,8 +517,6 @@ async def readyz() -> dict[str, Any]:
                 "service": "orchestrator",
                 "redis_ready": redis_ready,
                 "db_ready": db_ready,
-                "qdrant_ready": qdrant_ready,
-                "neo4j_ready": neo4j_ready,
                 "object_storage_ready": object_storage_ready,
                 "protocol_ready": protocol_ready,
                 "provider_preflight_ready": provider_preflight_ready,
@@ -583,8 +530,6 @@ async def readyz() -> dict[str, Any]:
         "service": "orchestrator",
         "redis_ready": redis_ready,
         "db_ready": db_ready,
-        "qdrant_ready": qdrant_ready,
-        "neo4j_ready": neo4j_ready,
         "object_storage_ready": object_storage_ready,
         # Deliberately not folded into `ready` above: a bucket without Object Lock
         # is a compliance misconfiguration, not an unhealthy process, and taking

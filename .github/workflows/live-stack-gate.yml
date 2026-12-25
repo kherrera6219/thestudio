@@ -52,7 +52,7 @@ jobs:
       - name: Start live Compose stack
         run: |
           docker compose -f deploy/docker-compose.yaml up -d --build \
-            redis postgres qdrant neo4j object-store protocol-bus-mcp render-worker \
+            redis postgres object-store protocol-bus-mcp render-worker \
             orchestrator api-gateway
 
       - name: Wait for stack readiness

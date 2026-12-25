@@ -34,7 +34,6 @@ const SECRET_BYTES = 32;
 const SECRET_FAMILY_BY_VAR: Record<string, string> = {
   REDIS_URL: "redis_password",
   REDIS_PASSWORD: "redis_password",
-  NEO4J_PASSWORD: "neo4j_password",
   POSTGRES_URL: "postgres_password",
   POSTGRES_PASSWORD: "postgres_password",
   MIGRATION_POSTGRES_URL: "postgres_password",

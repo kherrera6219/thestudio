@@ -24,7 +24,7 @@ type DatabaseCard = {
 
 function runtimeFlag(
   summary: OperationsSummary | null,
-  key: "qdrant_ready" | "neo4j_ready" | "object_storage_ready" | "jaeger_ready",
+  key: "object_storage_ready" | "jaeger_ready",
 ): boolean | null {
   const value = summary?.runtime[key];
   return typeof value === "boolean" ? value : null;
@@ -79,26 +79,6 @@ function buildCards(summary: OperationsSummary | null, health: GatewayHealth | n
       details: dbHealthy ? "Productions and history are being saved." : "Database dependency unavailable.",
       lastWrite,
     },
-    adapterCard({
-      id: "qdrant",
-      name: "Knowledge Vectors",
-      engine: "Qdrant",
-      ready: runtimeFlag(summary, "qdrant_ready"),
-      healthyDetails: "Qdrant mirror and retrieval path are active.",
-      degradedDetails: "Qdrant is enabled but not ready.",
-      disabledDetails: "Optional vector adapter is disabled.",
-      lastWrite,
-    }),
-    adapterCard({
-      id: "neo4j",
-      name: "Traceability Graph",
-      engine: "Neo4j",
-      ready: runtimeFlag(summary, "neo4j_ready"),
-      healthyDetails: "Neo4j graph mirror is active for traceability views.",
-      degradedDetails: "Neo4j is enabled but not ready.",
-      disabledDetails: "Optional graph adapter is disabled.",
-      lastWrite,
-    }),
     adapterCard({
       id: "object-storage",
       name: "Artifact Store",

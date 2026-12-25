@@ -1,8 +1,8 @@
 # theStudio Setup Guide
 
 Document number: TS-1.01
-Document version: 2.1
-Last updated: 2026-12-24
+Document version: 2.2
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, and anyone installing theStudio
 
@@ -42,7 +42,7 @@ theStudio is set up to run on the same machine as theFactory without touching it
 Compose projects (`thestudio`, `thestudio-app`), its own desktop app id
 (`com.thestudio.console`), its own images (`thestudio-*`) and host ports shifted by 100
 (console 3200, gateway 8200, orchestrator 8201, protocol bus 8202, dashboard 8280,
-PostgreSQL 5533, Redis 6480, Qdrant 6434, Neo4j 7574 and 7787, object store 9100,
+PostgreSQL 5533, Redis 6480, object store 9100,
 Jaeger 16786).
 
 ## Related documents

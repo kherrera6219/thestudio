@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and integrators
@@ -60,6 +60,7 @@ unless noted.
 | `GET` | `/v1/productions/{production_id}/changes` | The notes still open, the plan that waits for an answer and what is left to spend. |
 | `POST` | `/v1/productions/{production_id}/changes` | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
 | `GET` | `/v1/productions/{production_id}/status-sheet` | The status sheet the crew reads before each job: decided, done, open, next. |
+| `GET` | `/v1/productions/{production_id}/creative-record` | What a person decided about this film, in order, with dates and their own words. |
 | `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
 | `POST` | `/v1/productions/{production_id}/lock-brief` | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
 | `GET` | `/v1/productions/{production_id}/masters` | Rendered masters, newest first, with their technical check and the review history. |
@@ -121,6 +122,7 @@ whole chain through `/produce`.
 | `GET` | `/internal/productions/{production_id}/changes` | `productions.py` | internal | The notes still open, the plan that waits for an answer and what is left to spend. |
 | `POST` | `/internal/productions/{production_id}/changes` | `productions.py` | mutation | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
 | `GET` | `/internal/productions/{production_id}/status-sheet` | `productions.py` | internal | The status sheet the crew reads before each job: decided, done, open, next. |
+| `GET` | `/internal/productions/{production_id}/creative-record` | `productions.py` | internal | What a person decided about this film, in order, with dates and their own words. |
 | `POST` | `/internal/productions/{production_id}/cleanup` | `productions.py` | mutation | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
 | `GET` | `/internal/productions/{production_id}/estimate` | `productions.py` | internal | The runtime estimate and, after the script, the shot-list estimate. |
 | `POST` | `/internal/productions/{production_id}/generate` | `productions.py` | mutation | Generate one image, clip, voice line or music cue and record it as an asset. |

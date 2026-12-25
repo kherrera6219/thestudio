@@ -197,7 +197,7 @@ def check_compose_environment_profile_controls() -> AuditResult:
         )
     if "agent_service_key_mode: strict" not in prod_compose_text:
         missing_items.append("prod overlay missing strict agent service key mode")
-    for service_name in ("object-store", "neo4j", "render-worker"):
+    for service_name in ("object-store", "render-worker"):
         if service_name not in compose_text:
             missing_items.append(f"docker-compose missing {service_name} service")
     if "dora_metrics_latest.json" not in observability_text:
@@ -560,12 +560,9 @@ def check_optional_data_plane_observability_controls() -> AuditResult:
 
     missing_items: list[str] = []
     required_alerts = [
-        "neo4jadapternotready",
         "objectstorageadapternotready",
-        "neo4jmirrorwriteerrorratehigh",
-        "objectstoragemirrorwriteerrorratehigh",
-        "neo4jmirrorwritelatencyp95high",
-        "objectstoragemirrorwritelatencyp95high",
+        "objectstorageoperationerrorratehigh",
+        "objectstorageoperationlatencyp95high",
     ]
     for alert_name in required_alerts:
         if alert_name not in alerts_text:
@@ -575,10 +572,10 @@ def check_optional_data_plane_observability_controls() -> AuditResult:
         missing_items.append("missing runbook mapping in optional data-plane alert annotations")
     if not runbook_path.exists():
         missing_items.append(f"missing runbook file: {runbook_path}")
-    if "neo4jadapternotready" not in runbook_text:
+    if "objectstorageadapternotready" not in runbook_text:
         missing_items.append("runbook missing optional data-plane alert references")
-    if "orchestrator_optional_adapter_mirror_writes_total" not in dashboard_text:
-        missing_items.append("dashboard missing optional data-plane mirror-write metrics")
+    if "orchestrator_optional_adapter_operations_total" not in dashboard_text:
+        missing_items.append("dashboard missing optional data-plane operation metrics")
 
     passed = not missing_items
     return _result(

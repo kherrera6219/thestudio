@@ -22,16 +22,6 @@ OPTIONAL_ADAPTER_OPERATION_LATENCY_SECONDS = Histogram(
     "Latency of optional adapter operations",
     ("adapter", "operation"),
 )
-OPTIONAL_ADAPTER_MIRROR_WRITES_TOTAL = Counter(
-    "orchestrator_optional_adapter_mirror_writes_total",
-    "Total mirror writes to optional adapters by artifact and result",
-    ("adapter", "artifact", "status"),
-)
-OPTIONAL_ADAPTER_MIRROR_WRITE_LATENCY_SECONDS = Histogram(
-    "orchestrator_optional_adapter_mirror_write_latency_seconds",
-    "Latency of mirror writes to optional adapters",
-    ("adapter", "artifact"),
-)
 OBJECT_STORAGE_LEGAL_HOLD_FALLBACK_TOTAL = Counter(
     "object_storage_legal_hold_fallback_total",
     "Times a legal-hold write could not apply Object Lock because the bucket "
@@ -73,23 +63,4 @@ def observe_optional_adapter_operation(
     OPTIONAL_ADAPTER_OPERATION_LATENCY_SECONDS.labels(
         adapter=adapter,
         operation=operation,
-    ).observe(max(0.0, duration_seconds))
-
-
-def observe_optional_adapter_mirror_write(
-    *,
-    adapter: str,
-    artifact: str,
-    duration_seconds: float,
-    success: bool,
-) -> None:
-    status = "success" if success else "error"
-    OPTIONAL_ADAPTER_MIRROR_WRITES_TOTAL.labels(
-        adapter=adapter,
-        artifact=artifact,
-        status=status,
-    ).inc()
-    OPTIONAL_ADAPTER_MIRROR_WRITE_LATENCY_SECONDS.labels(
-        adapter=adapter,
-        artifact=artifact,
     ).observe(max(0.0, duration_seconds))

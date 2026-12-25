@@ -1,7 +1,7 @@
 # theStudio Docs
 
 Document number: TS-0.04
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
@@ -27,7 +27,7 @@ The documentation for theStudio, an AI movie studio. The full map is
   with the `dry-run` media provider; no production has used paid provider calls yet.
 - Services: console (Next.js, also a Windows desktop app), api-gateway, orchestrator,
   render-worker (FFmpeg on an isolated network), protocol-bus-mcp, dashboard, PostgreSQL
-  through PgBouncer, Redis, SeaweedFS, Qdrant and Neo4j (running but unused), Jaeger.
+  through PgBouncer, Redis, SeaweedFS, Jaeger.
 - 38 AI roles: Producer, Director, four departments and a support ring; text models tiered flagship, advanced and economy.
 - Media: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound.
 - CI runs the production audit (23 checks) and the documentation validator on every PR.

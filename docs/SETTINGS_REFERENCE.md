@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators and developers
@@ -140,19 +140,6 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 | `object_storage_retention_days`, `object_storage_legal_hold_on_fail` | `OBJECT_STORAGE_RETENTION_DAYS`, `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL` | 90, `true` | Object Lock retention and legal hold for evidence objects |
 | `object_storage_force_path_style` | `OBJECT_STORAGE_FORCE_PATH_STYLE` | `true` | Path-style URLs |
 | `object_storage_require_tls` | `OBJECT_STORAGE_REQUIRE_TLS` | `false` | Refuse non-TLS endpoints (prod Compose sets `true`) |
-
-### Qdrant, Neo4j and embeddings
-
-These stores run and are health-checked; studio code does not write to them yet.
-
-| Field | Env var | Default |
-|---|---|---|
-| `qdrant_url`, `qdrant_api_key`, `qdrant_enabled` | `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_ENABLED` | `http://qdrant:6333`, empty, `true` |
-| `qdrant_collection`, `qdrant_vector_size`, `qdrant_timeout_seconds` | `QDRANT_COLLECTION`, `QDRANT_VECTOR_SIZE`, `QDRANT_TIMEOUT_SECONDS` | `mission_knowledge`, 256, 3.0 |
-| `neo4j_url`, `neo4j_enabled` | `NEO4J_URL`, `NEO4J_ENABLED` | `http://neo4j:7474`, `true` |
-| `neo4j_username`, `neo4j_password`, `neo4j_database`, `neo4j_timeout_seconds` | `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`, `NEO4J_TIMEOUT_SECONDS` | `neo4j`, empty, `neo4j`, 3.0 |
-| `knowledge_embedding_provider`, `knowledge_embedding_model` | `KNOWLEDGE_EMBEDDING_PROVIDER`, `KNOWLEDGE_EMBEDDING_MODEL` | `gemini`, provider default |
-| `knowledge_embedding_api_key`, `knowledge_embedding_timeout_seconds` | `KNOWLEDGE_EMBEDDING_API_KEY`, `KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS` | empty (reuses the provider key), 10.0 |
 
 ### Auth
 

@@ -132,35 +132,6 @@ services:
       retries: 5
       start_period: 30s
 
-  qdrant:
-    <<: [*common-service, *data-service-hardening]
-    image: qdrant/qdrant:v1.12.1
-    ports:
-      - "${QDRANT_HOST_BIND:-127.0.0.1}:${QDRANT_HOST_PORT:-6434}:6333"
-    volumes:
-      - qdrant-data:/qdrant/storage
-
-  neo4j:
-    <<: [*common-service, *data-service-hardening]
-    image: neo4j:5.26
-    environment:
-      NEO4J_AUTH: ${NEO4J_USERNAME:-neo4j}/${NEO4J_PASSWORD:-CHANGE_ME_local_dev_neo4j_password}
-    ports:
-      - "${NEO4J_HTTP_HOST_BIND:-127.0.0.1}:${NEO4J_HTTP_HOST_PORT:-7574}:7474"
-      - "${NEO4J_BOLT_HOST_BIND:-127.0.0.1}:${NEO4J_BOLT_HOST_PORT:-7787}:7687"
-    volumes:
-      - neo4j-data:/data
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "wget -q -O - http://localhost:7474 >/dev/null 2>&1 || exit 1",
-        ]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 30s
-
   postgres:
     <<: [*common-service, *data-service-hardening]
     image: postgres:16
@@ -272,12 +243,8 @@ services:
 
   jaeger:
     <<: [*common-service, *data-service-hardening]
-    image: jaegertracing/all-in-one:1.60
-    command:
-      - "--collector.otlp.http.host-port=0.0.0.0:4318"
-      - "--collector.otlp.grpc.host-port=0.0.0.0:4317"
-    environment:
-      COLLECTOR_OTLP_ENABLED: "true"
+    # Without arguments it keeps traces in memory and takes OTLP on 4317 and 4318.
+    image: jaegertracing/jaeger:2.23.0
     ports:
       - "${JAEGER_UI_HOST_BIND:-127.0.0.1}:${JAEGER_UI_HOST_PORT:-16786}:16686"
       - "${OTLP_GRPC_HOST_BIND:-127.0.0.1}:${OTLP_GRPC_HOST_PORT:-4417}:4317"
@@ -311,22 +278,6 @@ services:
       STUDIO_STORAGE_POLICY_JSON: ${STUDIO_STORAGE_POLICY_JSON:-}
       # Only shown in the console: where /app/output, and so the backups, are on the PC.
       STUDIO_OUTPUT_HOST_ROOT: ${MISSION_OUTPUT_HOST_ROOT:-}
-      QDRANT_URL: http://qdrant:6333
-      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
-      QDRANT_ENABLED: ${QDRANT_ENABLED:-true}
-      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-mission_knowledge}
-      QDRANT_VECTOR_SIZE: ${QDRANT_VECTOR_SIZE:-256}
-      QDRANT_TIMEOUT_SECONDS: ${QDRANT_TIMEOUT_SECONDS:-3.0}
-      KNOWLEDGE_EMBEDDING_PROVIDER: ${KNOWLEDGE_EMBEDDING_PROVIDER:-deterministic}
-      KNOWLEDGE_EMBEDDING_MODEL: ${KNOWLEDGE_EMBEDDING_MODEL:-deterministic-hash-v1}
-      KNOWLEDGE_EMBEDDING_API_KEY: ${KNOWLEDGE_EMBEDDING_API_KEY:-}
-      KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS: ${KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS:-10.0}
-      NEO4J_ENABLED: ${NEO4J_ENABLED:-true}
-      NEO4J_URL: ${NEO4J_URL:-http://neo4j:7474}
-      NEO4J_USERNAME: ${NEO4J_USERNAME:-neo4j}
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-CHANGE_ME_local_dev_neo4j_password}
-      NEO4J_DATABASE: ${NEO4J_DATABASE:-neo4j}
-      NEO4J_TIMEOUT_SECONDS: ${NEO4J_TIMEOUT_SECONDS:-3.0}
       OBJECT_STORAGE_ENABLED: ${OBJECT_STORAGE_ENABLED:-true}
       OBJECT_STORAGE_ENDPOINT: ${OBJECT_STORAGE_ENDPOINT:-http://object-store:9000}
       OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-factory-object-store}
@@ -398,13 +349,11 @@ services:
         condition: service_healthy
       pgbouncer:
         condition: service_healthy
-      qdrant:
-        condition: service_started
     healthcheck:
       # Liveness, not readiness: probe /livez, which returns 200 as soon as the
       # process can serve and performs NO blocking probes. /health additionally
-      # issues live readiness probes to optional backends (Qdrant/Milvus/Neo4j/
-      # object storage) plus DB queries; under cold-start contention that made
+      # issues live readiness probes to optional backends (object
+      # storage, tracing) plus DB queries; under cold-start contention that made
       # /health exceed this timeout, which marked the orchestrator unhealthy and
       # wedged the whole dependent chain (api-gateway -> mission-control -> ...)
       # in "Created". Dependents gate on this liveness signal via depends_on;
@@ -693,6 +642,8 @@ services:
 volumes:
   render-jobs:
   redis-data:
+  # Qdrant and Neo4j are gone. Their volumes stay listed so that removing everything
+  # also removes the data an older version left behind.
   qdrant-data:
   neo4j-data:
   postgres-data:

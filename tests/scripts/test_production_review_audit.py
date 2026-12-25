@@ -164,7 +164,7 @@ def test_check_compose_environment_profile_controls_passes(tmp_path, monkeypatch
         tmp_path / "deploy" / "docker-compose.yaml",
         (
             "services:\n"
-            "  object-store:\n  neo4j:\n  render-worker:\n"
+            "  object-store:\n  render-worker:\n"
             "  api:\n"
             "    cap_drop: [ALL]\n"
             "    oom_score_adj: -500\n"
@@ -447,14 +447,11 @@ def test_check_optional_data_plane_observability_controls_passes(tmp_path, monke
 groups:
   - name: thefactory-optional-data-plane
     rules:
-      - alert: Neo4jAdapterNotReady
+      - alert: ObjectStorageAdapterNotReady
         annotations:
           runbook: docs/runbooks/optional_data_plane_incident_runbook.md
-      - alert: ObjectStorageAdapterNotReady
-      - alert: Neo4jMirrorWriteErrorRateHigh
-      - alert: ObjectStorageMirrorWriteErrorRateHigh
-      - alert: Neo4jMirrorWriteLatencyP95High
-      - alert: ObjectStorageMirrorWriteLatencyP95High
+      - alert: ObjectStorageOperationErrorRateHigh
+      - alert: ObjectStorageOperationLatencyP95High
 """.strip(),
     )
     _write(
@@ -466,11 +463,11 @@ groups:
         / "dashboards"
         / "json"
         / "thefactory-overview.json",
-        '{"panels":[{"targets":[{"expr":"orchestrator_optional_adapter_mirror_writes_total"}]}]}',
+        '{"panels":[{"targets":[{"expr":"orchestrator_optional_adapter_operations_total"}]}]}',
     )
     _write(
         tmp_path / "docs" / "runbooks" / "optional_data_plane_incident_runbook.md",
-        "# runbook\nNeo4jAdapterNotReady\n",
+        "# runbook\nObjectStorageAdapterNotReady\n",
     )
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
     result = audit.check_optional_data_plane_observability_controls()

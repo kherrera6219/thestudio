@@ -1,6 +1,7 @@
 import asyncio
 import importlib
 import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,8 +30,6 @@ def test_readyz_covers_optional_dependency_failures(monkeypatch) -> None:
     try:
         app.state.settings = replace(
             app.state.settings,
-            qdrant_enabled=True,
-            neo4j_enabled=True,
             object_storage_enabled=True,
         )
         app.state.protocol_ready = True
@@ -40,14 +39,14 @@ def test_readyz_covers_optional_dependency_failures(monkeypatch) -> None:
             return True, True
 
         monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
-        monkeypatch.setattr(orchestrator_main.qdrant_store, "qdrant_ready", lambda *_: False)
-        monkeypatch.setattr(orchestrator_main.neo4j_store, "neo4j_ready", lambda *_: True)
-        monkeypatch.setattr(orchestrator_main.object_store, "object_storage_ready", lambda *_: True)
+        monkeypatch.setattr(
+            orchestrator_main.object_store, "object_storage_ready", lambda *_: False
+        )
 
         client = TestClient(app)
         response = client.get("/readyz")
         assert response.status_code == 503
-        assert response.json()["detail"]["qdrant_ready"] is False
+        assert response.json()["detail"]["object_storage_ready"] is False
     finally:
         app.state.settings = original_settings
         app.state.consumer_task = original_consumer_task
@@ -363,35 +362,25 @@ def test_agent_heartbeat_loop_iteration(monkeypatch) -> None:
     assert len(upsert_calls) > 0
 
 
-def test_probe_optional_stores_runs_concurrently_and_bounds_hangs(monkeypatch) -> None:
-    import time
-
-    settings = SimpleNamespace(
-        qdrant_enabled=True,
-        qdrant_timeout_seconds=0.5,
-        neo4j_enabled=True,
-        neo4j_timeout_seconds=0.5,
-        object_storage_enabled=True,
-        object_storage_timeout_seconds=0.5,
-    )
-
-    def _hung_neo4j(_s):
+def test_probe_object_storage_gives_up_on_a_store_that_hangs(monkeypatch) -> None:
+    def _hung(_settings):
         time.sleep(1.5)
         return True
 
-    def _slow_qdrant(_s):
-        time.sleep(0.3)
-        return True
-
-    monkeypatch.setattr(orchestrator_main.qdrant_store, "qdrant_ready", _slow_qdrant)
-    monkeypatch.setattr(orchestrator_main.neo4j_store, "neo4j_ready", _hung_neo4j)
-    monkeypatch.setattr(orchestrator_main.object_store, "object_storage_ready", _slow_qdrant)
+    monkeypatch.setattr(orchestrator_main.object_store, "object_storage_ready", _hung)
+    on = SimpleNamespace(object_storage_enabled=True, object_storage_timeout_seconds=0.5)
+    off = SimpleNamespace(object_storage_enabled=False)
 
     async def _run():
         started = time.perf_counter()
-        res = await orchestrator_main.probe_optional_stores(settings, only_when_enabled=True)
-        return res, time.perf_counter() - started
+        ready = await orchestrator_main.probe_object_storage(on)
+        return (
+            ready,
+            time.perf_counter() - started,
+            await orchestrator_main.probe_object_storage(off),
+        )
 
-    (q, n, o), elapsed = asyncio.run(_run())
-    assert (q, n, o) == (True, False, True)
+    ready, elapsed, switched_off = asyncio.run(_run())
+    assert ready is False
     assert elapsed < 1.35
+    assert switched_off is None

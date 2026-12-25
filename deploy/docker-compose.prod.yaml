@@ -88,7 +88,6 @@ services:
       # object-store service above is started with, never the dev defaults.
       OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:?OBJECT_STORAGE_ACCESS_KEY must be set explicitly in production}
       OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:?OBJECT_STORAGE_SECRET_KEY must be set explicitly in production}
-      NEO4J_ENABLED: "true"
       # --- observability ---
       LOG_LEVEL: WARNING
       LOG_FORMAT: json

@@ -8,7 +8,7 @@ flowchart TB
         GW["API gateway\nFastAPI :8200"]
         Orch["Orchestrator\nstudio roles, spend, operations :8201"]
         Render["Render worker\nFFmpeg, render-net only"]
-        Data["Data plane\nPostgreSQL, Redis, Qdrant, Neo4j, object store"]
+        Data["Data plane\nPostgreSQL, Redis, object store"]
     end
 
     subgraph Cloud["Cloud model APIs (your keys)"]

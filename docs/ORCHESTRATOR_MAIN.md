@@ -1,7 +1,7 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and maintainers
@@ -56,7 +56,7 @@ background tasks inside the route module, guarded by one task lock per productio
 | Route | Purpose |
 |---|---|
 | `GET /livez` | Liveness: 200 once the process serves requests; no blocking probes |
-| `GET /readyz` | Strict readiness: Redis, database and protocol, plus Qdrant, Neo4j and the object store when enabled, plus a text provider when `PROVIDER_PREFLIGHT_REQUIRED=true`. 503 with the failing parts otherwise |
+| `GET /readyz` | Strict readiness: Redis, database and protocol, plus the object store when enabled, plus a text provider when `PROVIDER_PREFLIGHT_REQUIRED=true`. 503 with the failing parts otherwise |
 | `GET /health` | Full report: each store, object-lock capability, Jaeger, heartbeat task, provider preflight, `agents_total` (38) and heartbeat coverage |
 | `GET /metrics` | Prometheus metrics, including `studio_production_*` |
 

@@ -155,7 +155,6 @@ test.describe("Databases data plane view", () => {
         databases: {
           postgres: { status: "healthy", latency_ms: 2 },
           redis: { status: "healthy", latency_ms: 1 },
-          qdrant: { status: "healthy", latency_ms: 5 },
         },
       });
     });

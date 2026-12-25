@@ -27,6 +27,12 @@ export function downloadJson(data: unknown, filename: string): void {
   triggerDownload(blob, filename.endsWith(".json") ? filename : `${filename}.json`);
 }
 
+/** Download plain text as a .txt file, with characters Windows refuses taken out of the name. */
+export function downloadText(text: string, filename: string): void {
+  const safe = filename.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim() || "file";
+  triggerDownload(new Blob([text], { type: "text/plain;charset=utf-8" }), `${safe}.txt`);
+}
+
 /**
  * Download an array of flat objects as a .csv file.
  * Column order matches the keys of the first row.

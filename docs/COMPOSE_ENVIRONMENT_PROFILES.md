@@ -1,7 +1,7 @@
 # Compose Environment Profiles
 
 Document number: TS-5.04
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, maintainers, and release engineers
@@ -15,7 +15,7 @@ production.
 
 | File | Role |
 |---|---|
-| `deploy/docker-compose.yaml` | The whole stack and its hardening defaults. Compose project `thestudio`. Services: `api-gateway`, `orchestrator`, `render-worker`, `protocol-bus-mcp`, `dashboard`, `mission-control` (the console), `postgres`, `pgbouncer`, `redis`, `qdrant`, `neo4j`, `object-store` (SeaweedFS), `jaeger` |
+| `deploy/docker-compose.yaml` | The whole stack and its hardening defaults. Compose project `thestudio`. Services: `api-gateway`, `orchestrator`, `render-worker`, `protocol-bus-mcp`, `dashboard`, `mission-control` (the console), `postgres`, `pgbouncer`, `redis`, `object-store` (SeaweedFS), `jaeger` |
 | `deploy/docker-compose.dev.yaml` | Dev overlay |
 | `deploy/docker-compose.staging.yaml` | Staging overlay |
 | `deploy/docker-compose.prod.yaml` | Production overlay |

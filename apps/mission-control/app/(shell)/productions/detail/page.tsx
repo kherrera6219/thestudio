@@ -34,7 +34,7 @@ import { CreativePlan } from "./creative-plan";
 import { ProducerChat } from "./producer-chat";
 import { ProducerUpdate } from "./producer-update";
 import { ShotBoard } from "./shot-board";
-import { CostPanel, RunPanel, StatusSheetPanel } from "./side-panels";
+import { CostPanel, CreativeRecordPanel, RunPanel, StatusSheetPanel } from "./side-panels";
 import { StageBar } from "./stage-bar";
 
 const RUN_POLL_MS = 5_000;
@@ -212,6 +212,7 @@ function ProductionDetail({ productionId }: { productionId: string }) {
             <Panel title="Brief">
               <BriefList brief={production.brief} />
             </Panel>
+            <CreativeRecordPanel production={production} />
           </div>
         </div>
       )}

@@ -37,7 +37,7 @@ def test_asset_provenance_and_disclosures() -> None:
         "sha256:"
     )
     assert prov.asset_provenance("other", "m")["terms_url"] == ""
-    assert prov.disclosure_for("shorts")["label"] == "Altered or synthetic content"
+    assert prov.disclosure_for("shorts")["label"] == "AI use"
     assert prov.disclosure_for("tiktok")["label"] == "AI-generated content"
     assert prov.disclosure_for("reels")["label"] == "AI info"
     assert prov.disclosure_for("film")["platform"] == "film_master"

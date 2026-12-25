@@ -40,28 +40,6 @@ class Settings:
     internal_service_api_key: str
     readonly_api_key: str
     extra_api_keys: str
-    qdrant_url: str = "http://qdrant:6333"
-    qdrant_api_key: str = ""
-    qdrant_enabled: bool = True
-    qdrant_collection: str = "mission_knowledge"
-    qdrant_vector_size: int = 256
-    qdrant_timeout_seconds: float = 3.0
-    knowledge_embedding_provider: str = "gemini"
-    # Empty by default so knowledge_embeddings._default_model() selects the
-    # correct per-provider model (gemini → gemini-embedding-2,
-    # openai → text-embedding-3-large). An explicit env var still overrides.
-    knowledge_embedding_model: str = ""
-    # Dedicated embedding API key. When set, overrides GEMINI_API_KEY /
-    # OPENAI_API_KEY for embedding calls, allowing separate quota management.
-    # Empty means fall back to the global provider key.
-    knowledge_embedding_api_key: str = ""
-    knowledge_embedding_timeout_seconds: float = 10.0
-    neo4j_url: str = "http://neo4j:7474"
-    neo4j_enabled: bool = True
-    neo4j_username: str = "neo4j"
-    neo4j_password: str = ""
-    neo4j_database: str = "neo4j"
-    neo4j_timeout_seconds: float = 3.0
     object_storage_enabled: bool = True
     object_storage_endpoint: str = "http://object-store:9000"
     object_storage_access_key: str = ""
@@ -206,9 +184,6 @@ def load_settings() -> Settings:
         db_pool_min_size=max(0, int(os.getenv("DB_POOL_MIN_SIZE", "2"))),
         db_pool_max_size=max(1, int(os.getenv("DB_POOL_MAX_SIZE", "10"))),
         audit_retention_days=max(1, int(os.getenv("AUDIT_RETENTION_DAYS", "90"))),
-        qdrant_url=os.getenv("QDRANT_URL", "http://qdrant:6333"),
-        qdrant_api_key=os.getenv("QDRANT_API_KEY", ""),
-        neo4j_url=os.getenv("NEO4J_URL", "http://neo4j:7474"),
         object_storage_endpoint=os.getenv("OBJECT_STORAGE_ENDPOINT", "http://object-store:9000"),
         object_storage_access_key=object_storage_access_key,
         object_storage_secret_key=object_storage_secret_key,
@@ -232,27 +207,6 @@ def load_settings() -> Settings:
         internal_service_api_key=internal_key,
         readonly_api_key=readonly_key,
         extra_api_keys=extra_keys,
-        qdrant_enabled=_as_bool(os.getenv("QDRANT_ENABLED", "true"), True)
-        and bool(os.getenv("QDRANT_URL", "http://qdrant:6333").strip()),
-        qdrant_collection=os.getenv("QDRANT_COLLECTION", "mission_knowledge").strip()
-        or "mission_knowledge",
-        qdrant_vector_size=max(8, int(os.getenv("QDRANT_VECTOR_SIZE", "256"))),
-        qdrant_timeout_seconds=max(0.5, float(os.getenv("QDRANT_TIMEOUT_SECONDS", "3.0"))),
-        knowledge_embedding_provider=os.getenv("KNOWLEDGE_EMBEDDING_PROVIDER", "gemini")
-        .strip()
-        .lower()
-        or "gemini",
-        knowledge_embedding_model=os.getenv("KNOWLEDGE_EMBEDDING_MODEL", "").strip(),
-        knowledge_embedding_api_key=os.getenv("KNOWLEDGE_EMBEDDING_API_KEY", "").strip(),
-        knowledge_embedding_timeout_seconds=max(
-            1.0, float(os.getenv("KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS", "10.0"))
-        ),
-        neo4j_enabled=_as_bool(os.getenv("NEO4J_ENABLED", "true"), True)
-        and bool(os.getenv("NEO4J_URL", "http://neo4j:7474").strip()),
-        neo4j_username=os.getenv("NEO4J_USERNAME", "neo4j"),
-        neo4j_password=os.getenv("NEO4J_PASSWORD", ""),
-        neo4j_database=os.getenv("NEO4J_DATABASE", "neo4j").strip() or "neo4j",
-        neo4j_timeout_seconds=max(0.5, float(os.getenv("NEO4J_TIMEOUT_SECONDS", "3.0"))),
         object_storage_enabled=_as_bool(os.getenv("OBJECT_STORAGE_ENABLED", "true"), True)
         and bool(os.getenv("OBJECT_STORAGE_ENDPOINT", "http://object-store:9000").strip()),
         object_storage_bucket=os.getenv("OBJECT_STORAGE_BUCKET", "mission-audit-artifacts").strip()

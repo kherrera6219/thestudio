@@ -757,8 +757,6 @@ export type OperationsSummary = {
   runtime: {
     redis_ready: boolean;
     db_ready: boolean;
-    qdrant_ready?: boolean | null;
-    neo4j_ready?: boolean | null;
     object_storage_ready?: boolean | null;
     jaeger_ready?: boolean | null;
     protocol_ready: boolean;
@@ -769,8 +767,6 @@ export type OperationsSummary = {
   production_status_counts: Record<string, number>;
   // Productions waiting on the operator: a shoot decision or a screening.
   waiting_production_ids: string[];
-  // KNOWLEDGE_EMBEDDING_PROVIDER the orchestrator is running with.
-  knowledge_embedding_provider?: string;
   active_lifecycle_tasks: number;
   // PBLA-05: null when protocol-bus-mcp is unreachable — never blocks the
   // rest of the summary.

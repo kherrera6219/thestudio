@@ -9,8 +9,6 @@ flowchart LR
             PG["postgres :5533"]
             PGB["pgbouncer"]
             Redis["redis (TLS) :6480"]
-            Qdrant["qdrant :6434"]
-            Neo4j["neo4j :7574 / :7787"]
             S3["object-store\nSeaweedFS :9100"]
             Jaeger["jaeger :16786"]
         end
@@ -24,8 +22,6 @@ flowchart LR
     GW -->|state stream| Redis
     Orch --> PGB --> PG
     Orch --> Redis
-    Orch --> Qdrant
-    Orch --> Neo4j
     Orch --> S3
     Orch -->|render jobs| Render
     Orch <--> Bus

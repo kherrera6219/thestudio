@@ -2,8 +2,8 @@
 
 `stop_app.bat` -> `scripts/force_stop.py` -> `make down*` used to run
 `docker compose down -v` unconditionally. `-v` removes every named volume:
-`postgres-data`, `redis-data`, `qdrant-data`, `neo4j-data`, `object-store-data`,
-`milvus-data`, and `mission-control-vault`.
+`postgres-data`, `redis-data`, `object-store-data`,
+and `mission-control-vault`.
 
 So an ordinary "stop the app" destroyed the mission database, every knowledge
 store, and the operator's stored provider API keys. It wiped the database at

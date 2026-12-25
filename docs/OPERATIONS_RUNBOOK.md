@@ -1,8 +1,8 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
 
@@ -26,7 +26,7 @@ curl http://localhost:8201/readyz
 
 Host ports bind to `127.0.0.1` over plain HTTP; TLS is used between the services and the
 data stores. Open the console at `http://localhost:3200`. The orchestrator's `/health`
-reports Postgres, Redis, object store, Qdrant, Neo4j, Jaeger and protocol bus readiness,
+reports Postgres, Redis, object store, Jaeger and protocol bus readiness,
 provider preflight, and how many of the 38 roles have a heartbeat.
 
 ## Production smoke test (no spend)
@@ -145,7 +145,7 @@ scheduled.
 ## Restart and recovery
 
 `make down` stops the stack and **keeps** every named volume (`postgres-data`,
-`redis-data`, `qdrant-data`, `neo4j-data`, `object-store-data`, `render-jobs`,
+`redis-data`, `object-store-data`, `render-jobs`,
 `mission-control-vault`). `make down-wipe` deletes them, including every production, all
 media and the stored provider keys. Only use it on purpose.
 
@@ -178,12 +178,11 @@ diagnostics bundle.
 
 ## Optional data plane
 
-Qdrant and Neo4j are started and health-checked, but studio code does not use them yet.
-Alerts such as `Neo4jAdapterNotReady` follow
+Alerts such as `ObjectStorageAdapterNotReady` follow
 [runbooks/optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md).
 
 ```bash
-curl http://localhost:8201/health | jq ".neo4j_ready, .object_storage_ready"
+curl http://localhost:8201/health | jq ".object_storage_ready"
 curl http://localhost:8201/metrics | grep orchestrator_optional_adapter_
 ```
 

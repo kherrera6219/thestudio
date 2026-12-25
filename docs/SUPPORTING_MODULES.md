@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and maintainers
@@ -74,12 +74,6 @@ the markers that tell telemetry emissions apart from load-bearing messages. See
 
 The film playbooks in PostgreSQL (`publish`, `search`), and the step that puts the status
 sheet and matching guides ahead of a role's prompt. See
-[KNOWLEDGE_LAKE_AND_EMBEDDINGS.md](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md).
-
-## `qdrant_store.py`, `neo4j_store.py`, `knowledge_embeddings.py`
-
-Clients for Qdrant, Neo4j and embedding providers. They back the readiness checks; studio
-code does not write to these stores yet. See
 [KNOWLEDGE_LAKE_AND_EMBEDDINGS.md](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md).
 
 ## `studio_backup.py`

@@ -1,12 +1,32 @@
 # Production Standards References
 
 Document number: TS-7.07  
-Document version: 2.1  
+Document version: 2.2  
 Last updated: 2026-12-25  
 Status: Canonical  
 Audience: Maintainers, auditors, security reviewers, and technical leads
 
 Official external standards and primary-source guidance used to drive completion planning, production hardening, AI governance, and release qualification for theStudio. Most entries were collected for theFactory and still apply to the shared platform; the media, provenance and provider sections were added for theStudio.
+
+## What the app follows, checked 2026-12-25
+
+What theStudio does today for each standard, and what is missing. "Follows" is our own
+check, not a certificate.
+
+| Standard | Version | State | Where |
+|---|---|---|---|
+| WCAG | 2.x, levels A and AA | Automatic axe checks on the main pages; no full manual audit | `e2e/mission-control-extended.spec.ts` |
+| EBU R 128 loudness | -14 LUFS for social, -24 for broadcast | Measured, set in two passes and checked, ±1 LU, peaks under -1 dB | `render_worker/timeline.py`, `studio/platform_specs.py` |
+| Netflix timed text, reading speed | 20 characters a second, two rows of 42 | Timed for 17; captions over 20 are named, not blocked | `studio/edit.py` |
+| C2PA Content Credentials | c2pa-python, ES256 | Masters are signed; viewers show an unknown signer until a certificate is bought | `render_worker/c2pa_sign.py` |
+| IPTC digital source type | `trainedAlgorithmicMedia` | In every signed master | `render_worker/c2pa_sign.py` |
+| Platform AI labels | YouTube "AI use", TikTok, Meta, as of December 2026 | Shown at screening; set by hand at upload | `studio/provenance.py` |
+| OWASP Top 10 for LLM applications | 2025 | Redaction, secret scan and prompt-injection check before each text call | [LLM_SAFETY_AND_DOCUMENT_PARSER.md](LLM_SAFETY_AND_DOCUMENT_PARSER.md) |
+| Electron security checklist | Electron 45 | Isolated pages, exact address checks, permissions refused by default | `electron/main.ts`, `electron/links.ts` |
+| SLSA and build provenance | GitHub attestations | Installer attested, images signed with cosign; no code-signing certificate yet | `.github/workflows/release.yml` |
+| OpenAPI | 3.1 | Generated from the code, checked in CI | `docs/openapi/` |
+
+Check this table again when a standard, a platform rule or a model provider changes.
 
 ## Security and Secure SDLC
 
@@ -71,6 +91,8 @@ Official external standards and primary-source guidance used to drive completion
 
 - EBU R 128 loudness normalisation
   - https://tech.ebu.ch/publications/r128
+- Netflix Timed Text Style Guide, English
+  - https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide
 - FFmpeg documentation
   - https://ffmpeg.org/documentation.html
 
@@ -97,8 +119,6 @@ Official external standards and primary-source guidance used to drive completion
   - https://www.postgresql.org/docs/current/ssl-tcp.html
 - PgBouncer configuration
   - https://www.pgbouncer.org/config
-- Neo4j backup and restore
-  - https://neo4j.com/docs/operations-manual/current/backup-restore/
 - Amazon S3 Object Lock
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html
 

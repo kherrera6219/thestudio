@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -43,7 +43,7 @@ Console (Next.js, :3200)  ──►  API gateway (:8200)  ──►  Orchestrato
                                                          │   ├─ studio services (writing, shoot, QC, sound, render)
                                                          │   └─ provider adapters ──► Gemini, xAI, ElevenLabs, text LLMs
                                                          ├──► Render worker (FFmpeg, render-net only)
-                                                         ├──► PostgreSQL (via PgBouncer), Redis, Qdrant, Neo4j
+                                                         ├──► PostgreSQL (via PgBouncer), Redis, object store
                                                          └──► Object store (SeaweedFS, S3 API)
 Protocol bus MCP (:8202) ◄─► Redis streams
 ```
@@ -62,8 +62,6 @@ Protocol bus MCP (:8202) ◄─► Redis streams
 | `dashboard` | 8280 → 8080 | `hgr-network` |
 | `postgres`, `pgbouncer` | 5533 → 5432, 5534 → 5432 | `hgr-network` |
 | `redis` | 6480 → 6380 (TLS) | `hgr-network` |
-| `qdrant` | 6434 → 6333 | `hgr-network` |
-| `neo4j` | 7574 → 7474, 7787 → 7687 | `hgr-network` |
 | `object-store` (SeaweedFS) | 9100 → 9000 | `hgr-network` |
 | `jaeger` | 16786 → 16686, 4417/4418 → OTLP | `hgr-network` |
 
@@ -91,8 +89,8 @@ up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
 PostgreSQL pool, applies migrations (`migrations/V001` to `V019`), publishes the film
-playbooks, checks Redis, Qdrant,
-Neo4j and the object store, runs a provider preflight and loads the prompt registry. Three
+playbooks, checks Redis
+and the object store, runs a provider preflight and loads the prompt registry. Three
 background tasks run for its life: the runtime self-heal loop, the agent heartbeat loop
 (`heartbeat_service.py`) and the protocol bus consumer. Routes: `routes/productions.py`
 (the studio), `routes/operations.py` (agents, alerts, events, summary) and
@@ -230,8 +228,6 @@ effects when its key is present.
 | PostgreSQL 16 (`ulr`, through PgBouncer) | Productions, scenes, shots, takes, assets, spend reservations, benchmark runs, film playbooks, agent heartbeats and action events, the LLM cost ledger, audit tables |
 | Object store (SeaweedFS, S3 API) | Media: references, takes, voice, music, effects, captions, masters, thumbnails |
 | Redis 8 (TLS) | The state stream for live updates, protocol bus streams, task locks |
-| Qdrant | Running and health-checked, but no studio code writes to it yet (carried over from theFactory's knowledge lake) |
-| Neo4j | The same: running and health-checked, unused by the studio so far |
 
 The story bible and reference search (`studio/bible.py`) work on production assets in
 PostgreSQL with token matching, not on vectors.

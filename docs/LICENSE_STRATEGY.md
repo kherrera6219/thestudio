@@ -1,8 +1,8 @@
 # License Strategy
 
 Document number: TS-8.04
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Maintainers, contributors, partners, evaluators, legal review
 
@@ -26,7 +26,7 @@ The only condition is that the copyright notice and permission notice are includ
 
 ## Third-Party Licenses
 
-theStudio depends on a set of third-party open-source components (FastAPI, Next.js, Redis, PostgreSQL, Qdrant, SeaweedFS, etc.). Their respective open-source licenses apply independently. Automated SBOM generation (SPDX and CycloneDX) and license-compliance scanning in CI ensure that transitive dependencies remain compliant with permissive open-source guidelines.
+theStudio depends on a set of third-party open-source components (FastAPI, Next.js, Redis, PostgreSQL, SeaweedFS, etc.). Their respective open-source licenses apply independently. Automated SBOM generation (SPDX and CycloneDX) and license-compliance scanning in CI ensure that transitive dependencies remain compliant with permissive open-source guidelines.
 
 ---
 

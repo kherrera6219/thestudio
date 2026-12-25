@@ -1,5 +1,13 @@
+import { useState } from "react";
+
 import { Panel } from "../../../components/panel";
-import type { StudioProductionDetail, StudioRunState, StudioStatusSheet } from "../../../lib/api-client";
+import {
+  getStudioCreativeRecord,
+  type StudioProductionDetail,
+  type StudioRunState,
+  type StudioStatusSheet,
+} from "../../../lib/api-client";
+import { downloadText } from "../../../lib/export";
 import { plainName } from "../../../lib/producer";
 import { capUsedPercent, usd } from "../../../lib/studio";
 
@@ -65,6 +73,36 @@ export function StatusSheetPanel({ sheet }: { sheet: StudioStatusSheet }) {
       <SheetList title="Decided" items={sheet.decided} />
       <SheetList title="Done so far" items={sheet.done} />
       <SheetList title="Next" items={sheet.next} />
+    </Panel>
+  );
+}
+
+export function CreativeRecordPanel({ production }: { production: StudioProductionDetail }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  async function save() {
+    setBusy(true);
+    setProblem("");
+    try {
+      const record = await getStudioCreativeRecord(production.production_id);
+      downloadText(record.text, `Creative record ${record.title}`);
+    } catch {
+      setProblem("The record could not be loaded. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel
+      title="Your creative choices"
+      description="Your messages, approvals and notes with their dates, for your own files. It helps to show what you contributed."
+    >
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => void save()}>
+        {busy ? "Saving…" : "Save as text"}
+      </button>
+      {problem && <p role="alert">{problem}</p>}
     </Panel>
   );
 }

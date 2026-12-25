@@ -9,6 +9,7 @@ import { setupUpdater } from "./updater";  // version IPC only — auto-update d
 import { installCrashHandlers, generateDiagnostics, recordProcessIncident } from "./diagnostics";
 import { IPC_CHANNELS, type VideoFileResult } from "../app/lib/electron-bridge";
 import { isConsolePage, isWebLink } from "./links";
+import { desktopC2paMount } from "./c2pa-certs";
 import { desktopTlsMounts } from "./tls-certs";
 import { runCommand, type RunOptions, type RunResult } from "./run-command";
 import { composeSecrets, protectSecrets, readBackendEnv, type SecretCipher } from "./secrets";
@@ -541,6 +542,10 @@ async function ensureBackendConfigured(): Promise<string | null> {
     MISSION_OUTPUT_HOST_ROOT: missionOutput,
     COMPOSE_PROJECT_DIR: deployDir,
     ...tlsMounts,
+    // Someone who keeps a signer in a folder of their own has set this already.
+    ...(/^STUDIO_C2PA_DIR=\S/m.test(fs.readFileSync(envPath, "utf-8"))
+      ? {}
+      : desktopC2paMount(app.getPath("userData"))),
     // Model defaults ship with the release; refresh them like the image tag.
     ...(fs.existsSync(templatePath) ? releaseModelDefaults(templatePath) : {}),
   });

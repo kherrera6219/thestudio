@@ -153,6 +153,8 @@ def validate_architecture_diagram_drift() -> list[str]:
         "audit-worker",
         "sandbox-runner",
         "Milvus",
+        "Qdrant",
+        "Neo4j",
     ]
     diagram_files = [REPO_ROOT / "docs" / "ARCHITECTURE_DIAGRAMS.md"]
     diagram_files.extend(sorted((REPO_ROOT / "docs" / "diagrams").glob("*.mermaid")))
