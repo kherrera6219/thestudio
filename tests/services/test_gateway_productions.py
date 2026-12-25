@@ -253,7 +253,7 @@ def test_least_privilege_and_rate_limit(monkeypatch) -> None:
         )
         assert (
             client.post("/v1/maintenance/backup", headers={"x-api-key": "admin-key"}).status_code
-            == 200
+            == 202
         )
 
     monkeypatch.setattr(gateway, "API_RATE_LIMIT_PER_MINUTE", 1)

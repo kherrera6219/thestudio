@@ -120,7 +120,19 @@ describe("vault backend", () => {
     expect(parsedRoutes["AGENT-14-PYTHON"]).toBeUndefined();
   });
 
-  it("enforces TTL expiry for in-memory secrets", async () => {
+  it("keeps using an old key, and only marks it as due for a change", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-09T00:00:00.000Z"));
+    const vault = await importVaultModule();
+    await vault.upsertVaultSlot("gemini-api-key", "gemini", "gemini-secret-123456");
+    vi.setSystemTime(new Date("2026-06-20T00:00:00.000Z"));
+
+    expect(await vault.getVaultSecret("GEMINI-API-KEY")).toBe("gemini-secret-123456");
+    expect((await vault.listVaultSlots())[0]).toMatchObject({ status: "expiring", rotation_due: true });
+  });
+
+  it("stops using an old key when VAULT_ENFORCE_SLOT_TTL is on", async () => {
+    process.env.VAULT_ENFORCE_SLOT_TTL = "true";
     process.env.VAULT_SLOT_TTL_SECONDS = "3600";
     process.env.VAULT_SLOT_ROTATION_WARNING_SECONDS = "600";
 

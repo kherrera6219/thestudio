@@ -142,6 +142,12 @@ make backup
 | Weekly | 8 weeks |
 | Pre-deployment | Indefinite (label with commit SHA) |
 
+### From the console
+
+**Settings → Backups** copies the database and all media to one folder with checksums, and
+can restore it. In the desktop app this is the way to make a backup. The commands around
+this section are for server installs and scheduled backups.
+
 ### Media backups
 
 The database backup holds briefs, scripts, shot plans, takes, reviews and spend, but not

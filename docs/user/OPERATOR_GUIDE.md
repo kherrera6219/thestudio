@@ -109,8 +109,11 @@ monthly cap. The same figures are at `GET /v1/studio/spend` and
 - **Writing benchmark:** `POST /v1/studio/benchmark` writes, reviews and scores the built-in
   test briefs and compares the run with the previous one. Use it after changing the text
   model. Past runs are at `GET /v1/studio/benchmark`.
-- **Backups and diagnostics:** **Settings → System Maintenance** runs a backup or builds a
-  diagnostics bundle. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
+- **Backups:** **Settings → Backups** copies every production, script, clip and finished
+  video to the folder it shows, and **Restore** brings one back. The state before a restore
+  is saved first. Copy a backup to another drive to survive a broken PC. API keys are not
+  included.
+- **Diagnostics:** **Settings → Maintenance** builds a diagnostics bundle. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
   [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md).
 
 ## Keys

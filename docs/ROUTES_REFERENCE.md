@@ -36,7 +36,9 @@ unless noted.
 | `GET` | `/health` | Gateway health. |
 | `GET` | `/metrics` | Prometheus metrics. |
 | `GET` | `/readyz` | Gateway readiness, including the orchestrator and Redis. |
-| `POST` | `/v1/maintenance/backup` | Run a backup (admin key). |
+| `GET` | `/v1/maintenance/backups` | List the backups and the last backup or restore (admin key). |
+| `POST` | `/v1/maintenance/backup` | Start a backup of the database and all media (admin key). |
+| `POST` | `/v1/maintenance/restore` | Start restoring a backup by name (admin key). |
 | `POST` | `/v1/maintenance/diagnostics` | Build a sanitized diagnostics bundle (admin key). |
 | `GET` | `/v1/operations/agent-events` | Recent agent action events. |
 | `GET` | `/v1/operations/agent-integrations` | Each role's model routing, provider and model counts. |
@@ -93,7 +95,9 @@ whole chain through `/produce`.
 | `GET` | `/health` | `main.py` | open | Full health report: each data store, heartbeats, provider preflight. |
 | `POST` | `/internal/agents/heartbeat` | `internal.py` | internal | Record a role heartbeat. |
 | `GET` | `/internal/broker/provider-health` | `internal.py` | internal | Text model provider health and circuit state. |
-| `POST` | `/internal/maintenance/backup` | `internal.py` | internal | Trigger a full stateful backup. |
+| `GET` | `/internal/maintenance/backups` | `internal.py` | internal | List the backups and the last job. |
+| `POST` | `/internal/maintenance/backup` | `internal.py` | internal | Start a backup of the database and all media. |
+| `POST` | `/internal/maintenance/restore` | `internal.py` | internal | Start restoring a backup. |
 | `POST` | `/internal/maintenance/diagnostics` | `internal.py` | internal | Generate a sanitized diagnostic bundle. |
 | `GET` | `/internal/operations/agent-events` | `operations.py` | internal | Recent agent action events. |
 | `GET` | `/internal/operations/agent-integrations` | `operations.py` | internal | Each role's model routing, provider and model counts. |

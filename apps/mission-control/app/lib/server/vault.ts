@@ -129,8 +129,9 @@ const ROTATION_WARNING_SECONDS = Math.max(
   Number(process.env.VAULT_SLOT_ROTATION_WARNING_SECONDS?.trim() || "0") ||
     Math.max(1, Number(process.env.VAULT_SLOT_ROTATION_WARNING_DAYS?.trim() || "14")) * 86400,
 );
-const ENFORCE_SLOT_TTL =
-  (process.env.VAULT_ENFORCE_SLOT_TTL?.trim().toLowerCase() ?? "true") !== "false";
+// Off by default: a key's age is a reason to change it, not a sign that the provider
+// stopped accepting it.
+const ENFORCE_SLOT_TTL = process.env.VAULT_ENFORCE_SLOT_TTL?.trim().toLowerCase() === "true";
 
 // Local encrypted file backend — uses MISSION_CONTROL_ADMIN_KEY for AES-256-GCM
 const VAULT_ENCRYPTION_KEY = process.env.MISSION_CONTROL_ADMIN_KEY?.trim() ?? "";

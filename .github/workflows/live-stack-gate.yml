@@ -46,6 +46,8 @@ jobs:
           sh scripts/generate_dev_tls_certs.sh
           sh scripts/write_ci_env.sh
           cp .env deploy/.env
+          # Compose mounts this folder for backups; the service runs as its own user.
+          mkdir -p output && chmod 777 output
 
       - name: Start live Compose stack
         run: |
@@ -64,8 +66,11 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.QUALIFICATION_OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.QUALIFICATION_ANTHROPIC_API_KEY }}
         run: |
+          LIVE_ADMIN_API_KEY="$(sed -n 's/^ORCHESTRATOR_ADMIN_API_KEY=//p' .env | tail -n 1)"
+          export LIVE_ADMIN_API_KEY
           python -m pytest \
             tests/services/test_live_production_flow_integration.py \
+            tests/services/test_live_backup_integration.py \
             -q -rs
 
       - name: Dump logs on failure

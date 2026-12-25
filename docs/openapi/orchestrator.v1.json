@@ -754,6 +754,21 @@
         "title": "RenderRequest",
         "type": "object"
       },
+      "RestoreRequest": {
+        "description": "The backup to bring back, by the name the list gives.",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RestoreRequest",
+        "type": "object"
+      },
       "ReviewRequest": {
         "properties": {
           "decision": {
@@ -1204,8 +1219,57 @@
     },
     "/internal/maintenance/backup": {
       "post": {
-        "description": "Trigger a full stateful backup.",
+        "description": "Start copying the database and all media to the backup folder.",
         "operationId": "trigger_backup_internal_maintenance_backup_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trigger Backup Internal Maintenance Backup Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger Backup"
+      }
+    },
+    "/internal/maintenance/backups": {
+      "get": {
+        "description": "The backups on this PC, and the backup or restore that ran last.",
+        "operationId": "list_backups_internal_maintenance_backups_get",
         "parameters": [
           {
             "in": "header",
@@ -1230,7 +1294,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Trigger Backup Internal Maintenance Backup Post",
+                  "title": "Response List Backups Internal Maintenance Backups Get",
                   "type": "object"
                 }
               }
@@ -1248,7 +1312,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Trigger Backup"
+        "summary": "List Backups"
       }
     },
     "/internal/maintenance/diagnostics": {
@@ -1298,6 +1362,65 @@
           }
         },
         "summary": "Create Diagnostics"
+      }
+    },
+    "/internal/maintenance/restore": {
+      "post": {
+        "description": "Start bringing the studio back to a backup. Nothing else may be running.",
+        "operationId": "trigger_restore_internal_maintenance_restore_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trigger Restore Internal Maintenance Restore Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger Restore"
       }
     },
     "/internal/operations/agent-events": {

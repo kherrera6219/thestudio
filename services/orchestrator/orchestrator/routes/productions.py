@@ -984,6 +984,9 @@ def _claim(app: Any, pid: str, job: str) -> None:
     claim the same hold, so two of them can never generate (and pay for) the
     same shots at once.
     """
+    maintenance = getattr(app.state, "maintenance_job", None)
+    if maintenance and maintenance["kind"] == "restore" and maintenance["status"] == "running":
+        raise HTTPException(status_code=409, detail="a backup is being restored; wait for it")
     busy = _busy(app)
     holder = busy.get(pid)
     if holder is not None:
