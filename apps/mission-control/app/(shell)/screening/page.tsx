@@ -30,7 +30,7 @@ import {
 } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
-import { masterShots, productionStatusLabel, productionStatusTone, timelineSegments } from "../../lib/studio";
+import { firstCut, masterShots, productionStatusLabel, productionStatusTone, timelineSegments } from "../../lib/studio";
 import { useLoadData } from "../../lib/use-load-data";
 import { ChangePlan } from "./change-plan";
 
@@ -52,7 +52,8 @@ export default function ScreeningPage() {
   const [acts, setActs] = useState<StudioActs | null>(null);
   // What the notes on a cut that was sent back change, and what that costs.
   const [changes, setChanges] = useState<StudioChanges | null>(null);
-  const [planning, setPlanning] = useState(false);
+  const [planningId, setPlanningId] = useState<string | null>(null);
+  const planning = planningId !== null && planningId === selectedId;
   const playerRef = useRef<HTMLVideoElement | null>(null);
 
   const loadProductions = useCallback(async () => {
@@ -85,6 +86,14 @@ export default function ScreeningPage() {
     setChanges(null);
   }
 
+  // The production on screen now. An answer can take minutes, and by then another one
+  // may be open: its results must never land there.
+  const openIdRef = useRef(selectedId);
+  useEffect(() => {
+    openIdRef.current = selectedId;
+  }, [selectedId]);
+  const isOpen = (productionId: string) => openIdRef.current === productionId;
+
   useEffect(() => {
     if (!selectedId) {
       return;
@@ -115,7 +124,7 @@ export default function ScreeningPage() {
       .then((payload) => {
         if (!cancelled) {
           setMasters(payload);
-          setActiveMasterId(payload.masters[0]?.asset_id ?? null);
+          setActiveMasterId(firstCut(payload.masters)?.asset_id ?? null);
         }
       })
       .catch((loadError: unknown) => {
@@ -149,7 +158,7 @@ export default function ScreeningPage() {
           }
           setChanges(latest);
           setMasters(refreshed);
-          setActiveMasterId(refreshed.masters[0]?.asset_id ?? null);
+          setActiveMasterId(firstCut(refreshed.masters)?.asset_id ?? null);
           await loadProductions();
         } catch {
           // A missed poll is retried on the next tick.
@@ -170,18 +179,24 @@ export default function ScreeningPage() {
 
   /** Have the Director read the open notes. The notes are saved whatever happens here. */
   async function planChanges(productionId: string, note = "") {
-    setPlanning(true);
+    setPlanningId(productionId);
     setActionError(null);
     try {
-      setChanges(await planStudioChanges(productionId, note));
-      if (note) {
-        setNotes("");
+      const planned = await planStudioChanges(productionId, note);
+      if (isOpen(productionId)) {
+        setChanges(planned);
+        if (note) {
+          setNotes("");
+        }
       }
     } catch (planError) {
-      changesError(planError);
-      setChanges(await getStudioChanges(productionId).catch(() => null));
+      const latest = await getStudioChanges(productionId).catch(() => null);
+      if (isOpen(productionId)) {
+        changesError(planError);
+        setChanges(latest);
+      }
     } finally {
-      setPlanning(false);
+      setPlanningId((current) => (current === productionId ? null : current));
     }
   }
 
@@ -189,17 +204,28 @@ export default function ScreeningPage() {
     if (!selectedId) {
       return;
     }
+    const productionId = selectedId;
     setPending(true);
     setActionError(null);
     try {
       if (newCap !== null) {
-        await approveStudioEstimate(selectedId, newCap);
+        // Raising the cap stands even if the changes are refused, so check the plan first.
+        const current = await getStudioChanges(productionId);
+        if (current.plan?.id !== planId) {
+          throw new Error("These changes are out of date. Look at the current ones and agree again.");
+        }
+        await approveStudioEstimate(productionId, newCap);
       }
-      await applyStudioChanges(selectedId, planId, items);
+      await applyStudioChanges(productionId, planId, items);
     } catch (applyError) {
-      changesError(applyError);
+      if (isOpen(productionId)) {
+        changesError(applyError);
+      }
     } finally {
-      setChanges(await getStudioChanges(selectedId).catch(() => null));
+      const latest = await getStudioChanges(productionId).catch(() => null);
+      if (isOpen(productionId)) {
+        setChanges(latest);
+      }
       setPending(false);
     }
   }
@@ -212,29 +238,36 @@ export default function ScreeningPage() {
       setActionError("Write a note so the studio knows what to change.");
       return;
     }
+    const productionId = selectedId;
     setPending(true);
     setActionError(null);
     try {
       if (activeAct) {
-        await reviewStudioAct(selectedId, activeAct.number, decision, notes.trim());
+        await reviewStudioAct(productionId, activeAct.number, decision, notes.trim());
       } else {
-        await reviewStudioProduction(selectedId, decision, notes.trim(), activeMasterId ?? undefined);
+        await reviewStudioProduction(productionId, decision, notes.trim(), activeMasterId ?? undefined);
       }
-      setNotes("");
-      const refreshed = await getStudioMasters(selectedId);
-      setMasters(refreshed);
-      const refreshedActs = await getStudioActs(selectedId).catch(() => null);
-      setActs(refreshedActs && refreshedActs.acts.length > 0 ? refreshedActs : null);
+      if (isOpen(productionId)) {
+        setNotes("");
+      }
+      const refreshed = await getStudioMasters(productionId);
+      const refreshedActs = await getStudioActs(productionId).catch(() => null);
+      if (isOpen(productionId)) {
+        setMasters(refreshed);
+        setActs(refreshedActs && refreshedActs.acts.length > 0 ? refreshedActs : null);
+      }
       await loadProductions();
       if (decision === "changes") {
-        void planChanges(selectedId);
+        void planChanges(productionId);
       }
     } catch (reviewError) {
-      setActionError(
-        operatorRecoveryMessage(
-          reviewError instanceof Error ? reviewError.message : "Unable to save the decision.",
-        ),
-      );
+      if (isOpen(productionId)) {
+        setActionError(
+          operatorRecoveryMessage(
+            reviewError instanceof Error ? reviewError.message : "Unable to save the decision.",
+          ),
+        );
+      }
     } finally {
       setPending(false);
     }

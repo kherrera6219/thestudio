@@ -6,6 +6,8 @@ import type {
   StudioChange,
   StudioChangeKind,
   StudioChangePlan,
+  StudioMaster,
+  StudioMissingReference,
 } from "./api-client";
 
 export type StudioTone = "healthy" | "warning" | "critical" | "info" | "neutral";
@@ -87,6 +89,20 @@ export function masterShots<T extends { id: string; duration_s: number | null }>
 }
 
 /**
+ * The cut to screen first: the whole film from the newest render, not a cutdown, act or
+ * trailer made after it. With several shapes it is the first one made, which is the one
+ * the final review looked at. The list is newest first.
+ */
+export function firstCut(masters: StudioMaster[]): StudioMaster | null {
+  const newest = masters[0] ?? null;
+  const whole = masters.filter(
+    ({ metadata }) =>
+      metadata.revision === newest?.metadata.revision && !metadata.cutdown && !metadata.act && !metadata.trailer,
+  );
+  return whole.at(-1) ?? newest;
+}
+
+/**
  * Which spending cap ended the last run: the production's own, the studio's monthly one, or
  * none. A production cap that was raised since then no longer stops anything.
  */
@@ -125,6 +141,16 @@ export function artDecisions(pipeline: unknown): StudioArtDecision[] {
   return decisions.filter(
     (item): item is StudioArtDecision =>
       typeof item === "object" && item !== null && (item as { art_review?: unknown }).art_review === true,
+  );
+}
+
+/** References there is no picture for, from the stored outcome of a production run. */
+export function missingReferences(pipeline: unknown): StudioMissingReference[] {
+  const shoot = (pipeline as { shoot?: { decisions?: unknown } } | null | undefined)?.shoot;
+  const decisions = Array.isArray(shoot?.decisions) ? shoot.decisions : [];
+  return decisions.filter(
+    (item): item is StudioMissingReference =>
+      typeof item === "object" && item !== null && (item as { missing?: unknown }).missing === true,
   );
 }
 

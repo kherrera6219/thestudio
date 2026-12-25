@@ -19,6 +19,8 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.13 | 2026-12-25 | CHANGELOG.md | Fixes from the code quality review |
+| TS-0.09 | 2.6 | 2026-12-25 | docs/STUDIO_FOUNDATION.md | Missing reference pictures stop the shoot |
 | TS-0.01 | 3.0 | 2026-12-24 | README.md | Rewritten for newcomers: what it makes, how it works, cost, screenshots |
 | TS-2.01 | 2.5 | 2026-12-24 | docs/ARCHITECTURE.md | Redis 8 |
 | TS-0.08 | 2.5 | 2026-12-24 | docs/CURRENT_TODO.md | Redis 8 is done |

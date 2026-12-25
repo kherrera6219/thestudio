@@ -4,7 +4,10 @@ import hashlib
 import importlib
 import json
 import logging
+import re
 import time
+from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
@@ -533,6 +536,86 @@ def get_object(settings: Settings, key: str) -> bytes | None:
         )
 
 
+class RangeNotSatisfiable(ValueError):
+    """A requested range starts past the end of the object."""
+
+    def __init__(self, size: int) -> None:
+        super().__init__("range starts past the end")
+        self.size = size
+
+
+@dataclass(slots=True)
+class OpenObject:
+    """An object, or one range of it, that is read in pieces as it is sent on."""
+
+    chunks: Iterator[bytes]
+    length: int | None
+    content_range: str | None  # set when only a part is sent
+
+
+def single_range(header: str | None) -> str | None:
+    """The ``Range`` header when it names one range, or None to send the whole file.
+
+    Players need ranges to seek. A header that is malformed or names several is
+    ignored, as RFC 9110 allows.
+    """
+    text = (header or "").strip()
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", text, re.ASCII)
+    if not match or match[1] == match[2] == "":
+        return None
+    if match[1] and match[2] and int(match[2]) < int(match[1]):
+        return None
+    return text
+
+
+def open_object(
+    settings: Settings, key: str, byte_range: str | None = None, *, chunk_bytes: int = 1024 * 1024
+) -> OpenObject | None:
+    """Open an object for streaming, so a long film is never held in memory.
+
+    ``None`` and errors mean the same as in ``get_object``.
+    """
+    if not settings.object_storage_enabled:
+        return None
+    started = time.perf_counter()
+    success = False
+    bucket = settings.object_storage_bucket
+    try:
+        client = _s3_client(settings)
+        wanted = {"Range": byte_range} if byte_range else {}
+        try:
+            response = client.get_object(Bucket=bucket, Key=key, **wanted)
+        except Exception as exc:
+            if _is_not_found(exc):
+                success = True
+                return None
+            if _error_code(exc) in {"InvalidRange", "416"}:
+                success = True
+                size = int(client.head_object(Bucket=bucket, Key=key)["ContentLength"])
+                raise RangeNotSatisfiable(size) from exc
+            raise
+        success = True
+        body = response["Body"]
+
+        def chunks() -> Iterator[bytes]:
+            try:
+                yield from body.iter_chunks(chunk_bytes)
+            finally:
+                body.close()
+
+        length = response.get("ContentLength")
+        return OpenObject(
+            chunks(), int(length) if length is not None else None, response.get("ContentRange")
+        )
+    finally:
+        observe_optional_adapter_operation(
+            adapter=_ADAPTER,
+            operation="open_object",
+            duration_seconds=time.perf_counter() - started,
+            success=success,
+        )
+
+
 def delete_object(settings: Settings, key: str) -> bool:
     """Delete one object and every stored version of it, so the space is freed.
 
@@ -577,12 +660,15 @@ def delete_object(settings: Settings, key: str) -> bool:
         )
 
 
-def _is_not_found(exc: Exception) -> bool:
+def _error_code(exc: Exception) -> str:
     response = getattr(exc, "response", None)
     if isinstance(response, dict):
-        code = str(response.get("Error", {}).get("Code", ""))
-        return code in ("NoSuchKey", "404", "NotFound")
-    return False
+        return str(response.get("Error", {}).get("Code", ""))
+    return ""
+
+
+def _is_not_found(exc: Exception) -> bool:
+    return _error_code(exc) in ("NoSuchKey", "404", "NotFound")
 
 
 def get_presigned_url(

@@ -11,12 +11,14 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .. import (
+    object_store,
     storage_benchmark,
     storage_spend,
     studio_benchmark,
@@ -158,6 +160,8 @@ class ProduceRequest(BaseModel):
     wait: bool = False
     # References to make again before the shoot, such as "character:pip".
     redo_references: list[str] = Field(default_factory=list, max_length=50)
+    # References to film without, after they could not be made.
+    film_without: list[str] = Field(default_factory=list, max_length=50)
     vault: dict[str, str] = Field(
         default_factory=dict, description="per-request provider keys; never stored"
     )
@@ -177,6 +181,8 @@ class ShootRequest(BaseModel):
     wait: bool = False
     # References to make again before the shoot, such as "character:pip".
     redo_references: list[str] = Field(default_factory=list, max_length=50)
+    # References to film without, after they could not be made.
+    film_without: list[str] = Field(default_factory=list, max_length=50)
     vault: dict[str, str] = Field(default_factory=dict)
 
 
@@ -999,6 +1005,39 @@ def _claim_task(app: Any, pid: str, job: str, task: asyncio.Task[Any]) -> None:
     task.add_done_callback(lambda _done: _release_claim(app, pid, job))
 
 
+def _failure_message(exc: Exception) -> str:
+    """What the console says about a run that broke off.
+
+    The studio's own errors are written for people. Any other error's text can be a bare
+    key, or a connection string, so only its type is shown; the log has the rest.
+    """
+    ours = type(exc).__module__.startswith("orchestrator.")
+    if (ours or type(exc) in {LookupError, RuntimeError, ValueError}) and str(exc).strip():
+        return str(exc)[:500]
+    return f"an unexpected error ended the run ({type(exc).__name__}); the service log has details"
+
+
+def _in_background(
+    app: Any, pid: str, name: str, run: Callable[[], Any]
+) -> asyncio.Task[dict[str, Any]]:
+    """Run a claimed job; a failure is logged and kept on the production as ``metadata[name]``."""
+
+    async def _guarded() -> dict[str, Any]:
+        try:
+            return cast("dict[str, Any]", await run())
+        except Exception as exc:
+            LOGGER.exception("%s for %s failed", name, pid)
+            failure = {"status": "failed", "error": _failure_message(exc)}
+            await asyncio.to_thread(
+                lambda: sp.update_production(app.state.settings, pid, metadata={name: failure})
+            )
+            return failure
+
+    task = asyncio.create_task(_guarded(), name=f"studio-{name}-{pid}")
+    _claim_task(app, pid, name, task)
+    return task
+
+
 def _settle_notes_first(production: dict[str, Any]) -> None:
     """Filming goes on once the user has agreed to what their notes change and cost."""
     if production["status"] == "in_production" and changes.open_notes(production["metadata"]):
@@ -1044,6 +1083,7 @@ async def start_shoot(
             payload.vault,
             max_parallel=payload.max_parallel,
             redo_references=payload.redo_references,
+            film_without=payload.film_without,
             retry_rejected=True,
         )
 
@@ -1058,20 +1098,7 @@ async def start_shoot(
             _release_claim(request.app, pid, "shoot")
         return {"production_id": pid, "running": False, **report}
 
-    async def _background() -> dict[str, Any]:
-        try:
-            return await _run()
-        except Exception as exc:
-            LOGGER.warning("shoot for %s failed", pid, exc_info=True)
-            failure = {"status": "failed", "error": str(exc)[:500]}
-            await asyncio.to_thread(
-                lambda: sp.update_production(settings, pid, metadata={"shoot": failure})
-            )
-            return failure
-
-    task = asyncio.create_task(_background(), name=f"studio-shoot-{pid}")
-    tasks[pid] = task
-    _claim_task(request.app, pid, "shoot", task)
+    tasks[pid] = _in_background(request.app, pid, "shoot", _run)
     return {"production_id": pid, "running": True, "status": "started"}
 
 
@@ -1168,19 +1195,8 @@ async def start_render(
             status_code=409, detail=f"a {production['status']} production cannot be rendered"
         )
 
-    async def _background() -> dict[str, Any]:
-        try:
-            return await _run()
-        except Exception as exc:
-            failure = {"status": "failed", "error": str(exc)[:500]}
-            await asyncio.to_thread(
-                lambda: sp.update_production(settings, pid, metadata={"render": failure})
-            )
-            return failure
-
     _claim(request.app, pid, "render")
-    tasks[pid] = asyncio.create_task(_background(), name=f"studio-render-{pid}")
-    _claim_task(request.app, pid, "render", tasks[pid])
+    tasks[pid] = _in_background(request.app, pid, "render", _run)
     return {"production_id": pid, "running": True, "status": "started"}
 
 
@@ -1246,25 +1262,42 @@ async def get_asset_content(
     asset_id: str,
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> Response:
-    """The stored bytes of one asset, for the player."""
+    """The stored bytes of one asset, or the ``Range`` a player asks for, as a stream."""
     pid = _route_id(production_id, "production_id")
     aid = _route_id(asset_id, "asset_id")
-    assets = await _call(request, sp.list_assets, pid, limit=None)
-    asset = next((a for a in assets if a["asset_id"] == aid), None)
+    asset = await _call(request, sp.get_asset, pid, aid)
     if asset is None or asset.get("kind") not in _PLAYABLE_KINDS:
         raise HTTPException(status_code=404, detail="asset not found")
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, max-age=300",
+        "X-Content-Type-Options": "nosniff",
+    }
     try:
-        body = await asyncio.to_thread(
-            studio_render.load_bytes, request.app.state.settings, str(asset["uri"])
+        media = await asyncio.to_thread(
+            studio_render.open_media,
+            request.app.state.settings,
+            str(asset["uri"]),
+            request.headers.get("range"),
         )
     except pr.ProductionError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except object_store.RangeNotSatisfiable as exc:
+        return Response(
+            status_code=416, headers={**headers, "Content-Range": f"bytes */{exc.size}"}
+        )
     except Exception as exc:
+        LOGGER.warning("could not open asset %s of %s", aid, pid, exc_info=True)
         raise HTTPException(status_code=503, detail="object storage unavailable") from exc
-    return Response(
-        content=body,
+    if media.length is not None:
+        headers["Content-Length"] = str(media.length)
+    if media.content_range:
+        headers["Content-Range"] = media.content_range
+    return StreamingResponse(
+        media.chunks,
+        status_code=206 if media.content_range else 200,
         media_type=str(asset.get("mime_type") or "application/octet-stream"),
-        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
+        headers=headers,
     )
 
 
@@ -1357,20 +1390,7 @@ async def _start(
         finally:
             _release_claim(request.app, pid, name)
         return {"production_id": pid, "running": False, **report}
-    settings = request.app.state.settings
-
-    async def _background() -> Any:
-        try:
-            return await run()
-        except Exception as exc:
-            failure = {"status": "failed", "error": str(exc)[:500]}
-            await asyncio.to_thread(
-                lambda: sp.update_production(settings, pid, metadata={name: failure})
-            )
-            return failure
-
-    tasks[pid] = asyncio.create_task(_background(), name=f"studio-{name}-{pid}")
-    _claim_task(request.app, pid, name, tasks[pid])
+    tasks[pid] = _in_background(request.app, pid, name, run)
     return {"production_id": pid, "running": True, "status": "started"}
 
 
@@ -1433,6 +1453,7 @@ async def start_production_run(
                 registry=registry,
                 client=client,
                 redo_references=payload.redo_references,
+                film_without=payload.film_without,
             ),
         ),
     )

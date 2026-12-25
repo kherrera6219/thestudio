@@ -444,3 +444,68 @@ class TestRedisReplayGuard:
             await protocol_guard.check_replay("corr-reset", redis, ttl_seconds=300)
 
         asyncio.run(_run())
+
+
+# ---------------------------------------------------------------------------
+# A refused message can be sent again; the failed-message list has pages
+# ---------------------------------------------------------------------------
+
+
+def test_a_message_refused_for_a_full_queue_is_accepted_on_retry(monkeypatch):
+    fake = FakeRedisWithDedup()
+    channel = "protocol:alpha:AGENT-12-PODA-MGR"
+    monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 0)
+    fake.streams[channel] = [("1-0", {})]
+    headers = {"x-agent-id": "AGENT-02-CEO", "x-api-key": mcp_main.MCP_API_KEY}
+    with TestClient(app) as client:
+        app.state.redis = fake
+        app.state.redis_ready = True
+        full = client.post("/send", headers=headers, json=_alpha_payload("corr-retry"))
+        assert full.status_code == 503 and full.headers["retry-after"] == "5"
+        fake.streams[channel] = []
+        assert (
+            client.post("/send", headers=headers, json=_alpha_payload("corr-retry")).status_code
+            == 200
+        )
+    assert len(fake.streams[channel]) == 1
+
+
+def test_a_message_that_was_not_published_can_be_sent_again():
+    fake = FakeRedisWithDedup()
+    publish = fake.xadd
+    headers = {"x-agent-id": "AGENT-02-CEO", "x-api-key": mcp_main.MCP_API_KEY}
+
+    async def broken(stream, fields, **kwargs):
+        if stream.startswith("protocol:"):
+            raise RuntimeError("redis is busy")
+        return await publish(stream, fields, **kwargs)
+
+    with TestClient(app) as client:
+        app.state.redis = fake
+        app.state.redis_ready = True
+        fake.xadd = broken
+        failed = client.post("/send", headers=headers, json=_alpha_payload("corr-broken"))
+        fake.xadd = publish
+        again = client.post("/send", headers=headers, json=_alpha_payload("corr-broken"))
+    assert failed.status_code == 503 and again.status_code == 200
+    assert "deduplicated" not in again.json()
+
+
+def test_the_failed_message_list_has_pages():
+    fake = FakeRedisWithDedup()
+    fake.streams["dlq:alpha"] = [(f"{i}-0", {"error": str(i)}) for i in range(50)]
+    with TestClient(app) as client:
+        app.state.redis = fake
+        app.state.redis_ready = True
+
+        def page(offset: int) -> list[str]:
+            answer = client.get(
+                f"/dlq?protocol=alpha&limit=20&offset={offset}",
+                headers={"x-api-key": mcp_main.MCP_API_KEY},
+            )
+            return [item["error"] for item in answer.json()["items"]]
+
+        assert page(0) == [str(i) for i in range(49, 29, -1)]
+        assert page(20) == [str(i) for i in range(29, 9, -1)]
+        assert page(40) == [str(i) for i in range(9, -1, -1)]
+        assert page(60) == []

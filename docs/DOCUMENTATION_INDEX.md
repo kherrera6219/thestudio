@@ -51,8 +51,8 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.3 | 2026-12-24 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.5 | 2026-12-24 | Canonical |
-| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.5 | 2026-12-24 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.12 | 2026-12-24 | Canonical |
+| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.6 | 2026-12-25 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.13 | 2026-12-25 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use

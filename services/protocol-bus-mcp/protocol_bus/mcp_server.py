@@ -351,6 +351,18 @@ def _resolve_channels(protocol: str, recipients: list[str]) -> list[str]:
     return sorted(set(channels))
 
 
+async def _forget_message(redis_client: Any, correlation_id: str) -> None:
+    """Drop the replay and dedup marks of a message that was not published, so it can be resent."""
+    try:
+        await redis_client.delete(
+            f"{protocol_guard.REPLAY_KEY_PREFIX}{correlation_id}", f"mcp:dedup:{correlation_id}"
+        )
+    except Exception:
+        LOGGER.warning(
+            "protocol-bus-mcp could not clear the marks of %s", correlation_id, exc_info=True
+        )
+
+
 async def _write_dlq(redis_client: Any, protocol: str, payload: dict[str, Any], error: str) -> None:
     if redis_client is None:
         return
@@ -537,8 +549,10 @@ async def list_dlq(
         raise HTTPException(status_code=503, detail="redis unavailable")
 
     stream = f"dlq:{protocol}"
-    entries = await redis_client.xrevrange(stream, count=min(max(limit, 1), 200))
-    sliced = entries[offset : offset + limit]
+    limit = min(max(limit, 1), 200)
+    offset = min(max(offset, 0), MAX_STREAM_LEN)
+    entries = await redis_client.xrevrange(stream, count=offset + limit)
+    sliced = entries[offset:]
     return {
         "protocol": protocol,
         "stream": stream,
@@ -651,6 +665,38 @@ async def send_message(
     if redis_client is None or not bool(getattr(app.state, "redis_ready", False)):
         raise HTTPException(status_code=503, detail="redis unavailable")
 
+    # 2026 best practice: backpressure — check queue depth before accepting more.
+    # Failing open here would let the system be flooded silently, so a Redis
+    # failure must fail closed (503). Every resolved channel is inspected: if
+    # ANY channel is over the limit, the request is rejected. This comes before the
+    # replay and dedup guards record the message, so the retry we ask for is accepted.
+    use_pipeline = len(channels) > 1 and callable(getattr(redis_client, "pipeline", None))
+    try:
+        if use_pipeline:
+            async with redis_client.pipeline(transaction=False) as pipe:
+                for channel in channels:
+                    pipe.xlen(channel)
+                depths = await pipe.execute()
+            queue_depths = dict(zip(channels, depths, strict=True))
+        else:
+            queue_depths = {channel: await redis_client.xlen(channel) for channel in channels}
+    except Exception as exc:
+        LOGGER.error("protocol-bus-mcp: backpressure check failed: %s", exc)
+        raise HTTPException(status_code=503, detail="Backpressure service unavailable") from exc
+    for channel, queue_depth in queue_depths.items():
+        if queue_depth > BACKPRESSURE_QUEUE_LIMIT:
+            LOGGER.warning(
+                "protocol-bus-mcp: backpressure triggered channel=%s queue_depth=%d limit=%d",
+                channel,
+                queue_depth,
+                BACKPRESSURE_QUEUE_LIMIT,
+            )
+            raise HTTPException(
+                status_code=503,
+                detail="queue backpressure limit exceeded; retry later",
+                headers={"Retry-After": "5"},
+            )
+
     # Replay detection: reject events whose correlation_id was already processed
     # within the TTL window. This guards against replay attacks before the
     # message is published to any Redis stream.
@@ -706,37 +752,6 @@ async def send_message(
             },
         )
 
-    # 2026 best practice: backpressure — check queue depth before accepting more.
-    # Failing open here would let the system be flooded silently, so a Redis
-    # failure must fail closed (503). Every resolved channel is inspected: if
-    # ANY channel is over the limit, the request is rejected.
-    use_pipeline = len(channels) > 1 and callable(getattr(redis_client, "pipeline", None))
-    try:
-        if use_pipeline:
-            async with redis_client.pipeline(transaction=False) as pipe:
-                for channel in channels:
-                    pipe.xlen(channel)
-                depths = await pipe.execute()
-            queue_depths = dict(zip(channels, depths, strict=True))
-        else:
-            queue_depths = {channel: await redis_client.xlen(channel) for channel in channels}
-    except Exception as exc:
-        LOGGER.error("protocol-bus-mcp: backpressure check failed: %s", exc)
-        raise HTTPException(status_code=503, detail="Backpressure service unavailable") from exc
-    for channel, queue_depth in queue_depths.items():
-        if queue_depth > BACKPRESSURE_QUEUE_LIMIT:
-            LOGGER.warning(
-                "protocol-bus-mcp: backpressure triggered channel=%s queue_depth=%d limit=%d",
-                channel,
-                queue_depth,
-                BACKPRESSURE_QUEUE_LIMIT,
-            )
-            raise HTTPException(
-                status_code=503,
-                detail="queue backpressure limit exceeded; retry later",
-                headers={"Retry-After": "5"},
-            )
-
     try:
         serialized_payload = json.dumps(protocol_payload)
         if use_pipeline:
@@ -769,6 +784,7 @@ async def send_message(
     except Exception as exc:
         await _write_dlq(redis_client, payload.protocol, body, str(exc))
         LOGGER.exception("protocol-bus-mcp failed to publish protocol message")
+        await _forget_message(redis_client, envelope.correlation_id)
         raise HTTPException(status_code=503, detail="failed to publish message") from exc
 
     return JSONResponse(

@@ -25,7 +25,6 @@ gen = importlib.import_module("orchestrator.studio_generation")
 object_store = importlib.import_module("orchestrator.object_store")
 llm = importlib.import_module("orchestrator.llm_delegation")
 providers = importlib.import_module("orchestrator.llm_delegation.providers")
-gateway_productions = importlib.import_module("api_gateway.routers.productions")
 
 from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
 from test_studio_qc import GOOD, _redo, _Studio
@@ -240,19 +239,3 @@ def test_anthropic_may_write_a_whole_script(monkeypatch) -> None:
     first, truncated = asyncio.run(run())
     assert first["ok"] is True and truncated
     assert sent[0]["max_tokens"] >= 16_000 and sent[1]["max_tokens"] == 50
-
-
-# --- Player ----------------------------------------------------------------
-
-
-def test_byte_ranges() -> None:
-    span = gateway_productions._byte_span
-    assert span("bytes=0-3", 10) == (0, 3)
-    assert span("bytes=4-", 10) == (4, 9)
-    assert span("bytes=-3", 10) == (7, 9)
-    assert span("bytes=2-99", 10) == (2, 9)
-    for ignored in (None, "", "bytes=-", "bytes=5-2", "bytes=0-1,3-4", "items=0-1"):
-        assert span(ignored, 10) is None
-    for past_the_end in ("bytes=10-", "bytes=-0"):
-        with pytest.raises(ValueError, match="past the end"):
-            span(past_the_end, 10)

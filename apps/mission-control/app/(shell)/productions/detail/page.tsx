@@ -26,7 +26,7 @@ import {
   type StudioStatusSheet,
 } from "../../../lib/api-client";
 import { operatorRecoveryMessage } from "../../../lib/operator-auth-error";
-import { artDecisions, productionStatusLabel, productionStatusTone } from "../../../lib/studio";
+import { artDecisions, missingReferences, productionStatusLabel, productionStatusTone } from "../../../lib/studio";
 import { useLoadData } from "../../../lib/use-load-data";
 import { AssetLibrary } from "./asset-library";
 import { BriefList, BriefPanel } from "./brief-panel";
@@ -135,11 +135,13 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   const running = run?.running === true || busy === "produce";
   const creative = production.metadata.direction as StudioCreativePlan | undefined;
   const notesWaiting = status === "in_production" && run?.notes_waiting === true;
-  const waitingArt = status === "in_production" && !running && !notesWaiting ? artDecisions(production.metadata.pipeline) : [];
+  const waiting = status === "in_production" && !running && !notesWaiting;
+  const waitingArt = waiting ? artDecisions(production.metadata.pipeline) : [];
+  const missing = waiting ? missingReferences(production.metadata.pipeline) : [];
 
-  const produce = (redoReferences: string[] = []) =>
+  const produce = (redoReferences: string[] = [], filmWithout: string[] = []) =>
     act("produce", async () => {
-      await startStudioProduction(productionId, redoReferences);
+      await startStudioProduction(productionId, redoReferences, filmWithout);
       setRun((current) => (current ? { ...current, running: true } : current));
     });
 
@@ -185,11 +187,12 @@ function ProductionDetail({ productionId }: { productionId: string }) {
               stopped={run !== null && !running}
               notesWaiting={notesWaiting}
               waitingArt={waitingArt}
+              missing={missing}
               cap={cap}
               onCapChange={setCap}
               onScript={() => void act("script", () => writeStudioScript(productionId))}
               onApprove={(capUsd) => void act("approve", () => approveStudioEstimate(productionId, capUsd))}
-              onProduce={(redo) => void produce(redo)}
+              onProduce={(redo, without) => void produce(redo, without)}
             />
             <ShotBoard
               productionId={productionId}

@@ -572,3 +572,75 @@ def test_object_storage_ready_sets_ready_on_success(monkeypatch) -> None:
     assert (
         data_plane_metrics.OPTIONAL_ADAPTER_READY.labels(adapter="object_storage")._value.get() == 1
     )
+
+
+class _S3Error(Exception):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.response = {"Error": {"Code": code}}
+
+
+class _Body:
+    closed = False
+
+    def iter_chunks(self, size: int):
+        yield b"ab"
+        yield b"cd"
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_open_object_streams_a_range(monkeypatch) -> None:
+    body = _Body()
+    asked: list[dict[str, object]] = []
+
+    class Client:
+        error: Exception | None = None
+
+        def get_object(self, **kwargs):
+            asked.append(kwargs)
+            if self.error:
+                raise self.error
+            return {"Body": body, "ContentLength": 4, "ContentRange": "bytes 2-5/9"}
+
+        def head_object(self, **kwargs):
+            return {"ContentLength": 9}
+
+    client = Client()
+    monkeypatch.setattr(object_store, "_s3_client", lambda _settings: client)
+    opened = object_store.open_object(_settings(), "k", "bytes=2-5")
+    assert opened is not None and asked[0]["Range"] == "bytes=2-5"
+    assert (opened.length, opened.content_range) == (4, "bytes 2-5/9")
+    assert b"".join(opened.chunks) == b"abcd" and body.closed
+    object_store.open_object(_settings(), "k")
+    assert "Range" not in asked[1]
+
+    client.error = _S3Error("InvalidRange")
+    with pytest.raises(object_store.RangeNotSatisfiable) as late:
+        object_store.open_object(_settings(), "k", "bytes=20-")
+    assert late.value.size == 9
+    client.error = _S3Error("NoSuchKey")
+    assert object_store.open_object(_settings(), "k") is None
+    client.error = _S3Error("AccessDenied")
+    with pytest.raises(_S3Error):
+        object_store.open_object(_settings(), "k")
+    assert object_store.open_object(_settings(object_storage_enabled=False), "k") is None
+
+
+@pytest.mark.parametrize(
+    ("header", "used"),
+    [
+        ("bytes=0-", "bytes=0-"),
+        ("bytes=-500", "bytes=-500"),
+        (" bytes=4-5 ", "bytes=4-5"),
+        ("bytes=5-4", None),
+        ("bytes=-", None),
+        ("bytes=0-1,4-5", None),
+        ("items=0-1", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_single_range(header: str | None, used: str | None) -> None:
+    assert object_store.single_range(header) == used

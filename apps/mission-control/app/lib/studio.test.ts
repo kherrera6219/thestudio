@@ -7,7 +7,9 @@ import {
   capUsedPercent,
   changeCost,
   changesTotal,
+  firstCut,
   masterShots,
+  missingReferences,
   productionStatusLabel,
   productionStatusTone,
   shotVerdictTone,
@@ -15,7 +17,7 @@ import {
   timelineSegments,
   usd,
 } from "./studio";
-import type { StudioChange, StudioChangePlan } from "./api-client";
+import type { StudioChange, StudioChangePlan, StudioMaster } from "./api-client";
 
 describe("studio helpers", () => {
   it("labels and colors production statuses", () => {
@@ -68,6 +70,40 @@ describe("studio helpers", () => {
     ]);
     expect(artDecisions({ shoot: { decisions: "bad" } })).toEqual([]);
     expect(artDecisions(undefined)).toEqual([]);
+  });
+
+  it("picks the references that have no picture", () => {
+    const missing = { reference: "character:pip", missing: true, remake: false, reason: "broken" };
+    const art = { reference: "character:mara", asset_id: "a1", art_review: true, reason: "x", issues: [] };
+    expect(missingReferences({ shoot: { decisions: [missing, art, null] } })).toEqual([missing]);
+    expect(missingReferences(undefined)).toEqual([]);
+  });
+
+  it("screens the whole film first, not the pieces made after it", () => {
+    const master = (asset_id: string, metadata: StudioMaster["metadata"]): StudioMaster => ({
+      asset_id,
+      role: "master",
+      duration_s: 60,
+      width: 1920,
+      height: 1080,
+      created_at: "2026-12-24T09:00:00Z",
+      metadata,
+    });
+    const piece = { label: "x", duration_s: 5, shot_ids: [] };
+    const act = master("act", { revision: 2, act: { ...piece, number: 1, title: "One" } });
+    const old = master("old", { revision: 1 });
+    const newestFirst = [
+      master("trailer", { revision: 2, trailer: { ...piece, acts: [1] } }),
+      act,
+      master("cutdown", { revision: 2, cutdown: { ...piece, key: "c" } }),
+      master("vertical", { revision: 2 }),
+      master("wide", { revision: 2 }),
+      old,
+    ];
+    expect(firstCut(newestFirst)?.asset_id).toBe("wide");
+    // Only pieces in the newest render: never fall back to an older film.
+    expect(firstCut([act, old])?.asset_id).toBe("act");
+    expect(firstCut([])).toBeNull();
   });
 
   it("takes a cut's timeline from the shots it holds", () => {

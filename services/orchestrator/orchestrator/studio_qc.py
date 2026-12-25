@@ -46,6 +46,8 @@ CREATIVE_QC_AGENT_ID = "STUDIO-36-CREATIVE-QC"
 UNREVIEWED_ENV = "STUDIO_ALLOW_UNREVIEWED_QC"
 MAX_REFERENCE_IMAGES = 3
 REVIEWABLE = frozenset({"generated", "approved"})
+# One clip's trouble. A render worker that can't be reached still ends the run.
+UNREADABLE = (studio_render.RenderFailed, studio_render.MissingMedia)
 
 
 def unreviewed_allowed() -> bool:
@@ -97,10 +99,22 @@ async def compare_takes(
     """Score each model's take, record the winner on the shot, return its clip and review."""
     reviews: dict[str, rules.ShotReview] = {}
     for take in takes:
-        reviews[str(take["take_id"])] = await review_shot(
-            settings, production_id, shot, assets_by_id[str(take["asset_id"])], **review_args
-        )
-    scored = [{**take, "score": reviews[str(take["take_id"])].overall} for take in takes]
+        try:
+            reviews[str(take["take_id"])] = await review_shot(
+                settings, production_id, shot, assets_by_id[str(take["asset_id"])], **review_args
+            )
+        except UNREADABLE:
+            # The other model's take can still win; with none left, the shot's clip is reviewed.
+            LOGGER.warning(
+                "take %s of shot %s could not be read", take["take_id"], shot["id"], exc_info=True
+            )
+    scored = [
+        {**take, "score": reviews[str(take["take_id"])].overall}
+        for take in takes
+        if str(take["take_id"]) in reviews
+    ]
+    if not scored:
+        return None
     winner = routing.pick_winner(scored)
     if winner is None:
         return None
@@ -205,6 +219,25 @@ async def review_shot(
     return review
 
 
+async def _unreadable_clip(
+    settings: Any, production_id: str, shot_id: str, exc: Exception
+) -> dict[str, Any]:
+    """The decision for a clip QC could not read; the other shots are still reviewed.
+
+    A clip that is gone or is not a video needs filming again, so carrying on films it.
+    After any other failure the clip may be fine, so carrying on reviews it again.
+    """
+    LOGGER.warning(
+        "QC could not read the clip of shot %s in %s", shot_id, production_id, exc_info=exc
+    )
+    if isinstance(exc, (studio_render.UnreadableMedia, studio_render.MissingMedia)):
+        await asyncio.to_thread(sp.set_shot_status, settings, production_id, shot_id, "rejected")
+        reason = "the clip can't be read, so carrying on films this shot again"
+    else:
+        reason = "the clip could not be checked, so carrying on tries again"
+    return {"shot_id": shot_id, "reason": reason, "issues": [str(exc)[:300]]}
+
+
 async def _unfilmed_redos(
     settings: Any, production_id: str, shot_ids: list[str]
 ) -> list[dict[str, Any]]:
@@ -281,6 +314,7 @@ async def run_qc(
                 "client": client,
             }
             compared = None
+            review: rules.ShotReview | None = None
             if not (shot.get("metadata") or {}).get("model_comparison"):
                 takes = await asyncio.to_thread(sp.list_takes, settings, production_id, sid)
                 candidates = _comparable_takes(takes, assets_by_id)
@@ -292,7 +326,14 @@ async def run_qc(
                 review = compared[1]
                 comparisons[sid] = compared[2]
             else:
-                review = await review_shot(settings, production_id, shot, clips[sid], **review_args)
+                try:
+                    review = await review_shot(
+                        settings, production_id, shot, clips[sid], **review_args
+                    )
+                except UNREADABLE as exc:
+                    decisions.append(await _unreadable_clip(settings, production_id, sid, exc))
+                    final[sid] = rules.ShotReview(sid, issues=[str(exc)[:300]])
+                    continue
             final[sid] = review
             if review.verdict == rules.ESCALATE:
                 decisions.append({"shot_id": sid, "reason": "safety", "issues": review.issues})
@@ -391,6 +432,7 @@ async def run_production(
     registry: MediaProviderRegistry | None = None,
     client: studio_render.RenderClient | None = None,
     redo_references: list[str] | None = None,
+    film_without: list[str] | None = None,
 ) -> dict[str, Any]:
     """Shoot, review with redos, render, screen. Stops when it needs a person."""
     client = client or studio_render.default_client()
@@ -411,6 +453,7 @@ async def run_production(
         vault,
         registry=registry,
         redo_references=redo_references,
+        film_without=film_without,
         retry_rejected=True,
     )
     steps["shoot"] = {

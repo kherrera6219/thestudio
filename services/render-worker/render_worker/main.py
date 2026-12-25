@@ -24,6 +24,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+import logging
 import os
 import re
 import resource
@@ -37,10 +38,12 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from . import c2pa_sign, color, measure, timeline
+
+LOGGER = logging.getLogger(__name__)
 
 app = FastAPI(title="theStudio render worker", version="1.0.0")
 
@@ -79,6 +82,17 @@ def _check_key(x_api_key: str | None) -> None:
     expected = (os.getenv("RENDER_WORKER_API_KEY") or "").strip()
     if expected and not hmac.compare_digest(expected, (x_api_key or "").strip()):
         raise HTTPException(status_code=401, detail="render worker key required")
+
+
+@app.exception_handler(subprocess.TimeoutExpired)
+def _tool_timed_out(_request: Request, exc: subprocess.TimeoutExpired) -> JSONResponse:
+    """FFmpeg or ffprobe ran out of time while reading or measuring a file."""
+    argv = exc.cmd if isinstance(exc.cmd, list) else [str(exc.cmd)]
+    LOGGER.warning("%s timed out after %.0f s", Path(argv[0]).name, exc.timeout)
+    return JSONResponse(
+        status_code=504,
+        content={"detail": f"reading the media timed out after {exc.timeout:.0f} seconds"},
+    )
 
 
 def _limit_child(cpu_s: int, file_bytes: int):  # pragma: no cover - runs in the child

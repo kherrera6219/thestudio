@@ -8,6 +8,7 @@ import importlib
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -357,6 +358,66 @@ def test_qc_redoes_failures_and_escalates_safety(db, storage, monkeypatch) -> No
     takes = sp.list_takes(None, pid, "s1")
     assert takes[0]["review_notes"].startswith("QC redo") and takes[-1]["score"] == 8.5
     assert sp.get_production(None, pid)["metadata"]["qc"]["counts"]["escalate"] == 1
+
+
+def test_one_unreadable_clip_does_not_stop_the_review(db, storage, monkeypatch) -> None:
+    studio = _Studio()
+    monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
+    pid = _locked(db)
+    registry = _registry(_Provider())
+    asyncio.run(studio_qc.studio_shoot.run_shoot(None, pid, {}, registry=registry))
+    read = studio.keyframes
+    answers: list[Exception | None] = [
+        None,
+        studio_render.UnreadableMedia("no picture"),
+        studio_render.RenderFailed("render worker answered 504"),
+    ]
+
+    async def keyframes(payload):
+        if answers and (error := answers.pop(0)):
+            raise error
+        return await read(payload)
+
+    studio.keyframes = keyframes
+    report = asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio, registry=registry))
+    assert report["status"] == "needs_decision"
+    assert report["counts"]["pass"] == 2 and report["counts"]["unreviewed"] == 2
+    assert [d["shot_id"] for d in report["decisions"]] == ["s1", "s2"]
+    status = {s["id"]: s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]}
+    # The broken clip is filmed again when a person carries on; the other is only read again.
+    assert status == {"s0": "generated", "s1": "rejected", "s2": "generated", "s3": "generated"}
+
+    async def unreachable(payload):
+        raise studio_render.RenderUnavailable("down")
+
+    studio.keyframes = unreachable
+    with pytest.raises(studio_render.RenderUnavailable):
+        asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio, registry=registry))
+
+
+def test_a_broken_run_is_logged_and_explained(client, db, storage, monkeypatch, caplog) -> None:
+    monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
+    monkeypatch.setenv("STUDIO_RENDER_URL", "http://render:1")
+    pid = _locked(db)
+
+    def run_with(error: Exception) -> str:
+        async def broken(*args, **kwargs):
+            raise error
+
+        monkeypatch.setattr(studio_qc, "run_production", broken)
+        assert client.post(f"/internal/productions/{pid}/produce", json={}).status_code == 202
+        for _ in range(100):
+            state = client.get(f"/internal/productions/{pid}/produce").json()
+            if not state["running"]:
+                return state["pipeline"]["error"]
+            time.sleep(0.02)
+        raise AssertionError("the run did not end")
+
+    assert "KeyError" in run_with(KeyError("scenes"))
+    logged = [r for r in caplog.records if r.exc_info and pid in r.getMessage()]
+    assert logged and logged[0].exc_info[0] is KeyError
+    assert run_with(studio_render.RenderFailed("bad clip")) == "bad clip"
+    assert "secret" not in run_with(OSError("postgres://user:secret@db"))
 
 
 def test_production_run_end_to_end(db, storage, monkeypatch) -> None:

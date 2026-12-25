@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.5
-Last updated: 2026-12-24
+Document version: 2.6
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -455,6 +455,11 @@ Seven roles had instructions but no job. They now work on every production:
   the run stops with no video made: continuing accepts the image, and `redo_references` on
   `POST .../produce` makes a new one. An image no model can look at (and every dry-run
   placeholder) is used unreviewed.
+- **Missing references.** A reference image that fails is tried again. If it still can't be
+  made, is refused, or can't be read from storage, the run stops with no video made.
+  Continuing tries again, `redo_references` replaces an image that was lost, and
+  `film_without` films without it. That choice is kept (`metadata.filmed_without`) until the
+  reference is made again.
 - **Final review.** After the render, the Mix Reviewer scores frames and, on Gemini, the
   sound of the first master, and the Director judges the cut against the plan. The notes
   (`metadata.final_review`) are advice in the screening room; they never block a cut.

@@ -296,6 +296,31 @@ def _loaded_references(
     return images
 
 
+def _picture_gone(settings: Any, asset: dict[str, Any]) -> bool:
+    """Whether storage answers that the picture isn't there, rather than not answering."""
+    from . import object_store
+
+    uri = str(asset["uri"])
+    key = uri.split("/", 3)[3] if uri.count("/") >= 3 else ""
+    try:
+        return not (key and object_store.get_object(settings, key))
+    except Exception:
+        LOGGER.warning("object storage did not answer for %s", uri, exc_info=True)
+        return False
+
+
+def _unloaded(
+    assets: list[dict[str, Any]], loaded: list[tuple[dict[str, Any], dict[str, str]]]
+) -> list[dict[str, Any]]:
+    """Stored references that did not load. Dry-run placeholders have nothing to load."""
+    have = {asset["asset_id"] for asset, _image in loaded}
+    return [
+        a
+        for a in assets
+        if str(a.get("uri") or "").startswith("s3://") and a["asset_id"] not in have
+    ]
+
+
 def _aspect(production: dict[str, Any]) -> str:
     platforms = (production.get("brief") or {}).get("platforms") or []
     vertical = {"tiktok", "youtube_shorts", "instagram_reels", "facebook_reels"}
@@ -369,6 +394,71 @@ async def _make_reference(
     return asset
 
 
+def _reference_missing(
+    report: plan.ShootReport, subject: str, reason: str, *, remake: bool = False
+) -> None:
+    """Ask a person about a reference there is no picture for. No shot is filmed until then.
+
+    ``remake`` marks one that carrying on can't bring back: it has to be made again.
+    """
+    if any(d.get("missing") and d.get("reference") == subject for d in report.decisions):
+        return
+    report.decisions.append(
+        {"reference": subject, "missing": True, "remake": remake, "reason": reason[:300]}
+    )
+
+
+async def _reference_or_none(
+    settings: Any,
+    registry: MediaProviderRegistry,
+    production_id: str,
+    vault: dict[str, str],
+    job: plan.ReferenceJob,
+    brief: Any,
+    report: plan.ShootReport,
+    max_attempts: int,
+) -> dict[str, Any] | None:
+    """Make one reference, trying again after a provider error, or leave a decision."""
+    reason = ""
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return await _make_reference(
+                settings, registry, production_id, vault, job, brief, report
+            )
+        except (studio_generation.GenerationBlocked, studio_generation.GenerationEscalated) as exc:
+            reason = str(exc)
+            break  # the same prompt would be refused again
+        except (ProviderError, StorageUnavailable) as exc:
+            reason = str(exc)
+            report.failures.append(
+                {"reference": job.subject, "attempt": attempt, "error": reason[:300]}
+            )
+            if isinstance(exc, StorageUnavailable):
+                break  # it was paid for and could not be kept; so would the next one be
+    _reference_missing(report, job.subject, reason)
+    return None
+
+
+async def _filmed_without(
+    settings: Any,
+    production: dict[str, Any],
+    film_without: list[str] | None,
+    redo_references: list[str] | None,
+) -> set[str]:
+    """The references a person chose to film without, with this run's answers added."""
+    kept = set((production.get("metadata") or {}).get(plan.FILMED_WITHOUT) or [])
+    now = (kept | set(film_without or [])) - set(redo_references or [])
+    if now != kept:
+        await asyncio.to_thread(
+            lambda: sp.update_production(
+                settings,
+                production["production_id"],
+                metadata={plan.FILMED_WITHOUT: sorted(now)},
+            )
+        )
+    return now
+
+
 async def _retire_references(
     settings: Any,
     production_id: str,
@@ -397,11 +487,14 @@ async def run_shoot(
     max_parallel: int = plan.MAX_PARALLEL,
     max_attempts: int = plan.MAX_ATTEMPTS,
     redo_references: list[str] | None = None,
+    film_without: list[str] | None = None,
     retry_rejected: bool = False,
 ) -> dict[str, Any]:
     """Run the shoot to the end, to the cap, or to a decision. Returns the report.
 
     ``redo_references`` names references (``character:pip``) to make again first.
+    ``film_without`` names references a person chose to film without. The choice is kept
+    on the production, so Creative QC's redos follow it, until the reference is redone.
     ``retry_rejected`` films the shots that stopped for a person again; only a run a
     person started sets it, so Creative QC's own redos never override a stop.
     """
@@ -439,9 +532,15 @@ async def run_shoot(
     )
     if redo_references:
         await _retire_references(settings, production_id, assets, set(redo_references))
-    references = _existing_references(assets)
-    jobs = [job for job in plan.reference_jobs(brief, shot_plan) if job.subject not in references]
-    report.references_existing += len(plan.reference_jobs(brief, shot_plan)) - len(jobs)
+    without = await _filmed_without(settings, production, film_without, redo_references)
+    references = {
+        subject: asset
+        for subject, asset in _existing_references(assets).items()
+        if subject not in without
+    }
+    wanted = [job for job in plan.reference_jobs(brief, shot_plan) if job.subject not in without]
+    jobs = [job for job in wanted if job.subject not in references]
+    report.references_existing += len(wanted) - len(jobs)
     earlier = (
         await asyncio.to_thread(_series_references, settings, brief, production_id) if jobs else []
     )
@@ -461,23 +560,19 @@ async def run_shoot(
             report.references_reused += 1
             continue
         try:
-            asset = await _make_reference(
-                settings, registry, production_id, vault, job, brief, report
+            asset = await _reference_or_none(
+                settings, registry, production_id, vault, job, brief, report, max_attempts
             )
         except storage_spend.SpendRefused as exc:
             report.stop_reason = str(exc)
             break
-        except (studio_generation.GenerationBlocked, studio_generation.GenerationEscalated) as exc:
-            report.decisions.append({"reference": job.subject, "reason": str(exc)})
-            continue
-        except (ProviderError, StorageUnavailable) as exc:
-            report.failures.append({"reference": job.subject, "error": str(exc)[:300]})
-            continue
-        references[job.subject] = asset
+        if asset is not None:
+            references[job.subject] = asset
 
     # 2. Shots, several at a time; each retries alone. The DP routes each one.
-    # A reference the Art Reviewer rejected twice holds every shot: video is the main cost.
-    held = any(d.get("art_review") for d in report.decisions)
+    # A reference that is missing, or that the Art Reviewer rejected twice, holds every
+    # shot: video is the main cost.
+    held = any(d.get("art_review") or d.get("missing") for d in report.decisions)
     pending = [] if report.stop_reason or held else plan.shots_to_generate(shot_plan)
     gate = asyncio.Semaphore(max(1, max_parallel))
     available = registry.provider_names(MediaKind.VIDEO)
@@ -613,9 +708,21 @@ async def run_shoot(
             prompt = plan.shot_prompt(shot, brief)
             refs = plan.shot_references(shot, references)
             options: dict[str, Any] = {}
-            images = await asyncio.to_thread(_reference_images, settings, refs)
-            if images:
-                options["reference_images"] = images
+            loaded = await asyncio.to_thread(_loaded_references, settings, refs)
+            if lost := _unloaded(refs, loaded):
+                # Filming now would pay for a clip without the look it was planned with.
+                stop.set()
+                for asset in lost:
+                    gone = await asyncio.to_thread(_picture_gone, settings, asset)
+                    _reference_missing(
+                        report,
+                        str((asset.get("metadata") or {}).get("subject") or ""),
+                        "its stored picture is gone" if gone else "its picture could not be loaded",
+                        remake=gone,
+                    )
+                return
+            if loaded:
+                options["reference_images"] = [image for _asset, image in loaded]
             media = MediaRequest(
                 kind=MediaKind.VIDEO,
                 prompt=prompt,

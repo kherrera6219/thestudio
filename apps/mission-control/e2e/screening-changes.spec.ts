@@ -205,3 +205,76 @@ test("notes survive a plan that could not be made", async ({ page }) => {
   await page.getByRole("button", { name: "Work out the changes" }).click();
   await expect(page.getByText("Total: about $6.40")).toBeVisible();
 });
+
+test("a list of changes never lands under another production", async ({ page }) => {
+  const caps: Record<string, number> = { "prod-a": 20, "prod-b": 5 };
+  const production = (id: string) => ({
+    production_id: id,
+    title: id === "prod-a" ? "Film A" : "Film B",
+    status: "in_production",
+    tier: "short",
+    target_runtime_s: 75,
+    cost_estimate_usd: 12,
+    cost_cap_usd: caps[id],
+    cost_actual_usd: caps[id] - 1,
+    cost_remaining_usd: 1,
+    updated_at: "2026-12-24T10:00:00.000Z",
+    brief: { logline: "x", content_type: "narrative", platforms: ["tiktok"] },
+    metadata: {},
+    scenes: [],
+  });
+  const changes = (id: string, plan: unknown) => ({
+    production_id: id,
+    status: "in_production",
+    open_notes: [{ at: "2026-12-24T10:00:00Z", notes: `Notes for ${id}` }],
+    plan,
+    budget: { cost_cap_usd: caps[id], spent_usd: caps[id] - 1, reserved_usd: 0, left_usd: 1, monthly_left_usd: 80 },
+    busy: null,
+  });
+  let answer: () => void = () => undefined;
+  const directorIsReading = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const posted: string[] = [];
+  await page.route("**/api/gateway/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace(/^\/api\/gateway/, "");
+    const id = path.split("/")[3];
+    if (route.request().method() === "POST") {
+      posted.push(path);
+    }
+    if (path === "/v1/productions") {
+      const listed = url.searchParams.get("status") === "in_production";
+      return fulfillJson(route, 200, { productions: listed ? [production("prod-a"), production("prod-b")] : [] });
+    }
+    if (path.endsWith("/masters")) {
+      return fulfillJson(route, 200, { production_id: id, status: "in_production", revision: 1, reviews: [], masters: [] });
+    }
+    if (path.endsWith("/changes")) {
+      if (route.request().method() === "POST") {
+        await directorIsReading;
+        return fulfillJson(route, 200, changes(id, PLAN));
+      }
+      return fulfillJson(route, 200, changes(id, null));
+    }
+    return fulfillJson(route, 404, { detail: "Not mocked" });
+  });
+
+  await page.goto("/screening");
+  await page.getByRole("button", { name: "Film A" }).click();
+  await page.getByRole("button", { name: "Work out the changes" }).click();
+  await page.getByRole("button", { name: "Film B" }).click();
+  // Film B can be worked on while the Director still reads Film A's notes.
+  await expect(page.getByRole("button", { name: "Work out the changes" })).toBeEnabled();
+
+  const answered = page.waitForResponse(
+    (response) => response.url().includes("/prod-a/changes") && response.request().method() === "POST",
+  );
+  answer();
+  await (await answered).finished();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  await expect(page.getByRole("button", { name: "Film B" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(PLAN.items[0].change)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Raise the cap|Make these changes/ })).toHaveCount(0);
+  expect(posted).toEqual(["/v1/productions/prod-a/changes"]);
+});

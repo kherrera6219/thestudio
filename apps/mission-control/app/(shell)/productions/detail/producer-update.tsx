@@ -3,7 +3,12 @@
 import Link from "next/link";
 
 import { SystemMessage } from "../../../components/status";
-import { studioAssetUrl, type StudioArtDecision, type StudioProductionDetail } from "../../../lib/api-client";
+import {
+  studioAssetUrl,
+  type StudioArtDecision,
+  type StudioMissingReference,
+  type StudioProductionDetail,
+} from "../../../lib/api-client";
 import { producerUpdate, scriptStatus } from "../../../lib/producer";
 import { capStop, usd } from "../../../lib/studio";
 import { ChatTranscript, ProducerMessage } from "./producer-chat";
@@ -22,6 +27,7 @@ export function ProducerUpdate({
   stopped,
   notesWaiting,
   waitingArt,
+  missing,
   cap,
   onCapChange,
   onScript,
@@ -34,11 +40,12 @@ export function ProducerUpdate({
   stopped: boolean;
   notesWaiting: boolean;
   waitingArt: StudioArtDecision[];
+  missing: StudioMissingReference[];
   cap: string;
   onCapChange: (value: string) => void;
   onScript: () => void;
   onApprove: (capUsd: number) => void;
-  onProduce: (redoReferences?: string[]) => void;
+  onProduce: (redoReferences?: string[], filmWithout?: string[]) => void;
 }) {
   const { production_id: productionId, status } = production;
   const shots = production.scenes.reduce((count, scene) => count + scene.shots.length, 0);
@@ -113,6 +120,39 @@ export function ProducerUpdate({
           </div>
         )}
 
+        {missing.length > 0 && waitingArt.length === 0 && (
+          <>
+            <SystemMessage tone="warning" title="Some reference pictures are missing">
+              <p>Nothing was filmed. Without its picture, a character or place can look different in every shot.</p>
+              <ul aria-label="Missing references">
+                {missing.map((item) => (
+                  <li key={item.reference}>
+                    <strong>{item.reference.replace(":", ": ")}</strong>: {item.reason}
+                  </li>
+                ))}
+              </ul>
+            </SystemMessage>
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="primary-button"
+                disabled={busy !== null}
+                onClick={() => onProduce(missing.filter((item) => item.remake).map((item) => item.reference))}
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={busy !== null}
+                onClick={() => onProduce([], missing.map((item) => item.reference))}
+              >
+                Film without {missing.length === 1 ? "it" : "them"}
+              </button>
+            </div>
+          </>
+        )}
+
         {waitingArt.length > 0 && (
           <>
             <ul className="card-list" aria-label="Rejected references">
@@ -147,7 +187,7 @@ export function ProducerUpdate({
           </>
         )}
 
-        {status === "in_production" && stopped && !notesWaiting && waitingArt.length === 0 && (
+        {status === "in_production" && stopped && !notesWaiting && waitingArt.length === 0 && missing.length === 0 && (
           <div className="inline-actions">
             <button type="button" className="primary-button" disabled={busy !== null} onClick={() => onProduce()}>
               {busy === "produce" ? "Starting..." : "Carry on"}

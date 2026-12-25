@@ -94,3 +94,17 @@ def test_self_heal_loop_retries_after_errors(monkeypatch):
 def test_protocol_parse_date_time_reexport():
     parsed = orchestrator_protocol._parse_date_time("2026-12-20T10:00:00Z")
     assert parsed.year == 2026 and parsed.tzinfo is not None
+
+
+def test_a_database_failure_is_logged_once_per_cause(monkeypatch, caplog):
+    causes = ["postgres down", "postgres down", "wrong password"]
+
+    def _boom(settings):
+        raise RuntimeError(causes.pop(0))
+
+    monkeypatch.setattr(runtime.storage, "ensure_db_schema", _boom)
+    app = _app(redis=_FakeRedis())
+    for _ in range(3):  # the self-heal loop comes back every few seconds
+        asyncio.run(runtime.ensure_runtime_ready(app))
+    logged = [str(record.exc_info[1]) for record in caplog.records if record.exc_info]
+    assert logged == ["postgres down", "wrong password"]

@@ -776,6 +776,20 @@ def list_assets(
     return [row_to_asset(row) for row in rows]
 
 
+def get_asset(settings: Settings, production_id: str, asset_id: str) -> dict[str, Any] | None:
+    """One of a production's assets."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            _q(
+                "SELECT {cols} FROM production_assets WHERE production_id = %s AND asset_id = %s",
+                cols=_ASSET_COLUMNS,
+            ),
+            (production_id, asset_id),
+        )
+        row = cur.fetchone()
+    return row_to_asset(row) if row else None
+
+
 def record_take(
     settings: Settings,
     production_id: str,
