@@ -509,3 +509,29 @@ def test_the_failed_message_list_has_pages():
         assert page(20) == [str(i) for i in range(29, 9, -1)]
         assert page(40) == [str(i) for i in range(9, -1, -1)]
         assert page(60) == []
+
+
+def test_a_failed_send_is_reported_even_when_its_marks_cannot_be_cleared(caplog):
+    fake = FakeRedisWithDedup()
+    publish = fake.xadd
+
+    async def broken(stream, fields, **kwargs):
+        if stream.startswith("protocol:"):
+            raise RuntimeError("redis is busy")
+        return await publish(stream, fields, **kwargs)
+
+    async def gone(*_keys):
+        raise ConnectionError("redis is gone")
+
+    with TestClient(app) as client:
+        app.state.redis = fake
+        app.state.redis_ready = True
+        fake.xadd = broken
+        fake.delete = gone
+        failed = client.post(
+            "/send",
+            headers={"x-agent-id": "AGENT-02-CEO", "x-api-key": mcp_main.MCP_API_KEY},
+            json=_alpha_payload("corr-marks"),
+        )
+    assert failed.status_code == 503
+    assert any("corr-marks" in r.getMessage() and r.exc_info for r in caplog.records)
