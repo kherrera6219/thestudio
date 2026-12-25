@@ -10,6 +10,7 @@ vi.mock("../../lib/server/vault", () => ({
   upsertVaultSlot,
   updateVaultSlotMetadata,
   deleteVaultSlot,
+  vaultProblem: async () => null,
 }));
 
 const ORIGINAL_BYPASS = process.env.MISSION_CONTROL_BYPASS_AUTH;

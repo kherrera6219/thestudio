@@ -65,11 +65,11 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.04 | [Step 03 — TLS Certificates](setup/03-tls-certificates.md) | 2.1 | 2026-12-23 | Canonical |
 | TS-1.05 | [Step 04 — Launch and Verify the Stack](setup/04-launch-and-verify-stack.md) | 2.1 | 2026-12-25 | Canonical |
 | TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.3 | 2026-12-25 | Canonical |
-| TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.1 | 2026-12-23 | Canonical |
+| TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.2 | 2026-12-25 | Canonical |
 | TS-1.08 | [Step 07 — Checks and Troubleshooting](setup/07-verification-gates-and-troubleshooting.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.3 | 2026-12-24 | Canonical |
 | TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.2 | 2026-12-25 | Canonical |
-| TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.2 | 2026-12-24 | Canonical |
+| TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.3 | 2026-12-25 | Canonical |
 | TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.1 | 2026-12-24 | Canonical |
 
@@ -88,8 +88,8 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-3.02 | [API Reference](api/README.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.3 | 2026-12-24 | Canonical |
-| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.3 | 2026-12-25 | Canonical |
+| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.4 | 2026-12-25 | Canonical |
+| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.4 | 2026-12-25 | Canonical |
 | TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-3.07 | [Schema Registry and Versioning](SCHEMA_REGISTRY_AND_VERSIONING.md) | 2.0 | 2026-12-21 | Canonical (Governance) |
@@ -101,7 +101,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-4.01 | [Orchestrator Service — `main.py` Reference](ORCHESTRATOR_MAIN.md) | 2.3 | 2026-12-25 | Canonical |
 | TS-4.02 | [Storage Layer Reference](STORAGE_LAYER.md) | 2.3 | 2026-12-25 | Canonical |
-| TS-4.03 | [Supporting Modules Reference](SUPPORTING_MODULES.md) | 2.4 | 2026-12-25 | Canonical |
+| TS-4.03 | [Supporting Modules Reference](SUPPORTING_MODULES.md) | 2.5 | 2026-12-25 | Canonical |
 | TS-4.04 | [LLM Delegation Layer](LLM_DELEGATION.md) | 2.1 | 2026-12-25 | Canonical |
 | TS-4.05 | [LLM Safety Checks](LLM_SAFETY_AND_DOCUMENT_PARSER.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-4.06 | [Prompt Registry and Prompt Assets](PROMPT_REGISTRY_AND_ASSETS.md) | 2.3 | 2026-12-23 | Canonical |
@@ -118,7 +118,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-5.01 | [Operations Runbook](OPERATIONS_RUNBOOK.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-5.02 | [Deployment, Backup & Disaster Recovery Playbook](DEPLOYMENT_DR_PLAYBOOK.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-5.03 | [Observability Stack](OBSERVABILITY_STACK.md) | 2.1 | 2026-12-24 | Canonical |
-| TS-5.04 | [Compose Environment Profiles](COMPOSE_ENVIRONMENT_PROFILES.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-5.04 | [Compose Environment Profiles](COMPOSE_ENVIRONMENT_PROFILES.md) | 2.1 | 2026-12-25 | Canonical |
 | TS-5.05 | [Object store: MinIO → SeaweedFS](OBJECT_STORE_MIGRATION.md) | 2.1 | 2026-12-24 | Implemented (compose default); local data migration is an operator step |
 | TS-5.06 | [Disaster Recovery Validation Runbook](runbooks/dr_validation_runbook.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-5.07 | [Incident Runbook — Optional Data-Plane (Neo4j / Object Storage)](runbooks/optional_data_plane_incident_runbook.md) | 2.0 | 2026-12-21 | Canonical |
@@ -134,12 +134,12 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-6.02 | [AGENTS.md — theStudio](../AGENTS.md) | 2.5 | 2026-12-25 | Canonical |
 | TS-6.03 | [Developer Guide](DEVELOPER_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.04 | [Developer Onboarding Guide](DEVELOPER_ONBOARDING_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.1 | 2026-12-25 | Canonical |
 | TS-6.06 | [Documentation Standards](DOCUMENTATION_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.07 | [Diagram Standards](DIAGRAM_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.08 | [Definition of Done — theStudio](codex/DEFINITION_OF_DONE.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.09 | [PR Review Checklist — theStudio](codex/REVIEW_CHECKLIST.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-6.10 | [Release Trust and Promotion Gate](RELEASE_TRUST_PROMOTION_GATE.md) | 2.1 | 2026-12-24 | Canonical |
+| TS-6.10 | [Release Trust and Promotion Gate](RELEASE_TRUST_PROMOTION_GATE.md) | 2.2 | 2026-12-25 | Canonical |
 | TS-6.11 | [Model Promotion Governance](MODEL_PROMOTION_GOVERNANCE.md) | 2.1 | 2026-12-25 | Canonical |
 
 ### 7. Security and compliance

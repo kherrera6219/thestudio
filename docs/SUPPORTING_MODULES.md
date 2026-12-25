@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and maintainers
@@ -93,9 +93,9 @@ refused. API keys are not part of a backup.
 
 ## `system_maintenance.py`
 
-`MaintenanceManager` behind `/internal/maintenance/diagnostics` (and the console's
-**Settings → Maintenance**): a sanitized diagnostics bundle with secrets stripped from
-environment values.
+`diagnostic_report` behind `/internal/maintenance/diagnostics` (and the console's
+**Settings → Maintenance**, which saves it as a file): settings without secrets, the state
+of the database and of the model providers.
 
 ## `orchestrator_metrics.py`, `data_plane_metrics.py`, `tracing.py`
 

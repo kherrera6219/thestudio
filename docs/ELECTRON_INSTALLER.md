@@ -1,8 +1,8 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.2
-Last updated: 2026-12-24
+Document version: 2.3
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, release engineers, and console developers
 
@@ -33,7 +33,7 @@ theStudio Console now* and *Start theStudio when Windows starts (runs in the tra
 | Step | What happens |
 |---|---|
 | Check Docker Desktop | Detects Docker and WSL 2 and guides the user if either is missing. |
-| Prepare configuration | First run: the AI-provider key wizard, then a private `backend.env` with fresh 32-byte secrets. Every run: TLS certificates, the image tag and release model defaults are refreshed without touching secrets or keys. |
+| Prepare configuration | First run: the AI-provider key wizard, then a private `backend.env` with fresh 32-byte secrets. On Windows the API keys move to `backend.secrets`, encrypted with the Windows account. Every run: TLS certificates, the image tag and release model defaults are refreshed without touching secrets or keys. |
 | Download studio images | Pulls the six theStudio images (`orchestrator`, `api-gateway`, `protocol-bus-mcp`, `dashboard`, `render-worker`, `mission-control`) when absent; Compose pulls the data-service images on start. |
 | Start services | `docker compose up -d --no-build` as Compose project **`thestudio-app`**, so it never shares containers, volumes or networks with a developer checkout (`thestudio`) or with theFactory. |
 | Wait for services | Polls health until the stack is ready, then opens the console. |
@@ -83,16 +83,30 @@ Guarded by tests:
   (`test_installer_overlay_replaces_every_build_context`), and every image the app pulls
   is published by the release (`test_release_publishes_every_image_the_installed_app_pulls`).
 - Keeping data keeps the key to it: `backend.env` holds the passwords for the kept
-  volumes and the vault key, so the default uninstall keeps it.
+  volumes and `backend.secrets` the vault key, so the default uninstall keeps both.
+- No API key is stored as plain text on Windows. `electron/secrets.ts` moves AI provider
+  keys, the admin and vault keys, signing secrets and tokens from `backend.env` to
+  `backend.secrets`, which only the same Windows account on the same PC can open, and hands
+  them to Docker through the environment. Older installs are moved over at the next start.
+  Database, Redis and object store passwords stay in `backend.env`: they are fixed inside
+  the kept volumes and open only ports on this PC. If Windows can't open `backend.secrets`,
+  it is kept as `backend.secrets.locked-<time>` and keys must be entered again.
+- Every `docker` question has a time limit, so a stuck Docker shows an error, not an endless wait.
+- The desktop functions answer only the console's own page, and pages can't use the camera,
+  microphone or location.
 - The embedded server is protected by a per-launch `MISSION_CONTROL_DESKTOP_TOKEN` sent as
   `X-Desktop-Auth`; the proxy also refuses non-loopback `Host` headers and cross-site
   requests.
 
 ## Releasing
 
-1. Tag `vX.Y.Z` on `main`. `release.yml` (behind the `staging` and `production`
-   environments) publishes the six images as `ghcr.io/kherrera6219/thestudio-*:vX.Y.Z` and
-   `:latest`, stamps the app version, builds the installer and attaches it to the release.
+1. Make a signed tag `vX.Y.Z` on `main` with `git tag -s`. GitHub must know the signing key
+   (GitHub → Settings → SSH and GPG keys → New signing key). `release.yml` checks the tag
+   with `scripts/verify_release_tag.sh`, then runs the unit tests, the security scans, the
+   qualification and the live stack gate for that commit. Only when all pass, and behind the `staging` and
+   `production` environments, does it publish the six images as
+   `ghcr.io/kherrera6219/thestudio-*:vX.Y.Z` and `:latest`, sign them with cosign, stamp the
+   app version, build the installer and attach it with its SHA-256 to the release.
 2. One time per package, the owner makes each `thestudio-*` package **public** (GitHub →
    Packages → package → Settings → Change visibility). Until then a first launch fails at
    *Download factory images* with a 403 in the log.

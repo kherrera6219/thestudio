@@ -1039,9 +1039,7 @@ export interface operations {
     };
     create_gateway_diagnostics_v1_maintenance_diagnostics_post: {
         parameters: {
-            query?: {
-                mission_id?: string | null;
-            };
+            query?: never;
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;

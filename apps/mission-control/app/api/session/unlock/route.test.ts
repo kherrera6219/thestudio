@@ -41,6 +41,28 @@ describe("session unlock route", () => {
     expect(response.status).toBe(401);
   });
 
+  it("stops looking at keys after five wrong ones", async () => {
+    process.env.MISSION_CONTROL_ADMIN_KEY = "mission-control-admin-secret";
+    const { clearWrongKeys } = await import("../../../lib/server/unlock-limit");
+    const { POST } = await import("./route");
+    const unlock = (key: string) =>
+      POST(
+        new Request("http://localhost/api/session/unlock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ admin_key: key }),
+        }),
+      );
+    clearWrongKeys();
+    for (let i = 0; i < 5; i += 1) expect((await unlock(`guess-${i}`)).status).toBe(401);
+
+    const refused = await unlock("mission-control-admin-secret");
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBe("30");
+    expect(await refused.json()).toEqual({ detail: "Too many wrong keys. Try again in 30 seconds." });
+    clearWrongKeys();
+  });
+
   it("reports authenticated when local operator session bypass is enabled without secrets", async () => {
     process.env.OPERATOR_SESSION_BYPASS = "true";
     const { POST } = await import("./route");

@@ -1317,7 +1317,7 @@
     },
     "/internal/maintenance/diagnostics": {
       "post": {
-        "description": "Generate a sanitized diagnostic bundle.",
+        "description": "A report for support, without secrets. The console saves it as a file.",
         "operationId": "create_diagnostics_internal_maintenance_diagnostics_post",
         "parameters": [
           {

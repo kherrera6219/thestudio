@@ -3,13 +3,15 @@ import { randomBytes } from "crypto";
 import fs from "fs";
 import { createServer } from "net";
 import path from "path";
-import { app, BrowserWindow, dialog, ipcMain, Notification, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, session, shell } from "electron";
 import { setupTray, type TrayController } from "./tray";
 import { setupUpdater } from "./updater";  // version IPC only — auto-update disabled
 import { installCrashHandlers, generateDiagnostics, recordProcessIncident } from "./diagnostics";
 import { IPC_CHANNELS, type VideoFileResult } from "../app/lib/electron-bridge";
 import { isConsolePage, isWebLink } from "./links";
 import { desktopTlsMounts } from "./tls-certs";
+import { runCommand, type RunOptions, type RunResult } from "./run-command";
+import { composeSecrets, protectSecrets, readBackendEnv, type SecretCipher } from "./secrets";
 import { clearPlaybackCopies, playbackCopy, saveVideo, videoSource } from "./video-files";
 import { generateEnvFile, releaseModelDefaults, upsertEnvValues, type LlmProviderKeys } from "./env-generator";
 import {
@@ -76,6 +78,12 @@ let statusWindow: BrowserWindow | null = null;
 let embeddedServerProcess: ChildProcess | null = null;
 let tray: TrayController | null = null;
 let isQuitting = false;
+/** Encrypts with the Windows account (DPAPI). Elsewhere the keys stay in backend.env. */
+const secretCipher: SecretCipher = {
+  isAvailable: () => process.platform === "win32" && safeStorage.isEncryptionAvailable(),
+  encrypt: (text) => safeStorage.encryptString(text),
+  decrypt: (data) => safeStorage.decryptString(data),
+};
 
 // Security: a window only ever shows the app's own pages. This covers every window,
 // also the ones a page opens itself.
@@ -294,7 +302,7 @@ function embeddedServerConfig(desktopToken?: string): Record<string, string> {
   const vaultDir = path.join(app.getPath("userData"), "vault");
   fs.mkdirSync(vaultDir, { recursive: true });
   return embeddedServerEnv(
-    parseEnvText(fs.readFileSync(envPath, "utf-8")),
+    readBackendEnv(envPath, secretCipher),
     path.join(vaultDir, "vault.json"),
     desktopToken,
   );
@@ -356,33 +364,27 @@ function stepReport(step: StartupStepId, detail: string, fraction = 0, log?: str
 }
 
 // ── Docker helpers ─────────────────────────────────────────────────────────
-type RunResult = { code: number | null; output: string };
+/** Long enough for a busy PC; a Docker that takes longer is stuck. */
+const DOCKER_QUESTION_MS = 30_000;
+/** Starting or stopping the containers. Downloads have no limit. */
+const DOCKER_COMPOSE_MS = 15 * 60_000;
 
 /** Runs `docker <args>`, streaming each output line to the status log. */
-function runDocker(args: string[], onLine?: (line: string) => void): Promise<RunResult> {
-  return new Promise((resolve) => {
-    const child = spawn("docker", args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    let output = "";
-    const consume = (chunk: Buffer) => {
-      const text = chunk.toString();
-      output += text;
-      for (const line of text.split(/[\r\n]+/)) {
-        if (line.trim()) onLine?.(line.trim());
-      }
-    };
-    child.stdout?.on("data", consume);
-    child.stderr?.on("data", consume);
-    child.on("error", (error) => resolve({ code: null, output: String(error) }));
-    child.on("exit", (code) => resolve({ code, output }));
-  });
+function runDocker(args: string[], options: Omit<RunOptions, "env"> = {}): Promise<RunResult> {
+  const env = args[0] === "compose" ? composeSecrets(userDataEnvPath(), secretCipher) : {};
+  return runCommand("docker", args, { ...options, env });
+}
+
+function askDocker(args: string[]): Promise<RunResult> {
+  return runDocker(args, { timeoutMs: DOCKER_QUESTION_MS });
 }
 
 type DockerState = "ready" | "not-running" | "missing";
 
 async function dockerState(): Promise<DockerState> {
-  const result = await runDocker(["version", "--format", "{{.Server.Version}}"]);
+  const result = await askDocker(["version", "--format", "{{.Server.Version}}"]);
   if (result.code === 0) return "ready";
-  return result.code === null ? "missing" : "not-running";
+  return result.missing ? "missing" : "not-running";
 }
 
 /** Operator decision: check and guide -- never install third-party software silently. */
@@ -448,7 +450,8 @@ function imageTag(): string {
   return imageTagForVersion(app.getVersion());
 }
 
-async function runFirstRunWizard(): Promise<LlmProviderKeys> {
+/** The keys the person entered, or null when they closed the window: the app then quits. */
+async function runFirstRunWizard(): Promise<LlmProviderKeys | null> {
   return new Promise((resolve) => {
     const wizardWindow = new BrowserWindow({
       width: 640,
@@ -465,27 +468,25 @@ async function runFirstRunWizard(): Promise<LlmProviderKeys> {
     });
     void wizardWindow.loadFile(path.join(__dirname, "setup-wizard.html"));
 
-    const cleanup = () => {
-      ipcMain.removeListener(SETUP_WIZARD_CHANNELS.SUBMIT, handleSubmit);
-      ipcMain.removeListener(SETUP_WIZARD_CHANNELS.QUIT, handleQuit);
-    };
+    let entered: LlmProviderKeys | null = null;
     const handleSubmit = (
       _event: unknown,
       keys: { gemini: string; openai: string; anthropic: string },
     ) => {
-      cleanup();
-      wizardWindow.close();
-      resolve({
+      entered = {
         gemini: keys.gemini || undefined,
         openai: keys.openai || undefined,
         anthropic: keys.anthropic || undefined,
-      });
+      };
+      wizardWindow.close();
     };
-    const handleQuit = () => {
-      cleanup();
-      isQuitting = true;
-      app.quit();
-    };
+    const handleQuit = () => wizardWindow.close();
+    // Every way out ends here, also Alt+F4 and a crashed window.
+    wizardWindow.on("closed", () => {
+      ipcMain.removeListener(SETUP_WIZARD_CHANNELS.SUBMIT, handleSubmit);
+      ipcMain.removeListener(SETUP_WIZARD_CHANNELS.QUIT, handleQuit);
+      resolve(entered);
+    });
     ipcMain.on(SETUP_WIZARD_CHANNELS.SUBMIT, handleSubmit);
     ipcMain.on(SETUP_WIZARD_CHANNELS.QUIT, handleQuit);
   });
@@ -510,6 +511,12 @@ async function ensureBackendConfigured(): Promise<string | null> {
     stepReport("configure", "First run: choose an AI provider key…");
     hideStatusWindow();
     const llmKeys = await runFirstRunWizard();
+    if (!llmKeys) {
+      logLine("the first-run window was closed; quitting");
+      isQuitting = true;
+      app.quit();
+      return null;
+    }
     showStatusWindow();
     generateEnvFile({ templatePath, outputEnvPath: envPath, llmKeys });
     stepReport("configure", "Generated a private configuration with fresh secrets.", 0.5);
@@ -537,8 +544,27 @@ async function ensureBackendConfigured(): Promise<string | null> {
     // Model defaults ship with the release; refresh them like the image tag.
     ...(fs.existsSync(templatePath) ? releaseModelDefaults(templatePath) : {}),
   });
+  protectBackendKeys(envPath, templatePath);
   stepReport("configure", "Configuration ready.", 1);
   return envPath;
+}
+
+/** Encrypts the keys in backend.env with the Windows account. The studio starts either way. */
+function protectBackendKeys(envPath: string, templatePath: string): void {
+  try {
+    const result = protectSecrets(envPath, templatePath, secretCipher);
+    logLine(`keys in backend.env: ${result}`);
+    if (result === "replaced") {
+      void dialog.showMessageBox({
+        type: "warning",
+        title: "Saved keys could not be opened",
+        message: "Windows could not open the saved keys. This happens when the app's folder comes from another PC or account.",
+        detail: "Your productions are not affected. Enter your AI provider keys again in Settings.",
+      });
+    }
+  } catch (error) {
+    logLine(`could not encrypt the keys: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 /** Pulls each factory image not already present, counting them for the progress bar. */
@@ -550,16 +576,16 @@ async function ensureImages(): Promise<boolean> {
     const imgProgressText = `Image ${index + 1} of ${images.length}`;
 
     // 1. Check if exact published image is already present
-    let present = await runDocker(["image", "inspect", "--format", "{{.Id}}", image]);
+    let present = await askDocker(["image", "inspect", "--format", "{{.Id}}", image]);
 
     // 2. Local cache detection: check candidate local / developer / pre-warmed tags
     if (present.code !== 0) {
       const candidates = localImageCandidates(image, tag);
       for (const candidate of candidates) {
-        const candidateCheck = await runDocker(["image", "inspect", "--format", "{{.Id}}", candidate]);
+        const candidateCheck = await askDocker(["image", "inspect", "--format", "{{.Id}}", candidate]);
         if (candidateCheck.code === 0) {
-          await runDocker(["tag", candidate, image]);
-          present = { code: 0, output: candidateCheck.output };
+          await askDocker(["tag", candidate, image]);
+          present = candidateCheck;
           stepReport("images", `${imgProgressText} pre-cached locally (${candidate}).`, fraction,
             `using local cache: ${candidate} -> ${image}`);
           break;
@@ -579,7 +605,7 @@ async function ensureImages(): Promise<boolean> {
     let lastBytes = 0;
     let lastTime = downloadStartTime;
 
-    const pulled = await runDocker(["pull", image], (line) => {
+    const pulled = await runDocker(["pull", image], { onLine: (line) => {
       // Parse layer progress for real-time throughput
       const progress = parsePullProgress(line);
       if (progress && progress.totalBytes > 0) {
@@ -605,7 +631,7 @@ async function ensureImages(): Promise<boolean> {
       if (/Pull complete|Downloaded newer|Status:|digest:|error/i.test(line)) {
         report({ log: line });
       }
-    });
+    } });
 
     if (pulled.code !== 0) {
       report({ step: "images", failed: true, detail: `Could not download ${image}.`,
@@ -637,7 +663,7 @@ async function isBackendReady(): Promise<boolean> {
 async function startFactoryStack(): Promise<boolean> {
   for (const argv of stackCommands("up", stackPaths(), imageTag())) {
     stepReport("start", "Starting services…", 0.2, "docker compose up");
-    const result = await runDocker(argv, (line) => report({ log: line }));
+    const result = await runDocker(argv, { onLine: (line) => report({ log: line }), timeoutMs: DOCKER_COMPOSE_MS });
     if (result.code !== 0) {
       report({ step: "start", failed: true, detail: "Services failed to start. See the log below." });
       return false;
@@ -695,7 +721,7 @@ async function stopFactory(): Promise<void> {
   tray?.setBusy("Stopping studio…");
   logLine("stopping factory (containers kept, data kept)");
   for (const argv of stackCommands("stop", stackPaths(), imageTag())) {
-    await runDocker(argv, (line) => logLine(line));
+    await runDocker(argv, { onLine: logLine, timeoutMs: DOCKER_COMPOSE_MS });
   }
   tray?.setBusy(null);
   tray?.setHealth("stopped");
@@ -949,13 +975,36 @@ app.whenReady().then(async () => {
 
   setupUpdater();
 
+  // The console never uses the camera, the microphone or the location.
+  const allowedPermissions = new Set(["clipboard-sanitized-write", "fullscreen", "notifications"]);
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
+    callback(allowedPermissions.has(permission) && isConsolePage(contents.getURL(), consoleUrl));
+  });
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) =>
+    allowedPermissions.has(permission) && isConsolePage(origin, consoleUrl));
+
   ipcMain.on(STARTING_WINDOW_ACTIONS.OPEN_LOGS, () => openLogs());
   ipcMain.on(STARTING_WINDOW_ACTIONS.HIDE, () => statusWindow?.hide());
 
-  // ── IPC: 7A Window controls ──────────────────────────────────────────────
-  ipcMain.on(IPC_CHANNELS.WINDOW_MINIMIZE, () => mainWindow?.minimize());
+  // Only the console's own page may use these. Another page in a frame, or one the window
+  // was led to, gets no answer.
+  const fromConsole = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
+    event.senderFrame !== null && isConsolePage(event.senderFrame.url, consoleUrl);
+  const onPage = (channel: string, listener: () => void) =>
+    ipcMain.on(channel, (event) => {
+      if (fromConsole(event)) listener();
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each handler types its own arguments
+  const handlePage = (channel: string, listener: (event: Electron.IpcMainInvokeEvent, ...args: any[]) => unknown) =>
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!fromConsole(event)) throw new Error("this page may not use the desktop app");
+      return listener(event, ...args);
+    });
 
-  ipcMain.on(IPC_CHANNELS.WINDOW_MAXIMIZE, () => {
+  // ── IPC: 7A Window controls ──────────────────────────────────────────────
+  onPage(IPC_CHANNELS.WINDOW_MINIMIZE, () => mainWindow?.minimize());
+
+  onPage(IPC_CHANNELS.WINDOW_MAXIMIZE, () => {
     if (mainWindow?.isMaximized()) {
       mainWindow.unmaximize();
     } else {
@@ -965,12 +1014,12 @@ app.whenReady().then(async () => {
 
   // The titlebar's close button follows the same rule as the window's own:
   // hide to tray, don't quit.
-  ipcMain.on(IPC_CHANNELS.WINDOW_CLOSE, () => mainWindow?.close());
+  onPage(IPC_CHANNELS.WINDOW_CLOSE, () => mainWindow?.close());
 
-  ipcMain.handle(IPC_CHANNELS.WINDOW_IS_MAXIMIZED, () => mainWindow?.isMaximized() ?? false);
+  handlePage(IPC_CHANNELS.WINDOW_IS_MAXIMIZED, () => mainWindow?.isMaximized() ?? false);
 
   // ── IPC: 7C File system dialogs ─────────────────────────────────────────
-  ipcMain.handle(IPC_CHANNELS.FS_SHOW_OPEN, async (_, options: {
+  handlePage(IPC_CHANNELS.FS_SHOW_OPEN, async (_, options: {
     title?: string;
     properties?: ("openFile" | "openDirectory" | "multiSelections")[];
     filters?: Array<{ name: string; extensions: string[] }>;
@@ -984,7 +1033,7 @@ app.whenReady().then(async () => {
     return result.canceled ? null : result.filePaths;
   });
 
-  ipcMain.handle(IPC_CHANNELS.FS_SHOW_SAVE, async (_, options: {
+  handlePage(IPC_CHANNELS.FS_SHOW_SAVE, async (_, options: {
     title?: string;
     defaultPath?: string;
     filters?: Array<{ name: string; extensions: string[] }>;
@@ -995,7 +1044,7 @@ app.whenReady().then(async () => {
   });
 
   // ── IPC: 7F Shell artifact directory ────────────────────────────────────
-  ipcMain.handle(IPC_CHANNELS.SHELL_OPEN_ARTIFACT_DIR, async (_, dirPath: string) => {
+  handlePage(IPC_CHANNELS.SHELL_OPEN_ARTIFACT_DIR, async (_, dirPath: string) => {
     if (!dirPath || typeof dirPath !== "string") return;
     const trimmed = dirPath.trim();
     if (!trimmed || trimmed.includes("\0") || trimmed.startsWith("\\\\") || !path.isAbsolute(trimmed)) {
@@ -1056,7 +1105,7 @@ app.whenReady().then(async () => {
     }
   };
 
-  ipcMain.handle(IPC_CHANNELS.VIDEO_SAVE, (_, request: unknown) =>
+  handlePage(IPC_CHANNELS.VIDEO_SAVE, (_, request: unknown) =>
     videoResult("save video", async () => {
       const saved = await saveVideo(videoSource(consoleUrl, request), fetchVideo, playbackFolder, async (fileName, extension) => {
         const options = {
@@ -1073,7 +1122,7 @@ app.whenReady().then(async () => {
     }),
   );
 
-  ipcMain.handle(IPC_CHANNELS.VIDEO_OPEN, (_, request: unknown) =>
+  handlePage(IPC_CHANNELS.VIDEO_OPEN, (_, request: unknown) =>
     videoResult("open video", async () => {
       const copy = await playbackCopy(videoSource(consoleUrl, request), fetchVideo, playbackFolder);
       const problem = await shell.openPath(copy);
@@ -1082,10 +1131,10 @@ app.whenReady().then(async () => {
   );
 
   // ── IPC: 7E App info ────────────────────────────────────────────────────
-  ipcMain.handle(IPC_CHANNELS.APP_PLATFORM, () => process.platform);
+  handlePage(IPC_CHANNELS.APP_PLATFORM, () => process.platform);
 
   // ── IPC: A9 Offline diagnostics bundle ──────────────────────────────────
-  ipcMain.handle(IPC_CHANNELS.DIAGNOSTICS_GENERATE, () => generateDiagnostics());
+  handlePage(IPC_CHANNELS.DIAGNOSTICS_GENERATE, () => generateDiagnostics());
 });
 
 // macOS: re-open window when dock icon is clicked and no windows are open.

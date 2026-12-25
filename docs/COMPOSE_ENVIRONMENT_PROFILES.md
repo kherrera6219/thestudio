@@ -1,8 +1,8 @@
 # Compose Environment Profiles
 
 Document number: TS-5.04
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, maintainers, and release engineers
 
@@ -72,10 +72,8 @@ Running the base file alone recreates services without the overlay's settings.
 
 Studio settings (`STUDIO_MEDIA_PROVIDER`, `STUDIO_MONTHLY_CAP_USD`, `STUDIO_VIDEO_ROUTES`
 and the rest) are the same in every overlay and come from `.env`; see
-[SETTINGS_REFERENCE.md](SETTINGS_REFERENCE.md). The prod overlay also sets
-`PROMPT_GUARD_MODE=block` and `PII_GUARD_MODE=redact`; the current production routes don't
-read them, because text calls are redacted and screened in `llm_delegation` on every
-environment.
+[SETTINGS_REFERENCE.md](SETTINGS_REFERENCE.md). Text sent to a model is redacted and
+screened in `llm_delegation` on every environment.
 
 ## Repository administration
 

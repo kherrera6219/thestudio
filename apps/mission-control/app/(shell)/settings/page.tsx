@@ -15,12 +15,14 @@ import { StudioProvidersPanel } from "./studio-providers-panel";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
-  createDiagnosticBundle,
+  createDiagnosticReport,
   fetchJson,
   getOperationsAgentIntegrations,
   getOperationsSummary,
 } from "../../lib/api-client";
+import { downloadJson } from "../../lib/export";
 import { formatDateTime } from "../../lib/format";
+import { useIsElectron } from "../../lib/use-is-electron";
 import type { OperationsAgentIntegrationsSnapshot, OperationsSummary } from "../../lib/types";
 import {
   DEFAULT_MODEL_OPTION,
@@ -46,6 +48,7 @@ type VaultSlotRecord = {
 
 type VaultListResponse = {
   slots?: VaultSlotRecord[];
+  problem?: string | null;
 };
 
 type VaultMutationResponse = {
@@ -92,6 +95,8 @@ function vaultStatusTone(status: SlotRow["status"]): "healthy" | "warning" | "cr
 }
 
 export default function SettingsPage() {
+  const inElectron = useIsElectron();
+  const [vaultProblem, setVaultProblem] = useState<string | null>(null);
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState<string | null>(null);
   const [maintenanceError, setMaintenanceError] = useState<string | null>(null);
@@ -101,8 +106,9 @@ export default function SettingsPage() {
     setMaintenanceMessage(null);
     setMaintenanceError(null);
     try {
-      const res = await createDiagnosticBundle();
-      setMaintenanceMessage(`Diagnostic bundle generated at: ${res.bundle_path}`);
+      const res = await createDiagnosticReport();
+      downloadJson(res, res.name);
+      setMaintenanceMessage(`Saved ${res.name}.json with your downloads.`);
     } catch (err: unknown) {
       setMaintenanceError(err instanceof Error ? err.message : "Failed to generate diagnostics.");
     } finally {
@@ -166,6 +172,7 @@ export default function SettingsPage() {
     const vaultRequest = fetchJson<VaultListResponse>("/api/vault", { method: "GET" })
       .then((vaultPayload) => {
         setVaultSlots(Array.isArray(vaultPayload.slots) ? vaultPayload.slots : []);
+        setVaultProblem(vaultPayload.problem ?? null);
         setVaultLoaded(true);
       })
       .catch((reason: unknown) => {
@@ -584,6 +591,11 @@ export default function SettingsPage() {
             {slotError}
           </SystemMessage>
         )}
+        {vaultProblem && (
+          <SystemMessage tone="warning" title="Some saved keys can't be used">
+            {vaultProblem}
+          </SystemMessage>
+        )}
         <p className="help-text">
           Provider and GitHub keys are stored server-side in the configured vault backend and never
           returned in plaintext. Click <strong>Configure</strong> on any row to set or rotate a key.
@@ -970,7 +982,7 @@ export default function SettingsPage() {
           <div>
             <p className="eyebrow">Current version</p>
             <p className="mono-id">
-              {isElectron()
+              {inElectron
                 ? (appVersion ?? "…")
                 : (process.env.NEXT_PUBLIC_APP_VERSION ?? "2.2.0")}
             </p>
@@ -993,7 +1005,7 @@ export default function SettingsPage() {
           <button type="button" className="secondary-button" onClick={() => void handleCreateDiagnostics()} disabled={maintenanceLoading}>
             {maintenanceLoading ? "Processing…" : "Export diagnostic bundle"}
           </button>
-          {isElectron() && (
+          {inElectron && (
             <button type="button" className="secondary-button" onClick={() => void handleOfflineDiagnostics()} disabled={maintenanceLoading}>
               {maintenanceLoading ? "Processing…" : "Generate offline diagnostics"}
             </button>

@@ -391,11 +391,9 @@ export async function pruneAuditTables(retentionDays?: number): Promise<PruneAud
   });
 }
 
-export async function createDiagnosticBundle(missionId?: string): Promise<{ bundle_path: string }> {
-  const url = missionId 
-    ? missionApiUrl(`/v1/maintenance/diagnostics?mission_id=${encodeURIComponent(missionId)}`)
-    : missionApiUrl("/v1/maintenance/diagnostics");
-  return fetchJson(url, { method: "POST" });
+/** The studio's settings and state for support, without secrets. */
+export async function createDiagnosticReport(): Promise<{ name: string }> {
+  return fetchJson(missionApiUrl("/v1/maintenance/diagnostics"), { method: "POST" });
 }
 
 export type StudioBackup = {

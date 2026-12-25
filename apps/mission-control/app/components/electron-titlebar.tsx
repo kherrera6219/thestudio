@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useIsElectron } from "../lib/use-is-electron";
 import {
-  isElectron,
   electronMinimize,
   electronMaximize,
   electronClose,
@@ -11,7 +11,7 @@ import {
 /**
  * 7A — Custom frameless window titlebar for Electron.
  *
- * Rendered only when `isElectron()` is true; returns null in the browser.
+ * Rendered only in the desktop app; returns null in the browser.
  * The `shell` element must have `padding-top` equal to the titlebar height
  * (set via `--electron-titlebar-h` CSS var) when this component is active.
  *
@@ -23,7 +23,7 @@ import {
  * control buttons (which set `-webkit-app-region: no-drag`).
  */
 export function ElectronTitlebar() {
-  const [inElectron] = useState(() => isElectron());
+  const inElectron = useIsElectron();
   const [maximized, setMaximized] = useState(false);
   const [platform, setPlatform] = useState<"darwin" | "win32" | "linux">("win32");
 

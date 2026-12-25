@@ -3,7 +3,8 @@
 import { useState } from "react";
 
 import { studioAssetUrl } from "../lib/api-client";
-import { electronOpenVideo, electronSaveVideo, isElectron, type VideoFileResult } from "../lib/electron-bridge";
+import { electronOpenVideo, electronSaveVideo, type VideoFileResult } from "../lib/electron-bridge";
+import { useIsElectron } from "../lib/use-is-electron";
 import { safeFileName } from "../lib/video-files";
 
 type Note = { tone: "status" | "alert"; text: string };
@@ -18,6 +19,7 @@ export function VideoActions({
   assetId: string;
   name: string;
 }) {
+  const inElectron = useIsElectron();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
 
@@ -45,7 +47,7 @@ export function VideoActions({
 
   return (
     <div className="video-actions">
-      {isElectron() ? (
+      {inElectron ? (
         <>
           <button
             type="button"

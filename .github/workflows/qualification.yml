@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "0 8 * * 1"
   workflow_dispatch:
+  # release.yml runs it for a release tag, so the promotion gate judges fresh evidence.
+  workflow_call:
 
 permissions:
   contents: read

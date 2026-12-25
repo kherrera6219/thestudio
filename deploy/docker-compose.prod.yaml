@@ -63,9 +63,6 @@ services:
       # Restrict algorithms to asymmetric only in prod. HS256 is never accepted
       # when a JWKS is configured — blocks alg-confusion attacks.
       OIDC_ALLOWED_ALGORITHMS: "RS256"
-      # --- Phase 2 security features ---
-      PII_GUARD_MODE: redact         # redact PII in mission prompts at intake
-      PROMPT_GUARD_MODE: block       # block prompt injection attempts in prod
       # --- observability ---
       LOG_LEVEL: WARNING
       LOG_FORMAT: json
@@ -92,9 +89,6 @@ services:
       OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:?OBJECT_STORAGE_ACCESS_KEY must be set explicitly in production}
       OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:?OBJECT_STORAGE_SECRET_KEY must be set explicitly in production}
       NEO4J_ENABLED: "true"
-      # --- Phase 2 security features ---
-      PROMPT_GUARD_MODE: block
-      PII_GUARD_MODE: redact
       # --- observability ---
       LOG_LEVEL: WARNING
       LOG_FORMAT: json

@@ -93,6 +93,12 @@ class FakeRedisWithDedup:
     async def xlen(self, stream: str) -> int:
         return len(self.streams.get(stream, []))
 
+    async def xinfo_groups(self, stream: str) -> list[dict[str, Any]]:
+        """One reader that has read nothing yet."""
+        if stream not in self.streams:
+            raise RuntimeError("ERR no such key")
+        return [{"name": "studio", "pending": 0, "lag": len(self.streams[stream])}]
+
     async def xrevrange(self, stream: str, count: int = 50) -> list[tuple[str, dict[str, str]]]:
         entries = self.streams.get(stream, [])
         return list(reversed(entries[-count:]))
@@ -383,10 +389,10 @@ class TestBackpressure:
         monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 5)
         fake = FakeRedisWithDedup()
 
-        async def _raise_xlen(*_args, **_kwargs):
+        async def _raise(*_args, **_kwargs):
             raise RuntimeError("Redis unavailable")
 
-        fake.xlen = _raise_xlen
+        fake.xinfo_groups = _raise
 
         with TestClient(app) as client:
             app.state.redis = fake
@@ -535,3 +541,25 @@ def test_a_failed_send_is_reported_even_when_its_marks_cannot_be_cleared(caplog)
         )
     assert failed.status_code == 503
     assert any("corr-marks" in r.getMessage() and r.exc_info for r in caplog.records)
+
+
+def test_messages_that_were_read_do_not_fill_the_channel(monkeypatch):
+    # Read messages stay in the stream until it is trimmed. Counting them made a channel
+    # refuse for good after BACKPRESSURE_QUEUE_LIMIT messages.
+    monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 5)
+    fake = FakeRedisWithDedup()
+    fake.streams["protocol:alpha:AGENT-12-PODA-MGR"] = [(f"{i}-0", {}) for i in range(50)]
+
+    async def _all_read(_stream):
+        return [{"name": "studio", "pending": 2, "lag": 0}, {"name": "old", "lag": None}]
+
+    fake.xinfo_groups = _all_read
+    with TestClient(app) as client:
+        app.state.redis = fake
+        app.state.redis_ready = True
+        response = client.post(
+            "/send",
+            headers={"x-agent-id": "AGENT-02-CEO", "x-api-key": mcp_main.MCP_API_KEY},
+            json=_alpha_payload(correlation_id="bp-read"),
+        )
+    assert response.status_code == 200

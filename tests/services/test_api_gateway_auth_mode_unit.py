@@ -202,18 +202,6 @@ def test_validate_startup_auth_config_oidc_requires_issuer(monkeypatch) -> None:
         raise AssertionError("expected RuntimeError for missing OIDC_ISSUER_URL in oidc mode")
 
 
-def test_prompt_guard_mode_defaults_to_block() -> None:
-    # Regression: PROMPT_GUARD_MODE used to default to "log", so OWASP LLM01
-    # prompt-injection attempts were only recorded in scan metadata while the
-    # mission proceeded to persistence anyway. It must default to "block".
-    #
-    # Do not read the imported module constant: other tests (and a local
-    # `.env`) can mutate PROMPT_GUARD_MODE after import. The source default
-    # is the contract.
-    source = Path(api_gateway_main.__file__).read_text(encoding="utf-8")
-    assert 'os.getenv("PROMPT_GUARD_MODE", "block")' in source
-
-
 def test_validate_startup_auth_config_hybrid_missing_audience_ok(monkeypatch) -> None:
     # H-2: hybrid mode without audience only warns (does not fail).
     monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "hybrid")
@@ -271,7 +259,7 @@ def test_maintenance_routes_proxy_call_signatures(monkeypatch) -> None:
     # H-3: diagnostics passed params=, backup omitted json_body — both raised TypeError.
     captured: list[tuple[str, dict[str, Any] | None, dict[str, Any] | None]] = []
 
-    async def _fake_post_internal(path, *, json_body=None, params=None):
+    async def _fake_post_internal(path, *, json_body=None, params=None, timeout=4.0):
         captured.append((path, json_body, params))
         return {"ok": True}
 
@@ -280,7 +268,7 @@ def test_maintenance_routes_proxy_call_signatures(monkeypatch) -> None:
     monkeypatch.setattr(api_gateway_main, "_proxy_post_internal", _fake_post_internal)
 
     with TestClient(api_app) as client:
-        diag = client.post("/v1/maintenance/diagnostics", params={"mission_id": "m-1"})
+        diag = client.post("/v1/maintenance/diagnostics")
         assert diag.status_code == 200
         backup = client.post("/v1/maintenance/backup")
         assert backup.status_code == 202

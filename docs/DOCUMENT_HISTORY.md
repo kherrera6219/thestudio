@@ -19,6 +19,14 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-5.04 | 2.1 | 2026-12-25 | docs/COMPOSE_ENVIRONMENT_PROFILES.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-1.11 | 2.3 | 2026-12-25 | docs/ELECTRON_INSTALLER.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-6.10 | 2.2 | 2026-12-25 | docs/RELEASE_TRUST_PROMOTION_GATE.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-3.03 | 2.4 | 2026-12-25 | docs/ROUTES_REFERENCE.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-3.04 | 2.4 | 2026-12-25 | docs/SETTINGS_REFERENCE.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-4.03 | 2.5 | 2026-12-25 | docs/SUPPORTING_MODULES.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-6.05 | 2.1 | 2026-12-25 | docs/TESTING_QUALITY_GATES.md | Checks every release waits for, encrypted keys, page security policy |
+| TS-1.07 | 2.2 | 2026-12-25 | docs/setup/06-windows-desktop-build-and-install.md | Checks every release waits for, encrypted keys, page security policy |
 | TS-0.10 | 2.14 | 2026-12-25 | CHANGELOG.md | Fixes from the code quality review |
 | TS-0.09 | 2.7 | 2026-12-25 | docs/STUDIO_FOUNDATION.md | Missing reference pictures stop the shoot |
 | TS-0.01 | 3.1 | 2026-12-25 | README.md | Google models of December 2026 |

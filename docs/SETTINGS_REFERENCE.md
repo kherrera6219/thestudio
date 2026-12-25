@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators and developers
@@ -206,7 +206,7 @@ the service's `environment` in Compose as well.
 | `INTERNAL_MTLS_ENABLED`, `INTERNAL_MTLS_CA_CERT`, `INTERNAL_MTLS_CLIENT_CERT`, `INTERNAL_MTLS_CLIENT_KEY` | `false`, empty | Client certificates on internal calls | gateway |
 | `IDEMPOTENCY_TTL_SECONDS`, `IDEMPOTENCY_PROCESSING_TTL_SECONDS` | 86400, 120 | How long an idempotency key is remembered, and held while a request runs | gateway |
 | `LIVE_STREAM_BLOCK_MS`, `LIVE_STREAM_COUNT`, `LIVE_STREAM_KEEPALIVE_SECONDS` | 5000, 50, 15 | Live update stream: wait, batch size and keepalive | gateway |
-| `PROMPT_GUARD_MODE`, `PROMPT_GUARD_BLOCK_LEVEL` | `block`, `high` | Prompt-injection guard and the risk level it acts on | gateway, orchestrator (level) |
+| `PROMPT_GUARD_BLOCK_LEVEL` | `high` | Risk level at which the prompt-injection guard refuses a text | orchestrator |
 | `PROMPT_GUARD_BLOCK_ENABLED`, `LLM_SAFETY_BLOCK_ENABLED` | `true`, `false` | Whether the model layer blocks flagged prompts and unsafe output | orchestrator |
 | `PROMPT_INTEGRITY_ENFORCED` | `false` | Refuse prompt asset files that have no integrity record (theStudio ships no prompt files) | orchestrator |
 | `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_VERSION` | provider defaults | Provider endpoints and API version | orchestrator |

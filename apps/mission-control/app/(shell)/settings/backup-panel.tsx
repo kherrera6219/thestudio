@@ -6,8 +6,9 @@ import { useConfirm } from "../../components/dialog-provider";
 import { Panel } from "../../components/panel";
 import { SystemMessage } from "../../components/status";
 import { listBackups, restoreBackup, triggerBackup, type StudioBackup, type StudioBackups } from "../../lib/api-client";
-import { isElectron, shellOpenArtifactDir } from "../../lib/electron-bridge";
+import { shellOpenArtifactDir } from "../../lib/electron-bridge";
 import { formatDateTime, formatFileSize } from "../../lib/format";
+import { useIsElectron } from "../../lib/use-is-electron";
 import { useLoadData } from "../../lib/use-load-data";
 
 const POLL_MS = 3000;
@@ -23,6 +24,7 @@ export function BackupPanel({ title }: { title: string }) {
   const [state, setState] = useState<StudioBackups | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const inElectron = useIsElectron();
   const confirm = useConfirm();
   const job = state?.job ?? null;
   const running = starting || job?.status === "running";
@@ -70,7 +72,7 @@ export function BackupPanel({ title }: { title: string }) {
         <button type="button" className="primary-button" disabled={running} onClick={() => void start(triggerBackup)}>
           {running && job?.kind !== "restore" ? "Backing up…" : "Back up now"}
         </button>
-        {isElectron() && state && state.backups.length > 0 && (
+        {inElectron && state && state.backups.length > 0 && (
           <button type="button" className="secondary-button" onClick={() => void shellOpenArtifactDir(state.folder)}>
             Open the backup folder
           </button>

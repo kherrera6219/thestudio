@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { Inter, JetBrains_Mono } from "next/font/google";
 
 import { THEME_SCRIPT } from "./lib/theme";
@@ -30,30 +31,15 @@ type RootLayoutProps = {
 
 import { DialogProvider } from "./components/dialog-provider";
 
-export default function RootLayout({ children }: RootLayoutProps) {
-  const isProd = process.env.NODE_ENV === "production";
-  const scriptSrc = isProd ? "script-src 'self' 'unsafe-inline'" : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
-  const cspContent = [
-    "default-src 'self' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
-    scriptSrc,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "connect-src 'self' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
-    "object-src 'none'",
-    "base-uri 'self'",
-    // frame-ancestors is ignored (and logged as an error on every page) in a
-    // <meta> CSP; next.config.mjs sends it as a real header instead.
-  ].join("; ") + ";";
+export default async function RootLayout({ children }: RootLayoutProps) {
+  // Reading the header also makes every page render per request, which the nonce needs.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     <html lang="en" className={`${displayFont.variable} ${monoFont.variable}`} suppressHydrationWarning>
       <head>
-        {/* CSP for standalone/Electron builds. */}
-        <meta
-          httpEquiv="Content-Security-Policy"
-          content={cspContent}
-        />
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* The browser hides the nonce from scripts, so React sees an empty one. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
         <a className="skip-link" href="#main-content">

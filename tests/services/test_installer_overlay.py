@@ -69,6 +69,16 @@ def test_release_publishes_every_image_the_installed_app_pulls() -> None:
     assert not missing, f"installed app would pull images the release never publishes: {missing}"
 
 
+def test_release_waits_for_every_check_before_it_publishes() -> None:
+    jobs = yaml.safe_load(RELEASE.read_text(encoding="utf-8"))["jobs"]
+    called = {name: job.get("uses", "") for name, job in jobs.items()}
+    assert called["tests"].endswith("/ci.yml")
+    assert called["security"].endswith("/security.yml")
+    assert called["staging-live-gate"].endswith("/live-stack-gate.yml")
+    for job in ("publish-images", "release"):
+        assert {"tests", "security", "staging-live-gate"} <= set(jobs[job]["needs"]), job
+
+
 # theFactory's desktop app is often installed on the same PC. Its installer,
 # uninstaller and stack are found by the names below, so sharing any of them
 # would let one product's uninstaller act on the other.

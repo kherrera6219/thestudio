@@ -1,8 +1,8 @@
 # Step 06 — Windows Desktop App
 
 Document number: TS-1.07
-Document version: 2.1
-Last updated: 2026-12-23
+Document version: 2.2
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Windows operators and release engineers
 
@@ -65,7 +65,8 @@ keeps it:
 
 | Path | What |
 |---|---|
-| `%APPDATA%\theStudio Console\backend.env` | Generated secrets, the image tag and model defaults; refreshed on each start without touching secrets or keys |
+| `%APPDATA%\theStudio Console\backend.env` | Settings, database passwords, the image tag and model defaults; refreshed on each start without touching secrets or keys |
+| `%APPDATA%\theStudio Console\backend.secrets` | API keys and the studio's own keys, encrypted with your Windows account |
 | `%APPDATA%\theStudio Console\tls\` | TLS certificates for PostgreSQL and Redis, made on first start |
 | `%APPDATA%\theStudio Console\embedded-port.json` | The local port of the bundled console (default `47731`) |
 | `%APPDATA%\theStudio Console\Logs\factory.log` | The app's own log |

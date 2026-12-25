@@ -311,6 +311,21 @@ describe("gateway proxy route", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it("does not swap in the studio's own key when the operator key may not do something", async () => {
+      await upsertVaultSlot("OPERATOR-API-KEY", "operator", "read-only-key");
+      fetchMock.mockResolvedValueOnce(Response.json({ detail: "not allowed" }, { status: 403 }));
+      try {
+        const response = await POST(
+          new Request("http://localhost/api/gateway/v1/productions", { method: "POST", body: "{}" }),
+          context(["v1", "productions"]),
+        );
+        expect(response.status).toBe(403);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      } finally {
+        await deleteVaultSlot("OPERATOR-API-KEY");
+      }
+    });
+
     it("injects ORCHESTRATOR_ADMIN_API_KEY for /v1/maintenance admin endpoints", async () => {
       const prevAdminKey = process.env.ORCHESTRATOR_ADMIN_API_KEY;
       process.env.ORCHESTRATOR_ADMIN_API_KEY = "admin-secret-xyz";

@@ -1,8 +1,8 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
 
@@ -119,4 +119,4 @@ the threshold, recovery within 60 s. Evidence goes to
 | `security.yml` | Python and Node dependency audit, SAST, licences, Trivy, gitleaks |
 | `live-stack-gate.yml` | Starts the stack and runs the live production flow test; on demand, on a schedule, or called by release |
 | `qualification.yml` | Weekly: stack readiness, operator route auth matrix, qualification and DORA summaries |
-| `release.yml` | On `v*` tags: publishes `thestudio-*` images and the Windows installer behind the `staging` and `production` environments |
+| `release.yml` | On signed `v*` tags: runs `ci.yml`, `security.yml` and the live gate, then publishes and signs `thestudio-*` images and the Windows installer behind the `staging` and `production` environments |

@@ -634,22 +634,6 @@
         "operationId": "create_gateway_diagnostics_v1_maintenance_diagnostics_post",
         "parameters": [
           {
-            "in": "query",
-            "name": "mission_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Mission Id"
-            }
-          },
-          {
             "in": "header",
             "name": "x-api-key",
             "required": false,

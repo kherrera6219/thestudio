@@ -1,8 +1,8 @@
 # Release Trust and Promotion Gate
 
 Document number: TS-6.10  
-Document version: 2.1  
-Last updated: 2026-12-24  
+Document version: 2.2  
+Last updated: 2026-12-25  
 Status: Canonical  
 Audience: Maintainers, release owners, and auditors
 
@@ -22,6 +22,8 @@ Define and enforce signed release-trust controls so theStudio promotions fail cl
    - Verifies the resulting cosign bundles before policy evaluation. cosign 3 puts the signature,
      the certificate and the transparency-log entry in one `*.sigstore.json` file.
    - Exports a machine-readable agent model inventory.
+   - On a release tag, checks its signature with `scripts/verify_release_tag.sh` and uses the
+     evidence of the qualification run that `release.yml` started for the same tag.
    - Summarizes qualification evidence against policy thresholds.
    - Evaluates promotion policy using `scripts/promotion_gate.py`.
    - Uploads release-trust evidence artifacts.

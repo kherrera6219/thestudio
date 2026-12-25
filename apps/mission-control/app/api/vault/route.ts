@@ -7,6 +7,7 @@ import {
   listVaultSlots,
   updateVaultSlotMetadata,
   upsertVaultSlot,
+  vaultProblem,
 } from "../../lib/server/vault";
 
 export const runtime = "nodejs";
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
   if (!isAuthorizedVaultRequest(request)) {
     return unauthorizedVaultResponse();
   }
-  return NextResponse.json({ slots: await listVaultSlots() });
+  return NextResponse.json({ slots: await listVaultSlots(), problem: await vaultProblem() });
 }
 
 export async function POST(request: Request) {

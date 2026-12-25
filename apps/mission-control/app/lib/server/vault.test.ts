@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -355,6 +355,36 @@ describe("vault backend", () => {
       const copy = readdirSync(folder).find((name) => name.includes(".damaged-"));
       expect(readFileSync(join(folder, String(copy)), "utf8")).toBe('{"entries": {"GEM');
     } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+
+  it("says why saved keys are missing, and changes nothing when saving fails", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "vault-problem-"));
+    const file = join(folder, "vault.json");
+    process.env.VAULT_DATA_PATH = file;
+    process.env.MISSION_CONTROL_ADMIN_KEY = "d".repeat(64);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      writeFileSync(file, '{"entries": {"GEM');
+      const damaged = await importVaultModule();
+      expect(await damaged.vaultProblem()).toContain("is damaged");
+      expect(logged).toHaveBeenCalled();
+      await damaged.upsertVaultSlot("XAI-API-KEY", "xai", "xai-key-123");
+      expect(await damaged.vaultProblem()).toBeNull();
+
+      process.env.MISSION_CONTROL_ADMIN_KEY = "e".repeat(64);
+      expect(await (await importVaultModule()).vaultProblem()).toContain("1 saved key was locked");
+
+      // A folder in the way of the new file: the write fails, so the old key stays in use.
+      process.env.MISSION_CONTROL_ADMIN_KEY = "d".repeat(64);
+      const vault = await importVaultModule();
+      mkdirSync(`${file}.partial`);
+      await expect(vault.upsertVaultSlot("XAI-API-KEY", "xai", "xai-key-456")).rejects.toThrow();
+      expect(await vault.getVaultSecret("XAI-API-KEY")).toBe("xai-key-123");
+      expect(await (await importVaultModule()).getVaultSecret("XAI-API-KEY")).toBe("xai-key-123");
+    } finally {
+      logged.mockRestore();
       rmSync(folder, { recursive: true });
     }
   });
