@@ -15,9 +15,6 @@
 # FACTORY_IMAGE_TAG is written into backend.env by the app on every start as
 # "v" + its own version, so an installed app always runs the images released
 # with it -- never whatever ":latest" happens to be.
-#
-# Uses the condensed topology (docker-compose.yaml alone, not the
-# full-dedicated overlay) to keep the footprint modest on an end-user machine.
 
 services:
   orchestrator:

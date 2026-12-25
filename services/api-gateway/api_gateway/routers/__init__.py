@@ -1,3 +1,1 @@
-"""Canonical sub-routers for HolyGrail API Gateway."""
-
-from __future__ import annotations
+"""The gateway's routes, one module per area."""

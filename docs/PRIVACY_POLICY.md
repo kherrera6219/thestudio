@@ -1,7 +1,7 @@
 # Privacy Policy — theStudio
 
 Document number: TS-8.01
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-25
 Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers
@@ -23,7 +23,7 @@ controller.
 | Scripts, shot plans, reviews and review notes | PostgreSQL | The production itself |
 | Spend reservations and charges | PostgreSQL | Caps and cost reporting |
 | Generated media: reference images, shots, takes, voice, music, sound, renders, masters, thumbnails, provenance manifests | Object store (SeaweedFS) | The production itself |
-| Text model usage (tokens, cost, duration, role) | PostgreSQL (`llm_usage_events`) | Cost and quality tracking |
+| Text model usage (tokens, cost, duration, role) | PostgreSQL (the production's spend records) | Cost tracking and the spending caps |
 | Role heartbeats | PostgreSQL, Redis | Status display |
 | Provider API keys | Console vault (encrypted with AES-256-GCM) or HashiCorp Vault | Calling providers |
 | Logs and traces | Docker logs, Loki, Jaeger when enabled | Operations |

@@ -301,110 +301,8 @@ class MissionEvent(BaseModel):
 # ==============================================================================
 
 
-class MissionCreate(BaseModel):
-    mission_id: str = Field(min_length=1)
-    prompt: str = Field(min_length=3)
-    requested_target_language: str | None = None
-    mission_type: MissionType | None = None
-    depth_mode: DepthMode | None = None
-    output_mode: OutputMode | None = None
-    data_classification: DataClassification | None = None
-    attachments: list[MissionAttachment] = Field(default_factory=list)
-    global_style_directives: list[str] = Field(default_factory=list)
-    metadata: dict[str, Any] = Field(default_factory=dict)
-    project_id: str | None = None
-    created_at: datetime | None = None
-
-
-class MissionStateUpdate(BaseModel):
-    new_state: MissionState
-    expected_state: MissionState | None = None
-
-
 class AlertStateUpdate(BaseModel):
     state: Literal["acknowledged", "resolved"]
-
-
-class MissionClarifyRequest(BaseModel):
-    """Operator-supplied clarification that resolves a CLARIFYING-state mission.
-
-    ``clarification`` is stored in ``metadata["pm_clarification"]`` and the
-    mission is re-queued so the PM Agent can re-process the intent with the
-    additional context.
-    """
-
-    clarification: str = Field(min_length=3, max_length=2000)
-
-
-class MissionResolveQcBlockRequest(BaseModel):
-    """Operator decision or auto-research request to resolve a QC-blocked mission."""
-
-    operator_decision: str | None = Field(default=None, max_length=4000)
-    selected_options: dict[str, str] = Field(default_factory=dict)
-    max_repair_attempts: int | None = Field(default=None, ge=1, le=5)
-
-
-class PodAssignmentUpsert(BaseModel):
-    mission_id: str = Field(min_length=1)
-    pod_name: str = Field(min_length=1)
-    metadata: dict[str, Any] = Field(default_factory=dict)
-    assigned_at: datetime | None = None
-
-
-class LogicNodeUpsert(BaseModel):
-    mission_id: str = Field(min_length=1)
-    node_id: str = Field(min_length=1)
-    node: dict[str, Any]
-    created_at: datetime | None = None
-
-
-class KnowledgeUpsert(BaseModel):
-    mission_id: str = Field(min_length=1)
-    knowledge_id: str = Field(min_length=1)
-    content: dict[str, Any] = Field(default_factory=dict)
-    created_at: datetime | None = None
-
-
-class RepoImportIndexUpsert(BaseModel):
-    """Repo ZIP Import Phase 6 payload — bounded manifest/summary/chunk
-    records built by Mission Control from the operator's already-reviewed
-    file selection (see docs/REPO_ZIP_IMPORT_MIGRATION_PLAN.md)."""
-
-    import_manifest: dict[str, Any] = Field(default_factory=dict)
-    summary_record: dict[str, Any] = Field(default_factory=dict)
-    chunk_records: list[dict[str, Any]] = Field(default_factory=list)
-    index_status: str = Field(default="complete")
-    index_errors: list[str] = Field(default_factory=list)
-
-
-class AuditReportUpsert(BaseModel):
-    mission_id: str = Field(min_length=1)
-    audit_id: str = Field(min_length=1)
-    status: str = Field(min_length=1)
-    report: dict[str, Any] = Field(default_factory=dict)
-    created_at: datetime | None = None
-
-
-class AgentActionEventUpsert(BaseModel):
-    event_id: str | None = None
-    mission_id: str = Field(min_length=1)
-    project_id: str | None = None
-    agent_id: str = Field(min_length=1)
-    service_name: str = Field(min_length=1)
-    event_type: str = Field(min_length=1)
-    status: str = Field(default="SUCCESS", min_length=1)
-    object_type: str | None = None
-    object_id: str | None = None
-    tool_name: str | None = None
-    trace_id: str | None = None
-    span_id: str | None = None
-    correlation_id: str | None = None
-    parent_event_id: str | None = None
-    started_at: datetime | None = None
-    ended_at: datetime | None = None
-    payload_summary: dict[str, Any] = Field(default_factory=dict)
-    content_sha256: str | None = None
-    blob_ref: str | None = None
 
 
 class AgentActionEventRecord(BaseModel):
@@ -431,48 +329,6 @@ class AgentActionEventRecord(BaseModel):
     prev_event_digest_sha256: str | None = None
     event_digest_sha256: str
     created_at: datetime
-
-
-class ReviewApprovalUpsert(BaseModel):
-    scope: Literal["builder", "repo", "delivery"]
-    fingerprint: str = Field(min_length=12, max_length=200)
-    summary: str = Field(min_length=3, max_length=400)
-    approved_at: datetime | None = None
-    expires_at: datetime | None = None
-    hmac_digest: str | None = Field(default=None, min_length=16, max_length=128)
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ReviewApprovalRecord(BaseModel):
-    approval_id: str
-    scope: Literal["builder", "repo", "delivery"]
-    fingerprint: str
-    summary: str
-    metadata: dict[str, Any] = Field(default_factory=dict)
-    receipt_digest: str
-    storage_backend: str
-    approved_at: datetime
-    expires_at: datetime | None = None
-    hmac_digest: str | None = None
-    updated_at: datetime
-
-
-class MissionBuildArtifactRecord(BaseModel):
-    mission_id: str
-    artifact_id: str
-    artifact_type: str
-    stage: str
-    status: str
-    storage_backend: str
-    storage_ref: str | None = None
-    digest_sha256: str | None = None
-    size_bytes: int = Field(default=0, ge=0)
-    manifest: dict[str, Any] = Field(default_factory=dict)
-    verification: dict[str, Any] = Field(default_factory=dict)
-    build_log: str = ""
-    artifact_text: str | None = None
-    created_at: datetime
-    updated_at: datetime
 
 
 class AgentHeartbeatUpsert(BaseModel):

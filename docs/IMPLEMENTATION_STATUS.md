@@ -1,7 +1,7 @@
 # Implementation Status
 
 Document number: TS-0.07
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
@@ -54,11 +54,10 @@ which returns placeholder media at no cost.
   tested up to the prompt, not on the result.
 - **Search is in PostgreSQL.** Playbooks use its full-text search. Story bible search is token matching on assets
   in PostgreSQL.
-- **Names left from theFactory:** the gateway's OpenAPI title (`HolyGrail API Gateway`),
-  the `FACTORY_IMAGE_TAG` variable, the `factory.log` file
-  name, the alert and dashboard file names (`thefactory-alerts.yml`,
-  `thefactory-overview.json`), `shared_runtime/thefactory_common`, `FactoryError`, and some
-  `.env.example` comments.
+- **Names left from theFactory**, kept because saved data, installed apps or dashboards use
+  them: `FACTORY_*` settings, the `factory.log` file name, the `factory_*` metrics, the
+  `.thefactory` vault folder in the console container and the `hgr-network` network.
+  `FactoryError` is also still in the code.
 - **Mission tables** from theFactory remain in the database; no migration drops them.
 - **Trivy shows "neutral" on PRs** because GitHub code scanning still holds configurations
   for services that were removed.

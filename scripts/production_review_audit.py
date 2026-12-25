@@ -222,7 +222,6 @@ def check_protocol_contract_artifacts() -> AuditResult:
     required_paths = [
         REPO_ROOT / "protocol" / "topics.yaml",
         REPO_ROOT / "schemas" / "event.envelope.schema.json",
-        REPO_ROOT / "schemas" / "logicnode.schema.json",
     ]
     missing = [str(path) for path in required_paths if not path.exists()]
     passed = not missing
@@ -550,7 +549,7 @@ def check_tracing_and_pager_controls() -> AuditResult:
 
 def check_optional_data_plane_observability_controls() -> AuditResult:
     alerts_text = _read_text(
-        REPO_ROOT / "deploy" / "monitoring" / "prometheus" / "rules" / "thefactory-alerts.yml"
+        REPO_ROOT / "deploy" / "monitoring" / "prometheus" / "rules" / "thestudio-alerts.yml"
     ).lower()
     dashboard_text = _read_text(
         REPO_ROOT
@@ -560,7 +559,7 @@ def check_optional_data_plane_observability_controls() -> AuditResult:
         / "provisioning"
         / "dashboards"
         / "json"
-        / "thefactory-overview.json"
+        / "thestudio-overview.json"
     ).lower()
     runbook_path = REPO_ROOT / "docs" / "runbooks" / "optional_data_plane_incident_runbook.md"
     runbook_text = _read_text(runbook_path).lower()
@@ -600,7 +599,7 @@ def check_optional_data_plane_observability_controls() -> AuditResult:
 
 def check_slo_and_dora_controls() -> AuditResult:
     alerts_text = _read_text(
-        REPO_ROOT / "deploy" / "monitoring" / "prometheus" / "rules" / "thefactory-alerts.yml"
+        REPO_ROOT / "deploy" / "monitoring" / "prometheus" / "rules" / "thestudio-alerts.yml"
     ).lower()
     dashboard_text = _read_text(
         REPO_ROOT
@@ -610,7 +609,7 @@ def check_slo_and_dora_controls() -> AuditResult:
         / "provisioning"
         / "dashboards"
         / "json"
-        / "thefactory-overview.json"
+        / "thestudio-overview.json"
     ).lower()
     qualification_workflow_text = _read_text(
         REPO_ROOT / ".github" / "workflows" / "qualification.yml"
@@ -868,9 +867,7 @@ def print_results(results: list[AuditResult]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Checklist-aligned production audit for theFactory"
-    )
+    parser = argparse.ArgumentParser(description="Checklist-aligned production audit for theStudio")
     parser.add_argument("--json", action="store_true", help="Output audit results as JSON")
     args = parser.parse_args()
 

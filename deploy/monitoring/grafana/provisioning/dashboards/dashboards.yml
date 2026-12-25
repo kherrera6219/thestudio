@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: "theFactory"
+  - name: "theStudio"
     orgId: 1
-    folder: "theFactory"
+    folder: "theStudio"
     type: file
     disableDeletion: false
     editable: true

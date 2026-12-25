@@ -27,7 +27,8 @@ from protocol_bus.mcp_server import (
     MessageEnvelope,
     SendMessageRequest,
 )
-from thefactory_common.tracing import (
+
+from shared_runtime.trace_context import (
     extract_envelope_trace_context,
     extract_w3c_trace_context,
     inject_envelope_trace_context,

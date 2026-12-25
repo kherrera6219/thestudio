@@ -46,6 +46,6 @@ def build_system_router(
 
     @router.get("/")
     def index() -> dict[str, str]:
-        return {"name": "HolyGrail API Gateway", "status": "ready"}
+        return {"name": "theStudio API Gateway", "status": "ready"}
 
     return router

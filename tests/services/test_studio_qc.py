@@ -399,7 +399,7 @@ def test_a_broken_run_is_logged_and_explained(client, db, storage, monkeypatch, 
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     monkeypatch.setenv("STUDIO_RENDER_URL", "http://render:1")
     pid = _locked(db)
-    routes = importlib.import_module("orchestrator.routes.productions")
+    routes = importlib.import_module("orchestrator.routes.productions._jobs")
 
     def run_with(error: Exception) -> str:
         async def broken(*args, **kwargs):
@@ -411,7 +411,7 @@ def test_a_broken_run_is_logged_and_explained(client, db, storage, monkeypatch, 
             async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
                 started = await api.post(f"/internal/productions/{pid}/produce", json={})
                 assert started.status_code == 202
-                await routes._pipeline_tasks(client.app)[pid]
+                await routes.pipeline_tasks(client.app)[pid]
                 return (await api.get(f"/internal/productions/{pid}/produce")).json()
 
         monkeypatch.setattr(studio_qc, "run_production", broken)
@@ -641,8 +641,8 @@ def test_runs_see_the_callers_vault(client, db, storage, monkeypatch) -> None:
 def test_qc_compares_models_and_the_cut_uses_the_winner(db, storage, monkeypatch) -> None:
     from test_studio_shoot import _Grok, _two
 
-    monkeypatch.setenv(studio_qc.studio_shoot.COMPARE_ENV, "all")
-    monkeypatch.delenv(studio_qc.studio_shoot.ROUTES_ENV, raising=False)
+    monkeypatch.setenv(studio_qc.studio_shoot.studio_takes.COMPARE_ENV, "all")
+    monkeypatch.delenv(studio_qc.studio_shoot.studio_takes.ROUTES_ENV, raising=False)
     low = {"scores": {**GOOD, "visual_quality": 7}}
     # s0 (dialogue) leads on Gemini: both takes need a redo, the tie keeps Gemini, the redo passes.
     # s1 (a long shot) leads on Grok Imagine; Gemini's take scores higher and wins.

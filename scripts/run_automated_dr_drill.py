@@ -1,5 +1,5 @@
 # scripts/run_automated_dr_drill.py
-# Automated Timed DR Drill Orchestrator for theFactory
+# Automated Timed DR Drill Orchestrator for theStudio
 # Captures RTO, performs backup/restore, validates stack recovery, and writes evidence JSON.
 
 import json
@@ -53,7 +53,7 @@ def main():
     started_dt = datetime.now(UTC)
     started_str = started_dt.isoformat()
     print("=========================================================")
-    print("  theFactory -- Automated Disaster Recovery Timed Drill  ")
+    print("  theStudio -- Automated Disaster Recovery Timed Drill  ")
     print("=========================================================")
     print(f"Started at (UTC): {started_str}")
     print(f"Mode: {'DRY-RUN' if is_dry_run else 'REAL RECOVERY DRILL'}")

@@ -25,7 +25,7 @@ studio_qc = importlib.import_module("orchestrator.studio_qc")
 gen = importlib.import_module("orchestrator.studio_generation")
 object_store = importlib.import_module("orchestrator.object_store")
 llm = importlib.import_module("orchestrator.llm_delegation")
-providers = importlib.import_module("orchestrator.llm_delegation.providers")
+transport = importlib.import_module("orchestrator.llm_delegation.transport")
 
 from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
 from test_studio_qc import GOOD, _redo, _Studio
@@ -139,7 +139,7 @@ def test_the_cap_can_be_raised_during_a_shoot(db, storage, legal_clear) -> None:
 def test_a_failed_background_shoot_is_recorded(client, db, storage, monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
     pid = _locked(db)
-    routes = importlib.import_module("orchestrator.routes.productions")
+    routes = importlib.import_module("orchestrator.routes.productions.filming")
 
     async def crash(*_args, **_kwargs):
         raise RuntimeError("the queue is gone")
@@ -162,8 +162,8 @@ def test_a_failed_background_shoot_is_recorded(client, db, storage, monkeypatch)
 
 def test_the_script_waits_for_a_running_job(client, db, monkeypatch) -> None:
     pid = _locked(db)
-    routes = importlib.import_module("orchestrator.routes.productions")
-    routes._claim(client.app, pid, "shoot")
+    routes = importlib.import_module("orchestrator.routes.productions._jobs")
+    routes.claim(client.app, pid, "shoot")
     held = client.post(f"/internal/productions/{pid}/script", json={})
     assert held.status_code == 409 and "shoot" in held.text
 
@@ -262,11 +262,11 @@ def test_anthropic_may_write_a_whole_script(monkeypatch) -> None:
     monkeypatch.setattr(llm, "_post_with_retry", post)
 
     async def run():
-        providers._LAST_REPLY_TRUNCATED.set(False)
-        first = await providers._call_anthropic("claude-opus-5-5", "hi", call_context="t")
-        await providers._call_anthropic("claude-opus-5-5", "hi", call_context="t", max_tokens=50)
-        return first, providers._LAST_REPLY_TRUNCATED.get()
+        transport._LAST_REPLY_TRUNCATED.set(False)
+        first = await llm._call_anthropic("claude-opus-5-5", "hi", call_context="t")
+        await llm._call_anthropic("claude-opus-5-5", "hi", call_context="t")
+        return first, transport._LAST_REPLY_TRUNCATED.get()
 
     first, truncated = asyncio.run(run())
     assert first["ok"] is True and truncated
-    assert sent[0]["max_tokens"] >= 16_000 and sent[1]["max_tokens"] == 50
+    assert sent[0]["max_tokens"] >= 16_000

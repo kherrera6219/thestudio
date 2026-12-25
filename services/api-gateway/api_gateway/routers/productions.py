@@ -16,6 +16,8 @@ from fastapi import APIRouter, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from .. import auth, proxy, settings
+
 
 class CreateBody(BaseModel):
     title: str = Field(min_length=1, max_length=300)
@@ -87,10 +89,6 @@ class ReviewBody(BaseModel):
 
 
 def build_productions_router() -> APIRouter:
-    import sys
-
-    gateway_main = sys.modules["api_gateway.main"]
-
     router = APIRouter(tags=["productions"])
 
     @router.get("/v1/productions")
@@ -100,11 +98,11 @@ def build_productions_router() -> APIRouter:
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
-        gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
+        auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
         params: dict[str, Any] = {"limit": limit}
         if status:
             params["status"] = status
-        return await gateway_main._proxy_get_internal("/internal/productions", params=params)
+        return await proxy.get_internal("/internal/productions", params=params)
 
     @router.get("/v1/productions/{production_id}")
     async def get_production(
@@ -112,10 +110,8 @@ def build_productions_router() -> APIRouter:
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
-        gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
-        return await gateway_main._proxy_get_internal(
-            f"/internal/productions/{_safe(production_id)}"
-        )
+        auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
+        return await proxy.get_internal(f"/internal/productions/{_safe(production_id)}")
 
     @router.get("/v1/productions/{production_id}/masters")
     async def get_masters(
@@ -123,10 +119,8 @@ def build_productions_router() -> APIRouter:
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
-        gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
-        return await gateway_main._proxy_get_internal(
-            f"/internal/productions/{_safe(production_id)}/masters"
-        )
+        auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
+        return await proxy.get_internal(f"/internal/productions/{_safe(production_id)}/masters")
 
     @router.get("/v1/productions/{production_id}/masters/{asset_id}/provenance")
     async def get_master_provenance(
@@ -135,8 +129,8 @@ def build_productions_router() -> APIRouter:
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
-        gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
-        return await gateway_main._proxy_get_internal(
+        auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
+        return await proxy.get_internal(
             f"/internal/productions/{_safe(production_id)}/masters/{_safe(asset_id)}/provenance"
         )
 
@@ -148,17 +142,15 @@ def build_productions_router() -> APIRouter:
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Response:
-        gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
+        auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
         path = f"/internal/productions/{_safe(production_id)}/assets/{_safe(asset_id)}/content"
-        internal_key = gateway_main._require_internal_service_api_key()
+        internal_key = proxy.require_internal_service_api_key()
         timeout = max(5.0, float(os.getenv("GATEWAY_MEDIA_TIMEOUT_SECONDS", "120") or 120))
         asked = {"x-api-key": internal_key, **({"Range": byte_range} if byte_range else {})}
-        client = gateway_main._create_internal_client(timeout=timeout)
+        client = proxy.create_internal_client(timeout=timeout)
         try:
             upstream = await client.send(
-                client.build_request(
-                    "GET", f"{gateway_main.ORCHESTRATOR_URL}{path}", headers=asked
-                ),
+                client.build_request("GET", f"{settings.ORCHESTRATOR_URL}{path}", headers=asked),
                 stream=True,
             )
         except httpx.RequestError as exc:
@@ -202,22 +194,20 @@ def build_productions_router() -> APIRouter:
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
-        gateway_main._require_mutation_access(x_api_key=x_api_key, authorization=authorization)
-        return await gateway_main._proxy_post_internal(
+        auth.require_mutation_access(x_api_key=x_api_key, authorization=authorization)
+        return await proxy.post_internal(
             f"/internal/productions/{_safe(production_id)}/review",
             json_body={**body.model_dump(), "reviewer": "operator"},
         )
 
     async def _post(path: str, body: dict[str, Any], *, slow: bool = False) -> Any:
-        return await gateway_main._proxy_post_internal(
-            path, json_body=body, timeout=_SLOW_S if slow else 30.0
-        )
+        return await proxy.post_internal(path, json_body=body, timeout=_SLOW_S if slow else 30.0)
 
     def _mutate(x_api_key: str | None, authorization: str | None) -> None:
-        gateway_main._require_mutation_access(x_api_key=x_api_key, authorization=authorization)
+        auth.require_mutation_access(x_api_key=x_api_key, authorization=authorization)
 
     def _read(x_api_key: str | None, authorization: str | None) -> None:
-        gateway_main._require_operator_access(x_api_key=x_api_key, authorization=authorization)
+        auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
 
     @router.post("/v1/productions", status_code=201)
     async def create_production(
@@ -299,9 +289,7 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        return await gateway_main._proxy_get_internal(
-            f"/internal/productions/{_safe(production_id)}/changes"
-        )
+        return await proxy.get_internal(f"/internal/productions/{_safe(production_id)}/changes")
 
     @router.post("/v1/productions/{production_id}/changes")
     async def plan_changes(
@@ -347,9 +335,7 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        return await gateway_main._proxy_get_internal(
-            f"/internal/productions/{_safe(production_id)}/produce"
-        )
+        return await proxy.get_internal(f"/internal/productions/{_safe(production_id)}/produce")
 
     @router.get("/v1/productions/{production_id}/assets")
     async def assets(
@@ -362,7 +348,7 @@ def build_productions_router() -> APIRouter:
         _read(x_api_key, authorization)
         given = {"kind": kind, "limit": limit}
         params = {key: value for key, value in given.items() if value} or None
-        return await gateway_main._proxy_get_internal(
+        return await proxy.get_internal(
             f"/internal/productions/{_safe(production_id)}/assets", params=params
         )
 
@@ -372,7 +358,7 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        return await gateway_main._proxy_get_internal("/internal/studio/spend")
+        return await proxy.get_internal("/internal/studio/spend")
 
     @router.get("/v1/studio/providers")
     async def providers(
@@ -380,7 +366,7 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        return await gateway_main._proxy_get_internal("/internal/studio/providers")
+        return await proxy.get_internal("/internal/studio/providers")
 
     @router.get("/v1/studio/benchmark")
     async def benchmark_runs(
@@ -388,7 +374,7 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        return await gateway_main._proxy_get_internal("/internal/studio/benchmark")
+        return await proxy.get_internal("/internal/studio/benchmark")
 
     @router.post("/v1/studio/benchmark")
     async def run_benchmark(
@@ -406,9 +392,7 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        return await gateway_main._proxy_get_internal(
-            f"/internal/productions/{_safe(production_id)}/acts"
-        )
+        return await proxy.get_internal(f"/internal/productions/{_safe(production_id)}/acts")
 
     @router.post("/v1/productions/{production_id}/acts/{act}/review")
     async def review_act(
@@ -445,9 +429,7 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        return await gateway_main._proxy_get_internal(
-            f"/internal/productions/{_safe(production_id)}/bible"
-        )
+        return await proxy.get_internal(f"/internal/productions/{_safe(production_id)}/bible")
 
     @router.get("/v1/productions/{production_id}/status-sheet")
     async def status_sheet(
@@ -456,7 +438,7 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        return await gateway_main._proxy_get_internal(
+        return await proxy.get_internal(
             f"/internal/productions/{_safe(production_id)}/status-sheet"
         )
 
@@ -467,7 +449,7 @@ def build_productions_router() -> APIRouter:
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        return await gateway_main._proxy_get_internal(
+        return await proxy.get_internal(
             f"/internal/productions/{_safe(production_id)}/creative-record"
         )
 
@@ -485,7 +467,7 @@ def build_productions_router() -> APIRouter:
         for key, value in (("q", q), ("series", series), ("kind", kind)):
             if value:
                 params[key] = value
-        return await gateway_main._proxy_get_internal("/internal/studio/references", params=params)
+        return await proxy.get_internal("/internal/studio/references", params=params)
 
     return router
 

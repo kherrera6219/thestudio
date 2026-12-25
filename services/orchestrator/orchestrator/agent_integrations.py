@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
+import os
 from collections import Counter
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -23,6 +26,7 @@ _PRODUCTION_STATUS_TOPICS: Final[tuple[str, ...]] = (
     "production.status.delivered",
     "production.status.cancelled",
 )
+_PROVIDERS: Final[frozenset[str]] = frozenset({"openai", "anthropic", "gemini"})
 _GEMINI_TIERED_SENTINELS: Final[frozenset[str]] = frozenset(
     {"", "auto", "tiered", "gemini-4-tiered"}
 )
@@ -62,15 +66,6 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "fallback_model": "gemini-4-neon",
         "reason": "Gemini Helium: fast and low cost, for checks, versions, packaging and scheduling.",
     },
-    "gemini_flash_high": {
-        "provider": "gemini",
-        "model": "gemini-4-neon",
-        "mode": "thinking",
-        "thinking_level": "high",
-        "reason": (
-            "Gemini 4 Neon with high thinking: the default for roles without a tier of their own."
-        ),
-    },
     "openai_exec": {
         "provider": "openai",
         "model": "gpt-6.1-terrea",
@@ -85,62 +80,12 @@ _LLM_PROFILES: Final[dict[str, dict[str, Any]]] = {
         "reasoning_effort": "low",
         "reason": ("Quick, low-cost answers for checks, versions, packaging and scheduling."),
     },
-    "openai_codegen": {
-        "provider": "openai",
-        "model": "gpt-6.1-terrea",
-        "mode": "thinking",
-        "reasoning_effort": "xhigh",
-        "reason": "Long, careful work on scripts and outlines.",
-    },
     "openai_deep_audit": {
         "provider": "openai",
         "model": "gpt-6.1-terrea",
         "mode": "thinking",
         "reasoning_effort": "xhigh",
         "reason": "The most careful analysis, for creative direction, writing, rights and quality review.",
-    },
-    "openai_audit": {
-        "provider": "openai",
-        "model": "gpt-6.1-terrea",
-        "mode": "thinking",
-        "reasoning_effort": "high",
-        "reason": "Good quality at a reasonable speed for routine reviews.",
-    },
-    "gemini_ops_fast": {
-        "provider": "gemini",
-        "model": "gemini-helium",
-        "mode": "thinking",
-        "thinking_level": "low",
-        "fallback_provider": "openai",
-        "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini Helium: the quickest choice for many small steps.",
-    },
-    "gemini_ops_balanced": {
-        "provider": "gemini",
-        "model": "gemini-helium",
-        "mode": "thinking",
-        "thinking_level": "medium",
-        "fallback_provider": "openai",
-        "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini Helium: fast, structured answers for packaging and delivery.",
-    },
-    "gemini_stem": {
-        "provider": "gemini",
-        "model": "gemini-4-neon",
-        "mode": "thinking",
-        "thinking_level": "high",
-        "fallback_provider": "openai",
-        "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini 4 Neon: strong reasoning about timing, counts and technical limits.",
-    },
-    "gemini_knowledge": {
-        "provider": "gemini",
-        "model": "gemini-helium",
-        "mode": "thinking",
-        "thinking_level": "medium",
-        "fallback_provider": "openai",
-        "fallback_model": "gpt-6.1-terrea",
-        "reason": "Gemini Helium: reads very long material quickly, for research and archives.",
     },
 }
 # Studio roles route by their model tier (studio/roster.py STUDIO_MODEL_TIER).
@@ -263,183 +208,147 @@ def _store_bindings_for_agent(agent: AgentDefinition) -> list[dict[str, Any]]:
     return stores
 
 
-def _llm_recommendation_for_agent(agent: AgentDefinition) -> dict[str, Any]:
-    import json
-    import os
+def _vault() -> dict[str, Any]:
+    from .llm_delegation import config
 
-    try:
-        from .llm_delegation.config import current_vault_secrets
+    return dict(config.current_vault_secrets.get() or {})
 
-        vault = current_vault_secrets.get() or {}
-    except Exception:
-        vault = {}
 
-    # Per-agent vault override: explicit operator selection saved on an
-    # AGENT-*-API-KEY slot takes precedence over both global ACTIVE-LLM-ROUTE
-    # and .env defaults. Tiered sentinel values are ignored so the agent keeps
-    # following its role-tiered Gemini 4 default.
-    agent_routes: dict[str, Any] = {}
-    raw_agent_routes = vault.get("agent_routes")
-    if isinstance(raw_agent_routes, dict):
-        agent_routes = raw_agent_routes
-    else:
-        raw_agent_routes_json = vault.get("agent_routes_json")
-        if isinstance(raw_agent_routes_json, str) and raw_agent_routes_json.strip():
-            try:
-                parsed_routes = json.loads(raw_agent_routes_json)
-                if isinstance(parsed_routes, dict):
-                    agent_routes = parsed_routes
-            except ValueError:
-                agent_routes = {}
+def _saved_agent_routes(vault: Mapping[str, Any]) -> dict[str, Any]:
+    """The models picked per role in Settings, sent as a mapping or as its JSON."""
+    routes = vault.get("agent_routes")
+    if not isinstance(routes, dict):
+        try:
+            routes = json.loads(str(vault.get("agent_routes_json") or "{}"))
+        except ValueError:
+            routes = {}
+    return {str(k).upper(): v for k, v in routes.items()} if isinstance(routes, dict) else {}
 
-    if agent_routes:
-        agent_route = agent_routes.get(agent.agent_id)
-        if not isinstance(agent_route, dict):
-            upper_id = agent.agent_id.upper()
-            for route_key, route_val in agent_routes.items():
-                if str(route_key).upper() == upper_id and isinstance(route_val, dict):
-                    agent_route = route_val
-                    break
-        if isinstance(agent_route, dict):
-            agent_provider = str(agent_route.get("provider") or "").strip().lower()
-            agent_model = str(agent_route.get("model") or "").strip()
-            if (
-                agent_provider in {"openai", "anthropic", "gemini"}
-                and agent_model
-                and agent_model.lower() not in _ALL_TIERED_SENTINELS
-                and agent_model.lower() not in _LEGACY_GEMINI_TIERED_ALIASES
-            ):
-                return {
-                    "provider": agent_provider,
-                    "model": agent_model,
-                    "mode": "thinking",
-                    "thinking_level": "high",
-                    "profile": "agent_vault_override",
-                    "rank": "primary",
-                    "reason": "Operator-selected per-agent model override (Mission Control Settings).",
-                }
 
-    # Vault-path override: the operator's Settings > "Primary LLM Provider"
-    # selection (persisted to the ACTIVE-LLM-ROUTE vault slot and forwarded
-    # per-mission via mission.metadata["vault"]) takes priority over the
-    # .env-only LLM_PROVIDER/OPENAI_MODEL/GEMINI_MODEL/ANTHROPIC_MODEL
-    # defaults below. No fallback_provider/fallback_model is set here,
-    # matching the existing explicit-LLM_PROVIDER-pin behavior in
-    # llm_delegation/providers.py — an operator who explicitly pinned a
-    # provider should not silently cascade to a different one on failure.
-    vault_provider = str(vault.get("llm_provider") or "").strip().lower()
-    vault_model = str(vault.get("llm_model") or "").strip()
-    if vault_provider == "gemini" and (
-        vault_model.lower() in _GEMINI_TIERED_SENTINELS
-        or vault_model.lower() in _LEGACY_GEMINI_TIERED_ALIASES
+def _pinned(provider: str, model: str, *, profile: str, reason: str) -> dict[str, Any]:
+    """A model a person chose. No fallback: they did not ask for another one."""
+    return {
+        "provider": provider,
+        "model": model,
+        "mode": "thinking",
+        "thinking_level": "high",
+        "profile": profile,
+        "rank": "primary",
+        "reason": reason,
+    }
+
+
+def _agent_route(agent_id: str, vault: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The model picked in Settings for this role alone, if there is one."""
+    route = _saved_agent_routes(vault).get(agent_id.upper())
+    if not isinstance(route, dict):
+        return None
+    provider = str(route.get("provider") or "").strip().lower()
+    model = str(route.get("model") or "").strip()
+    # "Tiered" means: whatever the role's tier gets.
+    if (
+        provider not in _PROVIDERS
+        or model.lower() in _ALL_TIERED_SENTINELS | _LEGACY_GEMINI_TIERED_ALIASES
     ):
-        profile_key = _GEMINI_AGENT_PROFILE_MAP.get(agent.agent_id, "gemini_neon_build")
-        profile = _LLM_PROFILES.get(profile_key, _LLM_PROFILES["gemini_neon_build"])
-        recommendation = dict(profile)
-        recommendation["profile"] = profile_key
-        recommendation["rank"] = "primary"
-        return recommendation
-    if vault_provider == "openai" and vault_model.lower() in _OPENAI_TIERED_SENTINELS:
-        tier_model = openai_tiered_model_for_agent(agent.agent_id)
-        return {
-            "provider": "openai",
-            "model": tier_model,
-            "mode": "thinking",
-            "reasoning_effort": "low" if tier_model == "gpt-6-luna" else "high",
-            "fallback_provider": "openai",
-            "fallback_model": "gpt-6.2-sol" if tier_model != "gpt-6.2-sol" else "gpt-6-luna",
-            "profile": f"openai_tiered_{_tier_key_for_agent(agent.agent_id)}",
-            "rank": "primary",
-            "reason": f"OpenAI Tiered routing assigned {tier_model} for {agent.agent_id}.",
-        }
-    if vault_provider == "anthropic" and vault_model.lower() in _CLAUDE_TIERED_SENTINELS:
-        tier_model = claude_tiered_model_for_agent(agent.agent_id)
-        return {
-            "provider": "anthropic",
-            "model": tier_model,
-            "mode": "thinking",
-            "thinking_level": "low" if tier_model == "claude-haiku-5-5" else "high",
-            "fallback_provider": "anthropic",
-            "fallback_model": "claude-opus-5-5"
-            if tier_model != "claude-opus-5-5"
-            else "claude-haiku-5-5",
-            "profile": f"claude_tiered_{_tier_key_for_agent(agent.agent_id)}",
-            "rank": "primary",
-            "reason": f"Claude Tiered routing assigned {tier_model} for {agent.agent_id}.",
-        }
-    if vault_provider in {"openai", "anthropic", "gemini"} and vault_model:
-        return {
-            "provider": vault_provider,
-            "model": vault_model,
-            "mode": "thinking",
-            "thinking_level": "high",
-            "profile": "vault_override",
-            "rank": "primary",
-            "reason": "Operator-selected primary provider/model (Mission Control Settings).",
-        }
+        return None
+    return _pinned(
+        provider,
+        model,
+        profile="agent_vault_override",
+        reason="Operator-selected per-agent model override (Mission Control Settings).",
+    )
 
-    openai_key = vault.get("openai_api_key") or os.getenv("OPENAI_API_KEY", "").strip()
-    gemini_key = vault.get("gemini_api_key") or os.getenv("GEMINI_API_KEY", "").strip()
 
-    llm_provider = os.getenv("LLM_PROVIDER", "").strip().lower()
+def _tiered_route(
+    agent_id: str, *, provider: str, label: str, effort_key: str, model: str, usual: str, small: str
+) -> dict[str, Any]:
+    """OpenAI or Claude by the role's tier, falling back within the same provider."""
+    return {
+        "provider": provider,
+        "model": model,
+        "mode": "thinking",
+        effort_key: "low" if model == small else "high",
+        "fallback_provider": provider,
+        "fallback_model": small if model == usual else usual,
+        "profile": f"{label.lower()}_tiered_{_tier_key_for_agent(agent_id)}",
+        "rank": "primary",
+        "reason": f"{label} Tiered routing assigned {model} for {agent_id}.",
+    }
 
-    if llm_provider == "openai":
-        use_openai = True
-    elif llm_provider == "gemini":
-        use_openai = False
-    else:
-        use_openai = bool(openai_key and not gemini_key)
 
-    if use_openai:
-        profile_key = _AGENT_LLM_PROFILE_MAP.get(agent.agent_id, "openai_exec")
-        if profile_key.startswith("gemini_"):
-            mapping = {
-                "gemini_carbon_deep": "openai_deep_audit",
-                "gemini_neon_build": "openai_codegen",
-                "gemini_helium_fast": "openai_instant_ops",
-                "gemini_ops_fast": "openai_instant_ops",
-                "gemini_ops_balanced": "openai_exec",
-                "gemini_stem": "openai_codegen",
-                "gemini_knowledge": "openai_deep_audit",
-                "gemini_flash_high": "openai_exec",
-            }
-            profile_key = mapping.get(profile_key, "openai_exec")
-    else:
-        # Not in OpenAI mode (explicit LLM_PROVIDER=gemini, or auto-detect without
-        # an OpenAI-only setup). Resolve each role through the Gemini 4 tiered map
-        # (Carbon / Neon / Helium by model tier); unknown agents get Neon.
-        profile_key = _GEMINI_AGENT_PROFILE_MAP.get(agent.agent_id) or _AGENT_LLM_PROFILE_MAP.get(
-            agent.agent_id, "gemini_neon_build"
+def _studio_route(agent_id: str, vault: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The provider and model picked in Settings for the whole studio, if there is one."""
+    provider = str(vault.get("llm_provider") or "").strip().lower()
+    model = str(vault.get("llm_model") or "").strip()
+    if (
+        provider == "gemini"
+        and model.lower() in _GEMINI_TIERED_SENTINELS | _LEGACY_GEMINI_TIERED_ALIASES
+    ):
+        return _profile_route(_GEMINI_AGENT_PROFILE_MAP.get(agent_id, "gemini_neon_build"))
+    if provider == "openai" and model.lower() in _OPENAI_TIERED_SENTINELS:
+        return _tiered_route(
+            agent_id,
+            provider="openai",
+            label="OpenAI",
+            effort_key="reasoning_effort",
+            model=openai_tiered_model_for_agent(agent_id),
+            usual="gpt-6.2-sol",
+            small="gpt-6-luna",
         )
-        if profile_key.startswith("openai_"):
-            profile_key = "gemini_neon_build"
+    if provider == "anthropic" and model.lower() in _CLAUDE_TIERED_SENTINELS:
+        return _tiered_route(
+            agent_id,
+            provider="anthropic",
+            label="Claude",
+            effort_key="thinking_level",
+            model=claude_tiered_model_for_agent(agent_id),
+            usual="claude-opus-5-5",
+            small="claude-haiku-5-5",
+        )
+    if provider in _PROVIDERS and model:
+        return _pinned(
+            provider,
+            model,
+            profile="vault_override",
+            reason="Operator-selected primary provider/model (Mission Control Settings).",
+        )
+    return None
 
-    profile = _LLM_PROFILES.get(profile_key, _LLM_PROFILES["gemini_neon_build"])
-    recommendation = dict(profile)
-    recommendation["profile"] = profile_key
-    recommendation["rank"] = "primary"
 
-    # OPENAI_MODEL overrides the profile's OpenAI model when set. This block used
-    # to force gpt-4o whenever the resolved model was the profile default, so the
-    # OpenAI route silently ran a much older model than the one Settings offered
-    # and .env named — the same class of mismatch as the stale Gemini vault pin.
-    # The configured model is now honoured; only an unset/blank value falls back.
-    if recommendation.get("provider") == "openai":
-        openai_model = os.getenv("OPENAI_MODEL", "").strip()
-        if openai_model:
-            recommendation["model"] = openai_model
+def _profile_route(profile_key: str) -> dict[str, Any]:
+    return {**_LLM_PROFILES[profile_key], "profile": profile_key, "rank": "primary"}
 
-    if recommendation.get("fallback_provider") == "openai":
-        openai_model = os.getenv("OPENAI_MODEL", "").strip()
-        if openai_model:
-            recommendation["fallback_model"] = openai_model
 
-    if recommendation.get("provider") == "gemini":
+def _environment_route(agent_id: str, vault: Mapping[str, Any]) -> dict[str, Any]:
+    """By the role's tier, with the provider and model names from the environment.
+
+    Without ``LLM_PROVIDER``, OpenAI is used only when it is the one provider with a key.
+    """
+    provider = os.getenv("LLM_PROVIDER", "").strip().lower()
+    if provider not in {"openai", "gemini"}:
+        has_openai = vault.get("openai_api_key") or os.getenv("OPENAI_API_KEY", "").strip()
+        has_gemini = vault.get("gemini_api_key") or os.getenv("GEMINI_API_KEY", "").strip()
+        provider = "openai" if has_openai and not has_gemini else "gemini"
+    if provider == "openai":
+        route = _profile_route(_AGENT_LLM_PROFILE_MAP.get(agent_id, "openai_exec"))
+        if openai_model := os.getenv("OPENAI_MODEL", "").strip():
+            route["model"] = openai_model
+    else:
+        route = _profile_route(_GEMINI_AGENT_PROFILE_MAP.get(agent_id, "gemini_neon_build"))
         gemini_model = os.getenv("GEMINI_MODEL", "").strip()
-        if gemini_model and gemini_model.lower() not in _GEMINI_TIERED_SENTINELS:
-            recommendation["model"] = gemini_model
+        if gemini_model.lower() not in _GEMINI_TIERED_SENTINELS:
+            route["model"] = gemini_model
+    return route
 
-    return recommendation
+
+def _llm_recommendation_for_agent(agent: AgentDefinition) -> dict[str, Any]:
+    """The model this role uses: its own pick, then the studio's, then the environment."""
+    vault = _vault()
+    return (
+        _agent_route(agent.agent_id, vault)
+        or _studio_route(agent.agent_id, vault)
+        or _environment_route(agent.agent_id, vault)
+    )
 
 
 def build_agent_integration_record(agent: AgentDefinition) -> dict[str, Any]:

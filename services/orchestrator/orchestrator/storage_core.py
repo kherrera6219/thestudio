@@ -130,23 +130,6 @@ def _json_to_list(value: Any) -> list[Any]:
     return []
 
 
-class FactoryJsonEncoder(json.JSONEncoder):
-    """JSON encoder that supports datetime and other pydantic-adjacent types."""
-
-    def default(self, obj: Any) -> Any:
-        """Return a JSON-serializable representation for supported objects."""
-        if isinstance(obj, datetime):
-            return obj.astimezone(UTC).isoformat()
-        if hasattr(obj, "model_dump") and callable(obj.model_dump):
-            return obj.model_dump()
-        return super().default(obj)
-
-
-def factory_json_dumps(payload: Any) -> str:
-    """Consistently dump JSON using the factory encoder."""
-    return json.dumps(payload, cls=FactoryJsonEncoder, separators=(",", ":"), sort_keys=True)
-
-
 _DIAGNOSTIC_TABLES: tuple[str, ...] = (
     "productions",
     "production_scenes",

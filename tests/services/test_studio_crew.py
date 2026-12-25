@@ -32,7 +32,7 @@ studio_final = importlib.import_module("orchestrator.studio_final")
 studio_qc = importlib.import_module("orchestrator.studio_qc")
 studio_render = importlib.import_module("orchestrator.studio_render")
 studio_writing = importlib.import_module("orchestrator.studio_writing")
-providers = importlib.import_module("orchestrator.llm_delegation.providers")
+anthropic_api = importlib.import_module("orchestrator.llm_delegation.anthropic_api")
 llm = importlib.import_module("orchestrator.llm_delegation")
 color = importlib.import_module("render_worker.color")
 timeline = importlib.import_module("render_worker.timeline")
@@ -355,7 +355,7 @@ def test_a_failed_final_review_does_not_stop_the_run(db, storage, monkeypatch) -
 
 def test_a_model_without_hearing_gets_a_note_not_the_sound() -> None:
     prompt = "Sound: [data:audio/mpeg;base64,QUJD] Frame: [data:image/jpeg;base64,AAAA]"
-    parts = providers._anthropic_media_parts(prompt)
+    parts = anthropic_api._anthropic_media_parts(prompt)
     assert "QUJD" not in str(parts) and "[Attached file: audio/mpeg]" in str(parts)
 
 

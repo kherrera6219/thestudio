@@ -1,7 +1,7 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and maintainers
@@ -60,7 +60,7 @@ background tasks inside the route module, guarded by one task lock per productio
 | `GET /health` | Full report: each store, object-lock capability, Jaeger, heartbeat task, provider preflight, `agents_total` (38) and heartbeat coverage |
 | `GET /metrics` | Prometheus metrics, including `studio_production_*` |
 
-Routers: `routes/internal.py`, `routes/operations.py`, `routes/productions.py`. Shared auth
+Routers: `routes/internal.py`, `routes/operations.py`, `routes/productions/`. Shared auth
 dependencies (`READ_AUTH_DEP`, `MUTATION_AUTH_DEP`, `INTERNAL_AUTH_DEP`) are in
 `routes/_deps.py` on top of `auth.py`. Every route lists its auth in
 [ROUTES_REFERENCE.md](ROUTES_REFERENCE.md).

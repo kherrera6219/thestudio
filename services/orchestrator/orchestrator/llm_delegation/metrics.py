@@ -1,11 +1,7 @@
-"""llm_delegation/metrics.py — Prometheus instrumentation for LLM API calls.
+"""Prometheus metrics for text model calls: requests, latency, tokens and cost.
 
-Previously the delegation layer had no latency / token / cost / error metrics,
-leaving model performance and spend completely unobservable. These counters and
-histograms are wired into the provider transport (``providers._call_provider``)
-and the token-usage recorder (``config._record_usage_event``).
-
-All recording helpers are non-fatal: observability must never break a mission.
+``providers._call_provider`` records each request, ``config.note_billed_usage`` its tokens.
+Recording never raises: a metric must not stop a production.
 """
 
 from __future__ import annotations
@@ -13,6 +9,8 @@ from __future__ import annotations
 import logging
 
 from prometheus_client import REGISTRY, Counter, Histogram
+
+from ..llm_pricing import estimate_cost_with_cache_breakdown
 
 LOGGER = logging.getLogger(__name__)
 
@@ -77,6 +75,8 @@ def record_llm_usage(
     model: str,
     input_tokens: int,
     output_tokens: int,
+    cached_input_tokens: int = 0,
+    cache_write_tokens: int = 0,
 ) -> None:
     """Record token counts and estimated cost for one LLM call. Never raises."""
     try:
@@ -89,10 +89,15 @@ def record_llm_usage(
                 output_tokens
             )
 
-        from ..llm_cost_ledger import _estimate_cost
-
-        cost, pricing_known = _estimate_cost(provider, model, input_tokens, output_tokens)
-        if pricing_known and cost:
+        cost = estimate_cost_with_cache_breakdown(
+            provider,
+            model,
+            input_tokens,
+            output_tokens,
+            cached_input_tokens=cached_input_tokens,
+            cache_write_tokens=cache_write_tokens,
+        )["cost_usd"]
+        if cost:
             LLM_ESTIMATED_COST_USD_TOTAL.labels(provider=prov, model=mod).inc(cost)
     except Exception:
         LOGGER.warning("failed to record llm usage metric", exc_info=True)

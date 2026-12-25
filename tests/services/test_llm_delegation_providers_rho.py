@@ -1,4 +1,4 @@
-"""Tests for llm_delegation.providers PBLA Rho emission (PBLA-04)."""
+"""Tests for llm_delegation.transport PBLA Rho emission (PBLA-04)."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
-providers = importlib.import_module("orchestrator.llm_delegation.providers")
+transport = importlib.import_module("orchestrator.llm_delegation.transport")
 protocol_bus_emissions = importlib.import_module("orchestrator.protocol_bus_emissions")
 
-_send_rho_traffic_control = providers._send_rho_traffic_control
+_send_rho_traffic_control = transport._send_rho_traffic_control
 EMISSION_KEY = protocol_bus_emissions.EMISSION_KEY
 PBLA_TRAFFIC_TELEMETRY = protocol_bus_emissions.PBLA_TRAFFIC_TELEMETRY
 

@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "api-gateway"))
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
-api_gateway_main = importlib.import_module("api_gateway.main")
 orchestrator_auth = importlib.import_module("orchestrator.auth")
 orchestrator_models = importlib.import_module("orchestrator.models")
 orchestrator_protocol = importlib.import_module("orchestrator.protocol")

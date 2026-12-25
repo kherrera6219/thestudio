@@ -1,8 +1,8 @@
 # Developer Onboarding Guide
 
 Document number: TS-6.04
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: New contributors
 
@@ -86,7 +86,7 @@ Storage tests need PostgreSQL 16 (see [TESTING_QUALITY_GATES.md](TESTING_QUALITY
 |---|---|
 | `services/orchestrator/orchestrator/studio/roster.py` | The 38 roles |
 | `services/orchestrator/orchestrator/studio/brief.py` | What a production is |
-| `services/orchestrator/orchestrator/routes/productions.py` | Every production step the API exposes |
+| `services/orchestrator/orchestrator/routes/productions/` | Every production step the API exposes |
 | `services/orchestrator/orchestrator/studio_qc.py` | `run_production`: shoot, QC, narration, sound, thumbnail, render |
 | `services/render-worker/render_worker/` | How masters are made |
 | `apps/mission-control/app/(shell)/productions/` | The console's production pages |

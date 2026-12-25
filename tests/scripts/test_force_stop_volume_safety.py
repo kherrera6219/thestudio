@@ -5,7 +5,7 @@
 `postgres-data`, `redis-data`, `object-store-data`,
 and `mission-control-vault`.
 
-So an ordinary "stop the app" destroyed the mission database, every knowledge
+So an ordinary "stop the app" destroyed the production database, every knowledge
 store, and the operator's stored provider API keys. It wiped the database at
 least once in practice (2026-06-30), which is how the behaviour was found.
 
@@ -30,23 +30,17 @@ from force_stop import build_teardown_commands, parse_args
 MAKEFILE = ROOT / "Makefile"
 
 
-@pytest.mark.parametrize("full_dedicated", [True, False])
-def test_default_teardown_never_passes_dash_v(full_dedicated: bool) -> None:
+def test_default_teardown_never_passes_dash_v() -> None:
     """The regression itself: stopping the app must preserve volumes."""
-    make_target, fallback = build_teardown_commands(
-        full_dedicated=full_dedicated, wipe_volumes=False
-    )
+    make_target, fallback = build_teardown_commands(wipe_volumes=False)
     assert not re.search(r"\bdown\s+-v\b", fallback), fallback
     assert fallback.rstrip().endswith("down"), fallback
     assert "wipe" not in make_target
 
 
-@pytest.mark.parametrize("full_dedicated", [True, False])
-def test_wipe_volumes_opt_in_is_destructive(full_dedicated: bool) -> None:
+def test_wipe_volumes_opt_in_is_destructive() -> None:
     """The escape hatch still works when explicitly requested."""
-    make_target, fallback = build_teardown_commands(
-        full_dedicated=full_dedicated, wipe_volumes=True
-    )
+    make_target, fallback = build_teardown_commands(wipe_volumes=True)
     assert fallback.rstrip().endswith("down -v"), fallback
     assert make_target.endswith("-wipe")
 
@@ -54,19 +48,6 @@ def test_wipe_volumes_opt_in_is_destructive(full_dedicated: bool) -> None:
 def test_default_is_preserve_not_wipe() -> None:
     assert parse_args([]).wipe_volumes is False
     assert parse_args(["--wipe-volumes"]).wipe_volumes is True
-
-
-def test_topology_detection_selects_the_paired_compose_form() -> None:
-    """Tearing a full-dedicated stack down with the base file alone mismatches
-    the running containers' compose config — the second standing caution."""
-    _, paired = build_teardown_commands(full_dedicated=True, wipe_volumes=False)
-    assert "docker-compose.yaml" in paired
-    assert "docker-compose.full-dedicated-agents.yaml" in paired
-    assert "--profile full-dedicated-agents" in paired
-
-    _, condensed = build_teardown_commands(full_dedicated=False, wipe_volumes=False)
-    assert "docker-compose.yaml" in condensed
-    assert "full-dedicated-agents.yaml" not in condensed
 
 
 def _makefile_recipe(target: str) -> str:
@@ -77,22 +58,20 @@ def _makefile_recipe(target: str) -> str:
     return match.group(1)
 
 
-@pytest.mark.parametrize("target", ["down", "down-condensed", "monitor-down"])
+@pytest.mark.parametrize("target", ["down", "monitor-down"])
 def test_makefile_down_targets_preserve_volumes(target: str) -> None:
     recipe = _makefile_recipe(target)
     assert "down -v" not in recipe, (
         f"`make {target}` destroys volumes. Stopping the stack must not delete "
-        f"the mission database or the operator vault — use `make {target}-wipe`."
+        f"the production database or the operator vault — use `make {target}-wipe`."
     )
 
 
-@pytest.mark.parametrize("target", ["down-wipe", "down-condensed-wipe", "monitor-down-wipe"])
+@pytest.mark.parametrize("target", ["down-wipe", "monitor-down-wipe"])
 def test_makefile_wipe_targets_exist_and_are_destructive(target: str) -> None:
     assert "down -v" in _makefile_recipe(target)
 
 
 def test_wipe_targets_warn_before_destroying_operator_data() -> None:
     """A destructive target should say what it is about to destroy."""
-    for target in ("down-wipe", "down-condensed-wipe"):
-        recipe = _makefile_recipe(target)
-        assert "WARNING" in recipe, f"`make {target}` destroys data without warning"
+    assert "WARNING" in _makefile_recipe("down-wipe")

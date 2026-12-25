@@ -187,7 +187,7 @@ def preload_images(
 ) -> int:
     """Preload, verify, and retag all required desktop images."""
     print("=" * 72)
-    print(" theFactory — Desktop Image Pre-Warming & Cache Manager")
+    print(" theStudio — Desktop Image Pre-Warming & Cache Manager")
     print(f" Registry: {registry} | Tag: {tag}")
     print("=" * 72)
 

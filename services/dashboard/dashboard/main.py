@@ -42,7 +42,7 @@ class SnapshotResponse(BaseModel):
     error: str | None = None
 
 
-app = FastAPI(title="HolyGrail Dashboard", version="0.1.0")
+app = FastAPI(title="theStudio Dashboard", version="0.1.0")
 configure_tracing(app, service_name="dashboard")
 
 
@@ -103,7 +103,7 @@ def index() -> str:
 <html>
   <head>
     <meta charset='utf-8'/>
-    <title>HolyGrail Dashboard</title>
+    <title>theStudio Dashboard</title>
     <style>
       body {
         font-family: Segoe UI, sans-serif;
@@ -138,7 +138,7 @@ def index() -> str:
   </head>
   <body>
     <div class='card'>
-      <h1>HolyGrail Operations Dashboard</h1>
+      <h1>theStudio Operations Dashboard</h1>
       <p>
         This is the lightweight operations shell. The primary Mission Control UI lives in
         <code>apps/mission-control</code>.

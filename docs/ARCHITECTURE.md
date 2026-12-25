@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -92,7 +92,7 @@ PostgreSQL pool, applies migrations (`migrations/V001` to `V019`), publishes the
 playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Three
 background tasks run for its life: the runtime self-heal loop, the agent heartbeat loop
-(`heartbeat_service.py`) and the protocol bus consumer. Routes: `routes/productions.py`
+(`heartbeat_service.py`) and the protocol bus consumer. Routes: `routes/productions/`
 (the studio), `routes/operations.py` (agents, alerts, events, summary) and
 `routes/internal.py` (heartbeats, maintenance, prompt registry). Details:
 [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md).
@@ -169,7 +169,8 @@ Around it, orchestrator modules do the I/O: `studio_context.py` (the status shee
 put ahead of each model prompt), `studio_intake.py` (Producer chat, rights
 review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_art.py`
 (reference review), `studio_final.py` (finished-cut review), `studio_writing.py` (script, review, rights), `studio_generation.py`
-(one generation call, prompt screening, refusals), `studio_shoot.py` (the shoot),
+(one generation call, prompt screening, refusals), `studio_shoot.py` (the shoot, with
+`studio_references.py`, `studio_takes.py` and `studio_jobs.py`),
 `studio_qc.py` (QC, redos and the whole production run), `studio_narration.py`,
 `studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (render, review,
 act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`.
@@ -287,5 +288,5 @@ The mission pipeline (intake, Mission Flow v2, LangGraph), the sandbox runner an
 images, the pod workers, audit worker and agent runtime, the 43 software agents, language
 specialists, repo import and Milvus are gone (build-out PRs 10a to 10e). Some names remain
 in code and configuration (`apps/mission-control`, `FACTORY_IMAGE_TAG`, `FactoryError`,
-`hgr-network`, the unused mission tables and `schemas/mission_charter*`). The factory-era
+`hgr-network` and the unused mission tables). The factory-era
 documents are in [`archive/factory-era/`](archive/factory-era/README.md).

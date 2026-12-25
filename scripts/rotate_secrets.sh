@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# rotate_secrets.sh — theFactory secret rotation helper
+# rotate_secrets.sh — theStudio secret rotation helper
 # 2026 best practice: all secrets should be rotatable with a single script
 # Usage: bash scripts/rotate_secrets.sh [--dry-run]
 set -euo pipefail
@@ -111,7 +111,7 @@ check_git_history_clean() {
 }
 
 main() {
-    log_info "=== theFactory Secret Rotation Tool ==="
+    log_info "=== theStudio Secret Rotation Tool ==="
     $DRY_RUN && log_warn "DRY-RUN mode: no changes will be written"
 
     check_prereqs

@@ -356,7 +356,7 @@ validate:
     _write(tmp_path / "AGENTS.md", "> Last validated: 2026-06-26\n")
     _write(tmp_path / "README.md", "# README\n")
     _write(tmp_path / "CHANGELOG.md", "## [Unreleased]\n\n### Audit Phase 12 Documentation Drift\n")
-    _write(tmp_path / "docs" / "DOCUMENTATION_INDEX.md", "# theFactory Documentation Index\n")
+    _write(tmp_path / "docs" / "DOCUMENTATION_INDEX.md", "# theStudio Documentation Index\n")
     _write(tmp_path / "docs" / "codex" / "DEFINITION_OF_DONE.md", "- [ ] `make validate` passes\n")
     _write(tmp_path / "docs" / "codex" / "REVIEW_CHECKLIST.md", "- [ ] `make validate` passes\n")
     _write(
@@ -448,10 +448,10 @@ def test_check_tracing_and_pager_controls_fails_when_missing(tmp_path, monkeypat
 
 def test_check_optional_data_plane_observability_controls_passes(tmp_path, monkeypatch) -> None:
     _write(
-        tmp_path / "deploy" / "monitoring" / "prometheus" / "rules" / "thefactory-alerts.yml",
+        tmp_path / "deploy" / "monitoring" / "prometheus" / "rules" / "thestudio-alerts.yml",
         """
 groups:
-  - name: thefactory-optional-data-plane
+  - name: thestudio-optional-data-plane
     rules:
       - alert: ObjectStorageAdapterNotReady
         annotations:
@@ -468,7 +468,7 @@ groups:
         / "provisioning"
         / "dashboards"
         / "json"
-        / "thefactory-overview.json",
+        / "thestudio-overview.json",
         '{"panels":[{"targets":[{"expr":"orchestrator_optional_adapter_operations_total"}]}]}',
     )
     _write(
@@ -484,7 +484,7 @@ def test_check_optional_data_plane_observability_controls_fails_when_missing(
     tmp_path, monkeypatch
 ) -> None:
     _write(
-        tmp_path / "deploy" / "monitoring" / "prometheus" / "rules" / "thefactory-alerts.yml",
+        tmp_path / "deploy" / "monitoring" / "prometheus" / "rules" / "thestudio-alerts.yml",
         "groups: []\n",
     )
     _write(
@@ -495,7 +495,7 @@ def test_check_optional_data_plane_observability_controls_fails_when_missing(
         / "provisioning"
         / "dashboards"
         / "json"
-        / "thefactory-overview.json",
+        / "thestudio-overview.json",
         '{"panels":[]}',
     )
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
@@ -506,7 +506,7 @@ def test_check_optional_data_plane_observability_controls_fails_when_missing(
 
 def test_check_slo_and_dora_controls_passes(tmp_path, monkeypatch) -> None:
     _write(
-        tmp_path / "deploy" / "monitoring" / "prometheus" / "rules" / "thefactory-alerts.yml",
+        tmp_path / "deploy" / "monitoring" / "prometheus" / "rules" / "thestudio-alerts.yml",
         """
 groups:
   - name: slo
@@ -528,7 +528,7 @@ groups:
         / "provisioning"
         / "dashboards"
         / "json"
-        / "thefactory-overview.json",
+        / "thestudio-overview.json",
         '{"panels":[{"title":"Error Budget Burn (x)"},{"title":"Per-Agent Task p99 (s)"}]}',
     )
     _write(
@@ -548,7 +548,7 @@ groups:
 
 def test_check_slo_and_dora_controls_fails_when_missing(tmp_path, monkeypatch) -> None:
     _write(
-        tmp_path / "deploy" / "monitoring" / "prometheus" / "rules" / "thefactory-alerts.yml",
+        tmp_path / "deploy" / "monitoring" / "prometheus" / "rules" / "thestudio-alerts.yml",
         "groups: []\n",
     )
     _write(
@@ -559,7 +559,7 @@ def test_check_slo_and_dora_controls_fails_when_missing(tmp_path, monkeypatch) -
         / "provisioning"
         / "dashboards"
         / "json"
-        / "thefactory-overview.json",
+        / "thestudio-overview.json",
         '{"panels":[]}',
     )
     _write(tmp_path / ".github" / "workflows" / "qualification.yml", "steps: []\n")

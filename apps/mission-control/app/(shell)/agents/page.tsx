@@ -544,12 +544,6 @@ export default function AgentsPage() {
               </StatusBadge>
             </li>
             <li>
-              <strong>Topology mode</strong>
-              <StatusBadge tone={snapshot?.topology_mode === "full-dedicated" ? "healthy" : snapshot?.topology_mode === "dedicated" ? "warning" : "neutral"}>
-                {snapshot?.topology_mode ?? "condensed"}
-              </StatusBadge>
-            </li>
-            <li>
               <strong>Transport mode</strong>
               <StatusBadge tone={transportMode === "stream" ? "healthy" : "warning"}>
                 {transportMode}

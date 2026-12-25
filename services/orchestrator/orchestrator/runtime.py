@@ -1,7 +1,7 @@
 """Runtime readiness for the orchestrator: Redis, the database schema, and a self-heal loop.
 
 theStudio build-out PR 10 removed the software-factory mission intake stream and its
-lifecycle engine; productions run through ``routes/productions.py`` instead.
+lifecycle engine; productions run through ``routes/productions/`` instead.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 # Observability Stack
 
 Document number: TS-5.03
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
@@ -78,8 +78,7 @@ console's cost meter.
 
 ## Alert rules
 
-All rules are in `deploy/monitoring/prometheus/rules/thefactory-alerts.yml` (the file name
-is left from theFactory).
+All rules are in `deploy/monitoring/prometheus/rules/thestudio-alerts.yml`.
 
 | Alert | Severity | Condition | Runbook |
 |---|---|---|---|
@@ -116,11 +115,9 @@ The desktop app also writes its own log to `%APPDATA%\theStudio Console\Logs\fac
 ## Dashboards
 
 Grafana provisions every JSON file in
-`deploy/monitoring/grafana/provisioning/dashboards/json/`. The one shipped dashboard,
-`thefactory-overview.json` (titled "theFactory Overview"), shows request rate, p95
-latency, adapter readiness, mirror writes and error budget burn. Its "Dedicated Runtime
-Agent p99" panel reads a metric that no longer exists and stays empty. A production panel
-on the `studio_production_*` metrics is still to do.
+`deploy/monitoring/grafana/provisioning/dashboards/json/`. `thestudio-overview.json` shows request rate, p95 latency, media store
+health and error budget burn. `production-lifecycle.json` shows productions by status and the
+text model calls.
 
 Weekly qualification writes `docs/evidence/dora_metrics_latest.json`, which promotion and
 qualification gates read alongside the metrics above.
@@ -143,7 +140,7 @@ curl http://localhost:9093/api/v2/receivers
 | File | Purpose |
 |---|---|
 | `deploy/monitoring/prometheus/prometheus.yml` | Scrape targets |
-| `deploy/monitoring/prometheus/rules/thefactory-alerts.yml` | Alert rules |
+| `deploy/monitoring/prometheus/rules/thestudio-alerts.yml` | Alert rules |
 | `deploy/monitoring/alertmanager/alertmanager.yml` | Routing and receivers |
 | `deploy/monitoring/grafana/provisioning/datasources/datasources.yml` | Prometheus and Loki sources |
 | `deploy/monitoring/grafana/provisioning/dashboards/` | Dashboard provisioning |

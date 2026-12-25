@@ -19,74 +19,12 @@ _SECRET_LIKE_PATTERN = re.compile(
 _MAX_CLEAN_INPUT_CHARS = 120_000
 
 
-def _clean_text(value: Any, *, max_length: int = 160, preserve_newlines: bool = False) -> str:
+def _clean_text(value: Any, *, max_length: int = 160) -> str:
     text = str(value)[:_MAX_CLEAN_INPUT_CHARS]
-    pattern = _CODE_CONTROL_CHAR_PATTERN if preserve_newlines else _CONTROL_CHAR_PATTERN
-    text = pattern.sub("" if preserve_newlines else " ", text).strip()
+    text = _CONTROL_CHAR_PATTERN.sub(" ", text).strip()
     text = _EMAIL_PATTERN.sub("[redacted-email]", text)
     text = _SECRET_LIKE_PATTERN.sub("[redacted-secret]", text)
     return text[:max_length]
-
-
-_FENCED_BLOCK_RE = re.compile(r"```[A-Za-z0-9_+-]*\r?\n([\s\S]*?)```")
-_JSON_CONTENT_FIELD_RE = re.compile(r'"(?:content|code|generated_code)"\s*:\s*"((?:\\.|[^"\\])*)"')
-
-
-def extract_recovered_file_content(raw_text: str, target_path: str = "") -> str | None:
-    """Best-effort recovery of source code from a reply whose JSON wrapper broke.
-
-    Only returns recovered text when it looks substantial (> 100 chars).
-    """
-    text = str(raw_text or "").strip()
-    if len(text) < 100:
-        return None
-    # 1. Try unescaping the largest quoted JSON "content"/"code" field
-    best_json_body = ""
-    for match in _JSON_CONTENT_FIELD_RE.finditer(text):
-        raw_escaped = match.group(1)
-        try:
-            unescaped = json.loads(f'"{raw_escaped}"')
-        except Exception:
-            unescaped = (
-                raw_escaped.replace("\\n", "\n")
-                .replace("\\t", "\t")
-                .replace('\\"', '"')
-                .replace("\\\\", "\\")
-            )
-        if len(unescaped) > len(best_json_body):
-            best_json_body = unescaped
-    if len(best_json_body.strip()) >= 100:
-        return best_json_body
-    # 2. Try the largest markdown fenced code block
-    fences = [m.group(1) for m in _FENCED_BLOCK_RE.finditer(text) if len(m.group(1).strip()) >= 100]
-    if fences:
-        return max(fences, key=len)
-    # 3. For raw non-JSON source replies (not starting with '{' or '['), return as-is if it looks like code
-    if not text.lstrip().startswith(("{", "[")):
-        code_markers = (
-            "import ",
-            "export ",
-            "function ",
-            "class ",
-            "const ",
-            "def ",
-            "package ",
-            "<!doctype",
-            "<html",
-        )
-        lowered = text.lower()
-        if any(marker in lowered for marker in code_markers):
-            return text
-    return None
-
-
-# Everything _CONTROL_CHAR_PATTERN covers except tab, newline and carriage
-# return. Built from ranges rather than written as a literal class so the source
-# of this file never contains a control character itself.
-_CODE_CONTROL_CHARS = "".join(
-    chr(code) for code in [*list(range(32)), 127] if code not in (0x09, 0x0A, 0x0D)
-)
-_CODE_CONTROL_CHAR_PATTERN = re.compile(f"[{re.escape(_CODE_CONTROL_CHARS)}]")
 
 
 def _extract_openai_text(payload: dict[str, Any]) -> str | None:

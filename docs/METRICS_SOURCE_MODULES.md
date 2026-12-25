@@ -1,8 +1,8 @@
 # Metrics Source Modules Reference
 
 Document number: TS-4.10
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers, Operators
 
@@ -15,7 +15,7 @@ The render worker and dashboard define no metrics of their own (the dashboard ex
 client library's default process metrics). Media spend is not a metric: it is recorded
 per production in the spend tables.
 
-## `services/api-gateway/api_gateway/main.py`
+## `services/api-gateway/api_gateway/gateway_metrics.py`
 
 | Metric | Type | Labels | Meaning |
 |---|---|---|---|

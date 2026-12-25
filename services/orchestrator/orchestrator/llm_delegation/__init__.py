@@ -1,36 +1,22 @@
-"""
-llm_delegation — LLM provider delegation package.
+"""Text model calls: which model a role uses, how it is asked and what comes back.
 
-This package was split out of the former 3,493-line ``llm_delegation.py``
-monolith (issue #186).  The public API is re-exported here so that existing
-``from orchestrator.llm_delegation import ...`` imports continue to resolve
-unchanged.
+- ``providers``: checks on the prompt, the circuit breaker, the main and fallback model.
+- ``openai_api``, ``anthropic_api``, ``gemini_api``, ``ollama_api``: one call each.
+- ``transport``: the request itself, its retries, and refusals for lack of credit.
+- ``agents``: each role's persona and recommended model.
+- ``config``: settings from the environment, and what holds for one request (keys, role).
+- ``health``: recent results per provider and the circuit breaker.
+- ``text``: reading the answer out of a reply.
+- ``metrics``: Prometheus counters.
 
-Module map
-----------
-- ``config``     : environment-derived provider settings, ContextVars
-                   (``current_mission_id`` / ``current_settings`` /
-                   ``current_agent_id``), retry constants, token-usage
-                   recording, and the shared agent-id validation sets.
-- ``text``       : prompt-safety text scrubbing, JSON/decision extraction,
-                   provider-response text extraction, and small formatting
-                   helpers shared across prompts and fallbacks.
-- ``health``     : provider health-sample ring buffer and the
-                   ``get_provider_health_summary`` telemetry view.
-- ``agents``     : agent persona resolution and per-agent LLM recommendations.
-- ``providers``  : HTTP transport with retry/backoff and the per-provider
-                   (OpenAI / Anthropic / Gemini) call + fallback chain.
-
-theStudio build-out PR 10 removed the software-factory prompt builders, normalizers,
-fallbacks and ``generate_*`` entry points; the studio calls agents through
-``providers._call_with_agent_system``.
+The studio asks through ``_call_with_agent_system``.
 """
 
 from __future__ import annotations
 
 # Re-exported transport modules so that tests which patch
 # ``llm_delegation.httpx`` / ``llm_delegation.asyncio`` reach the live call
-# sites in ``providers`` (which resolve them through the package — issue #186).
+# sites in ``transport`` (which resolves them through the package).
 import asyncio
 
 import httpx
@@ -41,6 +27,7 @@ from .agents import (
     _resolve_agent,
     _system_prompt_for_agent,
 )
+from .anthropic_api import _call_anthropic
 from .capabilities import (
     ModelCapabilities,
     confirm_capabilities_from_preflight,
@@ -51,7 +38,6 @@ from .capabilities import (
 from .config import (
     _LLM_MAX_RETRIES,
     _LLM_RETRY_BASE_SECONDS,
-    _PROMPT_CONTEXT_MAX_BYTES,
     ANTHROPIC_API_KEY,
     ANTHROPIC_BASE_URL,
     ANTHROPIC_TIMEOUT_SECONDS,
@@ -67,12 +53,10 @@ from .config import (
     OPENAI_TIMEOUT_SECONDS,
     PROMPT_GUARD_BLOCK_ENABLED,
     PROMPT_GUARD_BLOCK_LEVEL,
-    _record_usage_event,
     current_agent_id,
-    current_mission_id,
-    current_settings,
     current_vault_secrets,
 )
+from .gemini_api import _call_gemini
 from .health import (
     CIRCUIT_OPEN_SECONDS,
     CIRCUIT_OPEN_THRESHOLD,
@@ -85,16 +69,12 @@ from .health import (
     record_success,
     reset_circuit_breakers,
 )
+from .ollama_api import _call_ollama
+from .openai_api import _call_openai
 from .providers import (
-    _call_anthropic,
-    _call_gemini,
-    _call_ollama,
-    _call_openai,
     _call_provider,
     _call_with_agent_system,
     _call_with_recommendation,
-    _post_with_retry,
-    _retry_delay_for_response,
     check_user_input,
 )
 from .text import (
@@ -103,8 +83,8 @@ from .text import (
     _extract_decision_payload,
     _extract_gemini_text,
     _extract_openai_text,
-    extract_recovered_file_content,
 )
+from .transport import _post_with_retry, _retry_delay_for_response
 
 __all__ = [
     "ANTHROPIC_API_KEY",
@@ -127,8 +107,6 @@ __all__ = [
     "check_user_input",
     "confirm_capabilities_from_preflight",
     "current_agent_id",
-    "current_mission_id",
-    "current_settings",
     "current_vault_secrets",
     "get_circuit_state",
     "get_model_capabilities",

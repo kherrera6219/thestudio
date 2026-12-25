@@ -19,7 +19,7 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Any, Final
 
-from . import llm_cost_ledger, storage_spend
+from . import llm_pricing, storage_spend
 from .llm_delegation.config import current_billed_usage
 from .settings import load_settings
 from .studio import activity
@@ -28,7 +28,7 @@ LOGGER = logging.getLogger(__name__)
 
 # Pictures and sound travel inside the prompt as data URLs. Models bill them by content,
 # not by the length of the encoding.
-_ATTACHMENT: Final[re.Pattern[str]] = re.compile(r"data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=\s]+")
+_ATTACHMENT: Final[re.Pattern[str]] = re.compile(r"data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=]+")
 ATTACHMENT_TOKENS: Final[int] = 5_000
 # Room for the answer and the model's thinking, which is billed as output.
 RESERVED_OUTPUT_TOKENS: Final[int] = 8_192
@@ -43,7 +43,7 @@ def reservation_usd(provider: str, model: str, prompt: str) -> float:
     # The estimate reads four characters as one token.
     padded = text + " " * (attachments * ATTACHMENT_TOKENS * 4)
     return round(
-        llm_cost_ledger.estimate_call_cost_usd(
+        llm_pricing.estimate_call_cost_usd(
             provider=provider, model=model, prompt=padded, max_tokens=RESERVED_OUTPUT_TOKENS
         ),
         4,
@@ -56,7 +56,7 @@ def billed_usd(calls: list[dict[str, Any]], reserved: float) -> float:
     for call in calls:
         if call["provider"] in LOCAL_PROVIDERS:
             continue
-        cost = llm_cost_ledger.estimate_cost_with_cache_breakdown(**call)["cost_usd"]
+        cost = llm_pricing.estimate_cost_with_cache_breakdown(**call)["cost_usd"]
         total += reserved if cost is None else float(cost)
     return round(total, 4)
 

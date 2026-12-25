@@ -8,7 +8,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "api-gateway"))
 
-api_gateway_main = importlib.import_module("api_gateway.main")
+gateway_metrics = importlib.import_module("api_gateway.gateway_metrics")
+gateway_stream = importlib.import_module("api_gateway.stream_helpers")
 
 
 class _FakeRedis:
@@ -41,7 +42,7 @@ def test_decode_state_stream_event_parses_payload_and_envelope() -> None:
         "envelope": json.dumps({"topic": "fusion.requested", "producer": "orchestrator"}),
     }
 
-    decoded = api_gateway_main._decode_state_stream_event("10-0", fields)
+    decoded = gateway_stream.decode_state_stream_event("10-0", fields)
     assert decoded["stream_id"] == "10-0"
     assert decoded["event_type"] == "MISSION_RUNNING"
     assert decoded["mission_id"] == "mission-1"
@@ -54,21 +55,32 @@ def test_is_stream_event_allowed_filters_agent_and_mission() -> None:
     mission_event = {"event_type": "MISSION_RUNNING", "mission_id": "mission-1"}
     agent_event = {"event_type": "AGENT_HEARTBEAT", "mission_id": None}
 
-    assert api_gateway_main._is_stream_event_allowed(
+    assert gateway_stream.is_stream_event_allowed(
         mission_event,
         mission_id="mission-1",
         include_agent_events=True,
     )
-    assert not api_gateway_main._is_stream_event_allowed(
+    assert not gateway_stream.is_stream_event_allowed(
         mission_event,
         mission_id="mission-2",
         include_agent_events=True,
     )
-    assert not api_gateway_main._is_stream_event_allowed(
+    assert not gateway_stream.is_stream_event_allowed(
         agent_event,
         mission_id=None,
         include_agent_events=False,
     )
+
+
+_STREAM = {
+    "intake_stream": "missions.intake",
+    "state_stream": "missions.state",
+    "live_stream_count": 50,
+    "live_stream_block_ms": 5000,
+    "live_stream_keepalive_seconds": 15.0,
+    "live_stream_events": gateway_metrics.LIVE_STREAM_EVENTS,
+    "live_stream_errors": gateway_metrics.LIVE_STREAM_ERRORS,
+}
 
 
 def test_state_stream_sse_generator_emits_connected_and_filtered_event() -> None:
@@ -110,11 +122,12 @@ def test_state_stream_sse_generator_emits_connected_and_filtered_event() -> None
 
     async def _collect() -> list[str]:
         blocks: list[str] = []
-        generator = api_gateway_main._state_stream_sse_generator(
+        generator = gateway_stream.state_stream_sse_generator(
             fake_redis,
             mission_id="mission-1",
             include_agent_events=False,
             last_event_id=None,
+            **_STREAM,
         )
         try:
             async for block in generator:
@@ -137,11 +150,12 @@ def test_state_stream_sse_generator_reports_read_failure_event() -> None:
 
     async def _collect_one() -> list[str]:
         blocks: list[str] = []
-        generator = api_gateway_main._state_stream_sse_generator(
+        generator = gateway_stream.state_stream_sse_generator(
             fake_redis,
             mission_id=None,
             include_agent_events=True,
             last_event_id=None,
+            **_STREAM,
         )
         try:
             async for block in generator:

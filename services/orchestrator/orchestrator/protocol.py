@@ -7,12 +7,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from thefactory_common.tracing import inject_envelope_trace_context
-
 from shared_runtime.protocol import ProtocolValidationError as _SharedProtocolValidationError
 from shared_runtime.protocol import parse_date_time as _shared_parse_date_time
 from shared_runtime.protocol import to_event_priority as _to_event_priority
 from shared_runtime.protocol import validate_envelope as _shared_validate_envelope
+from shared_runtime.trace_context import inject_envelope_trace_context
 
 from .models import MissionRecord
 from .settings import Settings

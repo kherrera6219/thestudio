@@ -11,6 +11,9 @@ sys.path.insert(0, str(ROOT / "services" / "api-gateway"))
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 api_gateway_main = importlib.import_module("api_gateway.main")
+gateway_health = importlib.import_module("api_gateway.health")
+gateway_proxy = importlib.import_module("api_gateway.proxy")
+gateway_settings = importlib.import_module("api_gateway.settings")
 orchestrator_main = importlib.import_module("orchestrator.main")
 
 api_app = api_gateway_main.app
@@ -83,26 +86,11 @@ class FakeTask:
         return _cancelled().__await__()
 
 
-def _stub_gateway_create(monkeypatch) -> None:
-    async def _proxy_post_internal(path: str, *, json_body: dict[str, Any]) -> dict[str, Any]:
-        assert path == "/missions"
-        return {
-            "mission_id": json_body["mission_id"],
-            "prompt": json_body["prompt"],
-            "requested_target_language": json_body.get("requested_target_language"),
-            "metadata": json_body.get("metadata", {}),
-            "state": "QUEUED",
-            "created_at": json_body["created_at"],
-        }
-
-    monkeypatch.setattr(api_gateway_main, "_proxy_post_internal", _proxy_post_internal)
-
-
 def test_gateway_readyz_returns_503_on_dependency_failure(monkeypatch) -> None:
-    async def _dependency_status() -> dict[str, bool]:
+    async def _dependency_status(_app) -> dict[str, bool]:
         return {"orchestrator_healthy": False, "redis_healthy": True}
 
-    monkeypatch.setattr(api_gateway_main, "_dependency_status", _dependency_status)
+    monkeypatch.setattr(gateway_health, "dependency_status", _dependency_status)
     client = TestClient(api_app)
     response = client.get("/readyz")
     assert response.status_code == 503
@@ -110,10 +98,10 @@ def test_gateway_readyz_returns_503_on_dependency_failure(monkeypatch) -> None:
 
 
 def test_gateway_echoes_correlation_id_header(monkeypatch) -> None:
-    async def _dependency_status() -> dict[str, bool]:
+    async def _dependency_status(_app) -> dict[str, bool]:
         return {"orchestrator_healthy": True, "redis_healthy": True}
 
-    monkeypatch.setattr(api_gateway_main, "_dependency_status", _dependency_status)
+    monkeypatch.setattr(gateway_health, "dependency_status", _dependency_status)
     client = TestClient(api_app)
     response = client.get("/health", headers={"x-request-id": "gateway-correlation-123"})
 
@@ -155,7 +143,7 @@ def test_gateway_stream_state_endpoint(monkeypatch) -> None:
                 ]
             raise asyncio.CancelledError
 
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", True)
     stream_redis = StreamRedis()
     with TestClient(api_app) as client:
         api_app.state.redis = stream_redis
@@ -178,7 +166,7 @@ def test_gateway_stream_state_endpoint(monkeypatch) -> None:
 
 
 def test_gateway_stream_state_endpoint_requires_redis(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", True)
     with TestClient(api_app) as client:
         api_app.state.redis = None
         api_app.state.redis_ready = False

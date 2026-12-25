@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and integrators
@@ -84,7 +84,7 @@ Model-backed steps (Producer, rights review, script, benchmark) wait up to
 
 ## Orchestrator (`:8201`)
 
-Route modules: `routes/productions.py` (the studio), `routes/operations.py` (console
+Route modules: `routes/productions/` (the studio), `routes/operations.py` (console
 operations), `routes/internal.py` (heartbeats, maintenance, prompt registry) and `main.py`
 (health). Routes without a gateway twin (`/generate`, `/shoot`, `/qc`, `/render`,
 `/storyboard/generate`, `/shot-plan`, `/estimate`, takes) are step-by-step controls for
@@ -107,50 +107,50 @@ whole chain through `/produce`.
 | `POST` | `/internal/operations/alerts/{alert_id}/state` | `operations.py` | mutation | Persist an operator's acknowledge/resolve action on a synthetic alert. |
 | `GET` | `/internal/operations/events` | `operations.py` | internal | Recent studio events for the console feed. |
 | `GET` | `/internal/operations/summary` | `operations.py` | internal | Counts and health for Home. |
-| `GET` | `/internal/productions` | `productions.py` | internal | List productions (filter by status; paged). |
-| `POST` | `/internal/productions` | `productions.py` | mutation | Create a production (title, tier, optional brief and runtime). |
-| `GET` | `/internal/productions/{production_id}` | `productions.py` | internal | One production with brief, estimate, cap, spend and status. |
-| `PATCH` | `/internal/productions/{production_id}` | `productions.py` | mutation | Change title, status (allowed moves only), brief or metadata. |
-| `GET` | `/internal/productions/{production_id}/acts` | `productions.py` | internal | Each act's newest master, the decision on it, and the trailer. |
-| `POST` | `/internal/productions/{production_id}/acts/{act}/review` | `productions.py` | mutation | Screen one act: approve it, or send the film back with notes on that act. |
-| `POST` | `/internal/productions/{production_id}/apply-changes` | `productions.py` | mutation | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
-| `POST` | `/internal/productions/{production_id}/approve-estimate` | `productions.py` | mutation | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
-| `GET` | `/internal/productions/{production_id}/assets` | `productions.py` | internal | Assets of a production (filter by kind). |
-| `POST` | `/internal/productions/{production_id}/assets` | `productions.py` | mutation | Record an asset (tools and tests). |
-| `GET` | `/internal/productions/{production_id}/assets/{asset_id}/content` | `productions.py` | internal | The stored bytes of one asset, for the player. |
-| `GET` | `/internal/productions/{production_id}/bible` | `productions.py` | internal | The production's story and style bible, with each subject's reference images. |
-| `GET` | `/internal/productions/{production_id}/changes` | `productions.py` | internal | The notes still open, the plan that waits for an answer and what is left to spend. |
-| `POST` | `/internal/productions/{production_id}/changes` | `productions.py` | mutation | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
-| `GET` | `/internal/productions/{production_id}/status-sheet` | `productions.py` | internal | The status sheet the crew reads before each job: decided, done, open, next. |
-| `GET` | `/internal/productions/{production_id}/creative-record` | `productions.py` | internal | What a person decided about this film, in order, with dates and their own words. |
-| `POST` | `/internal/productions/{production_id}/cleanup` | `productions.py` | mutation | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
-| `GET` | `/internal/productions/{production_id}/estimate` | `productions.py` | internal | The runtime estimate and, after the script, the shot-list estimate. |
-| `POST` | `/internal/productions/{production_id}/generate` | `productions.py` | mutation | Generate one image, clip, voice line or music cue and record it as an asset. |
-| `POST` | `/internal/productions/{production_id}/lock-brief` | `productions.py` | mutation | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
-| `GET` | `/internal/productions/{production_id}/masters` | `productions.py` | internal | Rendered masters, newest first, with their technical check and the review history. |
-| `GET` | `/internal/productions/{production_id}/masters/{asset_id}/provenance` | `productions.py` | internal | A master's provenance manifest: ingredients, digests, AI label and disclosure step. |
-| `GET` | `/internal/productions/{production_id}/produce` | `productions.py` | internal | Where the studio's run stands: the last pipeline, QC and render reports. |
-| `POST` | `/internal/productions/{production_id}/produce` | `productions.py` | mutation | Run the studio on a locked brief: shoot, QC with redos, render. Stops for decisions. |
-| `POST` | `/internal/productions/{production_id}/producer` | `productions.py` | mutation | One turn of the Producer chat. Updates the draft brief and returns what is open. |
-| `POST` | `/internal/productions/{production_id}/qc` | `productions.py` | mutation | Creative QC every shot and regenerate the failures. |
-| `GET` | `/internal/productions/{production_id}/render` | `productions.py` | internal | The last render report and whether a render is running now. |
-| `POST` | `/internal/productions/{production_id}/render` | `productions.py` | mutation | Cut the shots into one master per shape. Runs in the background unless ``wait``. |
-| `POST` | `/internal/productions/{production_id}/review` | `productions.py` | mutation | Screening: approve the cut (delivered) or send it back with notes. |
-| `POST` | `/internal/productions/{production_id}/rights-review` | `productions.py` | mutation | Legal and Clearances reviews the current brief; the verdict binds to its digest. |
-| `POST` | `/internal/productions/{production_id}/script` | `productions.py` | mutation | The Story department writes and reviews the script for a locked brief. |
-| `GET` | `/internal/productions/{production_id}/shoot` | `productions.py` | internal | The last shoot report and whether a shoot is running now. |
-| `POST` | `/internal/productions/{production_id}/shoot` | `productions.py` | mutation | Generate references, then a clip per shot. Runs in the background unless ``wait``. |
-| `PUT` | `/internal/productions/{production_id}/shot-plan` | `productions.py` | mutation | Replace the scenes and shots (only before generation). |
-| `GET` | `/internal/productions/{production_id}/shots/{shot_id}/takes` | `productions.py` | internal | Takes of one shot. |
-| `POST` | `/internal/productions/{production_id}/shots/{shot_id}/takes` | `productions.py` | mutation | Record a take (tools and tests). |
-| `POST` | `/internal/productions/{production_id}/storyboard/generate` | `productions.py` | mutation | Generate the planned storyboard frames from the approved script, one image each. |
-| `PATCH` | `/internal/productions/{production_id}/takes/{take_id}` | `productions.py` | mutation | Change a take's status (select, reject). |
+| `GET` | `/internal/productions` | `productions/records.py` | internal | List productions (filter by status; paged). |
+| `POST` | `/internal/productions` | `productions/records.py` | mutation | Create a production (title, tier, optional brief and runtime). |
+| `GET` | `/internal/productions/{production_id}` | `productions/records.py` | internal | One production with brief, estimate, cap, spend and status. |
+| `PATCH` | `/internal/productions/{production_id}` | `productions/records.py` | mutation | Change title, status (allowed moves only), brief or metadata. |
+| `GET` | `/internal/productions/{production_id}/acts` | `productions/screening.py` | internal | Each act's newest master, the decision on it, and the trailer. |
+| `POST` | `/internal/productions/{production_id}/acts/{act}/review` | `productions/screening.py` | mutation | Screen one act: approve it, or send the film back with notes on that act. |
+| `POST` | `/internal/productions/{production_id}/apply-changes` | `productions/screening.py` | mutation | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
+| `POST` | `/internal/productions/{production_id}/approve-estimate` | `productions/writing.py` | mutation | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
+| `GET` | `/internal/productions/{production_id}/assets` | `productions/records.py` | internal | Assets of a production (filter by kind). |
+| `POST` | `/internal/productions/{production_id}/assets` | `productions/records.py` | mutation | Record an asset (tools and tests). |
+| `GET` | `/internal/productions/{production_id}/assets/{asset_id}/content` | `productions/screening.py` | internal | The stored bytes of one asset, for the player. |
+| `GET` | `/internal/productions/{production_id}/bible` | `productions/library.py` | internal | The production's story and style bible, with each subject's reference images. |
+| `GET` | `/internal/productions/{production_id}/changes` | `productions/screening.py` | internal | The notes still open, the plan that waits for an answer and what is left to spend. |
+| `POST` | `/internal/productions/{production_id}/changes` | `productions/screening.py` | mutation | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
+| `GET` | `/internal/productions/{production_id}/status-sheet` | `productions/library.py` | internal | The status sheet the crew reads before each job: decided, done, open, next. |
+| `GET` | `/internal/productions/{production_id}/creative-record` | `productions/library.py` | internal | What a person decided about this film, in order, with dates and their own words. |
+| `POST` | `/internal/productions/{production_id}/cleanup` | `productions/library.py` | mutation | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
+| `GET` | `/internal/productions/{production_id}/estimate` | `productions/briefing.py` | internal | The runtime estimate and, after the script, the shot-list estimate. |
+| `POST` | `/internal/productions/{production_id}/generate` | `productions/generation.py` | mutation | Generate one image, clip, voice line or music cue and record it as an asset. |
+| `POST` | `/internal/productions/{production_id}/lock-brief` | `productions/briefing.py` | mutation | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
+| `GET` | `/internal/productions/{production_id}/masters` | `productions/screening.py` | internal | Rendered masters, newest first, with their technical check and the review history. |
+| `GET` | `/internal/productions/{production_id}/masters/{asset_id}/provenance` | `productions/screening.py` | internal | A master's provenance manifest: ingredients, digests, AI label and disclosure step. |
+| `GET` | `/internal/productions/{production_id}/produce` | `productions/filming.py` | internal | Where the studio's run stands: the last pipeline, QC and render reports. |
+| `POST` | `/internal/productions/{production_id}/produce` | `productions/filming.py` | mutation | Run the studio on a locked brief: shoot, QC with redos, render. Stops for decisions. |
+| `POST` | `/internal/productions/{production_id}/producer` | `productions/briefing.py` | mutation | One turn of the Producer chat. Updates the draft brief and returns what is open. |
+| `POST` | `/internal/productions/{production_id}/qc` | `productions/filming.py` | mutation | Creative QC every shot and regenerate the failures. |
+| `GET` | `/internal/productions/{production_id}/render` | `productions/screening.py` | internal | The last render report and whether a render is running now. |
+| `POST` | `/internal/productions/{production_id}/render` | `productions/screening.py` | mutation | Cut the shots into one master per shape. Runs in the background unless ``wait``. |
+| `POST` | `/internal/productions/{production_id}/review` | `productions/screening.py` | mutation | Screening: approve the cut (delivered) or send it back with notes. |
+| `POST` | `/internal/productions/{production_id}/rights-review` | `productions/briefing.py` | mutation | Legal and Clearances reviews the current brief; the verdict binds to its digest. |
+| `POST` | `/internal/productions/{production_id}/script` | `productions/writing.py` | mutation | The Story department writes and reviews the script for a locked brief. |
+| `GET` | `/internal/productions/{production_id}/shoot` | `productions/filming.py` | internal | The last shoot report and whether a shoot is running now. |
+| `POST` | `/internal/productions/{production_id}/shoot` | `productions/filming.py` | mutation | Generate references, then a clip per shot. Runs in the background unless ``wait``. |
+| `PUT` | `/internal/productions/{production_id}/shot-plan` | `productions/records.py` | mutation | Replace the scenes and shots (only before generation). |
+| `GET` | `/internal/productions/{production_id}/shots/{shot_id}/takes` | `productions/records.py` | internal | Takes of one shot. |
+| `POST` | `/internal/productions/{production_id}/shots/{shot_id}/takes` | `productions/records.py` | mutation | Record a take (tools and tests). |
+| `POST` | `/internal/productions/{production_id}/storyboard/generate` | `productions/generation.py` | mutation | Generate the planned storyboard frames from the approved script, one image each. |
+| `PATCH` | `/internal/productions/{production_id}/takes/{take_id}` | `productions/records.py` | mutation | Change a take's status (select, reject). |
 | `GET` | `/internal/prompt-registry` | `internal.py` | internal | Return all registered versioned prompt assets. |
-| `GET` | `/internal/studio/benchmark` | `productions.py` | internal | Recent benchmark runs, newest first. |
-| `POST` | `/internal/studio/benchmark` | `productions.py` | mutation | Write and score the fixed test briefs, store the run, compare with the last one. |
-| `GET` | `/internal/studio/providers` | `productions.py` | internal | The configured media provider, its models, prices and commercial-use terms. |
-| `GET` | `/internal/studio/references` | `productions.py` | internal | Search earlier character and location references by name and description. |
-| `GET` | `/internal/studio/spend` | `productions.py` | internal | This month's settled and reserved generation spend against the monthly cap. |
+| `GET` | `/internal/studio/benchmark` | `productions/library.py` | internal | Recent benchmark runs, newest first. |
+| `POST` | `/internal/studio/benchmark` | `productions/library.py` | mutation | Write and score the fixed test briefs, store the run, compare with the last one. |
+| `GET` | `/internal/studio/providers` | `productions/generation.py` | internal | The configured media provider, its models, prices and commercial-use terms. |
+| `GET` | `/internal/studio/references` | `productions/library.py` | internal | Search earlier character and location references by name and description. |
+| `GET` | `/internal/studio/spend` | `productions/filming.py` | internal | This month's settled and reserved generation spend against the monthly cap. |
 | `GET` | `/livez` | `main.py` | open | Liveness probe — returns 200 as soon as the process can serve a request. |
 | `GET` | `/metrics` | `main.py` | open | Prometheus metrics. |
 | `GET` | `/readyz` | `main.py` | open | Strict readiness: database, Redis and protocol state. |

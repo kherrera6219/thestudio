@@ -1,0 +1,145 @@
+groups:
+  - name: thestudio-service-health
+    rules:
+      - alert: ApiGatewayDown
+        expr: up{job="api-gateway"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: API gateway is down
+          description: Prometheus cannot scrape api-gateway for 2 minutes.
+
+      - alert: OrchestratorDown
+        expr: up{job="orchestrator"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Orchestrator is down
+          description: Prometheus cannot scrape orchestrator for 2 minutes.
+
+      - alert: ProtocolBusMcpDown
+        expr: up{job="protocol-bus-mcp"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Protocol Bus MCP is down
+          description: Prometheus cannot scrape protocol-bus-mcp for 2 minutes.
+
+  - name: thestudio-api-errors
+    rules:
+      - alert: ApiGateway5xxRateHigh
+        expr: sum(rate(api_gateway_http_requests_total{status_code=~"5.."}[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: API gateway 5xx error rate is elevated
+          description: 5xx rate is above 0.1 req/s for 10 minutes.
+
+      - alert: Orchestrator5xxRateHigh
+        expr: sum(rate(orchestrator_http_requests_total{status_code=~"5.."}[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: Orchestrator 5xx error rate is elevated
+          description: 5xx rate is above 0.1 req/s for 10 minutes.
+
+  - name: thestudio-slo-burn
+    rules:
+      - alert: ApiGatewayErrorBudgetBurnFast
+        expr: (sum(rate(api_gateway_http_requests_total{status_code=~"5.."}[5m])) / clamp_min(sum(rate(api_gateway_http_requests_total[5m])), 0.001)) > 0.0144
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: API gateway is consuming error budget too quickly
+          description: API gateway 5xx burn rate is above 14.4x the 99.9% availability budget over 5 minutes.
+          runbook: docs/OPERATIONS_RUNBOOK.md
+
+      - alert: ApiGatewayErrorBudgetBurnSlow
+        expr: (sum(rate(api_gateway_http_requests_total{status_code=~"5.."}[1h])) / clamp_min(sum(rate(api_gateway_http_requests_total[1h])), 0.001)) > 0.006
+        for: 30m
+        labels:
+          severity: high
+        annotations:
+          summary: API gateway error budget burn is elevated
+          description: API gateway 5xx burn rate is above 6x the 99.9% availability budget over 1 hour.
+          runbook: docs/OPERATIONS_RUNBOOK.md
+
+      - alert: OrchestratorErrorBudgetBurnFast
+        expr: (sum(rate(orchestrator_http_requests_total{status_code=~"5.."}[5m])) / clamp_min(sum(rate(orchestrator_http_requests_total[5m])), 0.001)) > 0.0144
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Orchestrator is consuming error budget too quickly
+          description: Orchestrator 5xx burn rate is above 14.4x the 99.9% availability budget over 5 minutes.
+          runbook: docs/OPERATIONS_RUNBOOK.md
+
+      - alert: OrchestratorErrorBudgetBurnSlow
+        expr: (sum(rate(orchestrator_http_requests_total{status_code=~"5.."}[1h])) / clamp_min(sum(rate(orchestrator_http_requests_total[1h])), 0.001)) > 0.006
+        for: 30m
+        labels:
+          severity: high
+        annotations:
+          summary: Orchestrator error budget burn is elevated
+          description: Orchestrator 5xx burn rate is above 6x the 99.9% availability budget over 1 hour.
+          runbook: docs/OPERATIONS_RUNBOOK.md
+
+  - name: thestudio-production-lifecycle
+    rules:
+      - alert: ProductionStalled
+        expr: sum(studio_productions_active{status=~"in_production|in_review"}) > 0 and (time() - studio_production_last_transition_timestamp) > 7200
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: Productions in progress but no status change for over 2 hours
+          description: At least one production is in production or in review and no production has changed status for over two hours.
+          runbook: docs/OPERATIONS_RUNBOOK.md
+
+      - alert: ProductionCancellationsHigh
+        expr: increase(studio_production_outcomes_total{outcome="cancelled"}[1h]) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5 productions cancelled in the last hour
+          description: Productions are being cancelled at an unusual rate; check spend holds, rights refusals and provider errors.
+          runbook: docs/OPERATIONS_RUNBOOK.md
+
+  - name: thestudio-optional-data-plane
+    rules:
+      - alert: ObjectStorageAdapterNotReady
+        expr: max(orchestrator_optional_adapter_enabled{adapter="object_storage"}) > 0 and max(orchestrator_optional_adapter_ready{adapter="object_storage"}) < 1
+        for: 5m
+        labels:
+          severity: high
+        annotations:
+          summary: Object storage optional adapter is not ready
+          description: Object storage adapter is enabled but has reported not-ready for 5 minutes.
+          runbook: docs/runbooks/optional_data_plane_incident_runbook.md
+
+      - alert: ObjectStorageOperationErrorRateHigh
+        expr: (sum(rate(orchestrator_optional_adapter_operations_total{adapter="object_storage",status="error"}[10m])) / clamp_min(sum(rate(orchestrator_optional_adapter_operations_total{adapter="object_storage"}[10m])), 0.001)) > 0.05
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: Object storage error rate is elevated
+          description: The share of failed object storage calls is above 5% for 10 minutes.
+          runbook: docs/runbooks/optional_data_plane_incident_runbook.md
+
+      - alert: ObjectStorageOperationLatencyP95High
+        expr: histogram_quantile(0.95, sum by (le) (rate(orchestrator_optional_adapter_operation_latency_seconds_bucket{adapter="object_storage"}[10m]))) > 1.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Object storage latency p95 is elevated
+          description: p95 object storage latency is above 1.5s for 10 minutes.
+          runbook: docs/runbooks/optional_data_plane_incident_runbook.md

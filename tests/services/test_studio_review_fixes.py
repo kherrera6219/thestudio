@@ -20,9 +20,10 @@ gemini = importlib.import_module("orchestrator.studio.providers.gemini")
 spend = importlib.import_module("orchestrator.storage_spend")
 sp = importlib.import_module("orchestrator.storage_productions")
 engine = importlib.import_module("orchestrator.studio_shoot")
+jobs = importlib.import_module("orchestrator.studio_jobs")
 gen = importlib.import_module("orchestrator.studio_generation")
 rights = importlib.import_module("orchestrator.studio.rights")
-providers = importlib.import_module("orchestrator.llm_delegation.providers")
+anthropic_api = importlib.import_module("orchestrator.llm_delegation.anthropic_api")
 
 from test_studio_productions import client, db, pg_dsn  # noqa: F401
 from test_studio_shoot import (  # noqa: F401
@@ -33,7 +34,7 @@ from test_studio_shoot import (  # noqa: F401
     storage,
 )
 
-routes = importlib.import_module("orchestrator.routes.productions")  # after orchestrator.main
+routes = importlib.import_module("orchestrator.routes.productions._jobs")  # after orchestrator.main
 
 RATES = cost.Rates(video_per_second=0.5)
 REF = {"bytesBase64Encoded": "AA==", "mimeType": "image/png"}
@@ -83,11 +84,9 @@ def test_paid_job_settles_when_storage_fails(db, legal_clear, monkeypatch) -> No
 
     monkeypatch.setattr(gen, "store", refuse)
     media = mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="Pip")
-    with pytest.raises(engine.StorageUnavailable):
+    with pytest.raises(jobs.StorageUnavailable):
         asyncio.run(
-            engine.run_job(
-                None, _registry(_Provider(cost=0.7)), pid, media, {}, role="character_ref"
-            )
+            jobs.run_job(None, _registry(_Provider(cost=0.7)), pid, media, {}, role="character_ref")
         )
     assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(0.7)
     summary = spend.spend_summary(None)
@@ -106,7 +105,7 @@ def test_lost_provider_job_is_charged_and_unpaid_failure_released(
     for prompt, error in (("lost clip", mp.ProviderCharged), ("broken clip", mp.ProviderError)):
         media = mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt=prompt)
         with pytest.raises(error):
-            asyncio.run(engine.run_job(None, registry, pid, media, {}, role="clip"))
+            asyncio.run(jobs.run_job(None, registry, pid, media, {}, role="clip"))
     # Only the job the provider took is charged; the plain error is released.
     assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(0.6)
     assert spend.spend_summary(None)["open_jobs"] == 0
@@ -121,16 +120,16 @@ def test_one_job_holds_a_production() -> None:
             pass
 
     app = _App()
-    routes._claim(app, "p1", "pipeline")
+    routes.claim(app, "p1", "pipeline")
     with pytest.raises(routes.HTTPException) as info:
-        routes._claim(app, "p1", "shoot")
+        routes.claim(app, "p1", "shoot")
     assert info.value.status_code == 409 and "pipeline" in info.value.detail
-    routes._claim(app, "p2", "shoot")  # other productions are free
-    routes._release_claim(app, "p1", "shoot")  # not the holder: no effect
+    routes.claim(app, "p2", "shoot")  # other productions are free
+    routes.release_claim(app, "p1", "shoot")  # not the holder: no effect
     with pytest.raises(routes.HTTPException):
-        routes._claim(app, "p1", "render")
-    routes._release_claim(app, "p1", "pipeline")
-    routes._claim(app, "p1", "render")
+        routes.claim(app, "p1", "render")
+    routes.release_claim(app, "p1", "pipeline")
+    routes.claim(app, "p1", "render")
 
 
 # --- 4. Interrupted jobs close ----------------------------------------------------
@@ -174,8 +173,8 @@ def test_phrase_only_prompt_review_holds(monkeypatch) -> None:
 
 
 def test_anthropic_gets_inline_images_as_blocks() -> None:
-    assert providers._anthropic_media_parts("plain text") is None
-    parts = providers._anthropic_media_parts(
+    assert anthropic_api._anthropic_media_parts("plain text") is None
+    parts = anthropic_api._anthropic_media_parts(
         "Look: [data:image/jpeg;base64,QUJD] and [data:application/pdf;base64,QUJD] done"
     )
     assert parts[0] == {"type": "text", "text": "Look: ["}

@@ -11,6 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "api-gateway"))
 
 api_gateway_main = importlib.import_module("api_gateway.main")
+gateway_auth = importlib.import_module("api_gateway.auth")
+gateway_proxy = importlib.import_module("api_gateway.proxy")
+gateway_settings = importlib.import_module("api_gateway.settings")
 api_app = api_gateway_main.app
 
 
@@ -46,57 +49,57 @@ class _FakeAsyncClient:
 
 
 def test_extract_bearer_token() -> None:
-    assert api_gateway_main._extract_bearer_token("Bearer token-1") == "token-1"
-    assert api_gateway_main._extract_bearer_token("bearer token-2") == "token-2"
-    assert api_gateway_main._extract_bearer_token("Basic abc") is None
-    assert api_gateway_main._extract_bearer_token(None) is None
+    assert gateway_auth.extract_bearer_token("Bearer token-1") == "token-1"
+    assert gateway_auth.extract_bearer_token("bearer token-2") == "token-2"
+    assert gateway_auth.extract_bearer_token("Basic abc") is None
+    assert gateway_auth.extract_bearer_token(None) is None
 
 
 def test_claim_includes_required_role() -> None:
     claims = {"roles": ["read", "mutate"], "scope": "openid profile"}
-    assert api_gateway_main._claim_includes_required_role(claims, "mutate") is True
-    assert api_gateway_main._claim_includes_required_role(claims, "admin") is False
+    assert gateway_auth.claim_includes_required_role(claims, "mutate") is True
+    assert gateway_auth.claim_includes_required_role(claims, "admin") is False
 
 
 def test_require_operator_access_api_key_mode_requires_key(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "api_key")
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", False)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", False)
     # Missing key -> 401
     try:
-        api_gateway_main._require_operator_access(x_api_key=None, authorization=None)
+        gateway_auth.require_operator_access(x_api_key=None, authorization=None)
     except HTTPException as exc:
         assert exc.status_code == 401
     else:
         raise AssertionError("expected HTTPException for missing api key")
 
     # Unknown key -> 401
-    monkeypatch.setattr(api_gateway_main, "_gateway_api_key_roles", lambda: {"good-key": {"read"}})
+    monkeypatch.setattr(gateway_auth, "gateway_api_key_roles", lambda: {"good-key": {"read"}})
     try:
-        api_gateway_main._require_operator_access(x_api_key="bad-key", authorization=None)
+        gateway_auth.require_operator_access(x_api_key="bad-key", authorization=None)
     except HTTPException as exc:
         assert exc.status_code == 401
     else:
         raise AssertionError("expected HTTPException for unknown api key")
 
     # Valid key with read role -> allowed (no exception)
-    api_gateway_main._require_operator_access(x_api_key="good-key", authorization=None)
+    gateway_auth.require_operator_access(x_api_key="good-key", authorization=None)
 
 
 def test_require_operator_access_api_key_mode_bypass(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "api_key")
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", True)
     # Bypass short-circuits all auth.
-    api_gateway_main._require_operator_access(x_api_key=None, authorization=None)
+    gateway_auth.require_operator_access(x_api_key=None, authorization=None)
 
 
 def test_require_operator_access_oidc_mode_requires_bearer(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "oidc")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ISSUER_URL", "https://issuer.example")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", False)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "oidc")
+    monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "https://issuer.example")
+    monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", False)
     with TestClient(api_app):
         try:
-            api_gateway_main._require_operator_access(x_api_key=None, authorization=None)
+            gateway_auth.require_operator_access(x_api_key=None, authorization=None)
         except HTTPException as exc:
             assert exc.status_code == 401
         else:
@@ -104,19 +107,19 @@ def test_require_operator_access_oidc_mode_requires_bearer(monkeypatch) -> None:
 
 
 def test_require_operator_access_oidc_requires_operator_role(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "oidc")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ISSUER_URL", "https://issuer.example")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
-    monkeypatch.setattr(api_gateway_main, "OIDC_OPERATOR_ROLE", "observe")
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", False)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "oidc")
+    monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "https://issuer.example")
+    monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
+    monkeypatch.setattr(gateway_settings, "OIDC_OPERATOR_ROLE", "observe")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", False)
     monkeypatch.setattr(
-        api_gateway_main,
-        "_decode_oidc_token",
+        gateway_auth,
+        "decode_oidc_token",
         lambda _token: {"roles": ["mutate"]},
     )
     with TestClient(api_app):
         try:
-            api_gateway_main._require_operator_access(
+            gateway_auth.require_operator_access(
                 x_api_key=None,
                 authorization="Bearer test-token",
             )
@@ -127,24 +130,22 @@ def test_require_operator_access_oidc_requires_operator_role(monkeypatch) -> Non
 
 
 def test_require_operator_access_hybrid_allows_api_key(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "hybrid")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
-    monkeypatch.setattr(
-        api_gateway_main, "_gateway_api_key_roles", lambda: {"operator-key": {"read"}}
-    )
-    api_gateway_main._require_operator_access(x_api_key="operator-key", authorization=None)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "hybrid")
+    monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
+    monkeypatch.setattr(gateway_auth, "gateway_api_key_roles", lambda: {"operator-key": {"read"}})
+    gateway_auth.require_operator_access(x_api_key="operator-key", authorization=None)
 
 
 def test_require_operator_access_hybrid_rejects_unknown_api_key(monkeypatch) -> None:
     # Regression: hybrid mode's X-API-Key branch used to grant operator access
     # on ANY non-empty header with zero validation against configured gateway
-    # keys, unlike its api_key-mode sibling branch and _require_reader_access's
+    # keys, unlike its api_key-mode sibling branch and require_operator_access's
     # own hybrid-mode X-API-Key branch.
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "hybrid")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
-    monkeypatch.setattr(api_gateway_main, "_gateway_api_key_roles", lambda: {"good-key": {"read"}})
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "hybrid")
+    monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
+    monkeypatch.setattr(gateway_auth, "gateway_api_key_roles", lambda: {"good-key": {"read"}})
     try:
-        api_gateway_main._require_operator_access(x_api_key="not-a-real-key", authorization=None)
+        gateway_auth.require_operator_access(x_api_key="not-a-real-key", authorization=None)
     except HTTPException as exc:
         assert exc.status_code == 401
     else:
@@ -156,19 +157,19 @@ def test_operations_summary_requires_oidc_operator_role(monkeypatch) -> None:
         assert params is None
         return {"ok": True}
 
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "oidc")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ISSUER_URL", "https://issuer.example")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
-    monkeypatch.setattr(api_gateway_main, "OIDC_OPERATOR_ROLE", "observe")
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", False)
-    monkeypatch.setattr(api_gateway_main, "_proxy_get_internal", _fake_proxy_get_internal)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "oidc")
+    monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "https://issuer.example")
+    monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", True)
+    monkeypatch.setattr(gateway_settings, "OIDC_OPERATOR_ROLE", "observe")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", False)
+    monkeypatch.setattr(gateway_proxy, "get_internal", _fake_proxy_get_internal)
     with TestClient(api_app) as client:
         unauthorized = client.get("/v1/operations/summary")
         assert unauthorized.status_code == 401
 
         monkeypatch.setattr(
-            api_gateway_main,
-            "_decode_oidc_token",
+            gateway_auth,
+            "decode_oidc_token",
             lambda _token: {"roles": ["read"]},
         )
         forbidden = client.get(
@@ -178,8 +179,8 @@ def test_operations_summary_requires_oidc_operator_role(monkeypatch) -> None:
         assert forbidden.status_code == 403
 
         monkeypatch.setattr(
-            api_gateway_main,
-            "_decode_oidc_token",
+            gateway_auth,
+            "decode_oidc_token",
             lambda _token: {"roles": ["observe"]},
         )
         allowed = client.get(
@@ -192,10 +193,10 @@ def test_operations_summary_requires_oidc_operator_role(monkeypatch) -> None:
 
 def test_validate_startup_auth_config_oidc_requires_issuer(monkeypatch) -> None:
     # H-2: oidc mode without an issuer must fail startup.
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "oidc")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ISSUER_URL", "")
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "oidc")
+    monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "")
     try:
-        api_gateway_main._validate_startup_auth_config()
+        gateway_auth.validate_startup_auth_config()
     except RuntimeError as exc:
         assert "OIDC_ISSUER_URL" in str(exc)
     else:
@@ -204,16 +205,16 @@ def test_validate_startup_auth_config_oidc_requires_issuer(monkeypatch) -> None:
 
 def test_validate_startup_auth_config_hybrid_missing_audience_ok(monkeypatch) -> None:
     # H-2: hybrid mode without audience only warns (does not fail).
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "hybrid")
-    monkeypatch.setattr(api_gateway_main, "OIDC_AUDIENCE", "")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ISSUER_URL", "")
-    api_gateway_main._validate_startup_auth_config()
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "hybrid")
+    monkeypatch.setattr(gateway_settings, "OIDC_AUDIENCE", "")
+    monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "")
+    gateway_auth.validate_startup_auth_config()
 
 
 def test_validate_startup_auth_config_rejects_invalid_auth_mode(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "broken")
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "broken")
     try:
-        api_gateway_main._validate_startup_auth_config()
+        gateway_auth.validate_startup_auth_config()
     except RuntimeError as exc:
         assert "AUTH_MODE" in str(exc)
     else:
@@ -221,11 +222,11 @@ def test_validate_startup_auth_config_rejects_invalid_auth_mode(monkeypatch) -> 
 
 
 def test_validate_startup_auth_config_rejects_wildcard_cors_in_production(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "api_key")
-    monkeypatch.setattr(api_gateway_main, "ENVIRONMENT", "production")
-    monkeypatch.setattr(api_gateway_main, "CORS_ALLOW_ORIGINS", "https://app.example,*")
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(gateway_settings, "CORS_ALLOW_ORIGINS", "https://app.example,*")
     try:
-        api_gateway_main._validate_startup_auth_config()
+        gateway_auth.validate_startup_auth_config()
     except RuntimeError as exc:
         assert "CORS_ALLOW_ORIGINS" in str(exc)
     else:
@@ -236,12 +237,12 @@ def test_validate_startup_auth_config_rejects_admin_bypass_in_production(monkeyp
     # Regression: GATEWAY_ADMIN_BYPASS=true in production used to only log a
     # warning while leaving all operator route authorization disabled — it
     # must fail fast at startup like the adjacent CORS-wildcard check.
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "api_key")
-    monkeypatch.setattr(api_gateway_main, "ENVIRONMENT", "production")
-    monkeypatch.setattr(api_gateway_main, "CORS_ALLOW_ORIGINS", "https://app.example")
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(gateway_settings, "CORS_ALLOW_ORIGINS", "https://app.example")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", True)
     try:
-        api_gateway_main._validate_startup_auth_config()
+        gateway_auth.validate_startup_auth_config()
     except RuntimeError as exc:
         assert "GATEWAY_ADMIN_BYPASS" in str(exc)
     else:
@@ -249,10 +250,10 @@ def test_validate_startup_auth_config_rejects_admin_bypass_in_production(monkeyp
 
 
 def test_validate_startup_auth_config_allows_admin_bypass_outside_production(monkeypatch) -> None:
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "api_key")
-    monkeypatch.setattr(api_gateway_main, "ENVIRONMENT", "development")
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
-    api_gateway_main._validate_startup_auth_config()
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_settings, "ENVIRONMENT", "development")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", True)
+    gateway_auth.validate_startup_auth_config()
 
 
 def test_maintenance_routes_proxy_call_signatures(monkeypatch) -> None:
@@ -263,9 +264,9 @@ def test_maintenance_routes_proxy_call_signatures(monkeypatch) -> None:
         captured.append((path, json_body, params))
         return {"ok": True}
 
-    monkeypatch.setattr(api_gateway_main, "AUTH_MODE", "api_key")
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", True)
-    monkeypatch.setattr(api_gateway_main, "_proxy_post_internal", _fake_post_internal)
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", True)
+    monkeypatch.setattr(gateway_proxy, "post_internal", _fake_post_internal)
 
     with TestClient(api_app) as client:
         diag = client.post("/v1/maintenance/diagnostics")
@@ -289,13 +290,13 @@ def test_read_and_write_rate_limits_use_separate_buckets() -> None:
     exhausted the allowance and mission creation returned 429 -- an open browser
     tab denying service to every other client, including the live test suite.
     """
-    import api_gateway.main as gateway
+    from api_gateway import rate_limit
 
-    assert gateway.API_READ_RATE_LIMIT_PER_MINUTE > gateway.API_RATE_LIMIT_PER_MINUTE, (
-        "read budget must exceed the write budget or polling still starves writes"
-    )
-    assert "GET" in gateway._SAFE_METHODS
-    assert "POST" not in gateway._SAFE_METHODS, (
+    assert (
+        gateway_settings.API_READ_RATE_LIMIT_PER_MINUTE > gateway_settings.API_RATE_LIMIT_PER_MINUTE
+    ), "read budget must exceed the write budget or polling still starves writes"
+    assert "GET" in rate_limit.SAFE_METHODS
+    assert "POST" not in rate_limit.SAFE_METHODS, (
         "mission creation must stay on the tighter write budget"
     )
 
@@ -304,7 +305,7 @@ def test_rate_limit_bucket_is_part_of_the_redis_key() -> None:
     """Separate limits are meaningless if both increment the same counter."""
     import asyncio
 
-    import api_gateway.main as gateway
+    from api_gateway import rate_limit
 
     keys: list[str] = []
 
@@ -317,8 +318,8 @@ def test_rate_limit_bucket_is_part_of_the_redis_key() -> None:
             return None
 
     async def _exercise() -> None:
-        await gateway._check_rate_limit(_Redis(), "same-caller", limit=10, bucket="read")
-        await gateway._check_rate_limit(_Redis(), "same-caller", limit=10, bucket="write")
+        await rate_limit.check_rate_limit(_Redis(), "same-caller", limit=10, bucket="read")
+        await rate_limit.check_rate_limit(_Redis(), "same-caller", limit=10, bucket="write")
 
     asyncio.run(_exercise())
     assert len(keys) == 2 and keys[0] != keys[1], keys
@@ -328,13 +329,13 @@ def test_validate_startup_auth_config_rejects_disabled_oidc_operator_routes_in_p
     monkeypatch,
 ) -> None:
     """F5: Production hybrid/oidc modes cannot disable OIDC_ENFORCE_OPERATOR_ROUTES."""
-    monkeypatch.setattr(api_gateway_main, "ENVIRONMENT", "production")
-    monkeypatch.setattr(api_gateway_main, "CORS_ALLOW_ORIGINS", "https://app.example")
-    monkeypatch.setattr(api_gateway_main, "GATEWAY_ADMIN_BYPASS", False)
-    monkeypatch.setattr(api_gateway_main, "OIDC_ISSUER_URL", "https://issuer.example")
-    monkeypatch.setattr(api_gateway_main, "OIDC_ENFORCE_OPERATOR_ROUTES", False)
+    monkeypatch.setattr(gateway_settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(gateway_settings, "CORS_ALLOW_ORIGINS", "https://app.example")
+    monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", False)
+    monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "https://issuer.example")
+    monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", False)
 
     for mode in ("hybrid", "oidc"):
-        monkeypatch.setattr(api_gateway_main, "AUTH_MODE", mode)
+        monkeypatch.setattr(gateway_settings, "AUTH_MODE", mode)
         with pytest.raises(RuntimeError, match="OIDC_ENFORCE_OPERATOR_ROUTES"):
-            api_gateway_main._validate_startup_auth_config()
+            gateway_auth.validate_startup_auth_config()

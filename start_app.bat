@@ -1,10 +1,8 @@
 @echo off
 cd /d "%~dp0"
-set "CONDENSED_MODE=false"
 set "BACKEND_ONLY=false"
 set "DEV_MODE=false"
 for %%a in (%*) do (
-    if /I "%%~a"=="--condensed" set "CONDENSED_MODE=true"
     if /I "%%~a"=="--backend-only" set "BACKEND_ONLY=true"
     if /I "%%~a"=="--dev" set "DEV_MODE=true"
 )
@@ -14,32 +12,10 @@ echo   Starting Mission Control Application Stack
 echo ==============================================
 echo.
 
-:: Guard against starting a topology that conflicts with what is already
-:: running. Bringing up the condensed (base-file-only) form against a live
-:: full-dedicated stack desyncs its 41 dedicated agent containers.
-if "%CONDENSED_MODE%"=="true" (
-    set "REQUESTED_TOPOLOGY=condensed"
-) else (
-    set "REQUESTED_TOPOLOGY=full-dedicated"
-)
-python scripts\compose_topology.py --requested %REQUESTED_TOPOLOGY%
-if errorlevel 1 (
-    echo.
-    echo Aborting: refusing to start a mismatched compose topology.
-    echo Stop the running stack first, or start the topology that is already up.
-    pause
-    exit /b 1
-)
-echo.
-
 echo [1/2] Starting backend services via Docker...
 where make >nul 2>nul
 if not errorlevel 1 (
-    if "%CONDENSED_MODE%"=="true" (
-        call make up-condensed
-    ) else (
-        call make up
-    )
+    call make up
 ) else (
     echo GNU Make was not found on PATH; using the Windows fallback.
     if not defined PGBOUNCER_HOST_PORT (
@@ -50,11 +26,7 @@ if not errorlevel 1 (
     if errorlevel 1 goto backend_failed
     powershell -ExecutionPolicy Bypass -File scripts\generate_dev_tls_certs.ps1
     if errorlevel 1 goto backend_failed
-    if "%CONDENSED_MODE%"=="true" (
-        docker compose --env-file .env -f deploy\docker-compose.yaml up -d --build
-    ) else (
-        docker compose --env-file .env -f deploy\docker-compose.yaml up -d --build
-    )
+    docker compose --env-file .env -f deploy\docker-compose.yaml up -d --build
 )
 if errorlevel 1 goto backend_failed
 echo.

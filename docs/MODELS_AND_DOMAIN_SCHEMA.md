@@ -1,8 +1,8 @@
 # Domain Models Reference
 
 Document number: TS-3.06
-Document version: 2.1
-Last updated: 2026-12-24
+Document version: 2.2
+Last updated: 2026-12-25
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -78,7 +78,7 @@ reviewer, `specialist`, `support`), `specialties` and `runtime_class`. Plus
 `STUDIO_MODEL_TIER` (flagship, advanced, economy), `ONLINE_IN_BUILD_PR` and
 `SHOT_SPECIALIST_BY_STYLE`.
 
-## Request bodies (`routes/productions.py`)
+## Request bodies (`routes/productions/`)
 
 | Model | Used by | Fields |
 |---|---|---|
