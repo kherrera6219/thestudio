@@ -7,6 +7,8 @@ Covers:
 
 import importlib
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -70,9 +72,15 @@ class FakeConn:
     def __init__(self, cursor: FakeCursor) -> None:
         self._cursor = cursor
         self.returned_to_pool = False
+        self.transactions = 0
 
     def cursor(self) -> FakeCursor:
         return self._cursor
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        self.transactions += 1
+        yield
 
     def __enter__(self) -> FakeConn:
         return self
@@ -151,6 +159,7 @@ def test_get_connection_borrows_and_returns(monkeypatch):
     with storage_core.get_connection() as borrowed:
         assert borrowed is conn
         assert pool.borrow_count == 1
+        assert conn.transactions == 1  # the whole block is one transaction
         assert not conn.returned_to_pool
 
     # On block exit the connection is handed back to the pool.

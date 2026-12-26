@@ -15,8 +15,8 @@ import socket
 import subprocess
 import sys
 import tempfile
-from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -293,22 +293,20 @@ def pg_dsn():
 
 
 @pytest.fixture
-def db(pg_dsn, monkeypatch):
+def db(pg_dsn):
+    """The app's own connection pool, so tests get its real transaction behavior."""
     import psycopg
 
-    @contextmanager
-    def _connection():
-        with psycopg.connect(pg_dsn) as conn:
-            yield conn
-
-    monkeypatch.setattr(sp, "get_connection", _connection)
-    for module in ("storage_spend", "storage_benchmark", "storage_knowledge", "storage_changes"):
-        monkeypatch.setattr(
-            importlib.import_module(f"orchestrator.{module}"), "get_connection", _connection
-        )
+    core = importlib.import_module("orchestrator.storage_core")
     with psycopg.connect(pg_dsn) as conn:
         conn.execute("TRUNCATE productions, studio_benchmark_runs, knowledge_packs CASCADE")
-    return _connection
+        conn.execute("TRUNCATE studio_spend_reservations")
+    core.close_connection_pool()
+    core.init_connection_pool(
+        SimpleNamespace(postgres_url=pg_dsn, db_pool_min_size=1, db_pool_max_size=10)
+    )
+    yield core.get_connection
+    core.close_connection_pool()
 
 
 def _make(db, **overrides):
