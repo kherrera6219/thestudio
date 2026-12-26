@@ -1087,7 +1087,7 @@
   },
   "info": {
     "title": "theStudio Orchestrator",
-    "version": "0.3.0"
+    "version": "2.4.0"
   },
   "openapi": "3.1.0",
   "paths": {

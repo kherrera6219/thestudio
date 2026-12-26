@@ -1,6 +1,6 @@
 [project]
 name = "thestudio"
-version = "2.2.0"
+version = "2.4.0"
 description = "theStudio: AI movie studio for productions from a brief to a finished master"
 requires-python = ">=3.14"
 license = { text = "MIT" }

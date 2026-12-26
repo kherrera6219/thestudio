@@ -8,6 +8,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from shared_runtime.version import build_info
+
 
 def build_system_router(
     *,
@@ -37,6 +39,8 @@ def build_system_router(
         return {
             "ready": True,
             "service": "api-gateway",
+            # The desktop app restarts services whose version or build is not its own.
+            **build_info(),
             **dependency_status,
         }
 

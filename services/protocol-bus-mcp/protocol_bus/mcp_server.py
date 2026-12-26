@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from shared_runtime import protocol as protocol_guard
 from shared_runtime.agent_auth import verify_agent_message
 from shared_runtime.logging_config import configure_logging
+from shared_runtime.version import VERSION
 
 from .tracing import configure_tracing
 
@@ -433,7 +434,7 @@ async def lifespan(app: FastAPI):
                     await result
 
 
-app = FastAPI(title="theStudio Protocol Bus MCP", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="theStudio Protocol Bus MCP", version=VERSION, lifespan=lifespan)
 configure_tracing(app, service_name="protocol-bus-mcp")
 
 

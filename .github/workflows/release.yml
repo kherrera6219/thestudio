@@ -29,6 +29,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/verify_release_tag.sh "${GITHUB_REF_NAME}"
 
+      - name: Check that the tag is the version in the code
+        run: python3 scripts/sync_version.py --check --tag "${GITHUB_REF_NAME}"
+
       - name: Verify live-stack gate workflow and strict readiness env support
         run: |
           test -f .github/workflows/live-stack-gate.yml
@@ -123,6 +126,12 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
+      - name: Read the version and commit for the image labels
+        id: app
+        run: |
+          echo "version=${GITHUB_REF_NAME#v}" >> "${GITHUB_OUTPUT}"
+          echo "commit=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+
       - name: Build and push ${{ matrix.service }}
         id: build
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
@@ -130,6 +139,9 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           push: true
+          build-args: |
+            APP_VERSION=${{ steps.app.outputs.version }}
+            APP_COMMIT=${{ steps.app.outputs.commit }}
           tags: |
             ghcr.io/${{ github.repository_owner }}/thestudio-${{ matrix.service }}:${{ github.ref_name }}
             ghcr.io/${{ github.repository_owner }}/thestudio-${{ matrix.service }}:latest
@@ -173,13 +185,6 @@ jobs:
       - name: Install dependencies
         working-directory: apps/mission-control
         run: npm ci
-
-      # The installed app pulls images tagged "v" + its own version
-      # (electron/factory-stack.ts), so the package version must be the tag.
-      - name: Stamp release version
-        working-directory: apps/mission-control
-        shell: bash
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
 
       # With a code-signing certificate in the CSC_LINK and CSC_KEY_PASSWORD secrets the
       # installer is signed. Without one it is built unsigned, and Windows warns about it.

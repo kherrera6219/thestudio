@@ -5,6 +5,13 @@
 # with a theFactory checkout on the same machine (both live in a `deploy/` dir).
 name: thestudio
 
+# What the images report about themselves; the desktop app compares it with its own build.
+# scripts/sync_version.py writes the version. `make up`, start_app.bat and
+# scripts/preload_desktop_images.py --build set APP_COMMIT to the checkout's git commit.
+x-build-args: &build-args
+  APP_VERSION: "2.4.0"
+  APP_COMMIT: ${APP_COMMIT:-unknown}
+
 x-common-service: &common-service
   restart: unless-stopped
   security_opt:
@@ -236,6 +243,7 @@ services:
     build:
       context: ..
       dockerfile: services/orchestrator/Dockerfile
+      args: *build-args
     environment:
       <<: *studio-role-service-keys
       REDIS_URL: rediss://:${REDIS_PASSWORD:-CHANGE_ME_local_dev_redis_password_32chars}@redis:6380/0?ssl_cert_reqs=required&ssl_ca_certs=/run/redis-certs/ca.crt
@@ -372,6 +380,7 @@ services:
     build:
       context: ..
       dockerfile: services/render-worker/Dockerfile
+      args: *build-args
     environment:
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
       RENDER_TIMEOUT_SECONDS: ${RENDER_TIMEOUT_SECONDS:-1800}
@@ -419,6 +428,7 @@ services:
     build:
       context: ..
       dockerfile: services/api-gateway/Dockerfile
+      args: *build-args
     environment:
       ORCHESTRATOR_URL: http://orchestrator:8001
       REDIS_URL: rediss://:${REDIS_PASSWORD:-CHANGE_ME_local_dev_redis_password_32chars}@redis:6380/0?ssl_cert_reqs=required&ssl_ca_certs=/run/redis-certs/ca.crt
@@ -510,6 +520,7 @@ services:
     build:
       context: ..
       dockerfile: services/protocol-bus-mcp/Dockerfile
+      args: *build-args
     environment:
       REDIS_URL: rediss://:${REDIS_PASSWORD:-CHANGE_ME_local_dev_redis_password_32chars}@redis:6380/0?ssl_cert_reqs=required&ssl_ca_certs=/run/redis-certs/ca.crt
       MCP_PORT: 8090
@@ -550,6 +561,7 @@ services:
     build:
       context: ..
       dockerfile: services/dashboard/Dockerfile
+      args: *build-args
     environment:
       API_GATEWAY_URL: http://api-gateway:8000
       DASHBOARD_PORT: 8080
@@ -575,7 +587,9 @@ services:
 
   mission-control:
     <<: [*common-service, *runtime-service-hardening]
-    build: ../apps/mission-control
+    build:
+      context: ../apps/mission-control
+      args: *build-args
     environment:
       NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_GATEWAY_HOST_PORT:-8200}
       MISSION_API_BASE_URL: http://api-gateway:8000

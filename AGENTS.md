@@ -123,6 +123,9 @@ PR 10e.
 - [ ] `make lint`, `make test` (coverage gates), `make test-ui` pass; e2e runs in CI.
 - [ ] Gateway route changes: `python scripts/export_openapi.py`, then
       `cd apps/mission-control && npm run gen:api`, in that order.
+- [ ] Version changes: `python scripts/sync_version.py --set X.Y.Z` (source: `pyproject.toml`),
+      then the two commands above. Never type the version anywhere else; services read
+      `shared_runtime/version.py`.
 - [ ] Docs updated with the code (`CHANGELOG.md`, `docs/STUDIO_FOUNDATION.md`, this file).
 - [ ] Content rules, spend gates, key handling and the render-worker boundary not weakened.
 
@@ -157,6 +160,7 @@ PR 10e.
 - `make test`: pytest with coverage gates (line ≥ 80%, branch ≥ 70%, mixed ≥ 80%, module
   floors in the Makefile and `ci.yml`, kept in step).
 - `make test-ui`: console TypeScript checks and Vitest.
+- `make desktop-images`: build this checkout's images for the installed desktop app.
 - `make audit`: production checklist audit.
 - `make agent-keys`: write per-role service keys to an ignored env file.
 - Console dev: `cd apps/mission-control && npm run dev`.
