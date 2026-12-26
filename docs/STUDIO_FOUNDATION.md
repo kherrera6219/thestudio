@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.15
+Document version: 2.16
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -243,6 +243,7 @@ Producer chat, writing, Legal, QC) reserve and settle the same way from the toke
 provider reports, or at the estimate when the answer to a sent call is lost
 (`studio_text_spend.py`), also while the brief is a draft; the benchmark
 counts toward the monthly cap alone.
+A request that is sent twice with one `Idempotency-Key` reserves once (V028, `idempotency.py`).
 `GET /internal/studio/spend?period=YYYY-MM` shows settled, held and remaining spend.
 
 ## Render, masters and screening (build-out PR 7)

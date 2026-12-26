@@ -11,6 +11,11 @@ const WORK: Record<string, string> = {
   qc: "Quality check",
   script: "Script writing",
   storyboard: "Storyboard",
+  producer: "The Producer's answer",
+  rights: "Rights check",
+  notes: "Reading the notes",
+  render: "Cutting the film",
+  benchmark: "Benchmark",
 };
 
 const KEY_CHANGES: Record<string, string> = {

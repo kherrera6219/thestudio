@@ -22,6 +22,7 @@ function changes(over: Partial<StudioChanges> = {}): StudioChanges {
     plan: null,
     budget: { cost_cap_usd: 10, spent_usd: 4, reserved_usd: 0, left_usd: 6, monthly_left_usd: null },
     busy: null,
+    step_problem: null,
     ...over,
   };
 }
@@ -249,6 +250,13 @@ describe("deciding", () => {
 });
 
 describe("changes from the notes", () => {
+  const unread = (how: "failed" | "stopped", error: string, text = "") => ({
+    kind: "notes",
+    how,
+    error,
+    at: AT,
+    asked: { text, picked: false },
+  });
   const sentBack = masters([master("m1")], { status: "in_production" });
 
   async function planned(over: Partial<StudioChanges>, routes: Parameters<typeof serve>[0] = {}) {
@@ -258,16 +266,49 @@ describe("changes from the notes", () => {
   }
 
   it("reads waiting notes when asked, and says when that failed", async () => {
-    const reading = later<unknown>();
-    await planned(
-      { open_notes: [{ decision: "changes", at: AT, notes: "Slower" }] },
-      { [`POST ${PATH}/changes`]: () => reading.promise },
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const open_notes = [{ decision: "changes" as const, at: AT, notes: "Slower" }];
+    const server = await planned(
+      { open_notes },
+      {
+        [`POST ${PATH}/changes`]: () => {
+          server.set(`GET ${PATH}/changes`, changes({ open_notes, busy: "notes" }));
+          return { production_id: "prod-1", kind: "notes", running: true, status: "started" };
+        },
+      },
     );
     await userEvent.click(await button("Work out the changes"));
     expect(await screen.findByText(/The Director is reading your notes/)).toBeVisible();
-    reading.answer(refuse(502, "No model answered"));
+    expect(await button("Stop")).toBeVisible();
+    server.set(`GET ${PATH}/changes`, changes({ open_notes, step_problem: unread("failed", "No model answered") }));
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(await screen.findByRole("alert")).toHaveTextContent("No model answered");
     expect(await button("Work out the changes")).toBeEnabled();
+    expect(await notes()).toHaveValue("");
+  });
+
+  it("goes on reading after a reload, and then shows the changes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server = await planned({ busy: "notes" });
+    expect(await screen.findByText(/The Director is reading your notes/)).toBeVisible();
+    server.set(`GET ${PATH}/changes`, changes({ plan: plan([change("a")]) }));
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(await screen.findByText("Total: about $2.00")).toBeVisible();
+    expect(server.sent(`POST ${PATH}/changes`)).toEqual([]);
+  });
+
+  it("puts a note that was not saved back in the box", async () => {
+    await planned({ step_problem: unread("stopped", "", "Trim the end") });
+    expect(await screen.findByText(/Your notes were not read to the end/)).toBeVisible();
+    expect(await notes()).toHaveValue("Trim the end");
+  });
+
+  it("notices the changes that another window asked for", async () => {
+    const server = await planned({ open_notes: [{ decision: "changes", at: AT, notes: "Slower" }] });
+    await button("Work out the changes");
+    server.set(`GET ${PATH}/changes`, changes({ plan: plan([change("a")]) }));
+    window.dispatchEvent(new Event("focus"));
+    expect(await screen.findByText("Total: about $2.00")).toBeVisible();
   });
 
   it("makes only the changes that stay ticked", async () => {
@@ -361,7 +402,7 @@ describe("changes from the notes", () => {
   it("stops the studio while it works on the changes", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const job = { kind: "changes", step: "filming the shots", started_at: AT };
+    const job = { kind: "changes", step: "filming the shots", started_at: AT, asked: { text: "", picked: false } };
     const server = room("in_production", sentBack, {
       [`GET ${PATH}/changes`]: changes({ busy: "changes" }),
       [`POST ${PATH}/stop`]: { ...job, stop_requested_at: AT, stop_now: false, waiting_for: 1 },

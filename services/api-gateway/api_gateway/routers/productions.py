@@ -443,6 +443,15 @@ def build_productions_router() -> APIRouter:
         _mutate(x_api_key, authorization)
         return await _post("/internal/studio/benchmark", body.model_dump(), slow=True)
 
+    @router.post("/v1/studio/benchmark/stop")
+    async def stop_benchmark(
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        """Make no more calls for the benchmark that runs. It is not scored."""
+        _mutate(x_api_key, authorization)
+        return await _post("/internal/studio/benchmark/stop", {})
+
     @router.get("/v1/productions/{production_id}/acts")
     async def acts(
         production_id: str,

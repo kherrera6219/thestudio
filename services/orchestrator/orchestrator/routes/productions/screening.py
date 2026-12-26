@@ -28,12 +28,14 @@ from ...job_keeper import Held
 from ...studio import production_records as pr
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 from ._jobs import (
+    NO_WAIT_DEP,
     claim,
     failure_message,
-    holding,
     media_clients,
+    run_step,
     running_kind,
     start_run,
+    step_problem,
 )
 from ._shared import ONE_MODE_DEP, call, route_id, with_vault
 
@@ -272,7 +274,8 @@ async def get_changes(
     pid = route_id(production_id, "production_id")
     busy = await running_kind(request, pid)  # before the report, as in get_shoot
     current = await call(request, studio_changes.state, pid)
-    return {**current, "busy": busy}
+    problem = None if busy else await call(request, storage_jobs.broken_step, pid)
+    return {**current, "busy": busy, "step_problem": step_problem(current["status"], problem)}
 
 
 @router.post("/internal/productions/{production_id}/changes", dependencies=[ONE_MODE_DEP])
@@ -280,27 +283,35 @@ async def plan_changes(
     request: Request,
     production_id: str,
     payload: ChangePlanRequest,
+    no_wait: bool = NO_WAIT_DEP,
     _: AuthContext = MUTATION_AUTH_DEP,
-) -> dict[str, Any]:
+) -> Any:
     """Turn the open screening notes into a priced plan. Nothing is changed or generated yet."""
     pid = route_id(production_id, "production_id")
     try:
         registry = studio_generation.registry_for(payload.vault)
     except LookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc).strip("'\"")) from exc
+
+    async def read_notes() -> None:
+        if payload.notes.strip():
+            await call(request, studio_changes.add_note, pid, payload.notes)
+        await with_vault(
+            payload.vault,
+            lambda: studio_changes.make_plan(request.app.state.settings, pid, registry),
+        )
+
+    asked = {"notes": payload.notes} if payload.notes.strip() else None
     try:
-        async with holding(request.app, pid, "notes"):
-            if payload.notes.strip():
-                await call(request, studio_changes.add_note, pid, payload.notes)
-            await with_vault(
-                payload.vault,
-                lambda: studio_changes.make_plan(request.app.state.settings, pid, registry),
-            )
+        started = await run_step(request, pid, "notes", no_wait, read_notes, asked)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
     except pr.ProductionError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return {**await call(request, studio_changes.state, pid), "busy": None}
+    if started:
+        return started
+    current = await call(request, studio_changes.state, pid)
+    return {**current, "busy": None, "step_problem": None}
 
 
 async def _agreed(request: Request, held: Held, payload: ApplyChangesRequest) -> dict[str, Any]:

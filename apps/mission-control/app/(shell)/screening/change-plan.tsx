@@ -25,6 +25,7 @@ export function ChangePlan({
 }: {
   productionId: string;
   changes: StudioChanges;
+  /** The Director is reading the notes, asked here or in another window. */
   planning: boolean;
   disabled: boolean;
   onPlan: () => void;
@@ -40,9 +41,15 @@ export function ChangePlan({
 
   if (planning) {
     return (
-      <p role="status" className="muted">
-        The Director is reading your notes and working out which shots they change...
-      </p>
+      <>
+        <p role="status" className="muted">
+          The Director is reading your notes and working out which shots they change... You don&apos;t need to stay on
+          this page.
+        </p>
+        {changes.busy === "notes" && (
+          <StopRun productionId={productionId} job={job} kind="notes" onChange={onStop} />
+        )}
+      </>
     );
   }
   if (changes.busy) {

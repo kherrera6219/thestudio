@@ -70,7 +70,7 @@ async def request_metrics_and_audit(request: Request, call_next):
     status_code = "500"
     trace_id = current_trace_id()
     correlation_id = api_errors.request_id_of(request.scope)
-    who = caller.begin(correlation_id)
+    who = caller.begin(correlation_id, request.headers)
     try:
         response = await call_next(request)
         status_code = str(response.status_code)

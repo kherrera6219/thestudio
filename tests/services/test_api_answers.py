@@ -20,7 +20,14 @@ from fastapi.testclient import TestClient
 from pydantic import TypeAdapter, ValidationError
 
 from shared_runtime import api_answers
-from shared_runtime.api_models import ANSWERS, FILES, PUBLIC, internal_operation
+from shared_runtime.api_models import (
+    ANSWERS,
+    FILES,
+    PUBLIC,
+    STARTED,
+    StepStarted,
+    internal_operation,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 gateway = importlib.import_module("api_gateway.main")
@@ -104,11 +111,12 @@ def test_every_recorded_answer_fits(operation) -> None:
     recorded = json.loads(
         (ROOT / "tests" / "contracts" / contract.file_name(operation)).read_text("utf-8")
     )
-    adapter = TypeAdapter(ANSWERS[operation])
     tried = 0
     for name, case in recorded["cases"].items():
         if case["status"] >= 300:
             continue
+        started = operation in STARTED and case["status"] == 202
+        adapter = TypeAdapter(StepStarted if started else ANSWERS[operation])
         for value in (v for full in (True, False) for v in _values(case["body"], full=full)):
             tried += 1
             try:
@@ -252,3 +260,11 @@ def test_a_route_may_send_a_response_of_its_own() -> None:
     assert client.get("/v1/studio/spend").status_code == 202
     with pytest.raises(api_answers.AnswerMisfit, match="status: missing"):
         client.get("/")
+
+
+def test_only_a_slow_step_may_answer_that_it_was_started() -> None:
+    started = {"production_id": "p1", "kind": "script", "running": True, "status": "started"}
+    assert set(ANSWERS) > STARTED
+    for operation in STARTED:
+        assert api_answers.misfits(operation, started) == []
+    assert api_answers.misfits("POST /v1/productions/{production_id}/review", started)

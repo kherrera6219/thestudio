@@ -38,6 +38,16 @@
     }
    }
   },
+  "in the background": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "kind": "string",
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  },
   "key without the role": {
    "status": 403,
    "content_type": "application/json",
@@ -136,7 +146,8 @@
      "waiting": []
     },
     "production_id": "string",
-    "status": "string"
+    "status": "string",
+    "step_problem": "null"
    }
   },
   "refused before a review": {

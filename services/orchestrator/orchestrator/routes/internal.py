@@ -90,6 +90,10 @@ async def _start_maintenance(
     return {"kind": kind, "status": "running", "result": None, "error": None}
 
 
+# Settings shows these somewhere else, or not at all.
+_NOT_SHOWN = {storage_jobs.UPKEEP, storage_jobs.BENCHMARK}
+
+
 def _held_here(app: Any) -> list[str]:
     """The kinds of work on the whole studio that this process does right now."""
     held = job_keeper.keeper(app).held.values()
@@ -99,7 +103,7 @@ def _held_here(app: Any) -> list[str]:
 async def _maintenance_job(app: Any) -> dict[str, Any] | None:
     """The backup, restore or restore test that runs, or that ran last."""
     # One that runs here is answered from memory: a restore holds every table for a while.
-    here = [kind for kind in _held_here(app) if kind != storage_jobs.UPKEEP]
+    here = [kind for kind in _held_here(app) if kind not in _NOT_SHOWN]
     if here:
         return {"kind": here[0], "status": "running", "result": None, "error": None}
     job = await asyncio.to_thread(storage_jobs.last_maintenance, app.state.settings)

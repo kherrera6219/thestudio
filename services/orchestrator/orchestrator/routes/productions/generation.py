@@ -16,11 +16,12 @@ from ... import (
 )
 from ...auth import AuthContext
 from ...spend_settling import finish
+from ...studio import activity
 from ...studio import production_records as pr
 from ...studio import shoot as plan_rules
 from ...studio.media_providers import MediaKind, MediaRequest, ProviderError
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
-from ._jobs import holding, refuse_when_closing
+from ._jobs import NO_WAIT_DEP, refuse_when_closing, run_step
 from ._shared import ONE_MODE_DEP, call, route_id
 
 router = APIRouter()
@@ -118,9 +119,13 @@ async def generate_asset(
     request: Request,
     production_id: str,
     payload: GenerateRequest,
+    no_wait: bool = NO_WAIT_DEP,
     _: AuthContext = MUTATION_AUTH_DEP,
-) -> dict[str, Any]:
-    """Generate one image, clip, voice line or music cue and record it as an asset."""
+) -> Any:
+    """Generate one image, clip, voice line or music cue and record it as an asset.
+
+    Several may be made at once, unless they are made in the background.
+    """
     pid = route_id(production_id, "production_id")
     shot_id = route_id(payload.shot_id, "shot_id") if payload.shot_id else None
     production = _generation_guard(await call(request, sp.get_production, pid))
@@ -137,9 +142,15 @@ async def generate_asset(
         aspect_ratio=payload.aspect_ratio,
         options=options,
     )
-    return await _generate_and_record(
-        request, production, media, payload.vault, role=payload.role, shot_id=shot_id
-    )
+
+    async def generate() -> dict[str, Any]:
+        return await _generate_and_record(
+            request, production, media, payload.vault, role=payload.role, shot_id=shot_id
+        )
+
+    if no_wait:
+        return await run_step(request, pid, "generate", True, generate)
+    return await generate()
 
 
 @router.post(
@@ -149,8 +160,9 @@ async def generate_storyboard(
     request: Request,
     production_id: str,
     payload: StoryboardRequest,
+    no_wait: bool = NO_WAIT_DEP,
     _: AuthContext = MUTATION_AUTH_DEP,
-) -> dict[str, Any]:
+) -> Any:
     """Generate the planned storyboard frames from the approved script, one image each."""
     pid = route_id(production_id, "production_id")
     production = _generation_guard(await call(request, sp.get_production, pid))
@@ -158,10 +170,27 @@ async def generate_storyboard(
     frames = [dict(f) for f in script.get("storyboard") or [] if isinstance(f, dict)]
     if not frames:
         raise HTTPException(status_code=409, detail="write the script before the storyboard")
+    return await run_step(
+        request,
+        pid,
+        "storyboard",
+        no_wait,
+        lambda: _draw_storyboard(request, production, payload, script, frames),
+    )
+
+
+async def _draw_storyboard(
+    request: Request,
+    production: dict[str, Any],
+    payload: StoryboardRequest,
+    script: dict[str, Any],
+    frames: list[dict[str, Any]],
+) -> dict[str, Any]:
+    pid = production["production_id"]
     aspect = plan_rules.aspect_ratio(production)
     failures: list[dict[str, Any]] = []
     made = 0
-    async with holding(request.app, pid, "storyboard"):
+    with activity.for_production(pid), activity.saying("drawing the storyboard"):
         try:
             await _make_storyboard_frames(request, production, payload, frames, aspect, failures)
         finally:  # a run that was stopped keeps its frames too

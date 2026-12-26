@@ -26,7 +26,7 @@ from typing import Any, Final
 
 import psycopg
 
-from . import object_store, storage_audit, storage_jobs, storage_spend, studio_files
+from . import idempotency, object_store, storage_audit, storage_jobs, storage_spend, studio_files
 from . import storage_productions as sp
 from .settings import Settings
 from .storage_core import _to_iso, get_connection
@@ -211,6 +211,7 @@ def _remove_rows(cur: Any, production_id: str) -> None:
         """,
         (production_id,),
     )
+    idempotency.forget_production(cur, production_id)
     # Scenes, shots, takes, assets and jobs go along; the spend record stays (V020).
     cur.execute("DELETE FROM productions WHERE production_id = %s", (production_id,))
 

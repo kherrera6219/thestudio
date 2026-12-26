@@ -1,7 +1,7 @@
 # Getting Started with the theStudio Console
 
 Document number: TS-1.09
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and new users
@@ -47,7 +47,7 @@ The local console starts unlocked. `/unlock` only redirects to **Settings**.
 4. Click **Run rights check**, set the cap, and click **Lock brief and cap**.
 5. Click **Write script and storyboard**. Read the script and the shot board; use
    **Rewrite script** if needed. If the shot-list estimate is over the cap,
-   raise the cap and click **Approve estimate**.
+   raise the cap and click **Approve estimate**. You can close the page while it writes.
 6. Click **Make it**. The Producer's message, **Progress** and **Cost** update as the studio
    works. **Stop** ends the run and keeps what is finished; **Carry on** makes the rest.
 7. Open **Screening**, play each master and click **Approve** or **Send back with notes**.

@@ -1,7 +1,7 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, reviewers, and technical users
@@ -59,6 +59,17 @@ running jobs, and the share of the cap used. **Home** shows monthly spend agains
 monthly cap. The same figures are at `GET /v1/studio/spend` and
 `GET /v1/productions/{id}`.
 
+## Closing the page
+
+You can close the page at any time, also while the Producer is thinking, the rights check runs,
+the script is being written or the Director reads your notes. The studio goes on, and the page
+shows the result when you come back. If the step broke off, the page says why, and a message that
+was not answered is back in the box. Leave the studio itself running: closing the desktop app's
+services, or shutting down the PC, does interrupt the step.
+
+If the connection breaks while you press a button, press it again. The studio notices that it is
+the same request and does not make or pay anything twice.
+
 ## Stopping a run
 
 Click **Stop** on the production's page, or in **Screening** while the studio works on changes.
@@ -68,6 +79,7 @@ Then the page says **Stopped**, and **Carry on** makes only what is missing.
 **Stop now** does not wait. The clips that were already sent are lost, and they count at their
 estimated price, because the provider may still charge for them. Use it when a provider hangs.
 
+A message to the Producer, a rights check and the reading of your notes stop at once.
 A script that is stopped while it is being written is not kept. A film that is being cut
 together stops at once and costs nothing to cut again.
 

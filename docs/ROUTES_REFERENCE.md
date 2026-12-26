@@ -98,6 +98,7 @@ reason and `Retry-After`.
 | `GET` | `/v1/stream/state` | Server-sent events: heartbeats and studio events from the Redis state stream. |
 | `GET` | `/v1/studio/benchmark` | Recent benchmark runs, newest first. |
 | `POST` | `/v1/studio/benchmark` | Write and score the fixed test briefs, store the run, compare with the last one. |
+| `POST` | `/v1/studio/benchmark/stop` | Stop the benchmark that runs. 409 when none does. |
 | `GET` | `/v1/studio/providers` | The configured media provider, its models, prices, commercial-use terms and the media storage policy with any mistakes in it. |
 | `GET` | `/v1/studio/references` | Search earlier character and location references by name and description. |
 | `GET` | `/v1/studio/spend` | This month's settled and reserved generation spend against the monthly cap. |
@@ -105,6 +106,11 @@ reason and `Retry-After`.
 Model-backed steps (Producer, rights review, script, benchmark) wait up to
 `GATEWAY_STUDIO_TIMEOUT_SECONDS` (default 600). Asset content streams with
 `GATEWAY_MEDIA_TIMEOUT_SECONDS` (default 120).
+
+With `Prefer: respond-async` the Producer, rights review, script, change plan and benchmark answer
+202 at once, and `running_job` and then `step_problem` on the production say how it goes. Every
+`POST`, `PATCH` and `DELETE` takes an `Idempotency-Key`. Both are explained in
+[API_INTEGRATION_GUIDE.md](API_INTEGRATION_GUIDE.md#repeating-a-request-safely).
 
 ## Orchestrator (`:8201`)
 

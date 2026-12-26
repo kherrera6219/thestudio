@@ -21,7 +21,7 @@ import os
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from . import job_stop, sample_mode
+from . import idempotency, job_stop, sample_mode
 from .job_fence import check_held
 from .settings import Settings
 from .storage_core import get_connection
@@ -146,6 +146,7 @@ def _reserve(
                     f"(${committed:,.2f} committed in {period}); it is set with {MONTHLY_CAP_ENV}",
                     scope="monthly",
                 )
+        idempotency.mark_spent(cur, job)
         reservation_id = pr.new_id("rsv")
         cur.execute(
             """

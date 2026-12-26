@@ -33,6 +33,15 @@ class RunStarted(TypedDict):
     status: str
 
 
+class StepStarted(TypedDict):
+    """A slow step that was not waited for. It keeps its result where a read finds it."""
+
+    production_id: str | None
+    kind: str
+    running: bool
+    status: str
+
+
 class Terms(TypedDict, total=False):
     """A provider's terms, as they were on the day they were read."""
 

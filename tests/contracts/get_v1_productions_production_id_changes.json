@@ -29,7 +29,8 @@
     "open_notes": [],
     "plan": "null",
     "production_id": "string",
-    "status": "string"
+    "status": "string",
+    "step_problem": "null"
    }
   },
   "feature": {
@@ -47,7 +48,8 @@
     "open_notes": [],
     "plan": "null",
     "production_id": "string",
-    "status": "string"
+    "status": "string",
+    "step_problem": "null"
    }
   },
   "in review": {
@@ -65,7 +67,8 @@
     "open_notes": [],
     "plan": "null",
     "production_id": "string",
-    "status": "string"
+    "status": "string",
+    "step_problem": "null"
    }
   },
   "key without the role": {
@@ -130,7 +133,17 @@
     ],
     "plan": "null",
     "production_id": "string",
-    "status": "string"
+    "status": "string",
+    "step_problem": {
+     "asked": {
+      "picked": "boolean",
+      "text": "string"
+     },
+     "at": "string",
+     "error": "string",
+     "how": "string",
+     "kind": "string"
+    }
    }
   },
   "old draft": {
@@ -148,7 +161,8 @@
     "open_notes": [],
     "plan": "null",
     "production_id": "string",
-    "status": "string"
+    "status": "string",
+    "step_problem": "null"
    }
   },
   "old production in review": {
@@ -166,7 +180,8 @@
     "open_notes": [],
     "plan": "null",
     "production_id": "string",
-    "status": "string"
+    "status": "string",
+    "step_problem": "null"
    }
   },
   "plan waiting": {
@@ -228,7 +243,17 @@
      "waiting": []
     },
     "production_id": "string",
-    "status": "string"
+    "status": "string",
+    "step_problem": {
+     "asked": {
+      "picked": "boolean",
+      "text": "string"
+     },
+     "at": "string",
+     "error": "string",
+     "how": "string",
+     "kind": "string"
+    }
    }
   }
  }

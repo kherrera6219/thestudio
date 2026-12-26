@@ -1,3 +1,4 @@
+import { keyFor, settle, stillRunning } from "./action-keys";
 import { plainName } from "./producer";
 import type {
   GatewayHealth,
@@ -16,6 +17,8 @@ import type {
 } from "./types/api";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
+// A lost connection is tried once more by itself; after that the person decides.
+const RECONNECT_MS = 500;
 
 // Browser and Electron both go through the Next.js /api/gateway proxy so the
 // session cookie can inject x-api-key. Talking to :8200 directly 401s because
@@ -214,19 +217,52 @@ function isAbortOrTimeoutError(error: unknown): boolean {
   return marker.includes("abort") || marker.includes("timeout") || marker.includes("timed out");
 }
 
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(new DOMException("aborted", "AbortError"));
+    });
+  });
+}
+
+/** Send a request that changes something, with its key, until its answer is known. */
+async function fetchOnce(input: string, init: RequestInit & { signal: AbortSignal }): Promise<Response> {
+  const action = `${init.method} ${input} ${String(init.body ?? "")}`;
+  const key = keyFor(action);
+  const send = () => fetch(input, { ...init, headers: { ...init.headers, "Idempotency-Key": key } });
+  let response: Response;
+  try {
+    response = await send();
+  } catch (error) {
+    if (isAbortOrTimeoutError(error)) throw error;
+    await pause(RECONNECT_MS, init.signal);
+    response = await send();
+  }
+  while (stillRunning(response)) {
+    await pause((Number(response.headers.get("Retry-After")) || 1) * 1000, init.signal);
+    response = await send();
+  }
+  settle(action, key, response);
+  return response;
+}
+
 export async function fetchJson<T>(input: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const { timeoutMs = DEFAULT_TIMEOUT_MS, ...requestInit } = init ?? {};
   const { signal, cleanup } = withTimeout(timeoutMs);
   try {
-    const response = await fetch(input, {
+    const request = {
       ...requestInit,
-      cache: "no-store",
+      cache: "no-store" as const,
       signal: requestInit.signal ?? signal,
       headers: {
         "Content-Type": "application/json",
         ...(requestInit.headers ?? {}),
       },
-    });
+    };
+    const reads = (requestInit.method ?? "GET") === "GET";
+    const response = await (reads ? fetch(input, request) : fetchOnce(input, request));
 
     if (!response.ok) {
       throw await apiError(response);
@@ -596,6 +632,12 @@ export type StudioShot = ApiSchemas["Shot"];
 
 export type StudioScene = ApiSchemas["Scene"];
 
+/** What one slow step was asked, in the person's words. */
+export type StudioAsked = ApiSchemas["Asked"];
+
+/** The last slow step did not get to its end, and nothing has run since. */
+export type StudioStepProblem = ApiSchemas["StepProblem"];
+
 /** The last run broke off because the studio stopped, and nothing has run since. */
 export type StudioInterruptedRun = ApiSchemas["InterruptedRun"];
 
@@ -611,8 +653,6 @@ export type StudioProducerQuestion = ApiSchemas["ProducerQuestion"];
 
 /** The conversation saved on the production: `metadata.producer`. */
 export type StudioProducerConversation = ApiSchemas["ProducerConversation"];
-
-export type StudioProducerTurn = ApiSchemas["ProducerTurn"];
 
 export type StudioAsset = ApiSchemas["Asset"];
 
@@ -644,6 +684,20 @@ function postJson<T>(url: string, body: unknown, timeoutMs = 600_000): Promise<T
   return fetchJson<T>(url, { method: "POST", body: JSON.stringify(body), timeoutMs });
 }
 
+/** The studio took a slow step on. It goes on when the page is closed; the production shows how it goes. */
+export type StudioStepStarted = ApiSchemas["StepStarted"];
+
+function startStep(productionId: string, suffix: string, body: unknown): Promise<StudioStepStarted> {
+  return fetchJson<StudioStepStarted>(productionPath(productionId, suffix), {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { Prefer: "respond-async" },
+    // It reaches the studio also when the page is closed right after the press.
+    keepalive: true,
+    timeoutMs: 30_000,
+  });
+}
+
 export async function createStudioProduction(title: string): Promise<StudioProduction> {
   return postJson<StudioProduction>(missionApiUrl("/v1/productions"), { title }, 30_000);
 }
@@ -656,12 +710,12 @@ export async function sendProducerMessage(
   productionId: string,
   message: string,
   answers: Record<string, string> = {},
-): Promise<StudioProducerTurn> {
-  return postJson<StudioProducerTurn>(productionPath(productionId, "/producer"), { message, answers });
+): Promise<StudioStepStarted> {
+  return startStep(productionId, "/producer", { message, answers });
 }
 
-export async function reviewStudioRights(productionId: string): Promise<ApiSchemas["RightsVerdict"]> {
-  return postJson(productionPath(productionId, "/rights-review"), {});
+export async function reviewStudioRights(productionId: string): Promise<StudioStepStarted> {
+  return startStep(productionId, "/rights-review", {});
 }
 
 export async function lockStudioBrief(
@@ -675,8 +729,8 @@ export async function lockStudioBrief(
   }, 30_000);
 }
 
-export async function writeStudioScript(productionId: string): Promise<ApiSchemas["ScriptOutcome"]> {
-  return postJson(productionPath(productionId, "/script"), {});
+export async function writeStudioScript(productionId: string): Promise<StudioStepStarted> {
+  return startStep(productionId, "/script", {});
 }
 
 export async function approveStudioEstimate(productionId: string, costCapUsd: number): Promise<StudioProduction> {
@@ -828,8 +882,8 @@ export async function getStudioChanges(productionId: string): Promise<StudioChan
 }
 
 /** Have the Director turn the open notes, and `notes` if given, into a priced plan. */
-export async function planStudioChanges(productionId: string, notes = ""): Promise<StudioChanges> {
-  return postJson<StudioChanges>(productionPath(productionId, "/changes"), { notes });
+export async function planStudioChanges(productionId: string, notes = ""): Promise<StudioStepStarted> {
+  return startStep(productionId, "/changes", { notes });
 }
 
 export async function applyStudioChanges(

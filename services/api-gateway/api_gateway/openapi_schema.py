@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 
 from shared_runtime import api_answers
+from shared_runtime.api_models import STARTED
 
 TAGS = [
     {
@@ -32,6 +33,30 @@ TAGS = [
 # Paths that are intentionally public (no X-API-Key required). Everything else
 # is gated by an api_key dependency in the route body and is documented as such.
 _PUBLIC_PATHS = {"/", "/health", "/readyz", "/metrics"}
+
+
+IDEMPOTENCY_KEY = {
+    "name": "Idempotency-Key",
+    "in": "header",
+    "required": False,
+    "schema": {"type": "string", "maxLength": 200},
+    "description": (
+        "One value per action. Sent again within 24 hours with the same body, it gives the "
+        "first answer (`Idempotency-Replayed: true`) and does nothing twice."
+    ),
+}
+# Steps that can take minutes, because a model does them.
+SLOW_STEPS = {operation.partition(" ")[2] for operation in STARTED}
+PREFER = {
+    "name": "Prefer",
+    "in": "header",
+    "required": False,
+    "schema": {"type": "string"},
+    "description": (
+        "`respond-async`: do not wait. The step runs on in the studio, and the production "
+        "(`running_job`, then `step_problem` or the result) says how it goes."
+    ),
+}
 
 
 def _openapi_tag_for_path(path: str) -> str:
@@ -81,6 +106,10 @@ def build_schema(app: FastAPI) -> dict[str, Any]:
             if method not in {"get", "post", "put", "delete", "patch"}:
                 continue
             operation["tags"] = [tag]
+            if method != "get":
+                operation.setdefault("parameters", []).append(IDEMPOTENCY_KEY)
+            if method == "post" and path in SLOW_STEPS:
+                operation["parameters"].append(PREFER)
             if not is_public:
                 operation["security"] = [{"api_key": []}]
                 operation.setdefault("responses", {})

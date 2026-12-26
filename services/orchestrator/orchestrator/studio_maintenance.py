@@ -25,6 +25,7 @@ from datetime import timedelta
 from typing import Any, Final
 
 from . import (
+    idempotency,
     job_keeper,
     storage_agents,
     storage_jobs,
@@ -82,6 +83,7 @@ async def _empty_trash(app: Any) -> dict[str, Any]:
 
 
 async def _old_history(app: Any) -> dict[str, Any]:
+    await work_pools.upkeep(idempotency.purge, app.state.settings)
     removed = await work_pools.upkeep(storage_agents.prune_audit_tables, app.state.settings)
     return {"rows": sum(int(item["rows_deleted"]) for item in removed)}
 

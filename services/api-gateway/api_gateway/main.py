@@ -4,7 +4,7 @@ import functools
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from shared_runtime.body_limit import BodyLimitMiddleware
@@ -12,7 +12,7 @@ from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
 
-from . import auth, health, http_middleware, openapi_schema, settings
+from . import auth, caller, health, http_middleware, openapi_schema, settings
 from .routers import audit, maintenance, stream
 from .routers.operations import build_operations_router
 from .routers.productions import build_productions_router
@@ -94,7 +94,10 @@ app.include_router(
     )
 )
 app.include_router(stream.router)
-app.include_router(build_operations_router())
-app.include_router(build_productions_router())
-app.include_router(maintenance.router)
-app.include_router(audit.router)
+for router in (
+    build_operations_router(),
+    build_productions_router(),
+    maintenance.router,
+    audit.router,
+):
+    app.include_router(router, dependencies=[Depends(caller.answer_like)])

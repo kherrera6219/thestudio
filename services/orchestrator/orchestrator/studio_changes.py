@@ -208,7 +208,7 @@ def _price(
     }
 
 
-@activity.step("DIRECTOR", "LINE_PRODUCER")
+@activity.step("DIRECTOR", "LINE_PRODUCER", doing="reading your notes")
 async def make_plan(
     settings: Any, production_id: str, registry: MediaProviderRegistry
 ) -> dict[str, Any]:

@@ -34,23 +34,36 @@ _LOCK_KEY: Final[int] = 0x57D10_10B5  # "studio jobs"
 # A restore holds every table while it replaces the rows; a claim does not wait for that.
 _CLAIM_WAIT: Final[str] = "10s"
 
-# The runs a person can carry on with. A script, a storyboard, a change plan and a cleanup
-# answer the request that started them, so their page already knows that they broke off.
+# The runs a person can carry on with.
 RUN_KINDS: Final[tuple[str, ...]] = ("shoot", "qc", "pipeline", "render")
 RESTORE: Final[str] = "restore"
 # Work on the whole studio, and what a person who has to wait is told about it.
 MAINTENANCE_NAMES: Final[dict[str, str]] = {
     "restore_test": "restore test",
     "upkeep": "short clean-up",
+    "benchmark": "benchmark of the writing models",
 }
-# Its steps log what they delete themselves.
+# The benchmark holds the whole studio, so that a restore can't replace what it counts.
+BENCHMARK: Final[str] = "benchmark"
+# One request's work, such as a turn with the Producer. Its result is on the production; when
+# it breaks off, ``step_problem`` says so to whoever looks at the production next.
+STEP_KINDS: Final[tuple[str, ...]] = (
+    "producer",
+    "rights",
+    "script",
+    "storyboard",
+    "notes",
+    "generate",
+)
 UPKEEP: Final[str] = "upkeep"
+# These write in the activity log themselves: what is deleted, and what is asked for.
+_LOG_THEMSELVES: Final[frozenset[str]] = frozenset({UPKEEP, BENCHMARK})
 GONE: Final[str] = "theStudio stopped unexpectedly"
 RESTORING: Final[str] = "a backup is being restored; wait for it"
 
 _COLUMNS: Final[str] = """job_id, production_id, kind, status, owner, step, roles_json,
     stop_requested_at, result_json, error, started_at, finished_at,
-    stop_now, stop_requested_by, stop_open_orders"""
+    stop_now, stop_requested_by, stop_open_orders, request_json"""
 
 
 class JobBusy(pr.ProductionError):
@@ -80,6 +93,7 @@ def _row(row: Any) -> dict[str, Any]:
         "stop_now": bool(row[12]),
         "stop_requested_by": row[13],
         "stop_open_orders": row[14],
+        "request": _json_to_dict(row[15]),
     }
 
 
@@ -148,7 +162,7 @@ _SPENDING_KINDS: Final[tuple[str, ...]] = ("pipeline", "shoot", "qc", "script", 
 def _log_start(cur: Any, production_id: str | None, kind: str) -> None:
     """The activity log's entry for a job a person started, before any of it happens."""
     if production_id is None:
-        if kind != UPKEEP:
+        if kind not in _LOG_THEMSELVES:
             storage_audit.append(cur, f"{kind}_started")
         return
     if kind not in _SPENDING_KINDS:
@@ -178,7 +192,7 @@ def _log_end(
     cur: Any, kind: str, status: str, error: str | None, result: dict[str, Any] | None
 ) -> None:
     """How a backup or a restore ended. A restore that worked has said so (``restored``)."""
-    if kind == UPKEEP or (kind == RESTORE and status == "finished"):
+    if kind in _LOG_THEMSELVES or (kind == RESTORE and status == "finished"):
         return
     made = result or {}
     detail: dict[str, Any] = {
@@ -301,12 +315,14 @@ _OPEN_ORDERS: Final[str] = """
 
 def request_stop(
     settings: Settings,
-    production_id: str,
+    production_id: str | None,
     *,
     now: bool = False,
     step: str = "",
 ) -> dict[str, Any] | None:
     """Ask the running job of a production to stop. ``None`` when nothing is running.
+
+    Without a production it is the benchmark; a backup or a restore is never stopped halfway.
 
     From the moment this commits the job reserves nothing and sends nothing more: it waits
     for the lock of a reservation, and for the job's row, which an order holds while it is
@@ -319,8 +335,9 @@ def request_stop(
         storage_spend.lock_spend(cur)
         cur.execute(
             "SELECT job_id, stop_now, stop_requested_at IS NOT NULL FROM studio_jobs "
-            "WHERE production_id = %s AND status = 'running' FOR UPDATE",
-            (production_id,),
+            "WHERE status = 'running' AND CASE WHEN %s::text IS NULL "
+            "THEN production_id IS NULL AND kind = %s ELSE production_id = %s END FOR UPDATE",
+            (production_id, BENCHMARK, production_id),
         )
         row = cur.fetchone()
         if row is None:
@@ -347,7 +364,8 @@ def request_stop(
         job = _row(cur.fetchone())
         if not was_asked or (now and not was_now):
             cur.execute("SELECT title FROM productions WHERE production_id = %s", (production_id,))
-            detail = {"title": cur.fetchone()[0], "work": job["kind"], "step": job["step"]}
+            title = found[0] if (found := cur.fetchone()) else "Benchmark"
+            detail = {"title": title, "work": job["kind"], "step": job["step"]}
             storage_audit.append(
                 cur,
                 "work_stopped",
@@ -409,7 +427,7 @@ def _recover(cur: Any) -> list[dict[str, Any]]:
     for row in rows:
         _close(cur, row[:3], "interrupted", GONE)
     for row in rows:
-        if row[1] is None and row[3] != UPKEEP:  # nobody's request ended it
+        if row[1] is None and row[3] not in _LOG_THEMSELVES:  # nobody's request ended it
             detail = {"error": GONE}
             storage_audit.append(cur, f"{row[3]}_interrupted", detail=detail, actor=SYSTEM)
     return [{"job_id": row[0], "production_id": row[1], "kind": row[3]} for row in rows]
@@ -431,6 +449,7 @@ def _close(cur: Any, row: Any, status: str, error: str | None) -> None:
         (status, (error or "")[:500] or None, job_id),
     )
     if production_id is None:
+        storage_spend.close_reservations(cur, job_id)  # the benchmark's
         return
     # The order that ``record_asset`` locks in.
     cur.execute("SELECT 1 FROM productions WHERE production_id = %s FOR UPDATE", (production_id,))
@@ -558,6 +577,33 @@ def production_jobs(
     return running, broken
 
 
+def broken_step(settings: Settings, production_id: str) -> dict[str, Any] | None:
+    """The last job, when it was one step that did not get to its end."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"SELECT {_COLUMNS} FROM studio_jobs "  # nosec B608
+            "WHERE production_id = %s ORDER BY started_at DESC LIMIT 1",
+            (production_id,),
+        )
+        row = cur.fetchone()
+    job = _row(row) if row else None
+    if job is None or job["kind"] not in STEP_KINDS or job["status"] in {"running", "finished"}:
+        return None
+    return job
+
+
+def last_benchmark(settings: Settings) -> dict[str, Any] | None:
+    """The benchmark that is running, or the one that ran last."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"SELECT {_COLUMNS} FROM studio_jobs "  # nosec B608
+            "WHERE production_id IS NULL AND kind = %s ORDER BY started_at DESC LIMIT 1",
+            (BENCHMARK,),
+        )
+        row = cur.fetchone()
+    return _row(row) if row else None
+
+
 def running_jobs(settings: Settings) -> list[dict[str, Any]]:
     """Every job whose process is alive."""
     with get_connection() as conn, conn.cursor() as cur:
@@ -590,7 +636,7 @@ def last_maintenance(settings: Settings) -> dict[str, Any] | None:
         cur.execute(
             f"""
             SELECT {_COLUMNS} FROM studio_jobs
-            WHERE production_id IS NULL AND kind <> '{UPKEEP}'
+            WHERE production_id IS NULL AND kind NOT IN ('{UPKEEP}', '{BENCHMARK}')
               AND (status = 'running' OR finished_at > NOW() - INTERVAL '1 day')
             ORDER BY (status = 'running') DESC, started_at DESC LIMIT 1
             """  # nosec B608

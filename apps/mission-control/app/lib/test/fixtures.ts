@@ -27,6 +27,7 @@ export function production(over: Partial<StudioProductionDetail> = {}): StudioPr
     running_job: null,
     interrupted_run: null,
     stopped_run: null,
+    step_problem: null,
     ...over,
   };
 }

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hmac
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from fastapi import Header, HTTPException
@@ -55,6 +55,24 @@ def _actor(settings: Settings, api_key: str, named: identity.Actor | None) -> id
     elif any(_same(api_key, key) for key in settings.agent_service_api_keys.values()):
         name = identity.ROLE_KEY
     return identity.Actor(name, identity.key_id(api_key))
+
+
+@dataclass(frozen=True)
+class Caller:
+    actor: identity.Actor
+    roles: set[str]
+
+
+def who_asks(settings: Settings, headers: Mapping[str, str]) -> Caller | None:
+    """The caller of a request that is not at its route yet; None without a known key."""
+    api_key = headers.get("x-api-key", "")
+    roles = _match_api_key(api_key, settings.api_key_roles) if api_key else None
+    if roles is None:
+        return None
+    named = identity.actor_from_headers(
+        headers.get(identity.ACTOR_HEADER), headers.get(identity.KEY_ID_HEADER)
+    )
+    return Caller(_actor(settings, api_key, named), roles)
 
 
 def require_roles(

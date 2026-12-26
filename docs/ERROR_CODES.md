@@ -96,6 +96,8 @@ belongs to one HTTP status. Never change what a code means and never use an old 
 | 409 | `ProductionError` on a step that the production's status doesn't allow (for example a script before the brief locks, a shoot before an over-cap estimate is approved) | text | Do the earlier step first |
 | 409 | `SpendRefused` | `{"status": "over_cap", "scope": "production" \| "monthly", "message": …}` | Raise the production's cap or `STUDIO_MONTHLY_CAP_USD` |
 | 409 | `GenerationBlocked` (rights check refused the prompt) | `{"status": "rights_blocked", "rights_review": …}` | Change the shot so it names no real person, character, brand or lyric |
+| 409 | The first request with this `Idempotency-Key` still runs (with `Retry-After`), or it broke off after money may have been spent | text | Ask again with the same key; without `Retry-After`, look at the production first |
+| 422 | The `Idempotency-Key` was used for another request | text | Use a new key for a new action |
 | 409 | `/stop` while nothing runs on the production | text | Nothing to do |
 | 409 | A person stopped the step while its request was open (`job_stop.StopRequested`), such as writing the script | "stopped, as you asked; …" | Start it again when you are ready |
 | 422 | `GenerationEscalated` (provider refused the prompt and its rewrite) | `{"status": "escalated", "refusals": […], "prompts": […]}` | Rewrite the shot yourself or drop it |

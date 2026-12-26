@@ -365,7 +365,7 @@ def test_one_film_leaves_one_entry_per_decision(world, pg_dsn) -> None:
         "brief_locked",
         *["work_started"] * 3,
         "cap_approved",
-        *["work_started"] * 3,
+        *["work_started"] * 5,
         *["work_stopped"] * 2,  # after the work under way, and then at once
         "work_started",
         "changes_requested",
@@ -394,9 +394,9 @@ def test_one_film_leaves_one_entry_per_decision(world, pg_dsn) -> None:
         "restore_failed",
     ]
     assert log.verify(None)["state"] == "verified"
-    # The film claims two of its runs itself, without a request.
+    # The film claims three of its runs itself, without a request.
     by_request = [e for e in entries if "request_id" in e["detail"]]
-    assert len(by_request) == len(entries) - 2
+    assert len(by_request) == len(entries) - 3
     asked_by = {(e["actor"], e["key_id"]) for e in by_request}
     assert asked_by == {("admin key", key_id(public.ADMIN))}
 

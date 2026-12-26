@@ -517,6 +517,26 @@
         "title": "ArtReview",
         "type": "object"
       },
+      "Asked": {
+        "description": "What a slow step was asked, in the person's words.",
+        "properties": {
+          "picked": {
+            "description": "Put together from the question cards, not typed.",
+            "title": "Picked",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "picked"
+        ],
+        "title": "Asked",
+        "type": "object"
+      },
       "Asset": {
         "properties": {
           "asset_id": {
@@ -1388,6 +1408,16 @@
       },
       "BenchmarkRuns": {
         "properties": {
+          "last_started": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenchmarkStarted"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "runs": {
             "items": {
               "$ref": "#/components/schemas/BenchmarkRun"
@@ -1397,9 +1427,78 @@
           }
         },
         "required": [
-          "runs"
+          "runs",
+          "last_started"
         ],
         "title": "BenchmarkRuns",
+        "type": "object"
+      },
+      "BenchmarkStarted": {
+        "description": "The benchmark that was started last, also when it was never scored.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "error",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "BenchmarkStarted",
+        "type": "object"
+      },
+      "BenchmarkStopping": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_requested_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Requested At"
+          }
+        },
+        "required": [
+          "status",
+          "stop_requested_at"
+        ],
+        "title": "BenchmarkStopping",
         "type": "object"
       },
       "BibleCharacter": {
@@ -1827,6 +1926,17 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "step_problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepProblem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the notes were not read to the end."
           }
         },
         "required": [
@@ -1835,7 +1945,8 @@
           "open_notes",
           "plan",
           "budget",
-          "busy"
+          "busy",
+          "step_problem"
         ],
         "title": "ChangeState",
         "type": "object"
@@ -5470,6 +5581,17 @@
             "title": "Status",
             "type": "string"
           },
+          "step_problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepProblem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last slow step did not get to its end."
+          },
           "stopped_run": {
             "anyOf": [
               {
@@ -5525,7 +5647,8 @@
           "scenes",
           "running_job",
           "interrupted_run",
-          "stopped_run"
+          "stopped_run",
+          "step_problem"
         ],
         "title": "ProductionDetail",
         "type": "object"
@@ -7409,6 +7532,9 @@
       },
       "RunningJob": {
         "properties": {
+          "asked": {
+            "$ref": "#/components/schemas/Asked"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -7456,7 +7582,8 @@
           "started_at",
           "stop_requested_at",
           "stop_now",
-          "waiting_for"
+          "waiting_for",
+          "asked"
         ],
         "title": "RunningJob",
         "type": "object"
@@ -8484,6 +8611,80 @@
           "next"
         ],
         "title": "StatusSheet",
+        "type": "object"
+      },
+      "StepProblem": {
+        "description": "The last slow step did not get to its end, and nothing has run since.",
+        "properties": {
+          "asked": {
+            "$ref": "#/components/schemas/Asked"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "how": {
+            "enum": [
+              "failed",
+              "interrupted",
+              "stopped"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "how",
+          "error",
+          "at",
+          "asked"
+        ],
+        "title": "StepProblem",
+        "type": "object"
+      },
+      "StepStarted": {
+        "description": "A slow step that was not waited for. It keeps its result where a read finds it.",
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "production_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Production Id"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "production_id",
+          "kind",
+          "running",
+          "status"
+        ],
+        "title": "StepStarted",
         "type": "object"
       },
       "StopAccepted": {
@@ -11954,6 +12155,17 @@
               ],
               "title": "X-Api-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Prefer",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -11976,6 +12188,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
           },
           "422": {
             "content": {
@@ -12345,7 +12567,7 @@
     },
     "/internal/productions/{production_id}/generate": {
       "post": {
-        "description": "Generate one image, clip, voice line or music cue and record it as an asset.",
+        "description": "Generate one image, clip, voice line or music cue and record it as an asset.\n\nSeveral may be made at once, unless they are made in the background.",
         "operationId": "generate_asset_internal_productions__production_id__generate_post",
         "parameters": [
           {
@@ -12372,6 +12594,17 @@
               ],
               "title": "X-Api-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Prefer",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -12389,9 +12622,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Generate Asset Internal Productions  Production Id  Generate Post",
-                  "type": "object"
+                  "title": "Response Generate Asset Internal Productions  Production Id  Generate Post"
                 }
               }
             },
@@ -12806,6 +13037,17 @@
               ],
               "title": "X-Api-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Prefer",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -12828,6 +13070,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
           },
           "422": {
             "content": {
@@ -13246,6 +13498,17 @@
               ],
               "title": "X-Api-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Prefer",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -13268,6 +13531,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
           },
           "422": {
             "content": {
@@ -13322,6 +13595,17 @@
               ],
               "title": "X-Api-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Prefer",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -13344,6 +13628,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
           },
           "422": {
             "content": {
@@ -13921,6 +14215,17 @@
               ],
               "title": "X-Api-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Prefer",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -13938,9 +14243,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Generate Storyboard Internal Productions  Production Id  Storyboard Generate Post",
-                  "type": "object"
+                  "title": "Response Generate Storyboard Internal Productions  Production Id  Storyboard Generate Post"
                 }
               }
             },
@@ -14181,7 +14484,7 @@
     },
     "/internal/studio/benchmark": {
       "get": {
-        "description": "Recent benchmark runs, newest first.",
+        "description": "Recent benchmark runs, newest first, and how the last one that was started stands.",
         "operationId": "list_studio_benchmarks_internal_studio_benchmark_get",
         "parameters": [
           {
@@ -14253,6 +14556,17 @@
         "parameters": [
           {
             "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Prefer",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
             "name": "x-api-key",
             "required": false,
             "schema": {
@@ -14289,6 +14603,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -14311,6 +14635,63 @@
           }
         },
         "summary": "Run Studio Benchmark"
+      }
+    },
+    "/internal/studio/benchmark/stop": {
+      "post": {
+        "description": "Make no more calls for the benchmark. It is not scored. 409 when none runs.",
+        "operationId": "stop_benchmark_internal_studio_benchmark_stop_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkStopping"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "summary": "Stop Benchmark"
       }
     },
     "/internal/studio/providers": {

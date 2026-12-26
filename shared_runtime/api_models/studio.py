@@ -99,8 +99,23 @@ class BenchmarkOutcome(BenchmarkRun):
     comparison: BenchmarkComparison
 
 
+class BenchmarkStarted(TypedDict):
+    """The benchmark that was started last, also when it was never scored."""
+
+    status: str
+    error: str | None
+    started_at: str
+    finished_at: str | None
+
+
 class BenchmarkRuns(TypedDict):
     runs: list[BenchmarkRun]
+    last_started: BenchmarkStarted | None
+
+
+class BenchmarkStopping(TypedDict):
+    status: str
+    stop_requested_at: str | None
 
 
 class Decision(TypedDict):

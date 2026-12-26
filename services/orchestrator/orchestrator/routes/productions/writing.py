@@ -18,7 +18,7 @@ from ...studio import activity, rights
 from ...studio import script as sc
 from ...studio.direction import directed_brief
 from .._deps import MUTATION_AUTH_DEP
-from ._jobs import holding
+from ._jobs import NO_WAIT_DEP, run_step
 from ._shared import ONE_MODE_DEP, call, route_id, with_vault
 
 router = APIRouter()
@@ -40,8 +40,9 @@ async def write_script(
     request: Request,
     production_id: str,
     payload: ScriptRequest,
+    no_wait: bool = NO_WAIT_DEP,
     _: AuthContext = MUTATION_AUTH_DEP,
-) -> dict[str, Any]:
+) -> Any:
     """The Story department writes and reviews the script for a locked brief.
 
     The outcome is one of:
@@ -59,11 +60,14 @@ async def write_script(
     if current["status"] != "brief_locked":
         raise HTTPException(status_code=409, detail="the script is written after the brief locks")
     brief_dict = {"title": current["title"], **(current["brief"] or {})}
+
     # Held like a shoot: two writers would pay twice, and a shoot must not start on a
     # shot plan that is about to be replaced.
-    async with holding(request.app, pid, "script"):
+    async def write() -> dict[str, Any]:
         with activity.for_production(pid):
             return await _write_script(request, pid, payload, current, brief_dict)
+
+    return await run_step(request, pid, "script", no_wait, write)
 
 
 async def _creative_plan(
@@ -96,9 +100,10 @@ async def _write_script(
     brief_dict: dict[str, Any],
 ) -> dict[str, Any]:
     direction = await _creative_plan(request, pid, payload, current, brief_dict)
-    result = await with_vault(
-        payload.vault, lambda: studio_writing.write_script(brief_dict, direction)
-    )
+    with activity.saying("writing the script"):
+        result = await with_vault(
+            payload.vault, lambda: studio_writing.write_script(brief_dict, direction)
+        )
     record: dict[str, Any] = {
         "brief_digest": direction["brief_digest"],
         "drafts": result.drafts,

@@ -68,7 +68,10 @@ _CHUNK: Final[int] = 1024 * 1024
 _SPARE_BYTES: Final[int] = 200_000_000
 _LOCK_TIMEOUT: Final[str] = "30s"
 # Facts about now, not about the films: a restore leaves them as they are.
-_KEPT_TABLES: Final[frozenset[str]] = storage_audit.TABLES | {"studio_upkeep"}
+_KEPT_TABLES: Final[frozenset[str]] = storage_audit.TABLES | {
+    "studio_upkeep",
+    "studio_idempotency",
+}
 
 # Set when the studio shuts down: a copy in a thread can't be cancelled, so it asks.
 stop_signal: ContextVar[threading.Event | None] = ContextVar("backup_stop", default=None)

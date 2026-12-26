@@ -21,7 +21,6 @@ export default function ScreeningPage() {
   const list = useProductions({ query, status });
   const { productions, loading, error } = list;
   const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
-  const [planningIds, setPlanningIds] = useState<string[]>([]);
   const filtered = Boolean(query.trim()) || status !== ALL;
   const waiting = productions.find((p) => p.status === "in_review");
 
@@ -30,10 +29,6 @@ export default function ScreeningPage() {
     setPicked({ id: waiting.production_id, title: waiting.title });
   }
   const selectedId = picked?.id ?? null;
-
-  function setPlanning(productionId: string, planning: boolean) {
-    setPlanningIds((ids) => [...ids.filter((id) => id !== productionId), ...(planning ? [productionId] : [])]);
-  }
 
   return (
     <div className="page shell-page">
@@ -103,8 +98,6 @@ export default function ScreeningPage() {
           key={selectedId}
           productionId={selectedId}
           title={picked?.title ?? "Video"}
-          planning={planningIds.includes(selectedId)}
-          onPlanning={(planning) => setPlanning(selectedId, planning)}
           onStatusChange={list.reload}
         />
       )}

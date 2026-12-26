@@ -22,7 +22,7 @@ from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import audit_log, configure_logging
 from shared_runtime.version import VERSION
 
-from . import job_keeper, object_store, storage, studio_maintenance, work_pools
+from . import idempotency, job_keeper, object_store, storage, studio_maintenance, work_pools
 from .agent_registry import AgentDefinition, active_roster
 from .auth import AuthContext, require_roles
 
@@ -362,7 +362,8 @@ app = FastAPI(title="theStudio Orchestrator", version=VERSION, lifespan=lifespan
 configure_tracing(app, service_name="orchestrator")
 # A shot plan is the one large request. The longest film the studio takes (10 hours in 8-second
 # shots) is about 3.4 MB; a plan with the most shots allowed (5,000), richly described, 5.3 MB.
-# Added first, so it runs last: a refusal shows in the metrics like any answer.
+# Added early, so it runs late: a refusal shows in the metrics like any answer.
+app.add_middleware(idempotency.IdempotencyMiddleware, settings=lambda: SETTINGS)
 app.add_middleware(
     BodyLimitMiddleware,
     larger=(

@@ -146,6 +146,16 @@
     }
    }
   },
+  "in the background": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "kind": "string",
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  },
   "key without the role": {
    "status": 403,
    "content_type": "application/json",

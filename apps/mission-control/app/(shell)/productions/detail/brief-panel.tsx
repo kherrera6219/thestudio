@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Panel } from "../../../components/panel";
 import { StatusBadge, SystemMessage } from "../../../components/status";
+import { StopRun } from "../../../components/stop-run";
 import type { StudioProductionDetail } from "../../../lib/api-client";
 import { briefLines, suggestedCap } from "../../../lib/producer";
 import { usd } from "../../../lib/studio";
@@ -35,6 +36,7 @@ export function BriefPanel({
   onCapChange,
   onRights,
   onLock,
+  onStop,
 }: {
   production: StudioProductionDetail;
   busy: string | null;
@@ -42,6 +44,8 @@ export function BriefPanel({
   onCapChange: (value: string) => void;
   onRights: () => void;
   onLock: (capUsd: number, note: string) => void;
+  /** Stop was pressed: look at the production again. */
+  onStop: () => unknown;
 }) {
   const [note, setNote] = useState("");
   const conversation = production.metadata.producer;
@@ -93,6 +97,17 @@ export function BriefPanel({
         <button type="button" className="secondary-button" disabled={busy !== null} onClick={onRights}>
           {busy === "rights" ? "Checking..." : "Run rights check"}
         </button>
+        {production.running_job?.kind === "rights" && (
+          <>
+            <p className="muted">The check goes on if you close the page.</p>
+            <StopRun
+              productionId={production.production_id}
+              job={production.running_job}
+              kind="rights"
+              onChange={onStop}
+            />
+          </>
+        )}
       </section>
 
       <section className="brief-step">

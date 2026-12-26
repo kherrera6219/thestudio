@@ -97,6 +97,15 @@ PR 10e.
   work, wait with `job_stop.pause`, use `job_stop.all_done` instead of `asyncio.gather`, and
   never catch `BaseException` without raising it again. A stop never cancels a sent order.
   Never put keys in `request_json`. Lock order: jobs, spend, rows, and the activity log last.
+- **Slow steps** (a call to a writing model or longer) go through `_jobs.run_step`: the caller
+  waits, or gets 202 with `Prefer: respond-async` and the work goes on without the page. Keep the
+  result on the production, name the step with `activity.saying`, and add its kind to
+  `storage_jobs.STEP_KINDS` and `_jobs._STEP_OF`. The console uses the 202 and `useWatch`.
+- **Repeats:** `idempotency.py` (V028) answers a known `Idempotency-Key` for every POST, PATCH and
+  DELETE. A route that creates a paid-for or permanent thing stores its answer in the same
+  transaction with `idempotency.keep_answer`. A reservation marks the key as spent, so a request
+  that broke off after one is never run again. In the console every change goes through `fetchJson`,
+  which sends the key.
 - **Activity log:** every decision about money, films, keys or backups adds one entry with
   `storage_audit.append` in the decision's own transaction, as its last statement (V025). A
   status move by a person passes a `Decision` to `update_production`. Work outside the

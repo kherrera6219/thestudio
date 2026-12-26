@@ -73,6 +73,31 @@ Steps that call models (`/producer`, `/rights-review`, `/script`, `/produce`,
 Keys are never stored. Without `vault`, the orchestrator falls back to `GEMINI_API_KEY`,
 `XAI_API_KEY` and `ELEVENLABS_API_KEY` in its environment.
 
+## Repeating a request safely
+
+Send an `Idempotency-Key` header (up to 200 characters, a new one for each action) with a
+`POST`, `PATCH` or `DELETE`. For 24 hours the same key from the same API key gets the first
+answer again, and nothing is made or paid twice.
+
+| What comes back | Meaning |
+|---|---|
+| The first answer, with `Idempotency-Replayed: true` | It was done before |
+| 422 | The key was used for another request. Take a new key |
+| 409 with `Retry-After` | The first request still runs. Ask again with the same key |
+| 409 without it | The first one broke off after money may have been spent, or its answer was too long to keep. Look at the production, then use a new key |
+
+A refusal, or a failure that spent nothing, is not remembered: the same key tries again. Provider
+keys in `vault` don't count as content.
+
+## Slow steps without waiting
+
+`/producer`, `/rights-review`, `/script`, `/changes` and `/v1/studio/benchmark` answer when the
+work is done, which can take minutes. With the header `Prefer: respond-async` they answer
+**202** at once and go on by themselves, also when the connection closes. Then ask
+`GET /v1/productions/{id}` until `running_job` is empty: the result is on the production, or
+`step_problem` says how it ended (`failed`, `interrupted` or `stopped`) and what was asked. For
+the benchmark, `GET /v1/studio/benchmark` has `last_started`.
+
 ## A production from a script
 
 ```bash

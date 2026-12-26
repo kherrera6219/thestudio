@@ -22,6 +22,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Fixed: downloads and exports did not carry the request id to the orchestrator's log.
 - Fixed: a wrong byte range got an answer in plain text without a format.
 
+### Close the page, nothing is lost; press twice, nothing is paid twice (2026-12-26)
+
+- **Slow steps go on when you close the page:** a message to the Producer, the rights check, the script and the reading of your notes. Reload, look at another page or open a second window: the page shows what runs, then the result. If it broke off, the page says why when you come back, and your words are back in the box. **Stop** works on all of them.
+- **The same request twice does the work once.** The studio remembers an `Idempotency-Key` for 24 hours (migration V028) and gives the first answer again, with `Idempotency-Replayed: true`. A key that comes back with other content is refused with 422. While the first request still runs, the second gets its answer or a 409 with `Retry-After`. When the studio stopped after money may have been spent, the request is never repeated by itself.
+- **The console sends a key for each action** and keeps it until the answer is known, so trying again after a lost connection makes one production, not two.
+- API: `Prefer: respond-async` on the Producer, rights review, script, storyboard, single generation, change plan and benchmark answers 202 at once. Without it nothing changes. New: `step_problem`, `running_job.asked` and `POST /v1/studio/benchmark/stop`. One Producer message or rights check runs at a time per production, and no backup or restore runs during a benchmark.
+- Fixed: `Idempotency-Key` was accepted and ignored.
+- Fixed: two Producer messages at the same moment could lose one of them.
+
 ### Find, export and delete productions; where your data goes (2026-12-26)
 
 - **Search and filter all productions**, and load them page by page. Home, Productions, Screening, the search box and the activity log only knew the newest 50; Home counted those as all. Lists send short entries.

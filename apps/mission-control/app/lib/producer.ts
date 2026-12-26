@@ -155,11 +155,17 @@ export function scriptStatus(metadata: Record<string, unknown>): string {
 /** What the Producer tells the person once the brief is locked. */
 export function producerUpdate(
   production: Pick<StudioProductionDetail, "status" | "cost_estimate_usd" | "cost_cap_usd">,
-  state: { shots: number; running: boolean; stopped: boolean; artWaiting: number; notesWaiting?: boolean; interrupted?: boolean; stopping?: boolean; stoppedByYou?: boolean },
+  state: { shots: number; running: boolean; stopped: boolean; artWaiting: number; notesWaiting?: boolean; interrupted?: boolean; stopping?: boolean; stoppedByYou?: boolean; writing?: string | null },
 ): string {
   const cap = usd(production.cost_cap_usd);
   switch (production.status) {
     case "brief_locked":
+      if (state.stopping) {
+        return "I've told the writers to stop.";
+      }
+      if (state.writing) {
+        return `The writers are at work. Right now: ${state.writing}. This takes a few minutes, and it goes on if you close the page.`;
+      }
       if (state.shots === 0) {
         return `The brief is locked and I'll keep us under ${cap}. Next, the writers turn it into a script and a storyboard, and I'll bring you the shot list before anything is filmed.`;
       }

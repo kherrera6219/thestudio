@@ -20,7 +20,7 @@ from fastapi import Response
 from fastapi.routing import APIRoute
 from pydantic import TypeAdapter, ValidationError
 
-from .api_models import ALSO, ANSWERS, FILES, ErrorAnswer
+from .api_models import ALSO, ANSWERS, FILES, STARTED, ErrorAnswer, StepStarted
 
 LOGGER = logging.getLogger(__name__)
 FAIL_ON_MISFIT = False
@@ -46,10 +46,20 @@ def _checker(operation: str) -> TypeAdapter[Any]:
     return TypeAdapter(ANSWERS[operation])
 
 
+@functools.cache
+def _started_checker() -> TypeAdapter[Any]:
+    return TypeAdapter(StepStarted)
+
+
+def _was_started(operation: str, answer: Any) -> bool:
+    return operation in STARTED and isinstance(answer, dict) and answer.get("status") == "started"
+
+
 def misfits(operation: str, answer: Any) -> list[str]:
     """Where an answer differs from its description: field and reason, never a value."""
     try:
-        _checker(operation).validate_python(answer, strict=True)
+        checker = _started_checker() if _was_started(operation, answer) else _checker(operation)
+        checker.validate_python(answer, strict=True)
     except ValidationError as exc:
         found = [
             f"{'.'.join(_part(p) for p in error['loc']) or 'the answer'}: {error['type']}"
@@ -143,7 +153,7 @@ def describe(schema: dict[str, Any], name_of: Callable[[str], str | None] | None
     refs, parts = TypeAdapter.json_schemas(
         [
             (key, "validation", TypeAdapter(model))
-            for key, model in {**models, **ALSO, "": ErrorAnswer}.items()
+            for key, model in {**models, **ALSO, "started": StepStarted, "": ErrorAnswer}.items()
         ],
         ref_template=_REFS,
     )
@@ -153,6 +163,7 @@ def describe(schema: dict[str, Any], name_of: Callable[[str], str | None] | None
         "description": "Any error, in the one format of the API.",
         "content": {"application/json": {"schema": refs["", "validation"]}},
     }
+    started = {own for op, own in named.items() if own and op in STARTED}
     files = {own: FILES[op] for op, own in named.items() if own and op in FILES}
     for path, methods in schema["paths"].items():
         for method, operation in methods.items():
@@ -162,6 +173,11 @@ def describe(schema: dict[str, Any], name_of: Callable[[str], str | None] | None
                 done = next(status for status in responses if status.startswith("2"))
                 content = {"application/json": {"schema": refs[key, "validation"]}}
                 responses[done]["content"] = content
+            if key in started:
+                responses["202"] = {
+                    "description": "Started; it was not waited for (`Prefer: respond-async`).",
+                    "content": {"application/json": {"schema": refs["started", "validation"]}},
+                }
             for number, media in files.get(key, {}).items():
                 responses[str(number)] = {
                     "description": "Part of the file." if number == 206 else "The file.",

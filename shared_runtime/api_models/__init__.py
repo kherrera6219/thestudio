@@ -15,9 +15,18 @@ from typing import Any, Final
 from . import operations as ops
 from . import productions as prod
 from . import studio
-from .common import ErrorAnswer, ErrorInfo, RunStarted
+from .common import ErrorAnswer, ErrorInfo, RunStarted, StepStarted
 
-__all__ = ["ANSWERS", "FILES", "PUBLIC", "ErrorAnswer", "ErrorInfo", "internal_operation"]
+__all__ = [
+    "ANSWERS",
+    "FILES",
+    "PUBLIC",
+    "STARTED",
+    "ErrorAnswer",
+    "ErrorInfo",
+    "StepStarted",
+    "internal_operation",
+]
 
 _ONE: Final = "/v1/productions/{production_id}"
 
@@ -60,6 +69,7 @@ ANSWERS: Final[dict[str, Any]] = {
     "GET /v1/studio/references": studio.ReferenceResults,
     "GET /v1/studio/benchmark": studio.BenchmarkRuns,
     "POST /v1/studio/benchmark": studio.BenchmarkOutcome,
+    "POST /v1/studio/benchmark/stop": studio.BenchmarkStopping,
     # The activity log
     "GET /v1/audit": studio.DecisionPage,
     "GET /v1/audit/verify": studio.DecisionCheck,
@@ -83,6 +93,17 @@ ANSWERS: Final[dict[str, Any]] = {
     "POST /v1/maintenance/media-cleanup": studio.MediaCleanupChoice,
     "POST /v1/maintenance/prune-audit": studio.PruneResult,
 }
+
+# Slow steps: with ``Prefer: respond-async`` these answer 202 and ``StepStarted`` instead.
+STARTED: Final[frozenset[str]] = frozenset(
+    {
+        f"POST {_ONE}/producer",
+        f"POST {_ONE}/rights-review",
+        f"POST {_ONE}/script",
+        f"POST {_ONE}/changes",
+        "POST /v1/studio/benchmark",
+    }
+)
 
 # Operation -> status and media type of an answer that is not JSON.
 FILES: Final[dict[str, dict[int, str]]] = {

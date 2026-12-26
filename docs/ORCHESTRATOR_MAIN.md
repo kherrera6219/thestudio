@@ -1,7 +1,7 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -36,7 +36,7 @@ Startup, in order:
    have their own pools).
 2. `_initialize_app_state(app)`.
 3. `storage.init_connection_pool(settings)` (failure is logged; readiness stays false).
-4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V027`, publish the film playbooks
+4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V028`, publish the film playbooks
    and note changed spending settings in the activity log (a failure is logged and startup goes on).
 5. `run_provider_preflight(settings)`.
 6. `load_prompt_assets()` into the prompt registry (theStudio ships no asset files).
@@ -75,7 +75,12 @@ says that it may not have been saved.
 
 Studio runs (`/produce`, `/shoot`, `/render`, storyboard) are started per request as
 background tasks inside the route module. Each one holds the production's job in
-`studio_jobs`, so a second start answers 409, in another process as well.
+`studio_jobs`, so a second start answers 409, in another process as well. The slow steps (a
+Producer turn, the rights review, the script, a change plan, the benchmark) are such jobs too
+(`_jobs.run_step`). The caller waits for the end, or gets 202 with `Prefer: respond-async`.
+
+`IdempotencyMiddleware` (`idempotency.py`) stands before all routes. It answers a repeated
+`Idempotency-Key` from `studio_idempotency` and runs a request only once.
 
 `POST /internal/productions/{id}/stop` ends such a job in order (`job_stop.py`). Once it has
 answered, no new spend is reserved. What was sent to a provider before is waited for and kept,

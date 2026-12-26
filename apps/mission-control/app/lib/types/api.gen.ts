@@ -902,6 +902,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/benchmark/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Benchmark
+         * @description Make no more calls for the benchmark that runs. It is not scored.
+         */
+        post: operations["stop_benchmark_v1_studio_benchmark_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/providers": {
         parameters: {
             query?: never;
@@ -1119,6 +1139,19 @@ export interface components {
             };
             /** Verdict */
             verdict?: string;
+        };
+        /**
+         * Asked
+         * @description What a slow step was asked, in the person's words.
+         */
+        Asked: {
+            /**
+             * Picked
+             * @description Put together from the question cards, not typed.
+             */
+            picked: boolean;
+            /** Text */
+            text: string;
         };
         /** Asset */
         Asset: {
@@ -1387,8 +1420,30 @@ export interface components {
         };
         /** BenchmarkRuns */
         BenchmarkRuns: {
+            last_started: components["schemas"]["BenchmarkStarted"] | null;
             /** Runs */
             runs: components["schemas"]["BenchmarkRun"][];
+        };
+        /**
+         * BenchmarkStarted
+         * @description The benchmark that was started last, also when it was never scored.
+         */
+        BenchmarkStarted: {
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Started At */
+            started_at: string;
+            /** Status */
+            status: string;
+        };
+        /** BenchmarkStopping */
+        BenchmarkStopping: {
+            /** Status */
+            status: string;
+            /** Stop Requested At */
+            stop_requested_at: string | null;
         };
         /** BibleCharacter */
         BibleCharacter: {
@@ -1542,6 +1597,8 @@ export interface components {
             production_id: string;
             /** Status */
             status: string;
+            /** @description Why the notes were not read to the end. */
+            step_problem: components["schemas"]["StepProblem"] | null;
         };
         /** ChangesStarted */
         ChangesStarted: {
@@ -2859,6 +2916,8 @@ export interface components {
              * @description `draft`, `brief_locked`, `in_production`, `in_review`, `delivered` or `cancelled`.
              */
             status: string;
+            /** @description Why the last slow step did not get to its end. */
+            step_problem: components["schemas"]["StepProblem"] | null;
             stopped_run: components["schemas"]["StoppedRun"] | null;
             /** Target Runtime S */
             target_runtime_s: number | null;
@@ -3537,6 +3596,7 @@ export interface components {
         };
         /** RunningJob */
         RunningJob: {
+            asked: components["schemas"]["Asked"];
             /** Kind */
             kind: string;
             /** Started At */
@@ -3907,6 +3967,38 @@ export interface components {
             stage: string;
             /** Title */
             title: string;
+        };
+        /**
+         * StepProblem
+         * @description The last slow step did not get to its end, and nothing has run since.
+         */
+        StepProblem: {
+            asked: components["schemas"]["Asked"];
+            /** At */
+            at: string;
+            /** Error */
+            error: string;
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "failed" | "interrupted" | "stopped";
+            /** Kind */
+            kind: string;
+        };
+        /**
+         * StepStarted
+         * @description A slow step that was not waited for. It keeps its result where a read finds it.
+         */
+        StepStarted: {
+            /** Kind */
+            kind: string;
+            /** Production Id */
+            production_id: string | null;
+            /** Running */
+            running: boolean;
+            /** Status */
+            status: string;
         };
         /** StopAccepted */
         StopAccepted: {
@@ -4431,6 +4523,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -4553,6 +4647,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -4671,6 +4767,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -4791,6 +4889,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -4856,6 +4956,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -4915,6 +5017,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -4978,6 +5082,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -5336,6 +5442,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 alert_id: string;
@@ -5588,6 +5696,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -5712,6 +5822,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -5834,6 +5946,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -5900,6 +6014,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -5965,6 +6081,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -6289,6 +6407,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path: {
                 production_id: string;
@@ -6308,6 +6430,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangeState"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -6354,6 +6485,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -6480,6 +6613,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -6602,6 +6737,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -6851,6 +6988,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -6916,6 +7055,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path: {
                 production_id: string;
@@ -6935,6 +7078,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProducerTurn"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -6981,6 +7133,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -7042,6 +7196,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -7107,6 +7263,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path: {
                 production_id: string;
@@ -7126,6 +7286,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RightsVerdict"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -7172,6 +7341,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path: {
                 production_id: string;
@@ -7191,6 +7364,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScriptOutcome"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -7298,6 +7480,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -7485,6 +7669,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path?: never;
             cookie?: never;
@@ -7502,6 +7690,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BenchmarkOutcome"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    stop_benchmark_v1_studio_benchmark_stop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkStopping"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */

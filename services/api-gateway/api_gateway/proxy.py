@@ -71,7 +71,7 @@ async def post_internal(
                 f"{settings.ORCHESTRATOR_URL}{path}",
                 json=json_body,
                 params=params,
-                headers={"x-api-key": internal_key, **caller.headers()},
+                headers={"x-api-key": internal_key, **caller.action_headers()},
             )
     except httpx.ReadTimeout as exc:
         # The step was accepted and goes on in the orchestrator.
@@ -90,6 +90,7 @@ async def post_internal(
         raise passed_on_503(response)
     if response.status_code >= 400:
         raise refusal(response, 502, "orchestrator internal write failed")
+    caller.pass_on(response.status_code, _about_the_action(response))
     return response.json()
 
 
@@ -103,7 +104,6 @@ def refusal(
     otherwise: str,
     *,
     detail: str | None = None,
-    headers: dict[str, str] | None = None,
 ) -> ApiProblem:
     """The orchestrator's error as the gateway's own answer.
 
@@ -125,19 +125,23 @@ def refusal(
         code=said.get("code") or api_errors.code_for_status(status),
         message=said.get("message"),
         next_step=said.get("next_step"),
-        headers=headers,
+        headers=_about_the_action(response) or None,
     )
+
+
+def _about_the_action(response: httpx.Response) -> dict[str, str]:
+    """When to try again, and whether this is the first answer to the same request."""
+    given = getattr(response, "headers", None) or {}
+    return {
+        name: str(given[name.lower()])
+        for name in ("Retry-After", "Idempotency-Replayed")
+        if name.lower() in given
+    }
 
 
 def passed_on_503(response: httpx.Response) -> HTTPException:
     """The orchestrator cannot serve this right now: its reason, and when to try again."""
-    wait = (getattr(response, "headers", None) or {}).get("retry-after")
-    return refusal(
-        response,
-        503,
-        "orchestrator unavailable",
-        headers={"Retry-After": str(wait)} if wait else None,
-    )
+    return refusal(response, 503, "orchestrator unavailable")
 
 
 def validate_path_identifier(value: str, label: str = "identifier") -> str:

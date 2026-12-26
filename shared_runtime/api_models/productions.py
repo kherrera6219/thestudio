@@ -63,6 +63,23 @@ class CreatedProduction(Production):
     brief_issues: Annotated[list[str], Field(description="What the brief still needs.")]
 
 
+class Asked(TypedDict):
+    """What a slow step was asked, in the person's words."""
+
+    text: str
+    picked: Annotated[bool, Field(description="Put together from the question cards, not typed.")]
+
+
+class StepProblem(TypedDict):
+    """The last slow step did not get to its end, and nothing has run since."""
+
+    kind: str
+    how: Literal["failed", "interrupted", "stopped"]
+    error: str
+    at: str
+    asked: Asked
+
+
 class RunningJob(TypedDict):
     kind: str
     step: Annotated[str | None, Field(description="In words that fit after `while`.")]
@@ -70,6 +87,7 @@ class RunningJob(TypedDict):
     stop_requested_at: str | None
     stop_now: bool
     waiting_for: Annotated[int, Field(description="While stopping: jobs still at a provider.")]
+    asked: Asked
 
 
 class InterruptedRun(TypedDict):
@@ -153,6 +171,9 @@ class ProductionDetail(Production):
     running_job: RunningJob | None
     interrupted_run: InterruptedRun | None
     stopped_run: StoppedRun | None
+    step_problem: Annotated[
+        StepProblem | None, Field(description="Why the last slow step did not get to its end.")
+    ]
 
 
 class ProductionEntry(ProductionBase):
@@ -299,6 +320,9 @@ class ChangeState(TypedDict):
     plan: ChangePlan | None
     budget: ChangeBudget
     busy: Annotated[str | None, Field(description="The job that holds the production now.")]
+    step_problem: Annotated[
+        StepProblem | None, Field(description="Why the notes were not read to the end.")
+    ]
 
 
 class ActScreening(TypedDict):

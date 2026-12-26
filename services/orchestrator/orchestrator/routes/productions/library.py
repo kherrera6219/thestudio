@@ -9,9 +9,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from ... import (
+    job_keeper,
     sample_mode,
     storage_audit,
     storage_benchmark,
+    storage_jobs,
     studio_benchmark,
     studio_storage,
 )
@@ -21,7 +23,7 @@ from ...studio import art, creative_record, status_sheet, storage_policy
 from ...studio import bible as story_bible
 from ...studio.direction import directed_brief
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
-from ._jobs import holding
+from ._jobs import NO_WAIT_DEP, holding, run_step
 from ._shared import call, route_id, with_vault
 
 router = APIRouter()
@@ -44,8 +46,9 @@ class BenchmarkRequest(BaseModel):
 async def run_studio_benchmark(
     request: Request,
     payload: BenchmarkRequest,
+    no_wait: bool = NO_WAIT_DEP,
     _: AuthContext = MUTATION_AUTH_DEP,
-) -> dict[str, Any]:
+) -> Any:
     """Write and score the fixed test briefs, store the run, compare with the last one."""
     import orchestrator.main as _main
 
@@ -56,16 +59,31 @@ async def run_studio_benchmark(
         )
     await _main._ensure_db_ready(request.app)
     asked = {"label": payload.label, "briefs": payload.keys or "all"}
-    await call(request, storage_audit.record, "benchmark_started", detail=asked)
-    try:
+
+    async def score() -> dict[str, Any]:
+        await call(request, storage_audit.record, "benchmark_started", detail=asked)
         return await with_vault(
             payload.vault,
             lambda: studio_benchmark.run_benchmark(
                 request.app.state.settings, label=payload.label, keys=payload.keys or None
             ),
         )
+
+    try:
+        return await run_step(request, None, storage_jobs.BENCHMARK, no_wait, score, asked)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+
+
+@router.post("/internal/studio/benchmark/stop")
+async def stop_benchmark(request: Request, _: AuthContext = MUTATION_AUTH_DEP) -> dict[str, Any]:
+    """Make no more calls for the benchmark. It is not scored. 409 when none runs."""
+    job = await call(request, storage_jobs.request_stop, None)
+    if job is None:
+        raise HTTPException(status_code=409, detail="no benchmark is running")
+    if held := job_keeper.keeper(request.app).held.get(job["job_id"]):
+        held.stop()
+    return {"status": "stopping", "stop_requested_at": job["stop_requested_at"]}
 
 
 @router.get("/internal/studio/benchmark")
@@ -74,9 +92,11 @@ async def list_studio_benchmarks(
     limit: int = Query(default=10, ge=1, le=100),
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
-    """Recent benchmark runs, newest first."""
+    """Recent benchmark runs, newest first, and how the last one that was started stands."""
+    job = await call(request, storage_jobs.last_benchmark)  # before the runs, as in get_shoot
     runs = await call(request, storage_benchmark.list_runs, limit=limit)
-    return {"runs": runs}
+    last = job and {k: job[k] for k in ("status", "error", "started_at", "finished_at")}
+    return {"runs": runs, "last_started": last}
 
 
 @router.post("/internal/productions/{production_id}/cleanup")

@@ -1,6 +1,7 @@
 import {
   ApiError,
   chapterTimestamp,
+  createStudioProduction,
   cleanupStudioMedia,
   getStudioActs,
   reviewStudioAct,
@@ -157,6 +158,68 @@ describe("api-client", () => {
       }),
     );
     expect(result).toEqual({ alert_id: "productions-waiting-on-you", state: "acknowledged" });
+  });
+
+  describe("the key of an action", () => {
+    const keys = () => fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"));
+    const answer = (status: number, headers: Record<string, string> = {}) =>
+      Response.json(status < 300 ? { production_id: "p1" } : { detail: "no" }, { status, headers });
+    const make = () => createStudioProduction("Boat");
+    const lost = () => fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    beforeEach(() => {
+      fetchMock.mockReset();
+      vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+    });
+    afterEach(() => void vi.useRealTimers());
+
+    it("is new for each action, and not sent when only reading", async () => {
+      fetchMock.mockImplementation(async () => answer(201));
+      await make();
+      await make();
+      await createStudioProduction("Kite");
+      const [first, second, other] = keys();
+      expect(first).toMatch(/^[0-9a-f]{32}$/);
+      expect(new Set([first, second, other]).size).toBe(3);
+      await fetchJson("/api/gateway/health");
+      expect(keys()[3]).toBeNull();
+    });
+
+    it("stays the same after a lost connection, by itself and when the person tries again", async () => {
+      lost();
+      lost();
+      await expect(make()).rejects.toThrow("Failed to fetch");
+      fetchMock.mockResolvedValueOnce(answer(201)).mockResolvedValueOnce(answer(201));
+      await make();
+      await make();
+      const [first, again, retried, next] = keys();
+      expect([again, retried]).toEqual([first, first]);
+      expect(next).not.toBe(first);
+    });
+
+    it("waits for the answer when the first request still runs", async () => {
+      fetchMock
+        .mockResolvedValueOnce(answer(409, { "Retry-After": "3" }))
+        .mockResolvedValueOnce(answer(201, { "Idempotency-Replayed": "true" }));
+      await expect(make()).resolves.toEqual({ production_id: "p1" });
+      const [first, second] = keys();
+      expect(second).toBe(first);
+    });
+
+    it.each([
+      ["a refusal", 409, {}, false],
+      ["a failure that spent nothing", 502, {}, true],
+      ["a failure after money may have been spent", 502, { "Idempotency-Replayed": "false" }, false],
+    ])("after %s", async (_, status, headers, kept) => {
+      fetchMock.mockImplementation(async () => answer(status, headers));
+      await expect(make()).rejects.toThrow("no");
+      await expect(make()).rejects.toThrow("no");
+      const [first, second] = keys();
+      expect(second === first).toBe(kept);
+      // Nothing of this is left for the next test.
+      fetchMock.mockImplementation(async () => answer(201));
+      await make();
+    });
   });
 
   it("maps 429 responses to friendly ApiError messages", async () => {

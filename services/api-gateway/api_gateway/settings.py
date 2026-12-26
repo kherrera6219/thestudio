@@ -124,9 +124,11 @@ CORS_ALLOW_HEADERS = [
     "Authorization",
     "Content-Type",
     "Idempotency-Key",
+    "Prefer",
     "X-API-Key",
 ]
 CORS_EXPOSE_HEADERS = [
+    "Idempotency-Replayed",
     "Retry-After",
     "X-RateLimit-Limit",
     "X-RateLimit-Remaining",
