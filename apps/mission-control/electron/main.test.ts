@@ -250,6 +250,16 @@ describe("starting the installed app", () => {
     expect(shell.envFile() + shell.log()).not.toContain(keys.anthropic);
   });
 
+  it("gives an older installation the passwords it lacks before it starts the services", async () => {
+    const shell = await installed({ configured: "POSTGRES_PASSWORD=CHANGE_ME_local_dev_postgres_password_32chars\n" });
+    await vi.waitFor(() => expect(shell.dockerCalls.at(-1)).toContain("up"));
+    expect(shell.envFile()).toMatch(/^POSTGRES_PASSWORD=[0-9a-f]{64}$/m);
+    expect(shell.envFile()).toMatch(/^POSTGRES_APP_PASSWORD=[0-9a-f]{64}$/m);
+    expect(shell.log()).toMatch(/new random passwords for: .*POSTGRES_PASSWORD/);
+    const password = /^POSTGRES_PASSWORD=(.*)$/m.exec(shell.envFile())![1];
+    expect(shell.log()).not.toContain(password);
+  });
+
   it("quits when the person closes the first window without a key", async () => {
     const shell = await launch({ packaged: true });
     await vi.waitFor(() => expect(shell.wizard()).toBeDefined());

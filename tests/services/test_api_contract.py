@@ -25,6 +25,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import httpx
+import psycopg
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,7 +35,7 @@ import api_contract as contract
 from test_studio_changes import NIGHT
 from test_studio_crew import ADVICE, ART_BAD, ART_GOOD, GUIDE, MIX_ANSWER, PLAN, VERDICT
 from test_studio_feature import _ChapterStudio, _feature
-from test_studio_productions import GOOD_BRIEF, db, pg_dsn  # noqa: F401
+from test_studio_productions import GOOD_BRIEF, db, limited, pg_dsn  # noqa: F401
 from test_studio_qc import GOOD
 from test_studio_script import _model_script
 from test_studio_shoot import _Provider, _registry, storage  # noqa: F401
@@ -236,15 +237,15 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
     # The orchestrator: the test database, and only the gateway's key opens it.
     settings = dataclasses.replace(
         orchestrator.SETTINGS,
-        postgres_url=pg_dsn,
-        migration_postgres_url_override="",
+        postgres_url=limited(pg_dsn),
+        migration_postgres_url_override=pg_dsn,
         internal_service_api_key="internal-key",
         object_storage_enabled=True,
         protocol_bus_url="http://bus",
         protocol_bus_api_key=bus.MCP_API_KEY,
     )
     storage_core.ensure_db_schema(settings)
-    with sp.get_connection() as conn:
+    with psycopg.connect(pg_dsn) as conn:
         conn.execute("TRUNCATE agent_runtime_heartbeats, agent_runtime_events")
     for guard, roles in (
         (orchestrator.MUTATION_AUTH, {"mutate", "admin", "worker"}),

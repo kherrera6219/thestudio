@@ -30,7 +30,8 @@ Some secrets must match each other:
 
 | Family | Variables that must share one value | Why |
 |---|---|---|
-| PostgreSQL | `POSTGRES_PASSWORD` and the password inside `POSTGRES_URL` and `MIGRATION_POSTGRES_URL` | PostgreSQL, PgBouncer and migrations log in with the same password |
+| PostgreSQL owner | `POSTGRES_PASSWORD` and the password inside `MIGRATION_POSTGRES_URL` | Migrations, backups and restores |
+| PostgreSQL studio account | `POSTGRES_APP_PASSWORD` and the password inside `POSTGRES_URL` | The running studio and PgBouncer; must differ from the owner's |
 | Redis | `REDIS_PASSWORD` and the password inside `REDIS_URL` | Redis `requirepass` and every client |
 | Protocol bus | `MCP_API_KEY` (and `PROTOCOL_BUS_API_KEY` if you set it) | The orchestrator falls back to `MCP_API_KEY` when `PROTOCOL_BUS_API_KEY` is empty |
 | Console vault | `MISSION_CONTROL_ADMIN_KEY` | Must be exactly 64 hex characters: it is the AES-256-GCM key for the vault file |
@@ -47,15 +48,16 @@ import secrets
 from pathlib import Path
 
 fam = {k: secrets.token_hex(32) for k in [
-    "pg", "redis", "obj", "grafana", "internal", "mc_admin", "mc_session",
-    "vault", "orch_admin", "orch_ro", "mcp", "operator", "rate", "render",
+    "pg", "pg_app", "redis", "obj", "grafana", "internal", "mc_admin", "mc_session",
+    "vault", "orch_admin", "orch_ro", "mcp", "operator", "approval", "rate", "render",
 ]}
-pg_url = (f"postgresql://postgres:{fam['pg']}@postgres:5432/ulr"
+pg_url = ("postgresql://{}@postgres:5432/ulr"
           "?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt")
 overrides = {
     "POSTGRES_PASSWORD": fam["pg"],
-    "POSTGRES_URL": pg_url,
-    "MIGRATION_POSTGRES_URL": pg_url,
+    "POSTGRES_APP_PASSWORD": fam["pg_app"],
+    "POSTGRES_URL": pg_url.format(f"studio_app:{fam['pg_app']}"),
+    "MIGRATION_POSTGRES_URL": pg_url.format(f"postgres:{fam['pg']}"),
     "REDIS_PASSWORD": fam["redis"],
     "REDIS_URL": (f"rediss://:{fam['redis']}@redis:6380/0"
                   "?ssl_cert_reqs=required&ssl_ca_certs=deploy/.local/redis-certs/ca.crt"),
@@ -88,6 +90,9 @@ path.write_text("\n".join(out) + "\n", encoding="utf-8")
 .\.venv\Scripts\python $HOME\fill_env.py     # Windows
 .venv/bin/python ~/fill_env.py               # macOS / Linux
 ```
+
+An `.env` from an earlier version needs nothing: `make up` and `start_app.bat` add a password that
+is missing (`check_env.py --fill`), and an existing database takes over a changed one by itself.
 
 ## 3. Text model provider
 

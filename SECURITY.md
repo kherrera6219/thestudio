@@ -78,6 +78,9 @@ Content, rights and spend controls specific to theStudio are listed in
 - `.env` files, TLS keys and C2PA signing keys are gitignored. `.env.example` contains only
   placeholders.
 
+- Outside development the services refuse to start with a default or well-known password. The
+  desktop app replaces them by itself, also in older installations.
+
 ### Container Security
 
 - Service containers run as the non-root user `appuser` (uid 10001) with
@@ -115,6 +118,9 @@ Release promotion also depends on signed provenance and policy evaluation; see
 
 ### Data Security
 
+- The running studio uses a database account that cannot change the schema, change or delete
+  audit rows, or delete spending. The orchestrator also holds the owner's address (migrations,
+  backup, restore), so this limits a flawed query, not a taken-over orchestrator.
 - Generated media and masters live in the S3-compatible object store with configurable
   retention (`OBJECT_STORAGE_RETENTION_DAYS`).
 - Database and object-store encryption at rest is the operator's responsibility

@@ -43,6 +43,8 @@ STUDIO_MIGRATIONS = (
     "V023_stop_requests.sql",
 )
 
+APP_PASSWORD = "a-password-for-tests"
+
 GOOD_BRIEF = {
     "logline": "A paper boat sails through a flooded city to find its maker.",
     "content_type": "narrative",
@@ -276,11 +278,20 @@ def pg_dsn():
         for _round in range(2):  # the second round proves they are idempotent
             for name in STUDIO_MIGRATIONS:
                 conn.execute((MIGRATION_DIR / name).read_text(encoding="utf-8"))
+    role = f"{db_name}_app"
+    core = importlib.import_module("orchestrator.storage_core")
+    access = importlib.import_module("orchestrator.database_access")
+    both = SimpleNamespace(
+        postgres_url=f"{test_dsn} user={role} password={APP_PASSWORD}",
+        migration_postgres_url=test_dsn,
+    )
+    assert access.apply(both, connect=core.db_connect)
     try:
         yield test_dsn
     finally:
         with psycopg.connect(dsn, autocommit=True) as admin:
             admin.execute(f"DROP DATABASE IF EXISTS {db_name} WITH (FORCE)")
+            admin.execute(f"DROP ROLE IF EXISTS {role}")
         if tmpdir and pg_bin:
             subprocess.run(
                 [
@@ -296,9 +307,15 @@ def pg_dsn():
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+def limited(owner_dsn: str) -> str:
+    """The address of the studio's own account in a database of these tests."""
+    name = owner_dsn.rsplit("dbname=", 1)[1]
+    return f"{owner_dsn} user={name}_app password={APP_PASSWORD}"
+
+
 @pytest.fixture
 def db(pg_dsn):
-    """The app's own connection pool, so tests get its real transaction behavior."""
+    """The app's own connection pool and limited account, as in the installed studio."""
     import psycopg
 
     core = importlib.import_module("orchestrator.storage_core")
@@ -307,7 +324,7 @@ def db(pg_dsn):
         conn.execute("TRUNCATE studio_spend_reservations")
     core.close_connection_pool()
     core.init_connection_pool(
-        SimpleNamespace(postgres_url=pg_dsn, db_pool_min_size=1, db_pool_max_size=10)
+        SimpleNamespace(postgres_url=limited(pg_dsn), db_pool_min_size=1, db_pool_max_size=10)
     )
     yield core.get_connection
     core.close_connection_pool()

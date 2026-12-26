@@ -25,6 +25,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Fixed: the setup guide's script gave the operator key and the internal key one value, which made the orchestrator refuse the gateway.
 - Removed the unused settings `APPROVAL_HMAC_SECRET`, `APPROVAL_TTL_SECONDS` and `ORCHESTRATOR_INTERNAL_BASE_URL`.
 
+### No default passwords, and a limited database account (2026-12-26)
+
+- **The running studio can no longer change its own history.** It works in the database as a limited account, `studio_app`: no changes to the schema, no changing or deleting of audit rows, no deleting of spending. Only migrations, backup, restore and audit retention use the owner's account, and PgBouncer no longer knows that one. An installed studio gets the account by itself at the first start of this version; its data stays as it is.
+- **The services do not start with a default or well-known password outside development**, and say which settings to change.
+- **An existing database takes over a new password.** The one in the settings is put into the database each time its container starts. Before, changing `POSTGRES_PASSWORD`, or reinstalling the app without its settings, locked the studio out of its data. A stop half way is harmless.
+- **Desktop app: a password that a later version added is now made for older installations too.** They used the public default for it. The settings file is written in one step, so a power cut can't leave half of it.
+- `make up` and `start_app.bat` add missing service passwords to `.env`. `rotate_secrets.sh` also changes the object store's and render worker's, and says to make the containers again: a restart keeps the old values.
+- Fixed: retention's database function could be called by anyone in the database, for any number of days, and could be made to look at a caller's own tables.
+- Fixed: the production overlay left the gateway in development mode.
+
 ### A Stop button, and renders that can be stopped (2026-12-26)
 
 - **Stop on the production's page** (and in Screening while changes are made) ends a run in any phase. Nothing new starts, clips that were already sent are waited for and kept, and **Carry on** makes only what is missing.

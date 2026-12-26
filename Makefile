@@ -1,7 +1,7 @@
 
 .PHONY: check-env force-stop
 check-env:
-	@python scripts/check_env.py
+	@python scripts/check_env.py --fill
 
 force-stop:
 	@python scripts/force_stop.py

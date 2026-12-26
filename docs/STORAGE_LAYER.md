@@ -1,7 +1,7 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -15,6 +15,7 @@ digests.
 | Module | Holds |
 |---|---|
 | `storage_core.py` | Connections, the pool, schema migration, JSON and time helpers, database diagnostics |
+| `database_access.py` | The studio's limited database account: makes it and sets its rights at every start |
 | `storage_productions.py` | Productions, scenes, shots, takes and assets; brief lock, script outcome, estimate approval, purges |
 | `storage_changes.py` | Writes the changes a client agreed to after a screening, in one transaction |
 | `storage_spend.py` | Spend reservations for media and text calls, the monthly cap, settlement and the spend summary |
@@ -41,8 +42,33 @@ up the threads the database calls need.
   orchestrators cannot migrate at once. Each script and its version row are one transaction.
   Existing data is backed up first, and data from a newer version is refused. Add a migration as the next `V0NN_name.sql`; never
   edit an applied one.
+- **Owner:** `db_connect` and `owner_transaction` use the database's owner
+  (`MIGRATION_POSTGRES_URL`): for migrations, backups, restores and audit retention only.
 - **Helpers:** `factory_json_dumps` (JSON with datetimes and decimals), `_json_to_dict`,
   `_json_to_list`, `_to_iso`. `get_database_diagnostics` feeds the Databases page.
+
+## `database_access.py`
+
+The pool works as a limited account (`studio_app`). After the migrations, on every start,
+`apply` runs as the owner in one transaction. It makes the account if it is missing (also in a
+database from an older version), gives it the password from `POSTGRES_URL`, and sets its rights:
+
+| Tables | The studio may |
+|---|---|
+| All others, also those of later versions | Read, add, change and delete rows |
+| Audit tables (`APPEND_ONLY`: `agent_action_events`, `llm_usage_events`, `studio_audit` and others) | Read and add rows |
+| `studio_spend_reservations` | Read and add rows, and change what is known later (status, actual cost). Not the amount, month, production or job, and never delete |
+| Tables whose deleted rows would take audit rows along (`missions`) | Everything but delete |
+| `schema_migrations` | Read |
+
+There is no DDL, no `TRUNCATE`, no temporary table and no way to become the owner: memberships,
+role attributes and ownership that the account should not have are removed, and functions with
+the owner's rights (`prune_audit_tables`) are the owner's to call and have a fixed search path.
+If something still gives it more, the studio does not start and says what.
+
+With one account in both addresses, as in a simple developer setup, everything works as before
+and one warning is logged. The orchestrator process itself knows both addresses, so this protects
+against a flawed query, not against someone who controls that process.
 
 ## Tables
 
@@ -124,7 +150,7 @@ up the threads the database calls need.
 - Keep every spend change and every status move inside a row-locked transaction.
 - Never store provider keys in any column, including `metadata_json`.
 - New tables get a new migration file and tests in `tests/services/`. Storage tests run on
-  a real PostgreSQL (the fixture starts one with `initdb`, or set `STUDIO_PG_TEST_DSN`).
+  a real PostgreSQL as the limited account (the fixture starts one with `initdb`, or set `STUDIO_PG_TEST_DSN`).
 
 ## Related
 

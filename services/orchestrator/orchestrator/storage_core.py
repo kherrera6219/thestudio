@@ -27,7 +27,7 @@ try:
 except ModuleNotFoundError:
     ConnectionPool = None  # type: ignore[assignment,misc]
 
-from . import migrations
+from . import database_access, migrations
 from .settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -110,13 +110,13 @@ def open_connection(url: str) -> Any:
 
 
 def db_connect(settings: Settings) -> Any:
-    """Open a single, direct connection (no pool).
+    """Open a single, direct connection (no pool) as the database's owner.
 
-    Used for schema migrations, which take a session-level advisory lock and so
-    require a stable session. Connects via ``migration_postgres_url`` (Postgres
-    directly) rather than ``postgres_url`` (PgBouncer): in transaction-pool mode
-    the bouncer reassigns the backend and runs DISCARD ALL between statements,
-    silently releasing the advisory lock mid-migration. Storage operations use
+    Used for backups, restores, audit retention and schema migrations. The last take a
+    session-level advisory lock and so require a stable session. Connects via
+    ``migration_postgres_url`` (Postgres directly) rather than ``postgres_url`` (PgBouncer):
+    in transaction-pool mode the bouncer reassigns the backend and runs DISCARD ALL between
+    statements, silently releasing the advisory lock mid-migration. Storage operations use
     the pool via ``get_connection``.
     """
     return open_connection(settings.migration_postgres_url)
@@ -189,9 +189,21 @@ def get_connection() -> Iterator[Any]:
         yield conn
 
 
+@contextmanager
+def owner_transaction(settings: Settings) -> Iterator[Any]:
+    """Like ``get_connection``, for the few things that the studio's own account may not do."""
+    if not database_access.is_limited(settings):
+        with get_connection() as conn:
+            yield conn
+        return
+    with db_connect(settings) as conn, conn.transaction():
+        yield conn
+
+
 def ensure_db_schema(settings: Settings) -> None:
-    """Apply schema migrations."""
+    """Apply schema migrations, then set what the studio's own account may do."""
     migrations.apply_migrations(settings, connect=db_connect)
+    database_access.apply(settings, connect=db_connect)
 
 
 def _to_iso(value: Any) -> str:

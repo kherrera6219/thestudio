@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import os
 
+from shared_runtime import known_secrets
+
 ORCHESTRATOR_URL = os.getenv("ORCHESTRATOR_URL", "http://orchestrator:8001")
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 INTAKE_STREAM = os.getenv("INTAKE_STREAM", "missions.intake")
@@ -90,6 +92,18 @@ elif ENVIRONMENT == "production" and _RATE_LIMIT_HMAC_RAW == "ratelimit-default"
         "RATE_LIMIT_HMAC_KEY must not be the well-known 'ratelimit-default' in production."
     )
 RATE_LIMIT_HMAC_KEY = _RATE_LIMIT_HMAC_RAW.encode()
+known_secrets.refuse_known(
+    ENVIRONMENT,
+    {
+        "REDIS_URL": known_secrets.url_password(REDIS_URL),
+        "INTERNAL_SERVICE_API_KEY": INTERNAL_SERVICE_API_KEY,
+        "ORCHESTRATOR_ADMIN_API_KEY": ORCHESTRATOR_ADMIN_API_KEY,
+        "ORCHESTRATOR_READONLY_API_KEY": ORCHESTRATOR_READONLY_API_KEY,
+        "ORCHESTRATOR_API_KEYS": known_secrets.list_keys(ORCHESTRATOR_API_KEYS),
+        "OIDC_SHARED_SECRET": OIDC_SHARED_SECRET,
+        "RATE_LIMIT_HMAC_KEY": _RATE_LIMIT_HMAC_RAW,
+    },
+)
 # X-Forwarded-For is caller-supplied and unauthenticated. Only honor it for
 # rate-limit bucketing when explicitly enabled by an operator who has a
 # trusted reverse proxy stripping/overwriting the header before it reaches

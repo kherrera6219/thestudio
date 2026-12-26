@@ -60,6 +60,9 @@ rotate_env_file() {
     local rotatable_keys=(
         "REDIS_PASSWORD"
         "POSTGRES_PASSWORD"
+        "POSTGRES_APP_PASSWORD"
+        "OBJECT_STORAGE_SECRET_KEY"
+        "RENDER_WORKER_API_KEY"
         "INTERNAL_SERVICE_API_KEY"
         "ORCHESTRATOR_ADMIN_API_KEY"
         "ORCHESTRATOR_READONLY_API_KEY"
@@ -92,7 +95,8 @@ rotate_env_file() {
     done
 
     mv "$scratch" "$env_file"
-    log_info "Secret rotation complete. Restart all services after updating: docker compose restart"
+    log_info "Secret rotation complete. The database takes over its new passwords when the"
+    log_info "containers are made again. A plain 'docker compose restart' keeps the old ones."
     log_warn "Delete backup after confirming services are healthy: rm $backup"
 }
 
@@ -123,7 +127,7 @@ main() {
     log_info "Next steps:"
     log_info "  1. Review .env changes before restarting services"
     log_info "  2. Update any external secret stores (Vault, CI/CD secrets) with new values"
-    log_info "  3. Run: docker compose restart"
+    log_info "  3. Run: make up   (or: docker compose --env-file .env -f deploy/docker-compose.yaml up -d)"
     log_info "  4. Run: make test to verify services are healthy"
 }
 

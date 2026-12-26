@@ -59,8 +59,9 @@ Running the base file alone recreates services without the overlay's settings.
 - Third-party images are pinned to a version and digest (`scripts/check_image_pins.py`).
   PostgreSQL stays on 16.x, because another major version can't open existing data.
 - Compose files carry no live secrets. Keys come from `.env`, the shell, or a secret
-  manager. With `ENVIRONMENT=production` the orchestrator refuses to start with the
-  default object-store credentials.
+  manager. Outside development the services refuse to start with a default or well-known
+  password, and the production overlay has no defaults for the passwords.
+- The studio works in the database as a limited account; PgBouncer does not know the owner's.
 - Local TLS material comes from `scripts/generate_dev_tls_certs.sh` (or `.ps1`) and
   `scripts/generate_postgres_tls_certs.py`; no private keys are tracked.
 

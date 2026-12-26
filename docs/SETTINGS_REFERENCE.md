@@ -136,8 +136,8 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 | Field | Env var | Default | Description |
 |---|---|---|---|
 | `redis_url` | `REDIS_URL` | `redis://redis:6379/0` | Redis (TLS URL in `.env.example`) |
-| `postgres_url` | `POSTGRES_URL` | `postgresql://postgres:postgres@postgres:5432/ulr` | PostgreSQL, usually through PgBouncer |
-| `migration_postgres_url_override` | `MIGRATION_POSTGRES_URL` | empty | Direct PostgreSQL URL for migrations (they need a session advisory lock, which PgBouncer transaction pooling drops) |
+| `postgres_url` | `POSTGRES_URL` | `postgresql://postgres:postgres@postgres:5432/ulr` | PostgreSQL, usually through PgBouncer. The studio's limited account; compose makes it from `POSTGRES_APP_USER` (`studio_app`) and `POSTGRES_APP_PASSWORD` |
+| `migration_postgres_url_override` | `MIGRATION_POSTGRES_URL` | empty | Direct PostgreSQL URL of the database's owner, for migrations (they need a session advisory lock, which PgBouncer transaction pooling drops), backups, restores, audit retention and the limited account's rights. Empty: one account does everything, with a warning |
 | `db_pool_min_size`, `db_pool_max_size` | `DB_POOL_MIN_SIZE`, `DB_POOL_MAX_SIZE` | 2, 10 | Connection pool |
 | `environment` | `ENVIRONMENT` | `development` | `production` turns on the startup guardrails below |
 
@@ -194,7 +194,8 @@ pipeline was removed.
 |---|---|
 | `ENVIRONMENT=production` and no API key configured | `load_settings()` raises; the orchestrator does not start |
 | `ENVIRONMENT=production` and `AGENT_SERVICE_KEY_MODE=shared` | A warning is logged |
-| `ENVIRONMENT=production` with the default object-store credentials | `load_settings()` raises |
+| `ENVIRONMENT=production` with the default object-store access key | `load_settings()` raises |
+| Any `ENVIRONMENT` but `development`, `dev`, `local` or `test`, with a default or well-known password or key | The orchestrator, gateway and protocol bus do not start and name the settings (`shared_runtime/known_secrets.py`) |
 
 ## Observability
 

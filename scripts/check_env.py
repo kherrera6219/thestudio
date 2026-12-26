@@ -16,13 +16,34 @@ symptom is behaviour that quietly differs from what the file appears to say.
 That exact line shipped in a working `.env` and was found only by reading the
 resolved value out of a running container (2026-08-03). This check makes it fail
 at `make up` instead.
+
+**A password that is missing gets a public default** from the compose file. With `--fill`
+(`make up` and `start_app.bat` use it) each missing service password is added to the `.env`
+with a random value. An existing database takes over a new password at its next start
+(`deploy/postgres/owner-password.sh`). Outside development a missing or well-known password
+is an error.
 """
 
 from __future__ import annotations
 
+import os
 import re
+import secrets
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from shared_runtime import known_secrets
+
+# Passwords between the services. The compose file has a public default for each.
+_SERVICE_PASSWORDS = (
+    "REDIS_PASSWORD",
+    "POSTGRES_PASSWORD",
+    "POSTGRES_APP_PASSWORD",
+    "OBJECT_STORAGE_SECRET_KEY",
+    "RENDER_WORKER_API_KEY",
+)
 
 # Value types where a "#" is legitimate rather than a stray comment — secrets
 # and URLs can legally contain one.
@@ -95,6 +116,45 @@ def _legacy_auth_mode_warnings(path: Path, text: str) -> list[str]:
     return []
 
 
+def _missing_passwords(text: str) -> list[str]:
+    values = {key: value for _, key, value in _assignments(text)}
+    return [n for n in _SERVICE_PASSWORDS if not values.get(n) and not os.environ.get(n)]
+
+
+def _known_passwords(path: Path, text: str) -> tuple[list[str], list[str]]:
+    """Missing or well-known passwords: errors outside development, warnings in it."""
+    values = {key: value.strip().strip("\"'") for _, key, value in _assignments(text)}
+    names = [f"{name} is not set" for name in _missing_passwords(text)]
+    names += [
+        f"{key} is a well-known password"
+        for key, value in values.items()
+        if key.endswith(("_KEY", "_KEYS", "_PASSWORD", "_SECRET")) and known_secrets.is_known(value)
+    ]
+    found = [f"{path.name}: {name} (openssl rand -hex 32 makes one)" for name in names]
+    development = values.get("ENVIRONMENT", "").lower() in known_secrets.DEVELOPMENT
+    return ([], found) if development else (found, [])
+
+
+def _fill_missing(path: Path) -> list[str]:
+    """Give each missing service password a random value in the file; return their names."""
+    text = path.read_text(encoding="utf-8", errors="surrogateescape")
+    names = _missing_passwords(text)
+    if not names:
+        return []
+    # An empty setting may stay where it is: the last one in the file counts.
+    lines = [f"{name}={secrets.token_hex(32)}" for name in names]
+    added = "\n".join(["# Added by scripts/check_env.py --fill", *lines, ""])
+    partial = path.with_name(f"{path.name}.partial")
+    partial.write_text(
+        f"{text}{'' if not text or text.endswith(chr(10)) else chr(10)}{added}",
+        encoding="utf-8",
+        errors="surrogateescape",
+    )
+    partial.chmod(path.stat().st_mode & 0o777)
+    partial.replace(path)
+    return names
+
+
 def _env_files(repo_root: Path) -> list[Path]:
     candidates = [repo_root / ".env", repo_root / "deploy" / ".env", Path(".env")]
     resolved: list[Path] = []
@@ -106,7 +166,7 @@ def _env_files(repo_root: Path) -> list[Path]:
     return resolved
 
 
-def check_env() -> int:
+def check_env(*, fill: bool = False) -> int:
     """Return 0 when the environment is usable, 1 otherwise."""
     repo_root = Path(__file__).resolve().parent.parent
     paths = _env_files(repo_root)
@@ -118,12 +178,17 @@ def check_env() -> int:
     errors: list[str] = []
     warnings: list[str] = []
     for path in paths:
+        if fill and (added := _fill_missing(path)):
+            print(f"{path.name}: added a random value for {', '.join(added)}")
         text = path.read_text(encoding="utf-8", errors="replace")
         if "CHANGE_ME" in text:
             errors.append(f"{path.name}: unset CHANGE_ME values")
         errors.extend(_inline_comment_errors(path, text))
         errors.extend(_single_token_errors(path, text))
         warnings.extend(_legacy_auth_mode_warnings(path, text))
+        known_errors, known_warnings = _known_passwords(path, text)
+        errors.extend(known_errors)
+        warnings.extend(known_warnings)
 
     for warning in warnings:
         print(f"WARNING: {warning}")
@@ -167,4 +232,4 @@ if __name__ == "__main__":
             print(f"ERROR: missing dev dependencies: {', '.join(missing_pkgs)}")
             sys.exit(1)
         print("dev dependencies OK")
-    sys.exit(check_env())
+    sys.exit(check_env(fill="--fill" in sys.argv[1:]))

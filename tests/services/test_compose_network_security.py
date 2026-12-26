@@ -219,3 +219,31 @@ def test_only_the_orchestrator_gets_the_ai_provider_keys() -> None:
                 found = [key for key in PROVIDER_KEYS if key in text]
                 assert not found, f"{name}: {service} gets {found}"
                 assert "_SERVICE_API_KEY" not in text.replace("INTERNAL_SERVICE_API_KEY", "")
+def test_the_running_studio_never_gets_the_owners_account_through_pgbouncer() -> None:
+    services = yaml.safe_load(BASE_COMPOSE.read_text(encoding="utf-8"))["services"]
+    bouncer, studio = services["pgbouncer"]["environment"], services["orchestrator"]["environment"]
+    account = f"{bouncer['DB_USER']}:{bouncer['DB_PASSWORD']}@pgbouncer:"
+    assert account in studio["POSTGRES_URL"]
+    assert "POSTGRES_APP_USER" in bouncer["DB_USER"]
+    owner = services["postgres"]["environment"]
+    account = f"{owner['POSTGRES_USER']}:{owner['POSTGRES_PASSWORD']}@postgres:"
+    assert account in studio["MIGRATION_POSTGRES_URL"]
+    # The services that hold keys know whether they may accept a default one.
+    for name in ("orchestrator", "api-gateway", "protocol-bus-mcp"):
+        assert services[name]["environment"]["ENVIRONMENT"] == "${ENVIRONMENT:-development}"
+
+
+def test_both_database_entrypoints_match_the_owners_password_first() -> None:
+    base = yaml.safe_load(BASE_COMPOSE.read_text(encoding="utf-8"))["services"]["postgres"]
+    assert "./postgres/owner-password.sh:/owner-password.sh:ro" in base["volumes"]
+    for name in ("entrypoint.sh", "entrypoint.prod.sh"):
+        text = (ROOT / "deploy" / "postgres" / name).read_text(encoding="utf-8")
+        assert 0 < text.index("\nmatch_owner_password") < text.index("\nexec docker-entrypoint.sh")
+
+
+def test_production_has_no_default_passwords() -> None:
+    prod = yaml.safe_load(PROD_COMPOSE.read_text(encoding="utf-8"))["services"]
+    for service, name in (("postgres", "POSTGRES_PASSWORD"), ("pgbouncer", "DB_PASSWORD")):
+        assert ":?" in prod[service]["environment"][name]
+    assert ":?" in prod["redis"]["command"][-1]
+    assert prod["api-gateway"]["environment"]["ENVIRONMENT"] == "production"

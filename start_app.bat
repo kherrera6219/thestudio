@@ -24,7 +24,7 @@ if not errorlevel 1 (
         echo PGBOUNCER_HOST_PORT was not set; using localhost port 5534 to avoid common PostgreSQL conflicts.
         set "PGBOUNCER_HOST_PORT=5534"
     )
-    python scripts\check_env.py
+    python scripts\check_env.py --fill
     if errorlevel 1 goto backend_failed
     powershell -ExecutionPolicy Bypass -File scripts\generate_dev_tls_certs.ps1
     if errorlevel 1 goto backend_failed

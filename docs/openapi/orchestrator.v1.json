@@ -4846,7 +4846,7 @@
     },
     "/v1/maintenance/prune-audit": {
       "post": {
-        "description": "Delete audit rows older than the retention window.\n\nInvokes the SECURITY DEFINER ``prune_audit_tables()`` SQL function so it keeps\nworking after DELETE is revoked from the application role (immutable audit).\n``retention_days`` overrides the configured AUDIT_RETENTION_DAYS for this run.",
+        "description": "Delete audit rows older than the retention window.\n\nRuns the ``prune_audit_tables()`` SQL function as the database's owner; the studio's\nown account may not delete audit rows.\n``retention_days`` overrides the configured AUDIT_RETENTION_DAYS for this run.",
         "operationId": "prune_audit_v1_maintenance_prune_audit_post",
         "parameters": [
           {

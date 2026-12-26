@@ -74,6 +74,11 @@ PR 10e.
 - **Storage:** `storage_productions.py`, `storage_jobs.py`, `storage_spend.py`, `storage_changes.py`, `storage_benchmark.py`, `storage_knowledge.py`,
   `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
   agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.
+- **Two database accounts:** the pool (`POSTGRES_URL`) works as `studio_app`, which reads and
+  writes rows and nothing else. The owner (`MIGRATION_POSTGRES_URL`, `storage_core.db_connect`
+  or `owner_transaction`) is only for migrations, backup, restore and audit retention.
+  `database_access.py` makes the account and sets its rights at every start: new tables are
+  covered by themselves, but add an audit table's name to `APPEND_ONLY` there.
 - **Outages:** `runtime.py` and `database_probe.py` keep `app.state.db_ready` and `redis_ready`
   true to what answers now. Let `storage_core.DatabaseFailure` leave a route: `main.py` turns it
   into a 503. Never repeat a write. Container health checks use liveness, never `/readyz`.
@@ -201,6 +206,10 @@ PR 10e.
 - Request bodies are limited to 2 MB (`shared_runtime/body_limit.py`); a route that needs more
   names its own limit.
 - Start from `.env.example`; never commit secrets or real API keys.
+- Outside development the services refuse default passwords (`shared_runtime/known_secrets.py`).
+  Add a new password setting there, to `.env.example` as `CHANGE_ME_…`, and to `SECRET_FAMILY_BY_VAR`
+  (`electron/env-generator.ts`) when it is in more than one setting. The database follows its
+  settings at each start (`deploy/postgres/owner-password.sh`).
 - PostgreSQL and Redis TLS keys come from `make tls-certs` and are never committed.
 - Local key handling goes through the console vault (`/api/vault`, `/api/vault/test`).
 - Do not commit generated artifacts (`coverage.xml`, `tsconfig.tsbuildinfo`).

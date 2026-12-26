@@ -19,7 +19,14 @@
 
 services:
   # --- Data plane: TLS-only in production ---
+  # The passwords have no defaults here: compose stops when one is not set, and the services
+  # stop when one is a known default (shared_runtime/known_secrets.py).
   redis:
+    command:
+      - redis-server
+      - /usr/local/etc/redis/redis.conf
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD must be set explicitly in production}
     # Mount the TLS-only config (port 0 disables the plaintext 6379 listener).
     # Dev keeps the base redis.conf with plaintext open for local debugging.
     volumes:
@@ -41,6 +48,12 @@ services:
       - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
       - ./.local/postgres-certs:/run/postgres-certs:ro
       - postgres-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set explicitly in production}
+
+  pgbouncer:
+    environment:
+      DB_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD must be set explicitly in production}
 
   object-store:
     environment:
@@ -52,6 +65,7 @@ services:
 
   api-gateway:
     environment:
+      ENVIRONMENT: production
       # No default fallback in production — the base compose file's
       # localhost:3200 dev default must never be used as a production CORS
       # origin. Set to the real Mission Control origin(s), comma-separated.

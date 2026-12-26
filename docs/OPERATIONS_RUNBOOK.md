@@ -119,8 +119,9 @@ docker compose -f deploy/docker-compose.yaml config | grep "redis-cli --tls --ca
 
 The orchestrator talks to PostgreSQL through the `pgbouncer` sidecar in transaction
 pooling mode. PgBouncer holds the `verify-full` TLS connection to Postgres; the
-orchestrator to PgBouncer hop stays on the internal network. Migrations connect to
-Postgres directly (`MIGRATION_POSTGRES_URL`).
+orchestrator to PgBouncer hop stays on the internal network. PgBouncer only lets the studio's
+limited account (`POSTGRES_APP_USER`) through. The owner (`POSTGRES_USER`) connects to Postgres
+directly (`MIGRATION_POSTGRES_URL`), for migrations, backups, restores and audit retention.
 
 ```bash
 docker compose -f deploy/docker-compose.yaml config | grep "@pgbouncer:"
@@ -131,6 +132,21 @@ python scripts/generate_postgres_tls_certs.py --force   # regenerate local certs
 
 Transaction pooling rules: no session `SET`, no `LISTEN`/`NOTIFY`, no server-side prepared
 statements. Every psycopg connection sets `prepare_threshold=None`; keep it that way.
+
+## Changing the passwords of the services
+
+Change them in `.env` (or `bash scripts/rotate_secrets.sh`), then make the containers again with
+`make up`. `docker compose restart` keeps the old values.
+
+- **Database owner** (`POSTGRES_PASSWORD`): each start of the `postgres` container first puts the
+  password from the settings into the existing database (`deploy/postgres/owner-password.sh`,
+  a server without network for about a second). The old password is not needed, and a stop at any
+  moment is harmless, because the next start does it again.
+- **Studio account** (`POSTGRES_APP_PASSWORD`): the orchestrator sets it at startup.
+- **Redis, object store and service keys**: read from the settings at each start.
+
+If the log of `postgres` says that the password was not matched, look at the lines above it: the
+data folder could not be opened. The studio shows the database as away until that is fixed.
 
 ## The database or Redis is away
 
@@ -149,10 +165,9 @@ If it lasts, look at `docker compose ... ps` and the logs of `postgres`, `pgboun
 ## Audit tables and retention
 
 `llm_usage_events`, `agent_action_events` and the other audit tables are append-only.
-Migration V009 revokes `DELETE` from the app role where it can; if the role lacks the
-privilege, boot continues and a DBA must run the `REVOKE`s as owner. Retention runs through
-the `SECURITY DEFINER` function `prune_audit_tables(retention_days)` (default
-`AUDIT_RETENTION_DAYS`, 90):
+The studio's own account can add rows to them and nothing more
+([STORAGE_LAYER.md](STORAGE_LAYER.md#database_accesspy)). Retention runs as the database's owner
+through `prune_audit_tables(retention_days)` (default `AUDIT_RETENTION_DAYS`, 90):
 
 ```bash
 make prune-audit                 # RETENTION_DAYS=30 make prune-audit to override

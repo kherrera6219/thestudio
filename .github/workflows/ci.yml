@@ -42,7 +42,7 @@ jobs:
             services/*/requirements.txt
 
       - name: Install FFmpeg (studio render worker tests)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg pgbouncer
 
       - name: Install deps
         run: |

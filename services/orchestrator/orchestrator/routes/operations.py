@@ -578,8 +578,8 @@ async def prune_audit(
 ) -> dict[str, Any]:
     """Delete audit rows older than the retention window.
 
-    Invokes the SECURITY DEFINER ``prune_audit_tables()`` SQL function so it keeps
-    working after DELETE is revoked from the application role (immutable audit).
+    Runs the ``prune_audit_tables()`` SQL function as the database's owner; the studio's
+    own account may not delete audit rows.
     ``retention_days`` overrides the configured AUDIT_RETENTION_DAYS for this run.
     """
     import orchestrator.main as _main

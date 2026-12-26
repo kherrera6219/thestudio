@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import psycopg
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -308,6 +309,7 @@ def test_the_production_says_that_its_run_was_interrupted(client, db, monkeypatc
 def test_restoring_a_backup_made_during_a_shoot_leaves_nothing_running(
     studio,
     db,
+    pg_dsn,
     held,
 ) -> None:
     pid = _locked(db)
@@ -319,7 +321,7 @@ def test_restoring_a_backup_made_during_a_shoot_leaves_nothing_running(
     made = backup.create_backup(SETTINGS)
     jobs.finish(None, saving, "finished", result=made)
     # On another PC: none of this happened there.
-    with jobs.get_connection() as conn:
+    with psycopg.connect(pg_dsn) as conn:
         conn.execute("TRUNCATE productions, studio_jobs, studio_spend_reservations CASCADE")
     restoring = _claim(None, "restore")
     backup.restore_backup(SETTINGS, made["name"])

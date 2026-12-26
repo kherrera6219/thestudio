@@ -136,6 +136,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-ulr}
     volumes:
       - ./postgres/entrypoint.sh:/docker-entrypoint-init-tls.sh:ro
+      - ./postgres/owner-password.sh:/owner-password.sh:ro
       - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
       - ${FACTORY_POSTGRES_CERTS:-./.local/postgres-certs}:/run/postgres-certs:ro
       - postgres-data:/var/lib/postgresql/data
@@ -158,8 +159,10 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_USER: ${POSTGRES_USER:-postgres}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_local_dev_postgres_password_32chars}
+      # Only the studio's limited account gets through here; the owner connects directly.
+      # The orchestrator makes the account (orchestrator/database_access.py).
+      DB_USER: ${POSTGRES_APP_USER:-studio_app}
+      DB_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD:-CHANGE_ME_local_dev_postgres_password_32chars}}
       DB_NAME: ${POSTGRES_DB:-ulr}
       # Transaction pooling is the standard mode for stateless Python microservices.
       # NOTE: SET (session), LISTEN/NOTIFY, and protocol-level prepared statements are
@@ -291,11 +294,14 @@ services:
       # Routed through the PgBouncer sidecar (transaction pooling). The bouncer
       # holds the verify-full TLS connection to the real Postgres; this hop stays
       # on the internal network so sslmode=disable is used here.
-      POSTGRES_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-CHANGE_ME_local_dev_postgres_password_32chars}@pgbouncer:${PGBOUNCER_PORT:-5432}/${POSTGRES_DB:-ulr}?sslmode=disable
+      # This is the limited account: it reads and writes rows, and nothing else.
+      POSTGRES_URL: postgresql://${POSTGRES_APP_USER:-studio_app}:${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD:-CHANGE_ME_local_dev_postgres_password_32chars}}@pgbouncer:${PGBOUNCER_PORT:-5432}/${POSTGRES_DB:-ulr}?sslmode=disable
       # Schema migrations take a session-level advisory lock and must bypass the
       # bouncer (transaction pooling drops session locks between statements), so
-      # they connect to Postgres directly over verify-full TLS.
+      # they connect to Postgres directly over verify-full TLS. This is the database's
+      # owner, also used for backups, restores and the limited account's rights.
       MIGRATION_POSTGRES_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-CHANGE_ME_local_dev_postgres_password_32chars}@postgres:5432/${POSTGRES_DB:-ulr}?sslmode=verify-full&sslrootcert=/run/postgres-certs/ca.crt
+      ENVIRONMENT: ${ENVIRONMENT:-development}
       AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-90}
       INTAKE_STREAM: missions.intake
       STATE_STREAM: missions.state
