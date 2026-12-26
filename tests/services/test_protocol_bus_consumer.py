@@ -3,7 +3,7 @@
 Phase 3 — Protocol Bus activation:
   - ``ProtocolBusConsumer`` tails the Redis streams written by protocol-bus-mcp
     and dispatches decoded messages to per-protocol handlers.
-  - ``send_alpha_directive`` POSTs a bus-valid AlphaPayload (CEO → Pod Manager).
+  - ``send_rho_control`` POSTs a bus-valid AlphaPayload (CEO → Pod Manager).
 
 All Redis and HTTP I/O is faked so these run offline.
 """
@@ -459,9 +459,9 @@ def _producer_settings() -> Any:
     return s
 
 
-class TestAlphaProducer:
-    def test_send_alpha_directive_posts_valid_payload(self):
-        from orchestrator.protocol_bus_producer import send_alpha_directive
+class TestSending:
+    def test_send_posts_valid_payload(self):
+        from orchestrator.protocol_bus_producer import send_rho_control
 
         captured: list[Any] = []
         resp = MagicMock()
@@ -474,13 +474,14 @@ class TestAlphaProducer:
             return resp
 
         with patch("orchestrator.protocol_bus_producer.urlopen", side_effect=capture):
-            ok = send_alpha_directive(
+            ok = send_rho_control(
                 settings=_producer_settings(),
                 sender="AGENT-02-CEO",
                 recipient="AGENT-12-PODA-MGR",
-                target_pod="podA",
-                directive_type="pod_manager_delegation",
-                directive={"mission_id": "m-1"},
+                token_budget=1000,
+                rate_limit_action="allow",
+                agent_target="AGENT-12-PODA-MGR",
+                metadata={"mission_id": "m-1"},
             )
 
         assert ok is True
@@ -489,29 +490,27 @@ class TestAlphaProducer:
         assert req.get_header("X-agent-id") == "AGENT-02-CEO"
         assert req.get_header("X-api-key") == "alpha-secret"
         body = json.loads(req.data)
-        assert body["protocol"] == "alpha"
+        assert body["protocol"] == "rho"
         assert body["sender"] == "AGENT-02-CEO"
         assert body["recipient"] == "AGENT-12-PODA-MGR"
-        alpha = body["payload"]
-        assert set(alpha) == {
+        rho = body["payload"]
+        assert set(rho) == {
             "schema_version",
-            "priority",
-            "target_pod",
-            "directive_type",
-            "directive",
-            "global_style_directives",
+            "token_budget",
+            "rate_limit_action",
+            "agent_target",
+            "metadata",
         }
-        assert alpha["target_pod"] == "podA"
-        assert alpha["directive_type"] == "pod_manager_delegation"
+        assert rho["token_budget"] == 1000
 
-    def test_alpha_payload_validates_against_bus_model(self):
+    def test_the_payload_validates_against_bus_model(self):
         bus_path = str(Path(__file__).resolve().parents[2] / "services" / "protocol-bus-mcp")
         if bus_path not in sys.path:
             sys.path.insert(0, bus_path)
-        from orchestrator.protocol_bus_producer import send_alpha_directive
-        from protocol_bus.mcp_server import (  # type: ignore
+        from orchestrator.protocol_bus_producer import send_rho_control
+        from protocol_bus.messages import (  # type: ignore
             SendMessageRequest,
-            _validate_protocol_payload,
+            validate_protocol_payload,
         )
 
         captured: list[Any] = []
@@ -525,139 +524,55 @@ class TestAlphaProducer:
             return resp
 
         with patch("orchestrator.protocol_bus_producer.urlopen", side_effect=capture):
-            send_alpha_directive(
+            send_rho_control(
                 settings=_producer_settings(),
                 sender="AGENT-02-CEO",
                 recipient="AGENT-18-PODB-MGR",
-                target_pod="podB",
-                directive_type="pod_manager_delegation",
-                directive={"mission_id": "m-2", "specialist_agent_id": "AGENT-36-GO"},
+                token_budget=1000,
+                rate_limit_action="allow",
+                agent_target="AGENT-12-PODA-MGR",
+                metadata={"mission_id": "m-2", "specialist_agent_id": "AGENT-36-GO"},
             )
 
         body = json.loads(captured[0].data)
         validated = SendMessageRequest.model_validate(body)
-        _validate_protocol_payload(validated.protocol, validated.payload)
+        validate_protocol_payload(validated.protocol, validated.payload)
 
     def test_send_returns_false_without_url(self):
-        from orchestrator.protocol_bus_producer import send_alpha_directive
+        from orchestrator.protocol_bus_producer import send_rho_control
 
         s = MagicMock()
         s.protocol_bus_url = ""
         s.mcp_url = ""
         s.protocol_bus_api_key = ""
-        ok = send_alpha_directive(
+        ok = send_rho_control(
             settings=s,
             sender="AGENT-02-CEO",
             recipient="AGENT-12-PODA-MGR",
-            target_pod="podA",
-            directive_type="pod_manager_delegation",
-            directive={},
+            token_budget=1000,
+            rate_limit_action="allow",
+            agent_target="AGENT-12-PODA-MGR",
+            metadata={},
         )
         assert ok is False
 
     def test_send_returns_false_on_network_error(self):
-        from orchestrator.protocol_bus_producer import send_alpha_directive
+        from orchestrator.protocol_bus_producer import send_rho_control
 
         with patch(
             "orchestrator.protocol_bus_producer.urlopen",
             side_effect=OSError("connection refused"),
         ):
-            ok = send_alpha_directive(
+            ok = send_rho_control(
                 settings=_producer_settings(),
                 sender="AGENT-02-CEO",
                 recipient="AGENT-12-PODA-MGR",
-                target_pod="podA",
-                directive_type="pod_manager_delegation",
-                directive={},
+                token_budget=1000,
+                rate_limit_action="allow",
+                agent_target="AGENT-12-PODA-MGR",
+                metadata={},
             )
         assert ok is False
-
-
-class TestEdcpProducerHelpers:
-    def _capture_send(self, send_fn, **kwargs):
-        captured: list[Any] = []
-        resp = MagicMock()
-        resp.status = 200
-        resp.__enter__ = lambda s: resp
-        resp.__exit__ = MagicMock(return_value=False)
-
-        def capture(req, timeout=None):
-            _ = timeout
-            captured.append(req)
-            return resp
-
-        with patch("orchestrator.protocol_bus_producer.urlopen", side_effect=capture):
-            ok = send_fn(settings=_producer_settings(), **kwargs)
-        assert ok is True
-        return json.loads(captured[0].data)
-
-    def test_all_protocol_helpers_validate_against_bus_models(self):
-        bus_path = str(Path(__file__).resolve().parents[2] / "services" / "protocol-bus-mcp")
-        if bus_path not in sys.path:
-            sys.path.insert(0, bus_path)
-
-        from orchestrator.protocol_bus_producer import (
-            send_beta_result,
-            send_delta_audit,
-            send_omega_message,
-            send_rho_control,
-            send_sigma_knowledge,
-        )
-        from protocol_bus.mcp_server import (  # type: ignore
-            SendMessageRequest,
-            _validate_protocol_payload,
-        )
-
-        bodies = [
-            self._capture_send(
-                send_omega_message,
-                sender="AGENT-01-PM",
-                recipient="AGENT-03-BROKER",
-                user_intent="Mission charter ready",
-                feature_contract={"message_type": "mission_charter_ready", "mission_id": "m-1"},
-            ),
-            self._capture_send(
-                send_beta_result,
-                sender="AGENT-14-PYTHON",
-                recipient="AGENT-12-PODA-MGR",
-                logicnode_id="logicnode-1",
-                confidence_score=0.91,
-                source_language="python",
-                payload={"artifact_id": "artifact-1"},
-            ),
-            self._capture_send(
-                send_delta_audit,
-                sender="AGENT-13-PODA-AUDIT",
-                recipient="AGENT-02-CEO",
-                audit_result="pass",
-                verification_method="unit-test",
-                tolerance_score=0.99,
-                findings={"passed": True},
-            ),
-            self._capture_send(
-                send_sigma_knowledge,
-                sender="AGENT-06-IS",
-                recipient="broadcast",
-                knowledge_type="pod_standard",
-                embedding_ref="registry://knowledge/m-1/pod-standard",
-                relevance_scope="mission:m-1",
-                content={"mission_id": "m-1"},
-            ),
-            self._capture_send(
-                send_rho_control,
-                sender="AGENT-03-BROKER",
-                recipient="AGENT-14-PYTHON",
-                token_budget=12000,
-                rate_limit_action="allow",
-                agent_target="AGENT-14-PYTHON",
-                metadata={"mission_id": "m-1"},
-            ),
-        ]
-
-        assert [body["protocol"] for body in bodies] == ["omega", "beta", "delta", "sigma", "rho"]
-        for body in bodies:
-            validated = SendMessageRequest.model_validate(body)
-            _validate_protocol_payload(validated.protocol, validated.payload)
 
 
 def test_decode_entry_accepts_redis_bytes_keys() -> None:

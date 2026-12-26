@@ -1,6 +1,5 @@
 import importlib
 import sys
-from datetime import UTC
 from pathlib import Path
 from types import ModuleType
 
@@ -18,14 +17,8 @@ def _settings(**overrides: object) -> Settings:
     base = Settings(
         redis_url="redis://redis:6379/0",
         postgres_url="postgresql://postgres:postgres@postgres:5432/ulr",
-        intake_stream="missions.intake",
         state_stream="missions.state",
         max_stream_len=1000,
-        consumer_group="orchestrator",
-        consumer_name="orchestrator-test",
-        intake_topic="intake.feature_contract.created",
-        default_priority="NORMAL",
-        producer_name="orchestrator",
         event_schema_path=ROOT / "schemas" / "event.envelope.schema.json",
         topics_path=ROOT / "protocol" / "topics.yaml",
         admin_api_key="admin-key",
@@ -37,10 +30,8 @@ def _settings(**overrides: object) -> Settings:
         object_storage_access_key="minioadmin",
         object_storage_secret_key="minioadmin123",
         object_storage_bucket="mission-audit-artifacts",
-        object_storage_prefix="missions",
         object_storage_region="us-east-1",
         object_storage_timeout_seconds=5.0,
-        object_storage_retention_days=90,
         object_storage_legal_hold_on_fail=True,
         object_storage_force_path_style=True,
         object_storage_require_tls=False,
@@ -101,18 +92,10 @@ def test_ensure_bucket_creates_when_missing(monkeypatch) -> None:
     assert fake.created_bucket is True
 
 
-def test_helper_functions_cover_key_and_retention_paths() -> None:
-    settings = _settings(object_storage_prefix="missions")
-    assert (
-        object_store._artifact_key(settings, "mission-1", "audit-1")
-        == "missions/mission-1/audit-reports/audit-1.json"
-    )
-    assert object_store._object_url(settings, "/mission-1/audit report.json").endswith(
+def test_an_address_in_the_bucket_is_escaped() -> None:
+    assert object_store._object_url(_settings(), "/mission-1/audit report.json").endswith(
         "mission-audit-artifacts/mission-1/audit%20report.json"
     )
-    assert object_store._retention_deadline("2026-03-03T00:00:00", 30).tzinfo is UTC
-    assert object_store._requires_legal_hold(settings, "failed") is True
-    assert object_store._requires_legal_hold(settings, "pass") is False
 
 
 def test_s3_client_validates_configuration() -> None:
@@ -272,7 +255,7 @@ def test_ensure_bucket_reports_missing_object_lock_on_existing_bucket(monkeypatc
         object_store.ensure_bucket(settings)
 
     assert object_store.object_lock_ready(settings) is False
-    assert any("no Object Lock configuration" in message for message in caplog.messages)
+    assert any("no Object Lock," in message for message in caplog.messages)
 
 
 def test_ensure_bucket_reports_object_lock_on_compliant_bucket(monkeypatch) -> None:
@@ -307,7 +290,7 @@ def test_object_lock_state_is_unknown_when_probe_fails(monkeypatch, caplog) -> N
 
     # A credentials failure must not masquerade as a compliance alarm.
     assert object_store.object_lock_ready(settings) is None
-    assert not any("no Object Lock configuration" in message for message in caplog.messages)
+    assert not any("no Object Lock," in message for message in caplog.messages)
     assert any("Could not determine the Object Lock status" in m for m in caplog.messages)
 
 
@@ -335,134 +318,6 @@ def test_object_lock_ready_is_unknown_until_inspected() -> None:
     _reset_bucket_state()
     assert object_store.object_lock_ready(_settings()) is None
     assert object_store.object_lock_ready(_settings(object_storage_enabled=False)) is None
-
-
-def test_put_audit_report_applies_legal_hold_for_failure(monkeypatch) -> None:
-    fake = _FakeS3Client()
-    monkeypatch.setattr(object_store, "ensure_bucket", lambda _settings: None)
-    monkeypatch.setattr(object_store, "_s3_client", lambda _settings: fake)
-    before = data_plane_metrics.OPTIONAL_ADAPTER_OPERATIONS_TOTAL.labels(
-        adapter="object_storage",
-        operation="put_audit_report",
-        status="success",
-    )._value.get()
-
-    record = object_store.put_audit_report(
-        _settings(object_storage_retention_days=30),
-        "mission-1",
-        "audit-1",
-        "FAILED",
-        {"score": 1},
-        "2026-03-03T00:00:00+00:00",
-    )
-
-    assert fake.put_calls
-    put_args = fake.put_calls[0]
-    assert put_args["ObjectLockMode"] == "COMPLIANCE"
-    assert put_args["ObjectLockLegalHoldStatus"] == "ON"
-    assert record["key"].endswith("audit-1.json")
-    assert record["legal_hold"] is True
-    after = data_plane_metrics.OPTIONAL_ADAPTER_OPERATIONS_TOTAL.labels(
-        adapter="object_storage",
-        operation="put_audit_report",
-        status="success",
-    )._value.get()
-    assert after >= before + 1
-
-
-def test_put_audit_report_falls_back_when_object_lock_unsupported(monkeypatch) -> None:
-    fake = _FakeS3Client()
-
-    def _put_object(**kwargs):
-        fake.put_calls.append(kwargs)
-        if "ObjectLockMode" in kwargs:
-            raise RuntimeError("lock unsupported")
-        return {"ETag": '"etag-2"'}
-
-    fake.put_object = _put_object
-    monkeypatch.setattr(object_store, "ensure_bucket", lambda _settings: None)
-    monkeypatch.setattr(object_store, "_s3_client", lambda _settings: fake)
-
-    record = object_store.put_audit_report(
-        _settings(object_storage_legal_hold_on_fail=False),
-        "mission-1",
-        "audit-2",
-        "PASS",
-        {"score": 2},
-        "2026-03-03T00:00:00+00:00",
-    )
-
-    assert len(fake.put_calls) == 2
-    assert "ObjectLockMode" in fake.put_calls[0]
-    assert "ObjectLockMode" not in fake.put_calls[1]
-    assert record["etag"] == "etag-2"
-
-
-def test_put_audit_report_raises_when_legal_hold_lock_unsupported(monkeypatch) -> None:
-    fake = _FakeS3Client()
-
-    def _put_object(**kwargs):
-        fake.put_calls.append(kwargs)
-        if "ObjectLockMode" in kwargs:
-            raise RuntimeError("lock unsupported")
-        return {"ETag": '"etag-plain"'}
-
-    fake.put_object = _put_object
-    monkeypatch.setattr(object_store, "ensure_bucket", lambda _settings: None)
-    monkeypatch.setattr(object_store, "_s3_client", lambda _settings: fake)
-    before = data_plane_metrics.OBJECT_STORAGE_LEGAL_HOLD_FALLBACK_TOTAL._value.get()
-
-    # Raised as a distinct type so callers can separate a permanent Object Lock
-    # misconfiguration from a transient outage, while remaining a RuntimeError.
-    with pytest.raises(object_store.LegalHoldUnavailableError, match="lock unsupported") as excinfo:
-        object_store.put_audit_report(
-            _settings(object_storage_legal_hold_on_fail=True),
-            "mission-1",
-            "audit-legal",
-            "FAILED",
-            {"score": 3},
-            "2026-03-03T00:00:00+00:00",
-        )
-
-    assert isinstance(excinfo.value, RuntimeError)
-    assert isinstance(excinfo.value.__cause__, RuntimeError)
-    # The locked write was attempted, but no unprotected fallback write happened.
-    assert len(fake.put_calls) == 1
-    assert "ObjectLockMode" in fake.put_calls[0]
-    after = data_plane_metrics.OBJECT_STORAGE_LEGAL_HOLD_FALLBACK_TOTAL._value.get()
-    assert after == before + 1
-
-
-def test_put_audit_report_warns_and_writes_for_retention_only(monkeypatch, caplog) -> None:
-    fake = _FakeS3Client()
-
-    def _put_object(**kwargs):
-        fake.put_calls.append(kwargs)
-        if "ObjectLockMode" in kwargs:
-            raise RuntimeError("lock unsupported")
-        return {"ETag": '"etag-retention"'}
-
-    fake.put_object = _put_object
-    monkeypatch.setattr(object_store, "ensure_bucket", lambda _settings: None)
-    monkeypatch.setattr(object_store, "_s3_client", lambda _settings: fake)
-
-    with caplog.at_level("WARNING", logger="orchestrator.object_store"):
-        record = object_store.put_audit_report(
-            _settings(object_storage_legal_hold_on_fail=False),
-            "mission-1",
-            "audit-retention",
-            "PASS",
-            {"score": 4},
-            "2026-03-03T00:00:00+00:00",
-        )
-
-    # Locked attempt then unprotected fallback write.
-    assert len(fake.put_calls) == 2
-    assert "ObjectLockMode" in fake.put_calls[0]
-    assert "ObjectLockMode" not in fake.put_calls[1]
-    assert record["etag"] == "etag-retention"
-    assert record["legal_hold"] is False
-    assert any("retention will not be enforced" in message for message in caplog.messages)
 
 
 def test_object_storage_ready_returns_false_when_disabled() -> None:

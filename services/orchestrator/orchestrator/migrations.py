@@ -88,30 +88,18 @@ def _refuse_newer_database(applied: Iterable[str], scripts: list[MigrationScript
         )
 
 
-def _copy_before_update(settings: Settings, from_version: str, to_version: str) -> None:
-    """Keep the database as it is now, so that the update can be undone."""
-    from . import studio_backup  # it imports storage_core, which imports this module
-
-    try:
-        studio_backup.before_update(settings, from_version, to_version)
-    except Exception as exc:
-        cause = str(exc) if isinstance(exc, studio_backup.BackupError) else type(exc).__name__
-        raise MigrationRefused(
-            "theStudio did not update its data, because it could not save a copy first: "
-            f"{cause}. Nothing was changed. It tries again by itself once this is fixed"
-        ) from exc
-
-
 def apply_migrations(
     settings: Settings,
     *,
     connect: Callable[[Settings], Any] | None = None,
     migrations_dir: Path | None = None,
+    copy_first: Callable[[Settings, str, str], None] | None = None,
 ) -> None:
     """Bring the database up to this version of the app, one transaction per script.
 
     A script and its ``schema_migrations`` row are saved together or not at all, so a
-    failed update continues where it stopped. Data that already exists is backed up first.
+    failed update continues where it stopped. Data that already exists is saved first:
+    ``copy_first`` gets the version it has and the one it will have, and raises to stop.
     """
     connector = connect or _default_connect
     directory = migrations_dir or _migration_dir()
@@ -153,7 +141,9 @@ def apply_migrations(
 
             if pending and applied_checksums:
                 newest = max(applied_checksums, key=lambda v: int(v) if v.isdigit() else -1)
-                _copy_before_update(settings, newest, pending[-1].version)
+                if copy_first is None:
+                    raise RuntimeError("existing data is never updated without a copy of it")
+                copy_first(settings, newest, pending[-1].version)
 
             for script in pending:
                 # The connection is in autocommit: the advisory lock belongs to the

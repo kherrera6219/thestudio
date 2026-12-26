@@ -23,7 +23,10 @@ sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 worker = importlib.import_module("render_worker.main")
+tools = importlib.import_module("render_worker.tools")
 render = importlib.import_module("orchestrator.studio_render")
+studio_media = importlib.import_module("orchestrator.studio_media")
+render_client = importlib.import_module("orchestrator.render_client")
 object_store = importlib.import_module("orchestrator.object_store")
 studio_storage = importlib.import_module("orchestrator.studio_storage")
 
@@ -67,7 +70,7 @@ def test_jobs_need_the_key_and_tools(jobs, monkeypatch) -> None:
     monkeypatch.setenv("RENDER_WORKER_API_KEY", "k" * 32)
     assert jobs.post("/jobs").status_code == 401
     job = jobs.post("/jobs", headers={"x-api-key": "k" * 32}).json()["job_id"]
-    monkeypatch.setattr(worker, "tools", lambda: {"ffmpeg": None, "ffprobe": None})
+    monkeypatch.setattr(tools, "installed", lambda: {"ffmpeg": None, "ffprobe": None})
     assert (
         jobs.post(
             f"/jobs/{job}/render", json={"spec": {}}, headers={"x-api-key": "k" * 32}
@@ -88,7 +91,9 @@ def test_old_jobs_are_swept(jobs) -> None:
 
 @needs_ffmpeg
 def test_staged_render_through_the_client(jobs, media, tmp_path) -> None:
-    client = render.HttpRenderClient("http://render", transport=httpx.ASGITransport(app=worker.app))
+    client = render_client.HttpRenderClient(
+        "http://render", transport=httpx.ASGITransport(app=worker.app)
+    )
     spec = {
         "width": 540,
         "height": 960,
@@ -111,7 +116,7 @@ def test_staged_render_through_the_client(jobs, media, tmp_path) -> None:
     assert body[4:8] == b"ftyp" and result["sha256"] == hashlib.sha256(body).hexdigest()
     assert result["measurements"]["duration_s"] == pytest.approx(3.5, abs=0.1)
     assert list(worker.jobs_root().iterdir()) == []  # the job was removed
-    with pytest.raises(render.RenderFailed, match="missing inputs"):
+    with pytest.raises(render_client.RenderFailed, match="missing inputs"):
         asyncio.run(
             client.render_staged(spec, {"talk.mp4": "s3://b/talk.mp4"}, store.__getitem__, str(out))
         )
@@ -133,21 +138,21 @@ def test_staged_client_errors(tmp_path) -> None:
             return httpx.Response(200, content=state["master"])
         return httpx.Response(200, json={})
 
-    client = render.HttpRenderClient("http://r", transport=httpx.MockTransport(handler))
+    client = render_client.HttpRenderClient("http://r", transport=httpx.MockTransport(handler))
     out = str(tmp_path / "m.mp4")
-    with pytest.raises(render.RenderFailed, match="does not match"):
+    with pytest.raises(render_client.RenderFailed, match="does not match"):
         asyncio.run(client.render_staged({}, {"a.mp4": "u"}, lambda uri: b"x", out))
     state["sha"] = hashlib.sha256(b"abc").hexdigest()
     assert asyncio.run(client.render_staged({}, {}, lambda uri: b"x", out))["sha256"]
     state["fail"] = "/master"
-    with pytest.raises(render.RenderFailed, match="500: broken"):
+    with pytest.raises(render_client.RenderFailed, match="500: broken"):
         asyncio.run(client.render_staged({}, {}, lambda uri: b"x", out))
 
     def down(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
 
-    offline = render.HttpRenderClient("http://r", transport=httpx.MockTransport(down))
-    with pytest.raises(render.RenderUnavailable):
+    offline = render_client.HttpRenderClient("http://r", transport=httpx.MockTransport(down))
+    with pytest.raises(render_client.RenderUnavailable):
         asyncio.run(offline.render_staged({}, {}, lambda uri: b"x", out))
 
 
@@ -161,14 +166,14 @@ def test_large_masters_upload_from_disk(tmp_path, monkeypatch) -> None:
         return {"bucket": "studio", "key": key}
 
     monkeypatch.setattr(object_store, "put_file", put_file)
-    monkeypatch.setattr(render, "_INLINE_PUT_BYTES", 10)
-    stored = render._put_file(None, "p1", "master", str(path), "video/mp4", "mp4")
+    monkeypatch.setattr(studio_media, "_INLINE_PUT_BYTES", 10)
+    stored = studio_media.put_file(None, "p1", "master", str(path), "video/mp4", "mp4")
     assert stored["bytes"] == 100 and stored["uri"].startswith("s3://studio/productions/p1/master/")
     assert stored["digest"] == "sha256:" + hashlib.sha256(b"m" * 100).hexdigest()
     assert uploads[0][1] == str(path)
     monkeypatch.setenv(studio_storage.POLICY_ENV, '{"limits_mb": {"master": 0.00001}}')
-    with pytest.raises(render.RenderFailed, match="limit"):
-        render._put_file(None, "p1", "master", str(path), "video/mp4", "mp4")
+    with pytest.raises(render_client.RenderFailed, match="limit"):
+        studio_media.put_file(None, "p1", "master", str(path), "video/mp4", "mp4")
 
 
 def test_object_store_put_file(tmp_path, monkeypatch) -> None:
@@ -193,8 +198,10 @@ def test_a_tool_that_runs_out_of_time_says_so(jobs, monkeypatch) -> None:
     def slow(argv, *, timeout_s, max_file_bytes, cwd):
         raise subprocess.TimeoutExpired(argv, timeout_s)
 
-    monkeypatch.setattr(worker, "tools", lambda: {"ffmpeg": "/bin/ffmpeg", "ffprobe": "/bin/ffp"})
-    monkeypatch.setattr(worker, "run_tool", slow)
+    monkeypatch.setattr(
+        tools, "installed", lambda: {"ffmpeg": "/bin/ffmpeg", "ffprobe": "/bin/ffp"}
+    )
+    monkeypatch.setattr(tools, "run_tool", slow)
     clip = base64.b64encode(b"clip").decode()
     answer = jobs.post("/keyframes", json={"name": "a.mp4", "data": clip, "count": 3})
     assert answer.status_code == 504

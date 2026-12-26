@@ -41,7 +41,7 @@ def test_the_roster_is_studio_only() -> None:
     assert agent_registry.find_agent(" studio-02-director ").name == "Director"
     assert agent_registry.find_agent("AGENT-01-PM") is None
     assert agent_registry.find_agent(None) is None
-    assert orchestrator_main._roster() == roster.STUDIO_ROSTER
+    assert heartbeat_service._roster() == roster.STUDIO_ROSTER
     default = agent_registry.AgentDefinition(1, "X-1", "X", "X", "t", "p", "r", "specialist")
     assert default.runtime_class == "synthesized_heartbeat"
 

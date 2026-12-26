@@ -1,7 +1,7 @@
 # Observability Stack
 
 Document number: TS-5.03
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
@@ -75,7 +75,7 @@ console's cost meter.
 
 `orchestrator_optional_adapter_enabled`, `_ready`, `_object_lock_enabled`,
 `_operations_total` and `_operation_latency_seconds`, labelled by `adapter`
-(`object_storage`), plus `object_storage_legal_hold_fallback_total`.
+(`object_storage`).
 
 ## Alert rules
 

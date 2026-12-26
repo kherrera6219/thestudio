@@ -56,7 +56,7 @@ jobs:
         # string, which write_ci_env.sh skips, leaving the stack on its fallback
         # path -- so this workflow runs unchanged in a fork or a repo that has
         # never configured a key. Supplying one upgrades the canary from
-        # "pipeline is wired" to "the factory actually generated code".
+        # "pipeline is wired" to "the studio really made something".
         env:
           LLM_PROVIDER: ${{ secrets.QUALIFICATION_LLM_PROVIDER }}
           GEMINI_API_KEY: ${{ secrets.QUALIFICATION_GEMINI_API_KEY }}

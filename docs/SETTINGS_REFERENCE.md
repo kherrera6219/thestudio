@@ -308,19 +308,10 @@ app says so and starts with the old file.
 | `MIGRATION_POSTGRES_URL` | secret | empty | Direct PostgreSQL URL of the database's owner, for migrations (they need a session advisory lock, which PgBouncer transaction pooling drops), backups, restores, audit retention and the limited account's rights. Empty: one account does everything, with a warning | orchestrator | no | 2.3.0 |
 | `DB_POOL_MIN_SIZE` | whole number, 0 or more | `2` | Fewest open database connections | orchestrator | no | 2.3.0 |
 | `DB_POOL_MAX_SIZE` | whole number, 1 or more | `10` | Most open database connections | orchestrator | no | 2.3.0 |
-| `INTAKE_STREAM` | text | `missions.intake` | Redis stream of new work, shown by the health check (a theFactory leftover) | orchestrator, api-gateway | no | 2.3.0 |
+| `INTAKE_STREAM` | text | `missions.intake` | Redis stream of new work, shown by the health check (a theFactory leftover) | api-gateway | no | 2.3.0 |
 | `STATE_STREAM` | text | `missions.state` | Redis stream for heartbeats and studio events (the name is a theFactory leftover) | orchestrator, api-gateway | no | 2.3.0 |
 | `MAX_STREAM_LEN` | whole number | `20000` | Stream length cap | orchestrator, protocol-bus-mcp | no | 2.3.0 |
-| `MISSION_CONSUMER_GROUP` | text | `orchestrator` | Consumer group | orchestrator | no | 2.3.0 |
-| `MISSION_CONSUMER_NAME` | text | `orchestrator-<host name>` | Consumer name | orchestrator | no | 2.3.0 |
-| `INTAKE_TOPIC` | text | `intake.feature_contract.created` | Topic of new work | orchestrator, api-gateway | no | 2.3.0 |
-| `DEFAULT_EVENT_PRIORITY` | text | `NORMAL` | Priority of an event without one | orchestrator | no | 2.3.0 |
-| `ORCHESTRATOR_PRODUCER` | text | `orchestrator` | Sender name in events | orchestrator | no | 2.3.0 |
-| `STATE_TOPIC_QUEUED` | text | as `INTAKE_TOPIC` | Topic of queued work | orchestrator | no | 2.3.0 |
-| `STATE_TOPIC_RUNNING` | text | `fusion.requested` | Topic of running work | orchestrator | no | 2.3.0 |
-| `STATE_TOPIC_VERIFIED` | text | `artifact.rir.verified` | Topic of checked work | orchestrator | no | 2.3.0 |
-| `STATE_TOPIC_COMPLETE` | text | `mission.state.complete` | Topic of finished work | orchestrator | no | 2.3.0 |
-| `STATE_TOPIC_FAILED` | text | `incident.runtime.errorlog` | Topic of failed work | orchestrator | no | 2.3.0 |
+| `INTAKE_TOPIC` | text | `intake.feature_contract.created` | Topic of new work | api-gateway | no | 2.3.0 |
 | `EVENT_SCHEMA_PATH` | text | `schemas/event.envelope.schema.json` | Envelope schema | orchestrator | no | 2.3.0 |
 | `TOPICS_PATH` | text | `protocol/topics.yaml` | Topic list | orchestrator | no | 2.3.0 |
 | `PROTOCOL_BUS_URL` | an address that starts with http:// or https:// | `http://protocol-bus-mcp:8090` | Protocol bus | orchestrator | yes | 2.3.0 |
@@ -343,11 +334,9 @@ app says so and starts with the old file.
 | `OBJECT_STORAGE_ACCESS_KEY` | text | empty (Docker: `factory-object-store`) | Name the studio uses at the object store. Staging and production refuse the default of the Compose file | orchestrator | yes | 2.3.0 |
 | `OBJECT_STORAGE_SECRET_KEY` | secret | empty | Its password | orchestrator | yes | 2.3.0 |
 | `OBJECT_STORAGE_BUCKET` | text | `mission-audit-artifacts` | Bucket (named by theFactory; kept so existing data stays readable) | orchestrator | yes | 2.3.0 |
-| `OBJECT_STORAGE_PREFIX` | text | `missions` | Key prefix (named by theFactory; kept so existing data stays readable) | orchestrator | yes | 2.3.0 |
 | `OBJECT_STORAGE_REGION` | text | `us-east-1` | Region | orchestrator | yes | 2.3.0 |
 | `OBJECT_STORAGE_TIMEOUT_SECONDS` | number, 1 or more | `5.0` | Wait for the object store | orchestrator | yes | 2.3.0 |
-| `OBJECT_STORAGE_RETENTION_DAYS` | whole number, 1 or more | `90` | Object Lock retention for evidence objects | orchestrator | yes | 2.3.0 |
-| `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL` | on or off | `on` | Legal hold for evidence of a failure | orchestrator | yes | 2.3.0 |
+| `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL` | on or off | `on` | Make a new bucket so that files in it can be locked (Object Lock) | orchestrator | yes | 2.3.0 |
 | `OBJECT_STORAGE_FORCE_PATH_STYLE` | on or off | `on` | Path-style URLs | orchestrator | yes | 2.3.0 |
 | `OBJECT_STORAGE_REQUIRE_TLS` | on or off | `off` | Refuse non-TLS endpoints (the production overlay sets it) | orchestrator | yes | 2.3.0 |
 <!-- /settings -->

@@ -23,6 +23,7 @@ from orchestrator.studio.production_records import MAX_SCENES, MAX_SHOTS, parse_
 from orchestrator.studio.script import MAX_SHOT_S
 from protocol_bus import mcp_server
 from render_worker import main as render_worker
+from render_worker import tools
 
 from shared_runtime.body_limit import (
     DEFAULT_MAX_REQUEST_BYTES,
@@ -222,7 +223,7 @@ def test_the_largest_shot_plan_fits() -> None:
 
 def test_the_render_worker_takes_the_media_it_is_meant_to() -> None:
     limits = _limits(render_worker.app)
-    media = render_worker.limits()["max_input_bytes"]
+    media = tools.limits()["max_input_bytes"]
     assert limits.limit_for("/render") > media * 4 // 3
     assert limits.limit_for("/keyframes") > media * 4 // 3
     assert limits.limit_for("/jobs/" + "a" * 32 + "/inputs/clip.mp4") == media

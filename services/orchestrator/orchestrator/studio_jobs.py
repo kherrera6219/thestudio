@@ -11,8 +11,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Final
 
-from . import storage_productions as sp
-from . import storage_spend, studio_generation, work_pools
+from . import storage_assets, storage_spend, studio_generation, work_pools
 from .spend_settling import finish, hold
 from .studio import activity
 from .studio import shoot as plan
@@ -144,7 +143,7 @@ async def _run_job(
         except RuntimeError as exc:
             raise StorageUnavailable(str(exc)) from exc
         return await finish(
-            sp.record_asset,
+            storage_assets.record_asset,
             settings,
             production_id,
             kind=result.kind.value,

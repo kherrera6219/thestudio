@@ -30,10 +30,14 @@ fence = importlib.import_module("orchestrator.job_fence")
 heartbeats = importlib.import_module("orchestrator.heartbeat_service")
 job_keeper = importlib.import_module("orchestrator.job_keeper")
 jobs = importlib.import_module("orchestrator.storage_jobs")
+storage_job_views = importlib.import_module("orchestrator.storage_job_views")
 llm = importlib.import_module("orchestrator.llm_delegation")
 settling = importlib.import_module("orchestrator.spend_settling")
 shoot = importlib.import_module("orchestrator.studio_shoot")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_takes = importlib.import_module("orchestrator.storage_takes")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 spend = importlib.import_module("orchestrator.storage_spend")
 work_pools = importlib.import_module("orchestrator.work_pools")
 
@@ -132,7 +136,7 @@ def test_a_hundred_starts_from_two_processes_make_one_job(db, pg_dsn) -> None:
     finally:
         for process in processes:
             process.kill()
-    assert jobs.running_job(None, pid)["kind"] == "shoot"
+    assert storage_job_views.running_job(None, pid)["kind"] == "shoot"
 
 
 def test_what_runs_beside_what(db) -> None:
@@ -211,13 +215,13 @@ def test_a_running_jobs_money_is_not_closed_by_age(db, held) -> None:
     job = held(_claim(pid))
     rid = spend.reserve(None, pid, 1)["reservation_id"]
     spend.mark_submitted(None, rid, "gemini")
-    take = sp.record_take(None, pid, "s1", status="running")
+    take = storage_takes.record_take(None, pid, "s1", status="running")
     assert spend.settle_interrupted(None, production_id=pid, older_than_s=0) == 0
-    assert sp.list_takes(None, pid, "s1")[0]["status"] == "running"
+    assert storage_takes.list_takes(None, pid, "s1")[0]["status"] == "running"
     jobs.finish(None, job, "interrupted")
     assert _reservations()[rid] == ("settled", 1)
-    assert sp.list_takes(None, pid, "s1")[0]["take_id"] == take["take_id"]
-    assert sp.list_takes(None, pid, "s1")[0]["status"] == "failed"
+    assert storage_takes.list_takes(None, pid, "s1")[0]["take_id"] == take["take_id"]
+    assert storage_takes.list_takes(None, pid, "s1")[0]["status"] == "failed"
 
 
 # ---------------------------------------------------------------------------
@@ -227,20 +231,20 @@ def test_a_running_jobs_money_is_not_closed_by_age(db, held) -> None:
 
 def test_an_interrupted_job_is_put_in_order(db, held) -> None:
     pid = _locked(db)
-    old = sp.record_take(None, pid, "s0", status="running")
+    old = storage_takes.record_take(None, pid, "s0", status="running")
     asset = {"kind": "video", "role": "clip"}
-    earlier = sp.record_asset(None, pid, uri="s3://a/0.mp4", shot_plan_id="s2", **asset)
-    sp.record_take(None, pid, "s2", status="succeeded", asset_id=earlier["asset_id"])
+    earlier = storage_assets.record_asset(None, pid, uri="s3://a/0.mp4", shot_plan_id="s2", **asset)
+    storage_takes.record_take(None, pid, "s2", status="succeeded", asset_id=earlier["asset_id"])
     job = held(_claim(pid, "pipeline"))
     never_sent = spend.reserve(None, pid, 1)["reservation_id"]
     sent = spend.reserve(None, pid, 2)["reservation_id"]
     spend.mark_submitted(None, sent, "xai")
     text = spend.reserve_text(None, pid, 0.25, purpose="qc")["reservation_id"]
     for shot in ("s0", "s1", "s2"):
-        sp.set_shot_status(None, pid, shot, "generating")
+        storage_shots.set_shot_status(None, pid, shot, "generating")
     # s0: the clip was recorded, and the process died before the take said so.
-    take = sp.record_take(None, pid, "s0", status="running")
-    clip = sp.record_asset(
+    take = storage_takes.record_take(None, pid, "s0", status="running")
+    clip = storage_assets.record_asset(
         None,
         pid,
         uri="s3://a/1.mp4",
@@ -248,7 +252,7 @@ def test_an_interrupted_job_is_put_in_order(db, held) -> None:
         metadata={"take_id": take["take_id"]},
         **asset,
     )
-    sp.record_take(None, pid, "s1", status="running")  # still at the provider
+    storage_takes.record_take(None, pid, "s1", status="running")  # still at the provider
     assert jobs.recover_expired(None) == []
 
     _expire(job)
@@ -260,13 +264,17 @@ def test_an_interrupted_job_is_put_in_order(db, held) -> None:
         text: ("settled", 0.25),  # a text call keeps no proof that it was not sent
     }
     assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(2.25)
-    shots = {s["id"]: s["status"] for scene in sp.get_shot_plan(None, pid) for s in scene["shots"]}
+    shots = {
+        s["id"]: s["status"]
+        for scene in storage_shots.get_shot_plan(None, pid)
+        for s in scene["shots"]
+    }
     # s2 was being filmed again, so its earlier clip does not count.
     assert shots == {"s0": "generated", "s1": "planned", "s2": "planned", "s3": "planned"}
-    first, second = sp.list_takes(None, pid, "s0")
+    first, second = storage_takes.list_takes(None, pid, "s0")
     assert first["take_id"] == old["take_id"] and first["status"] == "running"  # not this job's
     assert (second["status"], second["asset_id"]) == ("succeeded", clip["asset_id"])
-    assert [t["status"] for t in sp.list_takes(None, pid, "s1")] == ["failed"]
+    assert [t["status"] for t in storage_takes.list_takes(None, pid, "s1")] == ["failed"]
 
 
 def test_the_production_says_that_its_run_was_interrupted(client, db, monkeypatch) -> None:
@@ -287,7 +295,7 @@ def test_the_production_says_that_its_run_was_interrupted(client, db, monkeypatc
     # Other processes' work shows on the Agents page.
     payloads = heartbeats._build_non_pod_heartbeat_payloads(
         runtime={"redis_ready": True, "db_ready": True, "protocol_ready": True},
-        jobs=jobs.running_jobs(None),
+        jobs=storage_job_views.running_jobs(None),
     )
     assert [p.active_mission_ids for p in payloads if p.active_mission_ids] == [[pid]]
 
@@ -298,7 +306,7 @@ def test_the_production_says_that_its_run_was_interrupted(client, db, monkeypatc
     assert broken["message"] == (
         "The last run was interrupted while filming the shots: theStudio stopped unexpectedly."
     )
-    assert jobs.run_states(None) == {pid: "interrupted"}
+    assert storage_job_views.run_states(None) == {pid: "interrupted"}
     # Other work in between does not hide it; the next run does.
     jobs.finish(None, _claim(pid, "cleanup"), "finished")
     assert client.get(url).json()["interrupted_run"]["at"] == broken["at"]
@@ -316,7 +324,7 @@ def test_restoring_a_backup_made_during_a_shoot_leaves_nothing_running(
     job = held(_claim(pid, "pipeline"))
     rid = spend.reserve(None, pid, 2)["reservation_id"]
     spend.mark_submitted(None, rid, "gemini")
-    sp.set_shot_status(None, pid, "s0", "generating")
+    storage_shots.set_shot_status(None, pid, "s0", "generating")
     saving = _claim(None, "backup")
     made = backup.create_backup(SETTINGS)
     jobs.finish(None, saving, "finished", result=made)
@@ -326,14 +334,14 @@ def test_restoring_a_backup_made_during_a_shoot_leaves_nothing_running(
     restoring = _claim(None, "restore")
     backup.restore_backup(SETTINGS, made["name"])
 
-    assert [j["job_id"] for j in jobs.running_jobs(None)] == [restoring.job_id]
+    assert [j["job_id"] for j in storage_job_views.running_jobs(None)] == [restoring.job_id]
     assert jobs.finish(None, restoring, "finished", result={"name": made["name"]})
-    assert jobs.running_jobs(None) == []
+    assert storage_job_views.running_jobs(None) == []
     assert _status(job)[0] == "interrupted" and _status(saving)[0] == "finished"
     assert _reservations() == {rid: ("settled", 2)}
     assert sp.get_production(None, pid)["cost_actual_usd"] == 2
-    assert sp.get_shot_plan(None, pid)[0]["shots"][0]["status"] == "planned"
-    assert jobs.last_maintenance(None)["kind"] == "restore"
+    assert storage_shots.get_shot_plan(None, pid)[0]["shots"][0]["status"] == "planned"
+    assert storage_job_views.last_maintenance(None)["kind"] == "restore"
     _claim(pid, "pipeline")  # and it can carry on
 
 
@@ -517,7 +525,9 @@ def test_a_cancelled_shoot_leaves_the_shots_ready_to_film(db, storage, quick, mo
             await task
 
     asyncio.run(_with_keeper(test))
-    statuses = {s["status"] for scene in sp.get_shot_plan(None, pid) for s in scene["shots"]}
+    statuses = {
+        s["status"] for scene in storage_shots.get_shot_plan(None, pid) for s in scene["shots"]
+    }
     assert "generating" not in statuses and "planned" in statuses
     assert all(status != "reserved" for status, _usd in _reservations().values())
     report = asyncio.run(shoot.run_shoot(None, pid, {}, registry=_registry(provider)))

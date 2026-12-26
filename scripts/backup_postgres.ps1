@@ -19,8 +19,8 @@ if ($DryRun) {
     @(
         "-- dry-run backup artifact"
         "-- generated $(Get-Date -Format o)"
-        "CREATE TABLE IF NOT EXISTS missions (mission_id text primary key, state text);"
-        "INSERT INTO missions (mission_id, state) VALUES ('dry-run-001', 'VERIFIED');"
+        "CREATE TABLE IF NOT EXISTS productions (production_id text primary key, status text);"
+        "INSERT INTO productions (production_id, status) VALUES ('dry-run-001', 'draft');"
     ) | Set-Content -Path $backupPath -Encoding UTF8
 }
 else {

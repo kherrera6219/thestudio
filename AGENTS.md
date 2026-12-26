@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.15
+Document version: 2.16
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -63,15 +63,22 @@ PR 10e.
 ## 3. The studio code
 
 - **Domain layer:** `services/orchestrator/orchestrator/studio/`. Pure functions: roster,
-  personas, project guidance, production tiers, brief, rights, cost, script, shots, scheduling, shoot, QC,
+  personas, project guidance, production tiers, brief, rights, cost, script, shots, shoot, QC,
   edit, provenance, benchmark, workload, platform specs. Only `studio/providers/` (media
   adapters) calls provider APIs. Keep the rest side-effect free.
 - **Services around it:** `studio_intake.py` (Producer chat and brief lock),
   `studio_direction.py` (creative plan, research, fact check), `studio_art.py` (reference
-  review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py` (with `studio_references.py`, `studio_takes.py`, `studio_jobs.py`), `studio_generation.py`, `studio_qc.py`,
-  `studio_narration.py`, `studio_sound.py`, `studio_render.py`, `studio_package.py`,
+  review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py` (with `studio_references.py`, `studio_takes.py`, `studio_jobs.py`), `studio_generation.py`, `studio_qc.py` (with `studio_shot_review.py`),
+  `studio_narration.py`, `studio_sound.py`, `studio_render.py` (with `render_client.py`, `studio_media.py`), `studio_screening.py` (reviews), `studio_package.py`,
   `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions/`.
-- **Storage:** `storage_productions.py`, `storage_jobs.py`, `storage_spend.py`, `storage_changes.py`, `storage_benchmark.py`, `storage_knowledge.py`,
+- **Layers:** `shared_runtime` imports no service, and no service imports another. In the
+  orchestrator: rules and tools (`studio/`, `llm_delegation/`, settings) below storage, below the
+  `studio_*` services, below `routes/`, below `main.py`. Import downwards only, also inside a
+  function. A new module needs its place in `tests/test_layers.py`.
+- **Size:** a function takes at most 15 decisions (ruff C901) and a source file 600 lines. Split
+  along a real part, not for the number. A table or generated file goes in
+  `file-size-exceptions.toml` with its reason. Every function has types (mypy).
+- **Storage:** `storage_productions.py`, `storage_shots.py`, `storage_takes.py`, `storage_assets.py` (shared rows: `storage_rows.py`), `storage_jobs.py`, `storage_job_views.py`, `storage_spend.py`, `storage_changes.py`, `storage_benchmark.py`, `storage_knowledge.py`,
   `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
   agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.
 - **Two database accounts:** the pool (`POSTGRES_URL`) works as `studio_app`, which reads and
@@ -136,7 +143,7 @@ PR 10e.
   not chosen to have deleted.
 - **Backups:** a backup's media is in the shared `media-pool`; only `studio_backup.prune` deletes from
   it. A change to the format must keep older backups restorable. A new table that must survive a
-  restore goes in `_KEPT_TABLES`. `load_database` also runs in the restore test's scratch
+  restore goes in `backup_database.KEPT_TABLES`. `load_database` also runs in the restore test's scratch
   database, so it may touch the database only.
 - **Threads:** `asyncio.to_thread` is for database calls; use `work_pools.media` for media
   files and `work_pools.maintenance` for work of minutes.
@@ -178,15 +185,16 @@ PR 10e.
 - **Screening notes:** notes change shots only through `studio/changes.py`: a priced plan, then
   the client's yes (`/apply-changes`), checked against both caps. Never film from notes directly.
 - **Features:** `studio/feature.py` (act outline, act masters, trailer, per-act screening
-  rules); `studio_render.record_act_review` gates the film's approval on every act.
+  rules); `studio_screening.record_act_review` gates the film's approval on every act.
 - **Storage and series:** `studio/storage_policy.py` (size limits, retention, what a cleanup
   may delete) and `studio_storage.py` (checks and the cleanup, preview by default;
   scheduled only for finished films, when a person has switched that on). `studio/bible.py` builds the story bible and searches references; episodes of
   one `series` reuse references in `studio_shoot.py`.
 - **Gone:** the software pipeline (mission intake, Mission Flow v2, LangGraph, sandbox,
   pod-worker, audit-worker, agent-runtime), the 43 factory agents and `STUDIO_MODE`, the
-  mission storage modules and Milvus. The old mission tables stay in the database, unused.
-  Do not reintroduce any of them.
+  mission models, senders and storage modules, and Milvus. The old mission tables stay in the
+  database, unused. Old names that hold a person's data stay; `tests/test_old_names.py` lists them
+  and fails on any other. Do not reintroduce any of the rest.
 
 ## 4. Definition of done
 
@@ -208,7 +216,7 @@ PR 10e.
 | `services/orchestrator/orchestrator/storage_*.py` | **Critical** | Spend reservations and status moves are row-locked; keep them that way. |
 | `services/orchestrator/orchestrator/studio/` | **High** | Pure domain rules; every rule has tests in `tests/services/test_studio_*.py`. |
 | `services/render-worker/` | **High** | Network isolation and FFmpeg argument building. |
-| `services/orchestrator/orchestrator/main.py` | **High** | Lifespan, health and readiness. Heartbeats live in `heartbeat_service.py`. |
+| `services/orchestrator/orchestrator/main.py` | **High** | Lifespan, middleware and error answers. Health and readiness: `routes/probes.py`, `readiness.py`. Heartbeats: `heartbeat_service.py`. |
 | `schemas/` and `shared_runtime/` | **High** | Schema changes break all services. |
 | `services/api-gateway/` | **Medium** | Auth modes, key isolation, rate limiting. |
 | `services/protocol-bus-mcp/` | **Medium** | Do not rename streams without updating all consumers. |

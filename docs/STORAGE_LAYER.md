@@ -1,7 +1,7 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -14,9 +14,14 @@ digests.
 
 | Module | Holds |
 |---|---|
-| `storage_core.py` | Connections, the pool, schema migration, JSON and time helpers, database diagnostics |
+| `storage_core.py` | Connections, the pool, JSON and time helpers, database diagnostics |
+| `database_setup.py` | Makes the database ready at a start: the copy, the migrations, the account's rights. It stands above storage, because it makes a backup |
 | `database_access.py` | The studio's limited database account: makes it and sets its rights at every start |
-| `storage_productions.py` | Productions, scenes, shots, takes and assets; brief lock, script outcome, estimate approval, purges |
+| `storage_productions.py` | Productions: brief lock, script outcome, estimate approval, progress |
+| `storage_shots.py` | The plan: scenes and shots |
+| `storage_takes.py` | Takes, and which one is chosen |
+| `storage_assets.py` | Stored files: recording, purging, reference search |
+| `storage_rows.py` | What those four share: columns, rows to records, locks, charging a production |
 | `storage_paging.py` | The place in a list (`cursor`) from which the next page goes on |
 | `studio_deletion.py` | The trash, deleting for good, the files that follow, and what a restore may not bring back |
 | `studio_files.py` | Which production a stored file belongs to, and the locks around using another one's file |
@@ -24,9 +29,10 @@ digests.
 | `storage_changes.py` | Writes the changes a client agreed to after a screening, in one transaction |
 | `storage_spend.py` | Spend reservations for media and text calls, the monthly cap, settlement and the spend summary |
 | `storage_jobs.py` | Which work is running: claims, leases, stop requests and closing the jobs of a process that is gone |
+| `storage_job_views.py` | Reads about jobs: what runs, how runs ended, what needs attention |
 | `storage_audit.py` | The activity log: one entry per decision, the check of the whole log, the signed export |
 | `storage_benchmark.py` | Writing benchmark runs |
-| `storage_agents.py` | Role heartbeats, agent action events and audit-table pruning |
+| `storage_agents.py` | Role heartbeats, runtime events and audit-table pruning |
 | `storage.py` | Re-exports `storage_core` and the heartbeat functions for older imports |
 
 All functions are synchronous (psycopg 3); async code calls them with
@@ -42,7 +48,7 @@ up the threads the database calls need.
   them). `get_connection()` borrows a connection. Each one is asked `SELECT 1` first (one round
   trip, 2 s limit: `check_answers`), so a dead one is replaced and never handed out. A
   request waits 5 s at most for a connection, then gets a 503.
-- **Migrations:** `ensure_db_schema(settings)` applies `migrations/V*.sql` in order over a
+- **Migrations:** `database_setup.ensure_db_schema(settings)` applies `migrations/V*.sql` in order over a
   direct connection on `MIGRATION_POSTGRES_URL`, under a session advisory lock, so two
   orchestrators cannot migrate at once. Each script and its version row are one transaction.
   Existing data is backed up first, and data from a newer version is refused. Add a migration as the next `V0NN_name.sql`; never
@@ -94,14 +100,14 @@ against a flawed query, not against someone who controls that process.
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |
-| Mission, pod, logic node, review approval and project tables | V001–V012 | theFactory's; unused and left in place (no drop migration) |
+| Mission, pod, logic node, review approval and project tables | V001–V012 | theFactory's; empty, unused and left in place. Dropping them later needs one migration that also takes them out of `prune_audit_tables()` and drops the foreign keys of `agent_action_events` and `llm_usage_events`, and a restore that skips tables which are gone: every older backup names them (`tests/services/test_old_backup.py`) |
 
-## `storage_productions.py`
+## `storage_productions.py`, `storage_shots.py`, `storage_takes.py`, `storage_assets.py`
 
 - `create_production`, `get_production`, `list_productions`, `update_production`.
 - `production_progress` reads the facts for the status sheet (shots, references, assets).
 - Every change that depends on the current row takes `SELECT … FOR UPDATE` on the
-  production first (`_lock_production_row`), so status moves and charges are serialized.
+  production first (`storage_rows.lock_production`), so status moves and charges are serialized.
 - Status moves are checked against `PRODUCTION_TRANSITIONS`
   (`studio/production_records.py`). `delivered` also needs the approving review in the
   same write (`check_delivery`).
@@ -113,14 +119,14 @@ against a flawed query, not against someone who controls that process.
   at it.
 - `replace_shot_plan` only works before generation (`PLAN_EDITABLE_STATUSES`).
 - `record_asset` and `record_take` charge the production in the same transaction
-  (`_charge`, `_charge_reserved`), and refuse a charge over the cap.
+  (`storage_rows.charge`, `charge_reserved`), and refuse a charge over the cap.
 - `mark_asset_purged` swaps a deleted file's URI for `purged://…` and keeps the row.
 - `list_reference_assets` serves reference search across productions and series.
 
 - Lists are read by place, not by row number: `cursor` holds the time and id of the last row, so
   a production made meanwhile neither repeats nor hides one. `total` counts every match.
 - `productions.deleted_at` (V026) puts a production in the trash. Every function here leaves
-  such rows out (`_not_in_trash`); a new query on productions must do the same.
+  such rows out (`storage_rows.not_in_trash`); a new query on productions must do the same.
 
 ## `studio_deletion.py`
 
@@ -173,7 +179,7 @@ against a flawed query, not against someone who controls that process.
 - `request_stop` records a stop request. It takes the spend lock, so once it has answered, no
   reservation of that job can follow: `reserve` and `mark_submitted` raise
   `job_stop.StopRequested`. `stops_asked` finds the requests that another process recorded.
-- `needing_attention` finds what the Health page names: the newest job of each production that failed
+- `storage_job_views.needing_attention` finds what the Health page names: the newest job of each production that failed
   in the past week, has no sign of life, or has run for over a day.
 - `keep_maintenance` and `after_restore` leave no running job after a restore.
 - Locks are always taken in this order: jobs, spend, rows, activity log.
@@ -201,8 +207,7 @@ against a flawed query, not against someone who controls that process.
 ## `storage_agents.py`
 
 `upsert_agent_heartbeat`, `get_agent_heartbeat`, `list_agent_heartbeats`,
-`insert_agent_action_event` (content digest per event), `list_recent_agent_events` and
-`prune_audit_tables` (`AUDIT_RETENTION_DAYS`, `make prune-audit`).
+`list_recent_agent_events` and `prune_audit_tables` (`AUDIT_RETENTION_DAYS`, `make prune-audit`).
 
 ## Rules
 

@@ -1,8 +1,7 @@
 """Production tiers: Short, Episode, Feature.
 
-The studio counterpart of ``build_tiers.py``. A tier sets the runtime range,
-the default deliverable shapes, how many review rounds the Producer plans,
-and the ``DepthMode`` the existing pipeline already understands.
+A tier sets the runtime range, the default deliverable shapes and how many review rounds
+the Producer plans.
 """
 
 from __future__ import annotations
@@ -20,7 +19,6 @@ class ProductionTier:
     max_runtime_s: int | None
     default_aspect_ratios: tuple[str, ...]
     review_rounds: int
-    depth_mode: str
 
 
 PRODUCTION_TIERS: Final[dict[str, ProductionTier]] = {
@@ -31,7 +29,6 @@ PRODUCTION_TIERS: Final[dict[str, ProductionTier]] = {
         max_runtime_s=180,
         default_aspect_ratios=("9:16", "16:9"),
         review_rounds=1,
-        depth_mode="SPRINT",
     ),
     "episode": ProductionTier(
         key="episode",
@@ -40,7 +37,6 @@ PRODUCTION_TIERS: Final[dict[str, ProductionTier]] = {
         max_runtime_s=1800,
         default_aspect_ratios=("16:9", "9:16"),
         review_rounds=2,
-        depth_mode="PRODUCTION",
     ),
     "feature": ProductionTier(
         key="feature",
@@ -49,7 +45,6 @@ PRODUCTION_TIERS: Final[dict[str, ProductionTier]] = {
         max_runtime_s=None,
         default_aspect_ratios=("16:9",),
         review_rounds=3,
-        depth_mode="REGULATED",
     ),
 }
 

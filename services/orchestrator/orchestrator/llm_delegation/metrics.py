@@ -7,6 +7,7 @@ Recording never raises: a metric must not stop a production.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from prometheus_client import REGISTRY, Counter, Histogram
 
@@ -15,7 +16,8 @@ from ..llm_pricing import estimate_cost_with_cache_breakdown
 LOGGER = logging.getLogger(__name__)
 
 
-def _get_metric(name: str):
+def _get_metric(name: str) -> Any | None:
+    """The metric of this name when it is there already, of whatever kind it is."""
     return REGISTRY._names_to_collectors.get(name)
 
 

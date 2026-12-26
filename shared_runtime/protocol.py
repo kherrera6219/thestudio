@@ -4,9 +4,7 @@ import json
 import logging
 from datetime import datetime
 from functools import lru_cache
-from pathlib import Path
-from re import Pattern
-from typing import Any, cast
+from typing import Any
 
 from jsonschema import Draft202012Validator
 from jsonschema import ValidationError as JSONSchemaValidationError
@@ -22,80 +20,6 @@ class ReplayDetectedError(ProtocolValidationError):
     """Raised when an event_id has already been processed (replay attack detected)."""
 
 
-# ---------------------------------------------------------------------------
-# Priority vocabularies.
-#
-# Two envelope transports are in production and they use different priority
-# vocabularies (see docs/PROTOCOL_ENVELOPES.md):
-#
-#   * Event envelope  (schemas/event.envelope.schema.json, Redis state events)
-#     historically accepted only NORMAL | HIGH.
-#   * Bus /send body  (protocol_bus_producer.py -> mcp_server.py)
-#     accepts low | normal | high | critical.
-#
-# UPG-22 reconciles them **additively**: the event-envelope schema now accepts
-# both vocabularies so no previously-valid envelope is rejected, and writers
-# normalise to the event vocabulary via ``to_event_priority`` so what is written
-# stays stable. Nothing routes on priority today; this closes the latent failure
-# where an operator setting DEFAULT_EVENT_PRIORITY to a lowercase bus value made
-# every state envelope fail validation.
-# ---------------------------------------------------------------------------
-
-EVENT_PRIORITIES: tuple[str, ...] = ("NORMAL", "HIGH")
-BUS_PRIORITIES: tuple[str, ...] = ("low", "normal", "high", "critical")
-
-_BUS_TO_EVENT: dict[str, str] = {
-    "low": "NORMAL",
-    "normal": "NORMAL",
-    "high": "HIGH",
-    "critical": "HIGH",
-}
-_EVENT_TO_BUS: dict[str, str] = {
-    "NORMAL": "normal",
-    "HIGH": "high",
-}
-
-
-def to_event_priority(value: str) -> str:
-    """Normalise *value* to the event-envelope vocabulary (``NORMAL``/``HIGH``).
-
-    Accepts either vocabulary. An already-valid event priority is returned
-    unchanged, so callers whose input is already ``NORMAL``/``HIGH`` produce
-    byte-identical output. Raises ``ProtocolValidationError`` for a value in
-    neither vocabulary, so a typo fails loudly at the write site rather than
-    silently downgrading priority.
-    """
-    candidate = str(value).strip()
-    if candidate in EVENT_PRIORITIES:
-        return candidate
-    mapped = _BUS_TO_EVENT.get(candidate.lower())
-    if mapped is None:
-        raise ProtocolValidationError(
-            f"unknown priority {value!r}; expected one of "
-            f"{', '.join((*EVENT_PRIORITIES, *BUS_PRIORITIES))}"
-        )
-    return mapped
-
-
-def to_bus_priority(value: str) -> str:
-    """Normalise *value* to the bus vocabulary (``low``/``normal``/``high``/``critical``).
-
-    The inverse of :func:`to_event_priority`. ``NORMAL`` maps to ``normal`` and
-    ``HIGH`` to ``high``; ``low`` and ``critical`` have no event-envelope
-    equivalent and survive only on the bus transport.
-    """
-    candidate = str(value).strip()
-    if candidate in BUS_PRIORITIES:
-        return candidate
-    mapped = _EVENT_TO_BUS.get(candidate.upper())
-    if mapped is None:
-        raise ProtocolValidationError(
-            f"unknown priority {value!r}; expected one of "
-            f"{', '.join((*EVENT_PRIORITIES, *BUS_PRIORITIES))}"
-        )
-    return mapped
-
-
 def parse_date_time(value: str) -> datetime:
     """Parse an RFC 3339 timestamp and require timezone information."""
     if value.endswith("Z"):
@@ -104,22 +28,6 @@ def parse_date_time(value: str) -> datetime:
     if parsed.tzinfo is None:
         raise ValueError("timestamp must include timezone")
     return parsed
-
-
-@lru_cache(maxsize=16)
-def _read_event_schema_cached(resolved_path: str, mtime_ns: int, size: int) -> dict[str, Any]:
-    _ = (mtime_ns, size)
-    return cast("dict[str, Any]", json.loads(Path(resolved_path).read_text(encoding="utf-8")))
-
-
-@lru_cache(maxsize=16)
-def _read_topics_cached(resolved_path: str, mtime_ns: int, size: int) -> frozenset[str]:
-    _ = (mtime_ns, size)
-    return frozenset(
-        raw_line.strip()[2:].strip()
-        for raw_line in Path(resolved_path).read_text(encoding="utf-8").splitlines()
-        if raw_line.strip().startswith("- ")
-    )
 
 
 @lru_cache(maxsize=16)
@@ -135,7 +43,6 @@ def validate_envelope(
     *,
     schema: dict[str, Any],
     topics: set[str],
-    payload_ref_pattern: Pattern[str] | None = None,
 ) -> None:
     """Validate an event envelope against the canonical JSON Schema.
 
@@ -145,11 +52,7 @@ def validate_envelope(
     ``schemas/event.envelope.schema.json`` is the single source of truth. The
     only check kept here is the topic-catalog membership, which lives in an
     external YAML file (``protocol/topics.yaml``) rather than the schema.
-
-    ``payload_ref_pattern`` is accepted for backwards compatibility but is no
-    longer used — the pattern is enforced by the schema itself.
     """
-    _ = payload_ref_pattern
     # FormatChecker activates the "date-time" and "pattern" assertions in the
     # schema (jsonschema treats "format" as advisory unless a checker is given).
     validator = _compiled_validator(json.dumps(schema, sort_keys=True))

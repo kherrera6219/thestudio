@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.13
+Document version: 2.14
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -117,7 +117,7 @@ With `Prefer: respond-async` the Producer, rights review, script, change plan an
 ## Orchestrator (`:8201`)
 
 Route modules: `routes/productions/` (the studio), `routes/operations.py` (console
-operations), `routes/internal.py` (heartbeats, maintenance, prompt registry) and `main.py`
+operations), `routes/internal.py` (heartbeats, maintenance, prompt registry) and `routes/probes.py`
 (health). Routes without a gateway twin (`/generate`, `/shoot`, `/qc`, `/render`,
 `/storyboard/generate`, `/shot-plan`, `/estimate`, takes) are step-by-step controls for
 tools, tests and debugging; the console uses the gateway routes, and **Make it** runs the
@@ -125,7 +125,7 @@ whole chain through `/produce`.
 
 | Method | Path | Module | Auth | What it does |
 |---|---|---|---|---|
-| `GET` | `/health` | `main.py` | open | Full health report: each data store, heartbeats, provider preflight. |
+| `GET` | `/health` | `routes/probes.py` | open | Full health report: each data store, heartbeats, provider preflight. |
 | `POST` | `/internal/agents/heartbeat` | `internal.py` | internal | Record a role heartbeat. |
 | `GET` | `/internal/audit` | `audit.py` | internal | The activity log, newest first. |
 | `GET` | `/internal/audit/export` | `audit.py` | internal | The whole log as a signed file. |
@@ -198,9 +198,9 @@ whole chain through `/produce`.
 | `GET` | `/internal/studio/providers` | `productions/generation.py` | internal | The configured media provider, its models, prices, commercial-use terms and the media storage policy with any mistakes in it. |
 | `GET` | `/internal/studio/references` | `productions/library.py` | internal | Search earlier character and location references by name and description. |
 | `GET` | `/internal/studio/spend` | `productions/filming.py` | internal | This month's settled and reserved generation spend against the monthly cap. |
-| `GET` | `/livez` | `main.py` | open | Liveness probe — returns 200 as soon as the process can serve a request. |
-| `GET` | `/metrics` | `main.py` | open | Prometheus metrics. |
-| `GET` | `/readyz` | `main.py` | open | Strict readiness: database, Redis and protocol state. |
+| `GET` | `/livez` | `routes/probes.py` | open | Liveness probe — returns 200 as soon as the process can serve a request. |
+| `GET` | `/metrics` | `routes/probes.py` | open | Prometheus metrics. |
+| `GET` | `/readyz` | `routes/probes.py` | open | Strict readiness: database, Redis and protocol state. |
 | `POST` | `/internal/maintenance/prune-audit` | `operations.py` | maintenance | The gateway's way to the route below. |
 | `POST` | `/v1/maintenance/prune-audit` | `operations.py` | admin | Delete audit rows older than the retention window. |
 

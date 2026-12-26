@@ -1,6 +1,6 @@
 """storage_core.py — Shared DB infrastructure for the orchestrator storage layer.
 
-Provides the psycopg import shim, connection factory, schema migration helper,
+Provides the psycopg import shim, the way to connect, schema migration helper,
 and the low-level JSON/datetime helpers used by every domain storage module.
 
 Do not import domain storage modules from here (would create circular imports).
@@ -198,12 +198,6 @@ def owner_transaction(settings: Settings) -> Iterator[Any]:
         return
     with db_connect(settings) as conn, conn.transaction():
         yield conn
-
-
-def ensure_db_schema(settings: Settings) -> None:
-    """Apply schema migrations, then set what the studio's own account may do."""
-    migrations.apply_migrations(settings, connect=db_connect)
-    database_access.apply(settings, connect=db_connect)
 
 
 def _to_iso(value: Any) -> str:

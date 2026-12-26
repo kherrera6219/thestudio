@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.24
+Document version: 2.25
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,18 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Tidier code behind the studio (2026-12-26)
+
+Nothing changes on the screens, in the API or in saved data.
+
+- **What was left of the old software pipeline is gone:** its models, topics, senders, wave planner, audit files in object storage, and eleven settings that nothing read. An installed app takes those out of its settings file by itself. Names that hold your data stay, and a test lists each with its reason.
+- **Fewer packages:** LangGraph and what came with it are out of the orchestrator, `defusedxml` too, and `jsonschema` is out of the gateway.
+- **Rules that CI keeps:** no function with more than 15 decisions, no source file over 600 lines without a stated reason, types on every function, and layers that import only downwards. The largest modules are split along their parts.
+- A backup made by version 2.4.0 is restored in a test, and work goes on in it.
+- Fixed: with tracing switched on, the dashboard and the message bus never sent a trace, because a package was missing. Both are off in the installed app.
+- Fixed: the audit step in CI failed, because it still asked for nine settings that were removed earlier.
+- The reliability report calls its numbers `request_*` instead of `mission_*`; older reports are still accepted.
 
 ### See what is wrong, and find it again (2026-12-26)
 

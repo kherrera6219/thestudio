@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Any
 
 from prometheus_client import REGISTRY, Counter, Gauge, Histogram
 
 LOGGER = logging.getLogger(__name__)
 
 
-def _get_metric(name: str):
+def _get_metric(name: str) -> Any | None:
+    """The metric of this name when it is there already, of whatever kind it is."""
     return REGISTRY._names_to_collectors.get(name)
 
 

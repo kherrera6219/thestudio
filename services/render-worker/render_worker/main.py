@@ -29,16 +29,13 @@ import binascii
 import hashlib
 import hmac
 import logging
-import os
 import re
-import resource
 import secrets
 import shutil
 import subprocess  # nosec B404 - only its types; work.py runs the tools
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -53,7 +50,7 @@ from shared_runtime.logging_config import audit_log, configure_logging
 from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION, build_info
 
-from . import c2pa_sign, color, measure, sample_clip, timeline, work
+from . import assemble, c2pa_sign, measure, sample_clip, timeline, tools, work
 
 configure_logging("render-worker")
 LOGGER = logging.getLogger(__name__)
@@ -76,26 +73,14 @@ known_secrets.refuse_known(
 app = FastAPI(title="theStudio render worker", version=VERSION)
 
 
-def limits() -> dict[str, int]:
-    """Configured limits (env overridable)."""
-    return {
-        "max_input_bytes": config.integer("RENDER_MAX_INPUT_BYTES"),
-        "max_output_bytes": config.integer("RENDER_MAX_OUTPUT_BYTES"),
-        "timeout_s": config.integer("RENDER_TIMEOUT_SECONDS"),
-        "threads": config.integer("RENDER_THREADS"),
-        # Renders that may wait while one runs.
-        "queue": config.integer("RENDER_QUEUE"),
-    }
-
-
 # Media comes in base64 (a third larger) in two requests, and as plain files in the third.
 # Each still counts the media itself against its own limit.
-_MEDIA_JSON_BYTES = limits()["max_input_bytes"] * 4 // 3 + max_request_bytes()
+_MEDIA_JSON_BYTES = tools.limits()["max_input_bytes"] * 4 // 3 + max_request_bytes()
 app.add_middleware(
     BodyLimitMiddleware,
     larger=(
         (r"/render|/keyframes", _MEDIA_JSON_BYTES),
-        (r"/jobs/[^/]+/inputs/[^/]+", limits()["max_input_bytes"]),
+        (r"/jobs/[^/]+/inputs/[^/]+", tools.limits()["max_input_bytes"]),
     ),
 )
 
@@ -160,36 +145,6 @@ def _cancelled(_request: Request, _exc: work.Cancelled) -> JSONResponse:
     return JSONResponse(status_code=409, content={"detail": "the render was cancelled"})
 
 
-def _limit_child(cpu_s: int, file_bytes: int):  # pragma: no cover - runs in the child
-    def apply() -> None:
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (file_bytes, file_bytes))
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-
-    return apply
-
-
-def run_tool(
-    argv: list[str], *, timeout_s: int, max_file_bytes: int, cwd: str
-) -> subprocess.CompletedProcess[str]:
-    """Run FFmpeg or ffprobe with no shell, a clean environment and resource limits.
-
-    It gets a process group of its own, and the group dies with the work it is part of.
-    """
-    return work.run(
-        argv,
-        timeout_s=timeout_s,
-        cwd=cwd,
-        env={"PATH": os.getenv("PATH", "/usr/bin:/bin"), "HOME": cwd},
-        preexec_fn=_limit_child(timeout_s * max(1, limits()["threads"]), max_file_bytes),
-    )
-
-
-def tools() -> dict[str, str | None]:
-    """Paths of the media tools, or None when missing."""
-    return {"ffmpeg": shutil.which("ffmpeg"), "ffprobe": shutil.which("ffprobe")}
-
-
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     """Liveness."""
@@ -199,14 +154,14 @@ def healthz() -> dict[str, str]:
 @app.get("/readyz")
 def readyz() -> dict[str, Any]:
     """Ready when FFmpeg and ffprobe are installed."""
-    found = tools()
+    found = tools.installed()
     if not all(found.values()):
         raise HTTPException(status_code=503, detail="ffmpeg or ffprobe missing")
     signer = c2pa_sign.config()
     return {
         "status": "ready",
         **build_info(),
-        **limits(),
+        **tools.limits(),
         "c2pa_signing": signer["enabled"],
         "c2pa_reason": signer["reason"],
     }
@@ -231,166 +186,8 @@ def _decode_inputs(inputs: dict[str, str], max_bytes: int) -> dict[str, bytes]:
     return decoded
 
 
-def _referenced(spec: dict[str, Any]) -> set[str]:
-    names = {str(c.get("name")) for c in spec.get("clips") or [] if isinstance(c, dict)}
-    names |= {str(v.get("name")) for v in spec.get("voice") or [] if isinstance(v, dict)}
-    if isinstance(spec.get("music"), dict):
-        names.add(str(spec["music"].get("name")))
-    return names
-
-
-def _match_colors(
-    spec: timeline.RenderSpec, inputs_dir: Path, folder: str, ffmpeg: str
-) -> tuple[timeline.RenderSpec, int]:
-    """Even out color between clips of one look group. Returns the spec and clips changed.
-
-    A clip that cannot be measured is left as it is: matching never stops a render.
-    """
-    groups = ["" if clip.still else clip.look_group for clip in spec.clips]
-    stats: dict[int, tuple[float, float, float]] = {}
-    for index, clip in enumerate(spec.clips):
-        if not groups[index] or groups.count(groups[index]) < 2:
-            continue
-        argv = color.stats_command(
-            str(inputs_dir / clip.name),
-            in_s=clip.in_s,
-            duration_s=clip.duration_s,
-            ffmpeg=ffmpeg,
-        )
-        try:
-            done = run_tool(argv, timeout_s=120, max_file_bytes=10_000_000, cwd=folder)
-        except subprocess.TimeoutExpired:
-            continue
-        measured = color.parse_stats(done.stdout) if done.returncode == 0 else None
-        if measured:
-            stats[index] = measured
-    shifts = color.plan_shifts(groups, stats)
-    clips = tuple(
-        replace(clip, shift=shifts.get(index, clip.shift)) for index, clip in enumerate(spec.clips)
-    )
-    return replace(spec, clips=clips), len(shifts)
-
-
-def _measure_mix(
-    spec: timeline.RenderSpec, inputs_dir: Path, folder: str, ffmpeg: str
-) -> timeline.Loudness | None:
-    """How loud the mix is before the render. None (no sound, or no reading) means that
-    the render sets the loudness as it goes, in one pass."""
-    if timeline.is_silent(spec):
-        return None
-    cfg = limits()
-    argv = timeline.loudness_pass_command(
-        spec, inputs_dir=str(inputs_dir), ffmpeg=ffmpeg, threads=cfg["threads"]
-    )
-    done = run_tool(argv, timeout_s=cfg["timeout_s"], max_file_bytes=10_000_000, cwd=folder)
-    found = measure.parse_loudnorm(done.stderr) if done.returncode == 0 else None
-    return timeline.Loudness(**found) if found else None
-
-
-def _render_in(
-    folder: str,
-    inputs_dir: Path,
-    names: list[str],
-    raw_spec: dict[str, Any],
-    *,
-    max_output_bytes: int,
-) -> tuple[dict[str, Any], Path]:
-    """Probe the staged inputs, run FFmpeg and measure the master. Returns (summary, master path)."""
-    found = tools()
-    cfg = limits()
-    missing = sorted(_referenced(raw_spec) - set(names))
-    if missing:
-        raise HTTPException(status_code=422, detail=f"missing inputs: {', '.join(missing)}")
-    started = time.monotonic()
-    probes: dict[str, dict[str, Any]] = {}
-    for name in names:
-        out = run_tool(
-            measure.probe_command(str(inputs_dir / name), ffprobe=str(found["ffprobe"])),
-            timeout_s=60,
-            max_file_bytes=10_000_000,
-            cwd=folder,
-        )
-        probes[name] = measure.parse_probe(out.stdout)
-        if not probes[name]["has_video"] and not probes[name]["has_audio"]:
-            raise HTTPException(status_code=422, detail=f"input {name} is not a media file")
-    try:
-        spec = timeline.parse_spec(raw_spec, probes)
-    except timeline.SpecError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    for clip in spec.clips:
-        if not probes[clip.name]["has_video"]:
-            raise HTTPException(status_code=422, detail=f"clip {clip.name} has no picture")
-    spec, color_matched = _match_colors(spec, inputs_dir, folder, str(found["ffmpeg"]))
-    captions_srt = timeline.srt(spec.captions)
-    captions_path = str(Path(folder) / "captions.srt")
-    Path(captions_path).write_text(captions_srt, encoding="utf-8")
-    chapters_path = None
-    if spec.chapters:
-        chapters_path = str(Path(folder) / "chapters.txt")
-        Path(chapters_path).write_text(
-            timeline.ffmetadata(spec.chapters, spec.duration_s), encoding="utf-8"
-        )
-    output = Path(folder) / "master.mp4"
-    output.unlink(missing_ok=True)
-    argv = timeline.build_command(
-        spec,
-        inputs_dir=str(inputs_dir),
-        output_path=str(output),
-        captions_path=captions_path,
-        chapters_path=chapters_path,
-        ffmpeg=str(found["ffmpeg"]),
-        max_output_bytes=max_output_bytes,
-        threads=cfg["threads"],
-        loudness=_measure_mix(spec, inputs_dir, folder, str(found["ffmpeg"])),
-    )
-    try:
-        done = run_tool(
-            argv, timeout_s=cfg["timeout_s"], max_file_bytes=max_output_bytes, cwd=folder
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise HTTPException(status_code=504, detail="render timed out") from exc
-    if done.returncode != 0 or not output.exists():
-        raise HTTPException(status_code=500, detail=f"ffmpeg failed: {done.stderr[-800:]}")
-    tags = raw_spec.get("metadata")
-    title = str(tags.get("title") or "") if isinstance(tags, dict) else ""
-    raw_c2pa = raw_spec.get("c2pa")
-    signing = (
-        c2pa_sign.sign_file(output, raw_c2pa, title)
-        if isinstance(raw_c2pa, dict)
-        else {"signed": False, "reason": "no c2pa block in the spec"}
-    )
-    probe = measure.parse_probe(
-        run_tool(
-            measure.probe_command(str(output), ffprobe=str(found["ffprobe"])),
-            timeout_s=60,
-            max_file_bytes=10_000_000,
-            cwd=folder,
-        ).stdout
-    )
-    loud = measure.parse_loudness(
-        run_tool(
-            measure.loudness_command(str(output), ffmpeg=str(found["ffmpeg"])),
-            timeout_s=cfg["timeout_s"],
-            max_file_bytes=10_000_000,
-            cwd=folder,
-        ).stderr
-    )
-    return {
-        "mime_type": "video/mp4",
-        "bytes": output.stat().st_size,
-        "captions_srt": captions_srt,
-        "captions_burned": bool(spec.burn_captions and spec.captions),
-        "chapters": len(spec.chapters),
-        "measurements": {**probe, **loud},
-        "planned_duration_s": spec.duration_s,
-        "render_seconds": round(time.monotonic() - started, 2),
-        "c2pa": signing,
-        "color_matched": color_matched,
-    }, output
-
-
 def _require_tools() -> None:
-    if not all(tools().values()):
+    if not all(tools.installed().values()):
         raise HTTPException(status_code=503, detail="ffmpeg or ffprobe missing")
 
 
@@ -401,7 +198,7 @@ async def _working[T](
 
     ``turn``: wait until no other render runs; ``work.QueueFull`` when too many wait.
     """
-    cfg = limits()
+    cfg = tools.limits()
 
     def in_thread() -> T:
         if not turn:
@@ -436,14 +233,14 @@ async def render(
 
 
 def _render_posted(payload: RenderRequest) -> dict[str, Any]:
-    cfg = limits()
+    cfg = tools.limits()
     files = _decode_inputs(payload.inputs, cfg["max_input_bytes"])
     with tempfile.TemporaryDirectory(prefix="render-") as folder:
         inputs_dir = Path(folder) / "in"
         inputs_dir.mkdir()
         for name, body in files.items():
             (inputs_dir / name).write_bytes(body)
-        summary, output = _render_in(
+        summary, output = assemble.render_in(
             folder, inputs_dir, list(files), payload.spec, max_output_bytes=cfg["max_output_bytes"]
         )
         body = output.read_bytes()
@@ -464,16 +261,6 @@ class JobRenderRequest(BaseModel):
     spec: dict[str, Any]
 
 
-def job_limits() -> dict[str, int]:
-    """Staged-job limits (env overridable)."""
-    return {
-        "max_file_bytes": config.integer("RENDER_MAX_INPUT_BYTES"),
-        "max_job_bytes": config.integer("RENDER_MAX_JOB_BYTES"),
-        "max_job_output_bytes": config.integer("RENDER_MAX_JOB_OUTPUT_BYTES"),
-        "ttl_s": config.integer("RENDER_JOB_TTL_SECONDS"),
-    }
-
-
 def jobs_root() -> Path:
     root = Path(config.text("RENDER_JOBS_DIR") or (Path(tempfile.gettempdir()) / "render-jobs"))
     root.mkdir(parents=True, exist_ok=True)
@@ -492,7 +279,7 @@ def _job_dir(job_id: str) -> Path:
 def _sweep_jobs(now: float | None = None) -> int:
     """Remove jobs older than the TTL (a client that died mid-job). Returns how many."""
     now = time.time() if now is None else now
-    ttl = job_limits()["ttl_s"]
+    ttl = tools.job_limits()["ttl_s"]
     removed = 0
     for path in jobs_root().iterdir():
         if path.is_dir() and _JOB_ID_RE.match(path.name) and now - path.stat().st_mtime > ttl:
@@ -513,8 +300,8 @@ def create_job(x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
     job_id = secrets.token_hex(16)
     (jobs_root() / job_id / "in").mkdir(parents=True)
     # The caller waits this long for the render's answer: its turn, and the render itself.
-    answer_s = int(work.TURN_S) + limits()["timeout_s"] + 60
-    return {"job_id": job_id, **job_limits(), "render_answer_s": answer_s}
+    answer_s = int(work.TURN_S) + tools.limits()["timeout_s"] + 60
+    return {"job_id": job_id, **tools.job_limits(), "render_answer_s": answer_s}
 
 
 @app.put("/jobs/{job_id}/inputs/{name}")
@@ -528,7 +315,7 @@ async def upload_input(
         safe = timeline.safe_name(name)
     except timeline.SpecError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    cfg = job_limits()
+    cfg = tools.job_limits()
     target = job / "in" / safe
     target.unlink(missing_ok=True)
     room = cfg["max_job_bytes"] - _staged_bytes(job)
@@ -579,12 +366,12 @@ async def render_job(
 
 def _render_staged(folder: Path, spec: dict[str, Any]) -> dict[str, Any]:
     names = sorted(p.name for p in (folder / "in").iterdir() if p.is_file())
-    summary, output = _render_in(
+    summary, output = assemble.render_in(
         str(folder),
         folder / "in",
         names,
         spec,
-        max_output_bytes=job_limits()["max_job_output_bytes"],
+        max_output_bytes=tools.job_limits()["max_job_output_bytes"],
     )
     digest = hashlib.sha256()
     with output.open("rb") as handle:
@@ -627,15 +414,15 @@ async def keyframes(
 
 
 def _keyframes(payload: KeyframeRequest) -> dict[str, Any]:
-    found = tools()
-    cfg = limits()
+    found = tools.installed()
+    cfg = tools.limits()
     files = _decode_inputs({payload.name: payload.data}, cfg["max_input_bytes"])
     name, body = next(iter(files.items()))
     with tempfile.TemporaryDirectory(prefix="frames-") as folder:
         clip = Path(folder) / name
         clip.write_bytes(body)
         probe = measure.parse_probe(
-            run_tool(
+            tools.run_tool(
                 measure.probe_command(str(clip), ffprobe=str(found["ffprobe"])),
                 timeout_s=60,
                 max_file_bytes=10_000_000,
@@ -647,7 +434,7 @@ def _keyframes(payload: KeyframeRequest) -> dict[str, Any]:
         frames = []
         for index, at in enumerate(measure.keyframe_times(probe["duration_s"], payload.count)):
             out = Path(folder) / f"frame{index}.jpg"
-            run_tool(
+            tools.run_tool(
                 measure.frame_command(
                     str(clip),
                     at,
@@ -670,7 +457,7 @@ def _keyframes(payload: KeyframeRequest) -> dict[str, Any]:
         loud: dict[str, float | None] = {"integrated_lufs": None, "true_peak_db": None}
         if probe["has_audio"]:
             loud = measure.parse_loudness(
-                run_tool(
+                tools.run_tool(
                     measure.loudness_command(str(clip), ffmpeg=str(found["ffmpeg"])),
                     timeout_s=300,
                     max_file_bytes=10_000_000,
@@ -680,7 +467,7 @@ def _keyframes(payload: KeyframeRequest) -> dict[str, Any]:
         audio_b64 = ""
         if payload.audio and probe["has_audio"]:
             sound = Path(folder) / "sound.mp3"
-            run_tool(
+            tools.run_tool(
                 measure.audio_command(str(clip), str(sound), ffmpeg=str(found["ffmpeg"])),
                 timeout_s=300,
                 max_file_bytes=20_000_000,
@@ -717,7 +504,7 @@ async def make_sample_clip(
 
 
 def _sample_clip(payload: SampleClipRequest) -> dict[str, Any]:
-    cfg = limits()
+    cfg = tools.limits()
     try:
         width, height = sample_clip.size_for(payload.aspect_ratio)
     except ValueError as exc:
@@ -726,14 +513,14 @@ def _sample_clip(payload: SampleClipRequest) -> dict[str, Any]:
         label = timeline.Caption(0.0, sample_clip.MAX_S + 1, sample_clip.LABEL)
         (Path(folder) / "label.srt").write_text(timeline.srt((label,)), encoding="utf-8")
         output = Path(folder) / "clip.mp4"
-        done = run_tool(
+        done = tools.run_tool(
             sample_clip.command(
                 seed=payload.seed,
                 duration_s=payload.duration_s,
                 aspect_ratio=payload.aspect_ratio,
                 label_name="label.srt",
                 out=str(output),
-                ffmpeg=str(tools()["ffmpeg"]),
+                ffmpeg=str(tools.installed()["ffmpeg"]),
             ),
             timeout_s=min(cfg["timeout_s"], 120),
             max_file_bytes=min(cfg["max_output_bytes"], sample_clip.MAX_BYTES),

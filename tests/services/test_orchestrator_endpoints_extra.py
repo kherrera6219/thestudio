@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 orchestrator_main = importlib.import_module("orchestrator.main")
+_deps = importlib.import_module("orchestrator.routes._deps")
+readiness = importlib.import_module("orchestrator.readiness")
 orchestrator_auth = importlib.import_module("orchestrator.auth")
 orchestrator_models = importlib.import_module("orchestrator.models")
 orchestrator_internal = importlib.import_module("orchestrator.routes.internal")
@@ -66,9 +68,9 @@ def _override_auth_dependencies():
         api_key="test-worker-key",
         roles={"admin", "internal", "mutate", "read", "worker"},
     )
-    app.dependency_overrides[orchestrator_main.MUTATION_AUTH] = lambda: auth_context
-    app.dependency_overrides[orchestrator_main.INTERNAL_AUTH] = lambda: auth_context
-    app.dependency_overrides[orchestrator_main.READ_AUTH] = lambda: auth_context
+    app.dependency_overrides[_deps.MUTATION_AUTH] = lambda: auth_context
+    app.dependency_overrides[_deps.INTERNAL_AUTH] = lambda: auth_context
+    app.dependency_overrides[_deps.READ_AUTH] = lambda: auth_context
     yield
     app.dependency_overrides.clear()
 
@@ -95,12 +97,12 @@ def test_internal_provider_health_endpoint(monkeypatch) -> None:
 
 
 def test_internal_operations_endpoints(monkeypatch) -> None:
-    monkeypatch.setattr(orchestrator_main, "_ensure_db_ready", _db_ready)
+    monkeypatch.setattr(readiness, "ensure_db_ready", _db_ready)
 
     async def _runtime_ready(_: object) -> tuple[bool, bool]:
         return True, True
 
-    monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
+    monkeypatch.setattr(readiness, "ensure_runtime_ready", _runtime_ready)
     _patch_productions(monkeypatch, _productions())
     monkeypatch.setattr(
         orchestrator_main.storage,
@@ -262,12 +264,12 @@ def test_alert_acknowledge_and_resolve_survive_refresh(monkeypatch) -> None:
     # Control's local React state — a refresh always showed "open" again
     # since the backend never persisted anything. This proves the new
     # Redis-backed ack overlay actually survives a fresh GET.
-    monkeypatch.setattr(orchestrator_main, "_ensure_db_ready", _db_ready)
+    monkeypatch.setattr(readiness, "ensure_db_ready", _db_ready)
 
     async def _runtime_ready(_: object) -> tuple[bool, bool]:
         return True, True
 
-    monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
+    monkeypatch.setattr(readiness, "ensure_runtime_ready", _runtime_ready)
     _patch_productions(monkeypatch, _productions())
 
     fake_redis = _MemoryAlertAckRedis()
@@ -311,12 +313,12 @@ def test_alert_acknowledge_and_resolve_survive_refresh(monkeypatch) -> None:
 
 
 def test_alert_state_update_rejects_invalid_state(monkeypatch) -> None:
-    monkeypatch.setattr(orchestrator_main, "_ensure_db_ready", _db_ready)
+    monkeypatch.setattr(readiness, "ensure_db_ready", _db_ready)
 
     async def _runtime_ready(_: object) -> tuple[bool, bool]:
         return True, True
 
-    monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
+    monkeypatch.setattr(readiness, "ensure_runtime_ready", _runtime_ready)
     monkeypatch.setitem(app.state._state, "redis", _MemoryAlertAckRedis())
 
     client = TestClient(app)

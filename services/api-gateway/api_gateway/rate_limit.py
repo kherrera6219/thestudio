@@ -48,7 +48,7 @@ async def check_rate_limit(
     Read and write traffic use separate buckets so they cannot starve each
     other. Mission Control polls ~13 read requests per cycle on the same
     credential the rest of the system uses, which exhausted a single shared
-    120/min budget and made mission creation return 429 -- an open browser tab
+    120/min budget and made creating a production return 429 -- an open browser tab
     denied service to every other client, including the live test suite.
     """
     # Resolved here, not as a default argument: a default binds at definition

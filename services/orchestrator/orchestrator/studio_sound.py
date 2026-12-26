@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from . import job_stop, storage_spend, studio_generation, studio_jobs
+from . import job_stop, storage_assets, storage_shots, storage_spend, studio_generation, studio_jobs
 from . import storage_productions as sp
 from .studio import activity, sound
 from .studio.brief import normalize_brief
@@ -80,8 +80,10 @@ async def run_sound(
         raise LookupError("production not found")
     registry = registry or studio_generation.registry_for(vault)
     brief = normalize_brief({"title": production["title"], **(production["brief"] or {})})[0]
-    plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
-    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=None)
+    plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
+    assets = await asyncio.to_thread(
+        storage_assets.list_assets, settings, production_id, limit=None
+    )
     kinds = set(registry.configured_kinds())
     report: dict[str, Any] = {
         "effects_made": 0,

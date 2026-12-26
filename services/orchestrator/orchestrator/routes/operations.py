@@ -10,10 +10,17 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from shared_runtime import config
 from shared_runtime.settings_report import SettingsReport, report
 
-from .. import storage, storage_jobs, storage_paging, storage_productions, studio_health
+from .. import (
+    alerts,
+    readiness,
+    storage,
+    storage_job_views,
+    storage_paging,
+    storage_productions,
+    studio_health,
+)
 from ..agent_integrations import build_agent_integration_record, build_agent_integrations_snapshot
 from ..agent_registry import AgentDefinition, active_roster
 from ..auth import AuthContext
@@ -37,53 +44,6 @@ LOGGER = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# Alerts are recomputed fresh from live health signals on every request (see
-# _build_operational_alerts) — there is no incident-record table to persist
-# acknowledge/resolve state against. Overlaying a Redis-backed ack, keyed by
-# the alert's stable alert_id and expiring after ALERT_ACK_TTL_SECONDS, lets
-# an operator's "Acknowledge"/"Mark Resolved" survive a refresh without
-# permanently silencing a still-broken condition forever.
-ALERT_ACK_REDIS_PREFIX = "alert:ack"
-ALERT_ACK_TTL_SECONDS = config.integer("ALERT_ACK_TTL_SECONDS")
-
-# Every alert_id _build_operational_alerts can ever emit — fetched up front so
-# an ack made while a condition is transiently absent (e.g. acknowledging a
-# consumer-restart blip right as it recovers) still applies if it recurs
-# before the TTL expires.
-KNOWN_ALERT_IDS = (
-    "runtime-redis-unavailable",
-    "runtime-db-unavailable",
-    "runtime-protocol-not-ready",
-    "productions-waiting-on-you",
-)
-
-
-def _alert_ack_redis_key(alert_id: str) -> str:
-    return f"{ALERT_ACK_REDIS_PREFIX}:{alert_id}"
-
-
-async def _load_alert_ack_states(redis_client: Any, alert_ids: list[str]) -> dict[str, str]:
-    if redis_client is None or not alert_ids:
-        return {}
-    states: dict[str, str] = {}
-    for alert_id in alert_ids:
-        try:
-            raw = await redis_client.get(_alert_ack_redis_key(alert_id))
-        except Exception as exc:  # pragma: no cover - defensive, matches idempotency pattern
-            LOGGER.warning("failed to read alert ack state for %s: %s", alert_id, exc)
-            continue
-        if raw:
-            states[alert_id] = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
-    return states
-
-
-async def _save_alert_ack_state(redis_client: Any, alert_id: str, state: str) -> None:
-    await redis_client.set(
-        _alert_ack_redis_key(alert_id),
-        state,
-        ex=ALERT_ACK_TTL_SECONDS,
-    )
-
 
 # ---------------------------------------------------------------------------
 # Operations snapshot helpers (moved from main.py)
@@ -103,86 +63,6 @@ def _parse_iso_datetime(value: str | None) -> datetime | None:
     if parsed.tzinfo is None:
         return None
     return parsed.astimezone(UTC)
-
-
-def _build_operational_alerts(
-    *,
-    redis_ready: bool,
-    db_ready: bool,
-    protocol_ready: bool,
-    waiting_on_you: list[Mapping[str, Any]] | None = None,
-    limit: int,
-    ack_states: dict[str, str] | None = None,
-) -> list[dict[str, Any]]:
-    alerts: list[dict[str, Any]] = []
-    now = datetime.now(UTC).isoformat()
-
-    if not redis_ready:
-        alerts.append(
-            {
-                "alert_id": "runtime-redis-unavailable",
-                "severity": "critical",
-                "state": "open",
-                "title": "Redis unavailable",
-                "source": "orchestrator-runtime",
-                "created_at": now,
-                "recommendation": ("Restore Redis connectivity before starting new productions."),
-            }
-        )
-    if not db_ready:
-        alerts.append(
-            {
-                "alert_id": "runtime-db-unavailable",
-                "severity": "critical",
-                "state": "open",
-                "title": "Postgres unavailable",
-                "source": "orchestrator-runtime",
-                "created_at": now,
-                "recommendation": ("Restore database access before productions can move forward."),
-            }
-        )
-    if not protocol_ready:
-        alerts.append(
-            {
-                "alert_id": "runtime-protocol-not-ready",
-                "severity": "high",
-                "state": "open",
-                "title": "Protocol validator not ready",
-                "source": "orchestrator-runtime",
-                "created_at": now,
-                "recommendation": "Verify protocol/topic definitions and schema loading paths.",
-            }
-        )
-    waiting = list(waiting_on_you or [])
-    if waiting:
-        # Current state, not a count of past events: the alert names the productions
-        # parked on the operator and clears once they move.
-        noun = "production is" if len(waiting) == 1 else "productions are"
-        since_values = [str(item.get("since") or "") for item in waiting]
-        since = min((value for value in since_values if value), default=now)
-        alerts.append(
-            {
-                "alert_id": "productions-waiting-on-you",
-                "severity": "medium",
-                "state": "open",
-                "title": f"{len(waiting)} {noun} waiting on you",
-                "source": "production-pipeline",
-                "created_at": since,
-                "production_ids": [str(item.get("production_id") or "") for item in waiting],
-                "recommendation": (
-                    "Open each production: a shoot that stopped needs a decision (redo, "
-                    "raise the cap, or accept), and a finished cut waits for your screening."
-                ),
-            }
-        )
-
-    if ack_states:
-        for alert in alerts:
-            acked_state = ack_states.get(alert["alert_id"])
-            if acked_state:
-                alert["state"] = acked_state
-
-    return alerts[:limit]
 
 
 def _roster() -> tuple[AgentDefinition, ...]:
@@ -247,7 +127,7 @@ def _build_operations_agents_snapshot(
             state = str(live_record.get("state", "IDLE")).upper()
             queue_depth = max(0, int(live_record.get("queue_depth", 0)))
             workload_pct = min(100, max(0, int(live_record.get("workload_pct", 0))))
-            # The heartbeat table's column is still named for missions; it holds
+            # The column keeps the name it had in the old project; it holds
             # production ids now.
             live_ids = live_record.get("active_mission_ids", [])
             if isinstance(live_ids, list):
@@ -361,7 +241,7 @@ async def _list_productions(app: Any) -> list[dict[str, Any]]:
 async def _run_states(app: Any) -> dict[str, str]:
     """The newest run of each production; {} if storage cannot answer."""
     try:
-        return await asyncio.to_thread(storage_jobs.run_states, app.state.settings)
+        return await asyncio.to_thread(storage_job_views.run_states, app.state.settings)
     except Exception as exc:
         LOGGER.warning("failed to read the runs: %s", type(exc).__name__)
         return {}
@@ -372,11 +252,9 @@ async def get_operations_summary(
     request: Request,
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
-    import orchestrator.main as _main
-
     app = request.app
-    _main._initialize_app_state(app)
-    redis_ready, db_ready = await _main.ensure_runtime_ready(app)
+    readiness.initialize_app_state(app)
+    redis_ready, db_ready = await readiness.ensure_runtime_ready(app)
     productions = await _list_productions(app) if db_ready else []
     production_backlog = workload.backlog(productions, await _run_states(app) if db_ready else None)
 
@@ -389,9 +267,9 @@ async def get_operations_summary(
         lane_activity,
         db_diagnostics,
     ) = await asyncio.gather(
-        _main.probe_object_storage(app.state.settings),
-        _main.probe_jaeger_ready(),
-        _main._run_bounded_probe(
+        readiness.probe_object_storage(app.state.settings),
+        readiness.probe_jaeger_ready(),
+        readiness.run_bounded_probe(
             "lane_activity",
             partial(fetch_lane_activity, settings=app.state.settings),
             timeout_seconds=3.0,
@@ -427,13 +305,11 @@ async def get_operations_agents(
     request: Request,
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
-    import orchestrator.main as _main
-
     app = request.app
-    _main._initialize_app_state(app)
-    redis_ready, db_ready = await _main.ensure_runtime_ready(app)
+    readiness.initialize_app_state(app)
+    redis_ready, db_ready = await readiness.ensure_runtime_ready(app)
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
-    object_storage_ready = await _main.probe_object_storage(app.state.settings)
+    object_storage_ready = await readiness.probe_object_storage(app.state.settings)
 
     productions: list[dict[str, Any]] = []
     agent_heartbeats: list[dict[str, Any]] = []
@@ -453,7 +329,7 @@ async def get_operations_agents(
                 app.state.settings,
                 500,
             )
-            jobs = await asyncio.to_thread(storage_jobs.running_jobs, app.state.settings)
+            jobs = await asyncio.to_thread(storage_job_views.running_jobs, app.state.settings)
         except Exception:
             # str(exc) on a storage failure carries the driver's message, which
             # for psycopg includes the connection string -- host, port, database
@@ -503,11 +379,9 @@ async def get_operations_health(
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
     """How the services, disk, backups, work and spending are. The gateway adds itself."""
-    import orchestrator.main as _main
-
     app = request.app
-    _main._initialize_app_state(app)
-    redis_ready, db_ready = await _main.ensure_runtime_ready(app)
+    readiness.initialize_app_state(app)
+    redis_ready, db_ready = await readiness.ensure_runtime_ready(app)
     return await studio_health.snapshot(app, redis_ready=redis_ready, db_ready=db_ready)
 
 
@@ -519,10 +393,8 @@ async def get_operations_events(
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> list[dict[str, Any]]:
     """The newest change of each production. The last one's ``cursor`` asks for older ones."""
-    import orchestrator.main as _main
-
     app = request.app
-    await _main._ensure_db_ready(app)
+    await readiness.ensure_db_ready(app)
     productions: list[dict[str, Any]] = []
     while len(productions) < limit:
         wanted = min(limit - len(productions), storage_productions.MAX_PAGE)
@@ -552,10 +424,8 @@ async def get_operations_agent_events(
     limit: int = Query(default=200, ge=1, le=1000),
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> list[dict[str, Any]]:
-    import orchestrator.main as _main
-
     app = request.app
-    await _main._ensure_db_ready(app)
+    await readiness.ensure_db_ready(app)
     return await asyncio.to_thread(storage.list_recent_agent_events, app.state.settings, limit)
 
 
@@ -565,18 +435,16 @@ async def get_operations_alerts(
     limit: int = Query(default=50, ge=1, le=200),
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> list[dict[str, Any]]:
-    import orchestrator.main as _main
-
     app = request.app
-    _main._initialize_app_state(app)
-    redis_ready, db_ready = await _main.ensure_runtime_ready(app)
+    readiness.initialize_app_state(app)
+    redis_ready, db_ready = await readiness.ensure_runtime_ready(app)
     productions = await _list_productions(app) if db_ready else []
     runs = await _run_states(app) if db_ready else None
     waiting_on_you = workload.backlog(productions, runs)["waiting_on_you"]
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
     redis_client = getattr(app.state, "redis", None) if redis_ready else None
-    ack_states = await _load_alert_ack_states(redis_client, list(KNOWN_ALERT_IDS))
-    return _build_operational_alerts(
+    ack_states = await alerts.load_acks(redis_client, list(alerts.KNOWN_IDS))
+    return alerts.build(
         redis_ready=redis_ready,
         db_ready=db_ready,
         protocol_ready=protocol_ready,
@@ -595,20 +463,18 @@ async def update_operations_alert_state(
 ) -> dict[str, Any]:
     """Persist an operator's acknowledge/resolve action on a synthetic alert.
 
-    These alerts have no incident-record table (see _build_operational_alerts) —
+    These alerts have no incident-record table (see alerts.build) —
     this only silences re-alerting for this alert_id in the operations feed
     until it clears or ALERT_ACK_TTL_SECONDS elapses, whichever comes first.
     """
-    import orchestrator.main as _main
-
     app = request.app
-    _main._initialize_app_state(app)
-    redis_ready, _db_ready = await _main.ensure_runtime_ready(app)
+    readiness.initialize_app_state(app)
+    redis_ready, _db_ready = await readiness.ensure_runtime_ready(app)
     redis_client = getattr(app.state, "redis", None)
     if not redis_ready or redis_client is None:
         raise HTTPException(status_code=503, detail="redis is not available to persist alert state")
 
-    await _save_alert_ack_state(redis_client, alert_id, payload.state)
+    await alerts.save_ack(redis_client, alert_id, payload.state)
     return {"alert_id": alert_id, "state": payload.state}
 
 
@@ -624,10 +490,8 @@ async def prune_audit(
     own account may not delete audit rows.
     ``retention_days`` overrides the configured AUDIT_RETENTION_DAYS for this run.
     """
-    import orchestrator.main as _main
-
     app = request.app
-    await _main._ensure_db_ready(app)
+    await readiness.ensure_db_ready(app)
     effective_days = retention_days or app.state.settings.audit_retention_days
     results = await asyncio.to_thread(
         storage.prune_audit_tables,

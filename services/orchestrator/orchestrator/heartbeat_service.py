@@ -25,10 +25,11 @@ from fastapi import FastAPI
 
 from shared_runtime import config
 
-from . import storage, storage_jobs, storage_productions
+from . import storage, storage_job_views, storage_productions
 from .agent_registry import AgentDefinition, active_roster
 from .models import AgentHeartbeatUpsert
 from .orchestrator_metrics import set_active_productions
+from .readiness import initialize_app_state
 from .runtime import ensure_runtime_ready
 from .studio import activity, workload
 
@@ -306,9 +307,7 @@ async def agent_heartbeat_loop(app: FastAPI) -> None:
                 await asyncio.sleep(AGENT_HEARTBEAT_INTERVAL_SECONDS)
                 continue
 
-            from .main import _initialize_app_state  # lazy to avoid circular import
-
-            _initialize_app_state(app)
+            initialize_app_state(app)
             _, db_ready = await ensure_runtime_ready(app)
             if not db_ready:
                 await asyncio.sleep(AGENT_HEARTBEAT_INTERVAL_SECONDS)
@@ -326,7 +325,7 @@ async def agent_heartbeat_loop(app: FastAPI) -> None:
                 "db_ready": bool(getattr(app.state, "db_ready", False)),
                 "protocol_ready": bool(getattr(app.state, "protocol_ready", False)),
             }
-            jobs = await asyncio.to_thread(storage_jobs.running_jobs, app.state.settings)
+            jobs = await asyncio.to_thread(storage_job_views.running_jobs, app.state.settings)
             payloads = _build_non_pod_heartbeat_payloads(runtime=runtime, jobs=jobs)
             for payload in payloads:
                 await _upsert_agent_heartbeat(app, payload, emit_stream_event=True)

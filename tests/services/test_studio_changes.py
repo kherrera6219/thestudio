@@ -20,10 +20,13 @@ mp = importlib.import_module("orchestrator.studio.media_providers")
 direction = importlib.import_module("orchestrator.studio.direction")
 status_sheet = importlib.import_module("orchestrator.studio.status_sheet")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 spend = importlib.import_module("orchestrator.storage_spend")
 studio_changes = importlib.import_module("orchestrator.studio_changes")
 studio_qc = importlib.import_module("orchestrator.studio_qc")
 studio_render = importlib.import_module("orchestrator.studio_render")
+render_client = importlib.import_module("orchestrator.render_client")
 gen = importlib.import_module("orchestrator.studio_generation")
 llm = importlib.import_module("orchestrator.llm_delegation")
 
@@ -227,7 +230,7 @@ NIGHT = {
 
 
 def _shots(pid: str) -> dict[str, dict]:
-    return {s["id"]: s for scene in sp.get_shot_plan(None, pid) for s in scene["shots"]}
+    return {s["id"]: s for scene in storage_shots.get_shot_plan(None, pid) for s in scene["shots"]}
 
 
 @pytest.fixture
@@ -237,7 +240,7 @@ def studio(db, storage, monkeypatch):
     fake = _Director([NIGHT])
     fake.provider = _Provider()
     monkeypatch.setattr(llm, "_call_with_agent_system", fake.model)
-    monkeypatch.setattr(studio_render, "default_client", lambda: fake)
+    monkeypatch.setattr(render_client, "default_client", lambda: fake)
     monkeypatch.setattr(gen, "registry_for", lambda vault: _registry(fake.provider))
     fake.pid = _locked(db)
     done = asyncio.run(
@@ -262,7 +265,9 @@ def _plan(client, pid: str, **body) -> dict:
 
 def test_notes_change_only_the_shots_they_name(client, studio) -> None:
     pid, url = studio.pid, f"/internal/productions/{studio.pid}"
-    before = {a["shot_id"]: a["asset_id"] for a in sp.list_assets(None, pid, kind="video")}
+    before = {
+        a["shot_id"]: a["asset_id"] for a in storage_assets.list_assets(None, pid, kind="video")
+    }
     assert client.post(f"{url}/changes", json={}).status_code == 409
     _send_back(client, pid)
     assert client.get(f"{url}/changes").json()["plan"] is None
@@ -276,7 +281,7 @@ def test_notes_change_only_the_shots_they_name(client, studio) -> None:
     assert plan["total_usd"] == plan["shot_costs"]["s1"]
     assert studio.provider.requests == [] and _shots(pid)["s1"]["status"] != "planned"
     sheet = status_sheet.build_sheet(
-        sp.get_production(None, pid), sp.production_progress(None, pid)
+        sp.get_production(None, pid), storage_shots.production_progress(None, pid)
     )
     assert "agrees to the changes" in sheet["next"][0]
 
@@ -289,9 +294,12 @@ def test_notes_change_only_the_shots_they_name(client, studio) -> None:
     after = sp.get_production(None, pid)
     assert after["cost_actual_usd"] - spent == pytest.approx(plan["total_usd"], abs=0.2)
     assert _shots(pid)["s1"]["metadata"]["revisions"][0]["before"] == {"description": "Pip shot 1"}
-    newest = sp.list_assets(None, pid, kind="master")[0]
+    newest = storage_assets.list_assets(None, pid, kind="master")[0]
     assert newest["metadata"]["shots"] == ["s0", "s1", "s2", "s3"]
-    clips = {a["shot_id"]: a["asset_id"] for a in sp.list_assets(None, pid, kind="video")[::-1]}
+    clips = {
+        a["shot_id"]: a["asset_id"]
+        for a in storage_assets.list_assets(None, pid, kind="video")[::-1]
+    }
     assert {s for s in clips if clips[s] != before[s]} == {"s1"}
     assert after["metadata"]["changes"]["status"] == "applied"
     assert client.get(f"{url}/changes").json()["open_notes"] == []
@@ -340,9 +348,10 @@ def test_the_cut_can_be_kept_as_it_was(client, studio) -> None:
 
 def test_every_kind_of_change_reaches_the_cut(client, studio) -> None:
     pid, url = studio.pid, f"/internal/productions/{studio.pid}"
-    old_music = sp.list_assets(None, pid, kind="music")
+    old_music = storage_assets.list_assets(None, pid, kind="music")
     old_ref = {
-        a["metadata"]["subject"]: a["asset_id"] for a in sp.list_assets(None, pid, kind="image")
+        a["metadata"]["subject"]: a["asset_id"]
+        for a in storage_assets.list_assets(None, pid, kind="image")
     }
     studio.plan = [
         {"kind": "leave_out", "shot": "s3", "change": "Drop s3"},
@@ -362,7 +371,7 @@ def test_every_kind_of_change_reaches_the_cut(client, studio) -> None:
     }
     done = client.post(f"{url}/apply-changes", json={"plan_id": plan["id"], "wait": True}).json()
     assert done["status"] == "in_review", done
-    master = sp.list_assets(None, pid, kind="master")[0]
+    master = storage_assets.list_assets(None, pid, kind="master")[0]
     assert master["metadata"]["shots"] == ["s0", "s1", "s2"]
     assert master["metadata"]["shot_seconds"][0] == 3
     prompts = {
@@ -379,7 +388,7 @@ def test_every_kind_of_change_reaches_the_cut(client, studio) -> None:
     if old_music:
         assert "a slow piano" in prompts[mp.MediaKind.MUSIC][0]
     references = studio_qc.studio_references.existing_references(
-        sp.list_assets(None, pid, limit=None)
+        storage_assets.list_assets(None, pid, limit=None)
     )
     assert references["character:mara"]["asset_id"] != old_ref["character:mara"]
     assert references["character:pip"]["asset_id"] == old_ref["character:pip"]
@@ -395,9 +404,13 @@ def test_every_kind_of_change_reaches_the_cut(client, studio) -> None:
     assert plan["total_usd"] == 0
     done = client.post(f"{url}/apply-changes", json={"plan_id": plan["id"], "wait": True}).json()
     assert done["status"] == "in_review" and studio.provider.requests == []
-    assert sp.list_assets(None, pid, kind="master")[0]["metadata"]["shots"][-1] == "s3"
-    cut = edit.build_cut(sp.get_shot_plan(None, pid), sp.list_assets(None, pid, limit=None))
-    _music, voice = studio_render._audio_beds(sp.list_assets(None, pid, limit=None), cut)
+    assert storage_assets.list_assets(None, pid, kind="master")[0]["metadata"]["shots"][-1] == "s3"
+    cut = edit.build_cut(
+        storage_shots.get_shot_plan(None, pid), storage_assets.list_assets(None, pid, limit=None)
+    )
+    _music, voice = studio_render._audio_beds(
+        storage_assets.list_assets(None, pid, limit=None), cut
+    )
     assert not [v for v in voice if v["kind"] == "voice" and v["shot_id"] == "s1"]
 
 
@@ -426,7 +439,7 @@ def test_a_stopped_shot_can_be_changed_or_dropped(client, studio) -> None:
     """A note is also the way out for a shot that the studio cannot get past."""
     pid, url = studio.pid, f"/internal/productions/{studio.pid}"
     _send_back(client, pid)
-    sp.set_shot_status(None, pid, "s2", "rejected")
+    storage_shots.set_shot_status(None, pid, "s2", "rejected")
     studio.plan = [{"kind": "leave_out", "shot": "s2", "change": "Drop s2"}]
     plan = _plan(client, pid, notes="Then drop s2")
     assert plan["waiting"] == ["s2"] and plan["shot_costs"]["s2"] > 0 and plan["total_usd"] == 0

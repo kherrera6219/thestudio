@@ -7,8 +7,7 @@ import base64
 from datetime import UTC, datetime
 from typing import Any
 
-from . import storage_productions as sp
-from . import studio_intake, studio_render, work_pools
+from . import storage_assets, studio_intake, studio_media, work_pools
 from .studio import art
 from .studio.brief import ProductionBrief
 from .studio.shoot import ReferenceJob
@@ -33,7 +32,7 @@ async def review_reference(
     model = ""
     if uri.startswith("s3://"):
         try:
-            data = await work_pools.media(studio_render.load_bytes, settings, uri)
+            data = await work_pools.media(studio_media.load_bytes, settings, uri)
         except Exception:
             data = b""
         if data:
@@ -56,7 +55,7 @@ async def mark(
 ) -> None:
     """Record a review on the reference, in storage and on the row in hand."""
     await asyncio.to_thread(
-        sp.merge_asset_metadata,
+        storage_assets.merge_asset_metadata,
         settings,
         production_id,
         str(asset["asset_id"]),

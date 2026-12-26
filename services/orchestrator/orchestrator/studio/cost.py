@@ -1,8 +1,7 @@
 """Per-production cost estimate and the approval gate.
 
 The Line Producer prices a plan before anything is generated. The person
-approves that estimate together with the brief, as theFactory's operator
-approves the SOW and its spend cap. Rates come from configuration because
+approves that estimate together with the brief. Rates come from configuration because
 provider prices change; nothing here hard-codes a provider's price.
 """
 

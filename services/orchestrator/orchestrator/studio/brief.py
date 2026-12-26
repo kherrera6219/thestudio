@@ -2,11 +2,7 @@
 
 A person brings an idea to the Producer. The Producer asks clarifying
 questions, fills in a ``ProductionBrief``, and the person locks it together
-with its cost estimate. Nothing is generated before the brief is locked,
-the same way theFactory never builds before the SOW is approved.
-
-``brief_to_sow`` maps a brief onto the SOW fields theFactory's pipeline
-already consumes, so the existing phases can run while they are migrated.
+with its cost estimate. Nothing is generated before the brief is locked.
 """
 
 from __future__ import annotations
@@ -95,6 +91,40 @@ def _choice(value: Any, allowed: tuple[str, ...], default: str) -> str:
     return raw if raw in allowed else default
 
 
+def _runtime(raw: Any) -> int:
+    try:
+        return int(float(raw or 0))
+    except TypeError, ValueError, OverflowError:
+        return 0
+
+
+def _platforms(raw: Any) -> tuple[list[str], list[str]]:
+    """The platforms by their own names, and the names that are none."""
+    known, unknown = [], []
+    for key in _str_list(raw) or list(DEFAULT_PLATFORMS):
+        try:
+            known.append(get_platform_spec(key).key)
+        except KeyError:
+            unknown.append(key)
+    return known or list(DEFAULT_PLATFORMS), unknown
+
+
+def _characters(raw: Any) -> list[Character]:
+    characters = []
+    for item in raw or []:
+        if isinstance(item, dict) and str(item.get("name") or "").strip():
+            characters.append(
+                Character(
+                    name=str(item["name"]).strip(),
+                    description=str(item.get("description") or "").strip(),
+                    voice=str(item.get("voice") or "").strip(),
+                )
+            )
+        elif isinstance(item, str) and item.strip():
+            characters.append(Character(name=item.strip()))
+    return characters
+
+
 def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
     """Build a brief from loose input. Returns the brief and the problems found.
 
@@ -109,10 +139,7 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
     if not logline:
         issues.append("A one-sentence logline or idea is needed.")
 
-    try:
-        runtime = int(float(raw.get("target_runtime_s") or 0))
-    except TypeError, ValueError, OverflowError:
-        runtime = 0
+    runtime = _runtime(raw.get("target_runtime_s"))
     if runtime <= 0:
         issues.append("A target runtime in seconds is needed.")
         runtime = 90
@@ -128,27 +155,8 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
     ):
         issues.append(f"A {runtime}s runtime does not fit the {tier_spec.label} tier.")
 
-    platforms = []
-    for key in _str_list(raw.get("platforms")) or list(DEFAULT_PLATFORMS):
-        try:
-            platforms.append(get_platform_spec(key).key)
-        except KeyError:
-            issues.append(f"Unknown platform: {key}.")
-    if not platforms:
-        platforms = list(DEFAULT_PLATFORMS)
-
-    characters = []
-    for item in raw.get("characters") or []:
-        if isinstance(item, dict) and str(item.get("name") or "").strip():
-            characters.append(
-                Character(
-                    name=str(item["name"]).strip(),
-                    description=str(item.get("description") or "").strip(),
-                    voice=str(item.get("voice") or "").strip(),
-                )
-            )
-        elif isinstance(item, str) and item.strip():
-            characters.append(Character(name=item.strip()))
+    platforms, unknown = _platforms(raw.get("platforms"))
+    issues.extend(f"Unknown platform: {key}." for key in unknown)
 
     budget = raw.get("budget_cap_usd")
     try:
@@ -174,7 +182,7 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
         synopsis=str(raw.get("synopsis") or "").strip(),
         tone=str(raw.get("tone") or "").strip(),
         audience=str(raw.get("audience") or "").strip(),
-        characters=characters,
+        characters=_characters(raw.get("characters")),
         locations=_str_list(raw.get("locations")),
         deliverables=_str_list(raw.get("deliverables")),
         acceptance_criteria=_str_list(raw.get("acceptance_criteria")),
@@ -252,42 +260,3 @@ def lock_brief(
         raise ValueError("The cost estimate must be approved before the brief is locked.")
     brief.locked = True
     return brief
-
-
-def brief_to_sow(brief: ProductionBrief) -> dict[str, Any]:
-    """Express a brief in the SOW fields the existing mission pipeline reads."""
-    functional = [f"Tell this story: {brief.logline}"]
-    if brief.synopsis:
-        functional.append(f"Synopsis: {brief.synopsis}")
-    functional.extend(
-        f"Feature character {c.name}" + (f": {c.description}" if c.description else "")
-        for c in brief.characters
-    )
-    functional.extend(f"Include location: {loc}" for loc in brief.locations)
-    non_functional = [
-        f"Runtime about {brief.target_runtime_s} seconds ({PRODUCTION_TIERS[brief.tier].label})",
-        f"Visual style: {brief.visual_style}",
-        f"Aspect ratios: {', '.join(brief.aspect_ratios)}",
-    ]
-    if brief.tone:
-        non_functional.append(f"Tone: {brief.tone}")
-    if brief.audience:
-        non_functional.append(f"Audience: {brief.audience}")
-    non_functional.extend(brief.content_rules)
-    acceptance = list(brief.acceptance_criteria) or [
-        f"Runtime within 10% of {brief.target_runtime_s} seconds",
-        "Every platform master passes technical QC",
-        "Characters stay consistent across shots",
-    ]
-    return {
-        "title": brief.title,
-        "summary": brief.logline,
-        "functional_requirements": functional,
-        "non_functional_requirements": non_functional,
-        "deliverables": list(brief.deliverables),
-        "acceptance_criteria": acceptance,
-        "out_of_scope": list(brief.out_of_scope),
-        "build_tier": brief.tier,
-        "depth_mode": PRODUCTION_TIERS[brief.tier].depth_mode,
-        "production_brief": brief.to_dict(),
-    }

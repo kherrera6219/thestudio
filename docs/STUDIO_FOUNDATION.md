@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.16
+Document version: 2.17
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -35,7 +35,7 @@ multi-agent pipeline, but it does not pull changes from theFactory.
 1. **Pitch and brief.** The Producer (`STUDIO-01-PRODUCER`) chats with the person and fills in a `ProductionBrief` (`studio/brief.py`). Open problems become clarifying questions. The person locks the brief and its cost estimate together.
 2. **Script and storyboard.** The Story department writes the script; the storyboard artist draws frames.
 3. **Look development.** Character and location reference art that keeps every shot consistent.
-4. **Shot generation.** Every shot is a slice. Shots wait only on the references they use, so independent shots generate in parallel and a failed shot is retried alone (`studio/shots.py`, using `studio/scheduling.group_slices_into_waves`, a copy of theFactory's wave scheduler).
+4. **Shot generation.** Shots wait only on the references they use, so independent shots generate in parallel and a failed shot is retried alone (`studio_shoot.py`).
 5. **QC.** Technical QC (resolution, frame rate, duration, loudness, captions: `studio/platform_specs.check_master`) and creative QC against the brief.
 6. **Edit and sound.** Assembly, voice, score, effects, color and titles.
 7. **Screening.** The person reviews the finished cut.
@@ -50,9 +50,9 @@ pure and side-effect free; the `studio_*` service modules next to them do the I/
 |---|---|---|
 | `roster.py` | `agent_registry.py` (43 software agents) | 38 studio roles: Producer, Director, four departments (Story, Art and Look, Camera and Shots, Sound and Post) each with a head and a reviewer, craft specialists, and a support ring. The factory agents were removed in PR 10d |
 | `production_tiers.py` | `build_tiers.py` | Short (15 s to 3 min), Episode (3 to 30 min), Feature (30 min and up) |
-| `brief.py` | The SOW / feature contract | `ProductionBrief`, `normalize_brief`, the rights screen, `lock_brief`, and `brief_to_sow` (a leftover from the conversion, which expressed a brief in theFactory's SOW fields) |
+| `brief.py` | The SOW / feature contract | `ProductionBrief`, `normalize_brief`, the rights screen and `lock_brief` |
 | `platform_specs.py` | Toolchain syntax gates | Delivery specs for TikTok, YouTube Shorts, Instagram and Facebook Reels, YouTube, Facebook and a film master, plus `check_master` |
-| `shots.py` | Slice planning for code files | `Scene`, `Shot`, and slice planning from look development through masters |
+| `shots.py` | Slice planning for code files | `Scene`, `Shot`, and the check of their length against the brief |
 | `cost.py` | `sow_estimator.py`, `llm_pricing.py` (text model prices) | Cost per production from the shot list and configured rates, and the budget gate |
 | `media_providers.py` | `llm_delegation` (text only) | The `MediaProvider` interface for image, video, voice, music and sound effects, a registry that fails closed, and a no-network dry-run provider |
 | `producer.py` | The PM chat intake | The Producer's turn: editable brief fields, questions for what is open, the model prompt and its parser, and the no-model fallback |
@@ -367,7 +367,7 @@ PR 10 removes the software factory in three slices.
   The gateway no longer serves `/v1/missions`, `/v1/builder/preview`, LogicNodes, pod
   assignments or projects. Nothing in the stack mounts the Docker socket any more. The
   orchestrator keeps Redis, Postgres, the protocol bus (rho lane), the productions API, the
-  roster and heartbeats. Wave scheduling moved to `studio/scheduling.py`.
+  roster and heartbeats.
 - **10c, operations on productions.** Heartbeats, the Agents page, alerts and the
   operations feed read productions through `studio/workload.py`: a production keeps the
   roles of its current stage busy until it waits on the operator (a shoot decision or a

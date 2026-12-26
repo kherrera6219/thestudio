@@ -11,7 +11,4 @@ opentelemetry-sdk==1.46.2
 opentelemetry-exporter-otlp==1.46.2
 opentelemetry-instrumentation-fastapi==0.67b2
 boto3==1.45.3
-langgraph==1.3.4
-langgraph-checkpoint-postgres==3.3.0
 cryptography==50.0.2
-defusedxml==0.7.1

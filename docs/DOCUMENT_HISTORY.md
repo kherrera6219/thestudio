@@ -19,6 +19,25 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-6.02 | 2.16 | 2026-12-26 | AGENTS.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-2.01 | 2.17 | 2026-12-26 | docs/ARCHITECTURE.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-4.01 | 2.13 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-4.02 | 2.11 | 2026-12-26 | docs/STORAGE_LAYER.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-4.03 | 2.15 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-3.06 | 2.3 | 2026-12-26 | docs/MODELS_AND_DOMAIN_SCHEMA.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-3.08 | 2.2 | 2026-12-26 | docs/PROTOCOL_ENVELOPES.md | Phase 8: one priority written, unused lane helpers removed |
+| TS-4.11 | 2.3 | 2026-12-26 | docs/TRACING.md | Phase 8: unused span helpers removed |
+| TS-6.05 | 2.9 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Phase 8: checks for complexity, file size, types, layers and old names; coverage floors of the split modules |
+| TS-4.10 | 2.2 | 2026-12-26 | docs/METRICS_SOURCE_MODULES.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-5.03 | 2.7 | 2026-12-26 | docs/OBSERVABILITY_STACK.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-7.01 | 2.6 | 2026-12-26 | SECURITY.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-8.01 | 2.6 | 2026-12-26 | docs/PRIVACY_POLICY.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-5.05 | 2.3 | 2026-12-26 | docs/OBJECT_STORE_MIGRATION.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-0.09 | 2.17 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-0.07 | 2.7 | 2026-12-26 | docs/IMPLEMENTATION_STATUS.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-7.05 | 2.2 | 2026-12-26 | docs/COMPLIANCE_EVIDENCE_MAPPING.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-3.03 | 2.14 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-0.10 | 2.25 | 2026-12-26 | CHANGELOG.md | Phase 8: tidier Python code |
 | TS-0.10 | 2.24 | 2026-12-26 | CHANGELOG.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew; Phase 7: Updates with a way back, image fingerprints, signed update notice, release candidates |
 | TS-6.02 | 2.15 | 2026-12-26 | AGENTS.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |
 | TS-3.03 | 2.13 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |

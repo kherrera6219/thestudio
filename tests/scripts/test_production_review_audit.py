@@ -244,15 +244,6 @@ def test_check_environment_template_requires_agent_keys_and_redis_tls(
                 "POSTGRES_USER=postgres",
                 "POSTGRES_PASSWORD=postgres",
                 "POSTGRES_DB=ulr",
-                "DB_NAME_KNOWLEDGE_LAKE=knowledge_lake",
-                "DB_NAME_STATE_GRAPH=state_graph",
-                "DB_NAME_LOGICNODE_REGISTRY=logicnode_registry",
-                "DB_NAME_TRACEABILITY_LEDGER=traceability_ledger",
-                "DB_NAME_MODEL_STORE=model_store",
-                "ANTHROPIC_API_KEY_ARCH=",
-                "ANTHROPIC_API_KEY_PY=",
-                "ANTHROPIC_API_KEY_JS=",
-                "ANTHROPIC_API_KEY_TS=",
                 "STUDIO_01_PRODUCER_SERVICE_API_KEY=",
                 "STUDIO_02_DIRECTOR_SERVICE_API_KEY=",
                 "STUDIO_16_SHOT_PHOTOREAL_SERVICE_API_KEY=",
@@ -633,3 +624,7 @@ def test_check_compliance_evidence_mapping_fails_when_missing(tmp_path, monkeypa
     result = audit.check_compliance_evidence_mapping()
     assert result.passed is False
     assert "cmmc" in result.notes.lower()
+
+
+def test_this_repository_has_every_setting_the_audit_asks_for() -> None:
+    assert audit.check_environment_template().passed is True

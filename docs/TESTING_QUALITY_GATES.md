@@ -1,7 +1,7 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
@@ -82,6 +82,7 @@ INTERNAL_SERVICE_API_KEY=<the stack's key> npm run test:e2e:live   # nothing is 
 status, field names and types of its good answers and its main refusals. The test runs the
 real gateway in front of the real orchestrator and a real database; only AI providers, file
 storage and Redis are stand-ins. It includes productions stored by older versions.
+`tests/services/test_old_backup.py` restores a backup that version 2.4.0 made and works on in it.
 
 - Removing a field, changing its type or letting it be empty where it never was fails the
   test. A new field passes.
@@ -113,10 +114,10 @@ per-module floors:
 
 | Module | Floor |
 |---|---|
-| `protocol-bus-mcp/protocol_bus/mcp_server.py`, `orchestrator/protocol.py`, `agent_personas.py`, `agent_integrations.py`, `agent_registry.py` | 100% |
-| `storage_spend.py`, `storage_productions.py` | 90% |
+| `protocol-bus-mcp/protocol_bus/mcp_server.py`, `messages.py`, `delivery.py`, `orchestrator/protocol.py`, `agent_personas.py`, `agent_integrations.py`, `agent_registry.py` | 100% |
+| `storage_spend.py`, `storage_productions.py`, `storage_shots.py`, `storage_takes.py`, `storage_assets.py`, `storage_rows.py` | 90% |
 | `studio/cost.py`, `rights.py`, `provenance.py`, `workload.py`, `routing.py`, `providers/xai.py`, `episode.py`, `storage_policy.py`, `bible.py`, `feature.py`, `sound.py` | 90% |
-| `orchestrator/runtime.py`, `render-worker/render_worker/main.py` | 80% |
+| `orchestrator/runtime.py`, `render-worker/render_worker/main.py`, `assemble.py`, `tools.py` | 80% |
 
 Money, rights and provenance code carries the highest floors because a bug there costs
 money or ships an unlabelled video.
@@ -126,7 +127,11 @@ money or ships an unlabelled video.
 | Check | Command |
 |---|---|
 | Python lint | `ruff check services shared_runtime tests scripts` and `ruff format --check` |
-| Python types | `mypy` from the repo root |
+| No function with more than 15 decisions | ruff `C901`, in the lint above (`max-complexity` in `pyproject.toml`) |
+| No source file over 600 lines (Python, TypeScript, JavaScript, CSS; not tests) | `python scripts/check_file_sizes.py`; reasons for the exceptions are in `file-size-exceptions.toml` |
+| Python types, on every function | `mypy` from the repo root |
+| Layers: who may import whom | `pytest tests/test_layers.py` |
+| No name of the old project that is not on the list | `pytest tests/test_old_names.py` |
 | Schemas | `python scripts/validate_schemas.py` |
 | OpenAPI drift | `python scripts/export_openapi.py --check` |
 | Breaking API changes | `python scripts/check_api_breaks.py --base origin/main` ([how to make one on purpose](api/README.md#changing-the-api-without-breaking-programs)) |

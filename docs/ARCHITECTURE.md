@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.16
+Document version: 2.17
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -97,9 +97,24 @@ playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Four
 background tasks run for its life: the runtime self-heal loop, the job keeper
 (`job_keeper.py`), the agent heartbeat loop (`heartbeat_service.py`) and the protocol bus consumer. Routes: `routes/productions/`
-(the studio), `routes/operations.py` (agents, alerts, events, summary) and
-`routes/internal.py` (heartbeats, maintenance, prompt registry). Details:
+(the studio), `routes/operations.py` (agents, alerts, events, summary),
+`routes/internal.py` (heartbeats, maintenance, prompt registry) and `routes/probes.py` (health). Details:
 [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md).
+
+#### Layers
+
+Each layer uses only itself and the ones below it. `tests/test_layers.py` fails otherwise.
+
+| Layer | Modules |
+|---|---|
+| `main` | `main.py`: builds the app |
+| `routes` | `routes/`: what a request may ask for, and who may ask |
+| `studio` | `studio_*`, `job_keeper.py`, `readiness.py`, `heartbeat_service.py`, `database_setup.py`, `backup_*`: what the studio does |
+| `storage` | `storage_*`, `database_access.py`, `migrations.py`, `object_store.py`, `idempotency.py`, `auth.py` |
+| `base` | `studio/` (the rules), `llm_delegation/`, settings, metrics, the message bus; no database |
+
+Below all of them is `shared_runtime`, which imports no service. Services never import each other;
+they talk over HTTP.
 
 ### Render worker (`services/render-worker`)
 
@@ -150,7 +165,7 @@ network.
 | `rights.py` | Legal and Clearances: phrase screen, model review bound to a digest of the text, lock blockers |
 | `cost.py` | Rates (`STUDIO_RATES_JSON`), runtime and shot-list estimates, the budget gate |
 | `script.py` | Script drafting and review rules, runtime fitting, storyboard prompts, narration lines |
-| `shots.py`, `scheduling.py` | Scenes and shots, and the waves shots can run in |
+| `shots.py` | Scenes and shots, and their length against the brief |
 | `shoot.py` | Job planning for the shoot, references, redo budget |
 | `routing.py` | Which video model gets which shot (`STUDIO_VIDEO_ROUTES`), alternate takes (`STUDIO_COMPARE_TAKES`) |
 | `qc.py` | Creative QC scoring and redo decisions |
@@ -176,9 +191,9 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
 (reference review), `studio_final.py` (finished-cut review), `studio_writing.py` (script, review, rights), `studio_generation.py`
 (one generation call, prompt screening, refusals), `studio_shoot.py` (the shoot, with
 `studio_references.py`, `studio_takes.py` and `studio_jobs.py`),
-`studio_qc.py` (QC, redos and the whole production run), `studio_narration.py`,
-`studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (render, review,
-act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`.
+`studio_qc.py` (QC, redos and the whole production run, with `studio_shot_review.py`), `studio_narration.py`,
+`studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (the masters, with
+`render_client.py` and `studio_media.py`), `studio_screening.py` (review, act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`.
 
 ## A production, end to end
 
@@ -299,6 +314,7 @@ structured JSON logs to Loki. See [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.m
 The mission pipeline (intake, Mission Flow v2, LangGraph), the sandbox runner and sandbox
 images, the pod workers, audit worker and agent runtime, the 43 software agents, language
 specialists, repo import and Milvus are gone (build-out PRs 10a to 10e). Some names remain
-in code and configuration (`apps/mission-control`, `FACTORY_IMAGE_TAG`, `FactoryError`,
-`hgr-network` and the unused mission tables). The factory-era
+in code and configuration, because they hold a person's data or an installed app knows them
+(`FACTORY_IMAGE_TAG`, `FactoryError`, `hgr-network`, the unused mission tables). The full list, with
+reasons, is in `tests/test_old_names.py`; any other old name fails it. The factory-era
 documents are in [`archive/factory-era/`](archive/factory-era/README.md).

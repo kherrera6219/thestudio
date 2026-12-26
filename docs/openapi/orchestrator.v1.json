@@ -11130,7 +11130,7 @@
     },
     "/internal/operations/alerts/{alert_id}/state": {
       "post": {
-        "description": "Persist an operator's acknowledge/resolve action on a synthetic alert.\n\nThese alerts have no incident-record table (see _build_operational_alerts) \u2014\nthis only silences re-alerting for this alert_id in the operations feed\nuntil it clears or ALERT_ACK_TTL_SECONDS elapses, whichever comes first.",
+        "description": "Persist an operator's acknowledge/resolve action on a synthetic alert.\n\nThese alerts have no incident-record table (see alerts.build) \u2014\nthis only silences re-alerting for this alert_id in the operations feed\nuntil it clears or ALERT_ACK_TTL_SECONDS elapses, whichever comes first.",
         "operationId": "update_operations_alert_state_internal_operations_alerts__alert_id__state_post",
         "parameters": [
           {

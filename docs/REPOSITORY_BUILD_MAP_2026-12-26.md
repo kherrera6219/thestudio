@@ -1,8 +1,8 @@
 # Repository Build Map
 
-Document version: 2026.12.24
-Generated at: 2026-12-24T07:52:45+00:00
-Repository root: `thestudio`
+Document version: 2026.12.26
+Generated at: 2026-12-26T23:08:13+00:00
+Repository root: `backend`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
 
@@ -14,13 +14,13 @@ This map is generated from the current filesystem so it can be reproduced and re
 
 ## Summary
 
-- Directories included: `148`
-- Files included: `1201`
+- Directories included: `156`
+- Files included: `1559`
 
 ## Tree
 
 ```text
-thestudio
+backend
 ├── .github
 │   ├── ISSUE_TEMPLATE
 │   │   ├── bug_report.md
@@ -28,10 +28,15 @@ thestudio
 │   │   └── security_report.md
 │   ├── workflows
 │   │   ├── ci.yml
+│   │   ├── codeql.yml
 │   │   ├── live-stack-gate.yml
+│   │   ├── paid-smoke.yml
 │   │   ├── qualification.yml
 │   │   ├── release.yml
-│   │   └── security.yml
+│   │   ├── security.yml
+│   │   └── windows-installer.yml
+│   ├── zap
+│   │   └── api-scan.yaml
 │   ├── CODEOWNERS
 │   ├── dependabot.yml
 │   └── PULL_REQUEST_TEMPLATE.md
@@ -60,20 +65,28 @@ thestudio
 │       ├── app
 │       │   ├── (shell)
 │       │   │   ├── agents
+│       │   │   │   ├── page.test.tsx
 │       │   │   │   └── page.tsx
 │       │   │   ├── alerts
+│       │   │   │   ├── page.test.tsx
 │       │   │   │   └── page.tsx
 │       │   │   ├── audit
+│       │   │   │   ├── page.test.tsx
 │       │   │   │   └── page.tsx
 │       │   │   ├── dashboard
 │       │   │   │   └── page.tsx
 │       │   │   ├── databases
+│       │   │   │   ├── page.test.tsx
+│       │   │   │   └── page.tsx
+│       │   │   ├── health
+│       │   │   │   ├── page.test.tsx
 │       │   │   │   └── page.tsx
 │       │   │   ├── productions
 │       │   │   │   ├── detail
 │       │   │   │   │   ├── asset-library.tsx
 │       │   │   │   │   ├── brief-panel.tsx
 │       │   │   │   │   ├── creative-plan.tsx
+│       │   │   │   │   ├── page.test.tsx
 │       │   │   │   │   ├── page.tsx
 │       │   │   │   │   ├── producer-chat.tsx
 │       │   │   │   │   ├── producer-update.tsx
@@ -81,21 +94,40 @@ thestudio
 │       │   │   │   │   ├── shot-player.tsx
 │       │   │   │   │   ├── side-panels.tsx
 │       │   │   │   │   └── stage-bar.tsx
-│       │   │   │   └── page.tsx
+│       │   │   │   ├── page.test.tsx
+│       │   │   │   ├── page.tsx
+│       │   │   │   └── trash-list.tsx
 │       │   │   ├── protocol-bus
+│       │   │   │   ├── page.test.tsx
 │       │   │   │   └── page.tsx
 │       │   │   ├── screening
 │       │   │   │   ├── change-plan.tsx
-│       │   │   │   └── page.tsx
+│       │   │   │   ├── cut-player.tsx
+│       │   │   │   ├── page.test.tsx
+│       │   │   │   ├── page.tsx
+│       │   │   │   ├── review-lists.tsx
+│       │   │   │   ├── screening-production.tsx
+│       │   │   │   └── studio-notes.tsx
 │       │   │   ├── settings
 │       │   │   │   ├── appearance-panel.tsx
+│       │   │   │   ├── backup-panel.tsx
+│       │   │   │   ├── data-care-panel.tsx
+│       │   │   │   ├── media-cleanup-panel.tsx
 │       │   │   │   ├── model-options.ts
 │       │   │   │   ├── model-recommendations.test.ts
 │       │   │   │   ├── model-recommendations.ts
+│       │   │   │   ├── notifications-panel.tsx
+│       │   │   │   ├── page.test.tsx
 │       │   │   │   ├── page.tsx
-│       │   │   │   └── studio-providers-panel.tsx
+│       │   │   │   ├── second-copy.tsx
+│       │   │   │   ├── settings-check-panel.tsx
+│       │   │   │   ├── studio-providers-panel.tsx
+│       │   │   │   ├── support-panel.tsx
+│       │   │   │   └── updates-panel.tsx
 │       │   │   ├── error.tsx
+│       │   │   ├── launch-pad.test.tsx
 │       │   │   ├── launch-pad.tsx
+│       │   │   ├── layout.test.tsx
 │       │   │   ├── layout.tsx
 │       │   │   ├── loading.tsx
 │       │   │   ├── not-found.tsx
@@ -107,10 +139,13 @@ thestudio
 │       │   │   │       └── route.ts
 │       │   │   ├── session
 │       │   │   │   ├── logout
+│       │   │   │   │   ├── route.test.ts
 │       │   │   │   │   └── route.ts
 │       │   │   │   └── unlock
 │       │   │   │       ├── route.test.ts
 │       │   │   │       └── route.ts
+│       │   │   ├── settings
+│       │   │   │   └── route.ts
 │       │   │   └── vault
 │       │   │       ├── test
 │       │   │       │   ├── route.test.ts
@@ -122,6 +157,11 @@ thestudio
 │       │   ├── components
 │       │   │   ├── command-palette.tsx
 │       │   │   ├── copy-id.tsx
+│       │   │   ├── decisions-panel.test.tsx
+│       │   │   ├── decisions-panel.tsx
+│       │   │   ├── desktop-navigation.test.tsx
+│       │   │   ├── desktop-navigation.tsx
+│       │   │   ├── dialog-provider.test.tsx
 │       │   │   ├── dialog-provider.tsx
 │       │   │   ├── electron-titlebar.tsx
 │       │   │   ├── error-boundary.tsx
@@ -129,58 +169,90 @@ thestudio
 │       │   │   ├── icons.tsx
 │       │   │   ├── idea-composer.tsx
 │       │   │   ├── keyboard-shortcuts.tsx
-│       │   │   ├── logout-button.tsx
 │       │   │   ├── notification-bell.tsx
 │       │   │   ├── operator-auth-error-action.tsx
 │       │   │   ├── operator-unlock-form.tsx
 │       │   │   ├── page-header.tsx
 │       │   │   ├── panel.tsx
+│       │   │   ├── production-list-tools.tsx
 │       │   │   ├── reconnect-banner.tsx
 │       │   │   ├── shell-brand.tsx
 │       │   │   ├── shell-footer.tsx
 │       │   │   ├── shell-nav.tsx
 │       │   │   ├── status.test.ts
 │       │   │   ├── status.tsx
+│       │   │   ├── step-problem.tsx
+│       │   │   ├── stop-run.tsx
 │       │   │   ├── tooltip.tsx
+│       │   │   ├── video-actions.test.tsx
 │       │   │   └── video-actions.tsx
 │       │   ├── lib
 │       │   │   ├── server
+│       │   │   │   ├── config.test.ts
+│       │   │   │   ├── config.ts
+│       │   │   │   ├── content-security-policy.ts
+│       │   │   │   ├── gateway-fetch.test.ts
+│       │   │   │   ├── gateway-fetch.ts
+│       │   │   │   ├── key-log.ts
+│       │   │   │   ├── limited-body.ts
+│       │   │   │   ├── log.ts
 │       │   │   │   ├── operator-session.test.ts
 │       │   │   │   ├── operator-session.ts
 │       │   │   │   ├── request-origin-guard.test.ts
 │       │   │   │   ├── request-origin-guard.ts
 │       │   │   │   ├── request-validation.ts
+│       │   │   │   ├── unlock-limit.test.ts
+│       │   │   │   ├── unlock-limit.ts
 │       │   │   │   ├── vault.preflight.test.ts
 │       │   │   │   ├── vault.test.ts
 │       │   │   │   └── vault.ts
 │       │   │   ├── test
-│       │   │   │   └── server-only.ts
+│       │   │   │   ├── event-source.ts
+│       │   │   │   ├── fixtures.ts
+│       │   │   │   ├── gateway.ts
+│       │   │   │   ├── navigation.ts
+│       │   │   │   ├── server-only.ts
+│       │   │   │   └── setup.ts
 │       │   │   ├── types
 │       │   │   │   ├── api.gen.ts
 │       │   │   │   └── api.ts
+│       │   │   ├── action-keys.ts
 │       │   │   ├── api-client.test.ts
 │       │   │   ├── api-client.ts
 │       │   │   ├── clipboard.ts
+│       │   │   ├── data-care.json
+│       │   │   ├── decisions.test.ts
+│       │   │   ├── decisions.ts
 │       │   │   ├── electron-bridge.test.ts
 │       │   │   ├── electron-bridge.ts
 │       │   │   ├── export.ts
+│       │   │   ├── format.test.ts
 │       │   │   ├── format.ts
-│       │   │   ├── mission-status.test.ts
-│       │   │   ├── mission-status.ts
+│       │   │   ├── health.test.ts
+│       │   │   ├── health.ts
 │       │   │   ├── navigation.test.ts
 │       │   │   ├── navigation.ts
 │       │   │   ├── operator-auth-error.test.ts
 │       │   │   ├── operator-auth-error.ts
 │       │   │   ├── producer.test.ts
 │       │   │   ├── producer.ts
+│       │   │   ├── reference.test.ts
+│       │   │   ├── reference.ts
 │       │   │   ├── security.ts
+│       │   │   ├── settings-catalog.json
+│       │   │   ├── settings-check.test.ts
+│       │   │   ├── settings-check.ts
 │       │   │   ├── studio.test.ts
 │       │   │   ├── studio.ts
 │       │   │   ├── theme.test.ts
 │       │   │   ├── theme.ts
 │       │   │   ├── types.ts
+│       │   │   ├── use-is-electron.ts
+│       │   │   ├── use-last-refreshed.test.tsx
 │       │   │   ├── use-last-refreshed.ts
 │       │   │   ├── use-load-data.ts
+│       │   │   ├── use-productions.ts
+│       │   │   ├── use-watch.ts
 │       │   │   ├── video-files.test.ts
 │       │   │   └── video-files.ts
 │       │   ├── unlock
@@ -194,33 +266,83 @@ thestudio
 │       │   └── installer.nsh
 │       ├── e2e
 │       │   ├── electron.spec.ts
+│       │   ├── health.spec.ts
+│       │   ├── live-film.spec.ts
 │       │   ├── mission-control-extended.spec.ts
 │       │   ├── mission-control.spec.ts
 │       │   ├── screening-changes.spec.ts
+│       │   ├── stub-gateway.mjs
 │       │   ├── studio-productions.spec.ts
 │       │   └── test-helpers.ts
 │       ├── electron
+│       │   ├── test
+│       │   │   ├── shell.ts
+│       │   │   └── unzip.ts
+│       │   ├── app-log.test.ts
+│       │   ├── app-log.ts
+│       │   ├── backup-mirror.test.ts
+│       │   ├── backup-mirror.ts
+│       │   ├── c2pa-certs.test.ts
+│       │   ├── c2pa-certs.ts
+│       │   ├── diagnostics.test.ts
 │       │   ├── diagnostics.ts
 │       │   ├── env-generator.test.ts
 │       │   ├── env-generator.ts
 │       │   ├── factory-stack.test.ts
 │       │   ├── factory-stack.ts
+│       │   ├── health-source.ts
+│       │   ├── image-manifest.test.ts
+│       │   ├── image-manifest.ts
+│       │   ├── links.test.ts
+│       │   ├── links.ts
+│       │   ├── main.test.ts
 │       │   ├── main.ts
 │       │   ├── maintenance.ts
+│       │   ├── notifier.test.ts
+│       │   ├── notifier.ts
+│       │   ├── preload.test.ts
 │       │   ├── preload.ts
+│       │   ├── redact.test.ts
+│       │   ├── redact.ts
+│       │   ├── run-command.test.ts
+│       │   ├── run-command.ts
+│       │   ├── secrets.test.ts
+│       │   ├── secrets.ts
+│       │   ├── service-health.test.ts
+│       │   ├── service-health.ts
+│       │   ├── service-passwords.test.ts
+│       │   ├── service-passwords.ts
+│       │   ├── settings-upgrade.test.ts
+│       │   ├── settings-upgrade.ts
 │       │   ├── setup-preload.ts
 │       │   ├── setup-wizard.html
+│       │   ├── stack-version.test.ts
+│       │   ├── stack-version.ts
 │       │   ├── starting-preload.ts
 │       │   ├── starting.html
+│       │   ├── support-file.test.ts
+│       │   ├── support-file.ts
+│       │   ├── support-log.ts
 │       │   ├── tls-certs.test.ts
 │       │   ├── tls-certs.ts
+│       │   ├── tls-renewal.live.test.ts
+│       │   ├── tls-renewal.test.ts
+│       │   ├── tls-renewal.ts
+│       │   ├── tray-icon.test.ts
 │       │   ├── tray.test.ts
 │       │   ├── tray.ts
 │       │   ├── tsconfig.json
+│       │   ├── update-feed.ts
+│       │   ├── update-keys.json
+│       │   ├── updater.test.ts
 │       │   ├── updater.ts
+│       │   ├── upgrade.ts
 │       │   ├── video-files.test.ts
 │       │   ├── video-files.ts
-│       │   └── wizard-ipc-channels.ts
+│       │   ├── wizard-ipc-channels.ts
+│       │   ├── x509.ts
+│       │   ├── zip.test.ts
+│       │   └── zip.ts
 │       ├── public
 │       │   ├── .gitkeep
 │       │   └── tray-icon-win.ico
@@ -236,9 +358,9 @@ thestudio
 │       ├── .gitignore
 │       ├── .npmrc
 │       ├── .nvmrc
-│       ├── AGENTS.md
 │       ├── Dockerfile
 │       ├── eslint.config.mjs
+│       ├── instrumentation.ts
 │       ├── lighthouserc.json
 │       ├── next-env.d.ts
 │       ├── next.config.mjs
@@ -246,10 +368,10 @@ thestudio
 │       ├── package.json
 │       ├── playwright.config.ts
 │       ├── playwright.electron.config.ts
+│       ├── playwright.live.config.ts
 │       ├── proxy.ts
 │       ├── README.md
 │       ├── tsconfig.json
-│       ├── tsconfig.tsbuildinfo
 │       └── vitest.config.mts
 ├── assets
 │   └── design-tokens
@@ -260,13 +382,14 @@ thestudio
 │   │   └── README.md
 │   ├── monitoring
 │   │   ├── alertmanager
-│   │   │   └── alertmanager.yml
+│   │   │   ├── alertmanager.yml
+│   │   │   └── start.sh
 │   │   ├── grafana
 │   │   │   └── provisioning
 │   │   │       ├── dashboards
 │   │   │       │   ├── json
 │   │   │       │   │   ├── production-lifecycle.json
-│   │   │       │   │   └── thefactory-overview.json
+│   │   │       │   │   └── thestudio-overview.json
 │   │   │       │   └── dashboards.yml
 │   │   │       └── datasources
 │   │   │           ├── datasources.yml
@@ -275,13 +398,14 @@ thestudio
 │   │   │   └── loki-config.yml
 │   │   ├── prometheus
 │   │   │   ├── rules
-│   │   │   │   └── thefactory-alerts.yml
+│   │   │   │   └── thestudio-alerts.yml
 │   │   │   └── prometheus.yml
 │   │   └── promtail
 │   │       └── promtail-config.yml
 │   ├── postgres
 │   │   ├── entrypoint.prod.sh
 │   │   ├── entrypoint.sh
+│   │   ├── owner-password.sh
 │   │   ├── pg_hba.conf
 │   │   └── postgresql.conf
 │   ├── redis
@@ -291,6 +415,7 @@ thestudio
 │   ├── docker-compose.dev.yaml
 │   ├── docker-compose.installer.yaml
 │   ├── docker-compose.monitoring.yaml
+│   ├── docker-compose.ports.yaml
 │   ├── docker-compose.prod.yaml
 │   ├── docker-compose.staging.yaml
 │   ├── docker-compose.yaml
@@ -854,12 +979,18 @@ thestudio
 │   │   ├── tier23_specialist_rerun_20261210.json
 │   │   ├── tier23_specialist_validation_20261210.json
 │   │   └── word_doc_extraction_2026-03-08.json
+│   ├── images
+│   │   ├── changes.png
+│   │   ├── producer.png
+│   │   └── shoot.png
 │   ├── openapi
+│   │   ├── accepted-breaks.json
 │   │   ├── api-gateway.v1.json
 │   │   └── orchestrator.v1.json
 │   ├── runbooks
 │   │   ├── dr_validation_runbook.md
 │   │   ├── optional_data_plane_incident_runbook.md
+│   │   ├── paid_smoke_runbook.md
 │   │   ├── protocol_bus_incident_runbook.md
 │   │   └── qualification_matrix_runbook.md
 │   ├── setup
@@ -916,7 +1047,7 @@ thestudio
 │   ├── PROTOCOL_ENVELOPES.md
 │   ├── README.md
 │   ├── RELEASE_TRUST_PROMOTION_GATE.md
-│   ├── REPOSITORY_BUILD_MAP_2026-12-24.md
+│   ├── REPOSITORY_BUILD_MAP_2026-12-26.md
 │   ├── ROUTES_REFERENCE.md
 │   ├── SCHEMA_REGISTRY_AND_VERSIONING.md
 │   ├── SECURITY_ALERT_REMEDIATION.md
@@ -927,32 +1058,24 @@ thestudio
 │   ├── SUPPORTING_MODULES.md
 │   ├── TERMS_OF_SERVICE.md
 │   ├── TESTING_QUALITY_GATES.md
-│   └── TRACING.md
-├── examples
-│   ├── logicnode.example.json
-│   ├── rir.fn.example.json
-│   └── rir.module.example.json
-├── ledger
-│   └── schema.sql
+│   ├── TRACING.md
+│   └── WINDOWS_RELEASE_CHECKLIST.md
 ├── protocol
 │   └── topics.yaml
 ├── schemas
-│   ├── event.envelope.schema.json
-│   ├── logicnode.schema.json
-│   ├── mission_charter.v1.json
-│   ├── mission_charter.v1.schema.json
-│   ├── rir.fn.schema.json
-│   └── rir.module.schema.json
+│   └── event.envelope.schema.json
 ├── scripts
 │   ├── backup_postgres.ps1
+│   ├── check_api_breaks.py
 │   ├── check_coverage_thresholds.py
 │   ├── check_env.py
-│   ├── compose_topology.py
+│   ├── check_file_sizes.py
+│   ├── check_image_pins.py
+│   ├── check_image_size.py
+│   ├── check_windows_installer.py
 │   ├── debug_sweep.ps1
 │   ├── dora_metrics_summary.py
 │   ├── dr_drill.ps1
-│   ├── execute_git_history_scrub.ps1
-│   ├── execute_git_history_scrub.py
 │   ├── export_agent_model_inventory.py
 │   ├── export_openapi.py
 │   ├── force_stop.py
@@ -961,33 +1084,42 @@ thestudio
 │   ├── generate_dev_tls_certs.ps1
 │   ├── generate_dev_tls_certs.sh
 │   ├── generate_doc_index.py
+│   ├── generate_error_codes.py
 │   ├── generate_postgres_tls_certs.py
 │   ├── generate_prompt_manifest.py
+│   ├── generate_settings_docs.py
+│   ├── image_manifest.py
 │   ├── make_c2pa_cert.py
-│   ├── manage_topology.py
 │   ├── migrate_object_store.py
 │   ├── normalize_document_headers.py
 │   ├── operator_route_auth_matrix_qualification.ps1
 │   ├── operator_route_auth_matrix_qualification.py
+│   ├── paid_smoke.py
 │   ├── perf_smoke.ps1
 │   ├── perf_smoke.py
 │   ├── phase17_release_hardening_evidence.py
 │   ├── pre_deploy_check.ps1
 │   ├── preload_desktop_images.py
+│   ├── prepare_zap_scan.py
 │   ├── production_review_audit.py
 │   ├── promotion_gate.py
 │   ├── prune_audit_tables.py
+│   ├── publish_release.py
 │   ├── qualification_gate_summary.py
+│   ├── release_plan.py
 │   ├── reliability_qualification.ps1
 │   ├── reliability_qualification.py
 │   ├── restore_postgres.ps1
 │   ├── rotate_secrets.sh
 │   ├── run_automated_dr_drill.py
-│   ├── test_live_agents.ps1
+│   ├── sync_version.py
+│   ├── update_feed.mjs
 │   ├── validate_documentation.py
 │   ├── validate_schemas.py
+│   ├── verify_audit_export.py
 │   ├── verify_backup_artifacts.py
 │   ├── verify_release_evidence.py
+│   ├── verify_release_tag.sh
 │   ├── verify_reliability_evidence.py
 │   ├── wait_for_stack_ready.sh
 │   └── write_ci_env.sh
@@ -996,15 +1128,27 @@ thestudio
 │   │   ├── api_gateway
 │   │   │   ├── routers
 │   │   │   │   ├── __init__.py
+│   │   │   │   ├── audit.py
+│   │   │   │   ├── maintenance.py
 │   │   │   │   ├── operations.py
 │   │   │   │   ├── productions.py
+│   │   │   │   ├── stream.py
 │   │   │   │   └── system.py
 │   │   │   ├── __init__.py
+│   │   │   ├── auth.py
+│   │   │   ├── caller.py
+│   │   │   ├── files.py
+│   │   │   ├── gateway_metrics.py
+│   │   │   ├── health.py
+│   │   │   ├── http_middleware.py
 │   │   │   ├── main.py
 │   │   │   ├── middleware.py
-│   │   │   ├── schemas.py
-│   │   │   ├── security_scans.py
+│   │   │   ├── openapi_schema.py
+│   │   │   ├── proxy.py
+│   │   │   ├── rate_limit.py
+│   │   │   ├── settings.py
 │   │   │   ├── stream_helpers.py
+│   │   │   ├── studio_health.py
 │   │   │   └── tracing.py
 │   │   ├── Dockerfile
 │   │   └── requirements.txt
@@ -1057,12 +1201,18 @@ thestudio
 │   │   │   ├── llm_delegation
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── agents.py
+│   │   │   │   ├── anthropic_api.py
 │   │   │   │   ├── capabilities.py
 │   │   │   │   ├── config.py
+│   │   │   │   ├── gemini_api.py
 │   │   │   │   ├── health.py
 │   │   │   │   ├── metrics.py
+│   │   │   │   ├── ollama_api.py
+│   │   │   │   ├── openai_api.py
 │   │   │   │   ├── providers.py
-│   │   │   │   └── text.py
+│   │   │   │   ├── sample_api.py
+│   │   │   │   ├── text.py
+│   │   │   │   └── transport.py
 │   │   │   ├── migrations
 │   │   │   │   ├── V001_initial_runtime_schema.sql
 │   │   │   │   ├── V002_build_artifact_runtime_schema.sql
@@ -1081,18 +1231,43 @@ thestudio
 │   │   │   │   ├── V015_productions.sql
 │   │   │   │   ├── V016_studio_spend.sql
 │   │   │   │   ├── V017_studio_benchmark.sql
-│   │   │   │   └── V018_knowledge_playbooks.sql
+│   │   │   │   ├── V018_knowledge_playbooks.sql
+│   │   │   │   ├── V019_studio_text_spend.sql
+│   │   │   │   ├── V020_spend_outlives_productions.sql
+│   │   │   │   ├── V021_studio_spend_submission.sql
+│   │   │   │   ├── V022_studio_jobs.sql
+│   │   │   │   ├── V023_stop_requests.sql
+│   │   │   │   ├── V025_studio_audit.sql
+│   │   │   │   ├── V026_trash_and_tombstones.sql
+│   │   │   │   ├── V027_studio_upkeep.sql
+│   │   │   │   ├── V028_studio_idempotency.sql
+│   │   │   │   └── V029_job_reference.sql
 │   │   │   ├── routes
+│   │   │   │   ├── productions
+│   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── _jobs.py
+│   │   │   │   │   ├── _shared.py
+│   │   │   │   │   ├── briefing.py
+│   │   │   │   │   ├── filming.py
+│   │   │   │   │   ├── generation.py
+│   │   │   │   │   ├── library.py
+│   │   │   │   │   ├── records.py
+│   │   │   │   │   ├── screening.py
+│   │   │   │   │   ├── trash.py
+│   │   │   │   │   └── writing.py
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── _deps.py
+│   │   │   │   ├── audit.py
 │   │   │   │   ├── internal.py
 │   │   │   │   ├── operations.py
-│   │   │   │   └── productions.py
+│   │   │   │   └── probes.py
 │   │   │   ├── studio
 │   │   │   │   ├── providers
 │   │   │   │   │   ├── __init__.py
 │   │   │   │   │   ├── elevenlabs.py
 │   │   │   │   │   ├── gemini.py
+│   │   │   │   │   ├── ordering.py
+│   │   │   │   │   ├── polling.py
 │   │   │   │   │   └── xai.py
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── activity.py
@@ -1102,6 +1277,7 @@ thestudio
 │   │   │   │   ├── brief.py
 │   │   │   │   ├── changes.py
 │   │   │   │   ├── cost.py
+│   │   │   │   ├── creative_record.py
 │   │   │   │   ├── direction.py
 │   │   │   │   ├── edit.py
 │   │   │   │   ├── episode.py
@@ -1121,7 +1297,8 @@ thestudio
 │   │   │   │   ├── rights.py
 │   │   │   │   ├── roster.py
 │   │   │   │   ├── routing.py
-│   │   │   │   ├── scheduling.py
+│   │   │   │   ├── sample_media.py
+│   │   │   │   ├── sample_script.py
 │   │   │   │   ├── script.py
 │   │   │   │   ├── shoot.py
 │   │   │   │   ├── shots.py
@@ -1133,169 +1310,333 @@ thestudio
 │   │   │   ├── agent_integrations.py
 │   │   │   ├── agent_personas.py
 │   │   │   ├── agent_registry.py
+│   │   │   ├── alerts.py
 │   │   │   ├── auth.py
-│   │   │   ├── broker_throttle.py
+│   │   │   ├── backup_database.py
+│   │   │   ├── backup_files.py
+│   │   │   ├── boot.py
 │   │   │   ├── data_plane_metrics.py
+│   │   │   ├── database_access.py
+│   │   │   ├── database_probe.py
+│   │   │   ├── database_setup.py
 │   │   │   ├── heartbeat_service.py
-│   │   │   ├── knowledge_embeddings.py
-│   │   │   ├── llm_cost_ledger.py
+│   │   │   ├── http_outcomes.py
+│   │   │   ├── idempotency.py
+│   │   │   ├── job_fence.py
+│   │   │   ├── job_keeper.py
+│   │   │   ├── job_stop.py
+│   │   │   ├── llm_pricing.py
 │   │   │   ├── llm_safety.py
 │   │   │   ├── main.py
 │   │   │   ├── migrations.py
 │   │   │   ├── models.py
-│   │   │   ├── neo4j_store.py
 │   │   │   ├── object_store.py
 │   │   │   ├── orchestrator_metrics.py
+│   │   │   ├── own_calls.py
 │   │   │   ├── prompt_registry.py
 │   │   │   ├── protocol.py
 │   │   │   ├── protocol_bus_consumer.py
 │   │   │   ├── protocol_bus_emissions.py
 │   │   │   ├── protocol_bus_producer.py
-│   │   │   ├── qdrant_store.py
+│   │   │   ├── readiness.py
+│   │   │   ├── render_client.py
 │   │   │   ├── runtime.py
+│   │   │   ├── sample_mode.py
 │   │   │   ├── settings.py
+│   │   │   ├── spend_settling.py
 │   │   │   ├── storage.py
 │   │   │   ├── storage_agents.py
+│   │   │   ├── storage_assets.py
+│   │   │   ├── storage_audit.py
 │   │   │   ├── storage_benchmark.py
 │   │   │   ├── storage_changes.py
 │   │   │   ├── storage_core.py
+│   │   │   ├── storage_job_views.py
+│   │   │   ├── storage_jobs.py
 │   │   │   ├── storage_knowledge.py
+│   │   │   ├── storage_paging.py
 │   │   │   ├── storage_productions.py
+│   │   │   ├── storage_rows.py
+│   │   │   ├── storage_shots.py
 │   │   │   ├── storage_spend.py
+│   │   │   ├── storage_takes.py
+│   │   │   ├── storage_upkeep.py
 │   │   │   ├── studio_art.py
+│   │   │   ├── studio_backup.py
 │   │   │   ├── studio_benchmark.py
 │   │   │   ├── studio_changes.py
 │   │   │   ├── studio_context.py
+│   │   │   ├── studio_deletion.py
 │   │   │   ├── studio_direction.py
+│   │   │   ├── studio_export.py
+│   │   │   ├── studio_files.py
 │   │   │   ├── studio_final.py
 │   │   │   ├── studio_generation.py
+│   │   │   ├── studio_health.py
 │   │   │   ├── studio_intake.py
+│   │   │   ├── studio_jobs.py
+│   │   │   ├── studio_maintenance.py
+│   │   │   ├── studio_media.py
 │   │   │   ├── studio_narration.py
 │   │   │   ├── studio_package.py
 │   │   │   ├── studio_qc.py
+│   │   │   ├── studio_references.py
 │   │   │   ├── studio_render.py
+│   │   │   ├── studio_restore_test.py
+│   │   │   ├── studio_screening.py
 │   │   │   ├── studio_shoot.py
+│   │   │   ├── studio_shot_review.py
 │   │   │   ├── studio_sound.py
 │   │   │   ├── studio_storage.py
+│   │   │   ├── studio_takes.py
+│   │   │   ├── studio_text_spend.py
 │   │   │   ├── studio_writing.py
 │   │   │   ├── system_maintenance.py
-│   │   │   └── tracing.py
+│   │   │   ├── tracing.py
+│   │   │   └── work_pools.py
 │   │   ├── Dockerfile
 │   │   └── requirements.txt
 │   ├── protocol-bus-mcp
 │   │   ├── protocol_bus
 │   │   │   ├── __init__.py
+│   │   │   ├── delivery.py
 │   │   │   ├── mcp_server.py
+│   │   │   ├── messages.py
 │   │   │   └── tracing.py
 │   │   ├── Dockerfile
 │   │   └── requirements.txt
 │   └── render-worker
 │       ├── render_worker
 │       │   ├── __init__.py
+│       │   ├── assemble.py
 │       │   ├── c2pa_sign.py
 │       │   ├── color.py
 │       │   ├── main.py
 │       │   ├── measure.py
-│       │   └── timeline.py
+│       │   ├── sample_clip.py
+│       │   ├── timeline.py
+│       │   ├── tools.py
+│       │   └── work.py
 │       ├── Dockerfile
 │       └── requirements.txt
 ├── shared_runtime
-│   ├── thefactory_common
+│   ├── api_models
 │   │   ├── __init__.py
-│   │   ├── taxonomy.py
-│   │   └── tracing.py
+│   │   ├── common.py
+│   │   ├── files.py
+│   │   ├── operations.py
+│   │   ├── productions.py
+│   │   ├── reports.py
+│   │   └── studio.py
 │   ├── __init__.py
 │   ├── agent_auth.py
 │   ├── agent_keys.py
+│   ├── api_answers.py
+│   ├── api_error_answers.py
+│   ├── api_errors.py
 │   ├── atomic_io.py
+│   ├── audit_chain.py
+│   ├── audit_identity.py
+│   ├── body_limit.py
+│   ├── config.py
 │   ├── crypto_keystore.py
 │   ├── crypto_signing.py
+│   ├── cut_off.py
+│   ├── environments.py
 │   ├── errors.py
+│   ├── flags.py
+│   ├── health_items.py
+│   ├── known_secrets.py
 │   ├── logging_config.py
-│   ├── mission_types.py
 │   ├── pii_guard.py
 │   ├── prompt_guard.py
-│   └── protocol.py
+│   ├── protocol.py
+│   ├── recent_errors.py
+│   ├── reference.py
+│   ├── settings_catalog.py
+│   ├── settings_report.py
+│   ├── trace_context.py
+│   └── version.py
 ├── tests
+│   ├── contracts
+│   │   ├── delete_v1_productions_production_id.json
+│   │   ├── get.json
+│   │   ├── get_health.json
+│   │   ├── get_metrics.json
+│   │   ├── get_readyz.json
+│   │   ├── get_v1_audit.json
+│   │   ├── get_v1_audit_export.json
+│   │   ├── get_v1_audit_verify.json
+│   │   ├── get_v1_maintenance_backups.json
+│   │   ├── get_v1_maintenance_media_cleanup.json
+│   │   ├── get_v1_maintenance_upkeep.json
+│   │   ├── get_v1_operations_agent_events.json
+│   │   ├── get_v1_operations_agent_integrations.json
+│   │   ├── get_v1_operations_agents.json
+│   │   ├── get_v1_operations_alerts.json
+│   │   ├── get_v1_operations_events.json
+│   │   ├── get_v1_operations_health.json
+│   │   ├── get_v1_operations_settings.json
+│   │   ├── get_v1_operations_summary.json
+│   │   ├── get_v1_productions.json
+│   │   ├── get_v1_productions_production_id.json
+│   │   ├── get_v1_productions_production_id_acts.json
+│   │   ├── get_v1_productions_production_id_assets.json
+│   │   ├── get_v1_productions_production_id_assets_asset_id_content.json
+│   │   ├── get_v1_productions_production_id_bible.json
+│   │   ├── get_v1_productions_production_id_changes.json
+│   │   ├── get_v1_productions_production_id_creative_record.json
+│   │   ├── get_v1_productions_production_id_export.json
+│   │   ├── get_v1_productions_production_id_masters.json
+│   │   ├── get_v1_productions_production_id_masters_asset_id_provenance.json
+│   │   ├── get_v1_productions_production_id_produce.json
+│   │   ├── get_v1_productions_production_id_status_sheet.json
+│   │   ├── get_v1_stream_state.json
+│   │   ├── get_v1_studio_benchmark.json
+│   │   ├── get_v1_studio_providers.json
+│   │   ├── get_v1_studio_references.json
+│   │   ├── get_v1_studio_spend.json
+│   │   ├── post_v1_audit_key_changes.json
+│   │   ├── post_v1_maintenance_backup.json
+│   │   ├── post_v1_maintenance_diagnostics.json
+│   │   ├── post_v1_maintenance_media_cleanup.json
+│   │   ├── post_v1_maintenance_prune_audit.json
+│   │   ├── post_v1_maintenance_restore.json
+│   │   ├── post_v1_maintenance_restore_test.json
+│   │   ├── post_v1_operations_alerts_alert_id_state.json
+│   │   ├── post_v1_productions.json
+│   │   ├── post_v1_productions_production_id_acts_act_review.json
+│   │   ├── post_v1_productions_production_id_apply_changes.json
+│   │   ├── post_v1_productions_production_id_approve_estimate.json
+│   │   ├── post_v1_productions_production_id_changes.json
+│   │   ├── post_v1_productions_production_id_cleanup.json
+│   │   ├── post_v1_productions_production_id_delete_for_good.json
+│   │   ├── post_v1_productions_production_id_lock_brief.json
+│   │   ├── post_v1_productions_production_id_produce.json
+│   │   ├── post_v1_productions_production_id_producer.json
+│   │   ├── post_v1_productions_production_id_restore.json
+│   │   ├── post_v1_productions_production_id_review.json
+│   │   ├── post_v1_productions_production_id_rights_review.json
+│   │   ├── post_v1_productions_production_id_script.json
+│   │   ├── post_v1_productions_production_id_stop.json
+│   │   ├── post_v1_studio_benchmark.json
+│   │   ├── post_v1_studio_benchmark_stop.json
+│   │   └── unknown_route.json
 │   ├── eval
 │   │   ├── conftest_eval.py
 │   │   ├── test_prompt_registry_evals.py
 │   │   └── test_safety_evals.py
 │   ├── fixtures
-│   │   └── extractors
-│   │       ├── java_sample.java
-│   │       ├── javascript_sample.js
-│   │       ├── python_sample.py
-│   │       ├── rust_sample.rs
-│   │       └── typescript_sample.ts
+│   │   ├── backups
+│   │   │   └── studio-2.4.0.json
+│   │   ├── extractors
+│   │   │   ├── java_sample.java
+│   │   │   ├── javascript_sample.js
+│   │   │   ├── python_sample.py
+│   │   │   ├── rust_sample.rs
+│   │   │   └── typescript_sample.ts
+│   │   ├── installed
+│   │   │   ├── backend-2.3.0.env
+│   │   │   ├── backend-2.4.0.env
+│   │   │   └── backend-2.4.0.secrets.json
+│   │   ├── upgrade
+│   │   │   ├── app.ts
+│   │   │   └── docker_stand_in.py
+│   │   └── settings_cases.json
 │   ├── load
 │   │   └── locustfile.py
 │   ├── scripts
+│   │   ├── test_alertmanager_start.py
 │   │   ├── test_backup_dr_scripts.py
+│   │   ├── test_build_context.py
+│   │   ├── test_check_api_breaks.py
 │   │   ├── test_check_coverage_thresholds.py
 │   │   ├── test_check_env_validation.py
-│   │   ├── test_compose_topology_unit.py
+│   │   ├── test_check_file_sizes.py
 │   │   ├── test_dev_tls_certs.py
 │   │   ├── test_dora_metrics_summary.py
 │   │   ├── test_export_agent_model_inventory.py
 │   │   ├── test_force_stop_volume_safety.py
 │   │   ├── test_generate_agent_service_keys.py
 │   │   ├── test_generate_doc_index.py
-│   │   ├── test_manage_topology.py
+│   │   ├── test_image_supply_chain.py
 │   │   ├── test_migrate_object_store.py
 │   │   ├── test_operator_route_auth_matrix_qualification.py
+│   │   ├── test_paid_smoke.py
 │   │   ├── test_perf_smoke.py
 │   │   ├── test_phase17_release_hardening_evidence.py
 │   │   ├── test_preload_desktop_images.py
 │   │   ├── test_production_review_audit.py
 │   │   ├── test_promotion_gate.py
 │   │   ├── test_qualification_gate_summary.py
+│   │   ├── test_release_workflow.py
 │   │   ├── test_reliability_qualification.py
+│   │   ├── test_sync_version.py
+│   │   ├── test_verify_audit_export.py
 │   │   ├── test_verify_backup_artifacts.py
 │   │   ├── test_verify_release_evidence.py
 │   │   └── test_verify_reliability_evidence.py
 │   ├── security
+│   │   ├── test_outgoing_headers.py
+│   │   ├── test_route_access.py
 │   │   └── test_state_mutation_auth.py
 │   ├── services
+│   │   ├── api_contract.py
+│   │   ├── ci_skip_gate.py
+│   │   ├── error_format.py
+│   │   ├── live_orchestrator.py
 │   │   ├── live_stack_auth.py
+│   │   ├── test_activity_log.py
 │   │   ├── test_agent_core_unit.py
 │   │   ├── test_agent_integrations_tiered_routing.py
 │   │   ├── test_agent_personas_registry.py
+│   │   ├── test_api_answers.py
+│   │   ├── test_api_contract.py
 │   │   ├── test_api_gateway_auth_mode_unit.py
 │   │   ├── test_api_gateway_helpers_unit.py
 │   │   ├── test_api_gateway_live_stream_unit.py
 │   │   ├── test_atomic_io_unit.py
 │   │   ├── test_auth_modes.py
 │   │   ├── test_auth_unit.py
+│   │   ├── test_ci_skip_gate.py
 │   │   ├── test_compose_network_security.py
 │   │   ├── test_crypto_signing_unit.py
 │   │   ├── test_dashboard_snapshot.py
+│   │   ├── test_data_care.py
+│   │   ├── test_database_access.py
 │   │   ├── test_database_diagnostics_unit.py
+│   │   ├── test_database_outage.py
+│   │   ├── test_desktop_upgrade.py
 │   │   ├── test_distributed_tracing.py
-│   │   ├── test_envelope_priority_normalisation_unit.py
+│   │   ├── test_durable_jobs.py
 │   │   ├── test_envelope_schema_contract.py
+│   │   ├── test_error_answers.py
 │   │   ├── test_errors_unit.py
 │   │   ├── test_factory_error_handler_unit.py
 │   │   ├── test_gateway_productions.py
 │   │   ├── test_hardened_api_keys.py
 │   │   ├── test_health.py
+│   │   ├── test_idea_to_master.py
 │   │   ├── test_installer_overlay.py
-│   │   ├── test_knowledge_embeddings_unit.py
+│   │   ├── test_live_backup_integration.py
+│   │   ├── test_live_job_recovery.py
 │   │   ├── test_live_production_flow_integration.py
-│   │   ├── test_llm_cost_ledger_unit.py
+│   │   ├── test_live_sample_film.py
 │   │   ├── test_llm_delegation_providers_rho.py
 │   │   ├── test_llm_delegation_retry_unit.py
 │   │   ├── test_llm_delegation_unit.py
+│   │   ├── test_llm_pricing.py
 │   │   ├── test_logging_config_unit.py
 │   │   ├── test_migrations_unit.py
-│   │   ├── test_neo4j_store_unit.py
 │   │   ├── test_object_store_unit.py
 │   │   ├── test_observability_metrics_unit.py
+│   │   ├── test_old_backup.py
 │   │   ├── test_orchestrator_agent_key_mode.py
 │   │   ├── test_orchestrator_endpoints_extra.py
 │   │   ├── test_orchestrator_main_helpers_unit.py
 │   │   ├── test_orchestrator_production_runtime_guards_unit.py
 │   │   ├── test_orchestrator_runtime_ready_unit.py
+│   │   ├── test_owner_password.py
 │   │   ├── test_pii_guard.py
 │   │   ├── test_production_foundations.py
 │   │   ├── test_prompt_guard.py
@@ -1306,21 +1647,37 @@ thestudio
 │   │   ├── test_protocol_bus_emissions.py
 │   │   ├── test_protocol_bus_mcp.py
 │   │   ├── test_protocol_bus_producer_unit.py
+│   │   ├── test_provider_retries.py
 │   │   ├── test_qc_bug_fixes_unit.py
-│   │   ├── test_qdrant_store_unit.py
+│   │   ├── test_reference_number.py
 │   │   ├── test_regression_contracts.py
 │   │   ├── test_render_c2pa.py
+│   │   ├── test_render_cancel.py
 │   │   ├── test_render_jobs.py
+│   │   ├── test_repeats.py
+│   │   ├── test_request_log.py
+│   │   ├── test_safe_updates.py
+│   │   ├── test_sample_mode.py
+│   │   ├── test_slow_steps.py
+│   │   ├── test_spend_after_send.py
+│   │   ├── test_spend_cap_parallel.py
+│   │   ├── test_stop_button.py
 │   │   ├── test_storage_pool_unit.py
 │   │   ├── test_storage_unit.py
+│   │   ├── test_studio_approval_guard.py
+│   │   ├── test_studio_backup.py
 │   │   ├── test_studio_changes.py
+│   │   ├── test_studio_creative_record.py
 │   │   ├── test_studio_crew.py
 │   │   ├── test_studio_episode.py
+│   │   ├── test_studio_export.py
 │   │   ├── test_studio_feature.py
 │   │   ├── test_studio_foundation.py
 │   │   ├── test_studio_generation.py
+│   │   ├── test_studio_health.py
 │   │   ├── test_studio_intake.py
 │   │   ├── test_studio_knowledge.py
+│   │   ├── test_studio_maintenance.py
 │   │   ├── test_studio_narration.py
 │   │   ├── test_studio_personas.py
 │   │   ├── test_studio_productions.py
@@ -1335,19 +1692,27 @@ thestudio
 │   │   ├── test_studio_sound.py
 │   │   ├── test_studio_storage.py
 │   │   ├── test_studio_sweep_fixes.py
+│   │   ├── test_studio_text_spend.py
+│   │   ├── test_studio_trash.py
 │   │   ├── test_studio_workload.py
 │   │   ├── test_system_maintenance_unit.py
-│   │   ├── test_taxonomy_alignment.py
-│   │   ├── test_tracing_wiring_unit.py
-│   │   └── test_type_annotations.py
+│   │   └── test_tracing_wiring_unit.py
 │   ├── shared_runtime
 │   │   ├── test_agent_auth.py
-│   │   └── test_agent_keys.py
-│   └── test_examples_schema.py
+│   │   ├── test_agent_keys.py
+│   │   ├── test_body_limit.py
+│   │   ├── test_config.py
+│   │   ├── test_cut_off.py
+│   │   ├── test_known_secrets.py
+│   │   └── test_settings_catalog.py
+│   ├── test_layers.py
+│   └── test_old_names.py
+├── .coverage
 ├── .dockerignore
 ├── .editorconfig
 ├── .env.enterprise.example
 ├── .env.example
+├── .git
 ├── .git-blame-ignore-revs
 ├── .gitattributes
 ├── .gitignore
@@ -1361,6 +1726,7 @@ thestudio
 ├── CODE_OF_CONDUCT.md
 ├── conftest.py
 ├── CONTRIBUTING.md
+├── file-size-exceptions.toml
 ├── LICENSE
 ├── Makefile
 ├── MIGRATION.md

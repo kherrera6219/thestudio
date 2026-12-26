@@ -64,7 +64,9 @@ spend = importlib.import_module("orchestrator.storage_spend")
 audit = importlib.import_module("orchestrator.storage_audit")
 settings = SimpleNamespace(migration_postgres_url=dsn, postgres_url=dsn, db_pool_min_size=1,
                            db_pool_max_size=2, object_storage_enabled=False)
-migrations.apply_migrations(settings, migrations_dir=Path(home) / f"migrations-{{version}}")
+setup = importlib.import_module("orchestrator.database_setup")
+migrations.apply_migrations(settings, migrations_dir=Path(home) / f"migrations-{{version}}",
+                            copy_first=setup.copy_before_update)
 if script.exists():
     core.init_connection_pool(settings)
     exec(script.read_text())

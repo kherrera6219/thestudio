@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
 
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
 pr = importlib.import_module("orchestrator.studio.production_records")
 
 CHECKED_MASTER = {
@@ -34,7 +35,7 @@ def _in_review(*, master: bool = True) -> str:
     sp.lock_production_brief(None, pid, cost_estimate_usd=5, cost_cap_usd=20)
     sp.update_production(None, pid, status="in_production")
     if master:
-        sp.record_asset(
+        storage_assets.record_asset(
             None,
             pid,
             kind="master",
@@ -116,7 +117,7 @@ def test_an_added_asset_cannot_pass_for_a_checked_one(client, db) -> None:
     }
     refused = client.post(path, json=reviewed)
     assert refused.status_code == 409 and "art_review" in refused.json()["detail"]
-    assert sp.list_assets(None, pid) == []
+    assert storage_assets.list_assets(None, pid) == []
 
 
 def test_own_fields_and_free_metadata_still_edit(client, db) -> None:

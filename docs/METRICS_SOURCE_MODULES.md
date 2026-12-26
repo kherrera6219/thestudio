@@ -1,8 +1,8 @@
 # Metrics Source Modules Reference
 
 Document number: TS-4.10
-Document version: 2.1
-Last updated: 2026-12-25
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, Operators
 
@@ -36,8 +36,7 @@ per production in the spend tables.
 | `orchestrator_optional_adapter_operation_latency_seconds` | Histogram | `adapter`, `operation` | Latency of optional adapter operations |
 | `orchestrator_optional_adapter_mirror_writes_total` | Counter | `adapter`, `artifact`, `status` | Total mirror writes to optional adapters by artifact and result |
 | `orchestrator_optional_adapter_mirror_write_latency_seconds` | Histogram | `adapter`, `artifact` | Latency of mirror writes to optional adapters |
-| `object_storage_legal_hold_fallback_total` | Counter | (none) | Times a legal-hold write could not apply Object Lock because the bucket does not support it (the write is refused rather than written unprotected) |
-| `orchestrator_optional_adapter_object_lock_enabled` | Gauge | `adapter` | Whether the adapter's bucket was created with Object Lock enabled (1=true, 0=false). 0 while legal holds are required means every failed-audit artifact is being refused |
+| `orchestrator_optional_adapter_object_lock_enabled` | Gauge | `adapter` | Whether the adapter's bucket was created with Object Lock enabled (1=true, 0=false). |
 
 ## `services/orchestrator/orchestrator/llm_delegation/metrics.py`
 
@@ -60,7 +59,7 @@ per production in the spend tables.
 | `studio_productions_active` | Gauge | `status` | Open productions by status |
 | `studio_production_last_transition_timestamp` | Gauge | (none) | Unix timestamp of the most recent production status change |
 
-## `services/protocol-bus-mcp/protocol_bus/mcp_server.py`
+## `services/protocol-bus-mcp/protocol_bus/mcp_server.py` and `delivery.py`
 
 | Metric | Type | Labels | Meaning |
 |---|---|---|---|

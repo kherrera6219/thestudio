@@ -291,10 +291,8 @@ services:
       OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-factory-object-store}
       OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-CHANGE_ME_local_dev_object_store_secret}
       OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-mission-audit-artifacts}
-      OBJECT_STORAGE_PREFIX: ${OBJECT_STORAGE_PREFIX:-missions}
       OBJECT_STORAGE_REGION: ${OBJECT_STORAGE_REGION:-us-east-1}
       OBJECT_STORAGE_TIMEOUT_SECONDS: ${OBJECT_STORAGE_TIMEOUT_SECONDS:-5.0}
-      OBJECT_STORAGE_RETENTION_DAYS: ${OBJECT_STORAGE_RETENTION_DAYS:-90}
       OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL: ${OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL:-true}
       OBJECT_STORAGE_FORCE_PATH_STYLE: ${OBJECT_STORAGE_FORCE_PATH_STYLE:-true}
       OBJECT_STORAGE_REQUIRE_TLS: ${OBJECT_STORAGE_REQUIRE_TLS:-false}
@@ -313,7 +311,6 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-plain}
       AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-90}
-      INTAKE_STREAM: missions.intake
       STATE_STREAM: missions.state
       MAX_STREAM_LEN: 20000
       ORCHESTRATOR_ADMIN_API_KEY: ${ORCHESTRATOR_ADMIN_API_KEY:-}
@@ -483,7 +480,7 @@ services:
       INTAKE_STREAM: missions.intake
       API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-120}
       # Read-only methods get their own budget so dashboard polling cannot
-      # starve mission creation. Writes keep the tighter limit above.
+      # starve the making of a production. Writes keep the tighter limit above.
       API_READ_RATE_LIMIT_PER_MINUTE: ${API_READ_RATE_LIMIT_PER_MINUTE:-600}
       RATE_LIMIT_WINDOW_SECONDS: 60
       RATE_LIMIT_HMAC_KEY: ${RATE_LIMIT_HMAC_KEY:-}

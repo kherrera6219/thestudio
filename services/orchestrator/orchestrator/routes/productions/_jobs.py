@@ -20,9 +20,10 @@ from shared_runtime.api_error_answers import ApiProblem
 from ... import (
     job_keeper,
     job_stop,
+    render_client,
+    storage_job_views,
     storage_jobs,
     studio_generation,
-    studio_render,
 )
 from ... import storage_productions as sp
 from ...studio import changes
@@ -80,7 +81,7 @@ async def holding(
 
 async def running_kind(request: Request, pid: str) -> str | None:
     """Which job holds the production right now, in this process or another."""
-    job = await call(request, storage_jobs.running_job, pid)
+    job = await call(request, storage_job_views.running_job, pid)
     return job["kind"] if job else None
 
 
@@ -107,7 +108,7 @@ async def run_step(
     """Do one slow step as a job: to its end, or with ``no_wait`` in the background.
 
     In the background it goes on when the page is closed. It keeps its result on the
-    production itself, and when it breaks off ``storage_jobs.broken_step`` says why, with
+    production itself, and when it breaks off ``storage_job_views.broken_step`` says why, with
     ``asked``. Never put keys in ``asked``.
     """
     app = request.app
@@ -153,7 +154,7 @@ def asked_of(job: dict[str, Any]) -> dict[str, Any]:
 
 def step_problem(status: str, job: dict[str, Any] | None) -> dict[str, Any] | None:
     """Why the last step did not get to its end, and what it was asked, for the person who
-    comes back to the page. ``job`` is ``storage_jobs.broken_step``."""
+    comes back to the page. ``job`` is ``storage_job_views.broken_step``."""
     if job is None or status not in _STEP_OF.get(job["kind"], {status}):
         return None
     return {
@@ -259,8 +260,8 @@ def run_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
 def media_clients(vault: dict[str, str]) -> tuple[Any, Any]:
     try:
         registry = studio_generation.registry_for(vault)
-        client = studio_render.default_client()
-    except (LookupError, studio_render.RenderUnavailable) as exc:
+        client = render_client.default_client()
+    except (LookupError, render_client.RenderUnavailable) as exc:
         raise HTTPException(status_code=503, detail=str(exc).strip("'\"")) from exc
     return registry, client
 
@@ -284,9 +285,9 @@ async def start_run(
             raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
         except pr.ProductionError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-        except studio_render.RenderUnavailable as exc:
+        except render_client.RenderUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
-        except studio_render.RenderFailed as exc:
+        except render_client.RenderFailed as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         return {"production_id": pid, "running": False, **report}
     run_tasks(request.app)[pid] = in_background(request.app, held, name, run)

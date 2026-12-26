@@ -11,7 +11,10 @@ from pydantic import BaseModel, Field
 from shared_runtime import reference
 
 from .. import (
+    heartbeat_service,
     job_keeper,
+    readiness,
+    storage_job_views,
     storage_jobs,
     storage_upkeep,
     studio_backup,
@@ -43,11 +46,9 @@ async def upsert_agent_heartbeat(
     payload: AgentHeartbeatUpsert,
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
-    import orchestrator.main as _main
-
     app = request.app
-    await _main._ensure_db_ready(app)
-    return await _main._upsert_agent_heartbeat(app, payload, emit_stream_event=True)
+    await readiness.ensure_db_ready(app)
+    return await heartbeat_service._upsert_agent_heartbeat(app, payload, emit_stream_event=True)
 
 
 @router.get("/internal/prompt-registry", dependencies=[INTERNAL_AUTH_DEP])
@@ -121,7 +122,7 @@ async def _maintenance_job(app: Any) -> dict[str, Any] | None:
             "error": None,
             "request_id": here[0].request_id,
         }
-    job = await asyncio.to_thread(storage_jobs.last_maintenance, app.state.settings)
+    job = await asyncio.to_thread(storage_job_views.last_maintenance, app.state.settings)
     if job is None:
         return None
     status = "failed" if job["status"] in {"interrupted", "stopped"} else job["status"]

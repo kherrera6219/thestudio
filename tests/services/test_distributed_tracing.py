@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "shared_runtime"))
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 sys.path.insert(0, str(ROOT / "services" / "protocol-bus-mcp"))
 
-from protocol_bus.mcp_server import (
+from protocol_bus.messages import (
     EventEnvelope,
     MessageEnvelope,
     SendMessageRequest,
@@ -39,10 +39,7 @@ from shared_runtime.trace_context import (
 os.environ["OTEL_TRACING_ENABLED"] = "true"
 
 from orchestrator.tracing import (
-    current_span_id,
     current_trace_id,
-    trace_from_carrier,
-    trace_operation,
 )
 
 SCHEMA_PATH = ROOT / "schemas" / "event.envelope.schema.json"
@@ -81,9 +78,8 @@ def test_w3c_trace_context_injection_and_extraction(setup_clean_tracer) -> None:
         assert parts[1] == expected_trace_id
         assert parts[2] == expected_span_id
 
-        # Verify orchestrator current_trace_id / current_span_id helpers
+        # Verify orchestrator current_trace_id
         assert current_trace_id() == expected_trace_id
-        assert current_span_id() == expected_span_id
 
         # Extract and verify remote span context
         extracted = extract_w3c_trace_context(carrier)
@@ -97,12 +93,12 @@ def test_envelope_trace_context_injection_and_schema_validation(setup_clean_trac
 
     base_envelope = {
         "event_id": "evt-test-1",
-        "topic": "missions.intake",
+        "topic": "agent.state.changed",
         "timestamp": "2026-10-29T12:00:00Z",
         "producer": "api-gateway",
-        "correlation_id": "mission-123",
-        "payload_ref": "registry://missions/mission-123/intake",
-        "schema": "missions.intake.v1",
+        "correlation_id": "agent-1",
+        "payload_ref": "registry://agents/agent-1/state",
+        "schema": "agent.state.v1",
         "priority": "NORMAL",
     }
 
@@ -124,28 +120,6 @@ def test_envelope_trace_context_injection_and_schema_validation(setup_clean_trac
         assert extracted is not None
 
 
-def test_distributed_trace_continuation_via_carrier(setup_clean_tracer) -> None:
-    tracer = setup_clean_tracer
-
-    with tracer.start_as_current_span("client_request") as root_span:
-        carrier: dict[str, str] = {}
-        inject_w3c_trace_context(carrier)
-        root_ctx = root_span.get_span_context()
-
-    # Simulate downstream service receiving message over Redis Stream
-    with trace_from_carrier(
-        "worker_process", carrier, attributes={"worker.id": "pod-a"}
-    ) as child_span:
-        assert child_span is not None
-        child_ctx = child_span.get_span_context()
-
-        # Child span continues the exact same trace ID
-        assert f"{child_ctx.trace_id:032x}" == f"{root_ctx.trace_id:032x}"
-        # Child span's parent is the root span
-        if hasattr(child_span, "parent") and child_span.parent is not None:
-            assert f"{child_span.parent.span_id:016x}" == f"{root_ctx.span_id:016x}"
-
-
 def test_pydantic_envelopes_support_w3c_trace_fields() -> None:
     # 1. EventEnvelope
     event_env = EventEnvelope(
@@ -154,8 +128,8 @@ def test_pydantic_envelopes_support_w3c_trace_fields() -> None:
         timestamp="2026-10-29T12:00:00Z",
         producer="orchestrator",
         correlation_id="corr-100",
-        payload_ref="registry://missions/m-100/state",
-        schema="missions.state.v1",
+        payload_ref="registry://agents/agent-1/state",
+        schema="agent.state.v1",
         priority="NORMAL",
         traceparent="00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
         tracestate="congo=t61rcWkgMzE",
@@ -203,22 +177,6 @@ def test_pydantic_envelopes_support_w3c_trace_fields() -> None:
     assert req.traceparent == "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 
 
-def test_trace_operation_decorator() -> None:
-    @trace_operation("sync_test_op", {"custom.tag": "value1"})
-    def my_sync_fn(x: int) -> int:
-        return x * 2
-
-    assert my_sync_fn(5) == 10
-
-    @trace_operation("async_test_op", {"custom.tag": "value2"})
-    async def my_async_fn(x: int) -> int:
-        return x + 5
-
-    import asyncio
-
-    assert asyncio.run(my_async_fn(5)) == 10
-
-
 def test_tracing_sampling_ratio(monkeypatch) -> None:
     from orchestrator.tracing import _sampling_ratio
 
@@ -256,25 +214,6 @@ def test_tracing_configure_existing_provider(monkeypatch) -> None:
 
 def test_current_ids_when_no_active_span(setup_clean_tracer) -> None:
     assert current_trace_id() is None
-    assert current_span_id() is None
-
-
-def test_trace_operation_disabled(monkeypatch) -> None:
-    monkeypatch.setattr("orchestrator.tracing._enabled", lambda: False)
-
-    @trace_operation("disabled_op")
-    def sync_fn():
-        return 42
-
-    assert sync_fn() == 42
-
-
-def test_trace_from_carrier_empty() -> None:
-    with trace_from_carrier("empty_op", None) as span:
-        assert span is None
-
-    with trace_from_carrier("empty_dict_op", {}) as span:
-        assert span is None
 
 
 def test_common_tracing_edge_cases() -> None:

@@ -1,7 +1,7 @@
 # Privacy Policy — theStudio
 
 Document number: TS-8.01
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers
@@ -83,7 +83,6 @@ webhook or an external log store).
 | That a production was deleted: its id and the date | Always | So that restoring an older backup does not bring it back |
 | Spending, and the log of who approved what | Always, with the production's title | None: both are append-only |
 | Old event records (crew status and actions) | 90 days | **Databases → Delete old event records**, `AUDIT_RETENTION_DAYS`, `make prune-audit` |
-| Object Lock retention on legal-hold objects | 90 days | `OBJECT_STORAGE_RETENTION_DAYS`, `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL` |
 | Redis streams | Rolling window | `MAX_STREAM_LEN` |
 
 ## 5. Security

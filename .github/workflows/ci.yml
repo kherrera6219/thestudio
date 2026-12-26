@@ -102,6 +102,9 @@ jobs:
       - name: Format check
         run: ruff format --check services shared_runtime tests scripts
 
+      - name: No source file over 600 lines without a reason
+        run: python scripts/check_file_sizes.py
+
       - name: Type check (mypy)
         run: mypy
 
@@ -147,6 +150,8 @@ jobs:
             --line-threshold 90 \
             --branch-threshold 70 \
             --module-threshold services/protocol-bus-mcp/protocol_bus/mcp_server.py=100 \
+            --module-threshold services/protocol-bus-mcp/protocol_bus/messages.py=100 \
+            --module-threshold services/protocol-bus-mcp/protocol_bus/delivery.py=100 \
             --module-threshold services/orchestrator/orchestrator/protocol.py=100 \
             --module-threshold services/orchestrator/orchestrator/runtime.py=80 \
             --module-threshold services/orchestrator/orchestrator/agent_personas.py=100 \
@@ -154,6 +159,10 @@ jobs:
             --module-threshold services/orchestrator/orchestrator/agent_registry.py=100 \
             --module-threshold services/orchestrator/orchestrator/storage_spend.py=90 \
             --module-threshold services/orchestrator/orchestrator/storage_productions.py=90 \
+            --module-threshold services/orchestrator/orchestrator/storage_rows.py=90 \
+            --module-threshold services/orchestrator/orchestrator/storage_shots.py=90 \
+            --module-threshold services/orchestrator/orchestrator/storage_takes.py=90 \
+            --module-threshold services/orchestrator/orchestrator/storage_assets.py=90 \
             --module-threshold services/orchestrator/orchestrator/studio/cost.py=90 \
             --module-threshold services/orchestrator/orchestrator/studio/rights.py=90 \
             --module-threshold services/orchestrator/orchestrator/studio/provenance.py=90 \
@@ -165,7 +174,9 @@ jobs:
             --module-threshold services/orchestrator/orchestrator/studio/bible.py=90 \
             --module-threshold services/orchestrator/orchestrator/studio/feature.py=90 \
             --module-threshold services/orchestrator/orchestrator/studio/sound.py=90 \
-            --module-threshold services/render-worker/render_worker/main.py=80
+            --module-threshold services/render-worker/render_worker/main.py=80 \
+            --module-threshold services/render-worker/render_worker/assemble.py=80 \
+            --module-threshold services/render-worker/render_worker/tools.py=80
 
       - name: Upload Test Artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

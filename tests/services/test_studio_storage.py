@@ -21,9 +21,14 @@ brief_mod = importlib.import_module("orchestrator.studio.brief")
 edit = importlib.import_module("orchestrator.studio.edit")
 mp = importlib.import_module("orchestrator.studio.media_providers")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_takes = importlib.import_module("orchestrator.storage_takes")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 studio_storage = importlib.import_module("orchestrator.studio_storage")
 gen = importlib.import_module("orchestrator.studio_generation")
 render = importlib.import_module("orchestrator.studio_render")
+studio_media = importlib.import_module("orchestrator.studio_media")
+render_client = importlib.import_module("orchestrator.render_client")
 object_store = importlib.import_module("orchestrator.object_store")
 
 from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
@@ -269,15 +274,15 @@ def test_size_limits_on_store_and_render(monkeypatch) -> None:
     )
     with pytest.raises(rules.AssetTooLarge):
         gen.store(None, "p1", big)
-    with pytest.raises(render.RenderFailed, match="limit"):
-        render._put(None, "p1", "master", b"x" * 10, "video/mp4", "mp4")
+    with pytest.raises(render_client.RenderFailed, match="limit"):
+        studio_media.put(None, "p1", "master", b"x" * 10, "video/mp4", "mp4")
     monkeypatch.delenv(studio_storage.POLICY_ENV)
     monkeypatch.setattr(
         object_store,
         "put_object",
         lambda settings, key, body, content_type, metadata: {"bucket": "b", "key": key},
     )
-    assert render._put(None, "p1", "master", b"x" * 10, "video/mp4", "mp4")["bytes"] == 10
+    assert studio_media.put(None, "p1", "master", b"x" * 10, "video/mp4", "mp4")["bytes"] == 10
     assert gen.store(None, "p1", big)["bytes"] == 10
 
 
@@ -300,7 +305,7 @@ def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:
     monkeypatch.setattr(object_store, "delete_object", delete)
     rows = {}
     for name in ("stuck", "loser", "used"):
-        rows[name] = sp.record_asset(
+        rows[name] = storage_assets.record_asset(
             None,
             pid,
             kind="video",
@@ -309,7 +314,7 @@ def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:
             shot_plan_id="s1",
             metadata={"bytes": 7},
         )
-    take = sp.record_take(
+    take = storage_takes.record_take(
         None,
         pid,
         "s1",
@@ -318,7 +323,7 @@ def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:
         status="succeeded",
         asset_id=rows["used"]["asset_id"],
     )
-    sp.update_take(None, pid, take["take_id"], status="selected")
+    storage_takes.update_take(None, pid, take["take_id"], status="selected")
     preview = asyncio.run(studio_storage.run_cleanup(None, pid))
     assert preview["dry_run"] is True and preview["purge_count"] == 0 and preview["waiting"] == 2
     later = datetime.now(UTC) + timedelta(days=30)
@@ -326,13 +331,15 @@ def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:
     assert report["purged"] == [rows["loser"]["asset_id"]]
     assert report["errors"][0]["asset_id"] == rows["stuck"]["asset_id"]
     assert deleted == ["p/loser"]
-    clips = {a["asset_id"]: a for a in sp.list_assets(None, pid, kind="video")}
+    clips = {a["asset_id"]: a for a in storage_assets.list_assets(None, pid, kind="video")}
     loser = clips[rows["loser"]["asset_id"]]
     assert loser["uri"].startswith("purged://") and loser["metadata"]["purge_reason"]
     assert clips[rows["used"]["asset_id"]]["uri"] == "s3://studio/p/used"
     assert sp.get_production(None, pid)["metadata"]["storage"]["purge_bytes"] == 14
     assert (
-        sp.mark_asset_purged(None, pid, rows["loser"]["asset_id"], reason="x", purged_at="now")
+        storage_assets.mark_asset_purged(
+            None, pid, rows["loser"]["asset_id"], reason="x", purged_at="now"
+        )
         is None
     )
     with pytest.raises(LookupError):
@@ -346,7 +353,7 @@ def test_cleanup_deletes_nothing_while_the_settings_have_a_mistake(
     deleted: list[str] = []
     monkeypatch.setattr(object_store, "delete_object", lambda settings, key: deleted.append(key))
     for name in ("loser", "newest"):
-        sp.record_asset(
+        storage_assets.record_asset(
             None,
             pid,
             kind="video",
@@ -355,7 +362,7 @@ def test_cleanup_deletes_nothing_while_the_settings_have_a_mistake(
             shot_plan_id="s1",
         )
     sp.update_production(None, pid, status="cancelled")
-    before = sp.list_assets(None, pid)
+    before = storage_assets.list_assets(None, pid)
     monkeypatch.setenv(studio_storage.POLICY_ENV, '{"retention_day": 90}')
     path = f"/internal/productions/{pid}/cleanup"
     preview = client.post(path, json={}).json()
@@ -364,7 +371,7 @@ def test_cleanup_deletes_nothing_while_the_settings_have_a_mistake(
     assert refused.status_code == 409
     assert "nothing was deleted" in refused.json()["detail"]
     assert '"retention_day"' in refused.json()["detail"]
-    assert deleted == [] and sp.list_assets(None, pid) == before
+    assert deleted == [] and storage_assets.list_assets(None, pid) == before
     shown = client.get("/internal/studio/providers").json()["storage_policy"]
     assert shown["problems"] == preview["policy"]["problems"]
     # Corrected, the same cleanup runs: the refusal also gave the production back.
@@ -441,7 +448,7 @@ def _series(series: str, **brief) -> str:
         None, title="Paper Boat", brief={**BRIEF, "series": series, **brief}
     )["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=10, cost_cap_usd=40)
-    sp.replace_shot_plan(None, pid, _plan())
+    storage_shots.replace_shot_plan(None, pid, _plan())
     return pid
 
 
@@ -456,7 +463,11 @@ def test_series_episodes_reuse_references(db, storage, legal_clear, monkeypatch)
     assert again["references_reused"] == 4 and again["references_made"] == 0, again
     images = [r for r in provider.requests if r.kind is mp.MediaKind.IMAGE]
     assert images == []
-    refs = [a for a in sp.list_assets(None, second, kind="image") if a["role"].endswith("_ref")]
+    refs = [
+        a
+        for a in storage_assets.list_assets(None, second, kind="image")
+        if a["role"].endswith("_ref")
+    ]
     assert all(a["metadata"]["reused_from"]["production_id"] == first for a in refs)
     assert all(float(a["cost_usd"] or 0) == 0 for a in refs)
     other = _locked(db)

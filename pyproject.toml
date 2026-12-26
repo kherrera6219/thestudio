@@ -29,7 +29,8 @@ target-version = "py314"
 # target Python. RUF: ruff's own checks (incl. unused noqa). ASYNC: blocking
 # calls in async code. C4/PIE/SIM: simpler comprehensions and conditionals.
 # DTZ: timezone-aware datetimes. LOG: logging misuse.
-select = ["E", "F", "I", "B", "UP", "RUF", "ASYNC", "C4", "PIE", "SIM", "DTZ", "LOG"]
+# C90: a function that takes more than 15 decisions has to be split (max-complexity below).
+select = ["E", "F", "I", "B", "UP", "RUF", "ASYNC", "C4", "C90", "PIE", "SIM", "DTZ", "LOG"]
 ignore = [
     "E501",
     # (str, Enum) -> StrEnum changes str(member) from "Cls.NAME" to the value;
@@ -43,9 +44,12 @@ ignore = [
     "SIM102", "SIM105", "SIM117",
 ]
 
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
 [tool.ruff.lint.per-file-ignores]
 # F811: fixtures imported from sibling test modules are re-bound as test arguments.
-"tests/**" = ["E402", "F811", "RUF012"]
+"tests/**" = ["C901", "E402", "F811", "RUF012"]
 # Re-export façades: submodule symbols are intentionally surfaced on the
 # package namespace for backward-compatible imports and test monkeypatching.
 "services/orchestrator/orchestrator/llm_delegation/__init__.py" = ["F401"]
@@ -87,11 +91,7 @@ warn_unused_configs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 check_untyped_defs = true
-disallow_untyped_defs = false
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = [
-    "shared_runtime.trace_context",
-]
+# Every function says what it takes and what it returns.
 disallow_untyped_defs = true
+disallow_incomplete_defs = true
+ignore_missing_imports = true

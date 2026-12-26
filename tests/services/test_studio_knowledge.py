@@ -28,6 +28,8 @@ runtime = importlib.import_module("orchestrator.runtime")
 sheets = importlib.import_module("orchestrator.studio.status_sheet")
 sk = importlib.import_module("orchestrator.storage_knowledge")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 studio_context = importlib.import_module("orchestrator.studio_context")
 studio_intake = importlib.import_module("orchestrator.studio_intake")
 
@@ -350,8 +352,8 @@ def test_in_review_and_after() -> None:
 
 def test_progress_is_read_from_the_records(db) -> None:
     pid = _make(db)["production_id"]
-    sp.replace_shot_plan(None, pid, _plan())
-    assert sp.production_progress(None, pid)["shots"][0] == {
+    storage_shots.replace_shot_plan(None, pid, _plan())
+    assert storage_shots.production_progress(None, pid)["shots"][0] == {
         "id": "s1",
         "status": "planned",
         "duration_s": 30.0,
@@ -359,21 +361,21 @@ def test_progress_is_read_from_the_records(db) -> None:
     }
 
     def clip(shot: str) -> str:
-        return sp.record_asset(None, pid, kind="video", uri="s3://b/c.mp4", shot_plan_id=shot)[
-            "asset_id"
-        ]
+        return storage_assets.record_asset(
+            None, pid, kind="video", uri="s3://b/c.mp4", shot_plan_id=shot
+        )["asset_id"]
 
     def judge(shot: str, asset: str) -> None:
         qc = {"verdict": "redo", "issues": ["two hats"], "asset_id": asset}
         with db() as conn:
             now = conn.execute("SELECT clock_timestamp()").fetchone()[0].isoformat()
-        sp.merge_shot_metadata(None, pid, shot, {"qc": {**qc, "at": now}})
+        storage_shots.merge_shot_metadata(None, pid, shot, {"qc": {**qc, "at": now}})
 
     judge("s1", clip("s1"))
     judge("s2", clip("s2"))
     clip("s2")  # filmed again after the review
     for subject, verdict in (("character:pip", "replaced"), ("character:pip", "pass")):
-        sp.record_asset(
+        storage_assets.record_asset(
             None,
             pid,
             kind="image",
@@ -381,7 +383,7 @@ def test_progress_is_read_from_the_records(db) -> None:
             uri="s3://b/p.png",
             metadata={"subject": subject, "art_review": {"verdict": verdict}},
         )
-    progress = sp.production_progress(None, pid)
+    progress = storage_shots.production_progress(None, pid)
     assert [bool(s["qc"]) for s in progress["shots"]] == [True, False, False]
     assert progress["references"] == [{"subject": "character:pip", "verdict": "pass"}]
     assert progress["scenes"] == 2 and progress["assets"]["clip"] == 2
@@ -448,7 +450,7 @@ def test_a_failure_never_stops_the_work(db, monkeypatch) -> None:
         patch.setattr(sk, "search", _broken)
         prompt = _sent(patch, WRITER, "studio head writer", pid)
         assert prompt.startswith("PRODUCTION STATUS SHEET") and "How-to guide" not in prompt
-    monkeypatch.setattr(sp, "production_progress", _broken)
+    monkeypatch.setattr(storage_shots, "production_progress", _broken)
     assert _sent(monkeypatch, WRITER, "studio head writer", pid) == "Return only JSON."
 
 

@@ -8,7 +8,15 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from ... import sample_mode, storage_jobs, studio_deletion
+from ... import (
+    sample_mode,
+    storage_assets,
+    storage_job_views,
+    storage_jobs,
+    storage_shots,
+    storage_takes,
+    studio_deletion,
+)
 from ... import storage_productions as sp
 from ...auth import AuthContext
 from ...studio import production_records as pr
@@ -163,9 +171,9 @@ async def get_production(
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    scenes = await call(request, sp.get_shot_plan, pid)
-    running, broken = await call(request, storage_jobs.production_jobs, pid)
-    broken_step = None if running else await call(request, storage_jobs.broken_step, pid)
+    scenes = await call(request, storage_shots.get_shot_plan, pid)
+    running, broken = await call(request, storage_job_views.production_jobs, pid)
+    broken_step = None if running else await call(request, storage_job_views.broken_step, pid)
     return {
         **production,
         "scenes": scenes,
@@ -274,7 +282,7 @@ async def put_shot_plan(
         pr.parse_shot_plan(payload.scenes)
     except pr.ProductionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return await call(request, sp.replace_shot_plan, pid, payload.scenes)
+    return await call(request, storage_shots.replace_shot_plan, pid, payload.scenes)
 
 
 @router.get("/internal/productions/{production_id}/assets")
@@ -288,7 +296,9 @@ async def get_assets(
 ) -> dict[str, Any]:
     """A production's files, newest first; ``next_cursor`` as ``cursor`` is the next page."""
     pid = route_id(production_id, "production_id")
-    page = await call(request, sp.page_assets, pid, kind=kind, limit=limit, cursor=cursor)
+    page = await call(
+        request, storage_assets.page_assets, pid, kind=kind, limit=limit, cursor=cursor
+    )
     return {"production_id": pid, **page}
 
 
@@ -308,7 +318,7 @@ async def post_asset(
     _refuse(pr.check_added_asset, kind, payload.metadata)
     return await call(
         request,
-        sp.record_asset,
+        storage_assets.record_asset,
         pid,
         kind=payload.kind,
         uri=payload.uri,
@@ -335,7 +345,7 @@ async def get_takes(
 ) -> dict[str, Any]:
     pid = route_id(production_id, "production_id")
     sid = route_id(shot_id, "shot_id")
-    takes = await call(request, sp.list_takes, pid, sid)
+    takes = await call(request, storage_takes.list_takes, pid, sid)
     return {"production_id": pid, "shot_id": sid, "takes": takes}
 
 
@@ -351,7 +361,7 @@ async def post_take(
     sid = route_id(shot_id, "shot_id")
     return await call(
         request,
-        sp.record_take,
+        storage_takes.record_take,
         pid,
         sid,
         provider=payload.provider,
@@ -376,7 +386,7 @@ async def patch_take(
     tid = route_id(take_id, "take_id")
     return await call(
         request,
-        sp.update_take,
+        storage_takes.update_take,
         pid,
         tid,
         status=payload.status,

@@ -16,6 +16,7 @@ from typing import Any
 from . import (
     job_stop,
     object_store,
+    storage_assets,
     storage_spend,
     studio_art,
     studio_files,
@@ -50,7 +51,7 @@ def _series_references(settings: Any, brief: Any, production_id: str) -> list[di
     """Approved references from earlier episodes of the brief's series, newest first."""
     if not brief.series:
         return []
-    return sp.list_reference_assets(
+    return storage_assets.list_reference_assets(
         settings, series=brief.series, exclude_production_id=production_id
     )
 
@@ -90,7 +91,7 @@ def _record_reuse(
     match: Mapping[str, Any],
     meta: dict[str, Any],
 ) -> dict[str, Any]:
-    return sp.record_asset(
+    return storage_assets.record_asset(
         settings,
         production_id,
         kind="image",
@@ -376,7 +377,9 @@ async def gather_references(
     production_id = production["production_id"]
     brief = directed_brief(production)
     assets = await asyncio.to_thread(
-        functools.partial(sp.list_assets, settings, production_id, kind="image", limit=None)
+        functools.partial(
+            storage_assets.list_assets, settings, production_id, kind="image", limit=None
+        )
     )
     if redo:
         await _retire_references(settings, production_id, assets, set(redo))

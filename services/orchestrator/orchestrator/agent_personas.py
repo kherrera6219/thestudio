@@ -178,7 +178,7 @@ def build_agent_persona_profile(
             "model_routing": _model_routing(llm_recommendation),
         },
         # Studio roles follow the studio's content rules (studio/personas.py
-        # STUDIO_RULES), not the software security frameworks the factory cited.
+        # STUDIO_RULES), not software security frameworks.
         "standards_alignment": [],
         "evidence_sources": [],
     }

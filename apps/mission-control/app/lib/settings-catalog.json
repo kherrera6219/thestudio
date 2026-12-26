@@ -19,13 +19,24 @@
   "DB_NAME_MODEL_STORE": "2.5.0",
   "DB_NAME_STATE_GRAPH": "2.5.0",
   "DB_NAME_TRACEABILITY_LEDGER": "2.5.0",
+  "DEFAULT_EVENT_PRIORITY": "2.5.0",
   "DEMO_API_KEY": "2.5.0",
   "EVENT_DRIVEN_CONTROL_PLANE_ENABLED": "2.5.0",
   "FACTORY_DATA_ROOT": "2.5.0",
   "GEMINI_THINKING_BUDGET": "2.5.0",
+  "MISSION_CONSUMER_GROUP": "2.5.0",
+  "MISSION_CONSUMER_NAME": "2.5.0",
+  "OBJECT_STORAGE_PREFIX": "2.5.0",
+  "OBJECT_STORAGE_RETENTION_DAYS": "2.5.0",
   "ORCHESTRATOR_INTERNAL_BASE_URL": "2.5.0",
   "ORCHESTRATOR_PORT": "2.5.0",
+  "ORCHESTRATOR_PRODUCER": "2.5.0",
   "SERVICE_API_KEY": "2.5.0",
+  "STATE_TOPIC_COMPLETE": "2.5.0",
+  "STATE_TOPIC_FAILED": "2.5.0",
+  "STATE_TOPIC_QUEUED": "2.5.0",
+  "STATE_TOPIC_RUNNING": "2.5.0",
+  "STATE_TOPIC_VERIFIED": "2.5.0",
   "STUDIO_MODE": "2.5.0",
   "TRANSITION_STEP_SECONDS": "2.5.0"
  },
@@ -818,45 +829,9 @@
    "kind": "int",
    "default": "20000"
   },
-  "MISSION_CONSUMER_GROUP": {
-   "kind": "text",
-   "default": "orchestrator"
-  },
-  "MISSION_CONSUMER_NAME": {
-   "kind": "text",
-   "default": ""
-  },
   "INTAKE_TOPIC": {
    "kind": "text",
    "default": "intake.feature_contract.created"
-  },
-  "DEFAULT_EVENT_PRIORITY": {
-   "kind": "text",
-   "default": "NORMAL"
-  },
-  "ORCHESTRATOR_PRODUCER": {
-   "kind": "text",
-   "default": "orchestrator"
-  },
-  "STATE_TOPIC_QUEUED": {
-   "kind": "text",
-   "default": ""
-  },
-  "STATE_TOPIC_RUNNING": {
-   "kind": "text",
-   "default": "fusion.requested"
-  },
-  "STATE_TOPIC_VERIFIED": {
-   "kind": "text",
-   "default": "artifact.rir.verified"
-  },
-  "STATE_TOPIC_COMPLETE": {
-   "kind": "text",
-   "default": "mission.state.complete"
-  },
-  "STATE_TOPIC_FAILED": {
-   "kind": "text",
-   "default": "incident.runtime.errorlog"
   },
   "EVENT_SCHEMA_PATH": {
    "kind": "text",
@@ -926,10 +901,6 @@
    "kind": "text",
    "default": "mission-audit-artifacts"
   },
-  "OBJECT_STORAGE_PREFIX": {
-   "kind": "text",
-   "default": "missions"
-  },
   "OBJECT_STORAGE_REGION": {
    "kind": "text",
    "default": "us-east-1"
@@ -937,11 +908,6 @@
   "OBJECT_STORAGE_TIMEOUT_SECONDS": {
    "kind": "number",
    "default": "5.0",
-   "least": 1
-  },
-  "OBJECT_STORAGE_RETENTION_DAYS": {
-   "kind": "int",
-   "default": "90",
    "least": 1
   },
   "OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL": {

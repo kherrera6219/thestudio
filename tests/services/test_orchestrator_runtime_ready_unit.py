@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 from orchestrator import database_probe, runtime
-from orchestrator import protocol as orchestrator_protocol
 
 
 class _FakeRedis:
@@ -55,7 +54,7 @@ def _app(**state):
 def test_ready_when_redis_and_schema_succeed(monkeypatch):
     calls = []
     monkeypatch.setattr(
-        runtime.storage, "ensure_db_schema", lambda settings: calls.append(settings)
+        runtime.database_setup, "ensure_db_schema", lambda settings: calls.append(settings)
     )
     fake = _FakeRedis()
     app = _app(redis=fake)
@@ -73,7 +72,7 @@ def test_not_ready_when_redis_and_schema_fail(monkeypatch):
     def _boom(settings):
         raise RuntimeError("postgres down")
 
-    monkeypatch.setattr(runtime.storage, "ensure_db_schema", _boom)
+    monkeypatch.setattr(runtime.database_setup, "ensure_db_schema", _boom)
     app = _app(redis=_FakeRedis(fail=True))
 
     assert asyncio.run(runtime.ensure_runtime_ready(app)) == (False, False)
@@ -83,7 +82,7 @@ def test_not_ready_when_redis_and_schema_fail(monkeypatch):
 def test_creates_redis_client_from_settings(monkeypatch):
     fake = _FakeRedis(ok=True)
     monkeypatch.setattr(runtime.redis, "from_url", lambda url, decode_responses: fake)
-    monkeypatch.setattr(runtime.storage, "ensure_db_schema", lambda settings: None)
+    monkeypatch.setattr(runtime.database_setup, "ensure_db_schema", lambda settings: None)
     app = _app()
 
     assert asyncio.run(runtime.ensure_runtime_ready(app)) == (True, True)
@@ -111,18 +110,13 @@ def test_self_heal_loop_retries_after_errors(monkeypatch):
     assert len(attempts) == 3
 
 
-def test_protocol_parse_date_time_reexport():
-    parsed = orchestrator_protocol._parse_date_time("2026-12-20T10:00:00Z")
-    assert parsed.year == 2026 and parsed.tzinfo is not None
-
-
 def test_a_database_failure_is_logged_once_per_cause(monkeypatch, caplog):
     causes = ["postgres down", "postgres down", "wrong password"]
 
     def _boom(settings):
         raise RuntimeError(causes.pop(0))
 
-    monkeypatch.setattr(runtime.storage, "ensure_db_schema", _boom)
+    monkeypatch.setattr(runtime.database_setup, "ensure_db_schema", _boom)
     app = _app(redis=_FakeRedis())
     for _ in range(3):  # the self-heal loop comes back every few seconds
         asyncio.run(runtime.ensure_runtime_ready(app))
@@ -139,7 +133,7 @@ def _states(app, checks: int) -> list[tuple[bool, bool]]:
 
 def test_the_flags_follow_an_outage_and_the_schema_is_applied_once(monkeypatch, caplog):
     applied = []
-    monkeypatch.setattr(runtime.storage, "ensure_db_schema", applied.append)
+    monkeypatch.setattr(runtime.database_setup, "ensure_db_schema", applied.append)
     away = OSError("connection refused")
     app = _app(redis=_FakeRedis(), db_probe=_FakeProbe(None, away, away, None))
 
@@ -151,7 +145,7 @@ def test_the_flags_follow_an_outage_and_the_schema_is_applied_once(monkeypatch, 
 
 
 def test_redis_going_away_leaves_the_database_ready(monkeypatch):
-    monkeypatch.setattr(runtime.storage, "ensure_db_schema", lambda _settings: None)
+    monkeypatch.setattr(runtime.database_setup, "ensure_db_schema", lambda _settings: None)
     client = _FakeRedis()
     app = _app(redis=client)
     assert _states(app, 1) == [(True, True)]
@@ -171,7 +165,7 @@ def test_a_redis_that_never_answers_counts_as_away(monkeypatch):
 
 
 def test_requests_do_not_ask_while_the_loop_does(monkeypatch):
-    monkeypatch.setattr(runtime.storage, "ensure_db_schema", lambda _settings: None)
+    monkeypatch.setattr(runtime.database_setup, "ensure_db_schema", lambda _settings: None)
 
     async def run():
         probe = _FakeProbe(OSError("down"))
@@ -186,7 +180,7 @@ def test_requests_do_not_ask_while_the_loop_does(monkeypatch):
 
 
 def test_the_loop_closes_its_connection_when_it_ends(monkeypatch):
-    monkeypatch.setattr(runtime.storage, "ensure_db_schema", lambda _settings: None)
+    monkeypatch.setattr(runtime.database_setup, "ensure_db_schema", lambda _settings: None)
 
     async def run():
         probe = _FakeProbe()

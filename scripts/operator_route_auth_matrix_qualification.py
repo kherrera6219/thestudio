@@ -329,7 +329,7 @@ def _append_jsonl(path: Path, payload: dict[str, Any]) -> None:
         handle.write(json.dumps(payload, separators=(",", ":")) + "\n")
 
 
-async def run(args: argparse.Namespace) -> int:
+def _fill_in_credentials(args: argparse.Namespace) -> None:
     if not args.operator_api_key:
         # There is no safe way to auto-generate this one: it must match the
         # credential the target gateway was actually deployed with
@@ -351,229 +351,212 @@ async def run(args: argparse.Namespace) -> int:
         args.oidc_shared_secret = secrets.token_urlsafe(32)
         print("INFO: generated a random --oidc-shared-secret for this run")
 
-    base_url = args.base_url.rstrip("/")
-    orchestrator_url = args.orchestrator_url.rstrip("/")
-    ready_urls = [f"{base_url}/readyz", f"{orchestrator_url}/readyz"]
-    matrix_rows: list[dict[str, Any]] = []
-    compose_steps: list[dict[str, Any]] = []
-    # Only the intent to mutate (--compose-reconfigure, the default) combined
-    # with the absence of an explicit --execute confirmation makes this a
-    # dry-run. --compose-reconfigure=false is a deliberate read-only probe of
-    # whatever is currently running and is never treated as a dry-run.
-    dry_run = args.compose_reconfigure and not args.execute
 
+class _Matrix:
+    """One run: what it is told to do, and what it has found so far."""
+
+    def __init__(self, args: argparse.Namespace, client: httpx.AsyncClient) -> None:
+        self.args = args
+        self.client = client
+        self.base_url = args.base_url.rstrip("/")
+        # Only the intent to mutate (--compose-reconfigure, the default) combined
+        # with the absence of an explicit --execute confirmation makes this a
+        # dry-run. --compose-reconfigure=false is a deliberate read-only probe of
+        # whatever is currently running and is never treated as a dry-run.
+        self.dry_run: bool = args.compose_reconfigure and not args.execute
+        self.initial_mode: str | None = None
+        self.rows: list[dict[str, Any]] = []
+        self.steps: list[dict[str, Any]] = []
+        self.failures: list[str] = []
+
+    def _compose(
+        self, step: str, command: list[str], intent: str, *, auth_mode: str | None = None
+    ) -> int | None:
+        """Run one compose command, or in a dry-run only say so. Returns its exit code."""
+        if self.dry_run:
+            print(f"DRY-RUN: would {intent}: {' '.join(command)}")
+            self.steps.append({"step": step, "dry_run": True, "command": command})
+            return 0
+        if auth_mode is None:
+            result = _run_command(command)
+        else:
+            result = _run_command(
+                command, env_overrides=_gateway_env_for_mode(self.args, auth_mode)
+            )
+        self.steps.append({"step": step, **asdict(result)})
+        return result.exit_code
+
+    def bootstrap(self) -> int | None:
+        """Start the stack. Returns the exit code."""
+        command = _compose_command(
+            self.args.compose_file, "up", "-d", "redis", "postgres", "orchestrator"
+        )
+        if self.args.build_gateway:
+            command.append("--build")
+        command.append("api-gateway")
+        return self._compose("bootstrap", command, "run bootstrap command")
+
+    def _set_mode(self, step: str, verb: str, auth_mode: str) -> int | None:
+        command = _gateway_up_command(
+            compose_file=self.args.compose_file, build_gateway=self.args.build_gateway
+        )
+        return self._compose(
+            f"{step}-{auth_mode}",
+            command,
+            f"{verb} api-gateway to AUTH_MODE={auth_mode}",
+            auth_mode=auth_mode,
+        )
+
+    def restore(self) -> None:
+        if (
+            self.args.compose_reconfigure
+            and self.args.restore_initial_mode
+            and self.initial_mode in MATRIX_AUTH_MODES
+        ):
+            self._set_mode("restore", "restore", self.initial_mode)
+
+    async def check_mode(self, auth_mode: str) -> None:
+        """Put the gateway into this mode and try every endpoint with every credential."""
+        if self.args.compose_reconfigure:
+            exit_code = self._set_mode("configure", "reconfigure", auth_mode)
+            if self.dry_run:
+                self._row(auth_mode, dry_run=True, ready=None)
+                return
+            if exit_code != 0:
+                self.failures.append(
+                    f"gateway reconfigure failed for mode={auth_mode} (exit={exit_code})"
+                )
+                not_ready = ReadinessProbe(
+                    passed=False,
+                    polls=0,
+                    duration_seconds=0.0,
+                    last_status_code=None,
+                    last_error="compose reconfigure failed",
+                )
+                self._row(auth_mode, ready=asdict(not_ready))
+                return
+
+        orchestrator_url = self.args.orchestrator_url.rstrip("/")
+        readiness = await _wait_ready(
+            self.client,
+            ready_urls=[f"{self.base_url}/readyz", f"{orchestrator_url}/readyz"],
+            timeout_seconds=self.args.ready_timeout_seconds,
+            poll_seconds=self.args.ready_poll_seconds,
+        )
+        observed_mode = await _health_mode(self.client, base_url=self.base_url)
+        if not readiness.passed:
+            self.failures.append(f"readyz failed for mode={auth_mode}")
+        if observed_mode is not None and observed_mode != auth_mode:
+            self.failures.append(
+                f"health auth_mode mismatch for mode={auth_mode} observed={observed_mode}"
+            )
+        checks = [
+            await self._check(auth_mode, endpoint, scenario)
+            for endpoint in OPERATOR_ENDPOINTS
+            for scenario in SCENARIOS
+        ]
+        self._row(auth_mode, ready=asdict(readiness), health_auth_mode=observed_mode, checks=checks)
+
+    def _row(self, auth_mode: str, **found: Any) -> None:
+        self.rows.append({"auth_mode": auth_mode, "health_auth_mode": None, "checks": [], **found})
+
+    async def _check(self, auth_mode: str, endpoint: str, scenario: str) -> dict[str, Any]:
+        expected = _expected_status(auth_mode, scenario)
+        status_code: int | None = None
+        try:
+            headers = _headers_for_scenario(
+                scenario=scenario,
+                operator_api_key=self.args.operator_api_key,
+                shared_secret=self.args.oidc_shared_secret,
+                issuer=self.args.oidc_issuer_url,
+                audience=self.args.oidc_audience,
+                required_role=self.args.oidc_required_role,
+                operator_role=self.args.oidc_operator_role,
+            )
+        except Exception as exc:
+            error: str | None = repr(exc)
+        else:
+            status_code, error = await _probe_operator_route(
+                self.client, base_url=self.base_url, endpoint=endpoint, headers=headers
+            )
+        passed = status_code == expected and error is None
+        if not passed:
+            self.failures.append(
+                f"matrix mismatch mode={auth_mode} endpoint={endpoint} "
+                f"scenario={scenario} expected={expected} observed={status_code}"
+            )
+        return {
+            "endpoint": endpoint,
+            "scenario": scenario,
+            "expected_status": expected,
+            "status_code": status_code,
+            "error": error,
+            "passed": passed,
+        }
+
+    def report(self) -> dict[str, Any]:
+        return {
+            "run_timestamp_utc": datetime.now(UTC).isoformat(),
+            "base_url": self.base_url,
+            "auth_modes": list(self.args.auth_modes),
+            "initial_health_auth_mode": self.initial_mode,
+            "compose_reconfigure": self.args.compose_reconfigure,
+            "dry_run": self.dry_run,
+            # A dry-run never verified anything, so it must not report a real
+            # pass/fail verdict — qualification_gate_summary.py's _resolve_pass_flag
+            # treats a non-bool "pass" as "ignore this run", which is exactly right
+            # here (a preview run must never count as qualification evidence).
+            "pass": None if self.dry_run else not self.failures,
+            "failure_reasons": self.failures,
+            "matrix_rows": self.rows,
+            "compose_steps": self.steps,
+        }
+
+
+def _print_summary(args: argparse.Namespace, report: dict[str, Any]) -> None:
+    print("== Operator Route Auth Matrix Qualification ==")
+    if report["dry_run"]:
+        print("mode=DRY-RUN (no containers were mutated; pass --execute to run for real)")
+    print(f"pass={report['pass']}")
+    print(f"modes={','.join(args.auth_modes)}")
+    print(f"output={args.output_file}")
+    if report["failure_reasons"]:
+        for reason in report["failure_reasons"]:
+            print(f"FAIL: {reason}")
+    elif report["dry_run"]:
+        print("DRY-RUN: no live containers/auth config were mutated")
+    else:
+        print("PASS: operator-route auth matrix checks satisfied")
+
+
+async def run(args: argparse.Namespace) -> int:
+    _fill_in_credentials(args)
     timeout = httpx.Timeout(args.http_timeout_seconds, connect=args.http_timeout_seconds)
     async with httpx.AsyncClient(timeout=timeout) as client:
-        initial_mode = await _health_mode(client, base_url=base_url)
-
+        matrix = _Matrix(args, client)
+        matrix.initial_mode = await _health_mode(client, base_url=matrix.base_url)
         if args.compose_reconfigure and not args.skip_bootstrap:
-            bootstrap_command = _compose_command(
-                args.compose_file,
-                "up",
-                "-d",
-                "redis",
-                "postgres",
-                "orchestrator",
-            )
-            if args.build_gateway:
-                bootstrap_command.append("--build")
-            bootstrap_command.append("api-gateway")
-            if dry_run:
-                print(f"DRY-RUN: would run bootstrap command: {' '.join(bootstrap_command)}")
-                compose_steps.append(
-                    {"step": "bootstrap", "dry_run": True, "command": bootstrap_command}
-                )
-            else:
-                bootstrap = _run_command(bootstrap_command)
-                compose_steps.append({"step": "bootstrap", **asdict(bootstrap)})
-                if bootstrap.exit_code != 0:
-                    report = {
-                        "run_timestamp_utc": datetime.now(UTC).isoformat(),
-                        "pass": False,
-                        "failure_reasons": [
-                            f"bootstrap command failed with exit code {bootstrap.exit_code}"
-                        ],
-                        "compose_steps": compose_steps,
-                        "matrix_rows": [],
-                    }
-                    _write_report(Path(args.output_file), report)
-                    return 1
-
-        failure_reasons: list[str] = []
-        for auth_mode in args.auth_modes:
-            row_checks: list[dict[str, Any]] = []
-            if args.compose_reconfigure:
-                configure_command = _gateway_up_command(
-                    compose_file=args.compose_file,
-                    build_gateway=args.build_gateway,
-                )
-                if dry_run:
-                    print(
-                        f"DRY-RUN: would reconfigure api-gateway to AUTH_MODE={auth_mode}: "
-                        f"{' '.join(configure_command)}"
-                    )
-                    compose_steps.append(
-                        {
-                            "step": f"configure-{auth_mode}",
-                            "dry_run": True,
-                            "command": configure_command,
-                        }
-                    )
-                    matrix_rows.append(
-                        {
-                            "auth_mode": auth_mode,
-                            "dry_run": True,
-                            "ready": None,
-                            "health_auth_mode": None,
-                            "checks": [],
-                        }
-                    )
-                    continue
-
-                configure = _run_command(
-                    configure_command,
-                    env_overrides=_gateway_env_for_mode(args, auth_mode),
-                )
-                compose_steps.append(
-                    {
-                        "step": f"configure-{auth_mode}",
-                        **asdict(configure),
-                    }
-                )
-                if configure.exit_code != 0:
-                    failure_reasons.append(
-                        f"gateway reconfigure failed for mode={auth_mode} "
-                        f"(exit={configure.exit_code})"
-                    )
-                    matrix_rows.append(
-                        {
-                            "auth_mode": auth_mode,
-                            "ready": asdict(
-                                ReadinessProbe(
-                                    passed=False,
-                                    polls=0,
-                                    duration_seconds=0.0,
-                                    last_status_code=None,
-                                    last_error="compose reconfigure failed",
-                                )
-                            ),
-                            "health_auth_mode": None,
-                            "checks": row_checks,
-                        }
-                    )
-                    continue
-
-            readiness = await _wait_ready(
-                client,
-                ready_urls=ready_urls,
-                timeout_seconds=args.ready_timeout_seconds,
-                poll_seconds=args.ready_poll_seconds,
-            )
-            observed_mode = await _health_mode(client, base_url=base_url)
-            if not readiness.passed:
-                failure_reasons.append(f"readyz failed for mode={auth_mode}")
-
-            if observed_mode is not None and observed_mode != auth_mode:
-                failure_reasons.append(
-                    f"health auth_mode mismatch for mode={auth_mode} observed={observed_mode}"
-                )
-
-            for endpoint in OPERATOR_ENDPOINTS:
-                for scenario in SCENARIOS:
-                    expected = _expected_status(auth_mode, scenario)
-                    try:
-                        headers = _headers_for_scenario(
-                            scenario=scenario,
-                            operator_api_key=args.operator_api_key,
-                            shared_secret=args.oidc_shared_secret,
-                            issuer=args.oidc_issuer_url,
-                            audience=args.oidc_audience,
-                            required_role=args.oidc_required_role,
-                            operator_role=args.oidc_operator_role,
-                        )
-                    except Exception as exc:
-                        status_code = None
-                        error = repr(exc)
-                    else:
-                        status_code, error = await _probe_operator_route(
-                            client,
-                            base_url=base_url,
-                            endpoint=endpoint,
-                            headers=headers,
-                        )
-                    passed = status_code == expected and error is None
-                    check_row = {
-                        "endpoint": endpoint,
-                        "scenario": scenario,
-                        "expected_status": expected,
-                        "status_code": status_code,
-                        "error": error,
-                        "passed": passed,
-                    }
-                    row_checks.append(check_row)
-                    if not passed:
-                        failure_reasons.append(
-                            f"matrix mismatch mode={auth_mode} endpoint={endpoint} "
-                            f"scenario={scenario} expected={expected} observed={status_code}"
-                        )
-
-            matrix_rows.append(
-                {
-                    "auth_mode": auth_mode,
-                    "ready": asdict(readiness),
-                    "health_auth_mode": observed_mode,
-                    "checks": row_checks,
+            exit_code = matrix.bootstrap()
+            if exit_code != 0:
+                reason = f"bootstrap command failed with exit code {exit_code}"
+                failed = {
+                    "run_timestamp_utc": datetime.now(UTC).isoformat(),
+                    "pass": False,
+                    "failure_reasons": [reason],
+                    "compose_steps": matrix.steps,
+                    "matrix_rows": [],
                 }
-            )
+                _write_report(Path(args.output_file), failed)
+                return 1
+        for auth_mode in args.auth_modes:
+            await matrix.check_mode(auth_mode)
+        matrix.restore()
 
-        if (
-            args.compose_reconfigure
-            and args.restore_initial_mode
-            and initial_mode in MATRIX_AUTH_MODES
-        ):
-            restore_command = _gateway_up_command(
-                compose_file=args.compose_file,
-                build_gateway=args.build_gateway,
-            )
-            if dry_run:
-                print(
-                    f"DRY-RUN: would restore api-gateway to AUTH_MODE={initial_mode}: "
-                    f"{' '.join(restore_command)}"
-                )
-                compose_steps.append(
-                    {
-                        "step": f"restore-{initial_mode}",
-                        "dry_run": True,
-                        "command": restore_command,
-                    }
-                )
-            else:
-                restore = _run_command(
-                    restore_command,
-                    env_overrides=_gateway_env_for_mode(args, initial_mode),
-                )
-                compose_steps.append({"step": f"restore-{initial_mode}", **asdict(restore)})
-
-    report = {
-        "run_timestamp_utc": datetime.now(UTC).isoformat(),
-        "base_url": base_url,
-        "auth_modes": list(args.auth_modes),
-        "initial_health_auth_mode": initial_mode,
-        "compose_reconfigure": args.compose_reconfigure,
-        "dry_run": dry_run,
-        # A dry-run never verified anything, so it must not report a real
-        # pass/fail verdict — qualification_gate_summary.py's _resolve_pass_flag
-        # treats a non-bool "pass" as "ignore this run", which is exactly right
-        # here (a preview run must never count as qualification evidence).
-        "pass": None if dry_run else not failure_reasons,
-        "failure_reasons": failure_reasons,
-        "matrix_rows": matrix_rows,
-        "compose_steps": compose_steps,
-    }
+    report = matrix.report()
     _write_report(Path(args.output_file), report)
     # A dry-run preview is not qualification evidence — don't pollute the
     # history file that qualification_gate_summary.py trends over time.
-    if args.history_file and not dry_run:
+    if args.history_file and not matrix.dry_run:
         _append_jsonl(
             Path(args.history_file),
             {
@@ -584,21 +567,8 @@ async def run(args: argparse.Namespace) -> int:
                 "output_file": args.output_file,
             },
         )
-
-    print("== Operator Route Auth Matrix Qualification ==")
-    if dry_run:
-        print("mode=DRY-RUN (no containers were mutated; pass --execute to run for real)")
-    print(f"pass={report['pass']}")
-    print(f"modes={','.join(args.auth_modes)}")
-    print(f"output={args.output_file}")
-    if failure_reasons:
-        for reason in failure_reasons:
-            print(f"FAIL: {reason}")
-    elif dry_run:
-        print("DRY-RUN: no live containers/auth config were mutated")
-    else:
-        print("PASS: operator-route auth matrix checks satisfied")
-    return 0 if dry_run else (0 if report["pass"] else 1)
+    _print_summary(args, report)
+    return 0 if matrix.dry_run or report["pass"] else 1
 
 
 def parse_args() -> argparse.Namespace:

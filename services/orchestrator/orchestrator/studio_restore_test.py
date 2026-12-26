@@ -22,10 +22,10 @@ from typing import Any, Final
 import psycopg
 from psycopg import conninfo, sql
 
-from . import migrations, storage_audit, studio_backup
+from . import backup_database, backup_files, migrations, storage_audit, studio_backup
+from .backup_files import BackupError
 from .settings import Settings
 from .storage_core import db_connect
-from .studio_backup import BackupError
 
 LOGGER = logging.getLogger(__name__)
 
@@ -109,15 +109,15 @@ def _sample(media: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _check_media(folder: Any, manifest: dict[str, Any]) -> int:
     """Every file is there with its size, and a sample has the right contents."""
     for item in manifest["media"]:
-        path = studio_backup.media_file(folder, manifest, item)
-        if not studio_backup.is_whole(path, item["bytes"]):
+        path = backup_files.media_file(folder, manifest, item)
+        if not backup_files.is_whole(path, item["bytes"]):
             _set_aside(path)
             raise BackupError(f"a media file of the backup is missing or cut off ({item['key']})")
     sample = _sample(manifest["media"])
     for item in sample:
-        studio_backup.go_on()
-        path = studio_backup.media_file(folder, manifest, item)
-        if not studio_backup.is_right(path, item["sha256"]):
+        backup_files.go_on()
+        path = backup_files.media_file(folder, manifest, item)
+        if not backup_files.is_right(path, item["sha256"]):
             _set_aside(path)
             raise BackupError(f"a media file of the backup is damaged ({item['key']})")
     return len(sample)
@@ -125,7 +125,7 @@ def _check_media(folder: Any, manifest: dict[str, Any]) -> int:
 
 def _set_aside(path: Any) -> None:
     """Take a damaged file out of the pool: the next backup copies it from the studio again."""
-    if path.parent.parent.name != studio_backup.POOL or not path.exists():
+    if path.parent.parent.name != backup_files.POOL or not path.exists():
         return
     try:
         path.replace(path.with_name(f"{path.name}.damaged"))
@@ -147,7 +147,7 @@ def run(settings: Settings) -> dict[str, Any]:
     database = manifest["database"]
     with scratch_database(settings) as scratch:
         migrations.apply_migrations(scratch, connect=db_connect)
-        rows = studio_backup.load_database(scratch, folder / "database", database)
+        rows = backup_database.load_database(scratch, folder / "database", database)
         for item in database["tables"]:
             if rows.get(item["table"], item["rows"]) != item["rows"]:
                 raise BackupError(

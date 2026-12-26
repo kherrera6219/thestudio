@@ -8,7 +8,16 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from . import job_stop, storage_spend, studio_intake, studio_render, work_pools
+from . import (
+    job_stop,
+    render_client,
+    storage_assets,
+    storage_shots,
+    storage_spend,
+    studio_intake,
+    studio_media,
+    work_pools,
+)
 from . import storage_productions as sp
 from .spend_settling import finish
 from .studio import activity, edit
@@ -27,7 +36,7 @@ async def review_cut(
     production_id: str,
     master_asset_id: str,
     *,
-    client: studio_render.RenderClient,
+    client: render_client.RenderClient,
 ) -> dict[str, Any]:
     """Review one master and keep the notes as ``metadata.final_review``.
 
@@ -63,12 +72,12 @@ async def _review(
     settings: Any,
     production_id: str,
     master_asset_id: str,
-    client: studio_render.RenderClient,
+    client: render_client.RenderClient,
     report: dict[str, Any],
 ) -> None:
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     masters = await asyncio.to_thread(
-        sp.list_assets, settings, production_id, kind="master", limit=None
+        storage_assets.list_assets, settings, production_id, kind="master", limit=None
     )
     master = next((m for m in masters if m["asset_id"] == master_asset_id), None)
     if production is None or master is None:
@@ -78,7 +87,7 @@ async def _review(
     if int(metadata.get("bytes") or 0) > rules.MAX_MASTER_BYTES:
         report["reason"] = "the master is too large to review in one piece"
         return
-    data = await work_pools.media(studio_render.load_bytes, settings, str(master["uri"]))
+    data = await work_pools.media(studio_media.load_bytes, settings, str(master["uri"]))
     sampled = await client.keyframes(
         {
             "name": edit.input_name(master_asset_id, str(master["uri"])),
@@ -93,7 +102,7 @@ async def _review(
     hears = recommendation.get("provider") == "gemini"
     audio = str(sampled.get("audio_b64") or "") if hears else ""
     brief = directed_brief(production)
-    plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     raw, model = await studio_intake._call_json(
         MIX_REVIEWER_AGENT_ID,
         rules.build_mix_prompt(

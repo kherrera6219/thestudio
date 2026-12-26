@@ -20,7 +20,6 @@ def configure_tracing(app: Any, *, service_name: str) -> bool:
         from opentelemetry import trace
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-        from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
         from opentelemetry.sdk.resources import Resource
         from opentelemetry.sdk.trace import TracerProvider
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -40,11 +39,6 @@ def configure_tracing(app: Any, *, service_name: str) -> bool:
         FastAPIInstrumentor.instrument_app(app, excluded_urls="/health,/readyz,/metrics")
     except Exception as exc:
         LOGGER.warning("fastapi tracing instrumentation skipped: %s", exc)
-
-    try:
-        HTTPXClientInstrumentor().instrument()
-    except Exception as exc:
-        LOGGER.warning("httpx tracing instrumentation skipped: %s", exc)
 
     LOGGER.info("tracing configured for %s via %s", service_name, endpoint)
     return True

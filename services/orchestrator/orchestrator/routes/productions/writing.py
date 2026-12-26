@@ -7,12 +7,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from ... import storage_assets, storage_shots, studio_direction, studio_intake, studio_writing
 from ... import storage_productions as sp
-from ... import (
-    studio_direction,
-    studio_intake,
-    studio_writing,
-)
 from ...auth import AuthContext
 from ...studio import activity, rights
 from ...studio import script as sc
@@ -83,7 +79,7 @@ async def _creative_plan(
     if isinstance(stored, dict) and stored.get("plan") and stored.get("brief_digest") == digest:
         return stored
     series = str(brief_dict.get("series") or "")
-    guide = await call(request, sp.series_style_guide, series, pid) if series else None
+    guide = await call(request, storage_assets.series_style_guide, series, pid) if series else None
     direction = await with_vault(
         payload.vault, lambda: studio_direction.prepare(brief_dict, series_guide=guide)
     )
@@ -138,7 +134,7 @@ async def _write_script(
         await call(request, sp.update_production, pid, metadata={"script": record})
         return {"production_id": pid, **record}
 
-    plan = await call(request, sp.replace_shot_plan, pid, result.raw_scenes)
+    plan = await call(request, storage_shots.replace_shot_plan, pid, result.raw_scenes)
     brief = directed_brief({**current, "metadata": {"direction": direction}})
     estimate = sc.reestimate(result.scenes, brief, studio_intake.studio_rates())
     cap = current.get("cost_cap_usd")

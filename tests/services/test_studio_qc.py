@@ -25,12 +25,17 @@ shoot_plan = importlib.import_module("orchestrator.studio.shoot")
 shots_mod = importlib.import_module("orchestrator.studio.shots")
 brief_mod = importlib.import_module("orchestrator.studio.brief")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_takes = importlib.import_module("orchestrator.storage_takes")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 studio_qc = importlib.import_module("orchestrator.studio_qc")
+studio_shot_review = importlib.import_module("orchestrator.studio_shot_review")
 studio_render = importlib.import_module("orchestrator.studio_render")
+render_client = importlib.import_module("orchestrator.render_client")
 studio_benchmark = importlib.import_module("orchestrator.studio_benchmark")
 gen = importlib.import_module("orchestrator.studio_generation")
 llm = importlib.import_module("orchestrator.llm_delegation")
 worker = importlib.import_module("render_worker.main")
+tools = importlib.import_module("render_worker.tools")
 measure = importlib.import_module("render_worker.measure")
 
 from test_studio_productions import client, db, pg_dsn  # noqa: F401
@@ -248,9 +253,9 @@ def test_worker_keyframes(tmp_path) -> None:
 
 def test_worker_keyframe_edges(monkeypatch) -> None:
     api = TestClient(worker.app)
-    monkeypatch.setattr(worker, "tools", lambda: {"ffmpeg": None, "ffprobe": None})
+    monkeypatch.setattr(tools, "installed", lambda: {"ffmpeg": None, "ffprobe": None})
     assert api.post("/keyframes", json={"name": "a.mp4", "data": "AA=="}).status_code == 503
-    monkeypatch.setattr(worker, "tools", lambda: {"ffmpeg": "ffmpeg", "ffprobe": "ffprobe"})
+    monkeypatch.setattr(tools, "installed", lambda: {"ffmpeg": "ffmpeg", "ffprobe": "ffprobe"})
     import subprocess
 
     def silent_video(argv, **kwargs):
@@ -260,7 +265,7 @@ def test_worker_keyframe_edges(monkeypatch) -> None:
             )
         return subprocess.CompletedProcess(argv, 1, "", "no frame")
 
-    monkeypatch.setattr(worker, "run_tool", silent_video)
+    monkeypatch.setattr(tools, "run_tool", silent_video)
     failed = api.post("/keyframes", json={"name": "a.mp4", "data": "AA=="})
     assert failed.status_code == 422 and "no frames" in failed.json()["detail"]
     assert measure.keyframe_times(None, 3) == [0.0]
@@ -309,7 +314,7 @@ class _Studio:
         }
 
     async def model(self, **kwargs):
-        if kwargs["agent_id"] == studio_qc.CREATIVE_QC_AGENT_ID:
+        if kwargs["agent_id"] == studio_shot_review.CREATIVE_QC_AGENT_ID:
             sid = re.search(r"Shot (s\d+):", kwargs["prompt"]).group(1)
             assert "[data:image/jpeg;base64,AAAA]" in kwargs["prompt"]
             n = self.reviews.get(sid, 0)
@@ -353,9 +358,9 @@ def test_qc_redoes_failures_and_escalates_safety(db, storage, monkeypatch) -> No
     assert studio.reviews == {"s0": 1, "s1": 2, "s2": 1, "s3": 2}
     redone = [r.prompt for r in provider.requests if "Fix from review: show the star" in r.prompt]
     assert len(redone) == 2  # s1 and s3 both carried s-specific feedback the first time
-    plan = {s["id"]: s for s in sp.get_shot_plan(None, pid)[0]["shots"]}
+    plan = {s["id"]: s for s in storage_shots.get_shot_plan(None, pid)[0]["shots"]}
     assert plan["s2"]["status"] == "rejected" and plan["s1"]["metadata"]["qc"]["verdict"] == "pass"
-    takes = sp.list_takes(None, pid, "s1")
+    takes = storage_takes.list_takes(None, pid, "s1")
     assert takes[0]["review_notes"].startswith("QC redo") and takes[-1]["score"] == 8.5
     assert sp.get_production(None, pid)["metadata"]["qc"]["counts"]["escalate"] == 1
 
@@ -369,8 +374,8 @@ def test_one_unreadable_clip_does_not_stop_the_review(db, storage, monkeypatch) 
     read = studio.keyframes
     answers: list[Exception | None] = [
         None,
-        studio_render.UnreadableMedia("no picture"),
-        studio_render.RenderFailed("render worker answered 504"),
+        render_client.UnreadableMedia("no picture"),
+        render_client.RenderFailed("render worker answered 504"),
     ]
 
     async def keyframes(payload):
@@ -383,15 +388,15 @@ def test_one_unreadable_clip_does_not_stop_the_review(db, storage, monkeypatch) 
     assert report["status"] == "needs_decision"
     assert report["counts"]["pass"] == 2 and report["counts"]["unreviewed"] == 2
     assert [d["shot_id"] for d in report["decisions"]] == ["s1", "s2"]
-    status = {s["id"]: s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]}
+    status = {s["id"]: s["status"] for s in storage_shots.get_shot_plan(None, pid)[0]["shots"]}
     # The broken clip is filmed again when a person carries on; the other is only read again.
     assert status == {"s0": "generated", "s1": "rejected", "s2": "generated", "s3": "generated"}
 
     async def unreachable(payload):
-        raise studio_render.RenderUnavailable("down")
+        raise render_client.RenderUnavailable("down")
 
     studio.keyframes = unreachable
-    with pytest.raises(studio_render.RenderUnavailable):
+    with pytest.raises(render_client.RenderUnavailable):
         asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio, registry=registry))
 
 
@@ -422,7 +427,7 @@ def test_a_broken_run_is_logged_and_explained(client, db, storage, monkeypatch, 
     assert "KeyError" in run_with(KeyError("scenes"))
     logged = [r for r in caplog.records if r.exc_info and pid in r.getMessage()]
     assert logged and logged[0].exc_info[0] is KeyError
-    assert run_with(studio_render.RenderFailed("bad clip")) == "bad clip"
+    assert run_with(render_client.RenderFailed("bad clip")) == "bad clip"
     assert "secret" not in run_with(OSError("postgres://user:secret@db"))
 
 
@@ -458,7 +463,7 @@ def test_production_run_stops_for_people(db, storage, monkeypatch) -> None:
 
 def test_qc_guards_and_unreviewed(db, storage, monkeypatch) -> None:
     async def broken(**kwargs):
-        if kwargs["agent_id"] == studio_qc.CREATIVE_QC_AGENT_ID:
+        if kwargs["agent_id"] == studio_shot_review.CREATIVE_QC_AGENT_ID:
             raise RuntimeError("model down")
         return {"flags": []}, "gemini", "g", "r"
 
@@ -500,7 +505,7 @@ def _locked_api(client) -> str:
     sp.lock_production_brief(None, pid, cost_estimate_usd=10, cost_cap_usd=40)
     from test_studio_shoot import _plan
 
-    sp.replace_shot_plan(None, pid, _plan())
+    storage_shots.replace_shot_plan(None, pid, _plan())
     return pid
 
 
@@ -508,10 +513,10 @@ def test_qc_and_produce_routes(client, db, storage, monkeypatch) -> None:
     studio = _Studio()
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")
-    monkeypatch.delenv(studio_render.RENDER_URL_ENV, raising=False)
+    monkeypatch.delenv(render_client.RENDER_URL_ENV, raising=False)
     pid = _locked_api(client)
     assert client.post(f"/internal/productions/{pid}/produce", json={}).status_code == 503
-    monkeypatch.setattr(studio_render, "default_client", lambda: studio)
+    monkeypatch.setattr(render_client, "default_client", lambda: studio)
     monkeypatch.setattr(gen, "registry_for", lambda vault: _registry(_Provider()))
     assert client.post(f"/internal/productions/{pid}/qc", json={}).status_code == 409
     assert client.post("/internal/productions/missing/qc", json={}).status_code == 404
@@ -540,14 +545,14 @@ def test_qc_and_produce_routes(client, db, storage, monkeypatch) -> None:
 
 
 def test_start_errors_map_to_http(client, db, storage, monkeypatch) -> None:
-    monkeypatch.setattr(studio_render, "default_client", lambda: _Studio())
+    monkeypatch.setattr(render_client, "default_client", lambda: _Studio())
     monkeypatch.setattr(gen, "registry_for", lambda vault: _registry(_Provider()))
     pid = _locked_api(client)
     for exc, code in (
         (LookupError("gone"), 404),
         (sp.pr.ProductionError("no"), 409),
-        (studio_render.RenderUnavailable("down"), 503),
-        (studio_render.RenderFailed("bad"), 502),
+        (render_client.RenderUnavailable("down"), 503),
+        (render_client.RenderFailed("bad"), 502),
     ):
 
         async def boom(*args, _exc=exc, **kwargs):
@@ -617,7 +622,7 @@ def test_runs_see_the_callers_vault(client, db, storage, monkeypatch) -> None:
     monkeypatch.setattr(studio_qc, "run_qc", recorder("qc"))
     monkeypatch.setattr(studio_qc, "run_production", recorder("produce"))
     monkeypatch.setattr(studio_benchmark, "run_benchmark", recorder("bench"))
-    monkeypatch.setattr(studio_render, "default_client", lambda: _Studio())
+    monkeypatch.setattr(render_client, "default_client", lambda: _Studio())
     pid = _locked_api(client)
     vault = {"gemini_api_key": "sk-secret-value"}
     sp.update_production(None, pid, status="in_production")
@@ -663,10 +668,10 @@ def test_qc_compares_models_and_the_cut_uses_the_winner(db, storage, monkeypatch
     assert len(by_shot["s1"]["entries"]) == 2
     assert by_shot["s0"]["winner_provider"] == "gemini" and by_shot["s0"]["winner_asset_id"] is None
     assert report["model_wins"]["gemini/test"]["long"] >= 1
-    takes = sp.list_takes(None, pid, "s0")
+    takes = storage_takes.list_takes(None, pid, "s0")
     assert [t["provider"] for t in takes] == ["gemini", "xai", "gemini"]  # the redo stays on Gemini
-    plan = sp.get_shot_plan(None, pid)
-    chosen = studio_render._selected_assets(None, pid, plan)
-    s1_takes = sp.list_takes(None, pid, "s1")
+    plan = storage_shots.get_shot_plan(None, pid)
+    chosen = storage_takes.selected_assets(None, pid, plan)
+    s1_takes = storage_takes.list_takes(None, pid, "s1")
     assert chosen["s1"] == next(t["asset_id"] for t in s1_takes if t["provider"] == "gemini")
     assert "s0" not in chosen

@@ -1,17 +1,30 @@
+"""Who may call a route."""
+
 from __future__ import annotations
 
-# Auth dependency callables are imported from the parent main module.
-# They are defined there before the routers are loaded, so the circular
-# import resolves correctly.  Tests patch orchestrator.main.INTERNAL_AUTH /
-# orchestrator.main.MUTATION_AUTH and FastAPI's dependency_overrides uses
-# the callable object as the key, so both must refer to the same objects.
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import Depends
 
-# Lazy re-export so other modules can do: from .routes._deps import INTERNAL_AUTH_DEP
-# The actual callables come from ..main to ensure object identity with test overrides.
-from ..main import ADMIN_AUTH, INTERNAL_AUTH, MAINTENANCE_AUTH, MUTATION_AUTH, READ_AUTH
+from ..auth import AuthContext, require_roles
+from ..boot import SETTINGS
+
+# FastAPI's dependency_overrides uses the callable as the key, so tests take these very objects.
+MUTATION_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"mutate", "admin", "worker"}
+)
+INTERNAL_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"internal", "admin", "worker"}
+)
+READ_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"read", "mutate", "admin", "worker", "internal"}
+)
+# Backups, restores and diagnostics: the gateway, which asked for an administrator, or one.
+MAINTENANCE_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"maintenance", "admin"}
+)
+ADMIN_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(SETTINGS, {"admin"})
 
 MUTATION_AUTH_DEP: Any = Depends(MUTATION_AUTH)
 INTERNAL_AUTH_DEP: Any = Depends(INTERNAL_AUTH)

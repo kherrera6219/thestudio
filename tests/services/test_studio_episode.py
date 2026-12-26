@@ -21,6 +21,8 @@ brief_mod = importlib.import_module("orchestrator.studio.brief")
 records = importlib.import_module("orchestrator.studio.production_records")
 mp = importlib.import_module("orchestrator.studio.media_providers")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 writing = importlib.import_module("orchestrator.studio_writing")
 package = importlib.import_module("orchestrator.studio_package")
 render = importlib.import_module("orchestrator.studio_render")
@@ -397,13 +399,13 @@ EP_PLAN = [
 def _episode(storage, frame: bytes, *, frames: bool = True) -> str:
     pid = sp.create_production(None, title="Paper Boat", brief=dict(EPISODE))["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=5, cost_cap_usd=20)
-    sp.replace_shot_plan(None, pid, EP_PLAN)
+    storage_shots.replace_shot_plan(None, pid, EP_PLAN)
     sp.update_production(None, pid, status="in_production")
     if frames:
         for n in range(3):
             key = f"productions/{pid}/image/s{n}.png"
             storage[key] = frame
-            sp.record_asset(
+            storage_assets.record_asset(
                 None,
                 pid,
                 kind="image",
@@ -422,7 +424,7 @@ def test_run_render_episode_with_chapters_and_cutdowns(db, storage, media) -> No
     pid = _episode(storage, media["frame.png"])
     key = f"productions/{pid}/music/score.wav"
     storage[key] = media["score.wav"]
-    sp.record_asset(
+    storage_assets.record_asset(
         None,
         pid,
         kind="music",
@@ -432,7 +434,11 @@ def test_run_render_episode_with_chapters_and_cutdowns(db, storage, media) -> No
         provider="gemini",
         model="lyria",
     )
-    assert [s["chapter"] for s in sp.get_shot_plan(None, pid)] == ["Launch", "Lamps", "Home"]
+    assert [s["chapter"] for s in storage_shots.get_shot_plan(None, pid)] == [
+        "Launch",
+        "Lamps",
+        "Home",
+    ]
     report = asyncio.run(render.run_render(None, pid, client=_worker_client()))
     assert report["status"] == "in_review", report
     assert [c["title"] for c in report["chapters"]] == ["Launch", "Lamps", "Home"]
@@ -440,7 +446,7 @@ def test_run_render_episode_with_chapters_and_cutdowns(db, storage, media) -> No
     assert report["chapter_issues"] == []
     assert [c["role"] for c in report["cutdowns"]] == ["cutdown-1", "cutdown-2"]
     assert all(c["passed"] and c["aspect_ratio"] == "9:16" for c in report["cutdowns"])
-    masters = {m["role"]: m for m in sp.list_assets(None, pid, kind="master")}
+    masters = {m["role"]: m for m in storage_assets.list_assets(None, pid, kind="master")}
     assert set(masters) == {"youtube", "cutdown-1", "cutdown-2"}
     assert len(masters["youtube"]["metadata"]["measurements"]["chapters"]) == 3
     assert masters["cutdown-1"]["metadata"]["cutdown"]["label"].startswith("Teaser")
@@ -461,7 +467,7 @@ def test_run_production_packages_an_episode(db, storage, monkeypatch) -> None:
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     pid = sp.create_production(None, title="Paper Boat", brief=dict(EPISODE))["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=5, cost_cap_usd=40)
-    sp.replace_shot_plan(
+    storage_shots.replace_shot_plan(
         None,
         pid,
         [
@@ -477,7 +483,7 @@ def test_run_production_packages_an_episode(db, storage, monkeypatch) -> None:
     assert report["thumbnail"]["status"] == "generated"
     assert [c["title"] for c in report["render"]["chapters"]] == ["Launch", "Lamps", "Home"]
     assert len(report["render"]["cutdowns"]) == 2 and studio.renders == 3
-    thumbs = sp.list_assets(None, pid, kind="image")
+    thumbs = storage_assets.list_assets(None, pid, kind="image")
     thumb = next(a for a in thumbs if a["role"] == "thumbnail")
     request = next(r for r in provider.requests if "Thumbnail still" in r.prompt)
     assert request.aspect_ratio == "16:9" and request.options["reference_images"]
@@ -493,7 +499,9 @@ def test_thumbnail_falls_back_to_a_storyboard_frame(db, storage, monkeypatch) ->
     pid = _episode(storage, b"\x89PNG frame")
     made = asyncio.run(package.make_thumbnail(None, pid, {}))
     assert made["status"] == "storyboard" and "Gemini" in made["reason"]
-    thumb = next(a for a in sp.list_assets(None, pid, kind="image") if a["role"] == "thumbnail")
+    thumb = next(
+        a for a in storage_assets.list_assets(None, pid, kind="image") if a["role"] == "thumbnail"
+    )
     assert thumb["metadata"]["source"] == "storyboard" and thumb["shot_id"] == "s0"
 
     class _Refuses(_Provider):

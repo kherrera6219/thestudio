@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from . import job_stop, studio_generation
+from . import job_stop, storage_assets, storage_shots, studio_generation
 from . import storage_productions as sp
 from .studio import activity, narration
 from .studio.brief import normalize_brief
@@ -49,8 +49,10 @@ async def run_narration(
         raise LookupError("production not found")
     raw_brief = production.get("brief") or {}
     brief = normalize_brief({"title": production["title"], **raw_brief})[0]
-    plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
-    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=None)
+    plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
+    assets = await asyncio.to_thread(
+        storage_assets.list_assets, settings, production_id, limit=None
+    )
     have = _have_lines(assets)
     voice = narration.narrator_voice(raw_brief)
     jobs = narration.narration_jobs(plan, brief, have, voice=voice)

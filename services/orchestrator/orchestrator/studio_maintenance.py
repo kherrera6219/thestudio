@@ -26,9 +26,11 @@ from typing import Any, Final
 from shared_runtime import config, reference
 
 from . import (
+    backup_files,
     idempotency,
     job_keeper,
     storage_agents,
+    storage_job_views,
     storage_jobs,
     storage_upkeep,
     studio_backup,
@@ -75,9 +77,7 @@ async def _empty_trash(app: Any) -> dict[str, Any]:
         for name in done:
             done[name] += step[name]
         if step["failed"]:
-            raise studio_backup.BackupError(
-                "some files of deleted productions could not be deleted"
-            )
+            raise backup_files.BackupError("some files of deleted productions could not be deleted")
         if not step["more"]:
             return done
 
@@ -98,7 +98,7 @@ async def _clean_media(app: Any) -> dict[str, Any]:
         settings, choice["days"], lambda pid: _holding_film(app, pid)
     )
     if done["failed"]:
-        raise studio_backup.BackupError(f"{done['failed']} media files could not be deleted")
+        raise backup_files.BackupError(f"{done['failed']} media files could not be deleted")
     return done
 
 
@@ -147,7 +147,7 @@ def is_on() -> bool:
 
 def _describe(kind: str, exc: Exception) -> str:
     """For a person; other failures may hold connection details, which stay in the log."""
-    if isinstance(exc, studio_backup.BackupError | storage_policy.PolicyInvalid):
+    if isinstance(exc, backup_files.BackupError | storage_policy.PolicyInvalid):
         return str(exc)
     name = storage_jobs.MAINTENANCE_NAMES.get(kind, kind)
     return f"the {name} stopped ({type(exc).__name__}); the service log has details"
@@ -176,7 +176,7 @@ async def begin(
 
     async def _run() -> None:
         reference.current.set(held.job.request_id)  # this task's own context
-        studio_backup.stop_signal.set(stop)
+        backup_files.stop_signal.set(stop)
         try:
             result = await work()
             if task is not None and not held.lost:
@@ -212,7 +212,7 @@ async def begin(
 
 def _is_busy(settings: Any) -> bool:
     """Whether a film is being worked on, or anything else holds the studio."""
-    return bool(storage_jobs.running_jobs(settings))
+    return bool(storage_job_views.running_jobs(settings))
 
 
 async def run_due(app: Any) -> list[str]:
@@ -271,7 +271,7 @@ def overview(settings: Any, *, restoring: bool = False) -> dict[str, Any]:
     ``restoring``: a restore holds the table of jobs right now, and nothing else runs.
     """
     known = storage_upkeep.load(settings)
-    running = [] if restoring else storage_jobs.running_jobs(settings)
+    running = [] if restoring else storage_job_views.running_jobs(settings)
     kinds = {job["kind"] for job in running if job["production_id"] is None}
     tasks = []
     for task in _TASKS:

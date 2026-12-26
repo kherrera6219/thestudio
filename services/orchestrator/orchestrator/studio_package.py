@@ -16,6 +16,8 @@ from typing import Any
 
 from . import (
     job_stop,
+    storage_assets,
+    storage_shots,
     storage_spend,
     studio_generation,
     studio_jobs,
@@ -61,7 +63,7 @@ def _fallback(
     )
     if frame is None:
         return None
-    return sp.record_asset(
+    return storage_assets.record_asset(
         settings,
         production_id,
         kind="image",
@@ -90,12 +92,14 @@ async def make_thumbnail(
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     if production is None:
         raise LookupError("production not found")
-    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=None)
+    assets = await asyncio.to_thread(
+        storage_assets.list_assets, settings, production_id, limit=None
+    )
     existing = _newest(assets, episode.THUMBNAIL_ROLE)
     if existing is not None and not force:
         return {"status": "existing", "asset_id": existing["asset_id"]}
     brief = directed_brief(production)
-    plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     shot = episode.thumbnail_shot(plan)
     shot_id = str((shot or {}).get("id") or "")
     refs = plan_rules.shot_references(

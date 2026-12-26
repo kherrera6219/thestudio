@@ -1,8 +1,8 @@
 # Protocol Envelopes
 
 Document number: TS-3.08
-Document version: 2.1
-Last updated: 2026-12-25
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Maintainers, AI coding agents, and anyone building a bus consumer
 
@@ -15,7 +15,7 @@ pipeline; this document says what still flows and what the contracts are.
 
 | | **Event envelope** | **Bus message envelope** |
 |---|---|---|
-| Schema | `schemas/event.envelope.schema.json` | `MessageEnvelope` in `services/protocol-bus-mcp/protocol_bus/mcp_server.py` |
+| Schema | `schemas/event.envelope.schema.json` | `MessageEnvelope` in `services/protocol-bus-mcp/protocol_bus/messages.py` |
 | Written by | `heartbeat_service.py` (role heartbeats and state changes) | `POST /send` on protocol-bus-mcp, through `orchestrator/protocol_bus_producer.py` |
 | Validated by | `shared_runtime.protocol.validate_envelope` and `EnvelopeValidator` (`orchestrator/protocol.py`) | Pydantic models, `extra="forbid"`, `strict=True` |
 | Carries today | `agent.heartbeat` and `agent.state.changed` telemetry | Rho lane traffic-control messages |
@@ -36,7 +36,7 @@ Required fields, all of them (`additionalProperties: false`):
 | `event_id` | `evt-<uuid4>` |
 | `topic` | Must be a member of `protocol/topics.yaml`. Enforced outside the schema |
 | `timestamp` | RFC 3339, **timezone required** — enforced explicitly, not only by `format` |
-| `producer` | `settings.producer_name` |
+| `producer` | `orchestrator-runtime`, or the `producer` in the heartbeat's metadata |
 | `correlation_id` | The role id for heartbeat telemetry (see §4) |
 | `payload_ref` | Must match `^registry://` |
 | `schema` | `agents.telemetry.v1` for the only envelopes written today |
@@ -45,51 +45,12 @@ Required fields, all of them (`additionalProperties: false`):
 The envelope carries **no payload** — only a `payload_ref` pointing at where the
 data lives. This is deliberate and should not be changed to inline payloads.
 
-## 3. Priority — the reconciled vocabulary (UPG-22)
+## 3. Priority
 
-The two transports historically disagreed, and the event schema rejected the
-bus's vocabulary outright. That was **a live failure mode, not a cosmetic
-mismatch**: `DEFAULT_EVENT_PRIORITY` is operator-settable and was written through
-unvalidated, so setting it to `normal` — the natural thing to type, since the bus
-`/send` API uses lowercase — made **every state envelope fail
-validation**.
-
-The fix is additive in both directions:
-
-- `schemas/event.envelope.schema.json` now accepts **all six** values, so no
-  previously-valid envelope became invalid and no in-flight event is rejected.
-- Writers normalise through `shared_runtime.protocol.to_event_priority`, so what
-  is written stays in the canonical `NORMAL`/`HIGH` vocabulary.
-- An unrecognised value raises `ProtocolValidationError` at the write site rather
-  than silently downgrading priority.
-
-### Mapping
-
-| Bus value | Event value | | Event value | Bus value |
-|---|---|---|---|---|
-| `low` | `NORMAL` | | `NORMAL` | `normal` |
-| `normal` | `NORMAL` | | `HIGH` | `high` |
-| `high` | `HIGH` | | | |
-| `critical` | `HIGH` | | | |
-
-`low` and `critical` have **no event-envelope equivalent** and survive only on the
-bus transport. Round-tripping `critical` through the event vocabulary yields
-`high`, not `critical` — the mapping is lossy in that direction by design, because
-the event transport has never distinguished more than two levels.
-
-### Helpers
-
-```python
-from shared_runtime.protocol import (
-    EVENT_PRIORITIES,      # ("NORMAL", "HIGH")
-    BUS_PRIORITIES,        # ("low", "normal", "high", "critical")
-    to_event_priority,     # any vocabulary -> NORMAL | HIGH
-    to_bus_priority,       # any vocabulary -> low | normal | high | critical
-)
-```
-
-Both are idempotent on already-canonical values, which is what keeps existing
-configurations byte-identical.
+The two transports use different words for how urgent a message is. The event schema accepts both,
+so an older stream stays valid; the studio itself writes `NORMAL`, and `HIGH` when a
+role is in `ERROR`. The bus accepts `low`, `normal`,
+`high` and `critical`.
 
 **Nothing routes on priority today.** It is recorded, never dispatched on. Any
 future change that makes priority load-bearing must first decide which vocabulary
@@ -117,8 +78,8 @@ the payload, not match by equality.
 |---|---|---|---|
 | Rho (ρ) | `llm_delegation/transport.py` on an HTTP 429 from a text provider | Orchestrator's protocol bus consumer (`main.py`, `_handle_rho_traffic_control`) | It is logged; the call itself waits and retries |
 
-The other lanes (alpha, beta, delta, sigma, omega) still exist on the bus and have
-producer helpers in `protocol_bus_producer.py`, but nothing in theStudio sends on them.
+The other lanes (alpha, beta, delta, sigma, omega) still exist on the bus, but nothing in
+theStudio sends on them.
 The orchestrator subscribes as `AGENT-03-BROKER`, an identity left from theFactory's
 roster. The operations summary (`/internal/operations/summary`, `lane_activity`) and the console's
 protocol bus page show per-lane activity.
@@ -139,7 +100,6 @@ protocol bus page show per-lane activity.
 
 - [runbooks/protocol_bus_incident_runbook.md](runbooks/protocol_bus_incident_runbook.md)
 - [SCHEMA_REGISTRY_AND_VERSIONING.md](SCHEMA_REGISTRY_AND_VERSIONING.md)
-- Contract tests: `tests/services/test_envelope_schema_contract.py`,
-  `tests/services/test_envelope_priority_normalisation_unit.py`
+- Contract tests: `tests/services/test_envelope_schema_contract.py`
 - theFactory's version of this document, with the mission and pod lane map:
   [archive/factory-era/PROTOCOL_ENVELOPES_FACTORY_2026-12-18.md](archive/factory-era/PROTOCOL_ENVELOPES_FACTORY_2026-12-18.md)

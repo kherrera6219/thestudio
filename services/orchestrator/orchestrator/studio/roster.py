@@ -1,13 +1,11 @@
 """Studio agent roster.
 
-The roster reuses theFactory's ``AgentDefinition`` record and its category
-vocabulary so the existing registry, heartbeat and routing code can load it:
+The categories:
 
 - ``interface`` / ``executive`` — Producer and Director.
 - ``pod_manager``  — a department head (a "pod" is now a department).
 - ``pod_audit``    — a department reviewer.
-- ``specialist``   — a craft specialist. Shot specialists are one per video
-  model, the way theFactory had one specialist per programming language.
+- ``specialist``   — a craft specialist; there is one shot specialist per video model.
 - ``support``      — cross-cutting roles (cost, legal, QC, packaging).
 """
 

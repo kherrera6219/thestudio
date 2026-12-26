@@ -19,11 +19,13 @@ from typing import Any
 from shared_runtime import config
 
 from . import (
+    storage_assets,
     storage_audit,
     storage_changes,
+    storage_shots,
     storage_spend,
+    storage_takes,
     studio_intake,
-    studio_render,
     studio_takes,
 )
 from . import storage_productions as sp
@@ -222,10 +224,12 @@ async def make_plan(
     notes = changes.open_notes(production["metadata"])
     if not notes:
         raise ProductionError("there are no notes waiting")
-    shot_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
-    assets = await asyncio.to_thread(sp.list_assets, settings, production_id, limit=None)
+    shot_plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
+    assets = await asyncio.to_thread(
+        storage_assets.list_assets, settings, production_id, limit=None
+    )
     selected = await asyncio.to_thread(
-        studio_render._selected_assets, settings, production_id, shot_plan
+        storage_takes.selected_assets, settings, production_id, shot_plan
     )
     masters = [a for a in assets if a["kind"] == "master"]
     rows = changes.shot_rows(shot_plan, _screened_master(masters, notes))

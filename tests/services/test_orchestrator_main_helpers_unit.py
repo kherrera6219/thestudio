@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 orchestrator_main = importlib.import_module("orchestrator.main")
+heartbeat_service = importlib.import_module("orchestrator.heartbeat_service")
+readiness = importlib.import_module("orchestrator.readiness")
 orchestrator_models = importlib.import_module("orchestrator.models")
 orchestrator_heartbeat = importlib.import_module("orchestrator.heartbeat_service")
 orchestrator_internal = importlib.import_module("orchestrator.routes.internal")
@@ -38,10 +40,8 @@ def test_readyz_covers_optional_dependency_failures(monkeypatch) -> None:
         async def _runtime_ready(_app: Any) -> tuple[bool, bool]:
             return True, True
 
-        monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
-        monkeypatch.setattr(
-            orchestrator_main.object_store, "object_storage_ready", lambda *_: False
-        )
+        monkeypatch.setattr(readiness, "ensure_runtime_ready", _runtime_ready)
+        monkeypatch.setattr(readiness.object_store, "object_storage_ready", lambda *_: False)
 
         client = TestClient(app)
         response = client.get("/readyz")
@@ -68,9 +68,9 @@ def test_initialize_app_state_degrades_when_validator_load_raises(monkeypatch) -
     def _boom(_cls: Any, _settings: Any) -> Any:
         raise OSError("schema file is unreadable")
 
-    monkeypatch.setattr(orchestrator_main.EnvelopeValidator, "load", classmethod(_boom))
+    monkeypatch.setattr(readiness.EnvelopeValidator, "load", classmethod(_boom))
 
-    orchestrator_main._initialize_app_state(app)
+    readiness.initialize_app_state(app)
 
     assert app.state.protocol_ready is False
     assert app.state.envelope_validator is None
@@ -166,7 +166,7 @@ def test_upsert_agent_heartbeat_handles_emit_failures(monkeypatch) -> None:
     monkeypatch.setattr(orchestrator_heartbeat, "_emit_agent_telemetry_event", _emit)
 
     record = asyncio.run(
-        orchestrator_main._upsert_agent_heartbeat(
+        heartbeat_service._upsert_agent_heartbeat(
             app,
             payload,
             emit_stream_event=True,
@@ -329,7 +329,7 @@ def test_agent_heartbeat_loop_iteration(monkeypatch) -> None:
         )
     )
 
-    monkeypatch.setattr("orchestrator.main._initialize_app_state", lambda _app: None)
+    monkeypatch.setattr("orchestrator.readiness.initialize_app_state", lambda _app: None)
 
     async def _mock_ensure(_app):
         return (True, True)
@@ -343,7 +343,7 @@ def test_agent_heartbeat_loop_iteration(monkeypatch) -> None:
         ],
     )
 
-    monkeypatch.setattr(orchestrator_heartbeat.storage_jobs, "running_jobs", lambda _s: [])
+    monkeypatch.setattr(orchestrator_heartbeat.storage_job_views, "running_jobs", lambda _s: [])
 
     upsert_calls = []
 
@@ -369,17 +369,17 @@ def test_probe_object_storage_gives_up_on_a_store_that_hangs(monkeypatch) -> Non
         time.sleep(1.5)
         return True
 
-    monkeypatch.setattr(orchestrator_main.object_store, "object_storage_ready", _hung)
+    monkeypatch.setattr(readiness.object_store, "object_storage_ready", _hung)
     on = SimpleNamespace(object_storage_enabled=True, object_storage_timeout_seconds=0.5)
     off = SimpleNamespace(object_storage_enabled=False)
 
     async def _run():
         started = time.perf_counter()
-        ready = await orchestrator_main.probe_object_storage(on)
+        ready = await readiness.probe_object_storage(on)
         return (
             ready,
             time.perf_counter() - started,
-            await orchestrator_main.probe_object_storage(off),
+            await readiness.probe_object_storage(off),
         )
 
     ready, elapsed, switched_off = asyncio.run(_run())

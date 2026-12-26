@@ -26,6 +26,7 @@ gen = importlib.import_module("orchestrator.studio_generation")
 studio_sound = importlib.import_module("orchestrator.studio_sound")
 render = importlib.import_module("orchestrator.studio_render")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
 spend = importlib.import_module("orchestrator.storage_spend")
 timeline = importlib.import_module("render_worker.timeline")
 
@@ -301,10 +302,10 @@ def test_sound_pass_makes_effects_and_a_score(db, storage, legal_clear, monkeypa
     report = asyncio.run(studio_sound.run_sound(None, pid, {}, registry=_registry(provider)))
     assert report["effects_made"] == 4 and report["score"] == "made", report
     assert report["spent_usd"] == pytest.approx(1.25) and report["problems"] == []
-    effects = sp.list_assets(None, pid, kind="sfx")
+    effects = storage_assets.list_assets(None, pid, kind="sfx")
     assert {a["shot_id"] for a in effects} == {"s0", "s1", "s2", "s3"}
     assert next(a for a in effects if a["shot_id"] == "s0")["metadata"]["gain_db"] == -16
-    score = sp.list_assets(None, pid, kind="music")[0]
+    score = storage_assets.list_assets(None, pid, kind="music")[0]
     assert score["role"] == "music" and score["metadata"]["cue"] == "score"
     prompts = [r for r in provider.requests if r.kind is mp.MediaKind.MUSIC]
     assert prompts[0].duration_s == 90

@@ -14,7 +14,7 @@ from typing import Any
 from . import storage_audit
 from .settings import Settings
 from .storage_core import get_connection
-from .storage_productions import _lock_production_row
+from .storage_rows import lock_production
 from .studio import art, changes
 from .studio import production_records as pr
 
@@ -122,7 +122,7 @@ def apply_plan(
     """Write the chosen items of the waiting plan to the shots and mark its notes settled."""
     at = datetime.now(UTC).isoformat()
     with get_connection() as conn, conn.cursor() as cur:
-        production = _lock_production_row(cur, production_id)
+        production = lock_production(cur, production_id)
         meta = production["metadata"]
         if production["status"] != "in_production":
             raise pr.ProductionError("changes are made after a cut is sent back")

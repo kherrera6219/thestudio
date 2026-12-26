@@ -1,19 +1,15 @@
 from __future__ import annotations
 
-import hashlib
 import importlib
-import json
 import logging
 import re
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 from urllib.parse import quote
 
 from .data_plane_metrics import (
-    OBJECT_STORAGE_LEGAL_HOLD_FALLBACK_TOTAL,
     observe_optional_adapter_operation,
     set_object_lock_enabled,
     set_optional_adapter_enabled,
@@ -29,16 +25,6 @@ _BUCKET_CACHE: set[str] = set()
 # it on every write would be a pointless round-trip.
 _OBJECT_LOCK_STATE: dict[str, bool] = {}
 _ADAPTER = "object_storage"
-
-
-class LegalHoldUnavailableError(RuntimeError):
-    """A legal-hold write was refused because the bucket has no Object Lock.
-
-    Distinct from a transient object-storage outage: this is a permanent
-    misconfiguration that drops every failed-audit artifact until the bucket is
-    recreated, so callers should be able to tell the two apart. Subclasses
-    ``RuntimeError`` so existing ``except RuntimeError`` handling is unaffected.
-    """
 
 
 def _cache_key(settings: Settings) -> str:
@@ -58,7 +44,11 @@ def _object_url(settings: Settings, key: str) -> str:
     )
 
 
-def _s3_client(settings: Settings):
+# boto3 comes without types and is loaded when it is needed.
+type _S3Client = Any
+
+
+def _s3_client(settings: Settings) -> _S3Client:
     if not settings.object_storage_enabled:
         raise RuntimeError("object storage is disabled")
     if not settings.object_storage_access_key or not settings.object_storage_secret_key:
@@ -113,7 +103,7 @@ _NO_OBJECT_LOCK_ERROR_CODES = frozenset(
 )
 
 
-def _bucket_has_object_lock(client, bucket: str) -> bool | None:
+def _bucket_has_object_lock(client: _S3Client, bucket: str) -> bool | None:
     """Report whether ``bucket`` was created with Object Lock enabled.
 
     Returns ``True``/``False`` when the answer is known, and ``None`` when it
@@ -140,14 +130,13 @@ def _bucket_has_object_lock(client, bucket: str) -> bool | None:
     return str(configuration.get("ObjectLockEnabled", "")).strip().lower() == "enabled"
 
 
-def _create_bucket(client, settings: Settings) -> None:
+def _create_bucket(client: _S3Client, settings: Settings) -> None:
     """Create the artifact bucket, with Object Lock when legal holds are required.
 
     Object Lock can only be turned on *at creation time* in S3, MinIO and SeaweedFS;
     there is no API that retrofits it onto an existing bucket. A bucket created
-    without it can therefore never accept the legal-hold writes that
-    :func:`put_audit_report` performs for failed audits, so getting this right
-    here is the only chance we have.
+    without it can therefore never accept a legal hold, so getting this
+    right here is the only chance we have.
     """
     create_args: dict[str, Any] = {"Bucket": settings.object_storage_bucket}
     if settings.object_storage_region != "us-east-1":
@@ -170,14 +159,14 @@ def _create_bucket(client, settings: Settings) -> None:
         # the degradation loudly, so this fallback hides nothing.
         LOGGER.warning(
             "Could not create bucket %s with Object Lock enabled (%s); creating it "
-            "without Object Lock. Legal-hold audit reports will be refused.",
+            "without Object Lock.",
             settings.object_storage_bucket,
             exc,
         )
         client.create_bucket(**create_args)
 
 
-def _record_object_lock_state(client, settings: Settings) -> bool | None:
+def _record_object_lock_state(client: _S3Client, settings: Settings) -> bool | None:
     """Cache the bucket's Object Lock status and complain loudly if it is missing."""
     enabled = _bucket_has_object_lock(client, settings.object_storage_bucket)
     cache_key = _cache_key(settings)
@@ -186,8 +175,7 @@ def _record_object_lock_state(client, settings: Settings) -> bool | None:
         # overwriting it with a guess.
         _OBJECT_LOCK_STATE.pop(cache_key, None)
         LOGGER.warning(
-            "Could not determine the Object Lock status of bucket %s; legal-hold audit "
-            "reports may be refused.",
+            "Could not determine the Object Lock status of bucket %s.",
             settings.object_storage_bucket,
         )
         return None
@@ -197,13 +185,9 @@ def _record_object_lock_state(client, settings: Settings) -> bool | None:
 
     if settings.object_storage_legal_hold_on_fail and not enabled:
         LOGGER.error(
-            "Bucket %s has no Object Lock configuration, so legal-hold audit reports "
-            "(status FAIL/FAILED/REJECT/REJECTED/ERROR) will be REFUSED and not stored. "
-            "Object Lock can only be enabled when a bucket is created: recreate %s with "
-            "ObjectLockEnabledForBucket=true and migrate existing objects into it, or set "
-            "OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL=false to accept unprotected retention-only "
-            "writes.",
-            settings.object_storage_bucket,
+            "Bucket %s has no Object Lock, so a legal hold can't be put on its files. "
+            "Object Lock can only be turned on when a bucket is made. If nobody needs it, "
+            "set OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL=false.",
             settings.object_storage_bucket,
         )
     return enabled
@@ -240,9 +224,8 @@ def ensure_bucket(settings: Settings) -> None:
         except Exception:
             _create_bucket(client, settings)
 
-        # Checked on every fresh bucket -- an existing bucket created before
-        # Object Lock was requested is exactly the case that silently dropped
-        # failed-audit artifacts, and it is invisible without this probe.
+        # Checked on every fresh bucket: one that was made before Object Lock was asked
+        # for has none, and only this shows it.
         _record_object_lock_state(client, settings)
 
         _BUCKET_CACHE.add(cache_key)
@@ -283,142 +266,6 @@ def object_storage_ready(settings: Settings) -> bool:
         success=ready,
     )
     return ready
-
-
-def _artifact_key(settings: Settings, mission_id: str, audit_id: str) -> str:
-    prefix = settings.object_storage_prefix.strip("/")
-    if prefix:
-        return f"{prefix}/{mission_id}/audit-reports/{audit_id}.json"
-    return f"{mission_id}/audit-reports/{audit_id}.json"
-
-
-def _retention_deadline(created_at: str, retention_days: int) -> datetime:
-    raw = created_at.strip()
-    parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return parsed + timedelta(days=retention_days)
-
-
-def _requires_legal_hold(settings: Settings, status: str) -> bool:
-    return settings.object_storage_legal_hold_on_fail and status.strip().upper() in {
-        "FAIL",
-        "FAILED",
-        "REJECT",
-        "REJECTED",
-        "ERROR",
-    }
-
-
-def put_audit_report(
-    settings: Settings,
-    mission_id: str,
-    audit_id: str,
-    status: str,
-    report: dict[str, Any],
-    created_at: str,
-) -> dict[str, Any]:
-    """Persist an audit report to object storage with retention / legal hold.
-
-    The write first attempts an Object-Lock-protected ``put_object`` (COMPLIANCE
-    retention, plus a legal hold when the audit failed). If the bucket does not
-    support Object Lock, behaviour depends on whether a legal hold was required:
-
-    * **legal_hold=True** — the failure is loud: an error is logged, the
-      ``object_storage_legal_hold_fallback_total`` counter is incremented, and the
-      original exception is re-raised. A legal-hold write must never silently
-      succeed as an unprotected object.
-    * **legal_hold=False** (retention only) — a warning is logged and the report
-      is written without a lock. Retention will not be enforced, which is
-      acceptable for non-legal-hold artifacts.
-    """
-    started = time.perf_counter()
-    success = False
-    try:
-        ensure_bucket(settings)
-
-        key = _artifact_key(settings, mission_id, audit_id)
-        payload_bytes = json.dumps(report, separators=(",", ":"), sort_keys=True).encode("utf-8")
-        payload_sha256 = hashlib.sha256(payload_bytes).hexdigest()
-
-        retention_until = _retention_deadline(created_at, settings.object_storage_retention_days)
-        legal_hold = _requires_legal_hold(settings, status)
-
-        metadata = {
-            "mission-id": mission_id,
-            "audit-id": audit_id,
-            "status": status,
-            "created-at": created_at,
-            "retention-until": retention_until.isoformat(),
-            "legal-hold": "on" if legal_hold else "off",
-            "payload-sha256": payload_sha256,
-        }
-
-        client = _s3_client(settings)
-        base_args = {
-            "Bucket": settings.object_storage_bucket,
-            "Key": key,
-            "Body": payload_bytes,
-            "ContentType": "application/json",
-            "Metadata": metadata,
-        }
-
-        response: dict[str, Any]
-        try:
-            lock_args = {
-                **base_args,
-                "ObjectLockMode": "COMPLIANCE",
-                "ObjectLockRetainUntilDate": retention_until,
-            }
-            if legal_hold:
-                lock_args["ObjectLockLegalHoldStatus"] = "ON"
-            response = client.put_object(**lock_args)
-        except Exception as exc:
-            if legal_hold:
-                # A legal hold must never silently degrade to an unprotected
-                # write. Make the failure loud and refuse the write.
-                OBJECT_STORAGE_LEGAL_HOLD_FALLBACK_TOTAL.inc()
-                LOGGER.error(
-                    "Object Lock not supported on bucket %s; refusing to write "
-                    "legal-hold audit report %s for mission %s without a lock.",
-                    settings.object_storage_bucket,
-                    audit_id,
-                    mission_id,
-                )
-                # Re-raised as a distinct type so callers can tell a permanent
-                # Object Lock misconfiguration from a transient outage. The
-                # original message is preserved in the text and as __cause__.
-                raise LegalHoldUnavailableError(
-                    f"Object Lock is not configured on bucket "
-                    f"{settings.object_storage_bucket}; refused to store legal-hold "
-                    f"audit report {audit_id} for mission {mission_id}: {exc}"
-                ) from exc
-            # Retention-only writes may proceed without a lock; retention will
-            # not be enforced for this object.
-            LOGGER.warning(
-                "Object Lock not supported on bucket; retention will not be "
-                "enforced. Object written without lock."
-            )
-            response = client.put_object(**base_args)
-
-        etag = str(response.get("ETag", "")).strip('"') if isinstance(response, dict) else ""
-        success = True
-        return {
-            "bucket": settings.object_storage_bucket,
-            "key": key,
-            "etag": etag,
-            "content_sha256": payload_sha256,
-            "retention_until": retention_until.isoformat(),
-            "legal_hold": legal_hold,
-            "url": _object_url(settings, key),
-        }
-    finally:
-        observe_optional_adapter_operation(
-            adapter=_ADAPTER,
-            operation="put_audit_report",
-            duration_seconds=time.perf_counter() - started,
-            success=success,
-        )
 
 
 def put_object(

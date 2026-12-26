@@ -22,11 +22,6 @@ OPTIONAL_ADAPTER_OPERATION_LATENCY_SECONDS = Histogram(
     "Latency of optional adapter operations",
     ("adapter", "operation"),
 )
-OBJECT_STORAGE_LEGAL_HOLD_FALLBACK_TOTAL = Counter(
-    "object_storage_legal_hold_fallback_total",
-    "Times a legal-hold write could not apply Object Lock because the bucket "
-    "does not support it (the write is refused rather than written unprotected)",
-)
 OPTIONAL_ADAPTER_OBJECT_LOCK_ENABLED = Gauge(
     "orchestrator_optional_adapter_object_lock_enabled",
     "Whether the adapter's bucket was created with Object Lock enabled (1=true, 0=false). "

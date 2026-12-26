@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 from test_studio_productions import _find_pg_bin
 
 core = importlib.import_module("orchestrator.storage_core")
+database_setup = importlib.import_module("orchestrator.database_setup")
 
 OLD = "CHANGE_ME_local_dev_postgres_password_32chars"
 NEW = "it's a \\new\\ \"one\" $1 with :'signs'"
@@ -193,12 +194,12 @@ def test_the_studio_makes_its_account_with_its_own_password(cluster) -> None:
     settings = SimpleNamespace(
         postgres_url=cluster.dsn(NEW, "studio_app"), migration_postgres_url=cluster.dsn(OLD)
     )
-    core.ensure_db_schema(settings)
+    database_setup.ensure_db_schema(settings)
     with psycopg.connect(settings.postgres_url) as conn:
         # What a caller in this account can still do to it is undone by the next start.
         conn.execute("ALTER ROLE studio_app PASSWORD 'another one'")
         conn.execute("ALTER ROLE studio_app SET search_path = nowhere")
-    core.ensure_db_schema(settings)
+    database_setup.ensure_db_schema(settings)
     with psycopg.connect(settings.postgres_url) as conn:
         assert conn.execute("SELECT count(*) FROM productions").fetchone() == (0,)
 
@@ -234,7 +235,7 @@ def test_the_account_comes_through_pgbouncer_and_the_owner_does_not(cluster) -> 
     app = through("studio_app", "app-password")
     with pytest.raises(psycopg.OperationalError):
         psycopg.connect(app, connect_timeout=5)
-    core.ensure_db_schema(
+    database_setup.ensure_db_schema(
         SimpleNamespace(postgres_url=app, migration_postgres_url=cluster.dsn(OLD))
     )
     deadline = time.monotonic() + 10

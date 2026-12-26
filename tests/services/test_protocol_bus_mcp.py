@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "protocol-bus-mcp"))
 
 mcp_main = importlib.import_module("protocol_bus.mcp_server")
+delivery = importlib.import_module("protocol_bus.delivery")
+messages = importlib.import_module("protocol_bus.messages")
 app = mcp_main.app
 
 
@@ -220,10 +222,10 @@ def test_readyz_endpoint_with_ready_redis() -> None:
 
 
 def test_parse_datetime_and_recipient_helpers() -> None:
-    parsed = mcp_main._parse_datetime("2026-03-01T00:00:00Z")
+    parsed = messages.parse_datetime("2026-03-01T00:00:00Z")
     assert parsed.tzinfo is not None
     with pytest.raises(ValueError):
-        mcp_main._parse_datetime("2026-03-01T00:00:00")
+        messages.parse_datetime("2026-03-01T00:00:00")
     assert mcp_main._normalized_recipients(" AGENT-01-PM ") == ["AGENT-01-PM"]
     assert mcp_main._normalized_recipients(["AGENT-01-PM", "AGENT-01-PM", "broadcast"]) == [
         "AGENT-01-PM",
@@ -235,12 +237,12 @@ def test_parse_datetime_and_recipient_helpers() -> None:
         mcp_main._normalized_recipients("A")
     with pytest.raises(mcp_main.HTTPException):
         mcp_main._normalized_recipients("   ")
-    channels = mcp_main._resolve_channels("alpha", ["broadcast", "AGENT-01-PM"])
+    channels = delivery.resolve_channels("alpha", ["broadcast", "AGENT-01-PM"])
     assert channels == ["protocol:alpha:AGENT-01-PM", "protocol:alpha:broadcast"]
 
 
 def test_validate_protocol_payload_helper() -> None:
-    payload = mcp_main._validate_protocol_payload(
+    payload = messages.validate_protocol_payload(
         "rho",
         {
             "schema_version": "v1",
@@ -252,7 +254,7 @@ def test_validate_protocol_payload_helper() -> None:
     )
     assert payload["token_budget"] == 100
     with pytest.raises(ValueError):
-        mcp_main._validate_protocol_payload("invalid", {})
+        messages.validate_protocol_payload("invalid", {})
 
 
 def test_readyz_endpoint_failure_modes() -> None:
@@ -395,7 +397,7 @@ def test_normalized_recipients_extra_validation_branches(monkeypatch) -> None:
 
 
 def test_write_dlq_no_redis_is_noop() -> None:
-    asyncio.run(mcp_main._write_dlq(None, "alpha", {"sample": True}, "boom"))
+    asyncio.run(delivery.write_dlq(None, "alpha", {"sample": True}, "boom"))
 
 
 def test_health_and_readyz_additional_branches() -> None:
@@ -550,7 +552,7 @@ def test_send_message_protocol_value_error_path(monkeypatch) -> None:
     def _raise_value_error(_protocol: str, _payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("unsupported protocol branch")
 
-    monkeypatch.setattr(mcp_main, "_validate_protocol_payload", _raise_value_error)
+    monkeypatch.setattr(messages, "validate_protocol_payload", _raise_value_error)
     with TestClient(app) as client:
         app.state.redis = FakeRedis()
         app.state.redis_ready = True
@@ -744,10 +746,10 @@ def test_protocol_bus_module_import_fallback_without_redis(monkeypatch) -> None:
 def test_message_dedup_ttl_env_accepts_legacy_compose_alias(monkeypatch) -> None:
     monkeypatch.delenv("MCP_DEDUP_TTL_SECONDS", raising=False)
     monkeypatch.setenv("MESSAGE_DEDUP_TTL_SECONDS", "600")
-    assert mcp_main._message_dedup_ttl_seconds() == 600
+    assert delivery._message_dedup_ttl_seconds() == 600
 
     monkeypatch.setenv("MCP_DEDUP_TTL_SECONDS", "900")
-    assert mcp_main._message_dedup_ttl_seconds() == 900
+    assert delivery._message_dedup_ttl_seconds() == 900
 
 
 def test_protocol_bus_module_import_enforces_explicit_production_api_key(monkeypatch) -> None:
@@ -863,7 +865,7 @@ def test_agent_hmac_secret_without_agent_prefix(monkeypatch) -> None:
 
 
 def test_event_envelope_validates_timestamp() -> None:
-    envelope = mcp_main.EventEnvelope(
+    envelope = messages.EventEnvelope(
         event_id="evt-1",
         topic="protocol.alpha",
         timestamp="2026-03-01T00:00:00Z",
@@ -875,7 +877,7 @@ def test_event_envelope_validates_timestamp() -> None:
     )
     assert envelope.event_id == "evt-1"
     with pytest.raises(ValidationError):
-        mcp_main.EventEnvelope(
+        messages.EventEnvelope(
             event_id="evt-2",
             topic="protocol.alpha",
             timestamp="2026-03-01T00:00:00",
@@ -983,7 +985,7 @@ def test_send_ignores_signature_when_disabled(monkeypatch) -> None:
 def test_send_message_returns_503_when_backpressure_limit_exceeded(monkeypatch) -> None:
     """When any channel's queue depth exceeds BACKPRESSURE_QUEUE_LIMIT the
     /send endpoint must reject the request with 503 and a Retry-After header."""
-    monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", -1)
+    monkeypatch.setattr(delivery, "BACKPRESSURE_QUEUE_LIMIT", -1)
     with TestClient(app) as client:
         app.state.redis = FakeRedis()
         app.state.redis_ready = True

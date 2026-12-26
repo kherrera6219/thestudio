@@ -173,6 +173,8 @@ def printed(monkeypatch, capsys):
         for log in logs[1:]:
             log.setLevel(logging.NOTSET)  # another test's server may have silenced its own lines
         monkeypatch.setenv("LOG_FORMAT", log_format)
+        for log in logs[2:]:  # a server that ran in this process may have made it quiet
+            log.setLevel(logging.NOTSET)
         logging_config.configure_logging("a-service")
         capsys.readouterr()
         return lambda: capsys.readouterr().out.splitlines()

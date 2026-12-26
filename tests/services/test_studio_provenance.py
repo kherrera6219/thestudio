@@ -21,7 +21,9 @@ measure = importlib.import_module("render_worker.measure")
 gen = importlib.import_module("orchestrator.studio_generation")
 mp = importlib.import_module("orchestrator.studio.media_providers")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
 studio_render = importlib.import_module("orchestrator.studio_render")
+studio_screening = importlib.import_module("orchestrator.studio_screening")
 llm = importlib.import_module("orchestrator.llm_delegation")
 studio_shoot = importlib.import_module("orchestrator.studio_shoot")
 
@@ -156,7 +158,7 @@ def test_render_records_provenance_and_approval_needs_it(db, storage, monkeypatc
     asyncio.run(studio_shoot.run_shoot(None, pid, {}, registry=_registry(_Provider())))
     report = asyncio.run(studio_render.run_render(None, pid, client=studio))
     assert report["status"] == "in_review", report
-    master = sp.list_assets(None, pid, kind="master")[0]
+    master = storage_assets.list_assets(None, pid, kind="master")[0]
     record = master["metadata"]["provenance"]
     assert record["ai_generated"] and record["disclosure"]["label"] == "AI-generated content"
     kinds = {i["role"] for i in record["ingredients"]}
@@ -165,7 +167,7 @@ def test_render_records_provenance_and_approval_needs_it(db, storage, monkeypatc
     manifest = json.loads(storage[key])
     assert manifest["master_sha256"] == master["content_digest"]
     assert prov.manifest_digest(manifest) == record["manifest_sha256"]
-    done = studio_render.record_review(None, pid, decision="approve")
+    done = studio_screening.record_review(None, pid, decision="approve")
     assert done["status"] == "delivered"
 
 
@@ -174,8 +176,8 @@ def test_approval_refuses_masters_without_provenance(db, storage, monkeypatch, c
     sp.update_production(None, pid, status="in_production")
     sp.update_production(None, pid, status="in_review")
     with pytest.raises(sp.pr.ProductionError, match="no master"):
-        studio_render.record_review(None, pid, decision="approve")
-    sp.record_asset(
+        studio_screening.record_review(None, pid, decision="approve")
+    storage_assets.record_asset(
         None,
         pid,
         kind="master",
@@ -184,12 +186,12 @@ def test_approval_refuses_masters_without_provenance(db, storage, monkeypatch, c
         metadata={"measurements": {"tags": {}}},
     )
     with pytest.raises(sp.pr.ProductionError, match="tiktok master is not ready"):
-        studio_render.record_review(None, pid, decision="approve")
+        studio_screening.record_review(None, pid, decision="approve")
     assert (
         client.post(f"/internal/productions/{pid}/review", json={"decision": "approve"}).status_code
         == 409
     )
-    master = sp.list_assets(None, pid, kind="master")[0]
+    master = storage_assets.list_assets(None, pid, kind="master")[0]
     assert (
         client.get(
             f"/internal/productions/{pid}/masters/{master['asset_id']}/provenance"
@@ -204,7 +206,7 @@ def test_provenance_route(client, db, storage, monkeypatch) -> None:
     pid = _locked(db)
     asyncio.run(studio_shoot.run_shoot(None, pid, {}, registry=_registry(_Provider())))
     asyncio.run(studio_render.run_render(None, pid, client=studio))
-    master = sp.list_assets(None, pid, kind="master")[0]
+    master = storage_assets.list_assets(None, pid, kind="master")[0]
     out = client.get(f"/internal/productions/{pid}/masters/{master['asset_id']}/provenance")
     assert out.status_code == 200 and out.json()["manifest"]["spec"] == prov.MANIFEST_SPEC
     key = master["metadata"]["provenance"]["manifest_uri"].split("/", 3)[3]

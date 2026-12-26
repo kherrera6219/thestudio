@@ -21,7 +21,7 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Final, cast
+from typing import Any, Final
 
 from shared_runtime import config
 
@@ -138,11 +138,11 @@ def elevenlabs_key(vault: dict[str, str] | None) -> str:
 
 async def _sample_clip(clip: dict[str, Any]) -> bytes:
     """A sample clip from the render worker. Free, so nothing is owed when it fails."""
-    from . import studio_render
+    from . import render_client
 
     try:
-        return await studio_render.default_client().sample_clip(clip)
-    except (studio_render.RenderUnavailable, studio_render.RenderFailed) as exc:
+        return await render_client.default_client().sample_clip(clip)
+    except (render_client.RenderUnavailable, render_client.RenderFailed) as exc:
         raise ProviderNotCharged(f"the render worker made no sample clip: {exc}") from exc
 
 
@@ -184,7 +184,7 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
         registry.register(
             ElevenLabsSfxProvider(api_key=effects, sfx_per_second=rates.sfx_per_second)
         )
-    return cast("MediaProviderRegistry", registry)
+    return registry
 
 
 def providers_snapshot() -> dict[str, Any]:

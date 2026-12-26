@@ -1,4 +1,4 @@
-﻿# SUPERSEDED: This script validates readiness/backup/mission-table checks and now
+﻿# SUPERSEDED: This script validates readiness/backup/productions-table checks and now
 # throws (rather than silently continuing) on a real failure in any of them, but it
 # still does not exercise an actual disaster/restore cycle. It is retained only for
 # Windows operators who specifically need the PowerShell path (`make dr-ps1`). The
@@ -52,13 +52,13 @@ if ($head.Count -eq 0) {
     throw "backup file appears empty"
 }
 
-Write-Host "[4/4] Verify mission table readable"
+Write-Host "[4/4] Verify productions table readable"
 if ($DryRun) {
-    Write-Host "Dry-run mode enabled. Skipping postgres mission-count query."
+    Write-Host "Dry-run mode enabled. Skipping postgres production-count query."
 }
 else {
-    docker compose -f deploy/docker-compose.yaml exec -T postgres psql -U postgres -d ulr -c "select count(*) as missions from missions;"
-    if ($LASTEXITCODE -ne 0) { throw "mission-count query failed (psql exit $LASTEXITCODE)" }
+    docker compose -f deploy/docker-compose.yaml exec -T postgres psql -U postgres -d ulr -c "select count(*) as productions from productions;"
+    if ($LASTEXITCODE -ne 0) { throw "production-count query failed (psql exit $LASTEXITCODE)" }
 }
 
 $ended = Get-Date

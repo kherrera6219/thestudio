@@ -32,6 +32,7 @@ from shared_runtime import config
 from ..cost import Rates, billed_clip_seconds
 from ..media_providers import (
     MediaKind,
+    MediaProviderRegistry,
     MediaRequest,
     MediaResult,
     ProviderCharged,
@@ -469,10 +470,8 @@ def gemini_registry(
     *,
     client_factory: ClientFactory | None = None,
     poll_seconds: float = POLL_SECONDS,
-):
+) -> MediaProviderRegistry:
     """A registry with Gemini bound to image, video, voice and music."""
-    from ..media_providers import MediaProviderRegistry
-
     registry = MediaProviderRegistry()
     for kind in DEFAULT_MODELS:
         registry.register(

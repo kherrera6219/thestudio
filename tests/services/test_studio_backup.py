@@ -30,6 +30,8 @@ from test_studio_productions import _make, db, pg_dsn  # noqa: F401
 from shared_runtime import audit_chain
 
 backup = importlib.import_module("orchestrator.studio_backup")
+backup_database = importlib.import_module("orchestrator.backup_database")
+backup_files = importlib.import_module("orchestrator.backup_files")
 object_store = importlib.import_module("orchestrator.object_store")
 internal = importlib.import_module("orchestrator.routes.internal")
 deps = importlib.import_module("orchestrator.routes._deps")
@@ -50,7 +52,10 @@ def studio(db, pg_dsn, tmp_path, monkeypatch):
         )
         conn.execute("TRUNCATE schema_migrations")
         conn.execute("INSERT INTO schema_migrations VALUES ('019', 'latest')")
-    monkeypatch.setattr(backup, "db_connect", lambda _s: psycopg.connect(pg_dsn, autocommit=True))
+    for module in (backup, backup_database):
+        monkeypatch.setattr(
+            module, "db_connect", lambda _s: psycopg.connect(pg_dsn, autocommit=True)
+        )
     monkeypatch.setenv("STUDIO_BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setattr(object_store, "ensure_bucket", lambda _s: None)
     monkeypatch.setattr(
@@ -108,7 +113,7 @@ def test_a_backup_brings_everything_back(studio, db) -> None:
 
 
 def _pool(studio) -> set[str]:
-    return {p.name for p in (studio.folder / backup.POOL).glob("??/*")}
+    return {p.name for p in (studio.folder / backup_files.POOL).glob("??/*")}
 
 
 def _as_format_1(studio, name: str) -> None:
@@ -119,14 +124,16 @@ def _as_format_1(studio, name: str) -> None:
     (folder / "media").mkdir()
     media = []
     for number, item in enumerate(manifest["media"], start=1):
-        data = (studio.folder / backup.POOL / item["sha256"][:2] / item["sha256"]).read_bytes()
+        data = (
+            studio.folder / backup_files.POOL / item["sha256"][:2] / item["sha256"]
+        ).read_bytes()
         (folder / "media" / f"{number:06d}").write_bytes(data)
         kept = {k: item[k] for k in ("key", "content_type", "bytes", "sha256")}
         media.append({"file": f"{number:06d}", **kept})
     for new in ("scheduled", "added_bytes"):
         del manifest[new]
     path.write_text(json.dumps({**manifest, "format": 1, "media": media}))
-    shutil.rmtree(studio.folder / backup.POOL)
+    shutil.rmtree(studio.folder / backup_files.POOL)
 
 
 def test_a_second_backup_adds_only_new_files(studio, monkeypatch) -> None:
@@ -146,7 +153,7 @@ def test_a_second_backup_adds_only_new_files(studio, monkeypatch) -> None:
     # A file that was written again under its key, and one that the pool lost, are copied.
     studio.media["studio/a.mp4"] = b"clip two"
     lost = hashlib.sha256(b"a new clip").hexdigest()
-    (studio.folder / backup.POOL / lost[:2] / lost).unlink()
+    (studio.folder / backup_files.POOL / lost[:2] / lost).unlink()
     read.clear()
     backup.create_backup(SETTINGS)
     assert read == ["studio/a.mp4", "studio/new.mp4"] and lost in _pool(studio)
@@ -190,7 +197,7 @@ def _fake(studio, day: datetime, kind: str = "scheduled", media: str = "") -> st
     listed = []
     if media:
         sha = hashlib.sha256(media.encode()).hexdigest()
-        place = studio.folder / backup.POOL / sha[:2] / sha
+        place = studio.folder / backup_files.POOL / sha[:2] / sha
         place.parent.mkdir(parents=True, exist_ok=True)
         place.write_text(media)
         written = (day - timedelta(days=2)).timestamp()
@@ -258,7 +265,7 @@ def test_pruning_can_break_off_and_never_guesses(studio, monkeypatch) -> None:
     fresh = _fake(studio, NOW - timedelta(days=40), media="being copied back")
     shutil.rmtree(studio.folder / fresh)
     sha = hashlib.sha256(b"being copied back").hexdigest()
-    os.utime(studio.folder / backup.POOL / sha[:2] / sha, (NOW.timestamp(), NOW.timestamp()))
+    os.utime(studio.folder / backup_files.POOL / sha[:2] / sha, (NOW.timestamp(), NOW.timestamp()))
 
     # The PC goes off right after the first old backup lost its name.
     def off(*_args, **_kwargs):
@@ -287,12 +294,12 @@ def test_pruning_can_break_off_and_never_guesses(studio, monkeypatch) -> None:
 def test_a_backup_stops_when_the_studio_does(studio) -> None:
     stop = threading.Event()
     stop.set()
-    token = backup.stop_signal.set(stop)
+    token = backup_files.stop_signal.set(stop)
     try:
-        with pytest.raises(backup.BackupError, match="shut down"):
+        with pytest.raises(backup_files.BackupError, match="shut down"):
             backup.create_backup(SETTINGS)
     finally:
-        backup.stop_signal.reset(token)
+        backup_files.stop_signal.reset(token)
     assert list(studio.folder.iterdir()) == []
 
 
@@ -315,12 +322,12 @@ def test_restore_moves_the_counters(studio) -> None:
 def test_a_damaged_backup_changes_nothing(studio, db, part) -> None:
     _make(db, title="Still here")
     made = backup.create_backup(SETTINGS)
-    place = studio.folder / (backup.POOL if part == "media" else made["name"])
+    place = studio.folder / (backup_files.POOL if part == "media" else made["name"])
     victim = next(
         p for p in place.rglob("*") if p.is_file() and p.suffix != ".json" and p.stat().st_size
     )
     victim.write_bytes(b"damaged")
-    with pytest.raises(backup.BackupError, match="damaged"):
+    with pytest.raises(backup_files.BackupError, match="damaged"):
         backup.restore_backup(SETTINGS, made["name"])
     assert "Still here" in _titles()
 
@@ -336,26 +343,26 @@ def test_a_backup_that_does_not_fit_is_refused(studio, db) -> None:
 
     database = manifest["database"]
     rewrite(database={**database, "schema_version": "999"})
-    with pytest.raises(backup.BackupError, match="newer version"):
+    with pytest.raises(backup_files.BackupError, match="newer version"):
         backup.restore_backup(SETTINGS, made["name"])
     table = {**database["tables"][0], "columns": ["gone_column"]}
     rewrite(database={**database, "tables": [table]})
-    with pytest.raises(backup.BackupError, match="does not fit"):
+    with pytest.raises(backup_files.BackupError, match="does not fit"):
         backup.restore_backup(SETTINGS, made["name"])
     for outside in ({"sha256": "../../../secret"}, {"sha256": "a" * 64}):
         rewrite(media=[{**manifest["media"][0], **outside}])
-        with pytest.raises(backup.BackupError, match="damaged"):
+        with pytest.raises(backup_files.BackupError, match="damaged"):
             backup.restore_backup(SETTINGS, made["name"])
     rewrite(format=1, media=[{**manifest["media"][0], "file": "../../../secret"}])
-    with pytest.raises(backup.BackupError, match="damaged"):
+    with pytest.raises(backup_files.BackupError, match="damaged"):
         backup.restore_backup(SETTINGS, made["name"])
     rewrite(format=99)
-    with pytest.raises(backup.BackupError, match="format"):
+    with pytest.raises(backup_files.BackupError, match="format"):
         backup.restore_backup(SETTINGS, made["name"])
     path.write_text("{")
     assert backup.list_backups() == []
     for name in ("../x", "studio-backup-20200101-000000"):
-        with pytest.raises(backup.BackupError, match="no backup"):
+        with pytest.raises(backup_files.BackupError, match="no backup"):
             backup.restore_backup(SETTINGS, name)
     assert "Not lost" in _titles()
 
@@ -364,14 +371,14 @@ def test_an_unfinished_backup_leaves_nothing(studio, monkeypatch) -> None:
     monkeypatch.setattr(
         backup.shutil, "disk_usage", lambda _p: SimpleNamespace(free=1000, total=1, used=1)
     )
-    with pytest.raises(backup.BackupError, match="not enough disk space"):
+    with pytest.raises(backup_files.BackupError, match="not enough disk space"):
         backup.create_backup(SETTINGS)
     assert list(studio.folder.iterdir()) == [] and backup.list_backups() == []
 
     blocked = studio.folder / "file"
     blocked.write_text("")
     monkeypatch.setenv("STUDIO_BACKUP_DIR", str(blocked / "inside"))
-    with pytest.raises(backup.BackupError, match="can't write"):
+    with pytest.raises(backup_files.BackupError, match="can't write"):
         backup.create_backup(SETTINGS)
 
 
@@ -428,7 +435,7 @@ def test_backups_run_in_the_background_one_at_a_time(db, monkeypatch) -> None:
                 await routes.claim(app, pid, "shoot")
             await finished()
 
-            outcome[0] = backup.BackupError("no space")
+            outcome[0] = backup_files.BackupError("no space")
             await client.post("/internal/maintenance/backup")
             assert (await finished())["error"] == "no space"
             outcome[0] = OSError("password=secret")

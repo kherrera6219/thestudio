@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import Depends, HTTPException, Request
 
-from ... import sample_mode, studio_generation
+from ... import readiness, sample_mode, studio_generation
 from ... import storage_productions as sp
 from ...auth import AuthContext
 from ...storage_paging import BadCursor
@@ -25,10 +25,8 @@ def route_id(raw: str, label: str) -> str:
 
 async def call[T](request: Request, fn: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     """Run a storage call off the event loop and map rule errors to HTTP answers."""
-    import orchestrator.main as _main
-
     app = request.app
-    await _main._ensure_db_ready(app)
+    await readiness.ensure_db_ready(app)
     try:
         return await asyncio.to_thread(fn, app.state.settings, *args, **kwargs)
     except LookupError as exc:

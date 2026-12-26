@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 worker = importlib.import_module("render_worker.main")
 work = importlib.import_module("render_worker.work")
 render = importlib.import_module("orchestrator.studio_render")
+render_client = importlib.import_module("orchestrator.render_client")
 
 KEY = {"x-api-key": "worker-key"}
 SEED = "ab" * 32
@@ -181,7 +182,7 @@ def test_a_cancelled_client_cancels_the_render(live, tmp_path) -> None:
     """What a stop and a shutdown of the orchestrator do."""
 
     async def test() -> list[int]:
-        client = render.HttpRenderClient(live.url, api_key=KEY["x-api-key"])
+        client = render_client.HttpRenderClient(live.url, api_key=KEY["x-api-key"])
         task = asyncio.create_task(
             client.render_staged(
                 SPEC["spec"], {"a.mp4": "s3://b/a"}, lambda _uri: b"x", str(tmp_path / "m.mp4")
@@ -219,11 +220,11 @@ def test_a_film_asks_again_until_it_is_its_turn(monkeypatch) -> None:
         slept.append(seconds)
 
     monkeypatch.setattr(render.asyncio, "sleep", sleep)
-    assert asyncio.run(render._in_turn(ask)) == {"ok": True} and slept == [5.0]
-    monkeypatch.setattr(render, "MAX_TURN_WAIT_S", 1.0)
+    assert asyncio.run(render_client._in_turn(ask)) == {"ok": True} and slept == [5.0]
+    monkeypatch.setattr(render_client, "MAX_TURN_WAIT_S", 1.0)
     answers.append(httpx.Response(503, headers={"Retry-After": "5"}, json={"detail": "busy"}))
-    with pytest.raises(render.RenderFailed, match="503: busy"):
-        asyncio.run(render._in_turn(ask))
+    with pytest.raises(render_client.RenderFailed, match="503: busy"):
+        asyncio.run(render_client._in_turn(ask))
 
 
 def _tool(argv: list[str], timeout_s: float, tmp_path: Path) -> Any:

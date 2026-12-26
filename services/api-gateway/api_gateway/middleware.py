@@ -24,6 +24,39 @@ INTERNAL_MTLS_CLIENT_CERT = config.text("INTERNAL_MTLS_CLIENT_CERT")
 INTERNAL_MTLS_CLIENT_KEY = config.text("INTERNAL_MTLS_CLIENT_KEY")
 
 
+def _check_issuer(claims: dict[str, Any], expected: str) -> None:
+    issuer = claims.get("iss")
+    if not issuer or str(issuer).rstrip("/") != str(expected).rstrip("/"):
+        raise HTTPException(status_code=401, detail="oidc token 'iss' (issuer) mismatch")
+
+
+def _check_audience(claims: dict[str, Any], expected: str) -> None:
+    audience = claims.get("aud")
+    if not audience:
+        raise HTTPException(status_code=401, detail="oidc token missing 'aud' (audience) claim")
+    fits = expected in audience if isinstance(audience, list) else str(audience) == str(expected)
+    if not fits:
+        raise HTTPException(status_code=401, detail="oidc token audience unauthorized")
+
+
+def _check_tenant(claims: dict[str, Any], expected: str) -> None:
+    tenant = claims.get("tenant_id") or claims.get("tid") or claims.get("tenant")
+    if not tenant or str(tenant) != str(expected):
+        raise HTTPException(status_code=403, detail="oidc token unauthorized for target tenant")
+
+
+def _has_role(claims: dict[str, Any], role: str) -> bool:
+    """Whether a list of roles or groups, Keycloak's realm roles, or the scope names the role."""
+    realm_access = claims.get("realm_access")
+    lists = [claims.get(key) for key in ("roles", "groups", "cognito:groups")]
+    if isinstance(realm_access, dict):
+        lists.append(realm_access.get("roles"))
+    if any(isinstance(names, (list, tuple, set)) and role in names for names in lists):
+        return True
+    scope = claims.get("scope", "")
+    return isinstance(scope, str) and role in scope.split()
+
+
 def validate_strict_oidc_claims(
     claims: dict[str, Any],
     *,
@@ -39,67 +72,25 @@ def validate_strict_oidc_claims(
       - 'iss': Issuer must match expected_issuer if provided.
       - 'aud': Audience must match or contain expected_audience if provided.
       - 'roles': If required_role is provided, checks roles across standard
-                 claims: 'roles', 'groups', 'realm_access.roles', 'resource_access', or 'scope'.
+                 claims: 'roles', 'groups', 'realm_access.roles' or 'scope'.
       - 'tenant': If required_tenant is provided (or configured), checks 'tenant_id', 'tid', or 'tenant'.
     """
-    # 1. Subject validation (sub)
     sub = claims.get("sub")
     if not sub or not isinstance(sub, str) or not sub.strip():
         raise HTTPException(
             status_code=401, detail="oidc token missing valid 'sub' (subject) claim"
         )
-
-    # 2. Issuer validation (iss)
-    iss = claims.get("iss")
     if expected_issuer:
-        if not iss or str(iss).rstrip("/") != str(expected_issuer).rstrip("/"):
-            raise HTTPException(status_code=401, detail="oidc token 'iss' (issuer) mismatch")
-
-    # 3. Audience validation (aud)
-    aud = claims.get("aud")
+        _check_issuer(claims, expected_issuer)
     if expected_audience:
-        if not aud:
-            raise HTTPException(status_code=401, detail="oidc token missing 'aud' (audience) claim")
-        if isinstance(aud, list):
-            if expected_audience not in aud:
-                raise HTTPException(status_code=401, detail="oidc token audience unauthorized")
-        elif str(aud) != str(expected_audience):
-            raise HTTPException(status_code=401, detail="oidc token audience unauthorized")
-
-    # 4. Multi-tenant isolation (tid / tenant_id / tenant)
-    tenant_req = required_tenant or OIDC_REQUIRED_TENANT
-    if tenant_req:
-        token_tenant = claims.get("tenant_id") or claims.get("tid") or claims.get("tenant")
-        if not token_tenant or str(token_tenant) != str(tenant_req):
-            raise HTTPException(status_code=403, detail="oidc token unauthorized for target tenant")
-
-    # 5. Role validation
-    if required_role:
-        found = False
-        # Direct roles / groups lists
-        for key in ("roles", "groups", "cognito:groups"):
-            val = claims.get(key)
-            if isinstance(val, (list, tuple, set)) and required_role in val:
-                found = True
-                break
-        # Keycloak realm_access / resource_access
-        if not found:
-            realm_access = claims.get("realm_access")
-            if isinstance(realm_access, dict):
-                r_roles = realm_access.get("roles")
-                if isinstance(r_roles, (list, tuple, set)) and required_role in r_roles:
-                    found = True
-        # Scope string fallback
-        if not found:
-            scope = claims.get("scope", "")
-            if isinstance(scope, str) and required_role in scope.split():
-                found = True
-
-        if not found:
-            raise HTTPException(
-                status_code=403, detail=f"insufficient permissions: missing '{required_role}' role"
-            )
-
+        _check_audience(claims, expected_audience)
+    tenant = required_tenant or OIDC_REQUIRED_TENANT
+    if tenant:
+        _check_tenant(claims, tenant)
+    if required_role and not _has_role(claims, required_role):
+        raise HTTPException(
+            status_code=403, detail=f"insufficient permissions: missing '{required_role}' role"
+        )
     return claims
 
 

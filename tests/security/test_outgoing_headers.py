@@ -29,9 +29,9 @@ from services.orchestrator.orchestrator import (
     tracing,
 )
 from services.orchestrator.orchestrator.llm_delegation import health
+from services.orchestrator.orchestrator.render_client import HttpRenderClient
 from services.orchestrator.orchestrator.studio import media_providers as mp
 from services.orchestrator.orchestrator.studio.providers import elevenlabs, gemini, xai
-from services.orchestrator.orchestrator.studio_render import HttpRenderClient
 from shared_runtime import reference
 
 ORCHESTRATOR = Path(tracing.__file__).parent
@@ -217,7 +217,7 @@ def test_every_place_that_calls_out_is_known() -> None:
         "studio/providers/gemini.py",
         "studio/providers/xai.py",
     }
-    own = {"protocol_bus_producer.py", "studio_render.py"}
+    own = {"protocol_bus_producer.py", "render_client.py"}
     assert found == providers | own
     for name in providers:
         assert "own_calls" not in (ORCHESTRATOR / name).read_text(encoding="utf-8")

@@ -1,15 +1,16 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.12
+Document version: 2.13
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
 
 **Code:** `services/orchestrator/orchestrator/main.py` (FastAPI app `theStudio Orchestrator`)
 
-`main.py` builds the app, runs startup and shutdown, owns the health endpoints, the metrics
-middleware and the error handler, and mounts the three route modules. Studio work lives in
+`main.py` builds the app, runs startup and shutdown, owns the metrics middleware and the error
+handler, and mounts the route modules. Settings and logging come from `boot.py`, the health
+endpoints from `routes/probes.py` and readiness from `readiness.py`; no other module imports `main.py`. Studio work lives in
 the route modules and the `studio_*` services; see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Application state (`app.state`)
@@ -21,7 +22,7 @@ the route modules and the `studio_*` services; see [ARCHITECTURE.md](ARCHITECTUR
 | `schema_ready` | `refresh_runtime` | Migrations applied; once per process |
 | `db_ready` | `refresh_runtime` | Schema applied and PostgreSQL answered the last check |
 | `db_probe` | `refresh_runtime` | `database_probe.DatabaseProbe`: the check's own connection and thread |
-| `startup_lock` | `_initialize_app_state` | Serializes readiness work |
+| `startup_lock` | `readiness.initialize_app_state` | Serializes readiness work |
 | `protocol_ready`, `protocol_error`, `envelope_validator` | protocol setup | Event envelope schema and topics loaded |
 | `provider_preflight` | lifespan | Result of the text model provider probe |
 | `job_keeper` | first use | The `JobKeeper`: the jobs this process holds |
@@ -34,7 +35,7 @@ Startup, in order:
 
 1. Default thread pool of 20 workers for storage calls (`work_pools.py`; media files and backups
    have their own pools).
-2. `_initialize_app_state(app)`.
+2. `readiness.initialize_app_state(app)`.
 3. `storage.init_connection_pool(settings)` (failure is logged; readiness stays false).
 4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V029`, publish the film playbooks
    and note changed spending settings in the activity log (a failure is logged and startup goes on).
@@ -69,7 +70,7 @@ step fails open: a missing dependency leaves readiness false and the self-heal l
 
 Requests read the two flags with `ensure_runtime_ready` and never wait for a check. A route
 that needs the database answers **503** with `Retry-After: 5` while it is away
-(`_ensure_db_ready`), and so does a request that loses it half way (the handler for
+(`readiness.ensure_db_ready`), and so does a request that loses it half way (the handler for
 `storage_core.DatabaseFailure`). Nothing is repeated on the server: a write that was cut off
 says that it may not have been saved.
 
@@ -92,7 +93,7 @@ While the database is away, a running job goes on with what it has, but starts n
 once its lease has run out. When the database is back it takes the lease up again, unless
 another process has closed the job; then the work here is cancelled.
 
-## Endpoints in `main.py`
+## Health endpoints (`routes/probes.py`)
 
 | Route | Purpose |
 |---|---|
@@ -101,7 +102,8 @@ another process has closed the job; then the work here is cancelled.
 | `GET /health` | Full report: each store, object-lock capability, Jaeger, heartbeat task, provider preflight, `agents_total` (38) and heartbeat coverage |
 | `GET /metrics` | Prometheus metrics, including `studio_production_*` |
 
-Routers: `routes/internal.py`, `routes/operations.py`, `routes/productions/`. Shared auth
+Routers: `routes/probes.py`, `routes/internal.py`, `routes/operations.py`, `routes/productions/`,
+`routes/audit.py`. Shared auth
 dependencies (`READ_AUTH_DEP`, `MUTATION_AUTH_DEP`, `INTERNAL_AUTH_DEP`) are in
 `routes/_deps.py` on top of `auth.py`. Every route lists its auth in
 [ROUTES_REFERENCE.md](ROUTES_REFERENCE.md).

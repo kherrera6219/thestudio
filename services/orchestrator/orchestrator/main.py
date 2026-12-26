@@ -3,49 +3,34 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from typing import Any
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import Response
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from starlette.middleware.base import RequestResponseEndpoint
 
 from shared_runtime import api_answers, api_error_answers, api_errors, config, recent_errors
-from shared_runtime.api_error_answers import ApiProblem
 from shared_runtime.api_models import internal_operation
 from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.errors import ErrorSeverity, FactoryError
-from shared_runtime.logging_config import audit_log, configure_logging
+from shared_runtime.logging_config import audit_log
 from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION
 
-from . import idempotency, job_keeper, object_store, storage, studio_maintenance, work_pools
-from .agent_registry import AgentDefinition, active_roster
-from .auth import AuthContext, require_roles
-
-# Heartbeat synthesis lives in heartbeat_service. main.py kept its own stale
-# copies after the extraction, and the lifespan started *those*, so fixes made
-# in heartbeat_service (e.g. synthesized agents not claiming live probes,
-# ignoring completion-blocked missions) never ran. Re-exported here because
-# routes and tests reach them as orchestrator.main attributes.
-from .heartbeat_service import (  # noqa: F401
-    AGENT_AUTOFILL_NON_POD_HEARTBEATS,
-    AGENT_HEARTBEAT_INTERVAL_SECONDS,
-    AGENT_HEARTBEAT_STALE_SECONDS,
-    _build_non_pod_heartbeat_payloads,
-    _emit_agent_telemetry_event,
-    _state_for_agent,
-    _upsert_agent_heartbeat,
-    _workload_for_agent,
-    agent_heartbeat_loop,
-)
-from .models import AgentHeartbeatUpsert  # noqa: F401
+from . import idempotency, job_keeper, readiness, storage, studio_maintenance, work_pools
+from .boot import SETTINGS
+from .heartbeat_service import agent_heartbeat_loop
 from .orchestrator_metrics import REQUEST_COUNTER, REQUEST_LATENCY
-from .protocol import EnvelopeValidator, ProtocolValidationError
-from .runtime import ensure_runtime_ready, redis_answers, runtime_self_heal_loop
-from .settings import load_settings
+from .readiness import DATABASE_AWAY, DATABASE_RETRY_AFTER
+from .routes.audit import router as audit_router
+from .routes.internal import router as internal_router
+from .routes.operations import router as operations_router
+from .routes.probes import router as probes_router
+from .routes.productions import router as productions_router
+from .runtime import runtime_self_heal_loop
 from .storage_core import (
     DatabaseFailure,
     UnstorableText,
@@ -55,149 +40,12 @@ from .storage_core import (
 from .storage_spend import SpendRefused
 from .tracing import configure_tracing, current_trace_id
 
-configure_logging("orchestrator")
-config.check_at_start("orchestrator")
 LOGGER = logging.getLogger(__name__)
 
-SETTINGS = load_settings()
-MUTATION_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
-    SETTINGS, {"mutate", "admin", "worker"}
-)
-INTERNAL_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
-    SETTINGS, {"internal", "admin", "worker"}
-)
-READ_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
-    SETTINGS, {"read", "mutate", "admin", "worker", "internal"}
-)
-# Backups, restores and diagnostics: the gateway, which asked for an administrator, or one.
-MAINTENANCE_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
-    SETTINGS, {"maintenance", "admin"}
-)
-ADMIN_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(SETTINGS, {"admin"})
-MUTATION_AUTH_DEP: Any = Depends(MUTATION_AUTH)
-INTERNAL_AUTH_DEP: Any = Depends(INTERNAL_AUTH)
-READ_AUTH_DEP: Any = Depends(READ_AUTH)
-
-
-def _roster() -> tuple[AgentDefinition, ...]:
-    """The live roster: the studio's 38 roles."""
-    return active_roster()
-
-
-def _initialize_app_state(app: FastAPI) -> None:
-    if getattr(app.state, "settings", None) is None:
-        app.state.settings = SETTINGS
-    if getattr(app.state, "redis", None) is None:
-        app.state.redis = None
-    if getattr(app.state, "redis_ready", None) is None:
-        app.state.redis_ready = False
-    if getattr(app.state, "db_ready", None) is None:
-        app.state.db_ready = False
-    if getattr(app.state, "self_heal_task", None) is None:
-        app.state.self_heal_task = None
-    if getattr(app.state, "agent_heartbeat_task", None) is None:
-        app.state.agent_heartbeat_task = None
-    if getattr(app.state, "protocol_bus_consumer_task", None) is None:
-        app.state.protocol_bus_consumer_task = None
-    if getattr(app.state, "protocol_bus_consumer", None) is None:
-        app.state.protocol_bus_consumer = None
-    if getattr(app.state, "startup_lock", None) is None:
-        app.state.startup_lock = asyncio.Lock()
-    if getattr(app.state, "protocol_ready", None) is None:
-        app.state.protocol_ready = False
-    if getattr(app.state, "protocol_error", None) is None:
-        app.state.protocol_error = None
-    if getattr(app.state, "envelope_validator", None) is None:
-        app.state.envelope_validator = None
-
-    if not app.state.protocol_ready and app.state.envelope_validator is None:
-        try:
-            app.state.envelope_validator = EnvelopeValidator.load(app.state.settings)
-            app.state.protocol_ready = True
-            app.state.protocol_error = None
-        except ProtocolValidationError as exc:
-            app.state.protocol_ready = False
-            app.state.protocol_error = str(exc)
-        except Exception as exc:  # pragma: no cover - deployment misconfiguration
-            # A malformed/unreadable schema or topics file must not crash the
-            # process at import or startup — degrade to not-ready and let the
-            # self-heal loop retry so the orchestrator can still serve /health.
-            app.state.protocol_ready = False
-            app.state.protocol_error = f"{type(exc).__name__}: {exc}"
-            LOGGER.error("failed to load envelope validator at startup: %s", exc)
-
-
-DATABASE_AWAY = "The studio's database is not answering. Try again shortly."
 DATABASE_AWAY_WHILE_SAVING = (
     "The studio's database stopped answering, so this may not have been saved. "
     "Check what is there, then try again shortly."
 )
-DATABASE_RETRY_AFTER = "5"  # seconds; an outage shows, and clears, within about that
-
-
-async def _ensure_db_ready(app: FastAPI) -> tuple[bool, bool]:
-    _initialize_app_state(app)
-    redis_ready, db_ready = await ensure_runtime_ready(app)
-    if not db_ready:
-        message = getattr(app.state, "db_message", None)
-        raise ApiProblem(
-            503,
-            message or DATABASE_AWAY,
-            code="database_unavailable",
-            headers={"Retry-After": DATABASE_RETRY_AFTER},
-        )
-    return redis_ready, db_ready
-
-
-async def _run_bounded_probe(
-    name: str,
-    fn: Any,
-    *args: Any,
-    timeout_seconds: float,
-    default: Any = False,
-) -> Any:
-    bound = max(1.0, float(timeout_seconds or 3.0) + 0.5)
-    try:
-        return await asyncio.wait_for(asyncio.to_thread(fn, *args), timeout=bound)
-    except TimeoutError:
-        LOGGER.warning("readiness probe %s timed out after %.2fs", name, bound)
-        return default
-    except Exception as exc:
-        LOGGER.debug("readiness probe %s failed: %s", name, exc)
-        return default
-
-
-def _probe_jaeger() -> bool:
-    import socket
-
-    try:
-        with socket.create_connection(("jaeger", 4318), timeout=0.5):
-            return True
-    except Exception:
-        return False
-
-
-async def probe_jaeger_ready() -> bool | None:
-    if not config.flag("OTEL_TRACING_ENABLED"):
-        return None
-    return bool(
-        await _run_bounded_probe("jaeger", _probe_jaeger, timeout_seconds=0.5, default=False)
-    )
-
-
-async def probe_object_storage(settings: Any) -> bool | None:
-    """Whether the media store answers; None when it is switched off."""
-    if not getattr(settings, "object_storage_enabled", False):
-        return None
-    return bool(
-        await _run_bounded_probe(
-            "object_storage",
-            object_store.object_storage_ready,
-            settings,
-            timeout_seconds=float(getattr(settings, "object_storage_timeout_seconds", 5.0) or 5.0),
-            default=False,
-        )
-    )
 
 
 # Agent identity the orchestrator uses when subscribing to the Protocol Bus.
@@ -241,7 +89,7 @@ async def protocol_bus_consumer_loop(app: FastAPI) -> None:
 
     while True:
         try:
-            redis_ready, _ = await ensure_runtime_ready(app)
+            redis_ready, _ = await readiness.ensure_runtime_ready(app)
             redis_client = getattr(app.state, "redis", None)
             if not redis_ready or redis_client is None:
                 await asyncio.sleep(2.0)
@@ -272,9 +120,9 @@ async def protocol_bus_consumer_loop(app: FastAPI) -> None:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     work_pools.install(asyncio.get_running_loop())
-    _initialize_app_state(app)
+    readiness.initialize_app_state(app)
 
     try:
         storage.init_connection_pool(app.state.settings)
@@ -285,7 +133,7 @@ async def lifespan(app: FastAPI):
         LOGGER.warning("connection pool initialization failed at startup", exc_info=True)
 
     try:
-        await ensure_runtime_ready(app)
+        await readiness.ensure_runtime_ready(app)
     except Exception:
         # ensure_runtime_ready is internally fail-open, but never let a startup
         # readiness probe crash the lifespan — the self-heal loop retries.
@@ -374,7 +222,8 @@ app.add_middleware(
     ),
 )
 app.add_middleware(CutOffMiddleware)
-_initialize_app_state(app)
+app.state.settings = SETTINGS
+readiness.initialize_app_state(app)
 api_error_answers.install(app)
 
 
@@ -440,7 +289,7 @@ _PROBES = frozenset({"/health", "/livez", "/readyz", "/metrics"})
 
 
 @app.middleware("http")
-async def _request_metrics(request, call_next):
+async def _request_metrics(request: Request, call_next: RequestResponseEndpoint) -> Response:
     started = time.perf_counter()
     method = request.method
     status_code = "500"
@@ -473,165 +322,6 @@ app.add_middleware(CutOffMiddleware)  # once more, around the one above
 app.add_middleware(ReferenceMiddleware)  # around everything, so that every line has the number
 
 
-@app.get("/health")
-async def health() -> dict[str, Any]:
-    _initialize_app_state(app)
-    redis_ready, db_ready = await ensure_runtime_ready(app)
-    redis_client = getattr(app.state, "redis", None)
-    agent_heartbeat_task = getattr(app.state, "agent_heartbeat_task", None)
-
-    redis_healthy = False
-    if redis_ready and redis_client is not None:
-        redis_healthy = await redis_answers(redis_client)
-
-    object_storage_ready, jaeger_ready = await asyncio.gather(
-        probe_object_storage(app.state.settings),
-        probe_jaeger_ready(),
-    )
-
-    # Cross-reference the active roster against recent heartbeats so missing agents
-    # are visible at the /health endpoint rather than only surfacing when a production stalls.
-    agents_with_heartbeat: list[str] = []
-    agents_missing_heartbeat: list[str] = []
-    if db_ready:
-        try:
-            heartbeats = await asyncio.to_thread(
-                storage.list_agent_heartbeats, app.state.settings, limit=200
-            )
-            live_ids = {str(h.get("agent_id", "")) for h in heartbeats if isinstance(h, dict)}
-            for _agent in _roster():
-                if _agent.agent_id in live_ids:
-                    agents_with_heartbeat.append(_agent.agent_id)
-                else:
-                    agents_missing_heartbeat.append(_agent.agent_id)
-            if agents_missing_heartbeat:
-                LOGGER.debug(
-                    "health check: %d/%d agents have no recent heartbeat: %s",
-                    len(agents_missing_heartbeat),
-                    len(_roster()),
-                    agents_missing_heartbeat[:10],
-                )
-        except Exception as exc:
-            LOGGER.debug("health check: agent heartbeat query failed: %s", exc)
-
-    from .llm_delegation.health import get_provider_preflight_status
-
-    return {
-        "ok": True,
-        "service": "orchestrator",
-        "redis_healthy": redis_healthy,
-        "db_ready": db_ready,
-        "object_storage_ready": object_storage_ready,
-        # Reachability and compliance capability are separate facts: the bucket can
-        # be perfectly reachable and still be unable to hold a legal hold, in which
-        # case every failed-audit artifact is refused. Reported alongside rather
-        # than folded into object_storage_ready so neither masks the other.
-        "object_storage_object_lock_ready": object_store.object_lock_ready(app.state.settings),
-        "object_storage_endpoint": app.state.settings.object_storage_endpoint
-        if app.state.settings.object_storage_enabled
-        else None,
-        "jaeger_ready": jaeger_ready,
-        "agent_heartbeat_task_running": bool(
-            agent_heartbeat_task is not None and not agent_heartbeat_task.done()
-        ),
-        "protocol_ready": bool(getattr(app.state, "protocol_ready", False)),
-        "protocol_error": getattr(app.state, "protocol_error", None),
-        "provider_preflight": get_provider_preflight_status(),
-        "agents_total": len(_roster()),
-        "agents_with_heartbeat": len(agents_with_heartbeat),
-        "agents_missing_heartbeat": len(agents_missing_heartbeat),
-        "agents_missing_ids": agents_missing_heartbeat if agents_missing_heartbeat else None,
-    }
-
-
-@app.get("/livez")
-async def livez() -> dict[str, Any]:
-    """Liveness probe — returns 200 as soon as the process can serve a request.
-
-    This is the signal the Docker healthcheck and the ``depends_on`` chain gate
-    on. Unlike ``/health`` — which additionally issues live readiness probes to
-    object storage and tracing plus several DB
-    queries, making it slow under cold-start contention and prone to exceeding
-    the healthcheck timeout — ``/livez`` performs no blocking probes. It only
-    reflects cached core-dependency state. ``/health`` and ``/readyz`` keep their
-    full payloads; ``/readyz`` remains the strict readiness signal that gates on
-    optional-backend reachability.
-    """
-    _initialize_app_state(app)
-    return {
-        "ok": True,
-        "service": "orchestrator",
-        "live": True,
-        "db_ready": bool(getattr(app.state, "db_ready", False)),
-        "redis_ready": bool(getattr(app.state, "redis_ready", False)),
-    }
-
-
-@app.get("/readyz")
-async def readyz() -> dict[str, Any]:
-    _initialize_app_state(app)
-    object_storage_ready = await probe_object_storage(app.state.settings)
-    # Last, so the answer is as fresh as the checks every two seconds allow.
-    redis_ready, db_ready = await ensure_runtime_ready(app)
-    from .llm_delegation.health import get_provider_preflight_status
-
-    protocol_ready = bool(getattr(app.state, "protocol_ready", False))
-    provider_preflight = get_provider_preflight_status()
-    provider_preflight_ready = bool(provider_preflight.get("any_provider_ready", False))
-    provider_preflight_required = bool(
-        getattr(app.state.settings, "provider_preflight_required", False)
-    )
-    ready = redis_ready and db_ready and protocol_ready
-    if provider_preflight_required:
-        ready = ready and provider_preflight_ready
-    if app.state.settings.object_storage_enabled:
-        ready = ready and bool(object_storage_ready)
-    if not ready:
-        raise ApiProblem(
-            503,
-            code="not_ready",
-            detail={
-                "ready": False,
-                "service": "orchestrator",
-                "redis_ready": redis_ready,
-                "db_ready": db_ready,
-                "object_storage_ready": object_storage_ready,
-                "protocol_ready": protocol_ready,
-                "provider_preflight_ready": provider_preflight_ready,
-                "provider_preflight_required": provider_preflight_required,
-                "provider_preflight": provider_preflight,
-            },
-        )
-
-    return {
-        "ready": True,
-        "service": "orchestrator",
-        "redis_ready": redis_ready,
-        "db_ready": db_ready,
-        "object_storage_ready": object_storage_ready,
-        # Deliberately not folded into `ready` above: a bucket without Object Lock
-        # is a compliance misconfiguration, not an unhealthy process, and taking
-        # the orchestrator out of rotation for it would be a worse outage than the
-        # one it reports. Visible here, plus an ERROR log and a Prometheus gauge.
-        "object_storage_object_lock_ready": object_store.object_lock_ready(app.state.settings),
-        "protocol_ready": protocol_ready,
-        "provider_preflight_ready": provider_preflight_ready,
-        "provider_preflight_required": provider_preflight_required,
-        "provider_preflight": provider_preflight,
-    }
-
-
-@app.get("/metrics")
-async def metrics() -> Response:
-    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
-
-
-from .routes.audit import router as audit_router  # noqa: E402
-from .routes.internal import router as internal_router  # noqa: E402
-from .routes.operations import router as operations_router  # noqa: E402
-from .routes.productions import router as productions_router  # noqa: E402
-
-
 def _described() -> dict[str, Any]:
     """The API description, with the answers that the gateway passes on."""
     if app.openapi_schema is None:
@@ -642,6 +332,7 @@ def _described() -> dict[str, Any]:
 
 
 app.openapi = _described  # type: ignore[method-assign]  # FastAPI's documented override
+app.include_router(probes_router)
 app.include_router(audit_router)
 app.include_router(internal_router)
 app.include_router(operations_router)

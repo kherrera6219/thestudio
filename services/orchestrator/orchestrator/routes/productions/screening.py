@@ -15,11 +15,16 @@ from shared_runtime.api_error_answers import ApiProblem
 from ... import (
     job_keeper,
     object_store,
+    render_client,
+    storage_assets,
+    storage_job_views,
     storage_jobs,
     studio_changes,
     studio_generation,
+    studio_media,
     studio_qc,
     studio_render,
+    studio_screening,
     work_pools,
 )
 from ... import storage_productions as sp
@@ -98,8 +103,8 @@ async def start_render(
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
     try:
-        client = studio_render.default_client()
-    except studio_render.RenderUnavailable as exc:
+        client = render_client.default_client()
+    except render_client.RenderUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     settings = request.app.state.settings
 
@@ -144,9 +149,9 @@ async def list_masters(
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    masters = await call(request, sp.list_assets, pid, kind="master", limit=None)
+    masters = await call(request, storage_assets.list_assets, pid, kind="master", limit=None)
     masters.sort(key=lambda a: str(a.get("created_at") or ""), reverse=True)
-    images = await call(request, sp.list_assets, pid, kind="image", limit=None)
+    images = await call(request, storage_assets.list_assets, pid, kind="image", limit=None)
     thumbnails = sorted(
         (
             a
@@ -178,7 +183,7 @@ async def get_asset_content(
     """The stored bytes of one asset, or the ``Range`` a player asks for, as a stream."""
     pid = route_id(production_id, "production_id")
     aid = route_id(asset_id, "asset_id")
-    asset = await call(request, sp.get_asset, pid, aid)
+    asset = await call(request, storage_assets.get_asset, pid, aid)
     if asset is None or asset.get("kind") not in _PLAYABLE_KINDS:
         raise HTTPException(status_code=404, detail="asset not found")
     headers = {
@@ -188,7 +193,7 @@ async def get_asset_content(
     }
     try:
         media = await work_pools.media(
-            studio_render.open_media,
+            studio_media.open_media,
             request.app.state.settings,
             str(asset["uri"]),
             request.headers.get("range"),
@@ -229,14 +234,14 @@ async def get_master_provenance(
 
     pid = route_id(production_id, "production_id")
     aid = route_id(asset_id, "asset_id")
-    masters = await call(request, sp.list_assets, pid, kind="master", limit=None)
+    masters = await call(request, storage_assets.list_assets, pid, kind="master", limit=None)
     master = next((m for m in masters if m["asset_id"] == aid), None)
     record = ((master or {}).get("metadata") or {}).get("provenance") or {}
     if not record.get("manifest_uri"):
         raise HTTPException(status_code=404, detail="no provenance for this master")
     try:
         body = await work_pools.media(
-            studio_render.load_bytes, request.app.state.settings, str(record["manifest_uri"])
+            studio_media.load_bytes, request.app.state.settings, str(record["manifest_uri"])
         )
     except pr.ProductionError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -256,7 +261,7 @@ async def review_production(
     pid = route_id(production_id, "production_id")
     return await call(
         request,
-        studio_render.record_review,
+        studio_screening.record_review,
         pid,
         decision=payload.decision,
         notes=payload.notes,
@@ -274,7 +279,7 @@ async def get_changes(
     pid = route_id(production_id, "production_id")
     busy = await running_kind(request, pid)  # before the report, as in get_shoot
     current = await call(request, studio_changes.state, pid)
-    problem = None if busy else await call(request, storage_jobs.broken_step, pid)
+    problem = None if busy else await call(request, storage_job_views.broken_step, pid)
     return {**current, "busy": busy, "step_problem": step_problem(current["status"], problem)}
 
 
@@ -374,7 +379,7 @@ async def get_act_screenings(
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    acts = await call(request, studio_render.act_screenings, production)
+    acts = await call(request, studio_screening.act_screenings, production)
     render = (production.get("metadata") or {}).get("render") or {}
     return {
         "production_id": pid,
@@ -398,7 +403,7 @@ async def review_act(
         raise HTTPException(status_code=422, detail="act must be between 1 and 20")
     return await call(
         request,
-        studio_render.record_act_review,
+        studio_screening.record_act_review,
         pid,
         act,
         decision=payload.decision,

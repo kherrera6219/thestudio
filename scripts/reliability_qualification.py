@@ -18,7 +18,7 @@ import httpx
 
 
 @dataclass
-class MissionSample:
+class RequestSample:
     status_code: int | None
     latency_seconds: float
     error: str | None = None
@@ -69,9 +69,9 @@ def _max_consecutive_readiness_failures(samples: list[ReadinessSample]) -> int:
     return max_seen
 
 
-async def _send_mission(
+async def _send_request(
     client: httpx.AsyncClient, base_url: str, index: int, semaphore: asyncio.Semaphore
-) -> MissionSample:
+) -> RequestSample:
     # theStudio: the write path is creating a draft production (no media spend).
     payload = {
         "title": f"reliability-qualification-{index}",
@@ -88,10 +88,10 @@ async def _send_mission(
                 f"{base_url}/v1/productions", json=payload, headers=headers
             )
             latency = time.perf_counter() - started
-            return MissionSample(status_code=response.status_code, latency_seconds=latency)
+            return RequestSample(status_code=response.status_code, latency_seconds=latency)
         except Exception as exc:
             latency = time.perf_counter() - started
-            return MissionSample(status_code=None, latency_seconds=latency, error=repr(exc))
+            return RequestSample(status_code=None, latency_seconds=latency, error=repr(exc))
 
 
 async def _probe_ready_endpoint(client: httpx.AsyncClient, endpoint: str) -> ReadinessSample:
@@ -232,7 +232,7 @@ async def _schedule_failure_injection(delay_seconds: float, command: str) -> Inj
 
 async def collect_qualification_data(
     args: argparse.Namespace,
-) -> tuple[list[MissionSample], list[ReadinessSample], RecoveryResult, InjectionResult]:
+) -> tuple[list[RequestSample], list[ReadinessSample], RecoveryResult, InjectionResult]:
     base_url = args.base_url.rstrip("/")
     endpoints = [endpoint.strip() for endpoint in args.readiness_endpoints if endpoint.strip()]
     total_requests = max(1, int(args.duration_seconds * args.requests_per_second))
@@ -260,18 +260,18 @@ async def collect_qualification_data(
                 )
             )
 
-        mission_tasks: list[asyncio.Task[MissionSample]] = []
+        request_tasks: list[asyncio.Task[RequestSample]] = []
         next_dispatch = time.perf_counter()
         for index in range(total_requests):
             sleep_for = next_dispatch - time.perf_counter()
             if sleep_for > 0:
                 await asyncio.sleep(sleep_for)
-            mission_tasks.append(
-                asyncio.create_task(_send_mission(client, base_url, index, semaphore))
+            request_tasks.append(
+                asyncio.create_task(_send_request(client, base_url, index, semaphore))
             )
             next_dispatch += dispatch_interval
 
-        mission_samples = await asyncio.gather(*mission_tasks)
+        request_samples = await asyncio.gather(*request_tasks)
         stop_event.set()
         await monitor_task
 
@@ -293,25 +293,25 @@ async def collect_qualification_data(
         if injection_task is not None:
             injection_result = await injection_task
 
-    return mission_samples, readiness_samples, recovery_result, injection_result
+    return request_samples, readiness_samples, recovery_result, injection_result
 
 
 def _build_report(
     args: argparse.Namespace,
-    mission_samples: list[MissionSample],
+    request_samples: list[RequestSample],
     readiness_samples: list[ReadinessSample],
     recovery_result: RecoveryResult,
     injection_result: InjectionResult,
 ) -> dict:
-    total_requests = len(mission_samples)
+    total_requests = len(request_samples)
     success_count = sum(
         1
-        for sample in mission_samples
+        for sample in request_samples
         if sample.status_code is not None and sample.status_code < 400
     )
-    mission_errors = total_requests - success_count
+    request_errors = total_requests - success_count
     success_rate = (success_count / total_requests) * 100 if total_requests else 0.0
-    latencies = [sample.latency_seconds for sample in mission_samples]
+    latencies = [sample.latency_seconds for sample in request_samples]
     p50 = _percentile(latencies, 50)
     p95 = _percentile(latencies, 95)
     max_latency = max(latencies) if latencies else 0.0
@@ -357,7 +357,7 @@ def _build_report(
         )
 
     status_counts: dict[str, int] = {}
-    for sample in mission_samples:
+    for sample in request_samples:
         key = "exception" if sample.status_code is None else str(sample.status_code)
         status_counts[key] = status_counts.get(key, 0) + 1
 
@@ -369,10 +369,10 @@ def _build_report(
         "requests_per_second": args.requests_per_second,
         "concurrency": args.concurrency,
         "total_requests": total_requests,
-        "mission_success_rate_percent": round(success_rate, 3),
-        "mission_error_count": mission_errors,
-        "mission_status_counts": status_counts,
-        "mission_error_samples": _mission_error_samples(mission_samples),
+        "request_success_rate_percent": round(success_rate, 3),
+        "request_error_count": request_errors,
+        "request_status_counts": status_counts,
+        "request_error_samples": _request_error_samples(request_samples),
         "latency_p50_seconds": round(p50, 4),
         "latency_p95_seconds": round(p95, 4),
         "latency_max_seconds": round(max_latency, 4),
@@ -396,13 +396,13 @@ def _build_report(
     }
 
 
-def _mission_error_samples(
-    mission_samples: list[MissionSample],
+def _request_error_samples(
+    request_samples: list[RequestSample],
     *,
     limit: int = 5,
 ) -> list[dict[str, object]]:
     samples: list[dict[str, object]] = []
-    for sample in mission_samples:
+    for sample in request_samples:
         if sample.status_code is not None and sample.status_code < 400:
             continue
         samples.append(
@@ -447,9 +447,9 @@ def _print_report(report: dict) -> None:
     print(f"Duration: {report['duration_seconds']}s")
     print(f"Requests per second: {report['requests_per_second']}")
     print(f"Concurrency: {report['concurrency']}")
-    print(f"Total mission requests: {report['total_requests']}")
-    print(f"Mission success rate: {report['mission_success_rate_percent']:.2f}%")
-    print(f"Mission status counts: {report['mission_status_counts']}")
+    print(f"Total requests: {report['total_requests']}")
+    print(f"Request success rate: {report['request_success_rate_percent']:.2f}%")
+    print(f"Request status counts: {report['request_status_counts']}")
     print(f"Latency p50: {report['latency_p50_seconds']:.3f}s")
     print(f"Latency p95: {report['latency_p95_seconds']:.3f}s")
     print(f"Latency max: {report['latency_max_seconds']:.3f}s")
@@ -473,8 +473,8 @@ def _print_report(report: dict) -> None:
     if report["passed"]:
         print("PASS: reliability qualification thresholds met")
         return
-    if report["mission_error_samples"]:
-        print(f"Mission error samples: {report['mission_error_samples']}")
+    if report["request_error_samples"]:
+        print(f"Request error samples: {report['request_error_samples']}")
     if report["readiness_failure_samples"]:
         print(f"Readiness failure samples: {report['readiness_failure_samples']}")
     for reason in report["failure_reasons"]:
@@ -487,18 +487,13 @@ def _write_report(path: Path, report: dict) -> None:
 
 
 async def run(args: argparse.Namespace) -> int:
-    (
-        mission_samples,
-        readiness_samples,
-        recovery_result,
-        injection_result,
-    ) = await collect_qualification_data(args)
+    requests, readiness, recovery, injection = await collect_qualification_data(args)
     report = _build_report(
         args=args,
-        mission_samples=mission_samples,
-        readiness_samples=readiness_samples,
-        recovery_result=recovery_result,
-        injection_result=injection_result,
+        request_samples=requests,
+        readiness_samples=readiness,
+        recovery_result=recovery,
+        injection_result=injection,
     )
     _print_report(report)
     if args.output_file:
@@ -529,13 +524,13 @@ def parse_args() -> argparse.Namespace:
         "--min-success-rate",
         type=float,
         default=99.0,
-        help="Minimum mission success rate percentage",
+        help="Minimum request success rate percentage",
     )
     parser.add_argument(
         "--max-p95-seconds",
         type=float,
         default=2.5,
-        help="Maximum p95 mission latency",
+        help="Maximum p95 request latency",
     )
     parser.add_argument(
         "--readiness-endpoints",

@@ -22,10 +22,16 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 timeline = importlib.import_module("render_worker.timeline")
 measure = importlib.import_module("render_worker.measure")
 worker = importlib.import_module("render_worker.main")
+tools = importlib.import_module("render_worker.tools")
 edit = importlib.import_module("orchestrator.studio.edit")
 platform_specs = importlib.import_module("orchestrator.studio.platform_specs")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 render = importlib.import_module("orchestrator.studio_render")
+studio_screening = importlib.import_module("orchestrator.studio_screening")
+studio_media = importlib.import_module("orchestrator.studio_media")
+render_client = importlib.import_module("orchestrator.render_client")
 object_store = importlib.import_module("orchestrator.object_store")
 
 from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
@@ -251,10 +257,10 @@ def test_srt_and_measure_parsers() -> None:
 def test_worker_health_auth_and_input_errors(monkeypatch) -> None:
     api = TestClient(worker.app)
     assert api.get("/healthz").json() == {"status": "ok"}
-    monkeypatch.setattr(worker, "tools", lambda: {"ffmpeg": None, "ffprobe": "/x"})
+    monkeypatch.setattr(tools, "installed", lambda: {"ffmpeg": None, "ffprobe": "/x"})
     assert api.get("/readyz").status_code == 503
     assert api.post("/render", json={"spec": {}}).status_code == 503
-    monkeypatch.setattr(worker, "tools", lambda: {"ffmpeg": "/x", "ffprobe": "/x"})
+    monkeypatch.setattr(tools, "installed", lambda: {"ffmpeg": "/x", "ffprobe": "/x"})
     assert api.get("/readyz").json()["status"] == "ready"
     monkeypatch.setenv("RENDER_WORKER_API_KEY", "k" * 32)
     assert api.post("/render", json={"spec": {}}).status_code == 401
@@ -279,7 +285,7 @@ def test_worker_health_auth_and_input_errors(monkeypatch) -> None:
         == 413
     )
     monkeypatch.setenv("RENDER_MAX_INPUT_BYTES", "bad")
-    assert worker.limits()["max_input_bytes"] == 1_500_000_000
+    assert tools.limits()["max_input_bytes"] == 1_500_000_000
     missing = api.post(
         "/render",
         headers=headers,
@@ -337,7 +343,7 @@ def test_worker_renders_a_master(media) -> None:
 
 def test_worker_reports_ffmpeg_failures(monkeypatch, tmp_path) -> None:
     api = TestClient(worker.app)
-    monkeypatch.setattr(worker, "tools", lambda: {"ffmpeg": "ffmpeg", "ffprobe": "ffprobe"})
+    monkeypatch.setattr(tools, "installed", lambda: {"ffmpeg": "ffmpeg", "ffprobe": "ffprobe"})
     calls = []
 
     def fake_run(argv, **kwargs):
@@ -346,7 +352,7 @@ def test_worker_reports_ffmpeg_failures(monkeypatch, tmp_path) -> None:
             return subprocess.CompletedProcess(argv, 0, '{"streams":[{"codec_type":"video"}]}', "")
         raise subprocess.TimeoutExpired(argv, 1)
 
-    monkeypatch.setattr(worker, "run_tool", fake_run)
+    monkeypatch.setattr(tools, "run_tool", fake_run)
     spec = {"width": 64, "height": 64, "clips": [{"name": "a.mp4", "duration_s": 1}]}
     assert api.post("/render", json={"spec": spec, "inputs": {"a.mp4": "AA=="}}).status_code == 504
 
@@ -355,7 +361,7 @@ def test_worker_reports_ffmpeg_failures(monkeypatch, tmp_path) -> None:
             return subprocess.CompletedProcess(argv, 0, '{"streams":[{"codec_type":"video"}]}', "")
         return subprocess.CompletedProcess(argv, 1, "", "boom")
 
-    monkeypatch.setattr(worker, "run_tool", failing)
+    monkeypatch.setattr(tools, "run_tool", failing)
     failed = api.post("/render", json={"spec": spec, "inputs": {"a.mp4": "AA=="}})
     assert failed.status_code == 500 and "boom" in failed.json()["detail"]
     bad_spec = api.post("/render", json={"spec": {**spec, "width": 3}, "inputs": {"a.mp4": "AA=="}})
@@ -364,7 +370,7 @@ def test_worker_reports_ffmpeg_failures(monkeypatch, tmp_path) -> None:
 
 @needs_ffmpeg
 def test_run_tool_applies_limits(tmp_path) -> None:
-    done = worker.run_tool(
+    done = tools.run_tool(
         ["ffmpeg", "-version"], timeout_s=10, max_file_bytes=1_000_000, cwd=str(tmp_path)
     )
     assert done.returncode == 0 and "ffmpeg version" in done.stdout
@@ -529,7 +535,7 @@ def storage(monkeypatch):
 
 def _worker_client():
     transport = httpx.ASGITransport(app=worker.app)
-    return render.HttpRenderClient("http://render", transport=transport)
+    return render_client.HttpRenderClient("http://render", transport=transport)
 
 
 SHOTS = [
@@ -548,12 +554,12 @@ def _shot_production(storage, media, platforms=("tiktok", "youtube")) -> str:
         None, title="Paper Boat", brief={**GOOD_BRIEF, "platforms": list(platforms)}
     )["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=5, cost_cap_usd=20)
-    sp.replace_shot_plan(None, pid, SHOTS)
+    storage_shots.replace_shot_plan(None, pid, SHOTS)
     sp.update_production(None, pid, status="in_production")
     for shot, name in (("s0", "talk.mp4"), ("s1", "silent.mp4")):
         key = f"productions/{pid}/video/{shot}.mp4"
         storage[key] = media[name]
-        sp.record_asset(
+        storage_assets.record_asset(
             None,
             pid,
             kind="video",
@@ -568,7 +574,7 @@ def _shot_production(storage, media, platforms=("tiktok", "youtube")) -> str:
     for kind, name in (("music", "score.wav"), ("voice", "line.wav")):
         key = f"productions/{pid}/{kind}/{name}"
         storage[key] = media[name]
-        sp.record_asset(
+        storage_assets.record_asset(
             None,
             pid,
             kind=kind,
@@ -591,27 +597,27 @@ def test_run_render_makes_masters_and_moves_to_review(db, storage, media) -> Non
     assert all(m["passed"] for m in report["masters"])
     production = sp.get_production(None, pid)
     assert production["status"] == "in_review"
-    masters = sp.list_assets(None, pid, kind="master")
+    masters = storage_assets.list_assets(None, pid, kind="master")
     assert {(m["width"], m["height"]) for m in masters} == {(1080, 1920), (1920, 1080)}
     assert masters[0]["metadata"]["captions_asset_id"]
-    assert len(sp.list_assets(None, pid, kind="caption")) == 2
+    assert len(storage_assets.list_assets(None, pid, kind="caption")) == 2
     assert any(k.startswith(f"productions/{pid}/master/") for k in storage)
     # Screening: notes send it back, approval delivers.
     with pytest.raises(sp.pr.ProductionError):
-        render.record_review(None, pid, decision="changes", notes=" ")
-    back = render.record_review(None, pid, decision="changes", notes="Shorter opening")
+        studio_screening.record_review(None, pid, decision="changes", notes=" ")
+    back = studio_screening.record_review(None, pid, decision="changes", notes="Shorter opening")
     assert back["status"] == "in_production"
     again = asyncio.run(render.run_render(None, pid, client=_worker_client()))
     assert again["status"] == "in_review"
-    done = render.record_review(
+    done = studio_screening.record_review(
         None, pid, decision="approve", master_asset_id=masters[0]["asset_id"]
     )
     assert done["status"] == "delivered"
     assert [r["decision"] for r in done["metadata"]["reviews"]] == ["changes", "approve"]
     with pytest.raises(sp.pr.ProductionError):
-        render.record_review(None, pid, decision="approve")
+        studio_screening.record_review(None, pid, decision="approve")
     with pytest.raises(LookupError):
-        render.record_review(None, "missing", decision="approve")
+        studio_screening.record_review(None, "missing", decision="approve")
 
 
 def test_run_render_guards(db, storage, monkeypatch) -> None:
@@ -622,28 +628,28 @@ def test_run_render_guards(db, storage, monkeypatch) -> None:
         asyncio.run(render.run_render(None, draft, client=_worker_client()))
     pid = sp.create_production(None, title="P", brief=dict(GOOD_BRIEF))["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=5, cost_cap_usd=20)
-    sp.replace_shot_plan(None, pid, SHOTS)
+    storage_shots.replace_shot_plan(None, pid, SHOTS)
     sp.update_production(None, pid, status="in_production")
     with pytest.raises(sp.pr.ProductionError, match="nothing to render"):
         asyncio.run(render.run_render(None, pid, client=_worker_client()))
     storage["k.mp4"] = b"x"
-    sp.record_asset(
+    storage_assets.record_asset(
         None, pid, kind="video", uri="s3://studio/k.mp4", role="clip", shot_plan_id="s0"
     )
     with pytest.raises(sp.pr.ProductionError, match="without footage: s1"):
         asyncio.run(render.run_render(None, pid, client=_worker_client()))
-    sp.record_asset(
+    storage_assets.record_asset(
         None, pid, kind="video", uri="s3://studio/gone.mp4", role="clip", shot_plan_id="s1"
     )
     with pytest.raises(sp.pr.ProductionError, match="missing from object storage"):
         asyncio.run(render.run_render(None, pid, client=_worker_client()))
     with pytest.raises(sp.pr.ProductionError, match="not in object storage"):
-        render.load_bytes(None, "dryrun://x")
-    monkeypatch.delenv(render.RENDER_URL_ENV, raising=False)
-    with pytest.raises(render.RenderUnavailable):
-        render.default_client()
-    monkeypatch.setenv(render.RENDER_URL_ENV, "http://render/")
-    assert render.default_client().base_url == "http://render"
+        studio_media.load_bytes(None, "dryrun://x")
+    monkeypatch.delenv(render_client.RENDER_URL_ENV, raising=False)
+    with pytest.raises(render_client.RenderUnavailable):
+        render_client.default_client()
+    monkeypatch.setenv(render_client.RENDER_URL_ENV, "http://render/")
+    assert render_client.default_client().base_url == "http://render"
 
 
 def test_http_client_errors() -> None:
@@ -652,29 +658,33 @@ def test_http_client_errors() -> None:
             return httpx.Response(401, json={"detail": "key"})
         return httpx.Response(500, text="plain failure")
 
-    keyed = render.HttpRenderClient("http://r", api_key="k", transport=httpx.MockTransport(handler))
-    with pytest.raises(render.RenderFailed, match="plain failure"):
+    keyed = render_client.HttpRenderClient(
+        "http://r", api_key="k", transport=httpx.MockTransport(handler)
+    )
+    with pytest.raises(render_client.RenderFailed, match="plain failure"):
         asyncio.run(keyed.render({}))
-    keyless = render.HttpRenderClient("http://r", transport=httpx.MockTransport(handler))
-    with pytest.raises(render.RenderFailed, match="401: key"):
+    keyless = render_client.HttpRenderClient("http://r", transport=httpx.MockTransport(handler))
+    with pytest.raises(render_client.RenderFailed, match="401: key"):
         asyncio.run(keyless.render({}))
 
     def broken(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
 
-    with pytest.raises(render.RenderUnavailable):
+    with pytest.raises(render_client.RenderUnavailable):
         asyncio.run(
-            render.HttpRenderClient("http://r", transport=httpx.MockTransport(broken)).render({})
+            render_client.HttpRenderClient(
+                "http://r", transport=httpx.MockTransport(broken)
+            ).render({})
         )
 
 
 @needs_ffmpeg
 def test_render_routes(client, db, storage, media, monkeypatch) -> None:
-    monkeypatch.delenv(render.RENDER_URL_ENV, raising=False)
+    monkeypatch.delenv(render_client.RENDER_URL_ENV, raising=False)
     pid = _shot_production(storage, media, platforms=("tiktok",))
     assert client.post(f"/internal/productions/{pid}/render", json={}).status_code == 503
     assert client.post("/internal/productions/missing/render", json={}).status_code == 404
-    monkeypatch.setattr(render, "default_client", _worker_client)
+    monkeypatch.setattr(render_client, "default_client", _worker_client)
     done = client.post(f"/internal/productions/{pid}/render", json={"wait": True})
     assert done.status_code == 202 and done.json()["status"] == "in_review", done.text
     status = client.get(f"/internal/productions/{pid}/render").json()
@@ -701,7 +711,7 @@ def test_render_routes(client, db, storage, media, monkeypatch) -> None:
 
 
 def test_render_route_errors(client, db, storage, monkeypatch) -> None:
-    monkeypatch.setattr(render, "default_client", _worker_client)
+    monkeypatch.setattr(render_client, "default_client", _worker_client)
     draft = client.post("/internal/productions", json={"title": "Draft"}).json()["production_id"]
     assert (
         client.post(f"/internal/productions/{draft}/render", json={"wait": True}).status_code == 409
@@ -715,10 +725,10 @@ def test_render_route_errors(client, db, storage, monkeypatch) -> None:
     )
 
     async def unavailable(*args, **kwargs):
-        raise render.RenderUnavailable("down")
+        raise render_client.RenderUnavailable("down")
 
     async def failed(*args, **kwargs):
-        raise render.RenderFailed("bad")
+        raise render_client.RenderFailed("bad")
 
     async def missing(*args, **kwargs):
         raise LookupError("production not found")
@@ -733,12 +743,14 @@ def test_render_route_errors(client, db, storage, monkeypatch) -> None:
 
 def test_asset_content_errors(client, db, storage, monkeypatch) -> None:
     pid = client.post("/internal/productions", json={"title": "P"}).json()["production_id"]
-    dry = sp.record_asset(None, pid, kind="image", uri="dryrun://image/x.png")
+    dry = storage_assets.record_asset(None, pid, kind="image", uri="dryrun://image/x.png")
     assert (
         client.get(f"/internal/productions/{pid}/assets/{dry['asset_id']}/content").status_code
         == 404
     )
-    real = sp.record_asset(None, pid, kind="image", uri="s3://studio/x.png", mime_type="image/png")
+    real = storage_assets.record_asset(
+        None, pid, kind="image", uri="s3://studio/x.png", mime_type="image/png"
+    )
 
     def down(settings, key, byte_range=None):
         raise RuntimeError("storage down")
@@ -752,7 +764,9 @@ def test_asset_content_errors(client, db, storage, monkeypatch) -> None:
 
 def test_asset_content_streams_the_range_a_player_asks_for(client, db, monkeypatch) -> None:
     pid = client.post("/internal/productions", json={"title": "P"}).json()["production_id"]
-    asset = sp.record_asset(None, pid, kind="video", uri="s3://studio/v.mp4", mime_type="video/mp4")
+    asset = storage_assets.record_asset(
+        None, pid, kind="video", uri="s3://studio/v.mp4", mime_type="video/mp4"
+    )
     asked: list[str | None] = []
 
     def open_object(settings, key, byte_range=None):
