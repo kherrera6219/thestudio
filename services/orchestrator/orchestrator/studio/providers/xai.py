@@ -172,7 +172,7 @@ class XaiVideoProvider:
         text = response.text[:500]
         if response.status_code in {400, 403} and _looks_like_refusal(text):
             raise ProviderRefusal(text)
-        raise error_for(response.status_code, f"xAI answered {response.status_code}: {text}")
+        raise error_for(response, f"xAI answered {response.status_code}: {text}")
 
     def _body(self, request: MediaRequest) -> dict[str, Any]:
         aspect = request.aspect_ratio if request.aspect_ratio in ASPECTS else "16:9"

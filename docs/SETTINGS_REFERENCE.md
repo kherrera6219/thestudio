@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -90,7 +90,8 @@ show the idea; it proves that the studio works.
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_TIMEOUT_SECONDS` | empty, `gpt-6.1-terrea`, 180 | OpenAI |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | empty, `claude-opus-5-5` | Anthropic |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama |
-| `LLM_MAX_RETRIES`, `LLM_RETRY_BASE_SECONDS` | see `.env.example` | Retries with backoff |
+| `LLM_MAX_RETRIES`, `LLM_RETRY_BASE_SECONDS` | see `.env.example` | Retries with random, growing pauses |
+| `LLM_RETRY_BUDGET_SECONDS` | 120 | No retry starts later than this after the first try |
 
 Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 

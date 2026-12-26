@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.11
+Document version: 2.12
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -226,7 +226,7 @@ lands with the studio console (PR 9). Live adapter tests run only with
    shot of a subject is anchored to the same look.
 3. Shoots each planned shot as a video clip, up to `max_parallel` at a time (default 3),
    with the shot's references attached. Each attempt is a take; a provider error retries
-   once, a refused prompt goes through the rewrite path and then becomes a decision.
+   once, after a short random pause or the wait the provider asks for (up to two minutes), a refused prompt goes through the rewrite path and then becomes a decision.
 4. Writes the report to `metadata.shoot`: `complete`, `stopped_at_cap`, `needs_decision`
    or `partial`.
 

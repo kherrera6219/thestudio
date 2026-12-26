@@ -16,6 +16,21 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Every night CI makes whole films on the real containers, for free.** One goes from idea to delivery through the gateway. One survives a crash of the orchestrator in the middle of the shoot: everything already made is kept and nothing is made twice. One is made, watched and approved in the real console, with nothing mocked.
 - **A paid smoke test is ready, and has not been run.** `paid-smoke.yml` makes one real 15-second film for $6 at most. Only a person can start it, by typing a confirmation. It refuses before the first paid call when the estimate is above the cap, never makes a failed film again, and always writes a spend report. Steps for the owner: `docs/runbooks/paid_smoke_runbook.md`.
 
+### The studio notices an outage and recovers by itself (2026-12-26)
+
+- **`/readyz` tells the truth.** Once ready, it said so for good, even with the database or Redis stopped. Both are now asked every 2 seconds, and the gateway's `/readyz` includes the database. In tests it changed to 503 within 4 seconds and back within 4 seconds of the return.
+- **Requests get a clear answer during an outage**: 503 with `Retry-After` and "try again shortly", at once instead of an error after 30 seconds. The gateway passes on a 503 with its reason; it used to become a 502.
+- **The first requests after an outage work.** Database connections are checked before use, dead ones are replaced, and PgBouncer tries again every 2 seconds instead of 15.
+- **Nothing is written twice.** A change that was cut off says that it may not have been saved.
+- **The tray says *Studio reconnecting…*** instead of *Studio stopped* while the database is away, and the app asks before it replaces waiting services from another build.
+- The gateway's and the dashboard's own image health checks no longer depend on the database or Redis.
+- New alert `StudioDependencyDown`; health checks no longer count in the 5xx alerts.
+
+### Retries wait as long as the provider asks (2026-12-26)
+
+- **A shot that failed waits before it is filmed again**: a short random pause, plus the time the provider asks for. If that is over two minutes, the shot goes to another model or is left for later.
+- **Model calls pause for a random time** between tries, understand `Retry-After` as seconds or as a date (and Google's own form), and stop at once, saying so in the log, when the provider asks for more than the 2 minutes for retries (`LLM_RETRY_BUDGET_SECONDS`).
+
 ### The console's pages and the desktop app are tested (2026-12-26)
 
 Tests now cover every page and the desktop app's start-up. They found these faults, now fixed:

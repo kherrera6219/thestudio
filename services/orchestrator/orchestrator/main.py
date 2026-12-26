@@ -41,8 +41,9 @@ from .heartbeat_service import (  # noqa: F401
 from .models import AgentHeartbeatUpsert  # noqa: F401
 from .orchestrator_metrics import REQUEST_COUNTER, REQUEST_LATENCY
 from .protocol import EnvelopeValidator, ProtocolValidationError
-from .runtime import ensure_runtime_ready, runtime_self_heal_loop
+from .runtime import ensure_runtime_ready, redis_answers, runtime_self_heal_loop
 from .settings import load_settings
+from .storage_core import DatabaseFailure, is_passing_failure
 from .storage_spend import SpendRefused
 from .tracing import configure_tracing, current_trace_id
 
@@ -112,13 +113,23 @@ def _initialize_app_state(app: FastAPI) -> None:
             LOGGER.error("failed to load envelope validator at startup: %s", exc)
 
 
+DATABASE_AWAY = "The studio's database is not answering. Try again shortly."
+DATABASE_AWAY_WHILE_SAVING = (
+    "The studio's database stopped answering, so this may not have been saved. "
+    "Check what is there, then try again shortly."
+)
+DATABASE_RETRY_AFTER = "5"  # seconds; an outage shows, and clears, within about that
+
+
 async def _ensure_db_ready(app: FastAPI) -> tuple[bool, bool]:
     _initialize_app_state(app)
     redis_ready, db_ready = await ensure_runtime_ready(app)
     if not db_ready:
         message = getattr(app.state, "db_message", None)
         raise HTTPException(
-            status_code=503, detail=message or "orchestrator database is unavailable"
+            status_code=503,
+            detail=message or DATABASE_AWAY,
+            headers={"Retry-After": DATABASE_RETRY_AFTER},
         )
     return redis_ready, db_ready
 
@@ -352,6 +363,20 @@ async def _spend_refused_handler(_request: Request, exc: SpendRefused) -> JSONRe
     return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
+@app.exception_handler(DatabaseFailure)
+async def _database_failure_handler(request: Request, exc: Exception) -> JSONResponse:
+    """The database went away during a request: say so, and never repeat the request here."""
+    if not is_passing_failure(exc):
+        raise exc
+    LOGGER.warning("%s ended by a database failure: %s", request.url.path, type(exc).__name__)
+    reading = request.method in {"GET", "HEAD", "OPTIONS"}
+    return JSONResponse(
+        status_code=503,
+        content={"detail": DATABASE_AWAY if reading else DATABASE_AWAY_WHILE_SAVING},
+        headers={"Retry-After": DATABASE_RETRY_AFTER},
+    )
+
+
 def _request_correlation_id(request) -> str:
     header = (
         request.headers.get("x-request-id") or request.headers.get("x-correlation-id") or ""
@@ -394,11 +419,7 @@ async def health() -> dict[str, Any]:
 
     redis_healthy = False
     if redis_ready and redis_client is not None:
-        try:
-            redis_healthy = bool(await redis_client.ping())
-        except Exception:
-            redis_ready = False
-            redis_healthy = False
+        redis_healthy = await redis_answers(redis_client)
 
     object_storage_ready, jaeger_ready = await asyncio.gather(
         probe_object_storage(app.state.settings),
@@ -486,8 +507,9 @@ async def livez() -> dict[str, Any]:
 @app.get("/readyz")
 async def readyz() -> dict[str, Any]:
     _initialize_app_state(app)
-    redis_ready, db_ready = await ensure_runtime_ready(app)
     object_storage_ready = await probe_object_storage(app.state.settings)
+    # Last, so the answer is as fresh as the checks every two seconds allow.
+    redis_ready, db_ready = await ensure_runtime_ready(app)
     from .llm_delegation.health import get_provider_preflight_status
 
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))

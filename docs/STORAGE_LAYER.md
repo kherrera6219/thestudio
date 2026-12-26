@@ -1,7 +1,7 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -30,7 +30,9 @@ All functions are synchronous (psycopg 3); async code calls them with
 - **Pool:** `init_connection_pool(settings)` opens a `psycopg_pool.ConnectionPool` on
   `POSTGRES_URL` (normally PgBouncer) sized by `DB_POOL_MIN_SIZE` and `DB_POOL_MAX_SIZE`,
   with server-side prepared statements off (PgBouncer transaction pooling cannot keep
-  them). `get_connection()` borrows a connection.
+  them). `get_connection()` borrows a connection. Each one is asked `SELECT 1` first (one round
+  trip, 2 s limit: `check_answers`), so a dead one is replaced and never handed out. A
+  request waits 5 s at most for a connection, then gets a 503.
 - **Migrations:** `ensure_db_schema(settings)` applies `migrations/V*.sql` in order over a
   direct connection on `MIGRATION_POSTGRES_URL`, under a session advisory lock, so two
   orchestrators cannot migrate at once. Each script and its version row are one transaction.

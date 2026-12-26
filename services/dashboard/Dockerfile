@@ -22,8 +22,9 @@ RUN apt-get update \
     && useradd --system --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app
 USER appuser
+# Liveness, not /readyz: that follows the gateway, the database and Redis.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz')" || exit 1
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')" || exit 1
 # Last, so a new commit does not rebuild the layers above.
 ARG APP_VERSION=unknown
 ARG APP_COMMIT=unknown

@@ -167,8 +167,12 @@ def build_productions_router() -> APIRouter:
                 await client.aclose()
 
         if upstream.status_code >= 400 and upstream.status_code != 416:
+            if upstream.status_code == 503:
+                await upstream.aread()
             await upstream.aclose()
             await client.aclose()
+            if upstream.status_code == 503:
+                raise proxy.passed_on_503(upstream)
             if upstream.status_code == 404:
                 raise HTTPException(status_code=404, detail="asset not found")
             raise HTTPException(status_code=502, detail="asset could not be loaded")

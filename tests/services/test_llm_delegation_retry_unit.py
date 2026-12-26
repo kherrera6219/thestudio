@@ -67,7 +67,7 @@ def test_post_with_retry_retries_rate_limits(monkeypatch) -> None:
 
     assert response is not None
     assert response.status_code == 200
-    assert sleep_calls == [2.0]
+    assert len(sleep_calls) == 1 and 2.0 <= sleep_calls[0] <= 3.0
 
 
 def test_post_with_retry_returns_last_rate_limit_response_when_retries_exhausted(

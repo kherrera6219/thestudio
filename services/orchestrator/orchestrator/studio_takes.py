@@ -13,6 +13,7 @@ import dataclasses
 import functools
 import logging
 import os
+import random
 from typing import Any, Final, Literal
 
 from . import storage_productions as sp
@@ -33,6 +34,11 @@ LOGGER = logging.getLogger(__name__)
 
 ROUTES_ENV: Final[str] = "STUDIO_VIDEO_ROUTES"
 COMPARE_ENV: Final[str] = "STUDIO_COMPARE_TAKES"
+
+# Between two attempts at a shot: a random pause up to this long, on top of the time the
+# provider asks for. If it asks for more than the maximum, the shot stops trying it.
+RETRY_PAUSE_S: Final[float] = 4.0
+MAX_ASKED_WAIT_S: Final[float] = 120.0
 
 # How one model's attempts at a shot ended. "stop" ends the whole shoot.
 Outcome = Literal["ok", "failed", "decision", "stop"]
@@ -75,6 +81,16 @@ class _Shot:
     route: routing.ShotRoute
     media: MediaRequest
     references: list[dict[str, Any]]
+    retry_after_s: float | None = None  # what the provider asked for when it last failed
+
+
+async def stopped_within(stop: asyncio.Event, seconds: float) -> bool:
+    """Wait, but no longer than until ``stop`` is set. True: it was."""
+    try:
+        await asyncio.wait_for(stop.wait(), timeout=seconds)
+    except TimeoutError:
+        return False
+    return True
 
 
 class TakeRunner:
@@ -211,7 +227,19 @@ class TakeRunner:
             outcome = await self._one_take(shot, provider, attempt, alternate=alternate)
             if outcome is not None:
                 return outcome
+            if attempt < self._max_attempts and not await self._pause(shot, provider, attempt):
+                break
         return "failed"
+
+    async def _pause(self, shot: _Shot, provider: str, attempt: int) -> bool:
+        """Wait before the next attempt. False: do not make one."""
+        asked = shot.retry_after_s or 0.0
+        if asked > MAX_ASKED_WAIT_S:
+            note = f"{provider} asks to wait {asked:.0f} s before another try, so it was not tried"
+            self._note_failure(shot, provider, attempt, note)
+            return False
+        pause = asked + random.uniform(0.0, RETRY_PAUSE_S)  # nosec B311 - only spreads load
+        return not await stopped_within(self._stop, pause)
 
     async def _one_take(
         self, shot: _Shot, provider: str, attempt: int, *, alternate: bool
@@ -249,6 +277,7 @@ class TakeRunner:
         except (ProviderError, studio_jobs.StorageUnavailable) as exc:
             await self._fail_take(take, str(exc)[:500])
             self._note_failure(shot, provider, attempt, str(exc))
+            shot.retry_after_s = getattr(exc, "retry_after_s", None)
             return self._after_loss(shot, provider, exc, alternate=alternate)
         except Exception as exc:
             await self._fail_take(take, type(exc).__name__)

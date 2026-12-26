@@ -33,6 +33,8 @@ def build_system_router(
                 detail={
                     "ready": False,
                     "service": "api-gateway",
+                    # So the desktop app can tell a short outage from a stopped studio.
+                    **build_info(),
                     **dependency_status,
                 },
             )

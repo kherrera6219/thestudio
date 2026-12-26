@@ -205,7 +205,7 @@ def test_the_reason_reaches_the_person(monkeypatch) -> None:
     monkeypatch.setattr(main, "_initialize_app_state", lambda _app: None)
     for problem, shown in (
         (migrations.MigrationRefused("made by a newer version"), "made by a newer version"),
-        (OSError("host=secret"), "orchestrator database is unavailable"),
+        (OSError("host=secret"), main.DATABASE_AWAY),
     ):
 
         def fail(_settings, problem=problem):

@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -30,12 +30,15 @@ request only (`gemini_api_key`, `xai_api_key`, `elevenlabs_api_key`, ...). They 
 Public routes. Each forwards to the orchestrator route with the same path under `/internal`
 unless noted.
 
+A 503 from the orchestrator (a store is away, no render worker, no key) is passed on with its
+reason and `Retry-After`.
+
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/` | Service index. |
 | `GET` | `/health` | Gateway health. |
 | `GET` | `/metrics` | Prometheus metrics. |
-| `GET` | `/readyz` | Gateway readiness, including the orchestrator and Redis. |
+| `GET` | `/readyz` | Gateway readiness: the orchestrator, its database and Redis answer. |
 | `GET` | `/v1/maintenance/backups` | List the backups and the last backup or restore (admin key). |
 | `POST` | `/v1/maintenance/backup` | Start a backup of the database and all media (admin key). |
 | `POST` | `/v1/maintenance/restore` | Start restoring a backup by name (admin key). |

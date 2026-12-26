@@ -25,13 +25,13 @@ RUN apt-get update \
     && useradd --system --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app
 USER appuser
-# Liveness probe: /health returns 200 whenever the process is serving, even if
-# the object store is unavailable. Container
-# health must reflect process liveness, not full readiness — /readyz (which
+# Liveness probe: /livez returns 200 whenever the process is serving and waits for
+# nothing. Container health must reflect process liveness, not full readiness — /readyz (which
 # also gates on Redis, Postgres and the protocol bus) is used by orchestration
-# readiness probes, not as the restart/dependency signal.
+# readiness probes, not as the restart/dependency signal, so an outage of the
+# database never marks this container unhealthy.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')" || exit 1
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8001/livez')" || exit 1
 # Last, so a new commit does not rebuild the layers above.
 ARG APP_VERSION=unknown
 ARG APP_COMMIT=unknown

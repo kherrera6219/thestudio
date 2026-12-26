@@ -168,6 +168,12 @@ services:
       MIN_POOL_SIZE: 5
       RESERVE_POOL_SIZE: 5
       RESERVE_POOL_TIMEOUT: 5
+      # After Postgres was away, try it again every 2 s, and look its name up again as
+      # often (both 15 s by default), so the studio is back within seconds. A query that
+      # gets no server is refused after 10 s (120 by default) instead of holding a thread.
+      SERVER_LOGIN_RETRY: 2
+      DNS_NXDOMAIN_TTL: 2
+      QUERY_WAIT_TIMEOUT: 10
       AUTH_TYPE: scram-sha-256
       # PgBouncer -> Postgres uses verify-full TLS against the same CA the
       # orchestrator used for its previous direct connection, so the bouncer hop
@@ -580,7 +586,8 @@ services:
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz', timeout=2).read()",
+          # Liveness: /readyz follows the gateway, the database and Redis.
+          "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2).read()",
         ]
       interval: 10s
       timeout: 3s

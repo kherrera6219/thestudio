@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -73,6 +73,9 @@ PR 10e.
 - **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_changes.py`, `storage_benchmark.py`, `storage_knowledge.py`,
   `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
   agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.
+- **Outages:** `runtime.py` and `database_probe.py` keep `app.state.db_ready` and `redis_ready`
+  true to what answers now. Let `storage_core.DatabaseFailure` leave a route: `main.py` turns it
+  into a 503. Never repeat a write. Container health checks use liveness, never `/readyz`.
 - **Roster:** the 38 studio roles in `studio/roster.py` are the only roster
   (`agent_registry.active_roster()`, `find_agent()`). Each has a model tier
   (`STUDIO_MODEL_TIER`) and the build PR it comes online in (`ONLINE_IN_BUILD_PR`,

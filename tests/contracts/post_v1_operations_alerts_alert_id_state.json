@@ -49,7 +49,7 @@
    }
   },
   "stores away": {
-   "status": 502,
+   "status": 503,
    "content_type": "application/json",
    "body": {
     "detail": "string"

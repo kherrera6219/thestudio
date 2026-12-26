@@ -4,8 +4,8 @@
 #
 #   sh scripts/wait_for_stack_ready.sh [attempts] [sleep_seconds]
 #
-# Both endpoints matter. The gateway's /readyz only checks the orchestrator's
-# /livez plus a Redis ping, while the orchestrator's /readyz additionally ANDs in
+# Both endpoints matter. The gateway's /readyz only checks that the orchestrator
+# answers and sees its database and Redis, while the orchestrator's /readyz additionally ANDs in
 # every optional backend whose *_ENABLED flag is set. Waiting on the gateway
 # alone passes while the deeper check is still failing -- which is exactly how
 # the qualification matrix came to run against a stack that could not serve it.

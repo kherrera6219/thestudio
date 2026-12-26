@@ -23,6 +23,17 @@ Add new rows at the top of the table.
 | TS-6.05 | 2.4 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Nightly sample films on the full stack; the paid smoke |
 | TS-1.12 | 2.4 | 2026-12-26 | apps/mission-control/README.md | `npm run test:e2e:live` |
 | TS-5.11 | 2.0 | 2026-12-26 | docs/runbooks/paid_smoke_runbook.md | New: how the owner runs the paid smoke |
+| TS-0.10 | 2.19 | 2026-12-26 | CHANGELOG.md | Truthful readiness and recovery after an outage; retries that wait |
+| TS-4.01 | 2.7 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Readiness follows Redis and the database, checked every 2 s; 503 with `Retry-After` |
+| TS-4.02 | 2.5 | 2026-12-26 | docs/STORAGE_LAYER.md | Checked pool connections, short waits, recovery after an outage |
+| TS-4.04 | 2.4 | 2026-12-26 | docs/LLM_DELEGATION.md | Random pauses, `Retry-After` in both forms, a time budget for retries |
+| TS-3.04 | 2.9 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | `LLM_RETRY_BUDGET_SECONDS` |
+| TS-5.03 | 2.4 | 2026-12-26 | docs/OBSERVABILITY_STACK.md | `StudioDependencyDown`; health checks left out of the 5xx alerts |
+| TS-5.01 | 2.4 | 2026-12-26 | docs/OPERATIONS_RUNBOOK.md | What an outage of the database or Redis looks like |
+| TS-1.11 | 2.6 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | The tray's *Studio reconnecting…* |
+| TS-3.03 | 2.8 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Gateway readiness includes the database; 503 and `Retry-After` passed on |
+| TS-0.09 | 2.12 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | A failed shot waits before its next try |
+| TS-6.02 | 2.10 | 2026-12-26 | AGENTS.md | `database_probe.py`; 503 for database failures |
 | TS-0.10 | 2.18 | 2026-12-26 | CHANGELOG.md | Console page and desktop app tests, and the faults they found; API contract samples, unexpected skips fail CI, coverage floor 90%; Free sample mode, from idea to finished file |
 | TS-6.05 | 2.3 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | What the console tests cover and their coverage limits; API contract samples, unexpected skips fail CI, coverage floor 90%; Free sample mode, from idea to finished file |
 | TS-1.11 | 2.5 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | What the desktop app's tests cover |

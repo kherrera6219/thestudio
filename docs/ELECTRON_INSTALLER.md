@@ -1,7 +1,7 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
@@ -57,7 +57,8 @@ The embedded console server listens on `127.0.0.1:47731`.
 **Every day.** The tray shows the stack's state, polled every 15 s, and offers: *Open
 theStudio Console*, *New Production*, *Screening*, *Show studio status*, *Start studio*,
 *Stop studio*, *Open logs folder*, *Start with Windows*, *Quit (studio keeps running)* and
-*Quit and stop studio*.
+*Quit and stop studio*. *Studio reconnecting…* means that the services run but their database
+or Redis does not answer right now; *Start studio* starts what is missing.
 
 **Videos.** *Save video* and *Open in my player* fetch the file through the embedded console
 server (`electron/video-files.ts`). The page can only name a production and an asset, and only

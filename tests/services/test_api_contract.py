@@ -684,9 +684,9 @@ async def _operations(api: _Api) -> None:
         patch.setitem(gateway.app.state._state, "redis_ready", False)
         for part in ("agents", "alerts", "summary"):
             await api(f"{ops}/{part}", "stores away")
-        await api(state, "stores away", status=502, alert_id=waiting, json={"state": "resolved"})
-        await api("GET /v1/productions", "database away", status=502)
-        await api("POST /v1/productions", "database away", status=502, json={"title": "x"})
+        await api(state, "stores away", status=503, alert_id=waiting, json={"state": "resolved"})
+        await api("GET /v1/productions", "database away", status=503)
+        await api("POST /v1/productions", "database away", status=503, json={"title": "x"})
         await api("GET /health", "stores away", key=None)
         await api("GET /readyz", "not ready", status=503, key=None)
         await api("GET /v1/stream/state", "redis away", status=503)

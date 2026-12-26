@@ -20,8 +20,11 @@
    }
   },
   "database away": {
-   "status": 502,
+   "status": 503,
    "content_type": "application/json",
+   "headers": [
+    "retry-after"
+   ],
    "body": {
     "detail": "string"
    }

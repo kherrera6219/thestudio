@@ -124,6 +124,8 @@ _PROVIDER_HEALTH_MAX_SAMPLES = 200
 
 _LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "3"))
 _LLM_RETRY_BASE_SECONDS = float(os.getenv("LLM_RETRY_BASE_SECONDS", "1.0"))
+# No new attempt starts later than this after the first one did.
+_LLM_RETRY_BUDGET_SECONDS = float(os.getenv("LLM_RETRY_BUDGET_SECONDS", "120"))
 
 _RETRYABLE_HTTP_ERRORS = (
     httpx.TimeoutException,

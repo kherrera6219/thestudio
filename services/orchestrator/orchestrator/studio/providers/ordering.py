@@ -6,7 +6,7 @@ from typing import Any, Final
 
 import httpx
 
-from ...http_outcomes import NEVER_SENT
+from ...http_outcomes import NEVER_SENT, asked_wait_seconds
 from ..media_providers import ProviderCharged, ProviderError, ProviderNotCharged, order_sending
 
 # 4xx answers that do not say the order was turned down: the provider or a proxy on the
@@ -30,8 +30,9 @@ async def send_order(
         ) from exc
 
 
-def error_for(status: int, message: str) -> ProviderError:
+def error_for(response: httpx.Response, message: str) -> ProviderError:
     """The error for a failed answer: a 4xx turned the order down, a 5xx leaves it open."""
+    status, wait = response.status_code, asked_wait_seconds(response)
     if 400 <= status < 500 and status not in _UNCLEAR_4XX:
-        return ProviderNotCharged(message)
-    return ProviderError(message)
+        return ProviderNotCharged(message, retry_after_s=wait)
+    return ProviderError(message, retry_after_s=wait)

@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import json
 import logging
+import selectors
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any, Final, cast
 
 try:
     import psycopg
@@ -32,6 +34,71 @@ logger = logging.getLogger(__name__)
 
 _pool: ConnectionPool | None = None
 
+# How long a request waits for a connection before the caller is told to try again.
+POOL_WAIT_SECONDS: Final[float] = 5.0
+# How long a connection may take to answer "SELECT 1". One that takes longer is dropped.
+ANSWER_SECONDS: Final[float] = 2.0
+# The pool's pauses between attempts to connect double each time and start over after this
+# long. Its own default of five minutes leaves it asleep long after the database is back.
+RECONNECT_SECONDS: Final[float] = 5.0
+# A server that vanished without closing its connections is noticed within about 20 s.
+CONNECT_OPTIONS: Final[dict[str, int]] = {
+    "connect_timeout": 3,
+    "keepalives": 1,
+    "keepalives_idle": 10,
+    "keepalives_interval": 3,
+    "keepalives_count": 3,
+}
+
+# What a storage call raises when the database, or the pool in front of it, fails it.
+DatabaseFailure: type[Exception] = ConnectionError if psycopg is None else psycopg.OperationalError
+# SQLSTATE classes and codes that pass: connection trouble, a lost race between two
+# transactions, a server that is stopping or starting, and too many connections.
+_PASSING_STATES: Final[tuple[str, ...]] = ("08", "40", "57P", "53300")
+
+
+def is_passing_failure(exc: Exception) -> bool:
+    """Whether trying again shortly can help. A full disk or a cancelled query is not that."""
+    state = getattr(exc, "sqlstate", None)
+    return state is None or str(state).startswith(_PASSING_STATES)
+
+
+def check_answers(conn: Any, timeout: float = ANSWER_SECONDS) -> None:
+    """Ask an idle connection ``SELECT 1`` and raise, with it closed, unless it answers in time.
+
+    The pool runs this on every connection it hands out. Its own ``check_connection`` has no
+    time limit, and PgBouncer keeps a question waiting while the database behind it is away.
+    """
+    deadline = time.monotonic() + timeout
+    pgconn = conn.pgconn
+    try:
+        pgconn.send_query(b"SELECT 1")
+        with selectors.DefaultSelector() as selector:
+            selector.register(pgconn.socket, selectors.EVENT_READ)
+            while True:
+                while pgconn.is_busy():
+                    if not selector.select(max(0.0, deadline - time.monotonic())):
+                        raise DatabaseFailure(f"the database did not answer within {timeout:g} s")
+                    pgconn.consume_input()
+                result = pgconn.get_result()
+                if result is None:
+                    return
+                if result.error_message:
+                    raise DatabaseFailure(result.error_message.decode(errors="replace").strip())
+    except BaseException:
+        conn.close()
+        raise
+
+
+def open_connection(url: str) -> Any:
+    """Open a single connection, outside the pool."""
+    if psycopg is None:
+        raise RuntimeError("psycopg dependency is not installed")
+    # prepare_threshold=None disables psycopg's automatic server-side prepared
+    # statements, kept for parity with the pooled path.
+    options = cast("dict[str, Any]", CONNECT_OPTIONS)
+    return psycopg.connect(url, autocommit=True, prepare_threshold=None, **options)
+
 
 def db_connect(settings: Settings) -> Any:
     """Open a single, direct connection (no pool).
@@ -43,18 +110,15 @@ def db_connect(settings: Settings) -> Any:
     silently releasing the advisory lock mid-migration. Storage operations use
     the pool via ``get_connection``.
     """
-    if psycopg is None:
-        raise RuntimeError("psycopg dependency is not installed")
-    # prepare_threshold=None disables psycopg's automatic server-side prepared
-    # statements, kept for parity with the pooled path.
-    return psycopg.connect(settings.migration_postgres_url, autocommit=True, prepare_threshold=None)
+    return open_connection(settings.migration_postgres_url)
 
 
 def init_connection_pool(settings: Settings) -> ConnectionPool:
     """Initialize the module-level connection pool (idempotent).
 
     Connections idle in autocommit so the pool never holds a transaction open;
-    ``get_connection`` opens one around each borrowed block.
+    ``get_connection`` opens one around each borrowed block. A connection is checked when
+    it is borrowed, so one that died in an outage is replaced instead of handed out.
     """
     global _pool
     if _pool is not None:
@@ -74,11 +138,22 @@ def init_connection_pool(settings: Settings) -> ConnectionPool:
         min_size=settings.db_pool_min_size,
         max_size=settings.db_pool_max_size,
         max_waiting=20,
-        timeout=30,
+        timeout=POOL_WAIT_SECONDS,
+        reconnect_timeout=RECONNECT_SECONDS,
+        kwargs=dict(CONNECT_OPTIONS),
         configure=_configure,
+        check=check_answers,
         open=True,
     )
     return _pool
+
+
+def renew_connection_pool(settings: Settings) -> None:
+    """After an outage: replace every pooled connection, and raise unless the pool works."""
+    pool = init_connection_pool(settings)
+    pool.drain()
+    with pool.connection():
+        pass
 
 
 def close_connection_pool() -> None:

@@ -6,10 +6,13 @@
    "content_type": "application/json",
    "body": {
     "detail": {
+     "build": "string",
+     "database_healthy": "boolean",
      "orchestrator_healthy": "boolean",
      "ready": "boolean",
      "redis_healthy": "boolean",
-     "service": "string"
+     "service": "string",
+     "version": "string"
     }
    }
   },
@@ -18,6 +21,7 @@
    "content_type": "application/json",
    "body": {
     "build": "string",
+    "database_healthy": "boolean",
     "orchestrator_healthy": "boolean",
     "ready": "boolean",
     "redis_healthy": "boolean",
