@@ -2157,7 +2157,7 @@ export interface components {
         };
         /**
          * DiagnosticReport
-         * @description The studio's settings and state for support, without secrets.
+         * @description The studio's state for support, without secrets and without what a person typed.
          */
         DiagnosticReport: {
             /** Created At */
@@ -2166,6 +2166,8 @@ export interface components {
             database: {
                 [key: string]: unknown;
             } | null;
+            /** Environment */
+            environment: string;
             /** Name */
             name: string;
             /** Problems */
@@ -2176,10 +2178,15 @@ export interface components {
             };
             /** Python */
             python: string;
-            /** Settings */
+            /**
+             * Settings
+             * @description How each is set: on, a number, a choice, or just set.
+             */
             settings: {
                 [key: string]: unknown;
             };
+            /** Settings Problems */
+            settings_problems: string[];
             /** System */
             system: string;
         };

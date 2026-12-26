@@ -178,7 +178,12 @@ or hangs, films close to their cap, and errors of the past day. It looks again e
   drive or in a synced folder, so that a broken PC does not take your films with it. The copy is not
   encrypted. How to use it on a new PC:
   [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md#on-a-new-pc-after-the-old-one-is-lost).
-- **Diagnostics:** **Settings → Maintenance** builds a diagnostics bundle. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
+- **Windows notifications:** the desktop app tells you once when a service stops, the disk is nearly
+  full, a job fails, the last backup is old or a spending cap is nearly used. Click one to open the
+  page for it. **Settings → Windows notifications** switches them off.
+- **Support file:** **Settings → Support file → Make a support file** saves one file for someone who
+  helps you, and shows what is in it. It holds no keys, film titles, scripts, prompts or names, and
+  nothing is sent. The desktop app makes it also when the studio does not start. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
   [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md).
 
 ## Who approved what

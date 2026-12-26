@@ -147,8 +147,9 @@ the reference number. Calls to AI providers never use it.
 ## `system_maintenance.py`
 
 `diagnostic_report` behind `/internal/maintenance/diagnostics` (and the console's
-**Settings → Maintenance**, which saves it as a file): settings without secrets, the state
-of the database and of the model providers.
+**Settings → Support file**): the state of the database and of the model providers, and how each
+setting is set. A value is told only when the studio defines the possible ones
+(`config.for_support`); of anything a person typed it only says that it is set.
 
 ## `orchestrator_metrics.py`, `data_plane_metrics.py`, `tracing.py`
 

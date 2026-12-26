@@ -1,7 +1,7 @@
 # Step 06 — Windows Desktop App
 
 Document number: TS-1.07
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Windows operators and release engineers
@@ -73,9 +73,10 @@ keeps it:
 |---|---|
 | `%APPDATA%\theStudio Console\backend.env` | Settings, database passwords, the image tag and model defaults; refreshed on each start without touching secrets or keys |
 | `%APPDATA%\theStudio Console\backend.secrets` | API keys and the studio's own keys, encrypted with your Windows account |
-| `%APPDATA%\theStudio Console\tls\` | TLS certificates for PostgreSQL and Redis, made on first start |
+| `%APPDATA%\theStudio Console\tls\` | TLS certificates for PostgreSQL and Redis, made on first start and renewed by the app |
 | `%APPDATA%\theStudio Console\embedded-port.json` | The local port of the bundled console (default `47731`) |
-| `%APPDATA%\theStudio Console\Logs\factory.log` | The app's own log |
+| `%APPDATA%\theStudio Console\Logs\` | The app's own logs, never more than 50 MB |
+| `%APPDATA%\theStudio Console\notifications.json` | Whether Windows notifications are on, and which were shown |
 | Docker volumes of `thestudio-app` | Productions, media, the knowledge stores and the vault |
 
 ## 5. Uninstall

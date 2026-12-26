@@ -1,7 +1,7 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
@@ -47,12 +47,38 @@ can't tell, it asks first: *Later* keeps the older services until *Start studio*
 or the next launch. If the services still differ after the start, the app warns once and
 carries on.
 
-App data and logs live in `%APPDATA%\theStudio Console`; the log is `Logs\factory.log`.
+App data and logs live in `%APPDATA%\theStudio Console`. `Logs\factory.log` holds what the app
+did, `Logs\console-server.log` what its built-in console server printed. Each has up to four files of
+5 MB (`factory.1.log` is the one before), so all logs together stay under 50 MB, also after a
+crash and with the endless log of an older version. Keys, passwords, email addresses and the
+Windows user name in folders are masked before a line is written (`electron/app-log.ts`,
+`redact.ts`). The containers' logs are limited to three files of 10 MB each.
 The PostgreSQL and Redis TLS certificates are in its `tls` folder, passed to Compose as
 `FACTORY_POSTGRES_CERTS` and `FACTORY_REDIS_CERTS`, so nothing is written to the install
 folder. If the console page fails to load or crashes, the app records the incident in
 `Diagnostics\crash-report.json` and offers to reload.
 The embedded console server listens on `127.0.0.1:47731`.
+
+**Certificates.** They last 825 days and renew by themselves 60 days before the end
+(`electron/tls-renewal.ts`): five minutes after a start or within the hour, when no production is
+being worked on; in the last 7 days also when one is. First every service learns to trust the new
+certificates (the orchestrator, gateway and protocol bus restart, which takes about a minute),
+then PostgreSQL and Redis load them without a restart, and a new connection has to work. If it does not,
+the old ones go back and the app tries again the next day. If the PC stops half way, the next
+start goes on. Certificates that ended while the PC was off are replaced before the services start.
+
+**Notifications.** Windows tells the person once about a stopped service, a nearly full disk, a
+failed job, an old backup and a spending cap that is nearly used; again only after it was over
+(`electron/notifier.ts`). A click opens the page for it. Nothing is told while the studio starts,
+stops or updates, or when the person stopped it. **Settings → Windows notifications** switches
+them off. What was told is in `notifications.json`.
+
+**Support file.** **Settings → Support file** saves one zip with the downloads and shows what is
+in it: versions, services, health checks, database and provider numbers, settings, the last crash
+and recent log lines. It is built only from what is known to be harmless, never by searching for
+what is not (`electron/support-file.ts`, `support-log.ts`), and it works with the services or
+Docker away. A new log line of the app appears in it only once its form is in `support-log.ts`.
+Nothing is sent.
 
 **Every day.** The tray shows the stack's state, polled every 15 s, and offers: *Open
 theStudio Console*, *New Production*, *Screening*, *Show studio status*, *Start studio*,
@@ -161,7 +187,8 @@ environment the app starts from. This is for developers.
 ## Testing
 
 - `npx vitest run electron`: the app's start, update and quit (`main.ts`, with Electron and Docker replaced), stack contract,
-  build matching, maintenance helper, env refresh, tray, diagnostics.
+  build matching, maintenance helper, env refresh, tray, logs, support file, notifications, certificates. `tls-renewal.live.test.ts` renews them
+  under a real PostgreSQL, PgBouncer and Redis, and is skipped where those are not installed.
 - `pytest tests/services/test_installer_overlay.py`: overlay and release coverage.
 - `npm run electron:package` builds `dist/installers/theStudio-Console-Setup-<v>.exe`;
   NSIS warnings are errors.

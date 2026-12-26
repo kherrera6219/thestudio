@@ -242,7 +242,8 @@ finished films can be cleaned up on a timer, and only after a person has switche
 media and the stored provider keys. Only use it on purpose.
 
 1. Restart: `make down && make up`.
-2. After changing TLS material: `make tls-certs && make down && make up`.
+2. After changing TLS material: `make tls-certs && make down && make up`. The desktop app renews
+   its own certificates.
 3. Migration or database errors: `docker compose ... logs orchestrator --tail 200` and
    `docker compose ... logs postgres --tail 200`. A changed checksum on an applied migration
    stops startup; restore the original file. So does data made by a newer version (install
@@ -270,8 +271,8 @@ and 4 weekly backups, and tests a restore every week. **Settings → Backups** s
 and brings a backup back; the desktop app also keeps a second copy on another drive. What it did
 and when it tries again is in the table `studio_upkeep` and in the orchestrator's log. An update that changes the database first saves it
 there as `studio-before-update-…`; the update waits when that folder can't be written.
-Restoring never lowers the spend counted this month. **Settings → Maintenance** builds a sanitized
-diagnostics bundle.
+Restoring never lowers the spend counted this month. **Settings → Support file** makes a
+file for someone who helps, without private data ([ELECTRON_INSTALLER.md](ELECTRON_INSTALLER.md)).
 
 ## Optional data plane
 

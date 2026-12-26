@@ -247,13 +247,17 @@ class PruneResult(TypedDict):
 
 
 class DiagnosticReport(TypedDict):
-    """The studio's settings and state for support, without secrets."""
+    """The studio's state for support, without secrets and without what a person typed."""
 
     name: str
     created_at: str
     system: str
     python: str
-    settings: dict[str, Any]
+    environment: str
+    settings: Annotated[
+        dict[str, Any], Field(description="How each is set: on, a number, a choice, or just set.")
+    ]
+    settings_problems: list[str]
     database: dict[str, Any] | None
     providers: dict[str, Any]
     problems: NotRequired[list[str]]

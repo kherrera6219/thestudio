@@ -1,8 +1,8 @@
 # Step 03 — TLS Certificates
 
 Document number: TS-1.04
-Document version: 2.1
-Last updated: 2026-12-23
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
 
@@ -35,7 +35,8 @@ The files land in:
 
 `deploy/.local/` is ignored by git. Never commit it.
 
-The scripts keep existing certificates, except old ones whose certificate authority lacks
+The certificates last 825 days. The installed desktop app renews its own; here you run the script
+again. The scripts keep existing certificates, except old ones whose certificate authority lacks
 the key usage extension. Python 3.14 refuses those, so the scripts make them again. To
 replace good certificates too, pass `-Force` (PowerShell) or `--force` (shell). After new
 files are made, restart `postgres`, `pgbouncer` and `redis` so they load them.

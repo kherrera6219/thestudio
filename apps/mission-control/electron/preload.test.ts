@@ -45,7 +45,8 @@ describe("what a page can ask of the desktop app", () => {
     await api().isMaximized();
     await api().getAppVersion();
     await api().getPlatform();
-    await api().generateDiagnostics();
+    await api().makeSupportFile();
+    await api().notificationsEnabled(false);
     await api().secondCopy("copy");
     await api().pcHealth();
     expect(bridge.ipcRenderer.invoke.mock.calls).toEqual([
@@ -57,6 +58,7 @@ describe("what a page can ask of the desktop app", () => {
       [IPC_CHANNELS.UPDATER_GET_VERSION],
       [IPC_CHANNELS.APP_PLATFORM],
       [IPC_CHANNELS.DIAGNOSTICS_GENERATE],
+      [IPC_CHANNELS.NOTIFICATIONS, false],
       [IPC_CHANNELS.BACKUP_SECOND_COPY, "copy"],
       [IPC_CHANNELS.HEALTH_PC],
     ]);
@@ -69,6 +71,15 @@ describe("what a page can ask of the desktop app", () => {
     expect(heard.mock.calls).toEqual([[true]]);
     stop();
     expect(bridge.listeners.has(IPC_CHANNELS.WINDOW_STATE_CHANGED)).toBe(false);
+  });
+
+  it("hears which page to open until it stops listening", () => {
+    const heard = vi.fn();
+    const stop = api().onNavigate(heard);
+    bridge.listeners.get(IPC_CHANNELS.NAVIGATE)!({ sender: "electron" }, "/screening");
+    expect(heard.mock.calls).toEqual([["/screening"]]);
+    stop();
+    expect(bridge.listeners.has(IPC_CHANNELS.NAVIGATE)).toBe(false);
   });
 });
 

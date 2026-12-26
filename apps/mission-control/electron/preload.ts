@@ -19,6 +19,7 @@ import {
   type BackupMirrorStatus,
   type PcHealth,
   type SecondCopyAction,
+  type SupportFileResult,
   type ExportRequest,
   type VideoFileRequest,
   type VideoFileResult,
@@ -86,7 +87,17 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getPlatform: (): Promise<"darwin" | "win32" | "linux"> =>
     ipcRenderer.invoke(IPC_CHANNELS.APP_PLATFORM),
 
-  // ── A9: Offline diagnostics bundle ──────────────────────────────────────
-  generateDiagnostics: (): Promise<string> =>
+  // ── A9: The support file ────────────────────────────────────────────────
+  makeSupportFile: (): Promise<SupportFileResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.DIAGNOSTICS_GENERATE),
+
+  // ── Windows notifications ─────────────────────────────────────────────
+  notificationsEnabled: (enabled?: boolean): Promise<boolean> =>
+    ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATIONS, enabled),
+
+  onNavigate: (cb: (route: string) => void): (() => void) => {
+    const handler = (_: unknown, route: string) => cb(route);
+    ipcRenderer.on(IPC_CHANNELS.NAVIGATE, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.NAVIGATE, handler);
+  },
 });

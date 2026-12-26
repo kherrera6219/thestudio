@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { CommandPalette, CommandPaletteTrigger } from "../components/command-palette";
+import { DesktopNavigation } from "../components/desktop-navigation";
 import { ElectronTitlebar } from "../components/electron-titlebar";
 import { GuidedTour } from "../components/guided-tour";
 import { KeyboardShortcuts } from "../components/keyboard-shortcuts";
@@ -20,6 +21,7 @@ export default function ShellLayout({ children }: ShellLayoutProps) {
     <div className="shell">
       {/* 7A — Custom frameless titlebar — renders only inside Electron (null in browser) */}
       <ElectronTitlebar />
+      <DesktopNavigation />
       {/* Pre-wired for SSE/WebSocket connection state — hidden until Codex wires live transport */}
       <ReconnectBanner isVisible={false} status="retrying" />
 

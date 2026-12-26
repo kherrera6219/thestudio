@@ -21,6 +21,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The render worker writes its log like the other services (`LOG_LEVEL`, `LOG_FORMAT`), and the web servers' own lines have the same form.
 - Fixed: the window buttons of the desktop app were outside every landmark, so a screen reader could miss them.
 
+### A desktop app that looks after itself (2026-12-26)
+
+- **Windows notifications** for a stopped service, a nearly full disk, a failed job, an old backup and a spending cap that is nearly used. Each is told once, also over a restart, and never while the studio starts, stops or updates. A click opens the right page. **Settings → Windows notifications** switches them off.
+- **Settings → Support file** saves one file for someone who helps, shows what is in it and sends nothing. It holds no keys, titles, scripts, prompts, names or addresses, and works when the studio does not start. It replaces the two diagnostics buttons.
+- **The app's logs have a limit:** under 50 MB together, also with the endless log of an older version. What the console's own server prints is now kept too. Keys, passwords, email addresses and the Windows user name are masked before writing. Containers keep 30 MB of logs each instead of 500 MB.
+- **The certificates of the database and the queue renew by themselves** 60 days before they end, with the old ones in use until the new ones work. Before, the studio would have stopped working 825 days after its installation.
+- Fixed: *New Production* and *Screening* in the tray menu opened the window but not the page.
+- Fixed: the app did not tell Windows its name, without which Windows does not show an installed app's notifications.
+- Fixed: the support report of `POST /v1/maintenance/diagnostics` held values that a person typed, such as a folder with the Windows user name.
+
 ### Errors that say what to do, and an API that is described (2026-12-26)
 
 - **Every error has one format**: a stable code, a plain message, a next step and the request id, beside the `detail` of before. The codes are listed in `docs/ERROR_CODES.md`.

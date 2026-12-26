@@ -51,8 +51,12 @@ export const IPC_CHANNELS = {
   // Misc
   APP_PLATFORM: "app:platform",
 
-  // A9 — Offline diagnostics bundle (Local-First Error Handling Standard §18)
+  // A9 — The support file (Local-First Error Handling Standard §18)
   DIAGNOSTICS_GENERATE: "diagnostics:generate",
+
+  // Windows notifications: on or off, and the page that a click on one opens
+  NOTIFICATIONS: "notifications:enabled",
+  NAVIGATE: "navigate",
 } as const;
 
 /** A production the desktop app fetches as one zip; `name` is the file name without extension. */
@@ -102,6 +106,12 @@ export type DriveSpace = { freeBytes: number; totalBytes: number };
 /** What the desktop app sees on this PC. `drive`: the one with the studio's files. */
 export type PcHealth = ServiceStates & { drive: DriveSpace | null };
 
+/** Where the support file was saved and what is in it; `missing` says why a part is not. */
+export type SupportFileResult = {
+  path: string;
+  contents: { name: string; about: string; missing: string | null }[];
+};
+
 // ── Type declaration for contextBridge API ──────────────────────────────────
 // `electron/preload.ts` exposes exactly this shape via contextBridge.
 declare global {
@@ -150,8 +160,13 @@ declare global {
       // Misc
       getPlatform(): Promise<"darwin" | "win32" | "linux">;
 
-      // A9 — Offline diagnostics bundle; resolves to the local folder path.
-      generateDiagnostics(): Promise<string>;
+      // A9 — The support file: saved on this PC, sent nowhere.
+      makeSupportFile(): Promise<SupportFileResult>;
+
+      /** Whether Windows notifications are shown; with a value, sets it first. */
+      notificationsEnabled(enabled?: boolean): Promise<boolean>;
+      /** A page the desktop app wants to show. Returns a cleanup function. */
+      onNavigate(cb: (route: string) => void): () => void;
     };
   }
 }
@@ -179,6 +194,12 @@ declare global {
  */
 export function isElectron(): boolean {
   return typeof window !== "undefined" && Boolean(window.electronAPI);
+}
+
+/** What went wrong in the desktop app. Electron puts the name of the call in front of it. */
+export function desktopErrorWords(error: unknown): string {
+  const text = error instanceof Error ? error.message : "That did not work.";
+  return text.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, "");
 }
 
 // ── 7A: Window controls ─────────────────────────────────────────────────────
@@ -291,15 +312,18 @@ export async function electronPcHealth(): Promise<PcHealth | null> {
   return (await window.electronAPI?.pcHealth?.()) ?? null;
 }
 
-// ── A9: Offline diagnostics ───────────────────────────────────────────────────
+// ── A9: The support file ─────────────────────────────────────────────────────
 
-/**
- * Generates the offline diagnostics bundle (desktop only) and resolves to the
- * local folder path. Returns null in the browser where there is no Electron host.
- */
-export async function electronGenerateDiagnostics(): Promise<string | null> {
+/** Makes the support file on this PC, also with the backend down. Null in the browser. */
+export async function electronMakeSupportFile(): Promise<SupportFileResult | null> {
   if (!isElectron() || !window.electronAPI) return null;
-  return window.electronAPI.generateDiagnostics();
+  return window.electronAPI.makeSupportFile();
+}
+
+/** Whether Windows notifications are shown; with a value, sets it first. Null in the browser. */
+export async function electronNotificationsEnabled(enabled?: boolean): Promise<boolean | null> {
+  if (!isElectron() || !window.electronAPI) return null;
+  return window.electronAPI.notificationsEnabled(enabled);
 }
 
 /** Save a production as one zip file with the desktop's save window. Null in the browser. */

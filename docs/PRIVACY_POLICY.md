@@ -1,7 +1,7 @@
 # Privacy Policy — theStudio
 
 Document number: TS-8.01
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers
@@ -33,7 +33,8 @@ the code (`tests/services/test_data_care.py`).
 In technical terms: the database is PostgreSQL, the media store is SeaweedFS, crew status and
 live messages also pass through Redis, keys are encrypted with AES-256-GCM (or kept in
 HashiCorp Vault when that is configured), and service logs are in Docker, plus Loki and Jaeger
-when they are switched on.
+when they are switched on. The desktop app keeps up to 50 MB of its own logs in its folder, with
+keys, passwords, email addresses and the Windows user name masked.
 
 theStudio's content rules forbid real people and real footage, so a brief should not hold
 personal data about anyone else. Operators remain responsible for what users type.
@@ -62,6 +63,9 @@ keys and similar) are redacted and secret patterns are scanned
 ([LLM_SAFETY_AND_DOCUMENT_PARSER.md](LLM_SAFETY_AND_DOCUMENT_PARSER.md)). Media prompts are
 checked for rights issues but not redacted. Each provider's own terms, retention and
 data-processing commitments apply; the operator must accept them.
+
+The support file (**Settings → Support file**) is saved on this PC and sent nowhere. It holds no
+keys, titles, scripts, prompts, names or email addresses.
 
 Nothing else leaves the machine unless the operator configures it (for example a pager
 webhook or an external log store).

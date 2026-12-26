@@ -684,41 +684,68 @@ describe("look and maintenance", () => {
     expect(window.localStorage.getItem("studio-theme")).toBe("dark");
   });
 
-  it("saves a diagnostic report, or says why not", async () => {
+  it("saves a report for support from the browser, or says why not", async () => {
     const files: string[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
       files.push(this.download);
     });
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }));
     const server = settings({ "POST /v1/maintenance/diagnostics": { name: "report-1" } });
-    const box = panel("Maintenance");
-    expect(box.queryByRole("button", { name: "Generate offline diagnostics" })).not.toBeInTheDocument();
-    await userEvent.click(box.getByRole("button", { name: "Export diagnostic bundle" }));
-    expect(await box.findByText("Saved report-1.json with your downloads.")).toBeVisible();
+    const box = panel("Support file");
+    expect(screen.queryByRole("heading", { name: "Windows notifications" })).not.toBeInTheDocument();
+    expect(box.getByText(/sent nowhere/)).toBeVisible();
+    await userEvent.click(box.getByRole("button", { name: "Make a support file" }));
+    expect(await box.findByText("report-1.json")).toBeVisible();
     expect(files).toEqual(["report-1.json"]);
     server.set("POST /v1/maintenance/diagnostics", () => refuse(500, null));
-    await userEvent.click(box.getByRole("button", { name: "Export diagnostic bundle" }));
+    await userEvent.click(box.getByRole("button", { name: "Make a support file" }));
     expect(await box.findByRole("alert")).toHaveTextContent("Service is temporarily unavailable.");
   });
 
   it("offers more in the desktop app", async () => {
     const openArtifactDir = vi.fn(async () => undefined);
-    const generateDiagnostics = vi.fn(async () => "C:\\Diagnostics");
+    const makeSupportFile = vi.fn(async () => ({
+      path: "C:\\Downloads\\theStudio support.zip",
+      contents: [
+        { name: "versions.json", about: "The versions", missing: null },
+        { name: "health.json", about: "The health checks", missing: "The studio's services did not answer." },
+      ],
+    }));
+    let told = true;
+    const notificationsEnabled = vi.fn(async (wanted?: boolean) => (told = wanted ?? told));
     window.electronAPI = {
       getAppVersion: async () => "2.4.0",
       openArtifactDir,
-      generateDiagnostics,
+      makeSupportFile,
+      notificationsEnabled,
     } as unknown as typeof window.electronAPI;
     settings({ "GET /v1/maintenance/backups": backups({ backups: [saved()] }) });
     expect(await screen.findByText("2.4.0")).toBeVisible();
     await userEvent.click(await screen.findByRole("button", { name: "Open the backup folder" }));
     expect(openArtifactDir).toHaveBeenCalledWith("C:\\Backups");
-    const offline = screen.getByRole("button", { name: "Generate offline diagnostics" });
-    await userEvent.click(offline);
-    expect(await screen.findByText("Offline diagnostics saved locally at: C:\\Diagnostics")).toBeVisible();
-    generateDiagnostics.mockRejectedValueOnce(new Error("Disk full"));
-    await userEvent.click(offline);
-    expect(await panel("Maintenance").findByRole("alert")).toHaveTextContent("Disk full");
+
+    const box = panel("Support file");
+    const make = box.getByRole("button", { name: "Make a support file" });
+    await userEvent.click(make);
+    expect(await box.findByText("C:\\Downloads\\theStudio support.zip")).toBeVisible();
+    const parts = within(box.getByRole("list", { name: "In the support file" })).getAllByRole("listitem");
+    expect(parts.map((part) => part.textContent)).toEqual([
+      "versions.jsonThe versions.", "health.jsonNot in it. The studio's services did not answer.",
+    ]);
+    await userEvent.click(box.getByRole("button", { name: "Open the folder" }));
+    expect(openArtifactDir).toHaveBeenLastCalledWith("C:\\Downloads\\theStudio support.zip");
+    makeSupportFile.mockRejectedValueOnce(new Error("Error invoking remote method 'diagnostics:generate': Error: Disk full"));
+    await userEvent.click(make);
+    expect(await box.findByRole("alert")).toHaveTextContent(/Disk full$/);
+
+    const choice = screen.getByRole("checkbox", { name: "Tell me about trouble" });
+    expect(choice).toBeChecked();
+    await userEvent.click(choice);
+    expect(choice).not.toBeChecked();
+    expect(notificationsEnabled).toHaveBeenLastCalledWith(false);
+    notificationsEnabled.mockRejectedValueOnce("no");
+    await userEvent.click(choice);
+    expect(await panel("Windows notifications").findByRole("alert")).toHaveTextContent("That did not work.");
   });
 
   function saved(): StudioBackup {

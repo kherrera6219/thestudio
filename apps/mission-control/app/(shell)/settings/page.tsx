@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  isElectron,
-  electronGetAppVersion,
-  electronGenerateDiagnostics,
-} from "../../lib/electron-bridge";
+import { isElectron, electronGetAppVersion } from "../../lib/electron-bridge";
 
 import { OperatorUnlockForm } from "../../components/operator-unlock-form";
 import { PageHeader } from "../../components/page-header";
@@ -13,17 +9,17 @@ import { AppearancePanel } from "./appearance-panel";
 import { BackupPanel } from "./backup-panel";
 import { DataCarePanel } from "./data-care-panel";
 import { MediaCleanupPanel } from "./media-cleanup-panel";
+import { NotificationsPanel } from "./notifications-panel";
 import { SettingsCheckPanel } from "./settings-check-panel";
 import { StudioProvidersPanel } from "./studio-providers-panel";
+import { SupportPanel } from "./support-panel";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
-  createDiagnosticReport,
   errorWords,
   fetchJson,
   getOperationsAgentIntegrations,
 } from "../../lib/api-client";
-import { downloadJson } from "../../lib/export";
 import { formatDateTime } from "../../lib/format";
 import { useIsElectron } from "../../lib/use-is-electron";
 import type { OperationsAgentIntegrationsSnapshot } from "../../lib/types";
@@ -101,44 +97,6 @@ function vaultStatusTone(status: SlotRow["status"]): "healthy" | "warning" | "cr
 export default function SettingsPage() {
   const inElectron = useIsElectron();
   const [vaultProblem, setVaultProblem] = useState<string | null>(null);
-  const [maintenanceLoading, setMaintenanceLoading] = useState(false);
-  const [maintenanceMessage, setMaintenanceMessage] = useState<string | null>(null);
-  const [maintenanceError, setMaintenanceError] = useState<string | null>(null);
-
-  async function handleCreateDiagnostics() {
-    setMaintenanceLoading(true);
-    setMaintenanceMessage(null);
-    setMaintenanceError(null);
-    try {
-      const res = await createDiagnosticReport();
-      downloadJson(res, res.name);
-      setMaintenanceMessage(`Saved ${res.name}.json with your downloads.`);
-    } catch (err: unknown) {
-      setMaintenanceError(errorWords(err, "Failed to generate diagnostics."));
-    } finally {
-      setMaintenanceLoading(false);
-    }
-  }
-
-  // A9 — Offline (desktop-local) diagnostics: works without the backend/internet.
-  async function handleOfflineDiagnostics() {
-    setMaintenanceLoading(true);
-    setMaintenanceMessage(null);
-    setMaintenanceError(null);
-    try {
-      const folder = await electronGenerateDiagnostics();
-      if (folder) {
-        setMaintenanceMessage(`Offline diagnostics saved locally at: ${folder}`);
-      } else {
-        setMaintenanceError("Offline diagnostics are only available in the desktop app.");
-      }
-    } catch (err: unknown) {
-      setMaintenanceError(errorWords(err, "Failed to generate offline diagnostics."));
-    } finally {
-      setMaintenanceLoading(false);
-    }
-  }
-
   const [snapshot, setSnapshot] = useState<OperationsAgentIntegrationsSnapshot | null>(null);
   const [vaultSlots, setVaultSlots] = useState<VaultSlotRecord[]>([]);
   const [vaultLoaded, setVaultLoaded] = useState(false);
@@ -874,32 +832,8 @@ export default function SettingsPage() {
 
       <SettingsCheckPanel title="Settings check" />
 
-      {/* SECTION 5 — Maintenance */}
-      <Panel title="Maintenance">
-        <p className="help-text">
-          Export system state for support.
-        </p>
-        <div className="inline-actions">
-          <button type="button" className="secondary-button" onClick={() => void handleCreateDiagnostics()} disabled={maintenanceLoading}>
-            {maintenanceLoading ? "Processing…" : "Export diagnostic bundle"}
-          </button>
-          {inElectron && (
-            <button type="button" className="secondary-button" onClick={() => void handleOfflineDiagnostics()} disabled={maintenanceLoading}>
-              {maintenanceLoading ? "Processing…" : "Generate offline diagnostics"}
-            </button>
-          )}
-        </div>
-        {maintenanceMessage && (
-          <SystemMessage tone="success" title="Maintenance complete">
-            {maintenanceMessage}
-          </SystemMessage>
-        )}
-        {maintenanceError && (
-          <SystemMessage tone="critical" title="Maintenance failed">
-            {maintenanceError}
-          </SystemMessage>
-        )}
-      </Panel>
+      <NotificationsPanel title="Windows notifications" />
+      <SupportPanel title="Support file" />
 
       {/* FIX #8: Status bar padding — spacer so last panel clears the bottom status bar */}
       <div style={{ height: "56px" }} aria-hidden="true" />

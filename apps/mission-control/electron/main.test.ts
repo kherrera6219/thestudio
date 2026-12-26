@@ -5,7 +5,11 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS, type PcHealth } from "../app/lib/electron-bridge";
+import type { HealthItem, ServiceStates } from "./health-source";
 import { launch, SAME_BUILD, shutDown, VERSION, type Options } from "./test/shell";
+import { unzipTexts } from "./test/unzip";
+import { TLS_BUNDLES, CERT_DAYS, createTlsBundle, writeBundle } from "./tls-certs";
+import { daysLeft } from "./tls-renewal";
 import { SETUP_WIZARD_CHANNELS, STARTING_WINDOW_ACTIONS } from "./wizard-ipc-channels";
 
 const DEV = "http://localhost:3200";
@@ -643,4 +647,148 @@ it("needs no tray or Docker for the browser tests, and quits with its window", a
   expect(shell.consoleWindow()).toBeDefined();
   shell.app.emit("window-all-closed");
   expect(shell.app.quit).toHaveBeenCalled();
+});
+
+describe("the logs", () => {
+  it("keeps what the console's server says, masked and in a file of its own", async () => {
+    const shell = await installed({ gateway: running, configured: "POSTGRES_PASSWORD=a-very-own-password\n" });
+    await vi.waitFor(() => expect(shell.servers).toHaveLength(1));
+    const [server] = shell.servers as unknown as { stdout: { emit: (name: string, chunk?: Buffer) => void }; env: Record<string, string> }[];
+    server.stdout.emit("data", Buffer.from("ready with a-very-own-"));
+    server.stdout.emit("data", Buffer.from(`password and ${server.env.MISSION_CONTROL_DESKTOP_TOKEN}\nlast words`));
+    server.stdout.emit("end");
+    expect(shell.log("console-server")).toMatch(/^\S+Z ready with \[hidden\] and \[hidden\]\n\S+Z last words\n$/);
+    expect(shell.log()).toContain(`theStudio Console ${VERSION} started`);
+  });
+
+  it("shortens the log that an older version let grow", async () => {
+    const shell = await installed({
+      gateway: running,
+      before: (data) => {
+        fs.mkdirSync(path.join(data, "Logs"), { recursive: true });
+        fs.writeFileSync(path.join(data, "Logs", "factory.log"), "an old line\n".repeat(600_000));
+      },
+    });
+    expect(fs.statSync(path.join(shell.data, "Logs", "factory.log")).size).toBeLessThan(5 * 1024 * 1024);
+    expect(shell.log()).toMatch(/an old line\n\S+Z theStudio Console \S+ started/);
+  });
+});
+
+describe("the support file", () => {
+  it("is saved with the downloads, also with the studio down, and holds no key or folder name", async () => {
+    const key = "invented-provider-key-000";
+    const shell = await installed({
+      configured: `ANTHROPIC_API_KEY=${key}\nGEMINI_MODEL=The Lantern Keeper\n`,
+      gateway: running,
+      docker: (args) => (args.includes("logs") ? { code: 0, output: 'redis-1  | 1:M 26 Dec 2026 # Out Of Memory "The Lantern Keeper"\n' } : undefined),
+    });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    const made = (await shell.invoke(IPC_CHANNELS.DIAGNOSTICS_GENERATE)) as { path: string; contents: { name: string; missing: string | null }[] };
+    expect(path.dirname(made.path)).toBe(shell.paths.downloads);
+    const files = await unzipTexts(fs.readFileSync(made.path));
+    const text = Object.values(files).join("\n");
+    expect(text).not.toContain(key);
+    expect(text).not.toContain("Lantern");
+    expect(text).not.toContain(shell.data);
+    expect(files["service-logs.txt"]).toContain("redis: out of memory");
+    expect(files["app-log.txt"]).toContain(`theStudio Console ${VERSION} started`);
+    expect(made.contents.filter(({ missing }) => missing).map(({ name }) => name)).toEqual(["services.json", "health.json", "studio.json"]);
+    expect(shell.log()).toContain("made a support file");
+  });
+});
+
+describe("Windows notifications", () => {
+  const disk: HealthItem = { id: "disk", area: "disk", state: "warning", title: "The disk is nearly full", detail: "3 GB left.", fix: "Delete films.", since: null };
+  const states = (state: string) =>
+    ({ docker: "running", services: [{ service: "redis", label: "The queue", state, detail: null }] }) as ServiceStates;
+  const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * 60_000);
+
+  /** Time that also moves the clock the app looks at. */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval", "Date"], shouldAdvanceTime: true });
+  });
+
+  it("tells of trouble once, and a click opens the page for it", async () => {
+    const shell = await installed({ gateway: running, health: () => [disk], services: () => states("running") });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(shell.app.setAppUserModelId).toHaveBeenCalledWith("com.thestudio.console");
+    await minutes(8);
+    expect(shell.notices.map(({ title }) => title)).toEqual(["The disk is nearly full"]);
+    const window = shell.consoleWindow()!;
+    window.hide();
+    shell.notices[0].click();
+    expect(window.visible).toBe(true);
+    expect(window.sent).toContainEqual([IPC_CHANNELS.NAVIGATE, "/health"]);
+    // A page that still loads would miss the message.
+    window.loading = true;
+    shell.tray().showWindow("/screening");
+    expect(window.loads.at(-1)).toMatch(/^http:\/\/localhost:\d+\/screening$/);
+  });
+
+  it("does not take a studio that the person stopped for trouble, but one that stops by itself", async () => {
+    let up = true;
+    const shell = await installed({
+      gateway: () => (up ? SAME_BUILD : null), services: () => states(up ? "running" : "stopped"),
+      docker: (args) => {
+        if (args.at(-1) === "stop") up = false;
+        if (args.includes("up")) up = true;
+        return undefined;
+      },
+    });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    shell.tray().stopFactory();
+    await minutes(15);
+    expect(shell.notices).toEqual([]);
+    shell.tray().startFactory();
+    await vi.waitFor(() => expect(shell.trayState).toMatchObject({ health: "running", busy: null }));
+    await minutes(5);
+    up = false;
+    await minutes(8);
+    expect(shell.notices.map(({ title }) => title)).toEqual(["The queue has stopped"]);
+  });
+
+  it("can be switched off by the console", async () => {
+    const shell = await installed({ gateway: running, health: () => [disk] });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(await shell.invoke(IPC_CHANNELS.NOTIFICATIONS)).toBe(true);
+    expect(await shell.invoke(IPC_CHANNELS.NOTIFICATIONS, false)).toBe(false);
+    expect(await shell.invoke(IPC_CHANNELS.NOTIFICATIONS, "yes")).toBe(false);
+    await minutes(8);
+    expect(shell.notices).toEqual([]);
+  });
+});
+
+describe("the certificates of the database and the queue", () => {
+  const withDaysLeft = (days: number) => (data: string) => {
+    for (const bundle of TLS_BUNDLES) {
+      writeBundle(path.join(data, "tls"), bundle, createTlsBundle(bundle, Date.now() - (CERT_DAYS - days) * 86_400_000));
+    }
+  };
+  const left = (data: string) => daysLeft(path.join(data, "tls"), Date.now());
+  const agents = (ids: string[]) => ({ agents: [{ active_production_ids: ids }], runtime: { db_ready: true } });
+
+  it("are renewed soon after the start when the studio is idle", async () => {
+    const shell = await installed({ gateway: running, agents: agents([]), before: withDaysLeft(40) });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    await vi.waitFor(() => expect(shell.log()).toContain("the new certificates are in use"));
+    expect(left(shell.data)).toBeGreaterThan(800);
+    await vi.waitFor(() => expect(shell.trayState.busy).toBeNull());
+  });
+
+  it("wait while a production is being worked on", async () => {
+    const shell = await installed({ gateway: running, agents: agents(["prod-1"]), before: withDaysLeft(40) });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.advanceTimersByTimeAsync(3 * 60 * 60_000);
+    expect(left(shell.data)).toBeLessThan(41);
+    expect(shell.dockerCalls.some((args) => args.includes("restart"))).toBe(false);
+  });
+
+  it("are replaced at the start when they ended while the PC was off", async () => {
+    const shell = await installed({ before: withDaysLeft(-5) });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    const compose = shell.dockerCalls.filter(([command]) => command === "compose").map((args) => (args.includes("up") ? "up" : args.at(-1)));
+    expect(compose).toEqual(["stop", "up"]);
+    expect(left(shell.data)).toBeGreaterThan(800);
+  });
 });

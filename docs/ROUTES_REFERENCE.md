@@ -58,7 +58,7 @@ reason and `Retry-After`.
 | `GET` | `/v1/maintenance/upkeep` | What the studio does by itself: when each task last worked, what failed and when it runs next (admin key). |
 | `GET` | `/v1/maintenance/media-cleanup` | The files a clean-up of finished films would delete now, with `days` after delivery (admin key). |
 | `POST` | `/v1/maintenance/media-cleanup` | Switch the clean-up of finished films on or off (admin key). |
-| `POST` | `/v1/maintenance/diagnostics` | A support report without secrets, as JSON (admin key). |
+| `POST` | `/v1/maintenance/diagnostics` | A support report without secrets or anything a person typed, as JSON (admin key). |
 | `GET` | `/v1/operations/agent-events` | Recent agent action events. |
 | `GET` | `/v1/operations/agent-integrations` | Each role's model routing, provider and model counts. |
 | `GET` | `/v1/operations/agents` | The 38 roles with state, workload, model tier and heartbeat. |

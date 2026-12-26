@@ -12,6 +12,7 @@ import path from "path";
 import { vi } from "vitest";
 
 import type { RunOptions, RunResult } from "../run-command";
+import type { ServiceStates } from "../health-source";
 import type { TrayActions } from "../tray";
 
 export const VERSION = "2.4.0";
@@ -31,6 +32,10 @@ export type Options = {
   waiting?: () => boolean;
   /** The answer of /v1/operations/agents. */
   agents?: unknown;
+  /** The items of /v1/operations/health; without them it does not answer. */
+  health?: () => unknown[];
+  /** What Docker says about the containers. */
+  services?: () => ServiceStates | null;
   docker?: (args: string[]) => Partial<RunResult> | undefined;
   /** Lines that `docker pull` prints. */
   pullLines?: string[];
@@ -39,6 +44,8 @@ export type Options = {
   /** backend.env as an earlier start left it. */
   configured?: string;
   secondCopy?: boolean;
+  /** Puts files in the app's folder before it starts. */
+  before?: (data: string) => void;
 };
 
 export class FakeWindow extends EventEmitter {
@@ -51,9 +58,12 @@ export class FakeWindow extends EventEmitter {
   url = "";
   sent: unknown[][] = [];
   loads: string[] = [];
+  loading = false;
   webContents = Object.assign(new EventEmitter(), {
     send: (...message: unknown[]) => this.sent.push(message),
     openDevTools: () => undefined,
+    getURL: () => this.url,
+    isLoading: () => this.loading,
   });
 
   constructor(public options: { show?: boolean; webPreferences: Record<string, unknown> }) {
@@ -110,6 +120,7 @@ export async function launch(options: Options = {}) {
   fs.writeFileSync(server, "");
   fs.copyFileSync(path.join(__dirname, "..", "..", "..", "..", ".env.example"), path.join(resources, ".env.example"));
   const data = path.join(paths.appData, "theStudio Console");
+  options.before?.(data);
   if (options.configured !== undefined) {
     fs.mkdirSync(data, { recursive: true });
     fs.writeFileSync(path.join(data, "backend.env"), options.configured);
@@ -141,6 +152,7 @@ export async function launch(options: Options = {}) {
   const app = Object.assign(new EventEmitter(), {
     isPackaged: options.packaged ?? false,
     setName: vi.fn(),
+    setAppUserModelId: vi.fn(),
     setPath: (name: string, value: string) => { paths[name] = value; },
     getPath: (name: string) => paths[name],
     getAppPath: () => appPath,
@@ -168,7 +180,7 @@ export async function launch(options: Options = {}) {
     showSaveDialog: vi.fn<(...args: unknown[]) => Promise<{ canceled: boolean; filePath: string }>>(async () => ({ canceled: true, filePath: "" })),
   };
   const videoAnswer = vi.fn<(url: string) => Promise<Response>>(async () => new Response("frames", { headers: { "content-type": "video/mp4" } }));
-  const notices: { title: string }[] = [];
+  const notices: { title: string; body: string; click: () => void }[] = [];
   const trayState = { health: "starting", busy: null as string | null, destroyed: false };
   let actions: TrayActions | undefined;
 
@@ -181,8 +193,10 @@ export async function launch(options: Options = {}) {
     shell,
     Notification: class {
       static isSupported = () => true;
-      constructor(private notice: { title: string }) {}
-      show() { notices.push(this.notice); }
+      private click: () => void = () => undefined;
+      constructor(private notice: { title: string; body: string }) {}
+      on(_event: "click", listener: () => void) { this.click = listener; }
+      show() { notices.push({ ...this.notice, click: this.click }); }
     },
     safeStorage: {
       isEncryptionAvailable: () => true,
@@ -204,10 +218,16 @@ export async function launch(options: Options = {}) {
       return {
         setHealth: (health: string) => { trayState.health = health; },
         setBusy: (busy: string | null) => { trayState.busy = busy; },
+        isBusy: () => trayState.busy !== null,
         refresh: () => undefined,
         destroy: () => { trayState.destroyed = true; },
       };
     },
+  }));
+
+  vi.doMock("../health-source", async (original) => ({
+    ...(await original<object>()),
+    readServiceStates: async () => options.services?.() ?? null,
   }));
 
   let started = false;
@@ -246,6 +266,10 @@ export async function launch(options: Options = {}) {
     if (url.endsWith("/v1/operations/agents")) {
       return options.agents ? Response.json(options.agents) : new Response("", { status: 503 });
     }
+    if (url.endsWith("/v1/operations/health")) {
+      return options.health ? Response.json({ checked_at: "", items: options.health() }) : new Response("", { status: 503 });
+    }
+    if (url.includes("/v1/maintenance/")) return new Response("", { status: 503 });
     return new Response("console");
   });
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -273,7 +297,7 @@ export async function launch(options: Options = {}) {
       return handler(event(from), argument);
     },
     envFile: () => fs.readFileSync(path.join(data, "backend.env"), "utf-8"),
-    log: () => fs.readFileSync(path.join(data, "Logs", "factory.log"), "utf-8"),
+    log: (name = "factory") => fs.readFileSync(path.join(data, "Logs", `${name}.log`), "utf-8"),
     crash: () => JSON.parse(fs.readFileSync(path.join(data, "Diagnostics", "crash-report.json"), "utf-8")) as Record<string, unknown>,
   };
 }

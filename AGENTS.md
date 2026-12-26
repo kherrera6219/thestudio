@@ -120,6 +120,10 @@ PR 10e.
 - **Health page:** `studio_health.py` (orchestrator), `api_gateway/studio_health.py` and
   `electron/service-health.ts` (Docker, for when the backend is down). Something new that can
   break gets an item there, in plain words with a fix. Never a title, prompt or error text.
+- **For support:** the support file (`electron/support-file.ts`) and `POST /v1/maintenance/diagnostics`
+  leave the PC with a person's help. Add to them only what is known to be harmless: numbers, states and
+  names that the studio defines, never free text. Plant private data in every new source in
+  `support-file.test.ts`. The app logs through `logLine`, which masks and rotates.
 - **Trash (V026, `studio_deletion.py`):** a query on productions leaves out `deleted_at IS NOT
   NULL`. Store a production's files only under `studio_files.ROOT` and its id: deleting for good
   removes that prefix. Lock before you use another production's file (`studio_files.py`).

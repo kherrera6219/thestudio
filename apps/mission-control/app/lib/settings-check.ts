@@ -81,6 +81,16 @@ function definition(name: string): Definition {
   return found;
 }
 
+/** Whether a name is in the catalog: never a word that somebody typed. */
+export function isKnownSetting(name: string): boolean {
+  return SETTINGS.has(name);
+}
+
+/** Whether a setting holds a key or a password. */
+export function isSecretSetting(name: string): boolean {
+  return Boolean(SETTINGS.get(name)?.secret) || FAMILIES.some((family) => family.test(name));
+}
+
 function parsed(setting: Definition, value: string): number | null {
   if (!(setting.kind === "int" ? WHOLE : NUMBER).test(value)) return null;
   const found = Number(value);
@@ -173,6 +183,32 @@ export function checkValue(name: string, raw: string): SettingProblem | null {
   const problem = setting && value ? expected(setting, value) : null;
   if (!setting || !problem) return null;
   return { name, value: setting.secret ? null : shown(value), problem, used: usedInstead(setting, value), stops: true };
+}
+
+/**
+ * How a setting is set, without its value when that is free text: "on", "3", "gemini",
+ * "set", "the default". For a file that someone else may read.
+ */
+export function describeValue(name: string, raw: string): string | null {
+  const setting = SETTINGS.get(name);
+  const value = raw.trim();
+  if (!setting || !value) return null;
+  if (setting.secret) return "set";
+  if (value === setting.default) return "the default";
+  if (expected(setting, value)) return "a value that can't be used";
+  switch (setting.kind) {
+    case "bool":
+      return ON.includes(value.toLowerCase()) ? "on" : "off";
+    case "environment":
+      return environmentOf(value);
+    case "choice":
+      return (setting.choices ?? []).find((choice) => choice.toLowerCase() === value.toLowerCase()) ?? "set";
+    case "int":
+    case "number":
+      return String(parsed(setting, value));
+    default:
+      return "set";
+  }
 }
 
 /** How many letters have to change to get from one name to another. */

@@ -3080,7 +3080,7 @@
         "type": "object"
       },
       "DiagnosticReport": {
-        "description": "The studio's settings and state for support, without secrets.",
+        "description": "The studio's state for support, without secrets and without what a person typed.",
         "properties": {
           "created_at": {
             "title": "Created At",
@@ -3097,6 +3097,10 @@
               }
             ],
             "title": "Database"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
           },
           "name": {
             "title": "Name",
@@ -3120,8 +3124,16 @@
           },
           "settings": {
             "additionalProperties": true,
+            "description": "How each is set: on, a number, a choice, or just set.",
             "title": "Settings",
             "type": "object"
+          },
+          "settings_problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Settings Problems",
+            "type": "array"
           },
           "system": {
             "title": "System",
@@ -3133,7 +3145,9 @@
           "created_at",
           "system",
           "python",
+          "environment",
           "settings",
+          "settings_problems",
           "database",
           "providers"
         ],

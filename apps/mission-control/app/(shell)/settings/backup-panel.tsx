@@ -141,6 +141,7 @@ export function BackupPanel({ title }: { title: string }) {
 
   return (
     <Panel
+      id="backups"
       title={title}
       description="A backup holds every production, script, clip and finished video. API keys are not in it: enter those again on a new PC."
     >
