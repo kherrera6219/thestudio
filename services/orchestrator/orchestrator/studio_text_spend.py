@@ -3,7 +3,8 @@
 Each text call reserves what it could cost before it is made and settles with what the
 provider reported after (tokens, thinking included), like a generation job. Calls made
 while the brief is still a draft count too. A reply the studio could not use was still
-paid for, so its tokens count as well.
+paid for, so its tokens count as well. A call that was sent and never answered (a timeout,
+a dropped connection, a cancellation) may be billed too, so it counts at its estimate.
 
 Work outside any production, such as the benchmark, counts toward the monthly cap alone
 and says so with ``activity.studio_work``.
@@ -11,8 +12,6 @@ and says so with ``activity.studio_work``.
 
 from __future__ import annotations
 
-import asyncio
-import functools
 import logging
 import re
 from collections.abc import AsyncIterator, Mapping
@@ -22,6 +21,7 @@ from typing import Any, Final
 from . import llm_pricing, storage_spend
 from .llm_delegation.config import current_billed_usage
 from .settings import load_settings
+from .spend_settling import finish, hold
 from .studio import activity
 
 LOGGER = logging.getLogger(__name__)
@@ -50,11 +50,19 @@ def reservation_usd(provider: str, model: str, prompt: str) -> float:
     )
 
 
-def billed_usd(calls: list[dict[str, Any]], reserved: float) -> float:
-    """The cost of the answers that came back; an unpriced model costs what was reserved."""
+def billed_usd(calls: list[dict[str, Any]], reserved: float, prompt: str = "") -> float:
+    """The cost of the answers that came back, plus the estimate of each lost one.
+
+    An unpriced model costs what was reserved. A lost call is priced for the model that was
+    asked, which may be the fallback.
+    """
     total = 0.0
     for call in calls:
         if call["provider"] in LOCAL_PROVIDERS:
+            continue
+        if call.get("unanswered"):
+            asked = prompt and call["provider"]
+            total += reservation_usd(call["provider"], call["model"], prompt) if asked else reserved
             continue
         cost = llm_pricing.estimate_cost_with_cache_breakdown(**call)["cost_usd"]
         total += reserved if cost is None else float(cost)
@@ -80,10 +88,9 @@ async def counted(
         str(recommendation.get("model") or ""),
         prompt,
     )
-    reservation = await asyncio.to_thread(
-        functools.partial(
-            storage_spend.reserve_text, settings, production_id, amount, purpose=purpose
-        )
+    reservation = await hold(
+        settings,
+        lambda: storage_spend.reserve_text(settings, production_id, amount, purpose=purpose),
     )
     calls: list[dict[str, Any]] = []
     token = current_billed_usage.set(calls)
@@ -91,10 +98,10 @@ async def counted(
         yield
     finally:
         current_billed_usage.reset(token)
-        cost = billed_usd(calls, amount)
+        cost = billed_usd(calls, amount, prompt)
         rid = reservation["reservation_id"]
         try:
-            await asyncio.to_thread(storage_spend.settle_text, settings, rid, cost)
+            await finish(storage_spend.settle_text, settings, rid, cost)
         except Exception:
             # Left open, the reservation still counts, and ``settle_interrupted`` closes it.
             LOGGER.warning("could not settle text call %s", rid, exc_info=True)

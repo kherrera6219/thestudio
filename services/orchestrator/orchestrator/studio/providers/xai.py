@@ -33,8 +33,11 @@ from ..media_providers import (
     MediaResult,
     ProviderCharged,
     ProviderError,
+    ProviderNotCharged,
     ProviderRefusal,
+    order_accepted,
 )
+from .ordering import error_for, send_order
 from .polling import patient_get
 
 PROVIDER: Final[str] = "xai"
@@ -120,6 +123,14 @@ def _resolution(request: MediaRequest) -> str:
     return wanted
 
 
+def _billed_usd(job: dict[str, Any]) -> float | None:
+    """What xAI says the job cost, or None when it does not say."""
+    ticks = (job.get("usage") or {}).get("cost_in_usd_ticks")
+    if isinstance(ticks, int | float) and ticks >= 0:
+        return round(float(ticks) / USD_TICKS, 4)
+    return None
+
+
 class XaiVideoProvider:
     """Grok Imagine text-to-video, with up to three reference images."""
 
@@ -161,7 +172,7 @@ class XaiVideoProvider:
         text = response.text[:500]
         if response.status_code in {400, 403} and _looks_like_refusal(text):
             raise ProviderRefusal(text)
-        raise ProviderError(f"xAI answered {response.status_code}: {text}")
+        raise error_for(response.status_code, f"xAI answered {response.status_code}: {text}")
 
     def _body(self, request: MediaRequest) -> dict[str, Any]:
         aspect = request.aspect_ratio if request.aspect_ratio in ASPECTS else "16:9"
@@ -182,42 +193,37 @@ class XaiVideoProvider:
             raise ValueError("this adapter generates video")
         body = self._body(request)
         async with self._client_factory() as client:
-            try:
-                started = await client.post(
-                    f"{base_url()}/videos/generations", json=body, headers=self._headers()
-                )
-            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:
-                raise ProviderError(f"xAI request failed: {exc}") from exc
-            except httpx.HTTPError as exc:
-                # The request was sent, so xAI may make the clip and bill it.
-                raise ProviderCharged(
-                    f"xAI did not answer: {type(exc).__name__}",
-                    cost_usd=self.estimate_cost(request),
-                ) from exc
+            charged = self.estimate_cost(request)
+            started = await send_order(
+                client,
+                f"{base_url()}/videos/generations",
+                provider=self.name,
+                label="xAI",
+                price=charged,
+                json=body,
+                headers=self._headers(),
+            )
             self._raise_for(started)
             request_id = (started.json() or {}).get("request_id")
             if not request_id:
                 raise ProviderError("xAI did not return a request id")
-            charged = self.estimate_cost(request)
+            await order_accepted(request_id)
             job = await self._wait(client, str(request_id), charged)
+            billed = _billed_usd(job)
+            cost = charged if billed is None else billed
             video = job.get("video") or {}
             if video.get("respect_moderation") is False or not video.get("url"):
-                raise ProviderRefusal("xAI moderation withheld the video")
+                # The clip was made before it was withheld, so it counts.
+                raise ProviderRefusal("xAI moderation withheld the video", cost_usd=cost)
             try:
                 download = await patient_get(client, str(video["url"]), pause_s=self._poll_seconds)
             except httpx.HTTPError as exc:
-                raise ProviderCharged(f"xAI download failed: {exc}", cost_usd=charged) from exc
+                raise ProviderCharged(f"xAI download failed: {exc}", cost_usd=cost) from exc
             if download.status_code >= 400:
                 raise ProviderCharged(
-                    f"xAI download answered {download.status_code}", cost_usd=charged
+                    f"xAI download answered {download.status_code}", cost_usd=cost
                 )
         duration = float(video.get("duration") or body["duration"])
-        ticks = (job.get("usage") or {}).get("cost_in_usd_ticks")
-        cost = (
-            round(float(ticks) / USD_TICKS, 4)
-            if isinstance(ticks, int | float) and ticks >= 0
-            else self.estimate_cost(request)
-        )
         return MediaResult(
             kind=MediaKind.VIDEO,
             provider=self.name,
@@ -230,7 +236,7 @@ class XaiVideoProvider:
                 "aspect_ratio": body["aspect_ratio"],
                 "resolution": body["resolution"],
                 "duration_s": duration,
-                "billed_by_provider": ticks is not None,
+                "billed_by_provider": billed is not None,
             },
             content=download.content,
             mime_type="video/mp4",
@@ -264,7 +270,9 @@ class XaiVideoProvider:
                 error = job.get("error") or {}
                 message = str(error.get("message") or error or "the job failed")
                 if str(error.get("code") or "") in _REFUSAL_CODES or _looks_like_refusal(message):
-                    raise ProviderRefusal(message)
+                    raise ProviderRefusal(message, cost_usd=_billed_usd(job) or 0.0)
+                if _billed_usd(job) == 0:
+                    raise ProviderNotCharged(message)
                 raise ProviderError(message)
             await asyncio.sleep(self._poll_seconds)
         raise ProviderCharged(f"xAI job {request_id} did not finish in time", cost_usd=charged)

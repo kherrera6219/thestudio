@@ -31,7 +31,7 @@ Startup, in order:
 1. Default thread pool of 20 workers (storage calls run in threads).
 2. `_initialize_app_state(app)`.
 3. `storage.init_connection_pool(settings)` (failure is logged; readiness stays false).
-4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V020`, publish the film playbooks
+4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V021`, publish the film playbooks
    (a failure is logged and startup goes on).
 5. `run_provider_preflight(settings)`.
 6. `load_prompt_assets()` into the prompt registry (theStudio ships no asset files).

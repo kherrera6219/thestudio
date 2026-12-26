@@ -48,7 +48,7 @@ All functions are synchronous (psycopg 3); async code calls them with
 | `production_shots` | V015 | `shot_id`, `scene_id`, `ordinal`, `description`, `duration_s`, `style`, `location`, `camera`, `dialogue`, `characters_json`, `status`, `selected_take_id`, `metadata_json` (narration, references) |
 | `production_takes` | V015 | `take_id`, `shot_id`, `take_number`, `asset_id`, `provider`, `model`, `prompt`, `status`, `score`, `review_notes`, `cost_usd` |
 | `production_assets` | V015 | `asset_id`, `shot_id`, `kind` (image, video, voice, music, sfx, caption, master), `role`, `uri`, `content_digest`, `mime_type`, `duration_s`, `width`, `height`, `provider`, `model`, `cost_usd`, `metadata_json` |
-| `studio_spend_reservations` | V016, V019, V020 | `reservation_id`, `production_id` (empty for work outside a production, and once the production is deleted), `production_ref` and `production_title` (who it was for, set by triggers), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at` |
+| `studio_spend_reservations` | V016, V019, V020, V021 | `reservation_id`, `production_id` (empty for work outside a production, and once the production is deleted), `production_ref` and `production_title` (who it was for, set by triggers), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at`, `submitted_at` (sent to the provider; empty for text calls), `provider`, `provider_job_id` |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |
@@ -77,9 +77,13 @@ All functions are synchronous (psycopg 3); async code calls them with
 - `reserve(settings, production_id, amount_usd, purpose=...)` locks the production row, sums what is
   settled and reserved this month (`_month_committed`) and refuses with `SpendRefused`
   (`scope` = `production` or `monthly`) if the job would cross either cap.
+- `mark_submitted` commits the time and provider just before a paid order goes out, and
+  `save_provider_job` adds the provider's id for it.
 - `settle_in_transaction` settles a reservation with the actual cost alongside the asset
-  write; `settle_without_asset` and `release` cover failures; `settle_interrupted` cleans
-  up reservations left by a crash or restart.
+  write; `settle_without_asset` charges a job that was sent and left no asset, `release` is
+  for jobs that cost nothing; `settle_interrupted` closes reservations left by a crash or
+  restart at the reserved amount. Async callers go through `spend_settling.finish`, which
+  completes the write even when the task is cancelled.
 - `monthly_cap()` reads `STUDIO_MONTHLY_CAP_USD` (a value that is not an amount stops spending); `spend_summary` feeds `/v1/studio/spend`.
 
 ## `storage_agents.py`

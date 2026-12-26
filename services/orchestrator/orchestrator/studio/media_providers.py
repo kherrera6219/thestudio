@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import hashlib
 import wave
+from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Final, Protocol, runtime_checkable
@@ -56,11 +58,26 @@ class MediaResult:
 
 
 class ProviderRefusal(RuntimeError):
-    """The provider declined the prompt (safety or policy). Rewrite it, do not retry as is."""
+    """The provider declined the prompt (safety or policy). Rewrite it, do not retry as is.
+
+    Free, unless the provider made the work and then withheld it (``cost_usd``).
+    """
+
+    def __init__(self, message: str, *, cost_usd: float = 0.0) -> None:
+        super().__init__(message)
+        self.cost_usd = max(0.0, float(cost_usd or 0))
 
 
 class ProviderError(RuntimeError):
-    """The provider failed for another reason (network, quota, bad answer)."""
+    """The provider failed for another reason (network, quota, bad answer).
+
+    Raised after an order went out, it leaves open whether the provider bills it, so the
+    order counts at its estimate. Raise ``ProviderNotCharged`` when it certainly does not.
+    """
+
+
+class ProviderNotCharged(ProviderError):
+    """The order never arrived, or was turned down at the door (a 4xx, a rate limit)."""
 
 
 class ProviderCharged(ProviderError):
@@ -74,6 +91,63 @@ class ProviderCharged(ProviderError):
     def __init__(self, message: str, *, cost_usd: float) -> None:
         super().__init__(message)
         self.cost_usd = max(0.0, float(cost_usd or 0))
+
+
+class PaidJob:
+    """What one spend reservation may owe: the orders sent for it and how they ended.
+
+    A job can send more than one order (a refused prompt is rewritten and sent again).
+    ``on_sending`` and ``on_accepted`` save the facts; this module has no storage.
+    """
+
+    def __init__(
+        self,
+        *,
+        on_sending: Callable[[str], Awaitable[None]],
+        on_accepted: Callable[[str], Awaitable[None]],
+    ) -> None:
+        self._on_sending = on_sending
+        self._on_accepted = on_accepted
+        self.open_orders = 0
+        self.known_usd = 0.0
+
+    async def sending(self, provider: str) -> None:
+        # Counted only once it is saved: cancelled before that, nothing goes out.
+        await self._on_sending(provider)
+        self.open_orders += 1
+
+    async def accepted(self, provider_job_id: str) -> None:
+        await self._on_accepted(provider_job_id)
+
+    def ended(self, cost_usd: float) -> None:
+        """The order ended with a known cost."""
+        self.open_orders = max(0, self.open_orders - 1)
+        self.known_usd += max(0.0, float(cost_usd or 0))
+
+    def owed(self, estimate_usd: float) -> float:
+        """The known costs, plus the estimate for each order whose end nobody saw."""
+        return round(self.known_usd + self.open_orders * estimate_usd, 4)
+
+
+# The job the current task is paying for. None when nobody counts (tests, tools).
+current_paid_job: ContextVar[PaidJob | None] = ContextVar("current_paid_job", default=None)
+
+
+async def order_sending(provider: str) -> None:
+    """Every adapter awaits this right before a request the provider may bill."""
+    if (job := current_paid_job.get()) is not None:
+        await job.sending(provider)
+
+
+async def order_accepted(provider_job_id: object) -> None:
+    """Adapters pass on the provider's id for the order as soon as they know it."""
+    if provider_job_id and (job := current_paid_job.get()) is not None:
+        await job.accepted(str(provider_job_id))
+
+
+def _order_ended(cost_usd: float) -> None:
+    if (job := current_paid_job.get()) is not None:
+        job.ended(cost_usd)
 
 
 @runtime_checkable
@@ -193,19 +267,30 @@ class MediaProviderRegistry:
         return self.provider_for(request.kind, request.provider).estimate_cost(request)
 
     async def generate(self, request: MediaRequest) -> MediaResult:
-        """Generate with the named provider.
+        """Generate with the named provider, and tell the paid job how the order ended.
 
         An answer the adapter cannot read (broken JSON or base64, a missing field) came
         back after the provider did the work, so it counts as charged.
         """
         provider = self.provider_for(request.kind, request.provider)
         try:
-            return await provider.generate(request)
+            result = await provider.generate(request)
+        except (ProviderRefusal, ProviderCharged) as exc:
+            _order_ended(exc.cost_usd)
+            raise
+        except ProviderNotCharged:
+            _order_ended(0.0)
+            raise
         except _UNREADABLE as exc:
+            cost = provider.estimate_cost(request)
+            _order_ended(cost)
             raise ProviderCharged(
                 f"{provider.name} sent an answer the studio could not read ({type(exc).__name__})",
-                cost_usd=provider.estimate_cost(request),
+                cost_usd=cost,
             ) from exc
+        # Any other error, a cancellation included, leaves the order open.
+        _order_ended(result.cost_usd)
+        return result
 
 
 def dry_run_registry() -> MediaProviderRegistry:

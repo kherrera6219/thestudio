@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.9
-Last updated: 2026-12-25
+Document version: 2.10
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -232,9 +232,12 @@ Spend is reserved before every job (`storage_spend.py`, table `studio_spend_rese
 A reservation counts against the production cap together with spend already charged, and
 against `STUDIO_MONTHLY_CAP_USD` across every production in the calendar month (UTC). A
 refused reservation stops the shoot before the provider is called; the finished asset
-settles the reservation at the actual cost, and a failed job releases it. Text calls (the
+settles the reservation at the actual cost. A failed job releases it only when nothing was
+sent or the provider certainly billed nothing; one that was sent and then lost or cancelled
+settles at its estimate (V021 records when it was sent). Text calls (the
 Producer chat, writing, Legal, QC) reserve and settle the same way from the tokens the
-provider reports (`studio_text_spend.py`), also while the brief is a draft; the benchmark
+provider reports, or at the estimate when the answer to a sent call is lost
+(`studio_text_spend.py`), also while the brief is a draft; the benchmark
 counts toward the monthly cap alone.
 `GET /internal/studio/spend?period=YYYY-MM` shows settled, held and remaining spend.
 

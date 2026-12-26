@@ -19,6 +19,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Money spent stays counted.** Restoring a backup used to forget everything spent since, which reopened the monthly cap. That spending is now kept, in the month and in the productions' totals. Deleting a production keeps its spending too, with the production's id and title.
 - Database migration V020: `production_ref` and `production_title` on the spend record.
 
+### Spending counts from the moment a job is sent (2026-12-26)
+
+- **A paid job that is cancelled or lost after it was sent now counts at its estimate.** It used to be released as if nothing was spent. Only a job that was never sent, or that the provider clearly turned down (a refusal, a 4xx, a rate limit), is free. A server error (5xx), or a video job that xAI reports as failed without a price, counts too.
+- **A video xAI made and then withheld counts at its price**, also when a rewritten prompt gives a usable one.
+- **Writing and review calls that time out, lose the connection or are cancelled after they were sent count at their estimate**, each attempt on its own. Failed connections and error answers stay free.
+- A cancelled job finishes writing its spend record before it stops.
+- Database migration V021: a spend record says when the job was sent, to which provider and under which id.
+
 ### Code clean-up (2026-12-25)
 
 - **`start_app.bat` can be run again while the stack is up.** It compared the running stack with a second layout that no longer exists and refused. The `--condensed` option and the `*-condensed` make targets are gone; use `make up` and `make down`.

@@ -1,8 +1,10 @@
-"""storage_spend.py — theStudio spend reservations (V016, V019, build-out PR 6).
+"""storage_spend.py — theStudio spend reservations (V016, V019, V021, build-out PR 6).
 
 A generation job reserves its expected cost before it calls a provider and
 settles with the actual cost after (``storage_productions.record_asset`` with a
-``reservation_id``), or releases the reservation when it fails. Open
+``reservation_id``). A reservation is released only when nothing was sent or the
+provider certainly billed nothing; a job sent and lost settles at its estimate.
+``mark_submitted`` records the moment a job goes out. Open
 reservations count against both the production's cap and the studio-wide
 monthly cap (``STUDIO_MONTHLY_CAP_USD``), so jobs running in parallel cannot
 overspend either. Text calls (writing, review, the Producer chat) reserve and
@@ -216,6 +218,37 @@ def settle_text(settings: Settings, reservation_id: str, actual_usd: float) -> b
                 (cost, row[0]),
             )
         return True
+
+
+def mark_submitted(settings: Settings, reservation_id: str, provider: str) -> bool:
+    """Record that a paid job is about to be sent. Returns False if the reservation is closed.
+
+    A second order on the same reservation (a rewritten prompt) replaces the first, which
+    has ended by then.
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+                UPDATE studio_spend_reservations
+                SET submitted_at = clock_timestamp(), provider = %s, provider_job_id = NULL
+                WHERE reservation_id = %s AND status = 'reserved'
+                """,
+            (pr.clean_text(provider, 60), reservation_id),
+        )
+        return bool(cur.rowcount == 1)
+
+
+def save_provider_job(settings: Settings, reservation_id: str, provider_job_id: str) -> bool:
+    """Keep the provider's id for a sent job, to find it on the provider's bill."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+                UPDATE studio_spend_reservations SET provider_job_id = %s
+                WHERE reservation_id = %s AND submitted_at IS NOT NULL
+                """,
+            (pr.clean_text(provider_job_id, 200), reservation_id),
+        )
+        return bool(cur.rowcount == 1)
 
 
 def release(settings: Settings, reservation_id: str) -> bool:

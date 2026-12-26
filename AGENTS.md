@@ -1,8 +1,8 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.7
-Last updated: 2026-12-25
+Document version: 2.8
+Last updated: 2026-12-26
 Status: Canonical
 
 > Last validated: 2026-12-24 (documentation refresh). theStudio is an AI movie studio: a user
@@ -28,7 +28,10 @@ Status: Canonical
 - **Approval model.** Nothing is generated before the brief is locked together with its
   estimate and cap. Spend is reserved per job, text calls included, against the production cap and the monthly cap
   (`STUDIO_MONTHLY_CAP_USD`); a shot-list estimate over the cap holds the production until
-  the user approves it.
+  the user approves it. A media job is marked as sent just before its order goes out
+  (`studio/providers/ordering.py`; every adapter must use it) and from then on counts at its
+  estimate unless the provider certainly billed nothing. Close reservations through
+  `spend_settling.finish`, so a cancelled task still settles.
 - **Keys.** Provider keys arrive per request in `vault`, are visible only to that request's
   model calls, and are never stored (not in `metadata_json`, not in Redis streams).
 - **Rendering.** `services/render-worker` runs FFmpeg on `render-net` (no route out). Media
