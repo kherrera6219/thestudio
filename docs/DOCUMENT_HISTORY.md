@@ -19,6 +19,11 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-4.02 | 2.4 | 2026-12-26 | docs/STORAGE_LAYER.md | Delivery and stored decisions refused outside the approval steps |
+| TS-7.02 | 2.2 | 2026-12-26 | docs/SECURITY_COMPLIANCE_MODULE.md | Delivery and stored decisions refused outside the approval steps |
+| TS-3.03 | 2.7 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Delivery and stored decisions refused outside the approval steps |
+| TS-6.02 | 2.8 | 2026-12-26 | AGENTS.md | Delivery and stored decisions refused outside the approval steps |
+| TS-0.10 | 2.17 | 2026-12-26 | CHANGELOG.md | Delivery and stored decisions refused outside the approval steps |
 | TS-6.02 | 2.7 | 2026-12-25 | AGENTS.md | Code clean-up: modules split, theFactory leftovers removed |
 | TS-0.10 | 2.16 | 2026-12-25 | CHANGELOG.md | Code clean-up: modules split, theFactory leftovers removed |
 | TS-2.01 | 2.8 | 2026-12-25 | docs/ARCHITECTURE.md | Code clean-up: modules split, theFactory leftovers removed |

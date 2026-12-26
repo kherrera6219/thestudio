@@ -190,7 +190,8 @@ def update_production(
     """Edit a production. Status moves follow ``PRODUCTION_TRANSITIONS``.
 
     Locking the brief goes through ``lock_production_brief``; a brief can only be
-    edited while the production is a draft. Raises ``LookupError`` when missing.
+    edited while the production is a draft. ``delivered`` needs the approving review in
+    the same call (``studio_render.record_review``). Raises ``LookupError`` when missing.
     """
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -199,6 +200,8 @@ def update_production(
                 if status == "brief_locked" and current["status"] != "brief_locked":
                     raise pr.ProductionError("lock the brief with the lock endpoint")
                 pr.check_transition(current["status"], status)
+                if status == "delivered":
+                    pr.check_delivery(metadata)
                 if status == "in_production" and (current.get("metadata") or {}).get("cost_hold"):
                     raise pr.ProductionError(
                         "the shot-list estimate passes the cap; approve it before production"

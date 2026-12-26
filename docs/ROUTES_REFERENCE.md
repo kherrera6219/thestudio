@@ -1,8 +1,8 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.6
-Last updated: 2026-12-25
+Document version: 2.7
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
 
@@ -110,13 +110,13 @@ whole chain through `/produce`.
 | `GET` | `/internal/productions` | `productions/records.py` | internal | List productions (filter by status; paged). |
 | `POST` | `/internal/productions` | `productions/records.py` | mutation | Create a production (title, tier, optional brief and runtime). |
 | `GET` | `/internal/productions/{production_id}` | `productions/records.py` | internal | One production with brief, estimate, cap, spend and status. |
-| `PATCH` | `/internal/productions/{production_id}` | `productions/records.py` | mutation | Change title, status (allowed moves only), brief or metadata. |
+| `PATCH` | `/internal/productions/{production_id}` | `productions/records.py` | mutation | Change title, brief, free metadata, or status (allowed moves only). 409 for `in_review`, `delivered` and any record the studio keeps itself (reviews, approvals, holds, rights results, reports). |
 | `GET` | `/internal/productions/{production_id}/acts` | `productions/screening.py` | internal | Each act's newest master, the decision on it, and the trailer. |
 | `POST` | `/internal/productions/{production_id}/acts/{act}/review` | `productions/screening.py` | mutation | Screen one act: approve it, or send the film back with notes on that act. |
 | `POST` | `/internal/productions/{production_id}/apply-changes` | `productions/screening.py` | mutation | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
 | `POST` | `/internal/productions/{production_id}/approve-estimate` | `productions/writing.py` | mutation | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
 | `GET` | `/internal/productions/{production_id}/assets` | `productions/records.py` | internal | Assets of a production (filter by kind). |
-| `POST` | `/internal/productions/{production_id}/assets` | `productions/records.py` | mutation | Record an asset (tools and tests). |
+| `POST` | `/internal/productions/{production_id}/assets` | `productions/records.py` | mutation | Record an asset (tools and tests). 409 for a master, or metadata that says a file passed a check. |
 | `GET` | `/internal/productions/{production_id}/assets/{asset_id}/content` | `productions/screening.py` | internal | The stored bytes of one asset, for the player. |
 | `GET` | `/internal/productions/{production_id}/bible` | `productions/library.py` | internal | The production's story and style bible, with each subject's reference images. |
 | `GET` | `/internal/productions/{production_id}/changes` | `productions/screening.py` | internal | The notes still open, the plan that waits for an answer and what is left to spend. |

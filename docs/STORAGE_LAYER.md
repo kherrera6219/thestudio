@@ -1,8 +1,8 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.3
-Last updated: 2026-12-25
+Document version: 2.4
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -60,7 +60,10 @@ All functions are synchronous (psycopg 3); async code calls them with
 - Every change that depends on the current row takes `SELECT … FOR UPDATE` on the
   production first (`_lock_production_row`), so status moves and charges are serialized.
 - Status moves are checked against `PRODUCTION_TRANSITIONS`
-  (`studio/production_records.py`).
+  (`studio/production_records.py`). `delivered` also needs the approving review in the
+  same write (`check_delivery`).
+- Records only the studio writes are listed in `RESERVED_METADATA_KEYS`; the edit and create
+  routes refuse them. Add any new `update_production(metadata=...)` key there.
 - `lock_production_brief` stores the brief, estimate and cap and moves to `brief_locked`;
   `record_script_outcome` stores the script result and the shot-list estimate;
   `approve_estimate` raises the cap after the shot-list hold, or while a shoot is stopped

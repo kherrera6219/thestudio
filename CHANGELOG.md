@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.16
-Last updated: 2026-12-25
+Document version: 2.17
+Last updated: 2026-12-26
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,10 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Closing the gates (2026-12-26)
+
+- **A production can only be delivered by approving its cut.** The internal edit route accepted `delivered` and any metadata, so it could skip the approval checks or rewrite reviews, holds and approvals. It now answers 409 for those, for `in_review`, and for masters or checked files added by hand.
 
 ### Code clean-up (2026-12-25)
 
