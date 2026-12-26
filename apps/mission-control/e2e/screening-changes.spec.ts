@@ -79,7 +79,7 @@ async function mockStudio(page: Page, options: { left: number; failPlan?: boolea
     }
     if (path === "/v1/productions") {
       const wanted = url.searchParams.get("status");
-      return fulfillJson(route, 200, { productions: !wanted || wanted === state.status ? [production()] : [] });
+      return fulfillJson(route, 200, { productions: !wanted || wanted.split(",").includes(state.status) ? [production()] : [] });
     }
     if (path.endsWith("/content")) {
       return route.fulfill({ status: 404, body: "" });
@@ -244,7 +244,7 @@ test("a list of changes never lands under another production", async ({ page }) 
       posted.push(path);
     }
     if (path === "/v1/productions") {
-      const listed = url.searchParams.get("status") === "in_production";
+      const listed = url.searchParams.get("status")?.split(",").includes("in_production");
       return fulfillJson(route, 200, { productions: listed ? [production("prod-a"), production("prod-b")] : [] });
     }
     if (path.endsWith("/masters")) {

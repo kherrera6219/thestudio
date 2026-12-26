@@ -740,17 +740,23 @@ test("a backup can be made and restored from Settings", async ({ page }) => {
   const backup = {
     name: "studio-backup-20261225-090000",
     created_at: "2026-12-25T09:00:00.000Z",
+    kind: "manual",
     with_media: true,
     productions: 3,
     media_files: 41,
     bytes: 1_430_000_000,
+    added_bytes: 1_430_000_000,
   };
   let backups: (typeof backup)[] = [];
   let job: { kind: string; status: string; error: string | null } | null = null;
   let restored: unknown = null;
   await page.route("**/api/gateway/v1/maintenance/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/backups")) {
+    if (path.endsWith("/upkeep")) {
+      await route.fulfill({ json: { on: true, waiting: false, tasks: [], media_cleanup: { enabled: false, days: 30 } } });
+      return;
+    }
+    if (path.endsWith("/backups") && route.request().method() === "GET") {
       await route.fulfill({ json: { folder: "C:\\studio\\backups", backups, job } });
       if (job?.status === "running") {
         job = { ...job, status: job.kind === "backup" ? "finished" : "failed", error: "The disk is full." };
@@ -767,7 +773,7 @@ test("a backup can be made and restored from Settings", async ({ page }) => {
   await page.getByRole("button", { name: "Back up now" }).click();
   await expect(page.getByRole("button", { name: "Backing up…" })).toBeDisabled();
   await expect(page.getByText("The backup is ready")).toBeVisible();
-  await expect(page.getByText("3 productions, 41 media files")).toBeVisible();
+  await expect(page.getByText("3 productions, 41 media files, made by you")).toBeVisible();
   await expect(page.getByText("1.4 GB")).toBeVisible();
 
   await page.getByRole("button", { name: /^Restore the backup of/ }).click();
