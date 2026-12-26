@@ -38,6 +38,17 @@ Add new rows at the top of the table.
 | TS-7.05 | 2.2 | 2026-12-26 | docs/COMPLIANCE_EVIDENCE_MAPPING.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
 | TS-3.03 | 2.14 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
 | TS-0.10 | 2.25 | 2026-12-26 | CHANGELOG.md | Phase 8: tidier Python code |
+| TS-0.10 | 2.25 | 2026-12-26 | CHANGELOG.md | Phase 8: plain names, keyboard and accessibility, split files, unused packages gone |
+| TS-6.02 | 2.16 | 2026-12-26 | AGENTS.md | Console: complexity limit and plain names |
+| TS-1.10 | 2.11 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Plain names of the keys, and the switch that shows the codes |
+| TS-1.06 | 2.5 | 2026-12-26 | docs/setup/05-first-production.md | Plain names of the keys |
+| TS-1.09 | 2.6 | 2026-12-26 | docs/user/GETTING_STARTED.md | Plain names of the keys |
+| TS-7.02 | 2.4 | 2026-12-26 | docs/SECURITY_COMPLIANCE_MODULE.md | The key vault's code is in several files |
+| TS-6.11 | 2.2 | 2026-12-26 | docs/MODEL_PROMOTION_GOVERNANCE.md | New place of the model list |
+| TS-6.05 | 2.9 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Console: complexity limit of 15, keyboard-only film test, accessibility of dialogs and windows |
+| TS-1.11 | 2.11 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | The files that main.ts and upgrade.ts were split into |
+| TS-1.13 | 1.2 | 2026-12-26 | docs/DESIGN_SYSTEM.md | Where the styles are since the split, plain names with the switch for technical names, dialog focus |
+| TS-8.03 | 2.3 | 2026-12-26 | docs/ACCESSIBILITY_STATEMENT.md | What is tested automatically now (dialogs, error and empty screens, desktop windows, keyboard-only film, 320 px, 200%, motion), and that no person has tested with a screen reader |
 | TS-0.10 | 2.24 | 2026-12-26 | CHANGELOG.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew; Phase 7: Updates with a way back, image fingerprints, signed update notice, release candidates |
 | TS-6.02 | 2.15 | 2026-12-26 | AGENTS.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |
 | TS-3.03 | 2.13 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |

@@ -63,6 +63,7 @@ const APP_LINES = [
 ];
 const SERVICE_LINES = [
   service("orchestrator", { ts: AT, level: "ERROR", logger: "orchestrator.studio_shoot", message: `timeout ${everything}`, exc: TRACE, status: 503, method: "POST", request_id: "6f1f7a52-6d0e-4b0e-9d54-1f0e8f9f1a11" }),
+  service("api-gateway", { ts: AT, level: "ERROR", logger: "api_gateway", message: "timeout", request_id: "k7f3-92qd-4m8x" }),
   service("api-gateway", Object.fromEntries(["ts", "level", "logger", "service", "trace_id", "message", "exc", "status", "method", "request_id", "title", "prompt"].map((name) => [name, everything]))),
   service("api-gateway", { ts: AT, level: PRIVATE.title, logger: `orchestrator.${PRIVATE.title}`, message: everything, status: PRIVATE.token, method: PRIVATE.title, request_id: PRIVATE.token, [PRIVATE.title]: 1 }),
   service(PRIVATE.titleAsName, { ts: AT, level: "ERROR", logger: "orchestrator", message: "x" }),
@@ -206,6 +207,8 @@ describe("the support file", () => {
     expect(files["service-logs.txt"]).toContain(
       `orchestrator: ${AT} ERROR orchestrator.studio_shoot POST 503 ValueError < orchestrator/studio_shoot.py:88 timeout reference 6f1f7a52-6d0e-4b0e-9d54-1f0e8f9f1a11`,
     );
+    // The number that every error on screen shows.
+    expect(files["service-logs.txt"]).toContain("reference k7f3-92qd-4m8x");
     expect(files["service-logs.txt"]).toContain("postgres: 2026-12-26T10:00:01.123Z fatal; password authentication failed");
     expect(files["READ ME.txt"]).toContain("theStudio sends it nowhere");
     expect(made.contents.map(({ name }) => name).every((name) => files["READ ME.txt"].includes(name))).toBe(true);

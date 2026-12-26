@@ -17,7 +17,7 @@ What runs before a change merges or a release ships, and how to run it locally.
 | AI evals | `tests/eval/` | Prompt registry and safety evals |
 | Security tests | `tests/security/` | Auth on state-changing routes |
 | Console unit tests | `apps/mission-control/**/*.test.ts(x)` (Vitest) | Every page and component as a person uses it (Testing Library), the console's own API routes, `app/lib/**`, and the desktop shell (`electron/**`, with Electron, Docker and the network replaced by stand-ins) |
-| Console end to end | `apps/mission-control/e2e/` (Playwright) | Idea to running shoot, roster, settings and vault, data plane pages, error states, accessibility; Electron smoke |
+| Console end to end | `apps/mission-control/e2e/` (Playwright) | Idea to finished film, also with the keyboard alone, roster, settings and vault, data plane pages, error states, accessibility of every page and dialog (light, dark, 320 px, 200% zoom); Electron smoke |
 | Live stack | `tests/services/test_live_production_flow_integration.py` | A production through the running stack; skips when no stack is up |
 | Live sample film | `tests/services/test_live_sample_film.py`, `apps/mission-control/e2e/live-film.spec.ts` | A film from idea to delivery on the running stack in sample mode, for $0: through the gateway, through a crash of the orchestrator in the middle of the shoot, and by hand in the real console |
 | Paid smoke | `scripts/paid_smoke.py`, `.github/workflows/paid-smoke.yml` | One real 15-second film for $6 at most; only a person starts it ([runbook](runbooks/paid_smoke_runbook.md)) |
@@ -132,6 +132,8 @@ money or ships an unlabelled video.
 | Python types, on every function | `mypy` from the repo root |
 | Layers: who may import whom | `pytest tests/test_layers.py` |
 | No name of the old project that is not on the list | `pytest tests/test_old_names.py` |
+| Console lint | `npm run lint` in `apps/mission-control`: types, then ESLint with no warnings. A function with a complexity over 15 fails |
+| Python types | `mypy` from the repo root |
 | Schemas | `python scripts/validate_schemas.py` |
 | OpenAPI drift | `python scripts/export_openapi.py --check` |
 | Breaking API changes | `python scripts/check_api_breaks.py --base origin/main` ([how to make one on purpose](api/README.md#changing-the-api-without-breaking-programs)) |

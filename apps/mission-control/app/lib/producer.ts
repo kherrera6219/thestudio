@@ -152,46 +152,70 @@ export function scriptStatus(metadata: Record<string, unknown>): string {
   return status === "needs_approval" && !metadata.cost_hold ? "ready" : status;
 }
 
+type Progress = {
+  shots: number;
+  running: boolean;
+  stopped: boolean;
+  artWaiting: number;
+  notesWaiting?: boolean;
+  interrupted?: boolean;
+  stopping?: boolean;
+  stoppedByYou?: boolean;
+  writing?: string | null;
+};
+
+type Budget = Pick<StudioProductionDetail, "cost_estimate_usd" | "cost_cap_usd">;
+
+function whileWriting(budget: Budget, { stopping, writing, shots }: Progress): string {
+  if (stopping) {
+    return "I've told the writers to stop.";
+  }
+  if (writing) {
+    return `The writers are at work. Right now: ${writing}. This takes a few minutes, and it goes on if you close the page.`;
+  }
+  const cap = usd(budget.cost_cap_usd);
+  if (shots === 0) {
+    return `The brief is locked and I'll keep us under ${cap}. Next, the writers turn it into a script and a storyboard, and I'll bring you the shot list before anything is filmed.`;
+  }
+  return `The script is in: ${shots} ${shots === 1 ? "shot" : "shots"}, about ${usd(budget.cost_estimate_usd)} against your ${cap} cap. Read it through below. If it feels right, say the word and we start shooting.`;
+}
+
+function askForEyes(count: number): string {
+  const [images, them] = count === 1 ? ["a reference image", "it"] : [`${count} reference images`, "them"];
+  return `I need your eye on ${images} before we film. The Art Reviewer turned ${them} down twice, so it's your call.`;
+}
+
+function whileFilming(state: Progress): string {
+  if (state.notesWaiting && !state.running) {
+    return "I have your notes. Open the screening room to see which shots they change and what that costs. Nothing is filmed until you agree.";
+  }
+  if (state.artWaiting > 0) {
+    return askForEyes(state.artWaiting);
+  }
+  if (state.stopping) {
+    return "I've told the studio to stop. Nothing new is started, and what is finished stays.";
+  }
+  if (state.running) {
+    return "We're shooting. I'll keep this page up to date, and you don't need to stay on it.";
+  }
+  if (state.interrupted) {
+    return "The studio stopped in the middle of the last run. What was made is safe, and we pick up from there.";
+  }
+  if (state.stoppedByYou) {
+    return "The studio has stopped, as you asked. What was made is safe, and we go on whenever you like.";
+  }
+  return state.stopped
+    ? "The shoot has stopped before the cut was finished. The open notes on this page say why. Carry on when you're ready and we pick up from what is already made."
+    : "Checking on the shoot.";
+}
+
 /** What the Producer tells the person once the brief is locked. */
-export function producerUpdate(
-  production: Pick<StudioProductionDetail, "status" | "cost_estimate_usd" | "cost_cap_usd">,
-  state: { shots: number; running: boolean; stopped: boolean; artWaiting: number; notesWaiting?: boolean; interrupted?: boolean; stopping?: boolean; stoppedByYou?: boolean; writing?: string | null },
-): string {
-  const cap = usd(production.cost_cap_usd);
+export function producerUpdate(production: Budget & Pick<StudioProductionDetail, "status">, state: Progress): string {
   switch (production.status) {
     case "brief_locked":
-      if (state.stopping) {
-        return "I've told the writers to stop.";
-      }
-      if (state.writing) {
-        return `The writers are at work. Right now: ${state.writing}. This takes a few minutes, and it goes on if you close the page.`;
-      }
-      if (state.shots === 0) {
-        return `The brief is locked and I'll keep us under ${cap}. Next, the writers turn it into a script and a storyboard, and I'll bring you the shot list before anything is filmed.`;
-      }
-      return `The script is in: ${state.shots} ${state.shots === 1 ? "shot" : "shots"}, about ${usd(production.cost_estimate_usd)} against your ${cap} cap. Read it through below. If it feels right, say the word and we start shooting.`;
+      return whileWriting(production, state);
     case "in_production":
-      if (state.notesWaiting && !state.running) {
-        return "I have your notes. Open the screening room to see which shots they change and what that costs. Nothing is filmed until you agree.";
-      }
-      if (state.artWaiting > 0) {
-        return `I need your eye on ${state.artWaiting === 1 ? "a reference image" : `${state.artWaiting} reference images`} before we film. The Art Reviewer turned ${state.artWaiting === 1 ? "it" : "them"} down twice, so it's your call.`;
-      }
-      if (state.stopping) {
-        return "I've told the studio to stop. Nothing new is started, and what is finished stays.";
-      }
-      if (state.running) {
-        return "We're shooting. I'll keep this page up to date, and you don't need to stay on it.";
-      }
-      if (state.interrupted) {
-        return "The studio stopped in the middle of the last run. What was made is safe, and we pick up from there.";
-      }
-      if (state.stoppedByYou) {
-        return "The studio has stopped, as you asked. What was made is safe, and we go on whenever you like.";
-      }
-      return state.stopped
-        ? "The shoot has stopped before the cut was finished. The open notes on this page say why. Carry on when you're ready and we pick up from what is already made."
-        : "Checking on the shoot.";
+      return whileFilming(state);
     case "in_review":
       return "The cut is ready for you. Watch it in the screening room, then approve it or tell me what to change.";
     case "delivered":

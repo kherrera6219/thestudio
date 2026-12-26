@@ -47,16 +47,9 @@ export function BriefPanel({
   /** Stop was pressed: look at the production again. */
   onStop: () => unknown;
 }) {
-  const [note, setNote] = useState("");
-  const conversation = production.metadata.producer;
   const lines = briefLines(production.brief);
   const filled = lines.filter((line) => line.value).length;
-  const issues = conversation?.issues ?? [];
-  const estimate = conversation?.estimate;
-  const suggested = suggestedCap(estimate?.total_usd);
-  const rights = production.metadata.rights_review as RightsReview | undefined;
-  const capValue = Number(cap);
-  const capValid = cap.trim() !== "" && Number.isFinite(capValue) && capValue >= 0;
+  const issues = production.metadata.producer?.issues ?? [];
 
   return (
     <Panel title="Brief" actions={<span className="muted">{`${filled} of ${lines.length} filled in`}</span>}>
@@ -72,94 +65,144 @@ export function BriefPanel({
         </SystemMessage>
       )}
 
-      <section className="brief-step">
-        <h3>Rights check</h3>
-        {rights?.clear ? (
-          <p>
-            <StatusBadge tone="healthy">Clear</StatusBadge> No real people, brands or copyrighted work found.
-          </p>
-        ) : rights ? (
-          <SystemMessage tone="warning" title="The rights check found problems">
-            <ul>
-              {(rights.flags ?? []).map((flag, index) => (
-                <li key={index}>
-                  {flag.name}: {flag.reason}
-                </li>
-              ))}
-              {(rights.phrase_flags ?? []).map((flag) => (
-                <li key={flag}>{flag}</li>
-              ))}
-            </ul>
-          </SystemMessage>
-        ) : (
-          <p className="muted">Looks for real people, brands and copyrighted work in the brief.</p>
-        )}
-        <button type="button" className="secondary-button" disabled={busy !== null} onClick={onRights}>
-          {busy === "rights" ? "Checking..." : "Run rights check"}
-        </button>
-        {production.running_job?.kind === "rights" && (
-          <>
-            <p className="muted">The check goes on if you close the page.</p>
-            <StopRun
-              productionId={production.production_id}
-              job={production.running_job}
-              kind="rights"
-              onChange={onStop}
-            />
-          </>
-        )}
-      </section>
-
-      <section className="brief-step">
-        <h3>Budget</h3>
-        {estimate?.total_usd ? (
-          <p>
-            About <strong>{usd(estimate.total_usd)}</strong>
-            {estimate.planned_shots ? ` for ${estimate.planned_shots} shots` : ""}. The script gives a closer number.
-          </p>
-        ) : (
-          <p className="muted">The estimate appears once the length is set.</p>
-        )}
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="cost-cap">Spend cap (USD)</label>
-            <input
-              id="cost-cap"
-              type="number"
-              min={0}
-              step="0.01"
-              value={cap}
-              onChange={(event) => onCapChange(event.target.value)}
-            />
-          </div>
-          {suggested !== null && cap !== String(suggested) && (
-            <button type="button" className="secondary-button" onClick={() => onCapChange(String(suggested))}>
-              {`Use $${suggested}`}
-            </button>
-          )}
-        </div>
-        {rights && !rights.clear && (
-          <div className="field">
-            <label htmlFor="rights-override">Sign-off note</label>
-            <input
-              id="rights-override"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="Why this is fine to make"
-              maxLength={2000}
-            />
-          </div>
-        )}
-        <button
-          type="button"
-          className="primary-button"
-          disabled={busy !== null || !capValid}
-          onClick={() => onLock(capValue, note.trim())}
-        >
-          {busy === "lock" ? "Locking..." : "Lock brief and cap"}
-        </button>
-        <p className="muted">The studio stops and asks you before it goes over the cap.</p>
-      </section>
+      <RightsStep production={production} busy={busy} onRights={onRights} onStop={onStop} />
+      <BudgetStep production={production} busy={busy} cap={cap} onCapChange={onCapChange} onLock={onLock} />
     </Panel>
+  );
+}
+
+const rightsOf = (production: StudioProductionDetail) =>
+  production.metadata.rights_review as RightsReview | undefined;
+
+function RightsFound({ review }: { review: RightsReview | undefined }) {
+  if (!review) {
+    return <p className="muted">Looks for real people, brands and copyrighted work in the brief.</p>;
+  }
+  if (review.clear) {
+    return (
+      <p>
+        <StatusBadge tone="healthy">Clear</StatusBadge> No real people, brands or copyrighted work found.
+      </p>
+    );
+  }
+  return (
+    <SystemMessage tone="warning" title="The rights check found problems">
+      <ul>
+        {(review.flags ?? []).map((flag, index) => (
+          <li key={index}>
+            {flag.name}: {flag.reason}
+          </li>
+        ))}
+        {(review.phrase_flags ?? []).map((flag) => (
+          <li key={flag}>{flag}</li>
+        ))}
+      </ul>
+    </SystemMessage>
+  );
+}
+
+function RightsStep({
+  production,
+  busy,
+  onRights,
+  onStop,
+}: {
+  production: StudioProductionDetail;
+  busy: string | null;
+  onRights: () => void;
+  onStop: () => unknown;
+}) {
+  return (
+    <section className="brief-step">
+      <h3>Rights check</h3>
+      <RightsFound review={rightsOf(production)} />
+      <button type="button" className="secondary-button" disabled={busy !== null} onClick={onRights}>
+        {busy === "rights" ? "Checking..." : "Run rights check"}
+      </button>
+      {production.running_job?.kind === "rights" && (
+        <>
+          <p className="muted">The check goes on if you close the page.</p>
+          <StopRun
+            productionId={production.production_id}
+            job={production.running_job}
+            kind="rights"
+            onChange={onStop}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+function BudgetStep({
+  production,
+  busy,
+  cap,
+  onCapChange,
+  onLock,
+}: {
+  production: StudioProductionDetail;
+  busy: string | null;
+  cap: string;
+  onCapChange: (value: string) => void;
+  onLock: (capUsd: number, note: string) => void;
+}) {
+  const [note, setNote] = useState("");
+  const rights = rightsOf(production);
+  const estimate = production.metadata.producer?.estimate;
+  const suggested = suggestedCap(estimate?.total_usd);
+  const capValue = Number(cap);
+  const capValid = cap.trim() !== "" && Number.isFinite(capValue) && capValue >= 0;
+  return (
+    <section className="brief-step">
+      <h3>Budget</h3>
+      {estimate?.total_usd ? (
+        <p>
+          About <strong>{usd(estimate.total_usd)}</strong>
+          {estimate.planned_shots ? ` for ${estimate.planned_shots} shots` : ""}. The script gives a closer number.
+        </p>
+      ) : (
+        <p className="muted">The estimate appears once the length is set.</p>
+      )}
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="cost-cap">Spend cap (USD)</label>
+          <input
+            id="cost-cap"
+            type="number"
+            min={0}
+            step="0.01"
+            value={cap}
+            onChange={(event) => onCapChange(event.target.value)}
+          />
+        </div>
+        {suggested !== null && cap !== String(suggested) && (
+          <button type="button" className="secondary-button" onClick={() => onCapChange(String(suggested))}>
+            {`Use $${suggested}`}
+          </button>
+        )}
+      </div>
+      {rights && !rights.clear && (
+        <div className="field">
+          <label htmlFor="rights-override">Sign-off note</label>
+          <input
+            id="rights-override"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Why this is fine to make"
+            maxLength={2000}
+          />
+        </div>
+      )}
+      <button
+        type="button"
+        className="primary-button"
+        disabled={busy !== null || !capValid}
+        onClick={() => onLock(capValue, note.trim())}
+      >
+        {busy === "lock" ? "Locking..." : "Lock brief and cap"}
+      </button>
+      <p className="muted">The studio stops and asks you before it goes over the cap.</p>
+    </section>
   );
 }

@@ -231,41 +231,14 @@ describe("vault backend", () => {
     process.env.VAULT_ADDR = "http://vault:8200";
     process.env.VAULT_TOKEN = "root-token";
 
-    const records = new Map<
-      string,
-      {
-        provider: string;
-        secret: string;
-        created_at: string;
-        updated_at: string;
-        expires_at: string;
-        ttl_seconds: number;
-      }
-    >();
+    const records = new Map<string, unknown>();
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = new URL(String(input));
       const method = init?.method ?? "GET";
       const slotId = decodeURIComponent(url.pathname.split("/").pop() ?? "");
 
       if (method === "POST" && url.pathname.includes("/data/")) {
-        const payload = JSON.parse(String(init?.body ?? "{}")) as {
-          data?: {
-            provider?: string;
-            secret?: string;
-            created_at?: string;
-            updated_at?: string;
-            expires_at?: string;
-            ttl_seconds?: number;
-          };
-        };
-        records.set(slotId, {
-          provider: String(payload.data?.provider ?? "operator"),
-          secret: String(payload.data?.secret ?? ""),
-          created_at: String(payload.data?.created_at ?? "2026-03-08T00:00:00.000Z"),
-          updated_at: String(payload.data?.updated_at ?? "2026-03-08T00:00:00.000Z"),
-          expires_at: String(payload.data?.expires_at ?? "2026-06-06T00:00:00.000Z"),
-          ttl_seconds: Number(payload.data?.ttl_seconds ?? 7_776_000),
-        });
+        records.set(slotId, (JSON.parse(String(init?.body)) as { data: unknown }).data);
         return new Response(JSON.stringify({ data: { version: 1 } }), { status: 200 });
       }
 

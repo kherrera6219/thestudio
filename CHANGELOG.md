@@ -23,6 +23,17 @@ Nothing changes on the screens, in the API or in saved data.
 - Fixed: the audit step in CI failed, because it still asked for nine settings that were removed earlier.
 - The reliability report calls its numbers `request_*` instead of `mission_*`; older reports are still accepted.
 
+### A console in plain names that works without a mouse (2026-12-26)
+
+- **No codes on the screen.** Settings say "Producer key" instead of `STUDIO-01-PRODUCER-API-KEY`, and roles, services, models, stores, message lanes and states have plain names on every page. For support, **Settings → Appearance → Show technical names** shows the codes beside them. What is stored and sent has not changed.
+- **A film from idea to delivery with the keyboard alone**, tested. Every page, dialog, error screen and empty state, and the first and starting windows of the desktop app, are checked with axe.
+- Fixed for people who use a keyboard or a screen reader: the command palette let the focus out and lost it when it closed, and its list was not built as one; the key form took no focus and gave none back; dozens of state labels were announced on every change; error pages had no main area; the starting window's progress bar had no name; the alerts and the header did not fit a window of 320 px.
+- Fixed: Space on a button of the Protocol bus page paused the live messages instead of pressing the button.
+- Fixed: the support file left out the reference numbers that the screens show, such as `k7f3-92qd-4m8x`.
+- Fixed: Settings said that the keys load by themselves once the studio runs. They need **Refresh**, and it says so now.
+- Under the hood: the large files of the console and the desktop app are split, with the same styles, settings and stored keys; a key vault of an older version opens as before, tested with files that version wrote. No function is over complexity 15, and ESLint enforces it.
+- Removed: unused packages (`react-syntax-highlighter`, `ts-node`, `patch-package`; 48 with what they brought) and unused code, also three requests that a page could send to the desktop app and none did.
+
 ### See what is wrong, and find it again (2026-12-26)
 
 - **New page: Health.** It names in plain words what is wrong with the services, their versions, the disk, backups and the restore test, stuck or failed work, spending near a cap, and recent errors, each with what to do. In the desktop app it asks Docker itself, so a part that stopped is named within 30 seconds, also when the whole studio is down. A browser says plainly what it cannot know.

@@ -1,0 +1,477 @@
+/* Tables, cards, health, logs, and how all of it folds up in a narrow window. */
+
+/* ── Settings search ─────────────────────────────────────────── */
+.table-search {
+  margin-bottom: 10px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.filters-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.filters-grid label {
+  display: grid;
+  gap: 6px;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow: auto;
+  max-width: 100%;
+}
+
+.virtualized-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.virtual-spacer td {
+  border: 0;
+  padding: 0;
+}
+
+.virtualized-row td {
+  min-height: 42px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.data-table td,
+.data-table th {
+  max-width: 280px;
+}
+
+.data-table th,
+.data-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.data-table th {
+  color: var(--ink-muted);
+  background: var(--bg-surface);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+.row-button {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: inherit;
+}
+
+.clickable-row:hover {
+  background: var(--bg-elevated);
+}
+
+.status-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  margin-right: 6px;
+}
+
+.status-dot.active,
+.status-dot.running {
+  background: var(--success);
+}
+
+.status-dot.idle {
+  background: var(--ink-dim);
+}
+
+.status-dot.paused {
+  background: var(--warning);
+}
+
+.status-dot.error {
+  background: var(--danger);
+}
+
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.info-card {
+  border: 1px solid var(--border);
+  padding: 12px;
+  transition: border-color 150ms;
+  border-radius: var(--radius-control);
+  background: var(--bg-elevated);
+}
+
+.info-card:hover {
+  border-color: var(--border-strong);
+}
+
+.info-card h3,
+.info-card h4 {
+  margin: 0 0 6px;
+  font-size: 0.875rem;
+}
+
+.info-card p {
+  margin: 0 0 8px;
+}
+
+.info-card > .card-meta + .inline-actions {
+  margin-top: 10px;
+}
+
+.card-meta {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 16px;
+}
+
+.card-meta div {
+  padding: 0;
+}
+
+.health-area + .health-area {
+  margin-top: 18px;
+}
+
+.health-area h3 {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+}
+
+.health-area ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.health-area li {
+  display: grid;
+  grid-template-columns: 116px 1fr;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.health-area li strong,
+.health-area li .muted {
+  display: block;
+}
+
+.health-title {
+  gap: 6px 12px;
+  margin-bottom: 6px;
+}
+
+.health-title h3 {
+  margin: 0;
+}
+
+.health-area .status-badge {
+  justify-self: start;
+}
+
+.card-list + .health-checked {
+  margin-top: 12px;
+}
+
+.health-references {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+@media (max-width: 640px) {
+  .health-area li {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.76rem;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.pill.open {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.pill.acknowledged {
+  background: var(--warning-bg);
+  border-color: var(--warning);
+  color: var(--warning);
+  font-weight: 600; /* 4A */
+}
+
+.pill.resolved {
+  background: var(--success-bg);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.alert-critical,
+.alert-high {
+  border-left: 4px solid var(--danger);
+}
+
+.alert-medium {
+  border-left: 4px solid var(--warning);
+}
+
+.alert-low {
+  border-left: 4px solid var(--info);
+}
+
+.code-block {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-code);
+  padding: 10px;
+}
+
+.code-block pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: var(--font-code);
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.secondary-button.active-tab {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.warning-box {
+  margin: 0;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-control);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-weight: 600; /* 4A */
+  padding: 10px 12px;
+}
+
+.virtual-log-shell {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-code);
+  overflow: auto;
+}
+
+.virtual-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.virtual-log-item {
+  border-bottom: 1px solid var(--border);
+  padding: 10px 12px;
+}
+
+.virtual-log-item p {
+  margin: 6px 0 0;
+  font-family: var(--font-code);
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+.virtual-log-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.virtual-log-item.level-warning {
+  background: var(--warning-bg);
+}
+
+.virtual-log-item.level-error {
+  background: var(--danger-bg);
+}
+
+.virtual-log-spacer {
+  margin: 0;
+  padding: 0;
+}
+
+.db-healthy {
+  border-left: 4px solid var(--success);
+}
+
+.db-degraded {
+  border-left: 4px solid var(--danger);
+}
+
+.db-planned {
+  border-left: 4px solid var(--ink-muted);
+}
+
+.shortcut-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--smoke);
+  display: grid;
+  place-items: center;
+  z-index: 1200;
+}
+
+.shortcut-sheet {
+  width: min(680px, 92vw);
+  max-height: min(80vh, 820px);
+  overflow: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  padding: 18px;
+  box-shadow: var(--shadow-flyout);
+}
+
+/* 4D: Reduced motion — covers: button hover transforms, card hover transitions,
+   skeleton shimmer, progress fill,
+   connection-chip transitions, and any future CSS animations/transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Explicitly stop transform-based hover effects */
+  button:hover,
+  .shortcut-card:hover,
+  .info-card:hover {
+    transform: none !important;
+  }
+}
+
+/* 1440px — wide desktop (Style Guide spec breakpoint) */
+@media (min-width: 1440px) {
+  .page {
+    max-width: 1280px;
+  }
+}
+
+/* 1024px — standard desktop (Style Guide spec breakpoint) */
+@media (max-width: 1024px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 920px — tablet/mobile collapse */
+@media (max-width: 920px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  /* The menu becomes one row above the page that scrolls sideways. */
+  .shell-sidebar {
+    position: static;
+    display: flex;
+    align-items: center;
+    height: auto;
+    padding: 6px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow: auto hidden;
+  }
+
+  .shell-brand h2,
+  .shell-nav-group-label {
+    display: none;
+  }
+
+  .shell-nav,
+  .shell-nav-list {
+    display: flex;
+  }
+
+  .shell-nav-group {
+    margin-top: 0;
+  }
+
+  .shell-nav-item {
+    white-space: nowrap;
+  }
+
+  .shell-nav-item.active::before {
+    top: auto;
+    right: 12px;
+    bottom: 0;
+    left: 12px;
+    width: auto;
+    height: 3px;
+  }
+
+  .shell-main-column {
+    height: auto;
+    min-height: 0;
+  }
+
+  .shell-header {
+    position: static;
+    padding: 14px 16px;
+  }
+
+  .page {
+    grid-template-columns: 1fr;
+    margin: 20px auto 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .panel {
+    padding: 18px;
+  }
+
+  .panel-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .page-hero {
+    flex-direction: column;
+  }
+}

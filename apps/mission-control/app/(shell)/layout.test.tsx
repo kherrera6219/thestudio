@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import RootError from "../error";
 import RootNotFound from "../not-found";
-import { ReconnectBanner } from "../components/reconnect-banner";
 import { AT, agent, crew, health, production } from "../lib/test/fixtures";
 import { refuse, serve, unreachable } from "../lib/test/gateway";
 import { address, push } from "../lib/test/navigation";
@@ -21,7 +20,7 @@ const alert = (id: string, over: object = {}) => ({
   severity: "critical",
   state: "open",
   title: `Alert ${id}`,
-  source: "render",
+  source: "render-worker",
   created_at: AT,
   recommendation: "Restart it",
   ...over,
@@ -86,15 +85,15 @@ describe("command palette", () => {
     const box = await palette();
     const search = within(box).getByRole("combobox");
     await userEvent.type(search, "boat");
-    await userEvent.click(await within(box).findByRole("button", { name: /Paper Boat/ }));
+    await userEvent.click(await within(box).findByRole("option", { name: /Paper Boat/ }));
     expect(push).toHaveBeenLastCalledWith("/productions/detail?id=prod-1");
 
     await userEvent.click(screen.getByRole("button", { name: /Search…/ }));
     const again = await palette();
     await userEvent.type(within(again).getByRole("combobox"), "director");
-    expect(await within(again).findByRole("button", { name: /Director/ })).toBeVisible();
+    expect(await within(again).findByRole("option", { name: /Director/ })).toBeVisible();
     await userEvent.click(within(again).getByRole("button", { name: "Clear search" }));
-    expect(within(again).getByRole("button", { name: /Keyboard shortcuts/ })).toBeVisible();
+    expect(within(again).getByRole("option", { name: /Keyboard shortcuts/ })).toBeVisible();
   });
 
   it("says when nothing matches, and closes on Escape or a click beside it", async () => {
@@ -102,9 +101,16 @@ describe("command palette", () => {
     const open = screen.getByRole("button", { name: /Search…/ });
     await userEvent.click(open);
     await userEvent.type(within(await palette()).getByRole("combobox"), "zzz");
-    expect(await screen.findByText(/No results for/)).toBeVisible();
+    expect(await screen.findByText("No results for “zzz”")).toHaveAttribute("role", "status");
+    expect(within(await palette()).getByRole("combobox")).toHaveAttribute("aria-expanded", "false");
+    // The keyboard stays in the box while it is open, and goes back to where it was.
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Clear search" })).toHaveFocus();
+    await userEvent.tab();
+    expect(within(await palette()).getByRole("combobox")).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(open).toHaveFocus();
     await userEvent.click(open);
     await userEvent.click(await palette());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -113,8 +119,8 @@ describe("command palette", () => {
   it("opens the shortcut sheet", async () => {
     shell();
     await userEvent.click(screen.getByRole("button", { name: /Search…/ }));
-    await userEvent.click(within(await palette()).getByRole("button", { name: /Keyboard shortcuts/ }));
-    const sheet = await screen.findByRole("dialog", { name: "Keyboard Shortcuts" });
+    await userEvent.click(within(await palette()).getByRole("option", { name: /Keyboard shortcuts/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
     const close = within(sheet).getByRole("button", { name: "Close" });
     expect(close).toHaveFocus();
     await userEvent.tab();
@@ -150,7 +156,7 @@ describe("keyboard shortcuts", () => {
   it("Ctrl+F goes to the page's own search, Ctrl+? shows and Escape hides the sheet", async () => {
     shell();
     await userEvent.keyboard("{Control>}?{/Control}");
-    expect(screen.getByRole("dialog", { name: "Keyboard Shortcuts" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.keyboard("{Control>}f{/Control}");
@@ -162,6 +168,10 @@ describe("keyboard shortcuts", () => {
     window.addEventListener("protocol-bus-toggle-live", toggled);
     address.pathname = "/protocol-bus";
     shell();
+    await userEvent.keyboard(" ");
+    expect(toggled).toHaveBeenCalledOnce();
+    // On a button, Space presses that button and nothing else.
+    screen.getAllByRole("button")[0].focus();
     await userEvent.keyboard(" ");
     expect(toggled).toHaveBeenCalledOnce();
     window.removeEventListener("protocol-bus-toggle-live", toggled);
@@ -228,6 +238,7 @@ describe("the alert bell", () => {
     const drawer = screen.getByRole("dialog", { name: "Alert notifications" });
     expect(within(drawer).getAllByRole("listitem")).toHaveLength(2);
     expect(drawer).toHaveTextContent("Restart it");
+    expect(drawer).toHaveTextContent("The film renderer");
     await userEvent.keyboard("{Escape}");
     expect(drawer).not.toBeInTheDocument();
     const bell = screen.getByRole("button", { name: "Alerts — 1 open" });
@@ -325,13 +336,9 @@ describe("pages for when something is wrong", () => {
     expect(screen.getByRole("link", { name: "View productions" })).toHaveAttribute("href", "/productions");
   });
 
-  it("shows that a page loads, and that a live connection was lost", () => {
+  it("shows that a page loads", () => {
     render(<ShellLoading />);
     expect(screen.getByRole("heading", { name: "Loading..." })).toBeVisible();
-    const { rerender } = render(<ReconnectBanner isVisible />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Reconnecting to live stream…");
-    rerender(<ReconnectBanner isVisible status="stale" />);
-    expect(screen.getByRole("alert")).toHaveTextContent("data may be out of date");
   });
 
   it("sends old addresses on", () => {

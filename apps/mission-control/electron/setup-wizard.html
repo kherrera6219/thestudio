@@ -101,7 +101,7 @@
 </style>
 </head>
 <body>
-  <div class="wrap">
+  <main class="wrap">
     <h1>Welcome to theStudio Console</h1>
     <p class="lead">
       This is a first-time setup. theStudio will generate its own local
@@ -134,13 +134,13 @@
       <p>The whole list, and how to remove each part, is in the console: Settings, Your data.</p>
     </details>
 
-    <div id="error"></div>
+    <div id="error" role="alert"></div>
 
     <div class="actions">
       <button class="primary" id="continueBtn" disabled>Continue</button>
       <button class="secondary" id="quitBtn">Quit</button>
     </div>
-  </div>
+  </main>
 
   <script>
     const geminiInput = document.getElementById("gemini");

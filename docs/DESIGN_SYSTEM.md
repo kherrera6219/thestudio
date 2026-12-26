@@ -1,8 +1,8 @@
 # Console Design System
 
 Document number: TS-1.13
-Document version: 1.1
-Last updated: 2026-12-24
+Document version: 1.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Anyone changing the console's look or words
 
@@ -16,8 +16,10 @@ mistaken for theFactory's violet console.
    make?", and every later step is explained by the Producer, with the next button beside it.
 2. **One thing to do at a time.** A page has one accent button for its main step. Everything
    else is a standard button.
-3. **Plain words.** Say what happened and what to do. Service names, codes and counters belong
-   on the Monitor and System pages only.
+3. **Plain words.** Say what happened and what to do. No page shows the studio's own codes
+   (role ids, key slots, service names, states) unless **Settings, Appearance, Show technical
+   names** is on. `app/lib/names.ts` turns a code into its name, and `<TechnicalName>` shows the
+   code beside it for support. What is stored and sent stays the code.
 4. **Dark first, light as a choice.** The console opens dark. Every color is defined for both
    modes, and both are tested.
 
@@ -38,6 +40,22 @@ Component styles use tokens, never their own color values.
 
 The accent is `#0067c0` in light mode and `#4cc2ff` in dark mode, the default Windows blues.
 Text and its background keep a contrast of at least 4.5 to 1.
+
+### Styles
+
+`app/globals.css` imports the style files in a fixed order; a later file may override an
+earlier one, so the order matters.
+
+| File in `app/styles/` | Holds |
+|---|---|
+| `shell.css` | Page frame, navigation, header and footer |
+| `panels-and-forms.css` | Cards, buttons, fields, focus rings, technical names |
+| `status.css` | Badges, messages, empty states, metrics |
+| `lists-and-tables.css` | Lists, tables, less motion, narrow windows |
+| `notices-and-log.css` | Alert bell, protocol bus graph, activity log |
+| `overlays.css` | Guided tour, command palette, desktop title bar |
+| `page-details.css` | Details of single pages |
+| `productions.css` | The production and screening pages |
 
 ### Color mode
 
@@ -80,6 +98,7 @@ Sentence case everywhere, buttons and titles included. No all-capitals labels.
 | Stage bar | `stage-bar.tsx` in the same folder | Brief, Script, Shoot, Screen, Delivered |
 | Card | `app/components/panel.tsx` | Title, optional description and actions |
 | Status badge, message, empty state | `app/components/status.tsx` | Color always comes with words |
+| Dialog focus | `app/lib/use-dialog-focus.ts` | For a dialog that covers the page: focus in, Tab stays inside, focus back |
 | Icons | `app/components/icons.tsx` | 20px line icons in the text color. No emoji |
 
 ## How the Producer talks
@@ -102,7 +121,8 @@ locked are in `app/lib/producer.ts`.
 ## Checks
 
 - `npm run lint` and `npm test` in `apps/mission-control`.
-- `npm run test:e2e` runs axe on every page in light and dark mode. No violations are allowed.
+- `npm run test:e2e` runs axe on every page and dialog in light and dark mode, and makes a film
+  with the keyboard alone. No violations are allowed.
 - Look at each changed page in both modes and at a narrow width.
 
 ## Sources

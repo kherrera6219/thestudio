@@ -17,6 +17,7 @@ import { useLoadData } from "../lib/use-load-data";
 import { useProductions } from "../lib/use-productions";
 import { Panel } from "./panel";
 import { EmptyState, StatusBadge, SystemMessage } from "./status";
+import { TechnicalName } from "./technical-name";
 
 const reason = (error: unknown): string => toDisplayError(error).whatHappened;
 
@@ -66,9 +67,9 @@ function DecisionItem({ entry }: { entry: Decision }) {
         ) : null}
         {decision.production_id && " · "}
         {more && `${more} · `}
-        {decision.key_id && `Key ${decision.key_id} · `}
         Entry {entry.seq}
         {entry !== decision && ", from a restored backup"}
+        <TechnicalName code={decision.key_id} />
       </p>
     </li>
   );

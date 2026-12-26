@@ -97,36 +97,44 @@ async function sizeOf(file: string): Promise<number | null> {
   return fs.promises.stat(file).then((found) => found.size, () => null);
 }
 
+type ManifestItem = { table?: unknown; file?: unknown; sha256?: unknown; bytes?: unknown };
+type Manifest = {
+  format?: number; created_at?: string; scheduled?: boolean; database?: { tables?: ManifestItem[] }; media?: ManifestItem[];
+};
+
+/** Where a backup keeps one table, or null for a name that is not a table's. */
+function tablePath(name: string, { table }: ManifestItem): string | null {
+  return TABLE.test(String(table)) ? `${name}/database/${String(table)}.copy` : null;
+}
+
+/** Where a backup keeps one media file: numbered in its own folder, or since format 2 by its content. */
+function mediaPath(name: string, format: number, { file, sha256 }: ManifestItem): string | null {
+  if (format === 2) return `${POOL}/${String(sha256).slice(0, 2)}/${String(sha256)}`;
+  return /^\d{1,12}$/.test(String(file)) ? `${name}/media/${String(file)}` : null;
+}
+
+function storedFile(rel: string | null, { sha256, bytes }: ManifestItem): StoredFile | null {
+  if (rel === null || !SHA256.test(String(sha256)) || typeof bytes !== "number") return null;
+  return { rel, sha256: String(sha256), bytes };
+}
+
 /**
  * One backup as its manifest describes it, or null when it can't be read. Names in it become
  * paths, so anything that could lead elsewhere makes the backup unreadable.
  */
 async function readBackup(root: string, name: string): Promise<Backup | null> {
-  type Item = { table?: unknown; file?: unknown; sha256?: unknown; bytes?: unknown };
-  const manifest = (await readJson(path.join(root, name, "manifest.json"))) as {
-    format?: number; created_at?: string; scheduled?: boolean; database?: { tables?: Item[] }; media?: Item[];
-  } | null;
+  const manifest = (await readJson(path.join(root, name, "manifest.json"))) as Manifest | null;
+  const { format, media, database, scheduled } = manifest ?? {};
   const createdAt = Date.parse(manifest?.created_at ?? "");
-  const tables = manifest?.database?.tables;
-  const media = manifest?.media;
-  if (!manifest || Number.isNaN(createdAt) || !Array.isArray(tables) || !Array.isArray(media)) return null;
-  if (manifest.format !== 1 && manifest.format !== 2) return null;
-  const files: StoredFile[] = [];
-  const add = (rel: string | null, item: Item) => {
-    if (rel === null || !SHA256.test(String(item.sha256)) || typeof item.bytes !== "number") return false;
-    files.push({ rel, sha256: String(item.sha256), bytes: item.bytes });
-    return true;
-  };
-  for (const item of tables) {
-    const table = String(item.table);
-    if (!add(TABLE.test(table) ? `${name}/database/${table}.copy` : null, item)) return null;
-  }
-  for (const item of media) {
-    const sha = String(item.sha256);
-    const numbered = /^\d{1,12}$/.test(String(item.file)) ? `${name}/media/${String(item.file)}` : null;
-    if (!add(manifest.format === 1 ? numbered : `${POOL}/${sha.slice(0, 2)}/${sha}`, item)) return null;
-  }
-  return { name, createdAt, scheduled: manifest.scheduled === true, files };
+  const tables = database?.tables;
+  if (Number.isNaN(createdAt) || !Array.isArray(tables) || !Array.isArray(media)) return null;
+  if (format !== 1 && format !== 2) return null;
+  const found = [
+    ...tables.map((item) => storedFile(tablePath(name, item), item)),
+    ...media.map((item) => storedFile(mediaPath(name, format, item), item)),
+  ];
+  const files = found.filter((file) => file !== null);
+  return files.length === found.length ? { name, createdAt, scheduled: scheduled === true, files } : null;
 }
 
 /** The whole backups in a folder, newest first, and whether some could not be read. */

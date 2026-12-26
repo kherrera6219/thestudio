@@ -10,7 +10,7 @@
  * NOT import from the `electron` package and is safe inside the Next.js build.
  *
  * IPC channel names are documented here as the authoritative list.
- * Mirror any changes in `electron/preload.ts` and `electron/main.ts`.
+ * Mirror any changes in `electron/preload.ts` and `electron/page-requests.ts`.
  */
 
 // ── IPC channel constants ───────────────────────────────────────────────────
@@ -22,13 +22,6 @@ export const IPC_CHANNELS = {
   WINDOW_CLOSE: "window:close",
   WINDOW_IS_MAXIMIZED: "window:is-maximized",
   WINDOW_STATE_CHANGED: "window:state-changed",
-
-  // 7B — System tray
-  TRAY_UPDATE: "tray:update",
-
-  // 7C — File system dialogs
-  FS_SHOW_OPEN: "fs:show-open-dialog",
-  FS_SHOW_SAVE: "fs:show-save-dialog",
 
   // 7D — App version and updates
   UPDATER_GET_VERSION: "updater:get-version",
@@ -149,21 +142,6 @@ declare global {
       /** Returns a cleanup function that removes the listener. */
       onWindowStateChange(cb: (maximized: boolean) => void): () => void;
 
-      // 7B — System tray
-      updateTray(payload: { activeMissions: number; status: "live" | "offline" }): void;
-
-      // 7C — File system
-      showOpenDialog(options: {
-        title?: string;
-        properties?: ("openFile" | "openDirectory" | "multiSelections")[];
-        filters?: Array<{ name: string; extensions: string[] }>;
-      }): Promise<string[] | null>;
-      showSaveDialog(options: {
-        title?: string;
-        defaultPath?: string;
-        filters?: Array<{ name: string; extensions: string[] }>;
-      }): Promise<string | null>;
-
       // 7D — App version and updates
       getAppVersion(): Promise<string>;
       update(action: UpdateAction): Promise<UpdateStatus>;
@@ -239,48 +217,6 @@ export function electronMaximize(): void {
 
 export function electronClose(): void {
   window.electronAPI?.closeWindow();
-}
-
-// ── 7B: System tray ─────────────────────────────────────────────────────────
-
-/**
- * Push the current mission status to the system tray icon.
- * No-op in the browser.
- */
-export function electronUpdateTray(payload: {
-  activeMissions: number;
-  status: "live" | "offline";
-}): void {
-  if (!isElectron()) return;
-  window.electronAPI?.updateTray(payload);
-}
-
-// ── 7C: File system ─────────────────────────────────────────────────────────
-
-/**
- * Open Electron's native directory/file picker. Returns selected paths,
- * or `null` when cancelled or running outside Electron.
- */
-export async function electronShowOpenDialog(options: {
-  title?: string;
-  properties?: ("openFile" | "openDirectory" | "multiSelections")[];
-  filters?: Array<{ name: string; extensions: string[] }>;
-} = {}): Promise<string[] | null> {
-  if (!isElectron() || !window.electronAPI) return null;
-  return window.electronAPI.showOpenDialog(options);
-}
-
-/**
- * Open Electron's native save-file dialog. Returns the chosen path,
- * or `null` when cancelled or running outside Electron.
- */
-export async function electronShowSaveDialog(options: {
-  title?: string;
-  defaultPath?: string;
-  filters?: Array<{ name: string; extensions: string[] }>;
-} = {}): Promise<string | null> {
-  if (!isElectron() || !window.electronAPI) return null;
-  return window.electronAPI.showSaveDialog(options);
 }
 
 // ── 7D: App version ─────────────────────────────────────────────────────────

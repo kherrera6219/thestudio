@@ -30,17 +30,17 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Monitor",
     items: [
       { href: "/agents", label: "Crew", icon: "crew", description: "The crew and who is working" },
-      { href: "/protocol-bus", label: "Protocol bus", icon: "bus", description: "Live protocol stream and filters" },
+      { href: "/protocol-bus", label: "Protocol bus", icon: "bus", description: "What the crew tell each other, live" },
       { href: "/health", label: "Health", icon: "health", description: "What runs, what is wrong and what to do" },
-      { href: "/alerts", label: "Alerts", icon: "alert", description: "System alerts and health events" },
+      { href: "/alerts", label: "Alerts", icon: "alert", description: "What went wrong, and what to do about it" },
     ],
   },
   {
     label: "System",
     items: [
-      { href: "/databases", label: "Databases", icon: "database", description: "Database health and diagnostics" },
-      { href: "/audit", label: "Activity log", icon: "log", description: "Chronological system activity and event log" },
-      { href: "/settings", label: "Settings", icon: "settings", description: "Local runtime and integration controls" },
+      { href: "/databases", label: "Databases", icon: "database", description: "What the studio stores, and whether it is healthy" },
+      { href: "/audit", label: "Activity log", icon: "log", description: "What happened in the studio, newest first" },
+      { href: "/settings", label: "Settings", icon: "settings", description: "Keys, models, spending, backups and finished films" },
     ],
   },
 ];

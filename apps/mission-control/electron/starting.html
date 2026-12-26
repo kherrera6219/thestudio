@@ -40,22 +40,22 @@
 </style>
 </head>
 <body>
-  <div class="wrap">
+  <main class="wrap">
     <h1 id="title">Starting theStudio</h1>
     <p class="sub" id="detail" aria-live="polite">Preparing&hellip;</p>
     <ol id="steps" aria-label="Startup steps"></ol>
-    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+    <div class="bar" id="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
     <div class="pct">
       <span id="stepText"></span>
       <span id="throughputBadge" class="throughput-badge" style="display: none;"></span>
       <span id="pctText">0%</span>
     </div>
-    <pre id="log" aria-label="Startup log"></pre>
+    <pre id="log" role="region" aria-label="Startup log" tabindex="0"></pre>
     <div class="actions">
       <button id="logsBtn" type="button">Open logs folder</button>
       <button id="hideBtn" type="button">Run in background</button>
     </div>
-  </div>
+  </main>
   <script>
     const api = window.startingAPI;
     const stepsEl = document.getElementById("steps");

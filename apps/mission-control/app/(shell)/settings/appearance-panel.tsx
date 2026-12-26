@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 import { Panel } from "../../components/panel";
+import { showTechnicalNames, useTechnicalNames } from "../../components/technical-name";
 import { applyTheme, readTheme, THEMES, type Theme } from "../../lib/theme";
 
 const LABELS: Record<Theme, string> = {
@@ -24,6 +25,7 @@ function subscribe(onChange: () => void): () => void {
 
 export function AppearancePanel() {
   const theme = useSyncExternalStore(subscribe, readTheme, () => "dark" as const);
+  const technical = useTechnicalNames();
 
   return (
     <Panel title="Appearance">
@@ -43,6 +45,11 @@ export function AppearancePanel() {
           </button>
         ))}
       </div>
+      <label className="inline-toggle" style={{ marginLeft: 0, marginTop: "12px" }}>
+        <input type="checkbox" checked={technical} onChange={(event) => showTechnicalNames(event.target.checked)} />{" "}
+        Show technical names
+      </label>
+      <p className="help-text">For support: shows the studio&apos;s own codes beside the plain names.</p>
     </Panel>
   );
 }

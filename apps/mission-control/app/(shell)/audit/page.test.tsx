@@ -51,9 +51,9 @@ describe("Activity log", () => {
       "href",
       "/productions/detail?id=prod-1",
     );
-    expect(within(high).getByLabelText("critical")).toBeVisible();
-    expect(within(medium).getByLabelText("warning")).toBeVisible();
-    expect(within(low).getByLabelText("info")).toBeVisible();
+    expect(within(high).getByLabelText("Critical")).toBeVisible();
+    expect(within(medium).getByLabelText("Warning")).toBeVisible();
+    expect(within(low).getByLabelText("Info")).toBeVisible();
     expect(film).toHaveTextContent("Now Ready to screen");
   });
 
@@ -110,7 +110,7 @@ describe("Activity log", () => {
     server.set("GET /v1/productions", () => refuse(500, null));
     server.set("GET /v1/operations/events", () => refuse(500, null));
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("All audit data sources are unavailable");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nothing could be loaded. Start the studio");
     expect(screen.getByText("No audit entries yet")).toBeVisible();
   });
 

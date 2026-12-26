@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 
+import { TechnicalName } from "../../../components/technical-name";
 import { VideoActions } from "../../../components/video-actions";
 import { studioAssetUrl, type StudioAsset } from "../../../lib/api-client";
+import { madeWith } from "../../../lib/names";
 
 /** One shot's takes, newest first on screen until the person picks another. */
 export function ShotPlayer({
@@ -21,7 +23,7 @@ export function ShotPlayer({
   const [pickedId, setPickedId] = useState(takes[takes.length - 1].asset_id);
   const index = Math.max(0, takes.findIndex((take) => take.asset_id === pickedId));
   const take = takes[index];
-  const madeWith = [take.provider, take.model].filter(Boolean).join(" / ");
+  const maker = madeWith(take.provider, take.model);
 
   return (
     <div className="shot-player" role="group" aria-label={`Shot ${shotId}`}>
@@ -47,7 +49,11 @@ export function ShotPlayer({
         aria-label={`Shot ${shotId}, take ${index + 1}`}
         src={studioAssetUrl(productionId, take.asset_id)}
       />
-      {madeWith && <p className="muted">Made with {madeWith}</p>}
+      {maker && (
+        <p className="muted">
+          Made with {maker} <TechnicalName code={take.model} />
+        </p>
+      )}
       <VideoActions
         key={`actions-${take.asset_id}`}
         productionId={productionId}

@@ -41,22 +41,24 @@ const table = () => screen.getByRole("table", { name: /Production events/ });
 const films = () =>
   within(table())
     .queryAllByRole("button")
-    .map((row) => within(row).getAllByRole("cell").at(-1)?.textContent);
+    .map((button) => within(button.closest("tr")!).getAllByRole("cell").at(-1)?.textContent?.trim());
+
+const message = () => within(screen.getByRole("heading", { name: "The message" }).closest<HTMLElement>(".panel")!);
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("lane activity", () => {
   it("shows the bus's own counts", async () => {
     show();
-    const alpha = await screen.findByRole("row", { name: "ALPHA 11 22 33 44 —" });
+    const alpha = await screen.findByRole("row", { name: "Orders 11 22 33 44 —" });
     expect(alpha).toBeVisible();
-    expect(screen.getByRole("row", { name: "RHO — — — — —" })).toBeVisible();
+    expect(screen.getByRole("row", { name: "Traffic — — — — —" })).toBeVisible();
   });
 
   it("says when the counts can't be read", async () => {
     show([], { "GET /v1/operations/summary": () => refuse(503, "Bus is down") });
     expect(await screen.findByText(/Bus is down/)).toBeVisible();
-    expect(screen.getByRole("status", { name: "Unavailable" })).toBeVisible();
+    expect(screen.getByText("Unavailable")).toBeVisible();
   });
 });
 
@@ -72,12 +74,13 @@ describe("production events", () => {
   it("labels each change with its lane, and filters by lane and words", async () => {
     show(all);
     await waitFor(() => expect(films()).toHaveLength(5));
-    for (const name of [/BETA.*Film a/, /DELTA.*Film b/, /OMEGA.*Film c/, /SIGMA.*Film d/, /ALPHA.*High Film e/]) {
-      expect(screen.getByRole("button", { name })).toBeVisible();
+    for (const name of [/Work.*Film a/, /Reviews.*Film b/, /Your decisions.*Film c/, /Knowledge.*Film d/, /Orders.*High Film e/]) {
+      expect(screen.getByRole("row", { name })).toBeVisible();
     }
-    await userEvent.selectOptions(screen.getByLabelText("Protocol"), "DELTA");
+    expect(table()).not.toHaveTextContent(/ALPHA|orchestrator|PRODUCTION_/);
+    await userEvent.selectOptions(screen.getByLabelText("Kind of message"), "DELTA");
     expect(films()).toEqual(["Film b"]);
-    await userEvent.selectOptions(screen.getByLabelText("Protocol"), "ALL");
+    await userEvent.selectOptions(screen.getByLabelText("Kind of message"), "ALL");
     await userEvent.type(screen.getByLabelText("Search"), "status.delivered");
     expect(films()).toEqual(["Film d"]);
     await userEvent.type(screen.getByLabelText("Search"), "zzz");
@@ -88,12 +91,15 @@ describe("production events", () => {
     show([event("a", "DELIVERED")]);
     const row = await screen.findByRole("button", { name: /Film a/ });
     await userEvent.click(row);
+    expect(message().getByText("Production delivered")).toBeVisible();
+    expect(screen.getByText(/"new_state": "DELIVERED"/)).not.toBeVisible();
+    await userEvent.click(screen.getByText("The message as it was sent"));
     expect(screen.getByText(/"new_state": "DELIVERED"/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText(/"new_state"/)).not.toBeInTheDocument();
     row.focus();
     await userEvent.keyboard("{Enter}");
-    expect(screen.getByText(/"new_state": "DELIVERED"/)).toBeVisible();
+    expect(message().getByText("Production delivered")).toBeVisible();
   });
 
   it("says when the events can't be read", async () => {
@@ -131,7 +137,7 @@ describe("live updates", () => {
     show();
     const stream = FakeEventSource.last;
     act(() => stream.onopen?.());
-    expect(screen.getByRole("status", { name: "Live" })).toBeVisible();
+    expect(screen.getByText("Live")).toBeVisible();
     await screen.findByText(/0 events/);
     // One read of the list follows the first message; let the messages outlive it.
     const now = vi.spyOn(Date, "now").mockReturnValue(100);
@@ -142,23 +148,23 @@ describe("live updates", () => {
       stream.sendRaw("nonsense");
     });
     now.mockRestore();
-    expect(films()).toEqual(["m9: PRODUCTION_DELIVERED"]);
-    expect(screen.getByRole("button", { name: /High m9/ })).toBeVisible();
+    expect(films()).toEqual(["A production"]);
+    expect(screen.getByRole("row", { name: /Production delivered High A production/ })).toBeVisible();
     await userEvent.click(screen.getByRole("checkbox", { name: "Show agent heartbeats" }));
-    expect(films()).toContain("system: AGENT_HEARTBEAT");
+    expect(films()).toContain("The studio");
   });
 
   it("asks every two seconds without a stream, and not at all while paused", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const server = show();
-    expect(screen.getByRole("status", { name: "Live, checking every 2 s" })).toBeVisible();
+    expect(screen.getByText("Live, checking every 2 s")).toBeVisible();
     const asked = () => server.sent("GET /v1/operations/events").length;
     const before = asked();
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(asked()).toBe(before + 2);
     await user.click(screen.getByRole("button", { name: "Pause" }));
-    expect(screen.getByRole("status", { name: "Paused" })).toBeVisible();
+    expect(screen.getByText("Paused")).toBeVisible();
     const paused = asked();
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(asked()).toBe(paused);
@@ -177,7 +183,7 @@ describe("live updates", () => {
     act(() => stream.onopen?.());
     act(() => stream.onerror?.());
     expect(stream.close).toHaveBeenCalled();
-    expect(screen.getByRole("status", { name: "Live, checking every 2 s" })).toBeVisible();
-    expect(await screen.findByText(/Errors: 2/)).toBeVisible();
+    expect(screen.getByText("Live, checking every 2 s")).toBeVisible();
+    expect(await screen.findByText(/Lost connections: 2/)).toBeVisible();
   });
 });

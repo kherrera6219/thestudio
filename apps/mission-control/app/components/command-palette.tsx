@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { getOperationsAgents, listStudioProductions, type StudioProductionEntry } from "../lib/api-client";
 import { formatDateTime } from "../lib/format";
 import { NAV_GROUPS } from "../lib/navigation";
-import { Icon } from "./icons";
+import { plainName } from "../lib/producer";
 import { productionStatusLabel } from "../lib/studio";
+import { useDialogFocus } from "../lib/use-dialog-focus";
+import { Icon } from "./icons";
 
 const DEBOUNCE_MS = 180;
 const MAX_RESULTS_PER_GROUP = 5;
@@ -62,7 +64,7 @@ export function CommandPalette() {
   const [agents, setAgents] = useState<Array<{ agent_id: string; name: string; state: string; pod: string }>>([]);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const hasLoadedRef = useRef(false);
 
   // Lazy-load palette data the first time the palette opens.
@@ -131,13 +133,12 @@ export function CommandPalette() {
     };
   }, [open]);
 
-  // Focus input when opened. close() already cleared the query and highlight,
-  // so the palette always opens empty.
+  useDialogFocus(open, dialogRef, inputRef);
+
+  // The list is longer than the box: what the arrow keys choose has to be in sight.
   useEffect(() => {
-    if (open) {
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [open]);
+    dialogRef.current?.querySelector('[role="option"][aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [activeIndex, open]);
 
   function close() {
     setOpen(false);
@@ -183,7 +184,7 @@ export function CommandPalette() {
         id: "action-refresh",
         group: "Actions",
         label: "Refresh page",
-        sublabel: "Hard reload current view",
+        sublabel: "Load this page again",
         shortcut: "Ctrl+R",
         icon: "↺",
         onSelect: () => window.location.reload(),
@@ -224,7 +225,7 @@ export function CommandPalette() {
         id: `agent-${a.agent_id}`,
         group: "Crew",
         label: a.name,
-        sublabel: `${a.state} · ${a.pod}`,
+        sublabel: `${plainName(a.state)} · ${plainName(a.pod)}`,
         icon: "◈",
         href: "/agents",
       }));
@@ -286,7 +287,7 @@ export function CommandPalette() {
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div className="cmd-palette">
+      <div ref={dialogRef} className="cmd-palette">
         {/* Search input */}
         <div className="cmd-palette-input-wrap">
           <Icon name="search" />
@@ -301,7 +302,7 @@ export function CommandPalette() {
             aria-label="Command palette search"
             role="combobox"
             aria-autocomplete="list"
-            aria-expanded="true"
+            aria-expanded={allItems.length > 0}
             aria-controls="cmd-palette-list"
             aria-activedescendant={allItems[activeIndex] ? `cmd-item-${allItems[activeIndex].id}` : undefined}
             onChange={(e) => setQuery(e.target.value)}
@@ -325,58 +326,53 @@ export function CommandPalette() {
         </div>
 
         {/* Results list */}
-        <ul
-          ref={listRef}
+        <div
           id="cmd-palette-list"
           role="listbox"
           aria-label="Results"
           className="cmd-palette-results"
         >
-          {allItems.length === 0 && isSearching && (
-            <li className="cmd-palette-empty" role="option" aria-selected="false">
-              No results for &ldquo;{debouncedQuery}&rdquo;
-            </li>
-          )}
-
           {grouped.map(([group, items]) => (
-            <li key={group} className="cmd-section">
-              <span className="cmd-section-label">{group}</span>
-              <ul>
-                {items.map((item) => {
-                  flatIndex++;
-                  const itemIndex = flatIndex;
-                  const isActive = activeIndex === itemIndex;
-                  return (
-                    <li key={item.id} role="option" aria-selected={isActive}>
-                      <button
-                        id={`cmd-item-${item.id}`}
-                        type="button"
-                        className={`cmd-item${isActive ? " active" : ""}`}
-                        onClick={() => selectItem(item)}
-                        onMouseEnter={() => setActiveIndex(itemIndex)}
-                      >
-                        {item.icon && (
-                          <span className="cmd-item-icon" aria-hidden="true">
-                            {item.icon}
-                          </span>
-                        )}
-                        <span className="cmd-item-body">
-                          <span className="cmd-item-label">{item.label}</span>
-                          {item.sublabel && (
-                            <span className="cmd-item-sublabel">{item.sublabel}</span>
-                          )}
-                        </span>
-                        {item.shortcut && (
-                          <kbd className="cmd-item-shortcut">{item.shortcut}</kbd>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </li>
+            <div key={group} className="cmd-section" role="group" aria-label={group}>
+              <span className="cmd-section-label" aria-hidden="true">{group}</span>
+              {items.map((item) => {
+                flatIndex++;
+                const itemIndex = flatIndex;
+                const isActive = activeIndex === itemIndex;
+                return (
+                  <div
+                    key={item.id}
+                    id={`cmd-item-${item.id}`}
+                    role="option"
+                    aria-selected={isActive}
+                    className={`cmd-item${isActive ? " active" : ""}`}
+                    onClick={() => selectItem(item)}
+                    onMouseEnter={() => setActiveIndex(itemIndex)}
+                  >
+                    {item.icon && (
+                      <span className="cmd-item-icon" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                    )}
+                    <span className="cmd-item-body">
+                      <span className="cmd-item-label">{item.label}</span>
+                      {item.sublabel && (
+                        <span className="cmd-item-sublabel">{item.sublabel}</span>
+                      )}
+                    </span>
+                    {item.shortcut && (
+                      <kbd className="cmd-item-shortcut">{item.shortcut}</kbd>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           ))}
-        </ul>
+        </div>
+        <p role="status" className={isSearching && allItems.length === 0 ? "cmd-palette-empty" : "sr-only"}>
+          {isSearching &&
+            (allItems.length === 0 ? `No results for “${debouncedQuery.trim()}”` : `${allItems.length} found`)}
+        </p>
 
         {/* Footer hint */}
         <div className="cmd-palette-footer" aria-hidden="true">

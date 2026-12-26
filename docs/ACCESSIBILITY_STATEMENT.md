@@ -1,8 +1,8 @@
 # Accessibility Statement — theStudio Console
 
 Document number: TS-8.03
-Document version: 2.2
-Last updated: 2026-12-24
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Draft; accessibility review required  
 Audience: Operators, users, accessibility reviewers, and legal reviewers
 
@@ -13,19 +13,40 @@ theStudio aims to provide an operator experience that is usable with keyboard na
 ## 2. Current Accessibility Baseline
 
 The current UI includes:
-- semantic navigation landmarks in the console shell
-- visible focus styles for interactive controls
+- semantic navigation landmarks in the console shell, and a link that skips to the page
+- visible focus styles for every control
 - reduced-motion handling in the global stylesheet
-- accessible status and alert messaging on the production and screening pages
-- automated axe checks on every page, in light and dark mode, in the Playwright suite
+- progress and errors announced once, politely, where something changes; the many small state
+  labels are plain text and stay quiet
+- dialogs that take the focus, keep the Tab key inside while they cover the page, close with
+  Escape, and give the focus back
 - a dark color mode by default, with light or the Windows setting as a choice in Settings
-- keyboard support for the global shortcuts dialog
+- keyboard support for every step from an idea to the finished film
+
+### What is tested automatically
+
+The Playwright suite (`apps/mission-control/e2e/accessibility.spec.ts` and
+`keyboard-film.spec.ts`) checks, with the studio's answers replaced by fixed ones:
+
+| What | How |
+|---|---|
+| Every page, the page for a wrong address and the page for an unexpected fault | axe, light and dark |
+| Every page while the studio does not answer, and while it has nothing to show | axe, light and dark |
+| The guided tour, the command palette (also with no results), the shortcut sheet, the alerts and the question before a step | axe, light and dark |
+| The first window and the starting window of the desktop app, also after a failed start | axe; these windows are dark only |
+| A film from idea to approval without a mouse, with visible focus at every stop, and the focus back after a question and after a shot is closed | Tab, Enter, Space and arrow keys |
+| Every page at 320 px, and in a 1280 px window at 200% zoom: nothing is cut off, and only tables scroll sideways | measured |
+| Nothing keeps moving when the person asked for less motion | measured |
+
+axe finds only a part of all possible problems.
 
 ## 3. Known Limitations
 
-The following areas still need improvement:
-- broader screen-reader validation across complex data tables
-- more explicit accessibility review of newly added features before release
+- **No person has tested the console with a screen reader yet.** What is written above about
+  announcements comes from the code and automatic checks, not from listening to them.
+- No person who depends on a keyboard, a magnifier or voice control has tested it either.
+- Complex tables, such as the crew, keys and messages, need a check with a screen reader first.
+- The dialogs of Windows itself (installer, file windows, notifications) are not checked.
 - captions in masters come from the script's dialogue, timed per shot rather than to the audio; check them before publishing
 - the screening player's keyboard controls depend on the browser's native video controls
 

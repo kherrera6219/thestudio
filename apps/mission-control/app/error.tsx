@@ -10,7 +10,7 @@ type RootErrorProps = {
 export default function RootError({ error, reset }: RootErrorProps) {
   const message = sanitizeErrorForDisplay(error.message, "Unexpected application failure.");
   return (
-    <div className="page shell-page">
+    <main id="main-content" className="page shell-page">
       <section className="panel">
         <h1>Something went wrong</h1>
         <p className="error-box">{message}</p>
@@ -18,6 +18,6 @@ export default function RootError({ error, reset }: RootErrorProps) {
           Try again
         </button>
       </section>
-    </div>
+    </main>
   );
 }

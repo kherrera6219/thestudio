@@ -230,32 +230,32 @@ describe("gateway proxy route", () => {
     expect(body.detail).toContain("Local runtime gateway is unavailable");
   });
 
-  describe("mission-creation vault injection", () => {
+  describe("provider keys for a step that calls models", () => {
     afterEach(async () => {
       await deleteVaultSlot("ACTIVE-LLM-ROUTE");
     });
 
-    it("injects the operator's active LLM route alongside provider keys on mission creation", async () => {
+    it("injects the operator's active LLM route alongside provider keys with the step", async () => {
       await upsertVaultSlot("ACTIVE-LLM-ROUTE", "anthropic", "active-route", "claude-opus-5-5");
       fetchMock.mockResolvedValueOnce(
         new Response(JSON.stringify({ mission_id: "mission-1" }), { status: 201 }),
       );
 
       await POST(
-        new Request("http://localhost/api/gateway/v1/missions", {
+        new Request("http://localhost/api/gateway/v1/productions/p1/script", {
           method: "POST",
           body: JSON.stringify({ prompt: "build a thing" }),
         }),
-        context(["v1", "missions"]),
+        context(["v1", "productions", "p1", "script"]),
       );
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [, init] = fetchMock.mock.calls[0];
       const sentPayload = JSON.parse(new TextDecoder().decode(init?.body as ArrayBuffer)) as {
-        metadata?: { vault?: Record<string, unknown> };
+        vault?: Record<string, unknown>;
       };
-      expect(sentPayload.metadata?.vault?.llm_provider).toBe("anthropic");
-      expect(sentPayload.metadata?.vault?.llm_model).toBe("claude-opus-5-5");
+      expect(sentPayload.vault?.llm_provider).toBe("anthropic");
+      expect(sentPayload.vault?.llm_model).toBe("claude-opus-5-5");
     });
 
     it("omits llm_provider/llm_model when no active route is configured", async () => {
@@ -264,22 +264,22 @@ describe("gateway proxy route", () => {
       );
 
       await POST(
-        new Request("http://localhost/api/gateway/v1/missions", {
+        new Request("http://localhost/api/gateway/v1/productions/p1/script", {
           method: "POST",
           body: JSON.stringify({ prompt: "build a thing" }),
         }),
-        context(["v1", "missions"]),
+        context(["v1", "productions", "p1", "script"]),
       );
 
       const [, init] = fetchMock.mock.calls[0];
       const sentPayload = JSON.parse(new TextDecoder().decode(init?.body as ArrayBuffer)) as {
-        metadata?: { vault?: Record<string, unknown> };
+        vault?: Record<string, unknown>;
       };
-      expect(sentPayload.metadata?.vault).not.toHaveProperty("llm_provider");
-      expect(sentPayload.metadata?.vault).not.toHaveProperty("llm_model");
+      expect(sentPayload.vault).not.toHaveProperty("llm_provider");
+      expect(sentPayload.vault).not.toHaveProperty("llm_model");
     });
 
-    it("forwards AGENT-*-API-KEY provider keys and per-agent model overrides on mission creation", async () => {
+    it("forwards AGENT-*-API-KEY provider keys and per-agent model overrides with the step", async () => {
       await upsertVaultSlot("STUDIO-10-ART-REVIEWER-API-KEY", "gemini", "AIza-audit-123456", "gemini-4-carbon");
       await upsertVaultSlot("STUDIO-01-PRODUCER-API-KEY", "gemini", "AIza-pm-123456", "gemini-4-tiered");
       fetchMock.mockResolvedValueOnce(
@@ -288,20 +288,20 @@ describe("gateway proxy route", () => {
 
       try {
         await POST(
-          new Request("http://localhost/api/gateway/v1/missions", {
+          new Request("http://localhost/api/gateway/v1/productions/p1/script", {
             method: "POST",
             body: JSON.stringify({ prompt: "build a game" }),
           }),
-          context(["v1", "missions"]),
+          context(["v1", "productions", "p1", "script"]),
         );
 
         const [, init] = fetchMock.mock.calls[0];
         const sentPayload = JSON.parse(new TextDecoder().decode(init?.body as ArrayBuffer)) as {
-          metadata?: { vault?: Record<string, unknown> };
+          vault?: Record<string, unknown>;
         };
         // listVaultSlots() sorts by slot_id, so STUDIO-01-PRODUCER-API-KEY is selected first.
-        expect(sentPayload.metadata?.vault?.gemini_api_key).toBe("AIza-pm-123456");
-        const routes = JSON.parse(String(sentPayload.metadata?.vault?.agent_routes_json ?? "{}")) as Record<
+        expect(sentPayload.vault?.gemini_api_key).toBe("AIza-pm-123456");
+        const routes = JSON.parse(String(sentPayload.vault?.agent_routes_json ?? "{}")) as Record<
           string,
           { provider: string; model: string }
         >;
@@ -393,13 +393,13 @@ describe("gateway proxy route", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("returns 400 on invalid JSON for POST /v1/missions without forwarding", async () => {
+    it("returns 400 on invalid JSON for such a step without forwarding", async () => {
       const response = await POST(
-        new Request("http://localhost/api/gateway/v1/missions", {
+        new Request("http://localhost/api/gateway/v1/productions/p1/script", {
           method: "POST",
           body: "{not-json",
         }),
-        context(["v1", "missions"]),
+        context(["v1", "productions", "p1", "script"]),
       );
       expect(response.status).toBe(400);
       expect(fetchMock).not.toHaveBeenCalled();

@@ -5,25 +5,11 @@
 import fs from "fs";
 
 import type { DriveSpace, ServiceState, ServiceStates } from "../app/lib/electron-bridge";
+import { SERVICE_LABELS } from "../app/lib/service-names";
 import { COMPOSE_PROJECT } from "./factory-stack";
 import { runCommand, type RunResult } from "./run-command";
 
 export type { ServiceState, ServiceStates } from "../app/lib/electron-bridge";
-
-/** Every service of deploy/docker-compose.yaml, in the order they start, and its plain name. */
-export const SERVICE_LABELS: Record<string, string> = {
-  postgres: "The database",
-  pgbouncer: "The database's doorkeeper",
-  redis: "The live-update store",
-  "object-store": "The media store",
-  "protocol-bus-mcp": "The crew's message bus",
-  "render-worker": "The film renderer",
-  orchestrator: "The studio service",
-  "api-gateway": "The gateway",
-  "mission-control": "The console",
-  dashboard: "The status page",
-  jaeger: "The tracing service",
-};
 
 const ANSWER_MS = 10_000;
 // Backticks: Windows would need the double quotes escaped.

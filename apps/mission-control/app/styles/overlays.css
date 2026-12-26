@@ -1,0 +1,398 @@
+/* What lies over the page: the tour, the command palette and the desktop title bar. */
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Phase 6B — Guided Tour
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* Spotlight overlay strips */
+.tour-overlay-top,
+.tour-overlay-bottom,
+.tour-overlay-left,
+.tour-overlay-right {
+  position: fixed;
+  background: var(--smoke);
+  z-index: 950;
+  pointer-events: none;
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 960;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-flyout);
+  padding: 20px 22px 16px;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  pointer-events: auto;
+}
+
+.tour-card-step {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin: 0 0 6px;
+}
+
+.tour-card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 8px;
+  color: var(--ink);
+}
+
+.tour-card-body {
+  font-size: 0.83rem;
+  color: var(--ink-muted);
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+
+.tour-card-dots {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.tour-card-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  flex-shrink: 0;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.tour-card-dot.active {
+  width: 18px;
+  background: var(--accent);
+}
+
+.tour-card-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Phase 6C — Command Palette
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* Trigger button in shell header */
+.cmd-palette-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--ink-muted);
+  font-size: 0.83rem;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.cmd-palette-trigger:hover {
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+
+.cmd-palette-trigger-icon {
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.cmd-palette-trigger-label {
+  flex: 1;
+}
+
+.cmd-palette-trigger-badge {
+  font-size: 0.68rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: var(--font-code);
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+@media (max-width: 400px) {
+  .cmd-palette-trigger-badge {
+    display: none;
+  }
+}
+
+/* Backdrop */
+.cmd-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--smoke);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10vh;
+  z-index: 900;
+  backdrop-filter: blur(2px);
+}
+
+/* Modal */
+.cmd-palette {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  width: 100%;
+  max-width: 580px;
+  box-shadow: var(--shadow-flyout);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 72vh;
+}
+
+.cmd-palette-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.cmd-palette-icon {
+  font-size: 1.1rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.cmd-palette-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.cmd-palette-input::placeholder {
+  color: var(--ink-muted);
+}
+
+.cmd-palette-clear {
+  background: none;
+  border: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  padding: 2px 6px;
+  font-size: 0.8rem;
+  border-radius: var(--radius-control);
+}
+
+.cmd-palette-clear:hover {
+  background: var(--bg-surface);
+  color: var(--ink);
+}
+
+/* Results list */
+.cmd-palette-results {
+  overflow-y: auto;
+  flex: 1;
+  padding: 6px 0;
+}
+
+.cmd-section-label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  padding: 10px 16px 4px;
+}
+
+.cmd-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 0.88rem;
+  line-height: normal;
+}
+
+.cmd-item:hover,
+.cmd-item.active {
+  background: var(--bg-surface);
+}
+
+.cmd-item-icon {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 0.8rem;
+  flex-shrink: 0;
+  color: var(--ink-muted);
+}
+
+.cmd-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cmd-item-label {
+  font-size: 0.88rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-item-sublabel {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-item-shortcut {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: var(--font-code);
+  flex-shrink: 0;
+}
+
+.cmd-palette-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.cmd-palette-footer {
+  border-top: 1px solid var(--border);
+  padding: 8px 16px;
+  display: flex;
+  gap: 20px;
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Phase 6E — Mission Detail Inline Name Edit
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Phase 7A — Electron Titlebar
+   ─────────────────────────────────────────────────────────────────────────
+   Only visible inside Electron (component returns null in the browser).
+   ───────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --electron-titlebar-h: 32px;
+}
+
+.electron-titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--electron-titlebar-h);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+.electron-titlebar-mac {
+  padding-left: 80px;
+  justify-content: center;
+}
+
+.electron-titlebar-mac-traffic {
+  width: 80px;
+  height: 100%;
+  position: absolute;
+  left: 0;
+  -webkit-app-region: no-drag;
+}
+
+.electron-titlebar-drag {
+  flex: 1;
+  height: 100%;
+  -webkit-app-region: drag;
+}
+
+.electron-titlebar-title {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.electron-titlebar-controls {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  -webkit-app-region: no-drag;
+}
+
+.titlebar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  background: transparent;
+  border: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background 0.1s, color 0.1s;
+}
+
+.titlebar-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--ink);
+}
+
+.titlebar-close:hover {
+  background: var(--danger-fill);
+  color: #fff;
+}
+
+/* Shift the shell grid down by titlebar height when it is mounted. The shell,
+   its sticky sidebar and its scrolling main column are all sized to 100vh, so
+   padding alone pushed their tops UNDER the fixed titlebar -- the header and
+   the brand were clipped in the packaged app. Shrink each to the space below
+   the bar instead. */
+.shell:has(.electron-titlebar) {
+  padding-top: var(--electron-titlebar-h);
+  height: 100vh;
+}
+
+.shell:has(.electron-titlebar) .shell-sidebar,
+.shell:has(.electron-titlebar) .shell-main-column {
+  height: calc(100vh - var(--electron-titlebar-h));
+}

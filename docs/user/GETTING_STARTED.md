@@ -1,7 +1,7 @@
 # Getting Started with the theStudio Console
 
 Document number: TS-1.09
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and new users
@@ -37,8 +37,8 @@ The local console starts unlocked. `/unlock` only redirects to **Settings**.
 
 ## First production
 
-1. Open **Settings** and put your Gemini API key in a studio role slot, with **Apply this
-   key to all 38 role slots** ticked. Add xAI and ElevenLabs keys if you have them, and
+1. Open **Settings** and choose **Configure** beside any role's key, such as the
+   **Producer key**, paste your Gemini API key and tick **Use this key for all 38 roles**. Add xAI and ElevenLabs keys if you have them, and
    click **Test** on each row.
 2. On **Home**, say what you want to make and click **Start with the Producer**.
 3. Talk it through. The Producer asks about the choices that matter, with a suggestion for
@@ -67,7 +67,7 @@ The full walk-through, including a no-cost dry run and spend limits, is
 | Monitor | **Alerts** | Productions that need a person and system health alerts |
 | System | **Databases** | Data-plane health |
 | System | **Activity log** | Every production change and alert |
-| System | **Settings** | Light or dark mode, runtime, API keys, main language model, media providers, knowledge search, version and maintenance |
+| System | **Settings** | Light or dark mode, technical names for support, API keys, main language model, media providers, knowledge search, version and maintenance |
 
 Press **Ctrl+K** anywhere to search screens and productions.
 

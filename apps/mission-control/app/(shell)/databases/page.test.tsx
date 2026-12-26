@@ -12,7 +12,7 @@ const diagnostics = {
   pool: { initialized: true, min_size: 1, max_size: 10, pool_size: 4, pool_available: 3, requests_waiting: 0 },
   latest_migration_version: "021",
   migration_count: 21,
-  table_counts: { studio_productions: 1200 },
+  table_counts: { productions: 1200 },
   retention_days_default: 90,
 };
 
@@ -36,12 +36,12 @@ const store = async (name: string) =>
 describe("Databases", () => {
   it("shows each store's state and the schema", async () => {
     show({ database_diagnostics: diagnostics });
-    expect(screen.getByText("Collecting database diagnostics...")).toBeVisible();
+    expect(screen.getByText("Asking each store…")).toBeVisible();
     expect(await screen.findByText("V021 (21 applied)")).toBeVisible();
     expect(screen.getByText("4 open / 3 idle (min 1, max 10)")).toBeVisible();
-    expect(screen.getByRole("table", { name: "PostgreSQL table row estimates" })).toHaveTextContent("1,200");
-    expect((await store("State Graph")).getByRole("status", { name: "Healthy" })).toBeVisible();
-    expect((await store("Observability Pipeline")).getByRole("status", { name: "Disabled" })).toBeVisible();
+    expect(screen.getByRole("table", { name: /Records in each table/ })).toHaveTextContent("Productions 1,200");
+    expect((await store("The database")).getByText("Healthy")).toBeVisible();
+    expect((await store("The tracing service")).getByText("Disabled")).toBeVisible();
   });
 
   it("offers to try a broken store again", async () => {
@@ -50,22 +50,22 @@ describe("Databases", () => {
       { runtime: { ...runtime, db_ready: false, object_storage_ready: false } },
       { "GET /health": health({ redis_healthy: false }) },
     );
-    const graph = await store("State Graph");
-    expect(await graph.findByText("Database dependency unavailable.")).toBeVisible();
-    expect(await (await store("Artifact Store")).findByText("Object storage is enabled but not ready.")).toBeVisible();
+    const graph = await store("The database");
+    expect(await graph.findByText("It does not answer.")).toBeVisible();
+    expect(await (await store("The media store")).findByText("It is switched on but not ready.")).toBeVisible();
     server.set("GET /v1/operations/summary", summary());
     await userEvent.click(graph.getByRole("button", { name: "Retry Connection" }));
-    expect(await graph.findByRole("status", { name: "Healthy" })).toBeVisible();
+    expect(await graph.findByText("Healthy")).toBeVisible();
   });
 
   it("tells a stack that is off from one that answers with an error", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = show({}, { "GET /v1/operations/summary": unreachable });
-    expect(await screen.findByText("Database diagnostics are running in offline mode")).toBeVisible();
+    expect(await screen.findByText("The studio is not running")).toBeVisible();
     server.set("GET /v1/operations/summary", () => refuse(500, "Pool exhausted"));
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(await screen.findByRole("alert")).toHaveTextContent("Pool exhausted");
-    expect(screen.queryByText(/offline mode/)).not.toBeInTheDocument();
+    expect(screen.queryByText("The studio is not running")).not.toBeInTheDocument();
   });
 
   it("deletes old event records only after the person agrees", async () => {

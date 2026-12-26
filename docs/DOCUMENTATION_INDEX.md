@@ -51,7 +51,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.7 | 2026-12-26 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.8 | 2026-12-25 | Canonical |
-| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.17 | 2026-12-26 | Canonical |
+| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.16 | 2026-12-26 | Canonical |
 | TS-0.10 | [Changelog](../CHANGELOG.md) | 2.25 | 2026-12-26 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
@@ -64,14 +64,14 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.03 | [Step 02 — Environment and Secrets](setup/02-environment-and-secrets.md) | 2.5 | 2026-12-26 | Canonical |
 | TS-1.04 | [Step 03 — TLS Certificates](setup/03-tls-certificates.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-1.05 | [Step 04 — Launch and Verify the Stack](setup/04-launch-and-verify-stack.md) | 2.3 | 2026-12-26 | Canonical |
-| TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.4 | 2026-12-25 | Canonical |
+| TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.5 | 2026-12-26 | Canonical |
 | TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-1.08 | [Step 07 — Checks and Troubleshooting](setup/07-verification-gates-and-troubleshooting.md) | 2.2 | 2026-12-26 | Canonical |
-| TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.5 | 2026-12-26 | Canonical |
-| TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.10 | 2026-12-26 | Canonical |
-| TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.10 | 2026-12-26 | Canonical |
+| TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.6 | 2026-12-26 | Canonical |
+| TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.11 | 2026-12-26 | Canonical |
+| TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.11 | 2026-12-26 | Canonical |
 | TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.5 | 2026-12-26 | Canonical |
-| TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.1 | 2026-12-24 | Canonical |
+| TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.2 | 2026-12-26 | Canonical |
 | TS-1.14 | [Windows Release Checklist](WINDOWS_RELEASE_CHECKLIST.md) | 2.0 | 2026-12-26 | Canonical |
 
 ### 2. Architecture
@@ -142,14 +142,14 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-6.08 | [Definition of Done — theStudio](codex/DEFINITION_OF_DONE.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-6.09 | [PR Review Checklist — theStudio](codex/REVIEW_CHECKLIST.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.10 | [Release Trust and Promotion Gate](RELEASE_TRUST_PROMOTION_GATE.md) | 2.3 | 2026-12-26 | Canonical |
-| TS-6.11 | [Model Promotion Governance](MODEL_PROMOTION_GOVERNANCE.md) | 2.1 | 2026-12-25 | Canonical |
+| TS-6.11 | [Model Promotion Governance](MODEL_PROMOTION_GOVERNANCE.md) | 2.2 | 2026-12-26 | Canonical |
 
 ### 7. Security and compliance
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-7.01 | [Security Policy](../SECURITY.md) | 2.6 | 2026-12-26 | Canonical |
-| TS-7.02 | [Security and Compliance Controls](SECURITY_COMPLIANCE_MODULE.md) | 2.3 | 2026-12-26 | Canonical |
+| TS-7.01 | [Security Policy](../SECURITY.md) | 2.5 | 2026-12-26 | Canonical |
+| TS-7.02 | [Security and Compliance Controls](SECURITY_COMPLIANCE_MODULE.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-7.03 | [ADR - Security Model: API Keys vs JWT/OIDC (2026-03-04)](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) | 2.0 | 2026-12-21 | Accepted |
 | TS-7.04 | [Data Classification Policy](DATA_CLASSIFICATION_POLICY.md) | 2.1 | 2026-12-25 | Canonical |
 | TS-7.05 | [Compliance Evidence Mapping](COMPLIANCE_EVIDENCE_MAPPING.md) | 2.2 | 2026-12-26 | Canonical |
@@ -162,7 +162,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-8.01 | [Privacy Policy — theStudio](PRIVACY_POLICY.md) | 2.6 | 2026-12-26 | Draft; legal review required |
 | TS-8.02 | [Terms of Service — theStudio](TERMS_OF_SERVICE.md) | 2.0 | 2026-12-21 | Draft; legal review required |
-| TS-8.03 | [Accessibility Statement — theStudio Console](ACCESSIBILITY_STATEMENT.md) | 2.2 | 2026-12-24 | Draft; accessibility review required |
+| TS-8.03 | [Accessibility Statement — theStudio Console](ACCESSIBILITY_STATEMENT.md) | 2.3 | 2026-12-26 | Draft; accessibility review required |
 | TS-8.04 | [License Strategy](LICENSE_STRATEGY.md) | 2.1 | 2026-12-25 | Canonical |
 | TS-8.05 | [Contributor License Agreement (CLA)](../CLA.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-8.06 | [Code of Conduct](../CODE_OF_CONDUCT.md) | 2.0 | 2026-12-21 | Canonical |

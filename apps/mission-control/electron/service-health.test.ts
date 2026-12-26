@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { COMPOSE_PROJECT } from "./factory-stack";
 import type { RunResult } from "./run-command";
-import { readDrive, readServiceStates, readState, SERVICE_LABELS } from "./service-health";
+import { SERVICE_LABELS } from "../app/lib/service-names";
+import { readDrive, readServiceStates, readState } from "./service-health";
 
 const answering = (over: Partial<RunResult>) => {
   const asked: string[][] = [];

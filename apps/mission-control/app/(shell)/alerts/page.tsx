@@ -9,6 +9,7 @@ import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import { errorWords, listOperationsAlerts, updateAlertState } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
+import { serviceName } from "../../lib/names";
 import { plainName } from "../../lib/producer";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
 import type { AlertRecord, OperationsAlertRecord } from "../../lib/types";
@@ -56,7 +57,7 @@ export default function AlertsPage() {
       } catch (loadError) {
         if (!cancelled) {
           setError(
-            errorWords(loadError, "Unable to load live alert signals."),
+            errorWords(loadError, "The alerts could not be loaded. Load this page again."),
           );
           setAlerts([]);
         }
@@ -97,7 +98,7 @@ export default function AlertsPage() {
     } catch (advanceError) {
       setActionError(
         operatorRecoveryMessage(
-          errorWords(advanceError, "Unable to update this alert. Try again."),
+          errorWords(advanceError, "The alert could not be changed. Try again."),
         ),
       );
     } finally {
@@ -113,18 +114,18 @@ export default function AlertsPage() {
       />
 
       <Panel title="Summary">
-        {loading && <p className="muted">Collecting live alert signals...</p>}
+        {loading && <p className="muted">Loading the alerts…</p>}
         {error && (
           <SystemMessage
             tone="critical"
-            title="Alert signals are unavailable"
+            title="The alerts could not be loaded"
             action={
-              <Link href="/settings" className="secondary-button shell-link-button">
-                Open Settings
+              <Link href="/health" className="secondary-button shell-link-button">
+                Open Health
               </Link>
             }
           >
-            {error} Incident data will appear when the operations API is reachable.
+            {error}
           </SystemMessage>
         )}
         {!loading && !error && <p className="muted">Open alerts: {openCount}</p>}
@@ -144,19 +145,19 @@ export default function AlertsPage() {
           ))}
         </div>
         {actionError && (
-          <SystemMessage tone="critical" title="Unable to update alert">
+          <SystemMessage tone="critical" title="The alert could not be changed">
             {actionError}
             <OperatorAuthErrorAction error={actionError} />
           </SystemMessage>
         )}
         {!loading && !error && alerts.length === 0 && (
           <EmptyState title="No active alerts" compact>
-            Alert history and remediation recommendations will appear here when the operations service reports incidents.
+            When something goes wrong, it is listed here with what to do about it.
           </EmptyState>
         )}
         {!loading && !error && alerts.length > 0 && visibleAlerts.length === 0 && (
           <EmptyState title="No alerts match this severity" compact>
-            Select another severity filter to review the current alert queue.
+            Choose another severity above.
           </EmptyState>
         )}
         <ul className="card-list">
@@ -176,7 +177,7 @@ export default function AlertsPage() {
                 </div>
                 <div>
                   <dt>Source</dt>
-                  <dd>{plainName(alert.source)}</dd>
+                  <dd>{serviceName(alert.source)}</dd>
                 </div>
                 <div>
                   <dt>Observed</dt>

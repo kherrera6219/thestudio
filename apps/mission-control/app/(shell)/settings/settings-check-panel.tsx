@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Panel } from "../../components/panel";
 import { SystemMessage } from "../../components/status";
 import { errorWords, getSettingsCheck, type SettingsCheck } from "../../lib/api-client";
+import { serviceName } from "../../lib/names";
 import { sentence } from "../../lib/settings-check";
 import { useLoadData } from "../../lib/use-load-data";
 
@@ -55,7 +56,7 @@ export function SettingsCheckPanel({ title }: { title: string }) {
               {check.problems.map((problem) => (
                 <li key={problem.name} className="info-card">
                   <p>{sentence(problem)}</p>
-                  <p className="help-text">Found by: {problem.services.join(", ")}</p>
+                  <p className="help-text">Found by: {problem.services.map(serviceName).join(", ")}</p>
                 </li>
               ))}
             </ul>
@@ -65,12 +66,10 @@ export function SettingsCheckPanel({ title }: { title: string }) {
           <ul className="card-list" aria-label="Temporary switches">
             {check.switches.map((item) => (
               <li key={item.name} className="info-card">
-                <h4>
-                  {item.name}: {item.on ? "on" : "off"}
-                </h4>
+                <h4>{item.on ? "On" : "Off"}</h4>
                 <p>{item.purpose}</p>
                 <p className="help-text">
-                  Normally {item.default ? "on" : "off"}. Goes away after {item.ends}.
+                  Its line in the settings file: <code>{item.name}</code>. Normally {item.default ? "on" : "off"}. Goes away after {item.ends}.
                 </p>
               </li>
             ))}

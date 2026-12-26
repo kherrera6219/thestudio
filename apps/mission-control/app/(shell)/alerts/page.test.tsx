@@ -38,7 +38,7 @@ describe("Alerts", () => {
     expect(one.getByRole("button", { name: "Saving..." })).toBeDisabled();
     saving.answer({});
     await userEvent.click(await one.findByRole("button", { name: "Mark resolved" }));
-    expect(await one.findByRole("status", { name: "Resolved" })).toBeVisible();
+    expect(await one.findByText("Resolved")).toBeVisible();
     expect(one.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByText("Open alerts: 0")).toBeVisible();
     expect(server.sent("POST /v1/operations/alerts/a%2F1/state")).toEqual([
@@ -52,7 +52,7 @@ describe("Alerts", () => {
     server.set("POST /v1/operations/alerts/a/state", () => refuse(500, "Database is down"));
     const one = await card("Alert a");
     await userEvent.click(one.getByRole("button", { name: "Acknowledge" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to update alertDatabase is down");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The alert could not be changedDatabase is down");
     expect(one.getByRole("button", { name: "Acknowledge" })).toBeEnabled();
   });
 
@@ -68,14 +68,14 @@ describe("Alerts", () => {
   it("tells loading, empty and broken apart", async () => {
     const answer = later<object>();
     show(() => answer.promise);
-    expect(screen.getByText("Collecting live alert signals...")).toBeVisible();
+    expect(screen.getByText("Loading the alerts…")).toBeVisible();
     answer.answer([]);
     expect(await screen.findByText("No active alerts")).toBeVisible();
   });
 
   it("does not call it quiet when the alerts can't be read", async () => {
     show(() => refuse(503, "Starting up"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Alert signals are unavailable");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The alerts could not be loaded");
     expect(screen.queryByText("No active alerts")).not.toBeInTheDocument();
   });
 });

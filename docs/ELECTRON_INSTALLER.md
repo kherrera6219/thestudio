@@ -1,7 +1,7 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
@@ -158,7 +158,7 @@ copies are and what to do.
 | Stack contract shared by the app and the uninstaller (project name, compose arguments, image list, progress bands) | `apps/mission-control/electron/factory-stack.ts` |
 | Which services and images belong to this build of the app | `apps/mission-control/electron/stack-version.ts` |
 | Image fingerprints of a release | `deploy/image-manifest.json` (made by `scripts/image_manifest.py`), `apps/mission-control/electron/image-manifest.ts` |
-| Update of the services, and the way back | `apps/mission-control/electron/upgrade.ts` |
+| Update of the services, and the way back | `apps/mission-control/electron/upgrade.ts`, with `upgrade-steps.ts`, `upgrade-database.ts`, `upgrade-files.ts` and `upgrade-words.ts` |
 | Finding and checking a new version | `apps/mission-control/electron/updater.ts`, `update-feed.ts`; signed by `scripts/update_feed.mjs` |
 | Uninstall helper, run under plain Node (`ELECTRON_RUN_AS_NODE=1`) | `apps/mission-control/electron/maintenance.ts` |
 | Startup, tray, single instance, Start with Windows | `apps/mission-control/electron/main.ts`, `tray.ts` |

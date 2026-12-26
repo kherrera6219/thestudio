@@ -41,7 +41,8 @@ describe("DecisionsPanel", () => {
     show();
     const [first] = await listed();
     expect(first).toContain("Brief locked with a $6.00 cap, by the console key");
-    expect(first).toContain("Paper Boat · Estimate $4.20 · Key 1a2b3c4d5e6f · Entry 2");
+    expect(first).toContain("Paper Boat · Estimate $4.20 · Entry 2");
+    expect(first).not.toContain("1a2b3c4d5e6f");
     expect(screen.getByRole("link", { name: "Paper Boat" })).toHaveAttribute("href", "/productions/detail?id=prod-1");
     expect(screen.getByText("Verified")).toBeVisible();
     expect(screen.getByText(/none is missing. Seal 1a2b-3c4d-5e6f-7a8b/)).toBeVisible();

@@ -157,35 +157,19 @@ function suggestions(questions: StudioProducerQuestion[]): Record<string, string
   );
 }
 
-export function ProducerChat({
-  productionId,
-  conversation,
-  job,
-  problem,
-  disabled,
-  onTurn,
-}: {
-  productionId: string;
-  conversation: StudioProducerConversation;
-  /** The Producer is thinking about a message, from this page or another. */
-  job: StudioRunningJob | null;
-  /** The last message was not answered. */
-  problem: StudioStepProblem | null;
-  disabled: boolean;
-  /** Called once a message is on its way, so the page can follow it. */
-  onTurn: () => Promise<void>;
-}) {
-  const chat = conversation.chat ?? [];
-  const questions = conversation.questions ?? [];
+/** What is typed and sent. Nothing is lost when a turn breaks off or never gets through. */
+function useTurns(
+  productionId: string,
+  isNew: boolean,
+  problem: StudioStepProblem | null,
+  onTurn: () => Promise<void>,
+) {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const logRef = useRef<HTMLDivElement | null>(null);
   const startedRef = useRef(false);
-  const isNew = chat.length === 0;
-  const thinking = sending ?? (job ? (job.asked?.text ?? "") : null);
 
-  // Nothing is lost when a turn breaks off: the words go back in the box, also after a reload.
+  // The words go back in the box, also after a reload.
   const [returned, setReturned] = useState<string | null>(null);
   if (problem && problem.at !== returned) {
     setReturned(problem.at);
@@ -241,30 +225,37 @@ export function ProducerChat({
     }
   }, [isNew, productionId, sendTyped]);
 
-  useEffect(() => {
-    const log = logRef.current;
-    if (log) {
-      log.scrollTop = log.scrollHeight;
-    }
-  }, [chat.length, thinking]);
+  return { message, setMessage, sending, error, send, sendTyped };
+}
 
+export function ProducerChat({
+  productionId,
+  conversation,
+  job,
+  problem,
+  disabled,
+  onTurn,
+}: {
+  productionId: string;
+  conversation: StudioProducerConversation;
+  /** The Producer is thinking about a message, from this page or another. */
+  job: StudioRunningJob | null;
+  /** The last message was not answered. */
+  problem: StudioStepProblem | null;
+  disabled: boolean;
+  /** Called once a message is on its way, so the page can follow it. */
+  onTurn: () => Promise<void>;
+}) {
+  const chat = conversation.chat ?? [];
+  const questions = conversation.questions ?? [];
+  const isNew = chat.length === 0;
+  const { message, setMessage, sending, error, send, sendTyped } = useTurns(productionId, isNew, problem, onTurn);
+  const thinking = sending ?? (job ? (job.asked?.text ?? "") : null);
   const blocked = disabled || thinking !== null;
 
   return (
     <section className="panel chat-panel" aria-label="Producer">
-      <div className="chat-log" role="log" aria-label="Producer conversation" tabIndex={0} ref={logRef}>
-        <ProducerMessage>
-          <p>{WELCOME}</p>
-        </ProducerMessage>
-        <ChatTranscript chat={chat} />
-        {thinking !== null && (
-          <>
-            {thinking && <ChatTranscript chat={[{ role: "user", content: thinking }]} />}
-            <ProducerMessage>
-              <p className="chat-thinking">Thinking it through</p>
-            </ProducerMessage>
-          </>
-        )}
+      <ChatLog chat={chat} thinking={thinking}>
         {questions.length > 0 && (
           // Only hidden while the Producer thinks: a turn that fails keeps what was picked.
           <div hidden={thinking !== null}>
@@ -276,55 +267,137 @@ export function ProducerChat({
             />
           </div>
         )}
-      </div>
+      </ChatLog>
 
       {job && (
         <StopRun productionId={productionId} job={job} kind="producer" onChange={onTurn} />
       )}
-      {conversation.source === "fallback" && (
+      <TurnNotices
+        fallback={conversation.source === "fallback"}
+        problem={thinking === null ? problem : null}
+        error={error}
+      />
+
+      <Composer
+        message={message}
+        placeholder={isNew ? "Tell me about the idea" : "Reply, or change anything in the brief"}
+        blocked={blocked}
+        onChange={setMessage}
+        onSend={() => void sendTyped(message)}
+      />
+    </section>
+  );
+}
+
+function TurnNotices({
+  fallback,
+  problem,
+  error,
+}: {
+  /** No language model answered. */
+  fallback: boolean;
+  problem: StudioStepProblem | null;
+  error: string | null;
+}) {
+  return (
+    <>
+      {fallback && (
         <SystemMessage tone="info" title="The Producer is working from a checklist">
           No language model answered, so these are the standard questions. <Link href="/settings">Add a key in Settings</Link>{" "}
           for a real conversation.
         </SystemMessage>
       )}
-      {!error && thinking === null && problem && <StepProblem problem={problem} />}
+      {!error && problem && <StepProblem problem={problem} />}
       {error && (
         <SystemMessage tone="critical" title="The Producer did not get that">
           {error}
           <OperatorAuthErrorAction error={error} />
         </SystemMessage>
       )}
+    </>
+  );
+}
 
-      <form
-        className="chat-composer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void sendTyped(message);
-        }}
-      >
-        <label htmlFor="producer-message" className="sr-only">
-          Message to the Producer
-        </label>
-        <textarea
-          id="producer-message"
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              if (!blocked) {
-                void sendTyped(message);
-              }
+/** The conversation, which stays at its newest line. */
+function ChatLog({
+  chat,
+  thinking,
+  children,
+}: {
+  chat: NonNullable<StudioProducerConversation["chat"]>;
+  /** The message the Producer thinks about, or null. */
+  thinking: string | null;
+  children: React.ReactNode;
+}) {
+  const logRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const log = logRef.current;
+    if (log) {
+      log.scrollTop = log.scrollHeight;
+    }
+  }, [chat.length, thinking]);
+  return (
+    <div className="chat-log" role="log" aria-label="Producer conversation" tabIndex={0} ref={logRef}>
+      <ProducerMessage>
+        <p>{WELCOME}</p>
+      </ProducerMessage>
+      <ChatTranscript chat={chat} />
+      {thinking !== null && (
+        <>
+          {thinking && <ChatTranscript chat={[{ role: "user", content: thinking }]} />}
+          <ProducerMessage>
+            <p className="chat-thinking">Thinking it through</p>
+          </ProducerMessage>
+        </>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function Composer({
+  message,
+  placeholder,
+  blocked,
+  onChange,
+  onSend,
+}: {
+  message: string;
+  placeholder: string;
+  blocked: boolean;
+  onChange: (message: string) => void;
+  onSend: () => void;
+}) {
+  return (
+    <form
+      className="chat-composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSend();
+      }}
+    >
+      <label htmlFor="producer-message" className="sr-only">
+        Message to the Producer
+      </label>
+      <textarea
+        id="producer-message"
+        value={message}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            if (!blocked) {
+              onSend();
             }
-          }}
-          rows={2}
-          maxLength={4000}
-          placeholder={isNew ? "Tell me about the idea" : "Reply, or change anything in the brief"}
-        />
-        <button type="submit" className="primary-button" disabled={blocked || !message.trim()}>
-          Send
-        </button>
-      </form>
-    </section>
+          }
+        }}
+        rows={2}
+        maxLength={4000}
+        placeholder={placeholder}
+      />
+      <button type="submit" className="primary-button" disabled={blocked || !message.trim()}>
+        Send
+      </button>
+    </form>
   );
 }

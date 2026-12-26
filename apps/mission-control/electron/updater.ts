@@ -137,18 +137,22 @@ export class Updater {
         );
       }
     } catch (error) {
-      if (error instanceof Offline) {
-        // Without a connection it is tried again at the next tick; a known update stays known.
-        if (error.answered) this.save({ checkedAt: new Date(this.now()).toISOString() });
-        this.state = this.notice ? before : "idle";
-        if (asked) this.error = "GitHub did not answer. Check the internet connection and try again later.";
-        return;
-      }
-      this.save({ checkedAt: new Date(this.now()).toISOString() });
-      [this.notice, this.proven, this.state] = [null, false, "failed"];
-      this.error = error instanceof NoticeRefused ? error.message : "The update notice cannot be read.";
-      this.parts.log(`update check: ${this.error} (${error instanceof Error ? error.message : String(error)})`);
+      this.lookFailed(error, before, asked);
     }
+  }
+
+  private lookFailed(error: unknown, before: UpdateStatus["state"], asked: boolean): void {
+    if (error instanceof Offline) {
+      // Without a connection it is tried again at the next tick; a known update stays known.
+      if (error.answered) this.save({ checkedAt: new Date(this.now()).toISOString() });
+      this.state = this.notice ? before : "idle";
+      if (asked) this.error = "GitHub did not answer. Check the internet connection and try again later.";
+      return;
+    }
+    this.save({ checkedAt: new Date(this.now()).toISOString() });
+    [this.notice, this.proven, this.state] = [null, false, "failed"];
+    this.error = error instanceof NoticeRefused ? error.message : "The update notice cannot be read.";
+    this.parts.log(`update check: ${this.error} (${error instanceof Error ? error.message : String(error)})`);
   }
 
   private async download(): Promise<void> {

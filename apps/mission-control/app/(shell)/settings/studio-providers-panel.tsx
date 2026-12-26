@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Panel } from "../../components/panel";
 import { StatusBadge, SystemMessage } from "../../components/status";
+import { TechnicalName } from "../../components/technical-name";
 import {
   errorWords,
   getStudioProviders,
@@ -11,6 +12,8 @@ import {
   type StudioProviders,
   type StudioSpend,
 } from "../../lib/api-client";
+import { modelName, providerName } from "../../lib/names";
+import { plainName } from "../../lib/producer";
 import { usd } from "../../lib/studio";
 
 const RATE_LABELS: Record<string, string> = {
@@ -23,6 +26,9 @@ const RATE_LABELS: Record<string, string> = {
   xai_video_720p_per_second: "Grok video at 720p, per second",
   sfx_per_second: "Sound effects, per second",
 };
+
+/** The kinds of media, as the studio's `MediaKind` names them. */
+const kindName = (kind: string): string => (kind === "sfx" ? "Sound effects" : plainName(kind));
 
 /** Read-only view of the studio's media providers, rates and monthly spend (build-out PR 9). */
 export function StudioProvidersPanel({ title }: { title: string }) {
@@ -52,69 +58,14 @@ export function StudioProvidersPanel({ title }: { title: string }) {
   return (
     <Panel
       title={title}
-      description="Video, image, voice and music models the studio uses. Keys come from the vault above."
+      description="Video, image, voice and music models the studio uses. Their keys are the ones under API keys."
     >
       {error && (
         <SystemMessage tone="warning" title="Media providers are unavailable">
           {error}
         </SystemMessage>
       )}
-      {providers && (
-        <>
-          <p>
-            Provider: <strong>{providers.provider}</strong>{" "}
-            <StatusBadge tone={providers.key_in_environment ? "healthy" : "warning"}>
-              {providers.key_in_environment ? "Key set on the server" : "Key comes from the vault"}
-            </StatusBadge>
-          </p>
-          {(providers.model_warnings ?? []).length > 0 && (
-            <SystemMessage tone="warning" title="A model setting is out of date">
-              {providers.model_warnings?.join(" ")}
-            </SystemMessage>
-          )}
-          {(providers.storage_policy?.problems ?? []).length > 0 && (
-            <SystemMessage tone="warning" title="The storage settings have a mistake">
-              Media cleanup deletes nothing until this is fixed. {providers.storage_policy?.problems?.join(". ")}.
-            </SystemMessage>
-          )}
-          <dl className="card-meta" aria-label="Models">
-            {Object.entries(providers.models).map(([kind, model]) => (
-              <div key={kind}>
-                <dt>{kind}</dt>
-                <dd>{model}</dd>
-              </div>
-            ))}
-          </dl>
-          <dl className="card-meta" aria-label="Estimate rates">
-            {Object.entries(providers.rates).filter(([, rate]) => rate > 0).map(([name, rate]) => (
-              <div key={name}>
-                <dt>{RATE_LABELS[name] ?? name}</dt>
-                <dd>{rate < 0.01 ? `$${rate.toFixed(3)}` : usd(rate)}</dd>
-              </div>
-            ))}
-          </dl>
-          {providers.unconfigured_kinds.length > 0 && (
-            <SystemMessage tone="info" title="Not set up yet">
-              {providers.unconfigured_kinds.join(", ")}
-            </SystemMessage>
-          )}
-          {providers.terms.label && (
-            <p className="muted">
-              Terms: {providers.terms.label}
-              {providers.terms.commercial_use ? `. ${providers.terms.commercial_use}` : ""}
-              {providers.terms.checked_on ? ` (checked ${providers.terms.checked_on})` : ""}
-              {providers.terms.terms_url && (
-                <>
-                  {" "}
-                  <a href={providers.terms.terms_url} target="_blank" rel="noreferrer">
-                    Read the terms
-                  </a>
-                </>
-              )}
-            </p>
-          )}
-        </>
-      )}
+      {providers && <Providers providers={providers} />}
       {spend && (
         <p>
           This month ({spend.period}): {usd(spend.settled_usd)} spent, {usd(spend.reserved_usd)} held for{" "}
@@ -123,5 +74,75 @@ export function StudioProvidersPanel({ title }: { title: string }) {
         </p>
       )}
     </Panel>
+  );
+}
+
+function Providers({ providers }: { providers: StudioProviders }) {
+  const warnings = providers.model_warnings ?? [];
+  const mistakes = providers.storage_policy?.problems ?? [];
+  return (
+    <>
+      <p>
+        Provider: <strong>{providerName(providers.provider)}</strong> <TechnicalName code={providers.provider} />{" "}
+        <StatusBadge tone={providers.key_in_environment ? "healthy" : "warning"}>
+          {providers.key_in_environment ? "Key set on the server" : "Uses the keys above"}
+        </StatusBadge>
+      </p>
+      {warnings.length > 0 && (
+        <SystemMessage tone="warning" title="A model setting is out of date">
+          {warnings.join(" ")}
+        </SystemMessage>
+      )}
+      {mistakes.length > 0 && (
+        <SystemMessage tone="warning" title="The storage settings have a mistake">
+          Media cleanup deletes nothing until this is fixed. {mistakes.join(". ")}.
+        </SystemMessage>
+      )}
+      <dl className="card-meta" aria-label="Models">
+        {Object.entries(providers.models).map(([kind, model]) => (
+          <div key={kind}>
+            <dt>{kindName(kind)}</dt>
+            <dd>
+              {modelName(model)} <TechnicalName code={model} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <dl className="card-meta" aria-label="Estimate rates">
+        {Object.entries(providers.rates)
+          .filter(([, rate]) => rate > 0)
+          .map(([name, rate]) => (
+            <div key={name}>
+              <dt>{RATE_LABELS[name] ?? plainName(name)}</dt>
+              <dd>{rate < 0.01 ? `$${rate.toFixed(3)}` : usd(rate)}</dd>
+            </div>
+          ))}
+      </dl>
+      {providers.unconfigured_kinds.length > 0 && (
+        <SystemMessage tone="info" title="Not set up yet">
+          {providers.unconfigured_kinds.map(kindName).join(", ")}
+        </SystemMessage>
+      )}
+      <Terms terms={providers.terms} />
+    </>
+  );
+}
+
+function Terms({ terms }: { terms: StudioProviders["terms"] }) {
+  if (!terms.label) return null;
+  return (
+    <p className="muted">
+      Terms: {terms.label}
+      {terms.commercial_use ? `. ${terms.commercial_use}` : ""}
+      {terms.checked_on ? ` (checked ${terms.checked_on})` : ""}
+      {terms.terms_url && (
+        <>
+          {" "}
+          <a href={terms.terms_url} target="_blank" rel="noreferrer">
+            Read the terms
+          </a>
+        </>
+      )}
+    </p>
   );
 }

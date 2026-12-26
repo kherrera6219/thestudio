@@ -1,9 +1,5 @@
 /**
  * Client-side download utilities (5C).
- *
- * Both helpers work in the browser via the Blob + object-URL pattern.
- * In a future Electron port, replace the anchor-click path with
- * `window.electronAPI.showSaveDialog(blob)` via the IPC bridge.
  */
 
 /** Save a file exactly as it came. */

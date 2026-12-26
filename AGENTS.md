@@ -252,7 +252,8 @@ PR 10e.
 - Python 3.14: 4-space indentation, `snake_case`, `PascalCase` classes; Ruff (rule families
   in `pyproject.toml`), `ruff format`, line length 100; `mypy` must stay clean.
 - TypeScript/React on Node 26 (24 also works for development): 2-space style, `PascalCase` components, `camelCase` helpers;
-  `npm run lint` (tsc, then ESLint) with zero warnings.
+  `npm run lint` (tsc, then ESLint) with zero warnings and no function over complexity 15.
+  Codes reach the screen as names (`app/lib/names.ts`, `<TechnicalName>`).
 - Commits: imperative, focused, with matching doc updates.
 
 ## 9. Security and configuration
