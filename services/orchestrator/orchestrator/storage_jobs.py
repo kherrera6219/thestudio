@@ -39,7 +39,8 @@ GONE: Final[str] = "theStudio stopped unexpectedly"
 _RESTORING: Final[str] = "a backup is being restored; wait for it"
 
 _COLUMNS: Final[str] = """job_id, production_id, kind, status, owner, step, roles_json,
-    stop_requested_at, result_json, error, started_at, finished_at"""
+    stop_requested_at, result_json, error, started_at, finished_at,
+    stop_now, stop_requested_by, stop_open_orders"""
 
 
 class JobBusy(pr.ProductionError):
@@ -60,6 +61,9 @@ def _row(row: Any) -> dict[str, Any]:
         "error": row[9],
         "started_at": _to_iso(row[10]),
         "finished_at": _to_iso(row[11]) if row[11] else None,
+        "stop_now": bool(row[12]),
+        "stop_requested_by": row[13],
+        "stop_open_orders": row[14],
     }
 
 
@@ -138,14 +142,12 @@ def _check_free(cur: Any, production_id: str | None, kind: str) -> None:
         raise JobBusy(f"a {maintenance} is already running")
 
 
-def renew(
-    settings: Settings, job: Job, *, step: str = "", roles: list[str] | None = None
-) -> bool | None:
+def renew(settings: Settings, job: Job, *, step: str = "", roles: list[str] | None = None) -> bool:
     """Keep a job for another lease, and say what it is doing.
 
-    ``None``: the job is no longer ours. Otherwise whether a person asked it to stop. A lease
-    that ran out can still be renewed while nobody has closed the job, so a database that
-    was away for a while does not end a healthy run.
+    False: the job is no longer ours. A lease that ran out can still be renewed while
+    nobody has closed the job, so a database that was away for a while does not end a
+    healthy run.
     """
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
@@ -155,12 +157,10 @@ def renew(
                 step = COALESCE(NULLIF(%s, ''), step),
                 roles_json = COALESCE(%s::jsonb, roles_json)
             WHERE job_id = %s AND token = %s AND status = 'running'
-            RETURNING stop_requested_at IS NOT NULL
             """,
             (lease_s(), step, None if roles is None else json.dumps(roles), job.job_id, job.token),
         )
-        row = cur.fetchone()
-    return None if row is None else bool(row[0])
+        return bool(cur.rowcount == 1)
 
 
 def continue_as(settings: Settings, job: Job, kind: str) -> Job:
@@ -208,20 +208,78 @@ def finish(
     return True
 
 
-def request_stop(settings: Settings, production_id: str) -> bool:
-    """Ask the running job of a production to stop. False when nothing is running.
+# Orders that went out for a job and have not ended.
+_OPEN_ORDERS: Final[str] = """
+    SELECT COUNT(*) FROM studio_spend_reservations
+    WHERE job_id = %s AND status = 'reserved' AND submitted_at IS NOT NULL
+"""
 
-    The process that holds the job sees it at its next heartbeat (``job_keeper.py``).
+
+def request_stop(
+    settings: Settings,
+    production_id: str,
+    *,
+    now: bool = False,
+    by: str = "operator",
+    step: str = "",
+) -> dict[str, Any] | None:
+    """Ask the running job of a production to stop. ``None`` when nothing is running.
+
+    From the moment this commits the job reserves nothing and sends nothing more: it waits
+    for the lock of a reservation, and for the job's row, which an order holds while it is
+    marked as sent. ``now``: do not wait for sent orders either. Asking
+    again changes nothing, and "now" is never taken back. ``step``: what it is doing, when
+    the caller knows it better than the last heartbeat. The process that holds the job
+    sees it within seconds (``job_keeper``).
     """
     with get_connection() as conn, conn.cursor() as cur:
+        storage_spend.lock_spend(cur)
         cur.execute(
-            """
-            UPDATE studio_jobs SET stop_requested_at = COALESCE(stop_requested_at, NOW())
-            WHERE production_id = %s AND status = 'running'
-            """,
+            "SELECT job_id, stop_now, stop_requested_at IS NOT NULL FROM studio_jobs "
+            "WHERE production_id = %s AND status = 'running' FOR UPDATE",
             (production_id,),
         )
-        return bool(cur.rowcount)
+        row = cur.fetchone()
+        if row is None:
+            return None
+        job_id, was_now, was_asked = row
+        if not was_asked or (now and not was_now):
+            cur.execute(_OPEN_ORDERS, (job_id,))
+            waiting = int(cur.fetchone()[0])
+            cur.execute(
+                """
+                UPDATE studio_jobs
+                SET stop_requested_at = COALESCE(stop_requested_at, clock_timestamp()),
+                    stop_requested_by = COALESCE(stop_requested_by, %s),
+                    stop_now = stop_now OR %s, stop_open_orders = %s,
+                    step = COALESCE(NULLIF(%s, ''), step)
+                WHERE job_id = %s
+                """,
+                (pr.clean_text(by, 160) or "operator", now, waiting, step, job_id),
+            )
+        cur.execute(
+            f"SELECT {_COLUMNS} FROM studio_jobs WHERE job_id = %s",  # nosec B608
+            (job_id,),
+        )
+        return _row(cur.fetchone())
+
+
+def stops_asked(settings: Settings, job_ids: list[str]) -> dict[str, bool]:
+    """Which of these jobs were asked to stop, and whether at once."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT job_id, stop_now FROM studio_jobs "
+            "WHERE job_id = ANY(%s) AND stop_requested_at IS NOT NULL",
+            (job_ids,),
+        )
+        return {row[0]: bool(row[1]) for row in cur.fetchall()}
+
+
+def open_orders(settings: Settings, job_id: str) -> int:
+    """How many media orders of a job are at a provider right now."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(_OPEN_ORDERS, (job_id,))
+        return int(cur.fetchone()[0])
 
 
 # ---------------------------------------------------------------------------
@@ -383,7 +441,8 @@ def running_job(settings: Settings, production_id: str) -> dict[str, Any] | None
 def production_jobs(
     settings: Settings, production_id: str
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-    """The running job, and the last run if it was interrupted and nothing ran since."""
+    """The running job, and the last run if it was interrupted or stopped and nothing ran
+    since."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             f"""
@@ -398,7 +457,7 @@ def production_jobs(
         )
         rows = [_row(row) for row in cur.fetchall()]
     running = next((r for r in rows if r["status"] == "running"), None)
-    broken = next((r for r in rows if r["status"] == "interrupted"), None)
+    broken = next((r for r in rows if r["status"] in {"interrupted", "stopped"}), None)
     return running, broken
 
 

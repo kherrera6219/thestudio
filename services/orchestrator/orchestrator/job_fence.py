@@ -13,6 +13,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
+from . import job_stop
 from .studio import production_records as pr
 
 LOGGER = logging.getLogger(__name__)
@@ -49,19 +50,23 @@ class Job:
 # the Producer chat, a single generation, the benchmark.
 current_job: ContextVar[Job | None] = ContextVar("studio_current_job", default=None)
 
-# The lease is still held. Parameters: job id, token.
+# The lease is still held, and whether a person pressed Stop. Parameters: job id, token.
 HELD = """
-    SELECT 1 FROM studio_jobs
+    SELECT stop_requested_at IS NOT NULL FROM studio_jobs
     WHERE job_id = %s AND token = %s AND status = 'running' AND lease_until > clock_timestamp()
 """
 
 
 def check_held(cur: Any) -> Job | None:
-    """The current job, or ``JobLost`` when its lease ran out or another process closed it."""
+    """The current job. ``JobLost`` when its lease ran out or another process closed it;
+    ``job_stop.StopRequested`` when a person asked it to stop."""
     job = current_job.get()
     if job is None:
         return None
     cur.execute(HELD, (job.job_id, job.token))
-    if cur.fetchone() is None:
+    row = cur.fetchone()
+    if row is None:
         raise JobLost("this run lost its hold on the production, so it starts nothing new")
+    if row[0]:
+        raise job_stop.refuse()
     return job

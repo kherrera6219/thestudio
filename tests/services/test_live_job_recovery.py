@@ -258,6 +258,44 @@ def test_a_stopped_studio_ends_its_work_properly(live) -> None:
 
 
 @pytest.mark.timeout(180)
+def test_stop_pressed_in_another_process(live, tmp_path) -> None:
+    """The console may be talking to another orchestrator than the one that films."""
+    live.start(
+        LIVE_SLOW_JOB_S="2.5", STUDIO_JOB_HEARTBEAT_SECONDS="60", STUDIO_JOB_LEASE_SECONDS="90"
+    )
+    live.write()
+    folder = tmp_path / "other"
+    folder.mkdir()
+    other = Live(live.dsn, folder)
+    other.start()
+    try:
+        other.pid = live.pid
+        sent = "status = 'reserved' AND purpose = 'clip' AND submitted_at IS NOT NULL"
+        cost = 0
+        for now in (True, False):  # at once, and then after what is out
+            live.carry_on()
+            live.until(lambda: live.count("studio_spend_reservations", sent), "no clip was sent")
+            pressed = time.monotonic()
+            other.ask("POST", "stop", now=now)
+            assert time.monotonic() - pressed < 1
+            made = live.count("studio_spend_reservations", "TRUE")
+            live.until(lambda: other.ask("GET")["stopped_run"], "it did not stop", 10)
+            took = time.monotonic() - pressed
+            assert live.count("studio_spend_reservations", "TRUE") == made
+            live.check_tidy()
+            seen = other.ask("GET")
+            assert seen["stopped_run"]["now"] is now and seen["status"] == "in_production"
+            kept = live.count("production_assets", "role = 'clip'")
+            if now:  # sent, given up and counted
+                assert kept == 0 and seen["cost_actual_usd"] >= 1 and took < 4
+            else:  # it came back and is kept
+                assert kept >= 1 and seen["cost_actual_usd"] == cost + kept
+            cost = seen["cost_actual_usd"]
+    finally:
+        other.kill()
+
+
+@pytest.mark.timeout(180)
 def test_work_that_ends_in_the_grace_time_is_not_interrupted(live) -> None:
     live.start(LIVE_SLOW_JOB_S="0.3", STUDIO_SHUTDOWN_GRACE_SECONDS="40")
     live.write()

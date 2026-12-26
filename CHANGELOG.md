@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.19
+Document version: 2.20
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,16 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### A Stop button, and renders that can be stopped (2026-12-26)
+
+- **Stop on the production's page** (and in Screening while changes are made) ends a run in any phase. Nothing new starts, clips that were already sent are waited for and kept, and **Carry on** makes only what is missing.
+- **Stop now** does not wait. The clips already sent are lost and count at their estimated price; the page says so before and after.
+- It works for the script, the storyboard and changes too, and for a run held by another process, which looks every 2 seconds (migration V023). New route `POST /v1/productions/{id}/stop`; a production now also shows `stopped_run`.
+- **One render at a time.** Others wait their turn (`RENDER_QUEUE`, 4) and used to compete for the same memory. FFmpeg now ends, and its files are removed, when a render is stopped, when the studio closes or when the connection drops; before, it kept running.
+- `RENDER_TIMEOUT_SECONDS` is now the limit for a whole render, and the orchestrator waits that long; it used to give up after a fixed 1,900 seconds.
+- Fixed: when one of several parallel calls failed, the others went on, and could be charged, after the run had ended.
+- Fixed: a character or location picture that was still waiting for its review or its redo when a run broke off was used as if it had passed.
 
 ### A film every night on the full stack, and a bounded paid test (2026-12-26)
 

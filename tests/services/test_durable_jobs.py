@@ -165,7 +165,7 @@ def test_a_deleted_production_takes_its_jobs_along(db) -> None:
     job = _claim(pid)
     with jobs.get_connection() as conn:
         conn.execute("DELETE FROM productions WHERE production_id = %s", (pid,))
-    assert jobs.renew(None, job) is None  # so its process ends the work
+    assert not jobs.renew(None, job)  # so its process ends the work
 
 
 # ---------------------------------------------------------------------------
@@ -191,7 +191,7 @@ def test_a_lost_lease_starts_no_paid_work(db, held) -> None:
     assert _reservations()[rid] == ("released", 0)
     with pytest.raises(fence.JobLost):
         asyncio.run(settling.hold(None, lambda: spend.reserve(None, pid, 1)))
-    assert not jobs.finish(None, job, "finished") and jobs.renew(None, job) is None
+    assert not jobs.finish(None, job, "finished") and not jobs.renew(None, job)
     held(other)
     assert spend.mark_submitted(None, spend.reserve(None, pid, 1)["reservation_id"], "gemini")
 
@@ -413,23 +413,6 @@ def test_a_run_ends_when_another_process_took_over(db, quick) -> None:
         with pytest.raises(asyncio.CancelledError):
             await task
         assert held.lost and not keeper.held
-
-    asyncio.run(_with_keeper(test))
-
-
-def test_a_request_to_stop_reaches_the_process_that_works(db, quick) -> None:
-    pid = _locked(db)
-    assert not jobs.request_stop(None, pid)
-
-    async def test(keeper) -> None:
-        held = await keeper.claim(pid, "shoot")
-        task = _work(keeper, held, _forever)
-        assert jobs.request_stop(None, pid)
-        await _until(lambda: held.stop_requested)
-        held.cancel("the user pressed Stop")
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        assert _status(held.job) == ("stopped", "the user pressed Stop")
 
     asyncio.run(_with_keeper(test))
 

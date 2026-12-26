@@ -8,8 +8,9 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from . import job_stop, storage_spend, studio_intake, studio_render, work_pools
 from . import storage_productions as sp
-from . import storage_spend, studio_intake, studio_render, work_pools
+from .spend_settling import finish
 from .studio import activity, edit
 from .studio import final_review as rules
 from .studio.direction import directed_brief
@@ -40,6 +41,13 @@ async def review_cut(
     }
     try:
         await _review(settings, production_id, master_asset_id, client, report)
+    except job_stop.StopRequested, asyncio.CancelledError:
+        if job_stop.asked():
+            report["reason"] = "the run was stopped before the review was done"
+            await finish(
+                sp.update_production, settings, production_id, metadata={"final_review": report}
+            )
+        raise
     except storage_spend.SpendRefused as exc:
         report["reason"] = f"stopped at cap: {exc}"
     except Exception as exc:

@@ -7,11 +7,10 @@ rides on every generation prompt. Pure rules live in ``studio/direction.py``.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import Any
 
-from . import studio_intake
+from . import job_stop, studio_intake
 from .studio import direction as rules
 from .studio import rights
 from .studio import script as sc
@@ -72,7 +71,7 @@ async def prepare(
         DIRECTOR_AGENT_ID, rules.build_director_prompt(brief), "studio creative plan"
     )
     plan = rules.parse_director(raw)
-    results = await asyncio.gather(
+    results = await job_stop.all_done(
         _series_guide(series_guide) if series_guide else _design(brief, plan),
         _advise(brief),
         _research(brief),

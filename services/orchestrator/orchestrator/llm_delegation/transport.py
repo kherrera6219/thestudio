@@ -18,6 +18,7 @@ from typing import Any, cast
 
 import httpx
 
+from .. import job_stop
 from ..http_outcomes import NEVER_SENT, asked_wait_seconds
 from .config import (
     _RETRYABLE_HTTP_ERRORS,
@@ -80,7 +81,7 @@ class _Retries:
             return False
         pause = min(pause, left)
         LOGGER.warning("%s; trying again in %.1f s", failed, pause)
-        await _pkg().asyncio.sleep(pause)
+        await job_stop.pause(pause)
         self._limit *= 2
         self.attempt += 1
         return True
@@ -212,12 +213,14 @@ async def _post_with_retry(
 ) -> httpx.Response | None:
     """POST *url*, trying again after failures that may pass (see ``_Retries``).
 
+    Nothing is sent once the job was asked to stop: that raises ``job_stop.StopRequested``.
     Returns the last response, whatever its status, or ``None`` when no answer came. The
     caller checks the status code and treats non-2xx as an error.
     """
     pkg = _pkg()
     retries = _Retries(call_context)
     while True:
+        job_stop.check()  # also before another provider is asked instead
         try:
             response = await _post_once(
                 url, json_payload=json_payload, headers=headers, timeout=timeout, params=params

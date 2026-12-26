@@ -19,6 +19,20 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-1.10 | 2.6 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-1.09 | 2.4 | 2026-12-26 | docs/user/GETTING_STARTED.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-6.05 | 2.5 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-4.03 | 2.10 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-0.09 | 2.13 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-4.02 | 2.6 | 2026-12-26 | docs/STORAGE_LAYER.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-3.04 | 2.10 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-3.03 | 2.9 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-4.01 | 2.8 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-3.05 | 2.3 | 2026-12-26 | docs/ERROR_CODES.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-5.02 | 2.3 | 2026-12-26 | docs/DEPLOYMENT_DR_PLAYBOOK.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-2.01 | 2.12 | 2026-12-26 | docs/ARCHITECTURE.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-6.02 | 2.11 | 2026-12-26 | AGENTS.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-0.10 | 2.20 | 2026-12-26 | CHANGELOG.md | Stop button (V023), one render at a time, renders that can be cancelled |
 | TS-0.10 | 2.19 | 2026-12-26 | CHANGELOG.md | Nightly sample films on the full stack; the paid smoke; Truthful readiness and recovery after an outage; retries that wait; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
 | TS-6.05 | 2.4 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Nightly sample films on the full stack; the paid smoke; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
 | TS-1.12 | 2.4 | 2026-12-26 | apps/mission-control/README.md | `npm run test:e2e:live` |

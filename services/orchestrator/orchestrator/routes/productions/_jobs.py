@@ -15,6 +15,7 @@ from fastapi import HTTPException, Request
 
 from ... import (
     job_keeper,
+    job_stop,
     storage_jobs,
     studio_generation,
     studio_render,
@@ -61,9 +62,14 @@ def working(app: Any, held: job_keeper.Held) -> AbstractAsyncContextManager[job_
 
 @asynccontextmanager
 async def holding(app: Any, pid: str, kind: str) -> AsyncIterator[job_keeper.Held]:
-    """Claim the production, and hold it while the block runs."""
-    async with working(app, await claim(app, pid, kind)) as held:
-        yield held
+    """Claim the production, and hold it while the block runs. 409 when a person stops it."""
+    try:
+        async with working(app, await claim(app, pid, kind)) as held:
+            yield held
+    except job_stop.StopRequested:
+        raise HTTPException(
+            status_code=409, detail="stopped, as you asked; start it again when you are ready"
+        ) from None
 
 
 async def running_kind(request: Request, pid: str) -> str | None:
@@ -120,6 +126,8 @@ def in_background(
                 return await _logged()
         except _Reported as exc:
             return exc.failure
+        except job_stop.StopRequested:
+            return {"status": "stopped"}
 
     task = asyncio.create_task(_guarded(), name=f"studio-{name}-{pid}")
     # From here on a shutdown ends this task, not the request that started it.
@@ -170,6 +178,8 @@ async def start_run(
         try:
             async with working(request.app, held):
                 report = await run()
+        except job_stop.StopRequested:
+            report = {"status": "stopped"}
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
         except pr.ProductionError as exc:

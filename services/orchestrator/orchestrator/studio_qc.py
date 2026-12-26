@@ -22,8 +22,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from . import storage_productions as sp
 from . import (
+    job_stop,
+    spend_settling,
     studio_final,
     studio_intake,
     studio_narration,
@@ -34,6 +35,7 @@ from . import (
     studio_sound,
     work_pools,
 )
+from . import storage_productions as sp
 from .studio import activity, edit, episode, routing
 from .studio import qc as rules
 from .studio import shoot as plan
@@ -346,6 +348,7 @@ class _Round:
         """Review the shots named in ``only`` (None: every shot); return those to film again."""
         to_redo: list[tuple[dict[str, Any], rules.ShotReview]] = []
         for index, shot in enumerate(self.shots):
+            job_stop.check()
             sid = str(shot["id"])
             if only is not None and sid not in only:
                 continue
@@ -500,13 +503,43 @@ async def run_production(
 
     async def finish(status: str) -> dict[str, Any]:
         report = {"status": status, "finished_at": datetime.now(UTC).isoformat(), **steps}
-        await asyncio.to_thread(
-            functools.partial(
-                sp.update_production, settings, production_id, metadata={"pipeline": report}
-            )
+        await spend_settling.finish(
+            sp.update_production, settings, production_id, metadata={"pipeline": report}
         )
         return report
 
+    try:
+        return await finish(
+            await _run_steps(
+                settings,
+                production_id,
+                vault,
+                steps,
+                registry=registry,
+                client=client,
+                redo_references=redo_references,
+                film_without=film_without,
+            )
+        )
+    except job_stop.StopRequested, asyncio.CancelledError:
+        # A shutdown leaves no report: the job's record says that it was interrupted.
+        if job_stop.asked():
+            await finish("stopped")
+        raise
+
+
+async def _run_steps(
+    settings: Any,
+    production_id: str,
+    vault: dict[str, str],
+    steps: dict[str, Any],
+    *,
+    registry: MediaProviderRegistry | None,
+    client: studio_render.RenderClient,
+    redo_references: list[str] | None,
+    film_without: list[str] | None,
+) -> str:
+    """The steps of a production run, each one's outcome in ``steps``. Returns the status."""
     shoot = await studio_shoot.run_shoot(
         settings,
         production_id,
@@ -521,13 +554,13 @@ async def run_production(
         for k in ("status", "shots_generated", "references_made", "decisions", "stop_reason")
     }
     if shoot.get("status") != "complete":
-        return await finish(f"shoot_{shoot.get('status')}")
+        return f"shoot_{shoot.get('status')}"
     qc_report = await run_qc(settings, production_id, vault, client=client, registry=registry)
     steps["qc"] = {
         k: qc_report.get(k) for k in ("status", "counts", "averages", "redos", "decisions")
     }
     if qc_report["status"] != "passed":
-        return await finish("needs_decision")
+        return "needs_decision"
     voice_report = await studio_narration.run_narration(
         settings, production_id, vault, registry=registry
     )
@@ -537,7 +570,7 @@ async def run_production(
     }
     if voice_report.get("status") != "complete":
         # A narrated shot without its line: a person decides before the render.
-        return await finish("needs_decision")
+        return "needs_decision"
     sound_report = await studio_sound.run_sound(settings, production_id, vault, registry=registry)
     steps["sound"] = {
         k: sound_report.get(k)
@@ -573,4 +606,4 @@ async def run_production(
             settings, production_id, render_report["masters"][0]["asset_id"], client=client
         )
         steps["final_review"] = {k: final.get(k) for k in ("status", "reason")}
-    return await finish(render_report["status"])
+    return str(render_report["status"])

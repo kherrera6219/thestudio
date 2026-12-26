@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.12
+Document version: 2.13
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -251,7 +251,9 @@ counts toward the monthly cap alone.
 network with no route out, as a non-root user on a read-only file system with a capped
 `/tmp`. FFmpeg and ffprobe may open local files only (`-protocol_whitelist file`), every
 process has a wall-clock timeout plus CPU and file-size limits, and input names are checked
-against a strict pattern. The orchestrator posts the spec and the input files; the worker
+against a strict pattern. One render runs at a time and a few wait (`RENDER_QUEUE`). FFmpeg
+runs in its own process group, which is killed, and its files removed, when the render is
+stopped or the caller goes away (`render_worker/work.py`). The orchestrator posts the spec and the input files; the worker
 returns the master, its SRT captions and its measurements.
 
 - **The cut** (`studio/edit.py`): one clip per shot in plan order. A selected take wins,
@@ -288,7 +290,9 @@ returns the master, its SRT captions and its measurements.
   `unreviewed` and does not block.
 - **The production run:** `POST /internal/productions/{id}/produce` takes a locked brief
   through shoot, QC with redos and render, and stops at `in_review` or when it needs a
-  decision; `GET` on the same path reports where it stands. `POST .../qc` runs QC alone.
+  decision; `GET` on the same path reports where it stands. `POST .../stop` starts nothing new,
+  waits for what was sent and keeps it; `/produce` then makes only what is missing. A picture
+  that waited for its review or its redo when the run stopped is picked up there. `POST .../qc` runs QC alone.
 - **Benchmark** (`studio/benchmark.py`, `studio_benchmark.py`, V017): five fixed test
   briefs (narrative, explainer, ad, music video, faceless) are written, reviewed by Legal
   and scored from 0 to 100 on runtime fit, shot lengths, hook, dialogue pace, cast, editor

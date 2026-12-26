@@ -24,7 +24,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any, Final
 
-from . import storage_jobs
+from . import job_stop, storage_jobs
 from .job_fence import Job, current_job, seconds
 from .spend_settling import finish
 from .studio import activity
@@ -32,12 +32,13 @@ from .studio import activity
 LOGGER = logging.getLogger(__name__)
 
 SHUT_DOWN: Final[str] = "theStudio was shut down"
-STOPPED: Final[str] = "it was stopped"
 BROKE_OFF: Final[str] = "the work was cut short"
 # After the grace time: how long cancelled work gets to write its spend records. With
 # uvicorn's --timeout-graceful-shutdown it has to fit in compose's stop_grace_period.
 SETTLE_S: Final[float] = 6.0
 _TICK_S: Final[float] = 1.0
+# How often the holder looks whether another process was asked to stop its jobs.
+STOP_POLL_S: Final[float] = 2.0
 
 
 def heartbeat_s() -> float:
@@ -50,6 +51,13 @@ def sweep_s() -> float:
 
 def grace_s() -> float:
     return seconds("STUDIO_SHUTDOWN_GRACE_SECONDS", 45, 0)
+
+
+def _running_loop() -> asyncio.AbstractEventLoop | None:
+    try:
+        return asyncio.get_running_loop()
+    except RuntimeError:
+        return None
 
 
 class ShuttingDown(RuntimeError):
@@ -67,13 +75,24 @@ class Held:
         self.step = ""
         # Why it was cancelled, for its record.
         self.reason = ""
-        self.stop_requested = False
+        self.stopping = job_stop.StopSignal()
         self.lost = False
+
+    def stop(self, now: bool = False) -> None:
+        """A person pressed Stop: start nothing new. ``now``: do not wait for sent orders."""
+        self.stopping.ask()
+        if now and not self.stopping.now:
+            self.stopping.now = True
+            self.cancel(job_stop.STOPPED)
 
     def cancel(self, reason: str) -> None:
         self.reason = self.reason or reason
         if self.task is not None and not self.task.done():
-            self.task.cancel()
+            loop = self.task.get_loop()
+            if loop is _running_loop():
+                self.task.cancel()
+            else:  # a request on another loop (tests, tools)
+                loop.call_soon_threadsafe(self.task.cancel)
 
 
 class JobKeeper:
@@ -86,6 +105,7 @@ class JobKeeper:
         # Jobs that ended while the database was away: their record is still to be written.
         self._unwritten: dict[str, tuple[Job, str, str | None, dict[str, Any] | None]] = {}
         self.closing = False
+        self._looked = 0.0
 
     # --- one job --------------------------------------------------------------
 
@@ -139,8 +159,8 @@ class JobKeeper:
             self.held.pop(held.job.job_id, None)
 
     async def end_cancelled(self, held: Held) -> None:
-        if held.stop_requested:
-            await self.end(held, "stopped", held.reason or STOPPED)
+        if held.stopping.asked:
+            await self.end(held, "stopped", held.reason or job_stop.STOPPED)
         else:
             await self.end(held, "interrupted", held.reason or BROKE_OFF)
 
@@ -159,13 +179,24 @@ class JobKeeper:
     async def working(
         self, held: Held, describe: Callable[[Exception], str]
     ) -> AsyncIterator[Held]:
-        """Do a claimed job's work: everything inside belongs to it, and it ends with it."""
+        """Do a claimed job's work: everything inside belongs to it, and it ends with it.
+
+        ``job_stop.StopRequested`` leaves when a person stopped it, also after "Stop now".
+        """
         held.task = asyncio.current_task()
         token = current_job.set(held.job)
+        stopping = job_stop.current_stop.set(held.stopping)
         try:
             yield held
+        except job_stop.StopRequested:
+            await self.end(held, "stopped", job_stop.STOPPED)
+            raise
         except asyncio.CancelledError:
             await self.end_cancelled(held)
+            if held.stopping.now and held.reason == job_stop.STOPPED and held.task is not None:
+                # The cancellation was the stop itself; whoever started this gets an answer.
+                held.task.uncancel()
+                raise job_stop.StopRequested from None
             raise
         except Exception as exc:
             await self.end(held, "failed", describe(exc))
@@ -173,6 +204,7 @@ class JobKeeper:
         else:
             await self.end(held, "finished")
         finally:
+            job_stop.current_stop.reset(stopping)
             current_job.reset(token)
             self.held.pop(held.job.job_id, None)
 
@@ -184,6 +216,7 @@ class JobKeeper:
         while True:
             try:
                 await self.write_ends()
+                await self.look_for_stops()
                 due = time.monotonic() - swept >= sweep_s()
                 # Every own lease before a sweep: after a database outage, or when the PC
                 # was asleep, they have run out too, and these jobs are alive.
@@ -203,6 +236,16 @@ class JobKeeper:
             )
             self._unwritten.pop(job_id, None)
 
+    async def look_for_stops(self) -> None:
+        """Pass on what a person asked of a job here through another process."""
+        if not self.held or time.monotonic() - self._looked < STOP_POLL_S:
+            return
+        self._looked = time.monotonic()
+        asked = await asyncio.to_thread(storage_jobs.stops_asked, self._settings(), [*self.held])
+        for job_id, now in asked.items():
+            if held := self.held.get(job_id):
+                held.stop(now)
+
     async def renew_all(self, *, everything: bool = False) -> None:
         active = activity.snapshot(linger_s=0)
         for held in list(self.held.values()):
@@ -213,7 +256,7 @@ class JobKeeper:
             if not due and step in {"", held.step}:
                 continue
             asked = time.monotonic()
-            stop = await asyncio.to_thread(
+            ours = await asyncio.to_thread(
                 storage_jobs.renew,
                 self._settings(),
                 held.job,
@@ -222,13 +265,12 @@ class JobKeeper:
             )
             if held.job.job_id not in self.held:
                 continue  # it ended meanwhile
-            if stop is None:
+            if not ours:
                 LOGGER.error("job %s was closed by another process; ending it", held.job.job_id)
                 held.lost = True
                 held.cancel("another process took over")
                 continue
             held.renewed, held.step = asked, step or held.step
-            held.stop_requested = held.stop_requested or stop
 
     async def sweep(self) -> None:
         """Close the jobs of processes that are gone."""

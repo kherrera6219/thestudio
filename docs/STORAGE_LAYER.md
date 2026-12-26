@@ -1,7 +1,7 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -54,7 +54,7 @@ up the threads the database calls need.
 | `production_takes` | V015 | `take_id`, `shot_id`, `take_number`, `asset_id`, `provider`, `model`, `prompt`, `status`, `score`, `review_notes`, `cost_usd` |
 | `production_assets` | V015 | `asset_id`, `shot_id`, `kind` (image, video, voice, music, sfx, caption, master), `role`, `uri`, `content_digest`, `mime_type`, `duration_s`, `width`, `height`, `provider`, `model`, `cost_usd`, `metadata_json` |
 | `studio_spend_reservations` | V016, V019, V020, V021, V022 | `reservation_id`, `production_id` (empty for work outside a production, and once the production is deleted), `production_ref` and `production_title` (who it was for, set by triggers), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at`, `submitted_at` (sent to the provider; empty for text calls), `provider`, `provider_job_id`, `job_id` (the job that made it), `submission_tracked` (an empty `submitted_at` proves that nothing was sent) |
-| `studio_jobs` | V022 | `job_id`, `production_id` (empty for a backup or restore), `kind`, `status` (`running`, `finished`, `failed`, `interrupted`, `stopped`), `owner`, `token`, `lease_until`, `stop_requested_at`, `step`, `roles_json`, `request_json` (never keys), `result_json`, `error`, `started_at`, `finished_at`. Unique indexes allow one running job per production and one running backup or restore |
+| `studio_jobs` | V022, V023 | `job_id`, `production_id` (empty for a backup or restore), `kind`, `status` (`running`, `finished`, `failed`, `interrupted`, `stopped`), `owner`, `token`, `lease_until`, `stop_requested_at`, `stop_now`, `stop_requested_by`, `stop_open_orders` (what was out at a provider when it was stopped), `step`, `roles_json`, `request_json` (never keys), `result_json`, `error`, `started_at`, `finished_at`. Unique indexes allow one running job per production and one running backup or restore |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |
@@ -103,13 +103,13 @@ up the threads the database calls need.
 
 - `claim` starts a job or raises `JobBusy`. A backup or restore excludes everything else. It
   closes jobs whose lease ran out first. `continue_as` changes the kind of a held job.
-- `renew` extends the lease and says whether somebody asked the job to stop; `None` means the
-  job was lost. `finish` ends it with a status and closes its reservations.
+- `renew` extends the lease; `False` means the job was lost. `finish` ends it with a status and closes its reservations.
 - `recover_expired` marks jobs without a valid lease `interrupted`, closes their reservations,
   fails their running takes and puts shots that were being filmed back to where carrying on
   films only what is missing.
-- `request_stop` records a stop request. No route uses it yet: `JobKeeper` sees it at the next
-  renewal (`Held.stop_requested`) and does not act on it.
+- `request_stop` records a stop request. It takes the spend lock, so once it has answered, no
+  reservation of that job can follow: `reserve` and `mark_submitted` raise
+  `job_stop.StopRequested`. `stops_asked` finds the requests that another process recorded.
 - `keep_maintenance` and `after_restore` leave no running job after a restore.
 - Locks are always taken in this order: jobs, spend, rows.
 

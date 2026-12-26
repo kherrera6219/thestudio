@@ -891,6 +891,23 @@
         "title": "ShotPlanRequest",
         "type": "object"
       },
+      "StopRequest": {
+        "properties": {
+          "now": {
+            "default": false,
+            "title": "Now",
+            "type": "boolean"
+          },
+          "requested_by": {
+            "default": "operator",
+            "maxLength": 160,
+            "title": "Requested By",
+            "type": "string"
+          }
+        },
+        "title": "StopRequest",
+        "type": "object"
+      },
       "StoryboardRequest": {
         "properties": {
           "limit": {
@@ -4182,6 +4199,74 @@
           }
         },
         "summary": "Get Status Sheet"
+      }
+    },
+    "/internal/productions/{production_id}/stop": {
+      "post": {
+        "description": "Stop what runs on a production: nothing new starts, and what was sent is still kept.\n\nAsking again changes nothing; ``now`` after a plain stop ends the waiting too. 409 when\nnothing runs.",
+        "operationId": "stop_job_internal_productions__production_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Stop Job Internal Productions  Production Id  Stop Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Job"
       }
     },
     "/internal/productions/{production_id}/storyboard/generate": {

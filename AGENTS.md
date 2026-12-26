@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -37,7 +37,8 @@ Status: Canonical
 - **Keys.** Provider keys arrive per request in `vault`, are visible only to that request's
   model calls, and are never stored (not in `metadata_json`, not in Redis streams).
 - **Rendering.** `services/render-worker` runs FFmpeg on `render-net` (no route out). Media
-  rendering goes through it and nowhere else; never run FFmpeg in the orchestrator.
+  rendering goes through it and nowhere else; never run FFmpeg in the orchestrator. In the
+  worker, start tools through `render_worker/work.py`, so that a cancelled render ends them.
 - **Provenance.** Every master carries the provenance manifest and the embedded
   `ai_generated` tag (`studio/provenance.py`); delivery needs the approval gate. The render
   worker signs masters with C2PA Content Credentials when `deploy/c2pa` holds a signer
@@ -80,6 +81,9 @@ PR 10e.
   (`storage_jobs.py`, `job_keeper.py`). A route that changes a production or spends goes
   through `claim`, `holding` or `start_run` in `routes/productions/_jobs.py`; never keep "is it
   running" in memory. `storage_spend.reserve` refuses when the job was lost (`job_fence.py`).
+  A person's stop (V023, `job_stop.py`) reaches every phase: call `job_stop.check()` before new
+  work, wait with `job_stop.pause`, use `job_stop.all_done` instead of `asyncio.gather`, and
+  never catch `BaseException` without raising it again. A stop never cancels a sent order.
   Never put keys in `request_json`. Lock order: jobs, spend, rows.
 - **Threads:** `asyncio.to_thread` is for database calls; use `work_pools.media` for media
   files and `work_pools.maintenance` for work of minutes.

@@ -38,6 +38,11 @@ class ProduceBody(VaultBody):
     film_without: list[str] = Field(default_factory=list, max_length=50)
 
 
+class StopBody(BaseModel):
+    # Also give up on clips that were already sent: they count at their estimate and are lost.
+    now: bool = False
+
+
 class ChangePlanBody(VaultBody):
     # One more note, for a cut that is already back in production.
     notes: str = Field(default="", max_length=4000)
@@ -331,6 +336,17 @@ def build_productions_router() -> APIRouter:
             f"/internal/productions/{_safe(production_id)}/produce",
             {**body.model_dump(), "wait": False},
         )
+
+    @router.post("/v1/productions/{production_id}/stop")
+    async def stop(
+        production_id: str,
+        body: StopBody,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        """Start nothing new on this production; what was already sent is still kept."""
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/stop", body.model_dump())
 
     @router.get("/v1/productions/{production_id}/produce")
     async def produce_status(

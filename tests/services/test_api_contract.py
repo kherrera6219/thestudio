@@ -401,6 +401,15 @@ async def _from_idea_to_master(api: _Api) -> str:
         orchestrator.SETTINGS, broken, "interrupted", error="theStudio was shut down"
     )
     await on(f"GET {PRODUCTION}", "interrupted")
+    stop = f"POST {PRODUCTION}/stop"
+    await on(stop, "refused when nothing runs", status=409, json={})
+    going = storage_jobs.claim(orchestrator.SETTINGS, pid, "pipeline", owner="another process")
+    storage_jobs.renew(orchestrator.SETTINGS, going, step="filming the shots")
+    await on(stop, "asked to stop", json={})
+    await on(stop, "asked to stop now", json={"now": True})
+    await on(f"GET {PRODUCTION}", "being stopped")
+    storage_jobs.finish(orchestrator.SETTINGS, going, "stopped", error="it was stopped")
+    await on(f"GET {PRODUCTION}", "stopped")
     await on(produce, "started", status=202, json={"vault": {"k": "v"}})
     await on(progress, "running")
     await api.run_ends(pid)

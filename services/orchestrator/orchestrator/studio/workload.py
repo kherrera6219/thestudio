@@ -44,13 +44,14 @@ def waiting_reason(production: Mapping[str, Any], run: str = "") -> str | None:
     """Why a production waits on the operator: ``decision``, ``screening`` or None.
 
     ``run`` is the status of its newest run (``storage_jobs.run_states``): while one is
-    running nothing waits, and an interrupted one waits for a person to carry on.
+    running nothing waits, and one that was interrupted or stopped waits for a person to
+    carry on.
     """
     status = production_status(production)
     if status not in ACTIVE_STATUSES or run == "running":
         return None
     if status == "in_production" and (
-        run == "interrupted" or run_status(production) in _WAITING_RUN_STATUSES
+        run in {"interrupted", "stopped"} or run_status(production) in _WAITING_RUN_STATUSES
     ):
         return "decision"
     if status == "in_review":

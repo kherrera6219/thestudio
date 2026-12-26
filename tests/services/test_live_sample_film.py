@@ -246,3 +246,25 @@ def test_a_restart_in_the_middle_of_the_shoot_loses_nothing(tmp_path: Path) -> N
     assert film.get()["cost_actual_usd"] == 0
     after = _spend()
     assert after["settled_usd"] == before["settled_usd"] and after["reserved_usd"] == 0
+
+
+def test_stop_keeps_what_is_finished_and_carry_on_makes_the_rest() -> None:
+    film = Film("Nightly stop")
+    shots = film.write("A paper boat crosses a flooded square at dawn. 45 seconds.")
+    film.post("produce")
+    _wait("the first picture", lambda: film.assets("image"), FILM_TIMEOUT_S, 0.05)
+    job = film.post("stop")
+    assert job["stop_requested_at"] and not job["stop_now"]
+    _wait("the stop", lambda: not film.running(), 120, 0.2)
+    production = film.get()
+    assert production["running_job"] is None and production["interrupted_run"] is None
+    assert production["stopped_run"]["now"] is False
+    kept = {a["asset_id"] for kind in ("image", "video") for a in film.assets(kind)}
+    assert len(film.assets("video")) < shots, "the stop did not land before the last shot"
+
+    film.post("produce")
+    film.finish()
+    assert film.get()["stopped_run"] is None
+    clips = film.assets("video")
+    assert len(clips) == len({clip["shot_id"] for clip in clips}) == shots
+    assert kept <= {a["asset_id"] for a in [*clips, *film.assets("image")]}

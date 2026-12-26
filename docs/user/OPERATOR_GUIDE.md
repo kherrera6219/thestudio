@@ -1,7 +1,7 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, reviewers, and technical users
@@ -45,7 +45,7 @@ The rules are in `studio/production_records.py` (`PRODUCTION_TRANSITIONS`).
 | Prompt held: "Legal's model could not review the prompt" | No text model could read the prompt before a paid call | Fix the text model key, or set `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS=1` |
 | Prompt refused by the provider | The provider's safety filter refused it | The studio rewrites a refused prompt once; if it is refused again, change the brief |
 | QC "not reviewed" | Creative QC's model could not watch the shot | Fix the text model key, or set `STUDIO_ALLOW_UNREVIEWED_QC=1` |
-| "The studio is already working on this production" | A run, shoot, render or storyboard is still going | Wait; only one step runs per production at a time |
+| "The studio is already working on this production" | A run, shoot, render or storyboard is still going | Wait, or click **Stop**; only one step runs per production at a time |
 | "The last run was interrupted" | The studio was closed, restarted or crashed during a run | Nothing is lost. Click **Carry on**; only what is missing is made. A clip that was on order counts at its estimate and is made again |
 
 Dry runs (`STUDIO_MEDIA_PROVIDER=dry-run`) are exempt from the prompt and QC holds.
@@ -58,6 +58,18 @@ The **Cost** panel shows the approved cap, the estimate, what is spent, what is 
 running jobs, and the share of the cap used. **Home** shows monthly spend against the
 monthly cap. The same figures are at `GET /v1/studio/spend` and
 `GET /v1/productions/{id}`.
+
+## Stopping a run
+
+Click **Stop** on the production's page, or in **Screening** while the studio works on changes.
+Nothing new starts. Clips that were already sent are waited for, kept and charged as usual.
+Then the page says **Stopped**, and **Carry on** makes only what is missing.
+
+**Stop now** does not wait. The clips that were already sent are lost, and they count at their
+estimated price, because the provider may still charge for them. Use it when a provider hangs.
+
+A script that is stopped while it is being written is not kept. A film that is being cut
+together stops at once and costs nothing to cut again.
 
 ## Screening
 

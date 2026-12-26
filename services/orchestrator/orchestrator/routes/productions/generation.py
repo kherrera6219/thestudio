@@ -15,6 +15,7 @@ from ... import (
     studio_storage,
 )
 from ...auth import AuthContext
+from ...spend_settling import finish
 from ...studio import production_records as pr
 from ...studio import shoot as plan_rules
 from ...studio.media_providers import MediaKind, MediaRequest, ProviderError
@@ -159,11 +160,19 @@ async def generate_storyboard(
         raise HTTPException(status_code=409, detail="write the script before the storyboard")
     aspect = plan_rules.aspect_ratio(production)
     failures: list[dict[str, Any]] = []
+    made = 0
     async with holding(request.app, pid, "storyboard"):
-        await _make_storyboard_frames(request, production, payload, frames, aspect, failures)
-    made = sum(1 for f in frames if f.pop("_made_now", False))
-    script["storyboard"] = frames
-    await call(request, sp.update_production, pid, metadata={"script": script})
+        try:
+            await _make_storyboard_frames(request, production, payload, frames, aspect, failures)
+        finally:  # a run that was stopped keeps its frames too
+            made = sum(1 for f in frames if f.pop("_made_now", False))
+            script["storyboard"] = frames
+            await finish(
+                sp.update_production,
+                request.app.state.settings,
+                pid,
+                metadata={"script": script},
+            )
     return {
         "production_id": pid,
         "generated": made,

@@ -60,6 +60,8 @@ class ShootReport:
     decisions: list[dict[str, Any]] = field(default_factory=list)
     stop_reason: str = ""
     takes_by_provider: dict[str, int] = field(default_factory=dict)
+    # A person pressed Stop.
+    stopped: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -206,7 +208,9 @@ def rejected_shots(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def final_status(report: ShootReport, pending: int) -> str:
-    """complete, stopped_at_cap, needs_decision or partial."""
+    """complete, stopped, stopped_at_cap, needs_decision or partial."""
+    if report.stopped:
+        return "stopped"
     if report.stop_reason:
         return "stopped_at_cap"
     if report.decisions:

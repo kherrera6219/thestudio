@@ -9,7 +9,7 @@ reservations count against both the production's cap and the studio-wide
 monthly cap (``STUDIO_MONTHLY_CAP_USD``), so jobs running in parallel cannot
 overspend either. Text calls (writing, review, the Producer chat) reserve and
 settle the same way (``reserve_text``, ``settle_text``). Work done by a job
-(``storage_jobs``) reserves only while the job is held. Reservations are serialized with one transaction-scoped
+(``storage_jobs``) reserves only while the job is held and nobody pressed Stop. Reservations are serialized with one transaction-scoped
 advisory lock, which is cheap at the studio's job rate.
 """
 
@@ -21,7 +21,7 @@ import os
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from . import sample_mode
+from . import job_stop, sample_mode
 from .job_fence import check_held
 from .settings import Settings
 from .storage_core import get_connection
@@ -242,7 +242,7 @@ def mark_submitted(settings: Settings, reservation_id: str, provider: str) -> bo
     """Record that a paid job is about to be sent.
 
     Returns False, and nothing may be sent, if the reservation is closed or its job is no
-    longer held.
+    longer held. Raises ``job_stop.StopRequested`` if a person asked the job to stop.
 
     A second order on the same reservation (a rewritten prompt) replaces the first, which
     has ended by then.
@@ -257,11 +257,26 @@ def mark_submitted(settings: Settings, reservation_id: str, provider: str) -> bo
                       SELECT 1 FROM studio_jobs j
                       WHERE j.job_id = studio_spend_reservations.job_id
                         AND j.status = 'running' AND j.lease_until > clock_timestamp()
+                        AND j.stop_requested_at IS NULL
+                      FOR SHARE  -- a stop is either seen here, or comes after the order
                   ))
                 """,
             (pr.clean_text(provider, 60), reservation_id),
         )
-        return bool(cur.rowcount == 1)
+        if cur.rowcount == 1:
+            return True
+        cur.execute(
+            """
+                SELECT 1 FROM studio_jobs j
+                JOIN studio_spend_reservations r ON r.job_id = j.job_id
+                WHERE r.reservation_id = %s AND r.status = 'reserved'
+                  AND j.status = 'running' AND j.stop_requested_at IS NOT NULL
+                """,
+            (reservation_id,),
+        )
+        if cur.fetchone() is not None:
+            raise job_stop.refuse()
+        return False
 
 
 def save_provider_job(settings: Settings, reservation_id: str, provider_job_id: str) -> bool:

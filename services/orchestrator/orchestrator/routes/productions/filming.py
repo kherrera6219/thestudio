@@ -7,15 +7,17 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from ... import storage_productions as sp
 from ... import (
+    job_keeper,
+    storage_jobs,
     storage_spend,
     studio_generation,
     studio_qc,
     studio_shoot,
 )
+from ... import storage_productions as sp
 from ...auth import AuthContext
-from ...studio import changes
+from ...studio import activity, changes
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 from ._jobs import (
     claim,
@@ -195,6 +197,54 @@ async def start_production_run(
             ),
         ),
     )
+
+
+class StopRequest(BaseModel):
+    # Do not wait for clips that were already sent either: they are lost, and count at their
+    # estimate.
+    now: bool = False
+    requested_by: str = Field(default="operator", max_length=160)
+
+
+@router.post("/internal/productions/{production_id}/stop")
+async def stop_job(
+    request: Request,
+    production_id: str,
+    payload: StopRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Stop what runs on a production: nothing new starts, and what was sent is still kept.
+
+    Asking again changes nothing; ``now`` after a plain stop ends the waiting too. 409 when
+    nothing runs.
+    """
+    pid = route_id(production_id, "production_id")
+    job = await call(
+        request,
+        storage_jobs.request_stop,
+        pid,
+        now=payload.now,
+        by=payload.requested_by,
+        step=activity.doing(pid),
+    )
+    if job is None:
+        if await call(request, sp.get_production, pid) is None:
+            raise HTTPException(status_code=404, detail="production not found")
+        raise HTTPException(status_code=409, detail="nothing is running on this production")
+    # At once when it runs here; another process looks every two seconds.
+    if held := job_keeper.keeper(request.app).held.get(job["job_id"]):
+        held.stop(job["stop_now"])
+    return {
+        "production_id": pid,
+        "status": "stopping",
+        "kind": job["kind"],
+        "step": job["step"],
+        "started_at": job["started_at"],
+        "stop_requested_at": job["stop_requested_at"],
+        "stop_now": job["stop_now"],
+        "requested_by": job["stop_requested_by"],
+        "waiting_for": job["stop_open_orders"],
+    }
 
 
 @router.get("/internal/productions/{production_id}/produce")

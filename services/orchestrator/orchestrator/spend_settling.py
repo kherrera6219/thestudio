@@ -57,7 +57,7 @@ async def hold(settings: Any, reserve: Callable[[], dict[str, Any]]) -> dict[str
             await make()
         except JobLost:
             job = current_job.get()
-            if job is None or await finish(storage_jobs.renew, settings, job) is None:
+            if job is None or not await finish(storage_jobs.renew, settings, job):
                 raise
             await make()
     except asyncio.CancelledError:

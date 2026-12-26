@@ -13,6 +13,9 @@ Isolation, in layers:
   and FFmpeg's own ``-fs`` and ``-t`` cap the output;
 - the request body and each input are size-limited.
 
+One render runs at a time and a few wait (``work.py``); probes, keyframes and sample clips
+do not. A request whose caller went away, and a job that is deleted, end their FFmpeg at once.
+
 Long films use staged jobs instead (build-out gap fix): the orchestrator opens a
 job, uploads each input on its own, renders, then downloads the master as a
 file, so neither side holds the whole film in one request or in memory.
@@ -20,6 +23,7 @@ file, so neither side holds the whole film in one request or in memory.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -30,20 +34,22 @@ import re
 import resource
 import secrets
 import shutil
-import subprocess  # nosec B404
+import subprocess  # nosec B404 - only its types; work.py runs the tools
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from shared_runtime.version import VERSION
 
-from . import c2pa_sign, color, measure, sample_clip, timeline
+from . import c2pa_sign, color, measure, sample_clip, timeline, work
 
 LOGGER = logging.getLogger(__name__)
 
@@ -64,7 +70,17 @@ def limits() -> dict[str, int]:
         "max_output_bytes": _int_env("RENDER_MAX_OUTPUT_BYTES", 2_000_000_000),
         "timeout_s": _int_env("RENDER_TIMEOUT_SECONDS", 1800),
         "threads": _int_env("RENDER_THREADS", 2),
+        # Renders that may wait while one runs.
+        "queue": _int_env("RENDER_QUEUE", 4),
     }
+
+
+RENDERS = work.Queue()
+# What each staged job is doing, so that deleting the job can end it.
+_job_work: dict[str, work.Work] = {}
+# How often a running request looks whether its caller is still there.
+_LOOK_S = 0.25
+_END_S = 5.0
 
 
 class KeyframeRequest(BaseModel):
@@ -103,6 +119,21 @@ def _tool_timed_out(_request: Request, exc: subprocess.TimeoutExpired) -> JSONRe
     )
 
 
+@app.exception_handler(work.QueueFull)
+def _busy(_request: Request, _exc: work.QueueFull) -> JSONResponse:
+    """Another render has the machine; the caller asks again."""
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "another render is running; try again in a moment"},
+        headers={"Retry-After": "5"},
+    )
+
+
+@app.exception_handler(work.Cancelled)
+def _cancelled(_request: Request, _exc: work.Cancelled) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": "the render was cancelled"})
+
+
 def _limit_child(cpu_s: int, file_bytes: int):  # pragma: no cover - runs in the child
     def apply() -> None:
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s))
@@ -115,15 +146,15 @@ def _limit_child(cpu_s: int, file_bytes: int):  # pragma: no cover - runs in the
 def run_tool(
     argv: list[str], *, timeout_s: int, max_file_bytes: int, cwd: str
 ) -> subprocess.CompletedProcess[str]:
-    """Run FFmpeg or ffprobe with no shell, a clean environment and resource limits."""
-    return subprocess.run(  # nosec B603
+    """Run FFmpeg or ffprobe with no shell, a clean environment and resource limits.
+
+    It gets a process group of its own, and the group dies with the work it is part of.
+    """
+    return work.run(
         argv,
+        timeout_s=timeout_s,
         cwd=cwd,
         env={"PATH": os.getenv("PATH", "/usr/bin:/bin"), "HOME": cwd},
-        capture_output=True,
-        text=True,
-        timeout=timeout_s,
-        check=False,
         preexec_fn=_limit_child(timeout_s * max(1, limits()["threads"]), max_file_bytes),
     )
 
@@ -182,7 +213,7 @@ def _referenced(spec: dict[str, Any]) -> set[str]:
 
 
 def _match_colors(
-    spec: timeline.RenderSpec, inputs_dir: Path, work: str, ffmpeg: str
+    spec: timeline.RenderSpec, inputs_dir: Path, folder: str, ffmpeg: str
 ) -> tuple[timeline.RenderSpec, int]:
     """Even out color between clips of one look group. Returns the spec and clips changed.
 
@@ -200,7 +231,7 @@ def _match_colors(
             ffmpeg=ffmpeg,
         )
         try:
-            done = run_tool(argv, timeout_s=120, max_file_bytes=10_000_000, cwd=work)
+            done = run_tool(argv, timeout_s=120, max_file_bytes=10_000_000, cwd=folder)
         except subprocess.TimeoutExpired:
             continue
         measured = color.parse_stats(done.stdout) if done.returncode == 0 else None
@@ -214,7 +245,7 @@ def _match_colors(
 
 
 def _measure_mix(
-    spec: timeline.RenderSpec, inputs_dir: Path, work: str, ffmpeg: str
+    spec: timeline.RenderSpec, inputs_dir: Path, folder: str, ffmpeg: str
 ) -> timeline.Loudness | None:
     """How loud the mix is before the render. None (no sound, or no reading) means that
     the render sets the loudness as it goes, in one pass."""
@@ -224,13 +255,13 @@ def _measure_mix(
     argv = timeline.loudness_pass_command(
         spec, inputs_dir=str(inputs_dir), ffmpeg=ffmpeg, threads=cfg["threads"]
     )
-    done = run_tool(argv, timeout_s=cfg["timeout_s"], max_file_bytes=10_000_000, cwd=work)
+    done = run_tool(argv, timeout_s=cfg["timeout_s"], max_file_bytes=10_000_000, cwd=folder)
     found = measure.parse_loudnorm(done.stderr) if done.returncode == 0 else None
     return timeline.Loudness(**found) if found else None
 
 
 def _render_in(
-    work: str,
+    folder: str,
     inputs_dir: Path,
     names: list[str],
     raw_spec: dict[str, Any],
@@ -250,7 +281,7 @@ def _render_in(
             measure.probe_command(str(inputs_dir / name), ffprobe=str(found["ffprobe"])),
             timeout_s=60,
             max_file_bytes=10_000_000,
-            cwd=work,
+            cwd=folder,
         )
         probes[name] = measure.parse_probe(out.stdout)
         if not probes[name]["has_video"] and not probes[name]["has_audio"]:
@@ -262,17 +293,17 @@ def _render_in(
     for clip in spec.clips:
         if not probes[clip.name]["has_video"]:
             raise HTTPException(status_code=422, detail=f"clip {clip.name} has no picture")
-    spec, color_matched = _match_colors(spec, inputs_dir, work, str(found["ffmpeg"]))
+    spec, color_matched = _match_colors(spec, inputs_dir, folder, str(found["ffmpeg"]))
     captions_srt = timeline.srt(spec.captions)
-    captions_path = str(Path(work) / "captions.srt")
+    captions_path = str(Path(folder) / "captions.srt")
     Path(captions_path).write_text(captions_srt, encoding="utf-8")
     chapters_path = None
     if spec.chapters:
-        chapters_path = str(Path(work) / "chapters.txt")
+        chapters_path = str(Path(folder) / "chapters.txt")
         Path(chapters_path).write_text(
             timeline.ffmetadata(spec.chapters, spec.duration_s), encoding="utf-8"
         )
-    output = Path(work) / "master.mp4"
+    output = Path(folder) / "master.mp4"
     output.unlink(missing_ok=True)
     argv = timeline.build_command(
         spec,
@@ -283,10 +314,12 @@ def _render_in(
         ffmpeg=str(found["ffmpeg"]),
         max_output_bytes=max_output_bytes,
         threads=cfg["threads"],
-        loudness=_measure_mix(spec, inputs_dir, work, str(found["ffmpeg"])),
+        loudness=_measure_mix(spec, inputs_dir, folder, str(found["ffmpeg"])),
     )
     try:
-        done = run_tool(argv, timeout_s=cfg["timeout_s"], max_file_bytes=max_output_bytes, cwd=work)
+        done = run_tool(
+            argv, timeout_s=cfg["timeout_s"], max_file_bytes=max_output_bytes, cwd=folder
+        )
     except subprocess.TimeoutExpired as exc:
         raise HTTPException(status_code=504, detail="render timed out") from exc
     if done.returncode != 0 or not output.exists():
@@ -304,7 +337,7 @@ def _render_in(
             measure.probe_command(str(output), ffprobe=str(found["ffprobe"])),
             timeout_s=60,
             max_file_bytes=10_000_000,
-            cwd=work,
+            cwd=folder,
         ).stdout
     )
     loud = measure.parse_loudness(
@@ -312,7 +345,7 @@ def _render_in(
             measure.loudness_command(str(output), ffmpeg=str(found["ffmpeg"])),
             timeout_s=cfg["timeout_s"],
             max_file_bytes=10_000_000,
-            cwd=work,
+            cwd=folder,
         ).stderr
     )
     return {
@@ -334,20 +367,54 @@ def _require_tools() -> None:
         raise HTTPException(status_code=503, detail="ffmpeg or ffprobe missing")
 
 
+async def _working[T](
+    request: Request, job: work.Work, do: Callable[[], T], *, turn: bool = False
+) -> T:
+    """Do FFmpeg work in a thread. It ends at once when the caller goes away.
+
+    ``turn``: wait until no other render runs; ``work.QueueFull`` when too many wait.
+    """
+    cfg = limits()
+
+    def in_thread() -> T:
+        if not turn:
+            with job.running():
+                return do()
+        with RENDERS.turn(job, cfg["queue"]), job.running(cfg["timeout_s"]):
+            return do()
+
+    doing = asyncio.create_task(run_in_threadpool(in_thread))
+    try:
+        while not (await asyncio.wait({doing}, timeout=_LOOK_S))[0]:
+            if await request.is_disconnected():
+                job.cancel()
+    except asyncio.CancelledError:
+        job.cancel()
+        await asyncio.wait({doing})
+        raise
+    return doing.result()
+
+
 @app.post("/render")
-def render(payload: RenderRequest, x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
+async def render(
+    request: Request, payload: RenderRequest, x_api_key: str | None = Header(default=None)
+) -> dict[str, Any]:
     """Render one master from ``payload.spec`` and the posted inputs (short productions)."""
     _check_key(x_api_key)
     _require_tools()
+    return await _working(request, work.Work(), lambda: _render_posted(payload), turn=True)
+
+
+def _render_posted(payload: RenderRequest) -> dict[str, Any]:
     cfg = limits()
     files = _decode_inputs(payload.inputs, cfg["max_input_bytes"])
-    with tempfile.TemporaryDirectory(prefix="render-") as work:
-        inputs_dir = Path(work) / "in"
+    with tempfile.TemporaryDirectory(prefix="render-") as folder:
+        inputs_dir = Path(folder) / "in"
         inputs_dir.mkdir()
         for name, body in files.items():
             (inputs_dir / name).write_bytes(body)
         summary, output = _render_in(
-            work, inputs_dir, list(files), payload.spec, max_output_bytes=cfg["max_output_bytes"]
+            folder, inputs_dir, list(files), payload.spec, max_output_bytes=cfg["max_output_bytes"]
         )
         body = output.read_bytes()
     return {"master_b64": base64.b64encode(body).decode("ascii"), **summary}
@@ -415,7 +482,9 @@ def create_job(x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
     _sweep_jobs()
     job_id = secrets.token_hex(16)
     (jobs_root() / job_id / "in").mkdir(parents=True)
-    return {"job_id": job_id, **job_limits()}
+    # The caller waits this long for the render's answer: its turn, and the render itself.
+    answer_s = int(work.TURN_S) + limits()["timeout_s"] + 60
+    return {"job_id": job_id, **job_limits(), "render_answer_s": answer_s}
 
 
 @app.put("/jobs/{job_id}/inputs/{name}")
@@ -453,26 +522,45 @@ async def upload_input(
 
 
 @app.post("/jobs/{job_id}/render")
-def render_job(
-    job_id: str, payload: JobRenderRequest, x_api_key: str | None = Header(default=None)
+async def render_job(
+    request: Request,
+    job_id: str,
+    payload: JobRenderRequest,
+    x_api_key: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    """Render the job's master from its staged inputs; fetch it from ``/jobs/{id}/master``."""
+    """Render the job's master from its staged inputs; fetch it from ``/jobs/{id}/master``.
+
+    503 with ``Retry-After`` when another render does not end in time or too many wait. A
+    caller that goes away ends the render and removes the job.
+    """
     _check_key(x_api_key)
-    job = _job_dir(job_id)
+    folder = _job_dir(job_id)
     _require_tools()
-    names = sorted(p.name for p in (job / "in").iterdir() if p.is_file())
+    if job_id in _job_work:
+        raise HTTPException(status_code=409, detail="this job is already being rendered")
+    job = _job_work[job_id] = work.Work()
+    try:
+        return await _working(request, job, lambda: _render_staged(folder, payload.spec), turn=True)
+    finally:
+        _job_work.pop(job_id, None)
+        if job.cancelled:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+def _render_staged(folder: Path, spec: dict[str, Any]) -> dict[str, Any]:
+    names = sorted(p.name for p in (folder / "in").iterdir() if p.is_file())
     summary, output = _render_in(
-        str(job),
-        job / "in",
+        str(folder),
+        folder / "in",
         names,
-        payload.spec,
+        spec,
         max_output_bytes=job_limits()["max_job_output_bytes"],
     )
     digest = hashlib.sha256()
     with output.open("rb") as handle:
         for chunk in iter(lambda: handle.read(_CHUNK), b""):
             digest.update(chunk)
-    return {**summary, "job_id": job_id, "sha256": digest.hexdigest()}
+    return {**summary, "job_id": folder.name, "sha256": digest.hexdigest()}
 
 
 @app.get("/jobs/{job_id}/master")
@@ -487,39 +575,48 @@ def download_master(job_id: str, x_api_key: str | None = Header(default=None)) -
 
 @app.delete("/jobs/{job_id}")
 def delete_job(job_id: str, x_api_key: str | None = Header(default=None)) -> dict[str, Any]:
-    """Remove the job and its files."""
+    """End the job's render, if it runs or waits, and remove the job's files."""
     _check_key(x_api_key)
-    shutil.rmtree(_job_dir(job_id), ignore_errors=True)
+    folder = _job_dir(job_id)
+    if (job := _job_work.get(job_id)) is not None:
+        job.cancel()
+        # The tools are killed; this is for the thread that read their output.
+        job.ended.wait(_END_S)
+    shutil.rmtree(folder, ignore_errors=True)
     return {"job_id": job_id, "deleted": True}
 
 
 @app.post("/keyframes")
-def keyframes(
-    payload: KeyframeRequest, x_api_key: str | None = Header(default=None)
+async def keyframes(
+    request: Request, payload: KeyframeRequest, x_api_key: str | None = Header(default=None)
 ) -> dict[str, Any]:
     """Sample JPEG keyframes from one clip and measure its sound, for Creative QC."""
     _check_key(x_api_key)
     _require_tools()
+    return await _working(request, work.Work(), lambda: _keyframes(payload))
+
+
+def _keyframes(payload: KeyframeRequest) -> dict[str, Any]:
     found = tools()
     cfg = limits()
     files = _decode_inputs({payload.name: payload.data}, cfg["max_input_bytes"])
     name, body = next(iter(files.items()))
-    with tempfile.TemporaryDirectory(prefix="frames-") as work:
-        clip = Path(work) / name
+    with tempfile.TemporaryDirectory(prefix="frames-") as folder:
+        clip = Path(folder) / name
         clip.write_bytes(body)
         probe = measure.parse_probe(
             run_tool(
                 measure.probe_command(str(clip), ffprobe=str(found["ffprobe"])),
                 timeout_s=60,
                 max_file_bytes=10_000_000,
-                cwd=work,
+                cwd=folder,
             ).stdout
         )
         if not probe["has_video"]:
             raise HTTPException(status_code=422, detail=f"input {name} has no picture")
         frames = []
         for index, at in enumerate(measure.keyframe_times(probe["duration_s"], payload.count)):
-            out = Path(work) / f"frame{index}.jpg"
+            out = Path(folder) / f"frame{index}.jpg"
             run_tool(
                 measure.frame_command(
                     str(clip),
@@ -530,7 +627,7 @@ def keyframes(
                 ),
                 timeout_s=120,
                 max_file_bytes=20_000_000,
-                cwd=work,
+                cwd=folder,
             )
             if out.exists():
                 frames.append(
@@ -547,17 +644,17 @@ def keyframes(
                     measure.loudness_command(str(clip), ffmpeg=str(found["ffmpeg"])),
                     timeout_s=300,
                     max_file_bytes=10_000_000,
-                    cwd=work,
+                    cwd=folder,
                 ).stderr
             )
         audio_b64 = ""
         if payload.audio and probe["has_audio"]:
-            sound = Path(work) / "sound.mp3"
+            sound = Path(folder) / "sound.mp3"
             run_tool(
                 measure.audio_command(str(clip), str(sound), ffmpeg=str(found["ffmpeg"])),
                 timeout_s=300,
                 max_file_bytes=20_000_000,
-                cwd=work,
+                cwd=folder,
             )
             if sound.exists():
                 audio_b64 = base64.b64encode(sound.read_bytes()).decode("ascii")
@@ -575,8 +672,8 @@ def sample_clips_on() -> bool:
 
 
 @app.post("/sample-clip")
-def make_sample_clip(
-    payload: SampleClipRequest, x_api_key: str | None = Header(default=None)
+async def make_sample_clip(
+    request: Request, payload: SampleClipRequest, x_api_key: str | None = Header(default=None)
 ) -> dict[str, Any]:
     """One labelled test-pattern clip with a tone, for the studio's free sample mode."""
     _check_key(x_api_key)
@@ -586,15 +683,19 @@ def make_sample_clip(
             detail="sample clips are off; set RENDER_SAMPLE_CLIPS=1 on the render worker",
         )
     _require_tools()
+    return await _working(request, work.Work(), lambda: _sample_clip(payload))
+
+
+def _sample_clip(payload: SampleClipRequest) -> dict[str, Any]:
     cfg = limits()
     try:
         width, height = sample_clip.size_for(payload.aspect_ratio)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    with tempfile.TemporaryDirectory(prefix="sample-") as work:
+    with tempfile.TemporaryDirectory(prefix="sample-") as folder:
         label = timeline.Caption(0.0, sample_clip.MAX_S + 1, sample_clip.LABEL)
-        (Path(work) / "label.srt").write_text(timeline.srt((label,)), encoding="utf-8")
-        output = Path(work) / "clip.mp4"
+        (Path(folder) / "label.srt").write_text(timeline.srt((label,)), encoding="utf-8")
+        output = Path(folder) / "clip.mp4"
         done = run_tool(
             sample_clip.command(
                 seed=payload.seed,
@@ -606,7 +707,7 @@ def make_sample_clip(
             ),
             timeout_s=min(cfg["timeout_s"], 120),
             max_file_bytes=min(cfg["max_output_bytes"], sample_clip.MAX_BYTES),
-            cwd=work,
+            cwd=folder,
         )
         if done.returncode != 0 or not output.exists():
             raise HTTPException(status_code=500, detail=f"ffmpeg failed: {done.stderr[-800:]}")

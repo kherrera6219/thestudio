@@ -572,9 +572,34 @@ export type StudioInterruptedRun = {
   message: string;
 };
 
+/** The last run ended because a person pressed Stop, and nothing has run since. */
+export type StudioStoppedRun = {
+  kind: string;
+  /** What it was doing, in words that fit after "while". */
+  step: string | null;
+  at: string;
+  by: string | null;
+  /** It did not wait for the jobs that were out, so those are lost. */
+  now: boolean;
+  /** Jobs that were at a provider when Stop was pressed. */
+  open_orders: number;
+  message: string;
+};
+
+export type StudioRunningJob = {
+  kind: string;
+  step: string | null;
+  started_at: string;
+  stop_requested_at?: string | null;
+  stop_now?: boolean;
+  /** While stopping: jobs still at a provider. */
+  waiting_for?: number;
+};
+
 export type StudioProductionDetail = StudioProduction & {
-  running_job?: { kind: string; step: string | null; started_at: string } | null;
+  running_job?: StudioRunningJob | null;
   interrupted_run?: StudioInterruptedRun | null;
+  stopped_run?: StudioStoppedRun | null;
   brief: Record<string, unknown>;
   cost_estimate_usd: number | null;
   cost_remaining_usd: number | null;
@@ -756,6 +781,11 @@ export async function startStudioProduction(
     },
     30_000,
   );
+}
+
+/** Start nothing new. `now` also gives up on what was already sent. */
+export async function stopStudioRun(productionId: string, now = false): Promise<StudioRunningJob> {
+  return postJson(productionPath(productionId, "/stop"), { now });
 }
 
 export async function getStudioRunState(productionId: string): Promise<StudioRunState> {

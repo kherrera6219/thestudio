@@ -8,13 +8,12 @@ deterministic fallback, so intake works with no provider key configured.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
 from typing import Any
 
-from . import sample_mode, studio_context, studio_text_spend
+from . import job_stop, sample_mode, studio_context, studio_text_spend
 from .storage_spend import SpendRefused
 from .studio import activity, rights
 from .studio import producer as prod
@@ -198,7 +197,7 @@ async def review_text_rights(
     model did not read everything, so the result counts as a phrase-only review; what
     the other parts found is kept.
     """
-    answers = await asyncio.gather(
+    answers = await job_stop.all_done(
         *(
             _call_json(LEGAL_AGENT_ID, _rights_prompt(part, content_type), call_context)
             for part in rights.review_parts(str(text or ""))

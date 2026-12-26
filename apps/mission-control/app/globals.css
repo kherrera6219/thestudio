@@ -655,6 +655,10 @@ dd {
   gap: 8px;
 }
 
+.stop-run > p:not(:empty) {
+  margin-bottom: 8px;
+}
+
 .inline-toggle {
   display: flex;
   align-items: center;

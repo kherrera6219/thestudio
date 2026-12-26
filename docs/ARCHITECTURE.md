@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.11
+Document version: 2.12
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -88,7 +88,7 @@ up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V022`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V023`), publishes the film
 playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Four
 background tasks run for its life: the runtime self-heal loop, the job keeper
@@ -103,7 +103,8 @@ A small FastAPI service that runs FFmpeg. It accepts render jobs from the orches
 (`RENDER_WORKER_API_KEY`), on `render-net`, which has no route out. Long films are rendered
 as staged jobs (`/jobs`) so inputs need not fit in one request. It writes masters with
 captions, chapter markers, the embedded `ai_generated` tag and, when `deploy/c2pa` holds a
-signer, C2PA Content Credentials (`render_worker/c2pa_sign.py`). FFmpeg never runs in the
+signer, C2PA Content Credentials (`render_worker/c2pa_sign.py`). It renders one film at a time;
+deleting a job or closing the request ends its FFmpeg (`render_worker/work.py`). FFmpeg never runs in the
 orchestrator.
 
 ### Protocol bus MCP (`services/protocol-bus-mcp`)
@@ -202,7 +203,8 @@ act review), `studio_changes.py` (screening notes to priced changes), `studio_st
    - **Narration and sound:** voice lines, effects and a score.
    - **Thumbnail** (episodes) and **render:** the render worker makes the masters, which
      are stored in the object store and recorded in `production_assets`.
-   The run report is at `GET .../produce`.
+   The run report is at `GET .../produce`. `POST .../stop` ends the run: nothing new starts,
+   and what was already sent is waited for and kept.
 6. **Screening.** The production is `in_review`. `POST .../review` approves (needs the
    provenance gate; features need every act approved) or sends it back with notes.
 7. **Delivery.** `delivered`. Masters and their provenance are at `GET .../masters` and
@@ -237,8 +239,8 @@ PostgreSQL with token matching, not on vectors.
 Schema migrations are plain SQL files applied in order at startup
 (`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations,
 V017 benchmark runs, V018 the film playbooks, V019 text spending without a production,
-V020 spend records that outlive their production, V021 when a paid job was sent and V022 the
-running jobs.
+V020 spend records that outlive their production, V021 when a paid job was sent, V022 the
+running jobs and V023 the requests to stop them.
 Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 

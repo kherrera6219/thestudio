@@ -12,8 +12,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from . import job_stop, storage_spend, studio_generation, studio_jobs
 from . import storage_productions as sp
-from . import storage_spend, studio_generation, studio_jobs
 from .studio import activity, sound
 from .studio.brief import normalize_brief
 from .studio.media_providers import MediaKind, MediaProviderRegistry, MediaRequest, ProviderError
@@ -74,6 +74,7 @@ async def run_sound(
     registry: MediaProviderRegistry | None = None,
 ) -> dict[str, Any]:
     """Generate the missing effects and the score. Returns the sound report."""
+    job_stop.check()
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     if production is None:
         raise LookupError("production not found")
@@ -112,7 +113,7 @@ async def run_sound(
                     metadata={"cue": "effects", "gain_db": job.gain_db},
                 )
 
-        for asset, problem in await asyncio.gather(*(effect(j) for j in jobs)):
+        for asset, problem in await job_stop.all_done(*(effect(j) for j in jobs)):
             if asset is not None:
                 report["effects_made"] += 1
                 report["spent_usd"] += float(asset.get("cost_usd") or 0)

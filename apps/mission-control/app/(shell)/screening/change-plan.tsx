@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { SystemMessage } from "../../components/status";
-import type { StudioChanges } from "../../lib/api-client";
+import { StopRun } from "../../components/stop-run";
+import type { StudioChanges, StudioRunningJob } from "../../lib/api-client";
 import { CHANGE_LABELS, changeCost, changesTotal, usd } from "../../lib/studio";
 
 function price(value: number): string {
@@ -19,6 +20,8 @@ export function ChangePlan({
   disabled,
   onPlan,
   onAgree,
+  job,
+  onStop,
 }: {
   productionId: string;
   changes: StudioChanges;
@@ -26,6 +29,9 @@ export function ChangePlan({
   disabled: boolean;
   onPlan: () => void;
   onAgree: (planId: string, items: string[], newCap: number | null) => void;
+  job: StudioRunningJob | null;
+  /** Stop was pressed: look at the changes again. */
+  onStop: () => unknown;
 }) {
   const { plan, budget } = changes;
   const [dropped, setDropped] = useState<string[]>([]);
@@ -43,6 +49,7 @@ export function ChangePlan({
     return (
       <SystemMessage tone="info" title="The studio is working on it">
         The new cut appears here when it is ready. You don&apos;t need to stay on this page.
+        <StopRun productionId={productionId} job={job} onChange={onStop} />
       </SystemMessage>
     );
   }

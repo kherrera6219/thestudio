@@ -84,6 +84,8 @@ describe("producer helpers", () => {
     expect(at("in_production", { stopped: true })).toContain("stopped");
     expect(at("in_production", { stopped: true, notesWaiting: true })).toContain("until you agree");
     expect(at("in_production", { running: true, notesWaiting: true })).toContain("We're shooting");
+    expect(at("in_production", { running: true, stopping: true })).toContain("Nothing new is started");
+    expect(at("in_production", { stoppedByYou: true })).toContain("stopped, as you asked");
     expect(at("in_review")).toContain("screening room");
     expect(at("draft")).toBe("");
     expect(stageIndex("in_review")).toBe(3);

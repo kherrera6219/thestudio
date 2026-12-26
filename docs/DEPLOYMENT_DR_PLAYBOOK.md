@@ -1,7 +1,7 @@
 # Deployment, Backup & Disaster Recovery Playbook
 
 Document number: TS-5.02
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical  
 Audience: Operators, maintainers, incident responders, and release owners
@@ -324,6 +324,9 @@ passes are skipped. Nothing paid starts by itself.
 docker compose -f deploy/docker-compose.yaml logs render-worker --tail 200
 docker compose -f deploy/docker-compose.yaml restart render-worker
 ```
+
+A restart ends the render that is running; **Carry on** renders it again. Films are rendered one at
+a time, so a second one waits.
 
 Common causes: out of memory on a long film (`RENDER_MEM_LIMIT`, default 3 GB; inputs over
 `RENDER_MAX_INPUT_BYTES`, default 1.5 GB, go through staged jobs), a full `render-jobs` volume, or a missing C2PA signer when

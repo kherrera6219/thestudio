@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { OperatorAuthErrorAction } from "../../components/operator-auth-error-action";
 import { Panel } from "../../components/panel";
@@ -20,6 +20,7 @@ import {
   type StudioActs,
   type StudioChanges,
   type StudioMasters,
+  type StudioRunningJob,
   type StudioShot,
 } from "../../lib/api-client";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
@@ -65,6 +66,7 @@ export function ScreeningProduction({
   const [acts, setActs] = useState<StudioActs | null>(null);
   // What the notes on a cut that was sent back change, and what that costs.
   const [changes, setChanges] = useState<StudioChanges | null>(null);
+  const [job, setJob] = useState<StudioRunningJob | null>(null);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -79,7 +81,12 @@ export function ScreeningProduction({
         }
       };
     getStudioProduction(productionId)
-      .then(ifOpen((detail) => setPlannedShots(detail.scenes.flatMap((scene) => scene.shots))))
+      .then(
+        ifOpen((detail) => {
+          setPlannedShots(detail.scenes.flatMap((scene) => scene.shots));
+          setJob(detail.running_job ?? null);
+        }),
+      )
       .catch(() => undefined);
     getStudioActs(productionId)
       .then(ifOpen((payload) => setActs(payload.acts.length > 0 ? payload : null)))
@@ -116,6 +123,14 @@ export function ScreeningProduction({
     };
   }, [productionId, planning]);
 
+  const lookAtJob = useCallback(async () => {
+    try {
+      setJob((await getStudioProduction(productionId)).running_job ?? null);
+    } catch {
+      // The next look at the changes asks again.
+    }
+  }, [productionId]);
+
   // While the studio works on the changes, watch for the new cut.
   const working = changes?.status === "in_production" && changes.busy !== null;
   useEffect(() => {
@@ -127,9 +142,14 @@ export function ScreeningProduction({
       void (async () => {
         try {
           const latest = await getStudioChanges(productionId);
-          if (cancelled || latest.busy) {
+          if (cancelled) {
             return;
           }
+          if (latest.busy) {
+            await lookAtJob();
+            return;
+          }
+          setJob(null);
           const refreshed = await getStudioMasters(productionId);
           if (cancelled) {
             return;
@@ -147,7 +167,7 @@ export function ScreeningProduction({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [productionId, working, onStatusChange]);
+  }, [productionId, working, onStatusChange, lookAtJob]);
 
   function showChangesError(cause: unknown) {
     setError(operatorRecoveryMessage(errorText(cause, "Unable to work out the changes.")));
@@ -303,6 +323,8 @@ export function ScreeningProduction({
           disabled={pending}
           onPlan={() => void planChanges()}
           onAgree={(planId, items, newCap) => void makeChanges(planId, items, newCap)}
+          job={job}
+          onStop={lookAtJob}
         />
       )}
 

@@ -16,8 +16,15 @@ import os
 import random
 from typing import Any, Final, Literal
 
+from . import (
+    job_stop,
+    storage_spend,
+    studio_generation,
+    studio_jobs,
+    studio_references,
+    work_pools,
+)
 from . import storage_productions as sp
-from . import storage_spend, studio_generation, studio_jobs, studio_references, work_pools
 from .studio import routing
 from .studio import shoot as plan
 from .studio.direction import directed_brief
@@ -128,8 +135,21 @@ class TakeRunner:
         }
 
     async def film(self, shots: list[dict[str, Any]]) -> None:
-        """Film every shot. An error in one stops the rest from starting; running clips finish."""
-        await asyncio.gather(*(self._guarded(shot) for shot in shots))
+        """Film every shot. An error in one stops the rest from starting; running clips finish.
+
+        A person's Stop does the same.
+        """
+        signal = job_stop.current_stop.get()
+        watch = asyncio.create_task(self._stop_with(signal)) if signal else None
+        try:
+            await job_stop.all_done(*(self._guarded(shot) for shot in shots))
+        finally:
+            if watch is not None:
+                watch.cancel()
+
+    async def _stop_with(self, signal: job_stop.StopSignal) -> None:
+        await signal.wait()
+        self._stop.set()
 
     async def _guarded(self, shot: dict[str, Any]) -> None:
         """An unexpected error ends one shot and stops the shoot.
@@ -258,6 +278,10 @@ class TakeRunner:
                 metadata={"take_id": take["take_id"]},
                 owner=STUDIO_ROSTER_BY_ID[shot.route.specialist_id].short_code,
             )
+        except job_stop.StopRequested:
+            await self._fail_take(take, "stopped before it was sent")
+            self._stop.set()
+            return "stop"
         except storage_spend.SpendRefused as exc:
             await self._fail_take(take, f"stopped at cap: {exc}")
             self._report.stop_reason = str(exc)

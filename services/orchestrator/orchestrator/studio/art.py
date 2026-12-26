@@ -23,6 +23,10 @@ PASS_MIN: Final[float] = 6.0
 PASS, REJECT, UNREVIEWED = "pass", "reject", "unreviewed"
 # A reference with this verdict was replaced and is never used again.
 REPLACED = "replaced"
+# Made, and the run was stopped before anybody looked at it.
+PENDING = "pending"
+# Set on a rejected reference whose redo was stopped before it was made.
+REDO = "redo"
 
 
 def build_review_prompt(job: ReferenceJob, brief: ProductionBrief, *, mime: str, b64: str) -> str:
@@ -82,6 +86,12 @@ def redo_prompt(job: ReferenceJob, review: Mapping[str, Any]) -> str:
     """The reference prompt with the reviewer's fix added."""
     fix = str(review.get("fix") or "") or "; ".join(review.get("issues") or [])
     return f"{job.prompt} Fix from review: {fix}"[:4000] if fix else job.prompt
+
+
+def unfinished(asset: Mapping[str, Any]) -> bool:
+    """A stop came before its review or its redo, so the next run goes on there."""
+    review = (asset.get("metadata") or {}).get("art_review") or {}
+    return review.get("verdict") == PENDING or bool(review.get(REDO))
 
 
 def is_replaced(asset: Mapping[str, Any]) -> bool:

@@ -406,6 +406,8 @@ services:
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
       RENDER_TIMEOUT_SECONDS: ${RENDER_TIMEOUT_SECONDS:-1800}
       RENDER_THREADS: ${RENDER_THREADS:-2}
+      # Renders that may wait while one is running.
+      RENDER_QUEUE: ${RENDER_QUEUE:-4}
       # Test-pattern clips for STUDIO_MEDIA_PROVIDER=sample.
       RENDER_SAMPLE_CLIPS: ${RENDER_SAMPLE_CLIPS:-}
       RENDER_MAX_INPUT_BYTES: ${RENDER_MAX_INPUT_BYTES:-1500000000}

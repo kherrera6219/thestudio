@@ -155,7 +155,7 @@ export function scriptStatus(metadata: Record<string, unknown>): string {
 /** What the Producer tells the person once the brief is locked. */
 export function producerUpdate(
   production: Pick<StudioProductionDetail, "status" | "cost_estimate_usd" | "cost_cap_usd">,
-  state: { shots: number; running: boolean; stopped: boolean; artWaiting: number; notesWaiting?: boolean; interrupted?: boolean },
+  state: { shots: number; running: boolean; stopped: boolean; artWaiting: number; notesWaiting?: boolean; interrupted?: boolean; stopping?: boolean; stoppedByYou?: boolean },
 ): string {
   const cap = usd(production.cost_cap_usd);
   switch (production.status) {
@@ -171,11 +171,17 @@ export function producerUpdate(
       if (state.artWaiting > 0) {
         return `I need your eye on ${state.artWaiting === 1 ? "a reference image" : `${state.artWaiting} reference images`} before we film. The Art Reviewer turned ${state.artWaiting === 1 ? "it" : "them"} down twice, so it's your call.`;
       }
+      if (state.stopping) {
+        return "I've told the studio to stop. Nothing new is started, and what is finished stays.";
+      }
       if (state.running) {
         return "We're shooting. I'll keep this page up to date, and you don't need to stay on it.";
       }
       if (state.interrupted) {
         return "The studio stopped in the middle of the last run. What was made is safe, and we pick up from there.";
+      }
+      if (state.stoppedByYou) {
+        return "The studio has stopped, as you asked. What was made is safe, and we go on whenever you like.";
       }
       return state.stopped
         ? "The shoot has stopped before the cut was finished. The open notes on this page say why. Carry on when you're ready and we pick up from what is already made."

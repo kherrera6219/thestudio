@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -71,7 +71,8 @@ show the idea; it proves that the studio works.
 
 | Env var | Default | What it does |
 |---|---|---|
-| `RENDER_TIMEOUT_SECONDS` | 1800 | Longest FFmpeg run |
+| `RENDER_TIMEOUT_SECONDS` | 1800 | Longest render, all its FFmpeg runs together. The orchestrator waits as long as the worker says |
+| `RENDER_QUEUE` | 4 | How many renders may wait while one is running. Further ones are told to ask again, and the orchestrator does so for up to 4 hours |
 | `RENDER_THREADS` | 2 | FFmpeg threads |
 | `RENDER_SAMPLE_CLIPS` | off | `1` turns on `POST /sample-clip`, the test-pattern clips of sample mode. Off, the route answers 404 |
 | `RENDER_MAX_INPUT_BYTES` | 1.5 GB | Largest single input file |
