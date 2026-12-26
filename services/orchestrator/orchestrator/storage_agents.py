@@ -34,10 +34,8 @@ def upsert_agent_heartbeat(
     normalized_workload = min(100, max(0, int(workload_pct)))
 
     with get_connection() as conn:
-        # Pool connections use autocommit=True, so the heartbeat upsert and the
-        # AGENT_STATE_CHANGED event would otherwise commit independently. The
-        # combined transaction() + cursor() wraps both writes so a failure
-        # between them rolls back cleanly (no heartbeat without its event).
+        # The heartbeat upsert and the AGENT_STATE_CHANGED event commit together,
+        # so a failure between them leaves no heartbeat without its event.
         with conn.transaction(), conn.cursor() as cur:
             cur.execute(
                 """

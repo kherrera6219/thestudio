@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -15,6 +16,14 @@ from ._shared import call, route_id
 from .briefing import brief_review
 
 router = APIRouter()
+
+
+def _refuse[**P](rule: Callable[P, None], *args: P.args, **kwargs: P.kwargs) -> None:
+    """Answer 409 when a caller tries to write what only a studio step may."""
+    try:
+        rule(*args, **kwargs)
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 class ProductionCreate(BaseModel):
@@ -95,6 +104,7 @@ async def create_production(
     payload: ProductionCreate,
     _: AuthContext = MUTATION_AUTH_DEP,
 ) -> dict[str, Any]:
+    _refuse(pr.check_edit_metadata, payload.metadata)
     try:
         tier = pr.clean_tier(payload.tier)
     except pr.ProductionError as exc:
@@ -138,7 +148,10 @@ async def patch_production(
     payload: ProductionPatch,
     _: AuthContext = MUTATION_AUTH_DEP,
 ) -> dict[str, Any]:
+    """Edit a production's own fields. Reviews, approvals, holds and delivery have their routes."""
     pid = route_id(production_id, "production_id")
+    _refuse(pr.check_edit_status, payload.status)
+    _refuse(pr.check_edit_metadata, payload.metadata)
     brief = None
     issues: list[str] | None = None
     if payload.brief is not None:
@@ -200,10 +213,11 @@ async def post_asset(
 ) -> dict[str, Any]:
     pid = route_id(production_id, "production_id")
     try:
-        pr.check_asset_kind(payload.kind)
+        kind = pr.check_asset_kind(payload.kind)
         pr.check_asset_uri(payload.uri)
     except pr.ProductionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _refuse(pr.check_added_asset, kind, payload.metadata)
     return await call(
         request,
         sp.record_asset,

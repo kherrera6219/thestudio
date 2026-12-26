@@ -12,6 +12,7 @@ from ... import (
     storage_spend,
     studio_generation,
     studio_jobs,
+    studio_storage,
 )
 from ...auth import AuthContext
 from ...studio import production_records as pr
@@ -102,8 +103,11 @@ async def _generate_and_record(
 
 @router.get("/internal/studio/providers")
 async def get_media_providers(_: AuthContext = INTERNAL_AUTH_DEP) -> dict[str, Any]:
-    """The configured media provider, its models, prices and commercial-use terms."""
-    return studio_generation.providers_snapshot()
+    """The configured media provider, its models, prices, terms and the media storage policy."""
+    return {
+        **studio_generation.providers_snapshot(),
+        "storage_policy": studio_storage.policy().to_dict(),
+    }
 
 
 @router.post("/internal/productions/{production_id}/generate", status_code=201)

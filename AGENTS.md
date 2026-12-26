@@ -1,8 +1,8 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.7
-Last updated: 2026-12-25
+Document version: 2.8
+Last updated: 2026-12-26
 Status: Canonical
 
 > Last validated: 2026-12-24 (documentation refresh). theStudio is an AI movie studio: a user
@@ -28,7 +28,12 @@ Status: Canonical
 - **Approval model.** Nothing is generated before the brief is locked together with its
   estimate and cap. Spend is reserved per job, text calls included, against the production cap and the monthly cap
   (`STUDIO_MONTHLY_CAP_USD`); a shot-list estimate over the cap holds the production until
-  the user approves it.
+  the user approves it. A media job is marked as sent just before its order goes out
+  (`studio/providers/ordering.py`; every adapter must use it) and from then on counts at its
+  estimate unless the provider certainly billed nothing. Close reservations through
+  `spend_settling.finish`, so a cancelled task still settles.
+  Only the step that makes a decision may store it: list any new
+  production metadata key in `RESERVED_METADATA_KEYS` (`studio/production_records.py`).
 - **Keys.** Provider keys arrive per request in `vault`, are visible only to that request's
   model calls, and are never stored (not in `metadata_json`, not in Redis streams).
 - **Rendering.** `services/render-worker` runs FFmpeg on `render-net` (no route out). Media
@@ -118,6 +123,9 @@ PR 10e.
 - [ ] `make lint`, `make test` (coverage gates), `make test-ui` pass; e2e runs in CI.
 - [ ] Gateway route changes: `python scripts/export_openapi.py`, then
       `cd apps/mission-control && npm run gen:api`, in that order.
+- [ ] Version changes: `python scripts/sync_version.py --set X.Y.Z` (source: `pyproject.toml`),
+      then the two commands above. Never type the version anywhere else; services read
+      `shared_runtime/version.py`.
 - [ ] Docs updated with the code (`CHANGELOG.md`, `docs/STUDIO_FOUNDATION.md`, this file).
 - [ ] Content rules, spend gates, key handling and the render-worker boundary not weakened.
 
@@ -152,6 +160,7 @@ PR 10e.
 - `make test`: pytest with coverage gates (line ≥ 80%, branch ≥ 70%, mixed ≥ 80%, module
   floors in the Makefile and `ci.yml`, kept in step).
 - `make test-ui`: console TypeScript checks and Vitest.
+- `make desktop-images`: build this checkout's images for the installed desktop app.
 - `make audit`: production checklist audit.
 - `make agent-keys`: write per-role service keys to an ignored env file.
 - Console dev: `cd apps/mission-control && npm run dev`.

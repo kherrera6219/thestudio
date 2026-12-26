@@ -1,8 +1,8 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.3
-Last updated: 2026-12-25
+Document version: 2.4
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, reviewers, and technical users
 
@@ -105,13 +105,16 @@ monthly cap. The same figures are at `GET /v1/studio/spend` and
 - **Media cleanup** is never scheduled. `POST /v1/productions/{id}/cleanup` previews what
   would be deleted (takes no longer used, superseded renders); send `{"dry_run": false}` to
   delete. Deleted media cannot be recovered. Size limits and retention are set with
-  `STUDIO_STORAGE_POLICY_JSON`.
+  `STUDIO_STORAGE_POLICY_JSON`. If that setting has a mistake, **Settings** and the preview
+  say what is wrong, and nothing is deleted until it is fixed.
 - **Writing benchmark:** `POST /v1/studio/benchmark` writes, reviews and scores the built-in
   test briefs and compares the run with the previous one. Use it after changing the text
   model. Past runs are at `GET /v1/studio/benchmark`.
 - **Backups:** **Settings → Backups** copies every production, script, clip and finished
   video to the folder it shows, and **Restore** brings one back. The state before a restore
-  is saved first. Copy a backup to another drive to survive a broken PC. API keys are not
+  is saved first. Money already spent stays counted, also when the production it was for is
+  not in the backup. The studio also saves its database here before an update changes it;
+  those backups hold no media, and restoring one leaves your media as it is. Copy a backup to another drive to survive a broken PC. API keys are not
   included.
 - **Diagnostics:** **Settings → Maintenance** builds a diagnostics bundle. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
   [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md).

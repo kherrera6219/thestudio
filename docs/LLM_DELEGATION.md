@@ -1,8 +1,8 @@
 # LLM Delegation Layer
 
 Document number: TS-4.04
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, Architects
 
@@ -76,7 +76,9 @@ Provider keys come from the console vault for the call when present
    and model, unless a provider is pinned or its circuit is open.
 6. **Record usage.** Tokens, cached tokens, thinking tokens, duration and estimated cost go
    to the `factory_llm_*` metrics and, inside a production, to its spend records
-   (`studio_text_spend.py`). The `llm_usage_events` table is left in the database, unused.
+   (`studio_text_spend.py`). An attempt that was sent and never answered (read timeout, dropped
+   connection, cancellation) is reported with `note_unanswered_call` and counts at its
+   estimate; failed connections and 4xx or 5xx answers are free. The `llm_usage_events` table is left in the database, unused.
 
 Separately, the Producer chat screens the user's own message with
 `check_user_input` (OWASP LLM01 prompt-injection detection from

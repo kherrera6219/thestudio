@@ -12,6 +12,7 @@ import logging
 from fastapi import FastAPI
 
 from . import storage, storage_knowledge
+from .migrations import MigrationRefused
 from .settings import Settings
 from .studio.playbooks import film_pack
 
@@ -68,10 +69,13 @@ async def ensure_runtime_ready(app: FastAPI) -> tuple[bool, bool]:
                 await asyncio.to_thread(storage.ensure_db_schema, settings)
                 db_ready = True
                 app.state.db_error = None
+                app.state.db_message = None
             except Exception as exc:
                 db_ready = False
                 # The self-heal loop comes back every few seconds: log each new cause once.
                 cause = f"{type(exc).__name__}: {exc}"
+                # Only this kind is written for a person; others may hold connection details.
+                app.state.db_message = str(exc) if isinstance(exc, MigrationRefused) else None
                 if getattr(app.state, "db_error", None) != cause:
                     app.state.db_error = cause
                     LOGGER.exception("the database is not ready; trying again")

@@ -22,4 +22,10 @@ COPY --from=builder /app/node_modules ./node_modules
 RUN mkdir -p /home/node/.thefactory && chown node:node /home/node/.thefactory
 USER node
 EXPOSE 3000
+# Last, so a new commit does not rebuild the layers above.
+ARG APP_VERSION=unknown
+ARG APP_COMMIT=unknown
+ENV APP_COMMIT=${APP_COMMIT}
+LABEL org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${APP_COMMIT}"
 CMD ["npm", "run", "start"]

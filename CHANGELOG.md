@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.16
-Last updated: 2026-12-25
+Document version: 2.17
+Last updated: 2026-12-26
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,42 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### The spending caps hold when jobs start together (2026-12-26)
+
+- **Jobs that start at the same moment can no longer pass a cap together.** The lock around the caps was let go too early: in a test, eight $1 jobs passed a $1 cap in 19 of 20 tries. Each database step is now one whole transaction, and a job's settlement and its charge are saved together or not at all.
+- Tests use the app's own database pool, and a nightly run tries 10,000 reservations.
+
+### Safe updates and lasting spend records (2026-12-26)
+
+- **An update saves your data first.** Before a new version changes the database of an existing studio, it makes a backup of the database (*saved before an update* in **Settings → Backups**). If that can't be saved, the update stops and nothing is changed.
+- **A failed update leaves nothing half done.** Each migration and its version record are saved together or not at all.
+- **An older version refuses data made by a newer one**, and says to install the newer version. It used to open it and write to it.
+- **Money spent stays counted.** Restoring a backup used to forget everything spent since, which reopened the monthly cap. That spending is now kept, in the month and in the productions' totals. Deleting a production keeps its spending too, with the production's id and title.
+- Database migration V020: `production_ref` and `production_title` on the spend record.
+
+### Spending counts from the moment a job is sent (2026-12-26)
+
+- **A paid job that is cancelled or lost after it was sent now counts at its estimate.** It used to be released as if nothing was spent. Only a job that was never sent, or that the provider clearly turned down (a refusal, a 4xx, a rate limit), is free. A server error (5xx), or a video job that xAI reports as failed without a price, counts too.
+- **A video xAI made and then withheld counts at its price**, also when a rewritten prompt gives a usable one.
+- **Writing and review calls that time out, lose the connection or are cancelled after they were sent count at their estimate**, each attempt on its own. Failed connections and error answers stay free.
+- A cancelled job finishes writing its spend record before it stops.
+- Database migration V021: a spend record says when the job was sent, to which provider and under which id.
+
+### Closing the gates (2026-12-26)
+
+- **A production can only be delivered by approving its cut.** The internal edit route accepted `delivered` and any metadata, so it could skip the approval checks or rewrite reviews, holds and approvals. It now answers 409 for those, for `in_review`, and for masters or checked files added by hand.
+- **A mistake in `STUDIO_STORAGE_POLICY_JSON` stops media cleanup.** A typo used to fall back to the 14-day default without a word, and the cleanup then deleted. Settings and the preview now name each mistake and what is allowed.
+- **The release check on `main` works again.** The model inventory export lacked its packages. It now runs on every pull request too.
+- The spending caps are tested every night with 10,000 reservations per cap.
+
+### Version 2.4.0: the app and its services stay in step (2026-12-26)
+
+- **After an app update, the old services no longer keep running.** The app compares its version and git commit with the running services and replaces them when they differ. If a production is running, or it can't tell, it asks first. Your data is kept.
+- **Old local images can't pose as a new release.** Images now carry their version and commit, and the app uses only those of its own build. `STUDIO_USE_LOCAL_IMAGES=1` turns this check off for developers.
+- **If you build the images yourself, use `python scripts/preload_desktop_images.py --build`** (or `make desktop-images`), and build the installer from the same commit. Images built before this version are not used.
+- One version number everywhere: `pyproject.toml` is the source, `scripts/sync_version.py` copies it, and CI and the release check it.
+- The gateway's `GET /readyz` and `GET /health` answers include `version` and `build`.
 
 ### Code clean-up (2026-12-25)
 
@@ -593,7 +629,6 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Shared Runtime Path Registration**: Registered `shared_runtime` in root `conftest.py` so that all microservices and tests cleanly resolve `thefactory_common` without path collisions.
 - **Comprehensive Agent Telemetry & Heartbeat Test Suites**: Added `test_all_41_agents_live_health_probes_and_telemetry` to `tests/services/test_all_41_agents_functional.py` and 5 unit tests to `tests/services/test_orchestrator_main_helpers_unit.py` (67 passed in 5.88s), pushing heartbeat service module coverage to 86.8%.
 
-
 ### Enterprise Roadmap Phase 2: W3C Distributed Tracing across Redis Protocol Envelopes (2026-10-29)
 
 #### Added
@@ -640,7 +675,6 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 #### Fixed
 - Fixed UTF-8 console output encoding in `scripts/run_demo_mission.py` preventing Windows `charmap` UnicodeEncodeErrors.
 - Fixed `run_demo_mission.py` to poll server-assigned `mission_id` rather than client provisional ID.
-
 
 ### Enterprise Hardening and Architecture Modernization (2026-10-27)
 
@@ -965,7 +999,6 @@ Then the same treatment applied to GitHub, which no previous pass had looked at.
 - The broader related Phase 8 suite passed with 170 tests and 92.43% line /
   74.70% branch coverage.
 - `python scripts/production_review_audit.py --json` passed 23/23 checks.
-
 
 ### Verification & Reporting Hardening — Phase 1 (2026-06-29)
 
@@ -1400,7 +1433,6 @@ Then the same treatment applied to GitHub, which no previous pass had looked at.
 - **Indentation & Syntax**: Resolved several critical Python syntax errors in mission_flow_v2.py and pi_gateway/main.py introduced during refactoring.
 
 ---
-
 
 ### Demo Mission Infrastructure (2026-05-22)
 

@@ -16,7 +16,13 @@ from typing import Any, cast
 
 import httpx
 
-from .config import _RETRYABLE_HTTP_ERRORS, current_agent_id, current_vault_secrets
+from ..http_outcomes import NEVER_SENT
+from .config import (
+    _RETRYABLE_HTTP_ERRORS,
+    current_agent_id,
+    current_vault_secrets,
+    note_unanswered_call,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -136,6 +142,29 @@ def provider_key(provider: str) -> str:
     return str(vault.get(f"{provider}_api_key") or getattr(_pkg(), f"{provider.upper()}_API_KEY"))
 
 
+async def _post_once(
+    url: str,
+    *,
+    json_payload: dict[str, Any],
+    headers: dict[str, str],
+    timeout: float,
+    params: dict[str, str] | None,
+) -> httpx.Response:
+    """One attempt. Sent without an answer (a timeout, a cancellation), it may be billed."""
+    sending = False
+    response: httpx.Response | None = None
+    try:
+        async with _pkg().httpx.AsyncClient(timeout=timeout) as client:
+            sending = True
+            response = await client.post(url, json=json_payload, headers=headers, params=params)
+        return cast("httpx.Response", response)
+    except BaseException as exc:
+        turned_down = response is not None and response.status_code >= 400
+        if sending and not turned_down and not isinstance(exc, NEVER_SENT):
+            note_unanswered_call()
+        raise
+
+
 async def _post_with_retry(
     url: str,
     *,
@@ -156,8 +185,9 @@ async def _post_with_retry(
     delay = pkg._LLM_RETRY_BASE_SECONDS
     for attempt in range(1, max_retries + 1):
         try:
-            async with pkg.httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(url, json=json_payload, headers=headers, params=params)
+            response = await _post_once(
+                url, json_payload=json_payload, headers=headers, timeout=timeout, params=params
+            )
             if response.status_code == 429 and (quota_reason := _hard_quota_reason(response)):
                 # The account is out of money: no retry can succeed.
                 LOGGER.warning(
@@ -166,7 +196,7 @@ async def _post_with_retry(
                     quota_reason,
                 )
                 _LAST_QUOTA_EXHAUSTED.set(quota_reason)
-                return cast("httpx.Response | None", response)
+                return response
             # Retry on 429 and 5xx responses only.
             if response.status_code == 429 or response.status_code >= 500:
                 if response.status_code == 429:
@@ -192,7 +222,7 @@ async def _post_with_retry(
                     await pkg.asyncio.sleep(retry_delay)
                     delay *= 2
                     continue
-            return cast("httpx.Response | None", response)
+            return response
         except _RETRYABLE_HTTP_ERRORS as exc:
             # str() of an httpx timeout is empty, which logged "network error ()"
             # and hid that every attempt was a timeout. Always name the type.
@@ -257,6 +287,7 @@ async def post_for_json(
         body = response.json()
     except ValueError:
         LOGGER.warning("%s reply was not JSON", call_context)
+        note_unanswered_call()  # it was answered, so billed, but does not say how much
         return None
     return body if isinstance(body, dict) else None
 

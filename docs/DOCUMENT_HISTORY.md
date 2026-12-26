@@ -19,6 +19,26 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.17 | 2026-12-26 | CHANGELOG.md | Safe updates, and spending that outlives restores (V020); Paid jobs and text calls count from the moment they are sent; V021; Delivery and stored decisions refused outside the approval steps; Version 2.4.0: app and services stay in step |
+| TS-4.03 | 2.8 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Safe updates, and spending that outlives restores (V020); V021 |
+| TS-4.02 | 2.4 | 2026-12-26 | docs/STORAGE_LAYER.md | Safe updates, and spending that outlives restores (V020); Paid jobs and text calls count from the moment they are sent; V021; Delivery and stored decisions refused outside the approval steps |
+| TS-4.01 | 2.6 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | V020; V021 |
+| TS-2.01 | 2.9 | 2026-12-26 | docs/ARCHITECTURE.md | V020; Paid jobs and text calls count from the moment they are sent; V021 |
+| TS-3.04 | 2.7 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Safe updates, and spending that outlives restores (V020); Mistakes in the storage settings stop media cleanup |
+| TS-5.01 | 2.2 | 2026-12-26 | docs/OPERATIONS_RUNBOOK.md | Safe updates, and spending that outlives restores (V020) |
+| TS-1.10 | 2.4 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Safe updates, and spending that outlives restores (V020); Mistakes in the storage settings stop media cleanup |
+| TS-5.02 | 2.1 | 2026-12-26 | docs/DEPLOYMENT_DR_PLAYBOOK.md | Safe updates, and spending that outlives restores (V020) |
+| TS-4.04 | 2.3 | 2026-12-26 | docs/LLM_DELEGATION.md | Text calls sent and never answered count at their estimate |
+| TS-6.02 | 2.8 | 2026-12-26 | AGENTS.md | Paid jobs and text calls count from the moment they are sent; V021; Delivery and stored decisions refused outside the approval steps; One version source; images for the desktop app |
+| TS-2.02 | 2.3 | 2026-12-26 | docs/ARCHITECTURE_DATA_FLOWS.md | Paid jobs and text calls count from the moment they are sent; V021 |
+| TS-3.05 | 2.1 | 2026-12-26 | docs/ERROR_CODES.md | Paid jobs and text calls count from the moment they are sent; V021 |
+| TS-0.09 | 2.10 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Paid jobs and text calls count from the moment they are sent; V021; Mistakes in the storage settings stop media cleanup |
+| TS-6.05 | 2.2 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Model inventory checked on pull requests; nightly spend cap race |
+| TS-6.10 | 2.3 | 2026-12-26 | docs/RELEASE_TRUST_PROMOTION_GATE.md | Model inventory checked on pull requests; nightly spend cap race |
+| TS-7.02 | 2.2 | 2026-12-26 | docs/SECURITY_COMPLIANCE_MODULE.md | Delivery and stored decisions refused outside the approval steps |
+| TS-3.03 | 2.7 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Delivery and stored decisions refused outside the approval steps |
+| TS-1.07 | 2.3 | 2026-12-26 | docs/setup/06-windows-desktop-build-and-install.md | Local images carry version and commit; upgrade steps build them |
+| TS-1.11 | 2.4 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | Services of another build are replaced; versions and builds |
 | TS-6.02 | 2.7 | 2026-12-25 | AGENTS.md | Code clean-up: modules split, theFactory leftovers removed |
 | TS-0.10 | 2.16 | 2026-12-25 | CHANGELOG.md | Code clean-up: modules split, theFactory leftovers removed |
 | TS-2.01 | 2.8 | 2026-12-25 | docs/ARCHITECTURE.md | Code clean-up: modules split, theFactory leftovers removed |

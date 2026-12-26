@@ -5,7 +5,8 @@ retention days). Generation and rendering check sizes before storing a file.
 ``run_cleanup`` previews or performs a production's cleanup: it deletes the
 files the policy no longer needs from object storage and marks their asset
 rows as purged. It is a preview unless asked otherwise, and nothing runs it on
-a timer: deleting media cannot be undone. Pure rules live in
+a timer: deleting media cannot be undone. While the setting has a mistake it only
+previews, because the defaults it falls back to may delete too much. Pure rules live in
 ``studio/storage_policy.py``.
 """
 
@@ -23,7 +24,7 @@ from .studio import storage_policy as rules
 
 LOGGER = logging.getLogger(__name__)
 
-POLICY_ENV = "STUDIO_STORAGE_POLICY_JSON"
+POLICY_ENV = rules.POLICY_ENV
 
 
 def policy() -> rules.StoragePolicy:
@@ -41,7 +42,7 @@ def _used_clips(settings: Any, production_id: str) -> dict[str, str]:
 
 
 def _plan(
-    settings: Any, production_id: str, now: datetime
+    settings: Any, production_id: str, policy: rules.StoragePolicy, now: datetime
 ) -> tuple[dict[str, Any], rules.CleanupPlan]:
     production = sp.get_production(settings, production_id)
     if production is None:
@@ -49,7 +50,7 @@ def _plan(
     assets = sp.list_assets(settings, production_id, limit=None)
     takes = sp.list_production_takes(settings, production_id)
     used = _used_clips(settings, production_id)
-    return production, rules.plan_cleanup(production, assets, takes, used, policy(), now=now)
+    return production, rules.plan_cleanup(production, assets, takes, used, policy, now=now)
 
 
 async def run_cleanup(
@@ -59,16 +60,23 @@ async def run_cleanup(
     dry_run: bool = True,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Preview (default) or perform the cleanup of one production's unused media."""
+    """Preview (default) or perform the cleanup of one production's unused media.
+
+    Raises ``storage_policy.PolicyInvalid`` instead of deleting while the settings have a
+    mistake; the preview works and lists the problems under ``policy``.
+    """
     from . import object_store
 
     now = now or datetime.now(UTC)
-    production, plan = await asyncio.to_thread(_plan, settings, production_id, now)
+    active = policy()
+    if not dry_run:
+        rules.require_valid(active)
+    production, plan = await asyncio.to_thread(_plan, settings, production_id, active, now)
     report: dict[str, Any] = {
         "production_id": production_id,
         "status": production["status"],
         "dry_run": dry_run,
-        "policy": policy().to_dict(),
+        "policy": active.to_dict(),
         **plan.to_dict(),
     }
     if dry_run:

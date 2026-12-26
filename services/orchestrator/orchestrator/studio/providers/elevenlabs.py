@@ -32,10 +32,11 @@ from ..media_providers import (
     MediaKind,
     MediaRequest,
     MediaResult,
-    ProviderCharged,
     ProviderError,
     ProviderRefusal,
+    order_accepted,
 )
+from .ordering import error_for, send_order
 
 PROVIDER: Final[str] = "elevenlabs"
 DEFAULT_BASE_URL: Final[str] = "https://api.elevenlabs.io/v1"
@@ -131,28 +132,26 @@ class ElevenLabsSfxProvider:
         }
         fmt = output_format()
         async with self._client_factory() as client:
-            try:
-                response = await client.post(
-                    f"{base_url()}/sound-generation",
-                    params={"output_format": fmt},
-                    json=body,
-                    headers={"xi-api-key": self._key, "Content-Type": "application/json"},
-                )
-            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:
-                raise ProviderError(f"ElevenLabs request failed: {exc}") from exc
-            except httpx.HTTPError as exc:
-                # The request was sent, so ElevenLabs may make the sound and bill it.
-                raise ProviderCharged(
-                    f"ElevenLabs did not answer: {type(exc).__name__}",
-                    cost_usd=self.estimate_cost(request),
-                ) from exc
+            response = await send_order(
+                client,
+                f"{base_url()}/sound-generation",
+                provider=self.name,
+                label="ElevenLabs",
+                price=self.estimate_cost(request),
+                params={"output_format": fmt},
+                json=body,
+                headers={"xi-api-key": self._key, "Content-Type": "application/json"},
+            )
         if response.status_code >= 400:
             text = response.text[:500]
             if response.status_code in {400, 403, 422} and any(
                 word in text.lower() for word in _REFUSAL_WORDS
             ):
                 raise ProviderRefusal(text)
-            raise ProviderError(f"ElevenLabs answered {response.status_code}: {text}")
+            raise error_for(
+                response.status_code, f"ElevenLabs answered {response.status_code}: {text}"
+            )
+        await order_accepted(response.headers.get("request-id"))
         if not response.content:
             raise ProviderError("ElevenLabs returned no audio")
         return MediaResult(

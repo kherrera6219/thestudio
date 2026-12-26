@@ -1,21 +1,29 @@
 """studio_jobs.py: one paid generation job, for every department that makes media.
 
 A job reserves its expected cost first (``storage_spend``), so parallel jobs cannot pass
-the production's cap or the monthly cap, and settles with what the provider charged.
+the production's cap or the monthly cap, and settles with what the provider charged. The
+reservation is marked as sent just before the order goes to the provider, so a job that is
+cancelled or crashes after that counts at its estimate.
 """
 
 from __future__ import annotations
 
 import asyncio
-import functools
 import logging
 from typing import Any, Final
 
 from . import storage_productions as sp
 from . import storage_spend, studio_generation
+from .spend_settling import finish, hold
 from .studio import activity
 from .studio import shoot as plan
-from .studio.media_providers import MediaProviderRegistry, MediaRequest, ProviderCharged
+from .studio.media_providers import (
+    MediaProviderRegistry,
+    MediaRequest,
+    PaidJob,
+    ProviderNotCharged,
+    current_paid_job,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -64,6 +72,37 @@ async def run_job(
         )
 
 
+def _paid_job(settings: Any, rid: str) -> PaidJob:
+    """The job's record of its orders, saved on its reservation."""
+
+    async def on_sending(provider: str) -> None:
+        if not await finish(storage_spend.mark_submitted, settings, rid, provider):
+            raise ProviderNotCharged("the spend reservation closed before the job was sent")
+
+    async def on_accepted(provider_job_id: str) -> None:
+        try:
+            await finish(storage_spend.save_provider_job, settings, rid, provider_job_id)
+        except Exception:
+            # The order is running: a missing id must not lose the clip.
+            LOGGER.warning("could not save the provider's id for job %s", rid, exc_info=True)
+
+    return PaidJob(on_sending=on_sending, on_accepted=on_accepted)
+
+
+async def _close_failed(settings: Any, production_id: str, rid: str, owed: float, why: str) -> None:
+    """Close the reservation of a job that left no asset."""
+    try:
+        if owed > 0:
+            await finish(
+                storage_spend.settle_without_asset, settings, production_id, rid, owed, note=why
+            )
+        else:
+            await finish(storage_spend.release, settings, rid)
+    except Exception:
+        # Left open, the reservation still counts, and ``settle_interrupted`` closes it.
+        LOGGER.warning("could not close the reservation of failed job %s", rid, exc_info=True)
+
+
 async def _run_job(
     settings: Any,
     registry: MediaProviderRegistry,
@@ -77,71 +116,54 @@ async def _run_job(
 ) -> dict[str, Any]:
     """Reserve, generate, store and record one asset.
 
-    The reservation is released only when nothing was bought: a rights block,
-    a refusal, or a provider error before the provider took the job. Once the
-    provider has billed (a result came back, or a job it accepted was lost),
-    the cost settles against the caps even when storing or recording fails.
+    A job that fails is released only when nothing was bought: it was never sent, or the
+    provider certainly did not bill it (a refusal, a 4xx, a rate limit). Once an order is
+    out, its cost settles against the caps whatever happens: the real price when it is
+    known, the estimate when the answer was lost or the task was cancelled.
     """
     estimate = registry.estimate(media)
-    reservation = await asyncio.to_thread(
-        storage_spend.reserve, settings, production_id, estimate, purpose=role
+    reservation = await hold(
+        settings, lambda: storage_spend.reserve(settings, production_id, estimate, purpose=role)
     )
     rid = reservation["reservation_id"]
-    paid: float | None = None
+    job = _paid_job(settings, rid)
     try:
+        token = current_paid_job.set(job)
         try:
             generation = await studio_generation.with_vault(
                 vault, lambda: studio_generation.generate(registry, media)
             )
-        except ProviderCharged as exc:
-            paid = exc.cost_usd
-            raise
+        finally:
+            current_paid_job.reset(token)
         result = generation.result
-        paid = float(result.cost_usd or 0)
         try:
             stored = await asyncio.to_thread(
                 studio_generation.store, settings, production_id, result
             )
         except RuntimeError as exc:
             raise StorageUnavailable(str(exc)) from exc
-        return await asyncio.to_thread(
-            lambda: sp.record_asset(
-                settings,
-                production_id,
-                kind=result.kind.value,
-                uri=stored["uri"],
-                role=role,
-                shot_plan_id=shot_id,
-                content_digest=stored["digest"],
-                mime_type=result.mime_type or None,
-                duration_s=result.duration_s,
-                provider=result.provider,
-                model=result.model,
-                cost_usd=result.cost_usd,
-                metadata={
-                    **studio_generation.asset_metadata(generation),
-                    "bytes": int(stored.get("bytes") or 0),
-                    **(metadata or {}),
-                },
-                reservation_id=rid,
-            )
+        return await finish(
+            sp.record_asset,
+            settings,
+            production_id,
+            kind=result.kind.value,
+            uri=stored["uri"],
+            role=role,
+            shot_plan_id=shot_id,
+            content_digest=stored["digest"],
+            mime_type=result.mime_type or None,
+            duration_s=result.duration_s,
+            provider=result.provider,
+            model=result.model,
+            # With an earlier order the provider made, billed and withheld, if any.
+            cost_usd=job.owed(estimate),
+            metadata={
+                **studio_generation.asset_metadata(generation),
+                "bytes": int(stored.get("bytes") or 0),
+                **(metadata or {}),
+            },
+            reservation_id=rid,
         )
     except BaseException as exc:
-        if paid is None:
-            await asyncio.to_thread(storage_spend.release, settings, rid)
-        else:
-            note = type(exc).__name__
-            try:
-                await asyncio.to_thread(
-                    functools.partial(
-                        storage_spend.settle_without_asset,
-                        settings,
-                        production_id,
-                        rid,
-                        paid,
-                        note=note,
-                    )
-                )
-            except Exception:
-                LOGGER.warning("could not settle paid job %s", rid, exc_info=True)
+        await _close_failed(settings, production_id, rid, job.owed(estimate), type(exc).__name__)
         raise

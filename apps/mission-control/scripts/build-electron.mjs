@@ -80,6 +80,13 @@ try {
         );
     }
 
+    // 6a. The commit this app is built from. The app compares it with its services and
+    // images, to find ones left over from another build of the same version.
+    const git = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf-8' });
+    const commit = process.env.APP_COMMIT?.trim() || (git.status === 0 ? git.stdout.trim() : 'unknown');
+    fs.writeFileSync(path.join(electronOutDir, 'build-info.json'), `${JSON.stringify({ commit })}\n`);
+    console.log(`Building from commit ${commit}`);
+
     // 6b. Preload scripts run with sandbox: true, where require() can load
     // ONLY "electron" -- never a local file. tsc emits
     // require("../app/lib/electron-bridge") / require("./wizard-ipc-channels"),

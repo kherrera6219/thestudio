@@ -6,7 +6,11 @@ folder without that ending is always a whole backup. API keys are not part of it
 
 Restoring checks every file against the manifest first, then adds the missing media, and
 replaces the database in one transaction: it either all changes or nothing does. The
-database as it was is saved as a backup of its own before that.
+database as it was is saved as a backup of its own before that. Money stays spent: the
+spend recorded since the backup is kept.
+
+A backup of the database alone is also made before an update changes the data
+(``before_update``, called by ``migrations.py``). Restoring one leaves all media in place.
 """
 
 from __future__ import annotations
@@ -34,8 +38,11 @@ LOGGER = logging.getLogger(__name__)
 FORMAT: Final[int] = 1
 # The compose file mounts this folder from the PC, so a backup outlives the containers.
 DEFAULT_FOLDER: Final[str] = "/app/output/backups"
-_NAME: Final[re.Pattern[str]] = re.compile(r"studio-(?:backup|before-restore)-\d{8}-\d{6}")
+_NAME: Final[re.Pattern[str]] = re.compile(
+    r"studio-(?:backup|before-restore|before-update)-\d{8}-\d{6}"
+)
 _IDENTIFIER: Final[re.Pattern[str]] = re.compile(r"[a-z_][a-z0-9_]*")
+_SPEND: Final[str] = "studio_spend_reservations"
 _CHUNK: Final[int] = 1024 * 1024
 _SPARE_BYTES: Final[int] = 200_000_000
 _LOCK_TIMEOUT: Final[str] = "30s"
@@ -138,17 +145,103 @@ def _check_fits(cur: Any, database: dict[str, Any]) -> dict[str, list[str]]:
             raise BackupError(
                 f"this backup does not fit this version of theStudio (table {item['table']})"
             )
+    if "production_ref" not in known.get(_SPEND, []):
+        raise BackupError("theStudio has not finished updating its data; restore after that")
     return known
 
 
+def _keep_spend(cur: Any, columns: list[str]) -> None:
+    """Set the current spend record aside until the backup is loaded."""
+    kept = ", ".join(f"r.{_identifier(name)}" for name in columns)
+    cur.execute(
+        f"CREATE TEMP TABLE kept_spend ON COMMIT DROP AS "  # nosec B608
+        f"SELECT {kept}, p.title AS title_now FROM {_SPEND} r "
+        f"LEFT JOIN productions p USING (production_id)"
+    )
+
+
+def _merge_spend(cur: Any, columns: list[str]) -> None:
+    """Add the spending the backup does not know about: a restore gives no money back.
+
+    A row in both keeps its later state (closed over open). When both are closed, the one
+    that counts for more stays, so the caps never see less than before.
+    """
+    # Backups from before V020 do not say who a row was for.
+    cur.execute(
+        """
+        UPDATE studio_spend_reservations r
+        SET production_ref = r.production_id,
+            production_title = (
+                SELECT p.title FROM productions p WHERE p.production_id = r.production_id
+            )
+        WHERE r.production_ref IS NULL AND r.production_id IS NOT NULL
+        """
+    )
+    # Links are not checked while loading, so check these here. A kept row finds its
+    # production again when that one is back, and loses the link when it is gone.
+    cur.execute(
+        """
+        UPDATE studio_spend_reservations r SET production_id = NULL
+        WHERE r.production_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM productions p WHERE p.production_id = r.production_id)
+        """
+    )
+    cur.execute(
+        """
+        UPDATE kept_spend k
+        SET production_ref = COALESCE(k.production_ref, k.production_id),
+            production_title = COALESCE(k.title_now, k.production_title),
+            production_id = (
+                SELECT p.production_id FROM productions p
+                WHERE p.production_id = COALESCE(k.production_ref, k.production_id)
+            )
+        """
+    )
+    cur.execute(
+        """
+        DELETE FROM kept_spend k USING studio_spend_reservations r
+        WHERE r.reservation_id = k.reservation_id AND NOT (
+            (r.status = 'reserved' AND k.status <> 'reserved')
+            OR (r.status <> 'reserved' AND k.status = 'settled'
+                AND k.actual_usd > COALESCE(r.actual_usd, 0))
+        )
+        """
+    )
+    # A production's total in the backup holds only what was settled by then.
+    cur.execute(
+        """
+        UPDATE productions p SET cost_actual_usd = p.cost_actual_usd + later.usd
+        FROM (
+            SELECT k.production_id, SUM(
+                k.actual_usd
+                - CASE WHEN r.status = 'settled' THEN COALESCE(r.actual_usd, 0) ELSE 0 END
+            ) AS usd
+            FROM kept_spend k LEFT JOIN studio_spend_reservations r USING (reservation_id)
+            WHERE k.status = 'settled'
+            GROUP BY k.production_id
+        ) later
+        WHERE p.production_id = later.production_id AND later.usd > 0
+        """
+    )
+    cur.execute(
+        "DELETE FROM studio_spend_reservations r USING kept_spend k "
+        "WHERE r.reservation_id = k.reservation_id"
+    )
+    names = _columns(columns)
+    cur.execute(f"INSERT INTO {_SPEND} ({names}) SELECT {names} FROM kept_spend")  # nosec B608
+
+
 def _load_database(settings: Settings, folder: Path, database: dict[str, Any]) -> None:
-    """Replace every table's rows in one transaction."""
+    """Replace every table's rows in one transaction, and keep the spend made since."""
     with db_connect(settings) as conn, conn.transaction(), conn.cursor() as cur:
         known = _check_fits(cur, database)
         cur.execute(f"SET LOCAL lock_timeout = '{_LOCK_TIMEOUT}'")
         # Rows arrive table by table, so links between tables are checked by the backup's
         # own consistency, not row by row.
         cur.execute("SET LOCAL session_replication_role = replica")
+        # Nothing may be spent between setting the spend record aside and emptying it.
+        cur.execute(f"LOCK TABLE {_columns(list(known))} IN ACCESS EXCLUSIVE MODE")
+        _keep_spend(cur, known[_SPEND])
         cur.execute(f"TRUNCATE {_columns(list(known))}")
         for item in database["tables"]:
             statement = (
@@ -157,6 +250,7 @@ def _load_database(settings: Settings, folder: Path, database: dict[str, Any]) -
             with cur.copy(statement) as copy:
                 for block in _blocks(folder / f"{item['table']}.copy"):
                     copy.write(block)
+        _merge_spend(cur, known[_SPEND])
         _move_counters(cur, known)
 
 
@@ -275,7 +369,9 @@ def _new_folder(kind: str) -> Path:
     return partial
 
 
-def _create(settings: Settings, kind: str, *, with_media: bool) -> dict[str, Any]:
+def _create(
+    settings: Settings, kind: str, *, with_media: bool, update: dict[str, str] | None = None
+) -> dict[str, Any]:
     partial = _new_folder(kind)
     try:
         database = _dump_database(settings, partial / "database")
@@ -287,6 +383,8 @@ def _create(settings: Settings, kind: str, *, with_media: bool) -> dict[str, Any
             "database": database,
             "media": media,
         }
+        if update:
+            manifest["update"] = update
         atomic_write_json(partial / "manifest.json", manifest)
         folder = partial.with_name(partial.name.removesuffix(".partial"))
         partial.rename(folder)
@@ -303,6 +401,41 @@ def _create(settings: Settings, kind: str, *, with_media: bool) -> dict[str, Any
 def create_backup(settings: Settings) -> dict[str, Any]:
     """Copy the database and all media. Returns what the console shows about it."""
     return _create(settings, "backup", with_media=True)
+
+
+def _fingerprint(settings: Settings) -> str:
+    """Changes when any row is added, changed or removed, without reading the contents."""
+    digest = hashlib.sha256()
+    with db_connect(settings) as conn, conn.cursor() as cur:
+        for table in _tables(cur):
+            # xmin is the transaction that wrote the row.
+            cur.execute(
+                f"SELECT count(*), sum(xmin::text::bigint) FROM {_identifier(table)}"  # nosec B608
+            )
+            digest.update(f"{table}:{cur.fetchone()}".encode())
+    return digest.hexdigest()
+
+
+def before_update(settings: Settings, from_version: str, to_version: str) -> str | None:
+    """Copy the database before migrations change it. Returns the backup's name.
+
+    A failing update is tried again every few seconds and at every start: while the data
+    has not changed, the backup made the first time is used. Media is left out, because
+    migrations never touch it. Without a backup folder (nothing is mounted and none is
+    set) there is nowhere to put it, so the update goes ahead without one.
+    """
+    set_by_hand = os.getenv("STUDIO_BACKUP_DIR", "").strip()
+    if not set_by_hand and not Path(DEFAULT_FOLDER).parent.is_dir():
+        LOGGER.warning(
+            "no backup folder is set up (STUDIO_BACKUP_DIR); the data is updated without a copy"
+        )
+        return None
+    update = {"from": from_version, "to": to_version, "data": _fingerprint(settings)}
+    for item in list_backups():
+        if _manifest(backup_folder() / item["name"]).get("update") == update:
+            return str(item["name"])
+    made = _create(settings, "before-update", with_media=False, update=update)
+    return str(made["name"])
 
 
 def _summary(name: str, manifest: dict[str, Any]) -> dict[str, Any]:

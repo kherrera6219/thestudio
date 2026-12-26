@@ -36,7 +36,9 @@ from ..media_providers import (
     ProviderCharged,
     ProviderError,
     ProviderRefusal,
+    order_accepted,
 )
+from .ordering import error_for, send_order
 from .polling import patient_get
 
 BASE_URL: Final[str] = "https://generativelanguage.googleapis.com/v1beta"
@@ -246,31 +248,30 @@ class GeminiMediaProvider:
         if response.status_code == 400 and _looks_like_refusal(text):
             raise ProviderRefusal(text)
         if response.status_code == 404:
-            raise ProviderError(
-                f"Google does not offer {self.model} (404). Check {MODEL_ENV[self.kind]}: {text}"
+            raise error_for(
+                404,
+                f"Google does not offer {self.model} (404). Check {MODEL_ENV[self.kind]}: {text}",
             )
-        raise ProviderError(f"Gemini answered {response.status_code}: {text}")
+        raise error_for(response.status_code, f"Gemini answered {response.status_code}: {text}")
 
     async def _interact(
         self, client: httpx.AsyncClient, request: MediaRequest, body: dict[str, Any]
     ) -> dict[str, Any]:
         """One Interactions call. Returns the media block of the answer."""
-        try:
-            response = await client.post(
-                f"{BASE_URL}/interactions",
-                json={"model": self.model, "store": False, **body},
-                headers=self._headers(),
-            )
-        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:
-            raise ProviderError(f"Gemini request failed: {exc}") from exc
-        except httpx.HTTPError as exc:
-            # The request was sent, so Google may finish the job and bill it.
-            raise ProviderCharged(
-                f"Gemini did not answer: {type(exc).__name__}",
-                cost_usd=self.estimate_cost(request),
-            ) from exc
+        response = await send_order(
+            client,
+            f"{BASE_URL}/interactions",
+            provider=self.name,
+            label="Gemini",
+            price=self.estimate_cost(request),
+            json={"model": self.model, "store": False, **body},
+            headers=self._headers(),
+        )
         self._raise_for(response)
-        return self._media_block(response.json())
+        data = response.json()
+        # The answer comes when the work is done, so this id only helps to trace the bill.
+        await order_accepted(data.get("id") if isinstance(data, dict) else None)
+        return self._media_block(data)
 
     def _media_block(self, data: Any) -> dict[str, Any]:
         data = data if isinstance(data, dict) else {}

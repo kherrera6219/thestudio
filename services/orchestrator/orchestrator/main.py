@@ -16,6 +16,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import configure_logging
+from shared_runtime.version import VERSION
 
 from . import object_store, storage
 from .agent_registry import AgentDefinition, active_roster
@@ -115,7 +116,10 @@ async def _ensure_db_ready(app: FastAPI) -> tuple[bool, bool]:
     _initialize_app_state(app)
     redis_ready, db_ready = await ensure_runtime_ready(app)
     if not db_ready:
-        raise HTTPException(status_code=503, detail="orchestrator database is unavailable")
+        message = getattr(app.state, "db_message", None)
+        raise HTTPException(
+            status_code=503, detail=message or "orchestrator database is unavailable"
+        )
     return redis_ready, db_ready
 
 
@@ -312,7 +316,7 @@ async def lifespan(app: FastAPI):
     storage.close_connection_pool()
 
 
-app = FastAPI(title="theStudio Orchestrator", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="theStudio Orchestrator", version=VERSION, lifespan=lifespan)
 configure_tracing(app, service_name="orchestrator")
 _initialize_app_state(app)
 

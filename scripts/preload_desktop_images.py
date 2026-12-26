@@ -4,9 +4,11 @@ preload_desktop_images.py
 
 Standalone image pre-warming and local cache manager for theStudio Desktop Application.
 Pre-pulls, builds, verifies, and retags all container images required by the desktop stack
-to eliminate first-launch multi-gigabyte download friction.
+to eliminate first-launch multi-gigabyte download friction. Images carry the version and
+git commit they were built from; one from another version or commit is never used.
 
 Usage:
+    python scripts/preload_desktop_images.py --build    # from this checkout, no downloads
     python scripts/preload_desktop_images.py --check
     python scripts/preload_desktop_images.py --tag v0.1.0
     python scripts/preload_desktop_images.py --dry-run
@@ -16,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -36,6 +39,10 @@ SERVICE_IMAGES = [
     "render-worker",
     "mission-control",
 ]
+
+VERSION_LABEL = "org.opencontainers.image.version"
+COMMIT_LABEL = "org.opencontainers.image.revision"
+_COMMIT_RE = re.compile(r"[0-9a-f]{7,64}")
 
 
 @dataclass
@@ -60,6 +67,17 @@ def detect_app_version(repo_root: Path) -> str:
         except Exception:
             pass
     return DEFAULT_TAG
+
+
+def detect_commit(repo_root: Path) -> str:
+    """The checkout's git commit, or "" without git."""
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=repo_root, capture_output=True, text=True
+        )
+    except OSError:
+        return ""
+    return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
 def run_command(cmd: Sequence[str], dry_run: bool = False) -> tuple[int, str]:
@@ -94,7 +112,29 @@ def inspect_image(image_ref: str) -> tuple[bool, float]:
     return False, 0.0
 
 
-def resolve_local_candidate(published: str, local_name: str, tag: str) -> str | None:
+def image_belongs(image_ref: str, tag: str, commit: str) -> bool:
+    """Whether an image is of this version, and of this commit when both are known.
+
+    The desktop app applies the same rule (electron/stack-version.ts).
+    """
+    ret, out = run_command(
+        ["docker", "image", "inspect", "--format", "{{json .Config.Labels}}", image_ref]
+    )
+    if ret != 0:
+        return False
+    try:
+        labels = json.loads(out) or {}
+    except json.JSONDecodeError:
+        return False
+    if str(labels.get(VERSION_LABEL, "")).removeprefix("v") != tag.removeprefix("v"):
+        return False
+    revision = str(labels.get(COMMIT_LABEL, ""))
+    return not commit or not _COMMIT_RE.fullmatch(revision) or revision == commit
+
+
+def resolve_local_candidate(
+    published: str, local_name: str, tag: str, commit: str = ""
+) -> str | None:
     """Check if a local/pre-warmed equivalent of an image already exists in Docker Desktop."""
     candidates = [
         published,
@@ -108,7 +148,7 @@ def resolve_local_candidate(published: str, local_name: str, tag: str) -> str | 
     for cand in candidates:
         if cand:
             cached, _ = inspect_image(cand)
-            if cached:
+            if cached and image_belongs(cand, tag, commit):
                 return cand
     return None
 
@@ -179,11 +219,47 @@ def pull_with_progress(image_ref: str, dry_run: bool = False) -> bool:
     return ret == 0
 
 
+def build_images(repo_root: Path, registry: str, tag: str, dry_run: bool = False) -> int:
+    """Build the studio's images from the checkout and give them the names the app runs."""
+    commit = detect_commit(repo_root)
+    print(f"Building the studio's images: {tag}, commit {commit or 'unknown'}")
+    env_file = repo_root / ".env"
+    cmd = [
+        "docker",
+        "compose",
+        *(["--env-file", str(env_file)] if env_file.is_file() else []),
+        "-f",
+        str(repo_root / "deploy" / "docker-compose.yaml"),
+        "build",
+        *SERVICE_IMAGES,
+    ]
+    if dry_run:
+        print(f"  [DRY-RUN] {' '.join(cmd)}")
+    else:
+        env = {**os.environ, "APP_COMMIT": commit or "unknown"}
+        if subprocess.run(cmd, env=env).returncode != 0:
+            print("ERROR: the build failed.")
+            return 1
+    for short, published, _ in get_all_target_images(registry, tag):
+        built = f"thestudio-{short}:latest"
+        if not dry_run and not image_belongs(built, tag, commit):
+            print(f"ERROR: {built} was not built as {tag}.")
+            return 1
+        ret, out = run_command(["docker", "tag", built, published], dry_run=dry_run)
+        if ret != 0:
+            print(f"ERROR: could not tag {built}: {out.strip()}")
+            return 1
+        print(f"  {published}")
+    print("The desktop app of the same commit will use these images.")
+    return 0
+
+
 def preload_images(
     registry: str = DEFAULT_REGISTRY,
     tag: str = DEFAULT_TAG,
     check_only: bool = False,
     dry_run: bool = False,
+    commit: str = "",
 ) -> int:
     """Preload, verify, and retag all required desktop images."""
     print("=" * 72)
@@ -200,7 +276,7 @@ def preload_images(
 
     print("\nScanning local Docker cache...")
     for short, pub, local in targets:
-        cand = resolve_local_candidate(pub, short, tag)
+        cand = resolve_local_candidate(pub, short, tag, commit)
         if cand:
             _, size_mb = inspect_image(cand)
             statuses.append(
@@ -265,14 +341,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="Check local cache status without pulling"
     )
+    parser.add_argument(
+        "--build", action="store_true", help="Build the images from this checkout instead"
+    )
     parser.add_argument("--dry-run", action="store_true", help="Print actions without downloading")
 
     args = parser.parse_args(argv)
+    if args.build:
+        return build_images(repo_root, args.registry, default_detected_tag, dry_run=args.dry_run)
     return preload_images(
         registry=args.registry,
         tag=args.tag,
         check_only=args.check,
         dry_run=args.dry_run,
+        # Only this version's images can come from this checkout's commit.
+        commit=detect_commit(repo_root) if args.tag == default_detected_tag else "",
     )
 
 

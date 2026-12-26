@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from shared_runtime.logging_config import configure_logging
+from shared_runtime.version import VERSION
 
 from . import auth, health, http_middleware, openapi_schema, settings
 from .routers import maintenance, stream
@@ -59,7 +60,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="theStudio API Gateway",
-    version="0.3.0",
+    version=VERSION,
     lifespan=lifespan,
     description=(
         "Public ingress for theStudio. Production, operations and maintenance routes require "

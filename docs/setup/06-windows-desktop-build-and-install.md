@@ -1,8 +1,8 @@
 # Step 06 — Windows Desktop App
 
 Document number: TS-1.07
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Windows operators and release engineers
 
@@ -20,13 +20,19 @@ is in [`../ELECTRON_INSTALLER.md`](../ELECTRON_INSTALLER.md).
 ## 1. Build the service images locally
 
 The app runs `ghcr.io/kherrera6219/thestudio-<service>:v<app version>` images. Before it
-downloads anything, it looks for local images it can retag (for example
-`thestudio-orchestrator:latest`), so building the stack from your checkout makes the app
-run your own code:
+downloads anything, it looks for images on this PC that were built from the same version and
+git commit as the app, so building them from your checkout makes the app run your own code:
 
 ```powershell
-docker compose --env-file .env -f deploy/docker-compose.yaml build
+python scripts/preload_desktop_images.py --build    # or: make desktop-images
 ```
+
+This labels the images with the version and commit. `make up` and `start_app.bat` do the same.
+A plain `docker compose ... build` leaves the commit unknown: the app accepts those images by
+version alone, and can't notice when they are out of date.
+
+Build the images and the installer from the same commit, and commit your changes first. The
+app refuses images from another commit and tells you to build them again.
 
 ## 2. Package the installer
 
@@ -85,13 +91,16 @@ choice touches theFactory.
 Stop-Process -Name "theStudio Console" -Force -ErrorAction SilentlyContinue
 $uninstaller = "$env:LOCALAPPDATA\Programs\theStudio Console\Uninstall theStudio Console.exe"
 if (Test-Path $uninstaller) { Start-Process -FilePath $uninstaller -ArgumentList "/S" -Wait }
+python scripts/preload_desktop_images.py --build
 npm --prefix apps/mission-control run electron:package
-$setup = (Get-Item "apps\mission-control\dist\installers\theStudio-Console-Setup-*.exe").FullName
+$version = (Get-Content apps\mission-control\package.json | ConvertFrom-Json).version
+$setup = (Get-Item "apps\mission-control\dist\installers\theStudio-Console-Setup-$version.exe").FullName
 Start-Process -FilePath $setup -ArgumentList "/CURRENTUSER /S" -Wait
 ```
 
 The silent uninstall keeps `%APPDATA%` and the Docker volumes. On the next start the app
 checks Docker Desktop, refreshes `backend.env`, makes TLS certificates if needed and starts
-`thestudio-app`.
+`thestudio-app`. Services left running from an older build are replaced; if a production is
+running, the app asks first.
 
 **Next step:** [Step 07 — Checks and troubleshooting](07-verification-gates-and-troubleshooting.md)

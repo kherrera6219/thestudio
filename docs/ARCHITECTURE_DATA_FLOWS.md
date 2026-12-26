@@ -1,8 +1,8 @@
 # Architecture Data Flows
 
 Document number: TS-2.02
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, operators, and reviewers
 
@@ -61,7 +61,8 @@ flowchart TB
     Screen -->|yes| Call["Provider call\nOmni, Grok Imagine, Nano Banana"]
     Call -->|refused by provider| Rewrite["Rewrite once, retry"]
     Call -->|ok| Settle["Store take and asset\nsettle reservation"]
-    Call -->|failed| Release["Release reservation"]
+    Call -->|"never sent, or clearly turned down"| Release["Release reservation"]
+    Call -->|"sent, then lost or cancelled"| Lost["Settle at the known price\nor the estimate"]
     Settle --> QC["Creative QC\nscore against the brief, redos within budget"]
     QC -->|unreviewed| HoldQ["Stop: needs a decision"]
     QC --> Sound["Narration, effects, score"]
@@ -69,8 +70,9 @@ flowchart TB
 ```
 
 - Reservations are rows in `studio_spend_reservations`, taken under a row lock on the
-  production, so concurrent jobs cannot overspend. Interrupted jobs are settled or released
-  when the run resumes.
+  production, so concurrent jobs cannot overspend. A job is marked as sent before
+  its order goes out. Reservations left by a crash settle at the reserved amount when the
+  run resumes.
 - Every take, asset and spend change is written in the same transaction as its charge.
 - Dry runs (`STUDIO_MEDIA_PROVIDER=dry-run`) make placeholders and skip the prompt and QC
   holds.

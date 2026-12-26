@@ -58,9 +58,9 @@ export function imagesToPull(tag: string, registry = DEFAULT_IMAGE_REGISTRY): st
 }
 
 /**
- * Local candidate tags to check before initiating a remote registry download.
- * If any of these are present in Docker Desktop, the runner can retag them
- * to the canonical published name and skip the multi-gigabyte pull.
+ * Local names to look for before downloading an image. One that belongs to the app's
+ * own build (chooseImage in stack-version.ts) is tagged with the published name, which
+ * saves the multi-gigabyte pull.
  */
 export function localImageCandidates(image: string, tag: string): string[] {
   const candidates: string[] = [];

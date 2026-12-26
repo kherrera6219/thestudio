@@ -6,6 +6,8 @@ Unit tests for standalone desktop image pre-warming and caching tool.
 
 from __future__ import annotations
 
+import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -14,8 +16,10 @@ from scripts.preload_desktop_images import (
     DEFAULT_REGISTRY,
     DEFAULT_TAG,
     SERVICE_IMAGES,
+    build_images,
     detect_app_version,
     get_all_target_images,
+    image_belongs,
     main,
     parse_pull_throughput,
     preload_images,
@@ -67,6 +71,9 @@ def test_resolve_local_candidate(monkeypatch: pytest.MonkeyPatch) -> None:
         return False, 0.0
 
     monkeypatch.setattr("scripts.preload_desktop_images.inspect_image", _mock_inspect)
+    monkeypatch.setattr(
+        "scripts.preload_desktop_images.image_belongs", lambda _ref, tag, _commit: tag == "v1.0.0"
+    )
 
     cand = resolve_local_candidate(
         published="ghcr.io/kherrera6219/thestudio-orchestrator:v1.0.0",
@@ -74,6 +81,62 @@ def test_resolve_local_candidate(monkeypatch: pytest.MonkeyPatch) -> None:
         tag="v1.0.0",
     )
     assert cand == "thestudio-orchestrator:latest"
+    # An image of another version is no stand-in.
+    assert resolve_local_candidate("ghcr.io/x/y:v2.0.0", "orchestrator", "v2.0.0") is None
+
+
+@pytest.mark.parametrize(
+    ("labels", "commit", "belongs"),
+    [
+        ({"version": "2.4.0", "revision": "a" * 40}, "a" * 40, True),
+        ({"version": "2.4.0", "revision": "b" * 40}, "a" * 40, False),
+        ({"version": "2.4.0", "revision": "unknown"}, "a" * 40, True),
+        ({"version": "2.4.0", "revision": "b" * 40}, "", True),
+        ({"version": "2.3.0", "revision": "a" * 40}, "a" * 40, False),
+        (None, "a" * 40, False),
+    ],
+)
+def test_image_belongs(
+    monkeypatch: pytest.MonkeyPatch, labels: dict[str, str] | None, commit: str, belongs: bool
+) -> None:
+    named = labels and {f"org.opencontainers.image.{key}": value for key, value in labels.items()}
+    monkeypatch.setattr(
+        "scripts.preload_desktop_images.run_command", lambda _cmd: (0, json.dumps(named))
+    )
+    assert image_belongs("any", "v2.4.0", commit) is belongs
+
+
+def test_build_images_passes_the_commit_and_uses_the_apps_names(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    module = "scripts.preload_desktop_images"
+    builds: list[tuple[list[str], str]] = []
+    tagged: list[list[str]] = []
+
+    def _run(cmd: list[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        builds.append((cmd, env["APP_COMMIT"]))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    def _command(cmd: list[str], dry_run: bool = False) -> tuple[int, str]:
+        tagged.append(cmd)
+        return 0, ""
+
+    monkeypatch.setattr(f"{module}.detect_commit", lambda _root: "a" * 40)
+    monkeypatch.setattr(f"{module}.subprocess.run", _run)
+    monkeypatch.setattr(f"{module}.run_command", _command)
+    monkeypatch.setattr(f"{module}.image_belongs", lambda *_args: True)
+    assert build_images(tmp_path, DEFAULT_REGISTRY, "v2.4.0") == 0
+    assert [commit for _, commit in builds] == ["a" * 40]
+    assert [
+        "docker",
+        "tag",
+        "thestudio-orchestrator:latest",
+        f"{DEFAULT_REGISTRY}/thestudio-orchestrator:v2.4.0",
+    ] in tagged
+    assert len(tagged) == len(SERVICE_IMAGES)
+
+    monkeypatch.setattr(f"{module}.image_belongs", lambda *_args: False)
+    assert build_images(tmp_path, DEFAULT_REGISTRY, "v2.4.0") == 1
 
 
 def test_pull_with_progress_dry_run() -> None:
@@ -83,6 +146,7 @@ def test_pull_with_progress_dry_run() -> None:
 def test_preload_images_check_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     # All cached scenario
     monkeypatch.setattr("scripts.preload_desktop_images.inspect_image", lambda _ref: (True, 150.0))
+    monkeypatch.setattr("scripts.preload_desktop_images.image_belongs", lambda *_args: True)
     ret = preload_images(check_only=True, dry_run=True)
     assert ret == 0
 
@@ -101,3 +165,4 @@ def test_preload_images_dry_run_pull_and_tag(monkeypatch: pytest.MonkeyPatch) ->
 def test_main_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("scripts.preload_desktop_images.preload_images", lambda **kwargs: 0)
     assert main(["--check", "--dry-run"]) == 0
+    assert main(["--build", "--dry-run"]) == 0

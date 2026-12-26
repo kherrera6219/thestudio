@@ -1,8 +1,8 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.3
-Last updated: 2026-12-25
+Document version: 2.4
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
 
@@ -20,6 +20,7 @@ in [setup/06-windows-desktop-build-and-install.md](setup/06-windows-desktop-buil
 | Docker Desktop | The installer and the app check for Docker Desktop and WSL 2, explain what is missing and link to Docker's installer. theStudio never installs third-party software. |
 | Start with Windows | Off by default. Opt in on the installer's finish page or in the tray menu; it starts hidden in the tray. |
 | Backend images | Public `ghcr.io/kherrera6219/thestudio-*` images, tagged per release and pulled on first launch. |
+| App and services out of step | When the running services are from another version or build than the app, the app replaces them (see below). |
 | Uninstall | Keeps data by default. *Remove everything* is a separate, confirmed choice. |
 
 ## What the user sees
@@ -34,9 +35,17 @@ theStudio Console now* and *Start theStudio when Windows starts (runs in the tra
 |---|---|
 | Check Docker Desktop | Detects Docker and WSL 2 and guides the user if either is missing. |
 | Prepare configuration | First run: the AI-provider key wizard, then a private `backend.env` with fresh 32-byte secrets. On Windows the API keys move to `backend.secrets`, encrypted with the Windows account. Every run: TLS certificates, the image tag and release model defaults are refreshed without touching secrets or keys. |
-| Download studio images | Pulls the six theStudio images (`orchestrator`, `api-gateway`, `protocol-bus-mcp`, `dashboard`, `render-worker`, `mission-control`) when absent; Compose pulls the data-service images on start. |
+| Download studio images | Pulls the six theStudio images (`orchestrator`, `api-gateway`, `protocol-bus-mcp`, `dashboard`, `render-worker`, `mission-control`) unless images of the same build are on the PC; Compose pulls the data-service images on start. |
 | Start services | `docker compose up -d --no-build` as Compose project **`thestudio-app`**, so it never shares containers, volumes or networks with a developer checkout (`thestudio`) or with theFactory. |
 | Wait for services | Polls health until the stack is ready, then opens the console. |
+
+**After an update.** The app compares its version and git commit with the gateway's
+`GET /readyz` answer (`version`, `build`). Services of another version, of another commit when
+both commits are known, or from before 2.4.0 (which don't say) are replaced through the same
+steps as a first launch. Volumes are never touched. If a production is running, or the app
+can't tell, it asks first: *Later* keeps the older services until *Start studio* in the tray
+or the next launch. If the services still differ after the start, the app warns once and
+carries on.
 
 App data and logs live in `%APPDATA%\theStudio Console`; the log is `Logs\factory.log`.
 The PostgreSQL and Redis TLS certificates are in its `tls` folder, passed to Compose as
@@ -64,13 +73,15 @@ containers and keeps productions, media, settings and the vault for a reinstall,
 | Piece | File |
 |---|---|
 | Stack contract shared by the app and the uninstaller (project name, compose arguments, image list, progress bands) | `apps/mission-control/electron/factory-stack.ts` |
+| Which services and images belong to this build of the app | `apps/mission-control/electron/stack-version.ts` |
 | Uninstall helper, run under plain Node (`ELECTRON_RUN_AS_NODE=1`) | `apps/mission-control/electron/maintenance.ts` |
 | Startup, tray, single instance, Start with Windows | `apps/mission-control/electron/main.ts`, `tray.ts` |
 | Status window | `apps/mission-control/electron/starting.html`, `starting-preload.ts` |
 | `.env` refresh that keeps secrets | `apps/mission-control/electron/env-generator.ts` |
 | NSIS pages and hooks | `apps/mission-control/build/installer.nsh` |
 | Image overlay for installed stacks | `deploy/docker-compose.installer.yaml` |
-| Image publishing and version stamping | `.github/workflows/release.yml` |
+| Image publishing and labels | `.github/workflows/release.yml` |
+| One version number everywhere | `scripts/sync_version.py` (source: `pyproject.toml`) |
 
 Guarded by tests:
 
@@ -98,15 +109,30 @@ Guarded by tests:
   `X-Desktop-Auth`; the proxy also refuses non-loopback `Host` headers and cross-site
   requests.
 
+## Versions and builds
+
+`pyproject.toml` holds the version. `python scripts/sync_version.py --set X.Y.Z` writes it to
+the console, the services and Compose; then run `python scripts/export_openapi.py` and
+`npm run gen:api`. CI runs `sync_version.py --check`, and a release also needs the tag to be
+`v` + that version.
+
+Every image has the labels `org.opencontainers.image.version` and
+`org.opencontainers.image.revision` (build args `APP_VERSION` and `APP_COMMIT`), and the app
+keeps its commit in `build-info.json`. An image on the PC is used only when its version is the
+app's, and its commit too when both are known. Images without labels are not used. An unknown
+commit is accepted, and changes that are not committed don't show in either.
+
+To run local images whatever their labels say, set `STUDIO_USE_LOCAL_IMAGES=1` in the
+environment the app starts from. This is for developers.
+
 ## Releasing
 
-1. Make a signed tag `vX.Y.Z` on `main` with `git tag -s`. GitHub must know the signing key
+1. Set the version (above) and merge it. Make a signed tag `vX.Y.Z` on `main` with `git tag -s`. GitHub must know the signing key
    (GitHub → Settings → SSH and GPG keys → New signing key). `release.yml` checks the tag
    with `scripts/verify_release_tag.sh`, then runs the unit tests, the security scans, the
    qualification and the live stack gate for that commit. Only when all pass, and behind the `staging` and
    `production` environments, does it publish the six images as
-   `ghcr.io/kherrera6219/thestudio-*:vX.Y.Z` and `:latest`, sign them with cosign, stamp the
-   app version, build the installer and attach it with its SHA-256 to the release.
+   `ghcr.io/kherrera6219/thestudio-*:vX.Y.Z` and `:latest`, sign them with cosign, build the installer and attach it with its SHA-256 to the release.
 2. One time per package, the owner makes each `thestudio-*` package **public** (GitHub →
    Packages → package → Settings → Change visibility). Until then a first launch fails at
    *Download factory images* with a 403 in the log.
@@ -115,7 +141,7 @@ Guarded by tests:
 
 ## Testing
 
-- `npx vitest run electron`: stack contract, maintenance helper, env refresh, tray menu.
+- `npx vitest run electron`: stack contract, build matching, maintenance helper, env refresh, tray menu.
 - `pytest tests/services/test_installer_overlay.py`: overlay and release coverage.
 - `npm run electron:package` builds `dist/installers/theStudio-Console-Setup-<v>.exe`;
   NSIS warnings are errors.

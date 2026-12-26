@@ -53,8 +53,8 @@ def db_connect(settings: Settings) -> Any:
 def init_connection_pool(settings: Settings) -> ConnectionPool:
     """Initialize the module-level connection pool (idempotent).
 
-    Connections are configured with ``autocommit=True`` to preserve the
-    transaction semantics of the previous per-call ``db_connect`` behavior.
+    Connections idle in autocommit so the pool never holds a transaction open;
+    ``get_connection`` opens one around each borrowed block.
     """
     global _pool
     if _pool is not None:
@@ -91,14 +91,17 @@ def close_connection_pool() -> None:
 
 @contextmanager
 def get_connection() -> Iterator[Any]:
-    """Borrow a connection from the pool for the duration of the block.
+    """Borrow a pooled connection and run the block as one transaction.
 
-    The connection is returned to the pool on block exit. Raises if the pool
-    has not been initialized via ``init_connection_pool``.
+    The block commits when it ends and rolls back when it raises. Locks taken
+    inside it (``FOR UPDATE``, ``pg_advisory_xact_lock``) hold until then; the
+    spending caps depend on that. Do no network work inside the block, and never
+    borrow a second connection inside it. Raises if the pool has not been
+    initialized via ``init_connection_pool``.
     """
     if _pool is None:
         raise RuntimeError("connection pool is not initialized; call init_connection_pool() first")
-    with _pool.connection() as conn:
+    with _pool.connection() as conn, conn.transaction():
         yield conn
 
 

@@ -1,8 +1,8 @@
 # Security and Compliance Controls
 
 Document number: TS-7.02
-Document version: 2.1
-Last updated: 2026-12-25
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, security reviewers, and auditors
 
@@ -24,7 +24,7 @@ This document lists the controls that gate a production instead.
 | Creative QC | `studio_qc.py`, `studio/qc.py` | Scores takes against the brief and asks for redos. Fails closed unless `STUDIO_ALLOW_UNREVIEWED_QC`; dry runs are exempt |
 | Technical QC | `studio/platform_specs.check_master` | Resolution, frame rate, duration, loudness and captions per platform |
 | Provenance | `studio/provenance.py`, render worker | Manifest, embedded `ai_generated` tag, and C2PA signing when a signer is configured (`deploy/c2pa/`) |
-| Approval gate | `studio_render.record_review` | A master is delivered only after a person approves it in screening; a feature needs every act approved |
+| Approval gate | `studio_render.record_review` | A master is delivered only after a person approves it in screening; a feature needs every act approved. The general edit route (`PATCH /internal/productions/{id}`) refuses delivery and every stored decision (`RESERVED_METADATA_KEYS`), and storage refuses `delivered` without the approving review |
 
 ## Money controls
 

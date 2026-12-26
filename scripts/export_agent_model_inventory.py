@@ -10,8 +10,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 ORCHESTRATOR_ROOT = ROOT / "services" / "orchestrator"
-if str(ORCHESTRATOR_ROOT) not in sys.path:
-    sys.path.insert(0, str(ORCHESTRATOR_ROOT))
+for path in (ROOT, ORCHESTRATOR_ROOT):  # ROOT holds shared_runtime
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
 
 from orchestrator.agent_integrations import build_agent_integrations_snapshot  # noqa: E402
 

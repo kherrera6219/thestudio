@@ -13,6 +13,8 @@ echo ==============================================
 echo.
 
 echo [1/2] Starting backend services via Docker...
+rem The images record the commit they are built from.
+if not defined APP_COMMIT for /f %%c in ('git rev-parse HEAD 2^>nul') do set "APP_COMMIT=%%c"
 where make >nul 2>nul
 if not errorlevel 1 (
     call make up

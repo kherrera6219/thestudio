@@ -42,11 +42,24 @@ current_grounding_enabled: ContextVar[bool] = ContextVar(
     "current_grounding_enabled",
     default=False,
 )
-# Collects what each answered call billed, whether or not its reply could be used. The
+# Collects what each answered call billed, whether or not its reply could be used, and the
+# calls whose answer was lost (``note_unanswered_call``). The
 # studio's text spending sets a list here; None means nobody is counting.
 current_billed_usage: ContextVar[list[dict[str, Any]] | None] = ContextVar(
     "current_billed_usage", default=None
 )
+
+
+# The provider and model being asked, for a call that never says what it used.
+current_route: ContextVar[tuple[str, str]] = ContextVar("llm_current_route", default=("", ""))
+
+
+def note_unanswered_call() -> None:
+    """Report a request that was sent and whose answer was lost: it may still be billed."""
+    calls = current_billed_usage.get()
+    if calls is not None:
+        provider, model = current_route.get()
+        calls.append({"provider": provider, "model": model, "unanswered": True})
 
 
 def note_billed_usage(
