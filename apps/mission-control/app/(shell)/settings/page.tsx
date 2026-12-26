@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { isElectron, electronGetAppVersion } from "../../lib/electron-bridge";
 
 import { OperatorUnlockForm } from "../../components/operator-unlock-form";
 import { PageHeader } from "../../components/page-header";
@@ -13,6 +12,7 @@ import { NotificationsPanel } from "./notifications-panel";
 import { SettingsCheckPanel } from "./settings-check-panel";
 import { StudioProvidersPanel } from "./studio-providers-panel";
 import { SupportPanel } from "./support-panel";
+import { UpdatesPanel } from "./updates-panel";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
@@ -21,7 +21,6 @@ import {
   getOperationsAgentIntegrations,
 } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
-import { useIsElectron } from "../../lib/use-is-electron";
 import type { OperationsAgentIntegrationsSnapshot } from "../../lib/types";
 import {
   DEFAULT_MODEL_OPTION,
@@ -95,7 +94,6 @@ function vaultStatusTone(status: SlotRow["status"]): "healthy" | "warning" | "cr
 }
 
 export default function SettingsPage() {
-  const inElectron = useIsElectron();
   const [vaultProblem, setVaultProblem] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<OperationsAgentIntegrationsSnapshot | null>(null);
   const [vaultSlots, setVaultSlots] = useState<VaultSlotRecord[]>([]);
@@ -111,19 +109,12 @@ export default function SettingsPage() {
   const [orchestratorOffline, setOrchestratorOffline] = useState(false);
   // FIX #4: Slide-in edit panel visibility — opens when a row is clicked
   const [editPanelOpen, setEditPanelOpen] = useState(false);
-  const [appVersion, setAppVersion] = useState<string | null>(null);
   // Every agent normally uses the same provider key; setting 38 slots one by
   // one was the only option.
   const [applyToAllAgents, setApplyToAllAgents] = useState(false);
   const [routeSaving, setRouteSaving] = useState(false);
   const [routeMessage, setRouteMessage] = useState<string | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isElectron()) {
-      void electronGetAppVersion().then((v) => v && setAppVersion(v));
-    }
-  }, []);
 
   async function loadVaultAndAgents() {
     setVaultLoadError(null);
@@ -807,23 +798,8 @@ export default function SettingsPage() {
       {/* Studio media providers (build-out PR 9) */}
       <StudioProvidersPanel title="Media providers" />
 
-      {/* SECTION 4 — Software Version */}
-      <Panel title="Version">
-        <div className="filters-grid">
-          <div>
-            <p className="eyebrow">Current version</p>
-            <p className="mono-id">
-              {inElectron
-                ? (appVersion ?? "…")
-                : (process.env.NEXT_PUBLIC_APP_VERSION ?? "unknown")}
-            </p>
-          </div>
-        </div>
-        <p className="help-text" style={{ marginTop: "12px" }}>
-          Updates are delivered via the <strong>theStudio Console</strong> Windows installer.
-          Download the latest installer from your release channel and run it to upgrade.
-        </p>
-      </Panel>
+      {/* SECTION 4 — Version and updates */}
+      <UpdatesPanel title="Updates" />
 
       <BackupPanel title="Backups" />
       <MediaCleanupPanel title="Finished films" />

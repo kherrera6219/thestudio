@@ -92,7 +92,7 @@ def _blocking_scans(job: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 @pytest.mark.parametrize(
-    ("workflow", "job"), [("ci.yml", "docker-build"), ("release.yml", "publish-images")]
+    ("workflow", "job"), [("ci.yml", "docker-build"), ("release.yml", "images")]
 )
 def test_a_serious_finding_stops_the_build_and_the_release(workflow, job) -> None:
     config = _workflow(workflow)["jobs"][job]
@@ -105,11 +105,12 @@ def test_a_serious_finding_stops_the_build_and_the_release(workflow, job) -> Non
 
 
 def test_a_release_scans_before_it_pushes() -> None:
-    steps = _workflow("release.yml")["jobs"]["publish-images"]["steps"]
+    steps = _workflow("release.yml")["jobs"]["images"]["steps"]
     pushes = [
         n
         for n, step in enumerate(steps)
         if str((step.get("with") or {}).get("push")).lower() == "true"
+        or "push=true" in str((step.get("with") or {}).get("outputs"))
         or "docker push" in step.get("run", "")
     ]
     [scan] = [n for n, s in enumerate(steps) if (s.get("with") or {}).get("exit-code")]

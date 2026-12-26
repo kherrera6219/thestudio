@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS, type PcHealth } from "../app/lib/electron-bridge";
 import type { HealthItem, ServiceStates } from "./health-source";
-import { launch, SAME_BUILD, shutDown, VERSION, type Options } from "./test/shell";
+import { COMMIT, launch, SAME_BUILD, shutDown, VERSION, type Options } from "./test/shell";
 import { unzipTexts } from "./test/unzip";
 import { TLS_BUNDLES, CERT_DAYS, createTlsBundle, writeBundle } from "./tls-certs";
 import { daysLeft } from "./tls-renewal";
@@ -319,7 +319,8 @@ describe("starting the installed app", () => {
   it("brings an older installation's settings up to date, and names the ones it can't use", async () => {
     const old = fs.readFileSync(path.join(__dirname, "../../../tests/fixtures/installed/backend-2.3.0.env"), "utf-8");
     const shell = await installed({ configured: `${old}STUDIO_COMPARE_TAKES=x\nSTUDIO_MONTLY_CAP_USD=5\n` });
-    await vi.waitFor(() => expect(shell.dockerCalls.at(-1)).toContain("up"));
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(shell.dockerCalls.some((args) => args.includes("up") && !args.includes("postgres"))).toBe(true);
     expect(shell.envFile()).toMatch(/^ENVIRONMENT=desktop$/m);
     expect(shell.envFile()).toMatch(/^POSTGRES_PASSWORD=invented-postgres-password$/m);
     expect(shell.log()).toMatch(/new settings with their default: .*STUDIO_JOB_LEASE_SECONDS/);
@@ -426,6 +427,40 @@ describe("starting the installed app", () => {
     expect(shell.dockerCalls.some((args) => args.includes("up"))).toBe(false);
   });
 
+  describe("of a release", () => {
+    const image = (service: string, digit: string) =>
+      ({ service, image: `ghcr.io/kherrera6219/thestudio-${service}`, digest: `sha256:${digit.repeat(64)}` });
+    const manifest = { format: 1, version: VERSION, commit: COMMIT, images: [image("orchestrator", "a"), image("dashboard", "b")] };
+    const refs = manifest.images.map(({ image: name, digest }) => `${name}@${digest}`);
+
+    it("fetches the right image when the one on the PC has the name but not the fingerprint", async () => {
+      const labels = JSON.stringify({ "org.opencontainers.image.version": VERSION });
+      const pulled = new Set([refs[0]]);
+      const shell = await installed({
+        manifest,
+        docker: (args) => {
+          if (args[0] === "pull") pulled.add(args[1]);
+          if (args[1] !== "inspect") return undefined;
+          // Under its tag there is an image that even says it is this build.
+          const ref = args.at(-1)!;
+          return ref.includes("@") ? { code: pulled.has(ref) ? 0 : 1 } : { code: 0, output: `2026-12-01T00:00:00Z ${labels}` };
+        },
+      });
+      await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+      expect(shell.dockerCalls.filter(([command]) => command === "pull")).toEqual([["pull", refs[1]]]);
+      const overlay = path.join(shell.data, "images.json");
+      expect(shell.dockerCalls.find((args) => args.includes("up"))).toContain(overlay);
+      expect(fs.readFileSync(overlay, "utf-8")).toContain(refs[1]);
+    });
+
+    it("starts nothing when the list was changed", async () => {
+      const shell = await installed({ manifest, damaged: true, answer: () => 1 });
+      await vi.waitFor(() => expect(shell.dialogs.at(-1)?.title).toBe("theStudio could not start"));
+      expect(shell.log()).toMatch(/list of services is damaged/);
+      expect(shell.dockerCalls.some((args) => args.includes("up") || args[0] === "pull")).toBe(false);
+    });
+  });
+
   it("shows how fast a download goes", async () => {
     let time = 0;
     vi.spyOn(Date, "now").mockImplementation(() => (time += 1000));
@@ -508,6 +543,47 @@ describe("services from another build", () => {
     await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
     expect(shell.dialogs.at(-1)).toMatchObject({ title: "The services do not match the app" });
     expect(shell.dialogs.at(-1)!.detail).toContain("2.3.0");
+  });
+});
+
+describe("an update that did not work", () => {
+  const state = {
+    format: 1, phase: "went_back", from: { version: "2.3.0", commit: "" }, to: { version: VERSION, commit: "" }, database: "ulr",
+    copy: "ulr_before_update_1", failed: "ulr_failed_update_1", copyMade: true, startedAt: "2026-12-26T00:00:00Z", tries: 1,
+    reason: "The new version's services did not start.", notes: [],
+  };
+  const after = (options: Parameters<typeof installed>[0]) => installed({
+    ...options,
+    before: (data: string) => {
+      fs.mkdirSync(path.join(data, "upgrade", "good"), { recursive: true });
+      fs.writeFileSync(path.join(data, "upgrade", "state.json"), JSON.stringify(state));
+      fs.writeFileSync(path.join(data, "upgrade", "good", "build.json"), JSON.stringify(state.from));
+      fs.writeFileSync(path.join(data, "upgrade", "good", "installer.exe"), "");
+    },
+  });
+  const older = () => ({ version: "2.3.0" });
+
+  it("stays on the older services without replacing them", async () => {
+    const shell = await after({ gateway: older, answer: () => 0 });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(shell.dialogs.map(({ title }) => title)).toEqual(["The last update did not work"]);
+    expect(shell.dialogs[0].buttons).toEqual(["Stay on 2.3.0", "Try the update again", "Put the 2.3.0 app back"]);
+    expect(shell.dockerCalls).toEqual([]);
+  });
+
+  it("opens the older version's installer when the person wants it back", async () => {
+    const shell = await after({ gateway: older, answer: ({ title }) => (title === "The last update did not work" ? 2 : 1) });
+    await vi.waitFor(() => expect(shell.app.quit).toHaveBeenCalled());
+    expect(shell.shell.openPath).toHaveBeenCalledWith(path.join(shell.data, "upgrade", "good", "installer.exe"));
+  });
+});
+
+describe("updates of the app", () => {
+  it("answers the page, which cannot name what is installed", async () => {
+    const shell = await launch();
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(await shell.invoke(IPC_CHANNELS.UPDATER_ACT, "status")).toMatchObject({ version: VERSION, release: false, check: true });
+    await expect(shell.invoke(IPC_CHANNELS.UPDATER_ACT, "https://example.com/x.exe")).rejects.toThrow("unknown request");
   });
 });
 
@@ -692,7 +768,7 @@ describe("the support file", () => {
     expect(text).not.toContain(shell.data);
     expect(files["service-logs.txt"]).toContain("redis: out of memory");
     expect(files["app-log.txt"]).toContain(`theStudio Console ${VERSION} started`);
-    expect(made.contents.filter(({ missing }) => missing).map(({ name }) => name)).toEqual(["services.json", "health.json", "studio.json"]);
+    expect(made.contents.filter(({ missing }) => missing).map(({ name }) => name)).toEqual(["health.json", "studio.json"]);
     expect(shell.log()).toContain("made a support file");
   });
 });

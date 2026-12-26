@@ -13,7 +13,8 @@
  *   2  bad arguments
  *   3  a step failed; the uninstaller warns but still removes the app
  *
- * Imports nothing from electron -- see factory-stack.ts.
+ * Imports nothing from electron -- see factory-stack.ts. scripts/build-electron.mjs copies the
+ * files it imports.
  */
 
 import { spawnSync } from "child_process";
@@ -24,6 +25,7 @@ import {
   stackCommands,
   type StackAction,
 } from "./factory-stack";
+import { ownRefs } from "./image-manifest";
 
 export type MaintenanceArgs = {
   action: Exclude<StackAction, "up">;
@@ -102,7 +104,7 @@ export function runMaintenance(
   }
 
   const commands = stackCommands(args.action, { deployDir: args.deployDir, envPath: args.envPath },
-    imageTagForVersion(args.version));
+    imageTagForVersion(args.version), ownRefs(args.deployDir));
   let failures = 0;
   commands.forEach((command, index) => {
     const label = `[${index + 1}/${commands.length}] ${describe(command)}`;

@@ -190,7 +190,8 @@ def test_retired_settings_are_gone_everywhere() -> None:
 
 
 def test_the_console_and_the_desktop_app_read_only_defined_settings() -> None:
-    own = {"NODE_ENV", "VITEST", "NEXT_RUNTIME"}
+    # Set by Node.js, the tools and Windows (LOCALAPPDATA), not by a person.
+    own = {"NODE_ENV", "VITEST", "NEXT_RUNTIME", "LOCALAPPDATA"}
     for folder, label in (("app", CONSOLE), ("electron", DESKTOP)):
         for path in (CONSOLE_ROOT / folder).rglob("*.ts*"):
             if ".test." in path.name or "test" in path.parts:

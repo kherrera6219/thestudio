@@ -2,6 +2,7 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import {
   COMPOSE_PROJECT,
+  keptImage,
   imageTagForVersion,
   imagesToPull,
   overallProgress,
@@ -51,6 +52,13 @@ describe("factory stack", () => {
     expect(removals.map((argv) => argv[argv.length - 1])).toContain(
       "ghcr.io/kherrera6219/thestudio-render-worker:v1.2.3",
     );
+  });
+
+  it("purges a release's images by fingerprint, and those kept from before an update", () => {
+    const own = "ghcr.io/kherrera6219/thestudio-dashboard";
+    const removed = stackCommands("purge", PATHS, "v1.2.3", [`${own}@sha256:1`]).flat();
+    expect(removed).toContain(`${own}@sha256:1`);
+    expect(removed).toContain(keptImage("dashboard"));
   });
 
   it("derives the image tag from the app version, and refuses anything else", () => {

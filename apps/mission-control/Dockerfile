@@ -9,8 +9,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_BUILD_TARGET=docker
 RUN npm run build
-# The build and test tools stay behind.
-RUN npm prune --omit=dev --ignore-scripts
+# The build and test tools stay behind, and so does the build's cache.
+RUN npm prune --omit=dev --ignore-scripts && rm -rf .next/cache
 
 FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS runner
 WORKDIR /app

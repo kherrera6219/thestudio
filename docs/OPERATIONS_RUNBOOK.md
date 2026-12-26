@@ -309,6 +309,7 @@ gated by two GitHub Environments, configured once under **Settings → Environme
 | Environment | Job | Purpose | Configuration |
 |---|---|---|---|
 | `staging` | `staging-validation` | Checks the tag and signing before anything is published | Optional reviewers or wait timer |
-| `production` | `release` | Builds and publishes the Windows installer | At least one required reviewer; code-signing secrets `CSC_LINK`, `CSC_KEY_PASSWORD` |
+| `production` | `installer` | Builds the Windows installer; nothing is published yet | At least one required reviewer; code-signing secrets `CSC_LINK`, `CSC_KEY_PASSWORD` |
+| `production` | `publish` | Names the images and publishes the release, after the installer was tested on Windows | The same reviewers; `UPDATE_SIGNING_KEY` ([how to make it](ELECTRON_INSTALLER.md#the-update-key)) |
 
 Until reviewers are added the environments exist but don't gate anything.

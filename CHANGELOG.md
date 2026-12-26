@@ -31,6 +31,17 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Fixed: the app did not tell Windows its name, without which Windows does not show an installed app's notifications.
 - Fixed: the support report of `POST /v1/maintenance/diagnostics` held values that a person typed, such as a folder with the Windows user name.
 
+### Updates that can go back (2026-12-26)
+
+- **An update that does not start undoes itself.** The app copies the settings, images and database first. If the new services don't become healthy, the older version runs again with its data, and no spending, activity or production is lost. A power cut or a full disk half way is handled too.
+- **A release runs exactly the images it was tested with**, by fingerprint (sha256), also PostgreSQL, Redis and the others. An older or changed image under the same tag is no longer used. An app built from source works as before and says what it is.
+- **The app tells when there is a new version**, and asks before it downloads and before it installs. It installs only what carries the owner's signature; until the owner has made that key it links to the release page. The check sends nothing about you and can be switched off in **Settings → Updates**.
+- **Release candidates** (`v2.5.0-rc.1`) replace nothing: not the newest release, not `latest`, not what the app offers. Publishing is now the last step of a release, after the installer was installed, started, updated and uninstalled on Windows.
+- **Images hold only what they need.** Build output, tests, backups and secrets stay out, the build cache is gone from the console's image, and CI refuses an image that grew too large.
+- Uninstalling without a window can remove the data: `/S /REMOVEDATA`, and `/REMOVEBACKUPS` for the backups. `/S` alone keeps everything, as before.
+- Fixed: an uninstall left a copy of the installer, some 250 MB, on the PC.
+- Changed: when you build the app yourself, install over the older version and don't uninstall first.
+
 ### Errors that say what to do, and an API that is described (2026-12-26)
 
 - **Every error has one format**: a stable code, a plain message, a next step and the request id, beside the `detail` of before. The codes are listed in `docs/ERROR_CODES.md`.

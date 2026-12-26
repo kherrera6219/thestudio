@@ -1,4 +1,5 @@
 import { spawnSync } from 'child_process';
+import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
@@ -84,8 +85,26 @@ try {
     // images, to find ones left over from another build of the same version.
     const git = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf-8' });
     const commit = process.env.APP_COMMIT?.trim() || (git.status === 0 ? git.stdout.trim() : 'unknown');
-    fs.writeFileSync(path.join(electronOutDir, 'build-info.json'), `${JSON.stringify({ commit })}\n`);
-    console.log(`Building from commit ${commit}`);
+    // A release has the fingerprints of its images (scripts/image_manifest.py). Its own sha256
+    // goes into the app, so that a changed or missing list is noticed. Without the file this is
+    // a build from source, which uses images of the same version and commit.
+    const manifestFile = path.join(process.cwd(), '..', '..', 'deploy', 'image-manifest.json');
+    let manifest = '';
+    if (fs.existsSync(manifestFile)) {
+        const bytes = fs.readFileSync(manifestFile);
+        const { version } = JSON.parse(fs.readFileSync('package.json', 'utf-8'));
+        const listed = JSON.parse(bytes.toString('utf-8'));
+        if (listed.version !== version || listed.commit !== commit) {
+            console.error(
+                `CRITICAL: ${manifestFile} belongs to ${listed.version} (${listed.commit}), not to ` +
+                `${version} (${commit}). To build from source, delete it.`,
+            );
+            process.exit(1);
+        }
+        manifest = createHash('sha256').update(bytes).digest('hex');
+    }
+    fs.writeFileSync(path.join(electronOutDir, 'build-info.json'), `${JSON.stringify({ commit, manifest })}\n`);
+    console.log(`Building from commit ${commit}: ${manifest ? 'a release, with image fingerprints' : 'from source'}`);
 
     // 6b. Preload scripts run with sandbox: true, where require() can load
     // ONLY "electron" -- never a local file. tsc emits
@@ -129,11 +148,11 @@ try {
 
     // 7. The uninstaller runs the maintenance helper under plain Node
     // (ELECTRON_RUN_AS_NODE=1) from resources\maintenance -- outside app.asar,
-    // so it needs no asar support. It imports only factory-stack.
+    // so it needs no asar support. These are all the files it imports.
     const maintenanceDir = path.join(process.cwd(), 'dist', 'maintenance');
     fs.rmSync(maintenanceDir, { recursive: true, force: true });
     fs.mkdirSync(maintenanceDir, { recursive: true });
-    for (const jsFile of ['maintenance.js', 'factory-stack.js']) {
+    for (const jsFile of ['maintenance.js', 'factory-stack.js', 'image-manifest.js']) {
         fs.copyFileSync(path.join(electronOutDir, jsFile), path.join(maintenanceDir, jsFile));
     }
 

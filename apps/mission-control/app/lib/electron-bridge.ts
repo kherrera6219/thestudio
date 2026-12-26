@@ -30,8 +30,9 @@ export const IPC_CHANNELS = {
   FS_SHOW_OPEN: "fs:show-open-dialog",
   FS_SHOW_SAVE: "fs:show-save-dialog",
 
-  // 7D — App version (auto-update disabled)
+  // 7D — App version and updates
   UPDATER_GET_VERSION: "updater:get-version",
+  UPDATER_ACT: "updater:act",
 
   // 7F — Shell: open artifact output directory in system file manager
   SHELL_OPEN_ARTIFACT_DIR: "shell:openArtifactDir",
@@ -112,6 +113,29 @@ export type SupportFileResult = {
   contents: { name: string; about: string; missing: string | null }[];
 };
 
+/**
+ * What a page may ask about updates. `download` and `install` open a window in which the person
+ * agrees first; a page never says what is downloaded or installed.
+ */
+export const UPDATE_ACTIONS = ["status", "check", "on", "off", "download", "install", "page"] as const;
+export type UpdateAction = (typeof UPDATE_ACTIONS)[number];
+
+export type UpdateStatus = {
+  /** Look for a new version once a day. */
+  check: boolean;
+  checkedAt: string | null;
+  /** `current`: nothing newer. `ready`: downloaded and checked. `failed`: the notice was refused. */
+  state: "idle" | "checking" | "current" | "available" | "downloading" | "ready" | "failed";
+  version: string;
+  /** False for an app that was built from source. */
+  release: boolean;
+  newVersion: string | null;
+  /** False when the app cannot tell whether the update is genuine: then it only links to it. */
+  canInstall: boolean;
+  progress: number | null;
+  error: string | null;
+};
+
 // ── Type declaration for contextBridge API ──────────────────────────────────
 // `electron/preload.ts` exposes exactly this shape via contextBridge.
 declare global {
@@ -140,8 +164,9 @@ declare global {
         filters?: Array<{ name: string; extensions: string[] }>;
       }): Promise<string | null>;
 
-      // 7D — App version (auto-update disabled)
+      // 7D — App version and updates
       getAppVersion(): Promise<string>;
+      update(action: UpdateAction): Promise<UpdateStatus>;
 
       // 7F — Shell: open artifact directory in system file manager
       openArtifactDir(dirPath: string): Promise<void>;
@@ -259,12 +284,17 @@ export async function electronShowSaveDialog(options: {
 }
 
 // ── 7D: App version ─────────────────────────────────────────────────────────
-// Auto-update is disabled. Updates are delivered via the NSIS Windows installer.
 
 /** Returns the running app version (e.g. "0.1.0") or null in the browser. */
 export async function electronGetAppVersion(): Promise<string | null> {
   if (!isElectron() || !window.electronAPI) return null;
   return window.electronAPI.getAppVersion();
+}
+
+/** Ask about updates, or act on one. Null in the browser, which is updated with the services. */
+export async function electronUpdate(action: UpdateAction): Promise<UpdateStatus | null> {
+  if (!isElectron() || !window.electronAPI) return null;
+  return window.electronAPI.update(action);
 }
 
 // ── 7F: Shell — open artifact directory ─────────────────────────────────────

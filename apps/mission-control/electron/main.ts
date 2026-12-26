@@ -6,7 +6,6 @@ import os from "os";
 import path from "path";
 import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, session, shell } from "electron";
 import { setupTray, type TrayController } from "./tray";
-import { setupUpdater } from "./updater";  // version IPC only — auto-update disabled
 import { installCrashHandlers, lastCrashReport, recordProcessIncident } from "./diagnostics";
 import { LineSplitter, RotatingLog, tidyLogs } from "./app-log";
 import { healthAnswer, type HealthAnswer, type HealthItem } from "./health-source";
@@ -15,15 +14,19 @@ import { Masker, secretValues } from "./redact";
 import { makeSupportFile } from "./support-file";
 import { TlsRenewal, daysLeft } from "./tls-renewal";
 import { BackupMirror } from "./backup-mirror";
-import { IPC_CHANNELS, type SecondCopyAction, type VideoFileResult } from "../app/lib/electron-bridge";
+import { IPC_CHANNELS, UPDATE_ACTIONS, type SecondCopyAction, type UpdateAction, type VideoFileResult } from "../app/lib/electron-bridge";
 import { isConsolePage, isWebLink } from "./links";
 import { desktopC2paMount } from "./c2pa-certs";
+import { ManifestProblem, exactRef, manifestOverlay, readManifest, type ImageManifest } from "./image-manifest";
 import { desktopTlsMounts, tlsRoot } from "./tls-certs";
 import { runCommand, type RunOptions, type RunResult } from "./run-command";
 import { composeSecrets, protectSecrets, readBackendEnv, type SecretCipher } from "./secrets";
 import { readDrive, readServiceStates } from "./service-health";
 import { replaceKnownPasswords } from "./service-passwords";
 import { upgradeSettings } from "./settings-upgrade";
+import { Updater } from "./updater";
+import updateKeys from "./update-keys.json";
+import { Upgrade, outcomeWords } from "./upgrade";
 import { sentence, settingProblems } from "../app/lib/settings-check";
 import { clearPlaybackCopies, exportSource, playbackCopy, saveExport, saveVideo, videoSource } from "./video-files";
 import { generateEnvFile, releaseModelDefaults, upsertEnvValues, type LlmProviderKeys } from "./env-generator";
@@ -110,6 +113,8 @@ const GATEWAY_READYZ_URL =
 const BACKEND_STARTUP_TIMEOUT_MS = 20 * 60 * 1000;
 const HEALTH_POLL_MS = 15_000;
 const SECOND_COPY_POLL_MS = 60_000;
+/** The updater itself looks for a new version once a day at most. */
+const UPDATE_POLL_MS = 10 * 60_000;
 /** A missing second copy is brought up once a week, not every day. */
 const REMIND_MS = 7 * 24 * 60 * 60_000;
 /**
@@ -422,7 +427,7 @@ function runDocker(args: string[], options: Omit<RunOptions, "env"> = {}): Promi
 
 /** `docker compose` for the installed studio. Its output is logged only when it fails. */
 async function compose(args: string[]): Promise<boolean> {
-  const result = await runDocker([...composeBase(stackPaths()), ...args], { timeoutMs: DOCKER_COMPOSE_MS });
+  const result = await runDocker([...composeBase(serviceUpgrade().stack()), ...args], { timeoutMs: DOCKER_COMPOSE_MS });
   if (result.code !== 0) logLine(`docker compose ${args[0]} failed: ${result.output.trim().slice(-500)}`);
   return result.code === 0;
 }
@@ -494,24 +499,109 @@ function userDataEnvPath(): string {
   return path.join(app.getPath("userData"), "backend.env");
 }
 
+/** The Compose files of this app. */
 function stackPaths(): StackPaths {
-  return { deployDir: resourcesDeployDir(), envPath: userDataEnvPath() };
+  const imagesFile = imagesOverlayPath();
+  return {
+    deployDir: resourcesDeployDir(), envPath: userDataEnvPath(),
+    ...(fs.existsSync(imagesFile) ? { imagesFile } : {}),
+  };
+}
+
+/** Names each service's image by its fingerprint. Only there in a release. */
+function imagesOverlayPath(): string {
+  return path.join(app.getPath("userData"), "images.json");
+}
+
+function freeDiskBytes(): number {
+  const disk = fs.statfsSync(app.getPath("userData"));
+  return disk.bavail * disk.bsize;
+}
+
+/** Tells the person about a new version, and installs it when they want that (updater.ts). */
+function createUpdater(): Updater {
+  return new Updater({
+    version: app.getVersion(),
+    release: Boolean(buildInfo().manifest),
+    dataDir: app.getPath("userData"),
+    keys: updateKeys.keys,
+    fetch: (url, init) => fetch(url, init),
+    ask: async ({ yes, ...question }) => {
+      const options = { type: "question" as const, ...question, buttons: ["Not now", yes], defaultId: 0, cancelId: 0, noLink: true };
+      const { response } = mainWindow
+        ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options);
+      return response === 1;
+    },
+    notify: (title, body) => {
+      if (!Notification.isSupported()) return;
+      const notice = new Notification({ title, body });
+      notice.on("click", () => showMainWindow("/settings"));
+      notice.show();
+    },
+    openPage: (url) => void shell.openExternal(url),
+    isBusy: async () => (await currentWork()) !== "idle",
+    // The installer closes nothing by force when the app is already on its way out.
+    runInstaller: (file) => new Promise((resolve) => {
+      const installer = spawn(file, ["--updated"], { detached: true, stdio: "ignore" });
+      installer.once("error", (error) => resolve(error.message));
+      installer.once("spawn", () => {
+        installer.unref();
+        resolve("");
+        isQuitting = true;
+        app.quit();
+      });
+    }),
+    freeBytes: freeDiskBytes,
+    log: logLine,
+  });
+}
+
+/** Updates the services and goes back when that fails (upgrade.ts). */
+function serviceUpgrade(): Upgrade {
+  return new Upgrade({
+    dataDir: app.getPath("userData"),
+    envPath: userDataEnvPath(),
+    build: appBuild(),
+    stack: stackPaths,
+    docker: runDocker,
+    images: ensureImages,
+    protectKeys: () => protectBackendKeys(userDataEnvPath(), path.join(resourcesDeployDir(), "..", ".env.example")),
+    configure: async () => (await ensureBackendConfigured()) !== null,
+    start: startFactoryStack,
+    waitReady: waitUntilReady,
+    isReady: isBackendReady,
+    log: logLine,
+    progress: (text) => report({ detail: text, log: text, failed: false }),
+    freeBytes: freeDiskBytes,
+    // electron-builder's installer keeps itself there after every install.
+    ...(process.env.LOCALAPPDATA
+      ? { installerFile: path.join(process.env.LOCALAPPDATA, "mission-control-updater", "installer.exe") }
+      : {}),
+  });
 }
 
 function imageTag(): string {
   return imageTagForVersion(app.getVersion());
 }
 
-/** This app's version, and the git commit that scripts/build-electron.mjs wrote beside it. */
-function appBuild(): Build {
-  let commit: unknown;
+/** What scripts/build-electron.mjs wrote beside this file: the git commit, and the sha256 of
+ * the list of images when this is a release. */
+function buildInfo(): { commit?: unknown; manifest?: unknown } {
   try {
-    const file = path.join(__dirname, "build-info.json");
-    commit = (JSON.parse(fs.readFileSync(file, "utf-8")) as { commit?: unknown }).commit;
+    return JSON.parse(fs.readFileSync(path.join(__dirname, "build-info.json"), "utf-8")) as { commit?: unknown };
   } catch {
-    // Built without git: the version alone decides.
+    return {}; // Built without it: the version alone decides.
   }
-  return makeBuild(app.getVersion(), commit);
+}
+
+function appBuild(): Build {
+  return makeBuild(app.getVersion(), buildInfo().commit);
+}
+
+/** The fingerprints of this release's images, or null for an app that was built from source. */
+function releaseImages(): ImageManifest | null {
+  const { manifest } = buildInfo();
+  return readManifest(resourcesDeployDir(), typeof manifest === "string" ? manifest : "", appBuild());
 }
 
 /** The keys the person entered, or null when they closed the window: the app then quits. */
@@ -678,15 +768,93 @@ async function localImages(image: string, tag: string): Promise<LocalImage[]> {
   return found;
 }
 
+/** Downloads an image, showing how fast it goes. */
+async function pullImage(image: string, imgProgressText: string, fraction: number): Promise<RunResult> {
+  stepReport("images", `Downloading ${imgProgressText}…`, fraction, `pulling ${image}`);
+  const downloadStartTime = Date.now();
+  let lastBytes = 0;
+  let lastTime = downloadStartTime;
+
+  return runDocker(["pull", image], { onLine: (line) => {
+    // Parse layer progress for real-time throughput
+    const progress = parsePullProgress(line);
+    if (progress && progress.totalBytes > 0) {
+      const now = Date.now();
+      const deltaSec = (now - lastTime) / 1000;
+      if (deltaSec >= 0.5) {
+        const deltaBytes = Math.max(0, progress.currentBytes - lastBytes);
+        const bytesPerSec = deltaSec > 0 ? deltaBytes / deltaSec : 0;
+        const currentThroughput = formatThroughput(bytesPerSec);
+        const bytesProgress = `${formatBytes(progress.currentBytes)} / ${formatBytes(progress.totalBytes)}`;
+        lastBytes = progress.currentBytes;
+        lastTime = now;
+        report({
+          step: "images",
+          imageProgress: `${imgProgressText} (${Math.round((progress.currentBytes / progress.totalBytes) * 100)}%)`,
+          throughput: currentThroughput,
+          bytesProgress,
+        });
+      }
+    }
+
+    // Docker's per-layer progress is noisy; keep only milestone lines in the log view.
+    if (/Pull complete|Downloaded newer|Status:|digest:|error/i.test(line)) {
+      report({ log: line });
+    }
+  } });
+}
+
+/**
+ * The images of a release, by fingerprint. An image on the PC with the right name but another
+ * content does not have it, so the right one is downloaded beside it.
+ */
+async function ensureExactImages(manifest: ImageManifest): Promise<boolean> {
+  const has = async (ref: string) => (await askDocker(["image", "inspect", "--format", "{{.Id}}", ref])).code === 0;
+  for (const [index, image] of manifest.images.entries()) {
+    const ref = exactRef(image);
+    const fraction = index / manifest.images.length;
+    const text = `Image ${index + 1} of ${manifest.images.length}`;
+    if (await has(ref)) {
+      stepReport("images", `${text} already present.`, fraction, `present: ${ref}`);
+      continue;
+    }
+    const pulled = await pullImage(ref, text, fraction);
+    if (pulled.code !== 0 || !(await has(ref))) {
+      report({ step: "images", failed: true, detail: `Could not download ${image.image}.`,
+        log: pulled.output.trim().split("\n").slice(-3).join(" | ") });
+      return false;
+    }
+  }
+  const overlay = imagesOverlayPath();
+  fs.writeFileSync(`${overlay}.partial`, manifestOverlay(manifest));
+  fs.renameSync(`${overlay}.partial`, overlay);
+  stepReport("images", `All ${manifest.images.length} images ready.`, 1,
+    `all ${manifest.images.length} images have the fingerprints of release ${manifest.version}`);
+  return true;
+}
+
 /**
  * Makes sure every studio image of this build is present, downloading what is missing.
  * An image from another build never stands in for this one, whatever its name.
+ * A release goes by fingerprint; an app built from source by what the images say they are.
  */
 async function ensureImages(): Promise<boolean> {
   const tag = imageTag();
   const images = imagesToPull(tag);
   const build = appBuild();
   const localOnly = localImagesForced(process.env);
+  if (!localOnly) {
+    try {
+      const manifest = releaseImages();
+      if (manifest) return await ensureExactImages(manifest);
+      logLine("this app was built from source: images are matched by version and commit, not by fingerprint");
+    } catch (error) {
+      if (!(error instanceof ManifestProblem)) throw error;
+      report({ step: "images", failed: true, detail: error.message, log: error.message });
+      return false;
+    }
+  }
+  fs.rmSync(imagesOverlayPath(), { force: true });
   if (localOnly) logLine(`${LOCAL_IMAGES_SWITCH} is set: local images are used whatever build they are`);
   for (const [index, image] of images.entries()) {
     const fraction = index / images.length;
@@ -712,40 +880,8 @@ async function ensureImages(): Promise<boolean> {
       logLine(`not used: ${other.ref} is ${describeBuild(other.build)}, the app is ${describeBuild(build)}`);
     }
 
-    // 2. Download image with real-time throughput metrics
-    stepReport("images", `Downloading ${imgProgressText}…`, fraction, `pulling ${image}`);
-    const downloadStartTime = Date.now();
-    let lastBytes = 0;
-    let lastTime = downloadStartTime;
-
-    const pulled = await runDocker(["pull", image], { onLine: (line) => {
-      // Parse layer progress for real-time throughput
-      const progress = parsePullProgress(line);
-      if (progress && progress.totalBytes > 0) {
-        const now = Date.now();
-        const deltaSec = (now - lastTime) / 1000;
-        if (deltaSec >= 0.5) {
-          const deltaBytes = Math.max(0, progress.currentBytes - lastBytes);
-          const bytesPerSec = deltaSec > 0 ? deltaBytes / deltaSec : 0;
-          const currentThroughput = formatThroughput(bytesPerSec);
-          const bytesProgress = `${formatBytes(progress.currentBytes)} / ${formatBytes(progress.totalBytes)}`;
-          lastBytes = progress.currentBytes;
-          lastTime = now;
-          report({
-            step: "images",
-            imageProgress: `${imgProgressText} (${Math.round((progress.currentBytes / progress.totalBytes) * 100)}%)`,
-            throughput: currentThroughput,
-            bytesProgress,
-          });
-        }
-      }
-
-      // Docker's per-layer progress is noisy; keep only milestone lines in the log view.
-      if (/Pull complete|Downloaded newer|Status:|digest:|error/i.test(line)) {
-        report({ log: line });
-      }
-    } });
-
+    // 2. Download it
+    const pulled = await pullImage(image, imgProgressText, fraction);
     if (pulled.code !== 0) {
       const detail = found.length
         ? "The studio images on this PC are from another build and the right ones could not be downloaded. " +
@@ -859,8 +995,8 @@ async function warnIfStillDifferent(): Promise<void> {
   });
 }
 
-async function startFactoryStack(): Promise<boolean> {
-  for (const argv of stackCommands("up", stackPaths(), imageTag())) {
+async function startFactoryStack(stack: StackPaths): Promise<boolean> {
+  for (const argv of stackCommands("up", stack, imageTag())) {
     stepReport("start", "Starting services…", 0.2, "docker compose up");
     const result = await runDocker(argv, { onLine: (line) => report({ log: line }), timeoutMs: DOCKER_COMPOSE_MS });
     if (result.code !== 0) {
@@ -869,6 +1005,10 @@ async function startFactoryStack(): Promise<boolean> {
     }
   }
   stepReport("start", "Services started.", 1);
+  return waitUntilReady();
+}
+
+async function waitUntilReady(): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < BACKEND_STARTUP_TIMEOUT_MS) {
     if (await isBackendReady()) {
@@ -883,10 +1023,63 @@ async function startFactoryStack(): Promise<boolean> {
   return false;
 }
 
-/** Brings the backend up, showing the status window while it does. */
-async function ensureBackendReady(options: { interactive: boolean }): Promise<boolean> {
+let bringingUp: Promise<boolean> | null = null;
+
+/** Brings the backend up, once at a time: a second call waits for the first. */
+function ensureBackendReady(options: { interactive: boolean }): Promise<boolean> {
+  bringingUp ??= bringBackendUp(options).finally(() => { bringingUp = null; });
+  return bringingUp;
+}
+
+/** After a failed update: whether to stay on the older version. False: quit for the older app. */
+async function stayOnOlderVersion(upgrade: Upgrade): Promise<boolean> {
+  const failed = upgrade.wentBack();
+  if (!failed) return true;
+  const older = failed.from.version;
+  const installer = upgrade.previousInstaller();
+  const buttons = [`Stay on ${older}`, "Try the update again", ...(installer ? [`Put the ${older} app back`] : [])];
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    title: "The last update did not work",
+    message: `This app is version ${failed.to.version}, and the studio's services run on version ${older}.`,
+    detail:
+      `${failed.reason} Your data is as it was.\n\nTrying again makes a new safety copy first. ` +
+      (installer
+        ? `Putting the ${older} app back starts its installer; everything then fits together again.`
+        : `To have app and services fit together again, install version ${older}.`),
+    buttons,
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (response === 1) {
+    logLine("the person tries the update again");
+    upgrade.forgetFailure();
+  }
+  if (response === 2 && installer) {
+    logLine(`the person puts the ${older} app back`);
+    const problem = await shell.openPath(installer);
+    if (problem) {
+      dialog.showErrorBox("The installer did not start", `${problem}\n\nOpen it yourself: ${installer}`);
+      return true;
+    }
+    isQuitting = true;
+    app.quit();
+    return false;
+  }
+  return true;
+}
+
+/** Shows the status window while it works. */
+async function bringBackendUp(options: { interactive: boolean }): Promise<boolean> {
   stoppedOnPurpose = false;
+  const upgrade = serviceUpgrade();
+  if (app.isPackaged && options.interactive && !(await stayOnOlderVersion(upgrade))) return false;
   const { state, answer } = await gatewayState();
+  if (state === "ready" && upgrade.wentBack()) {
+    tray?.setHealth("running");
+    return true;
+  }
   if (state !== "silent") {
     const running = gatewayBuild(answer);
     const replace = app.isPackaged && shouldReplaceStack(appBuild(), running);
@@ -915,10 +1108,14 @@ async function ensureBackendReady(options: { interactive: boolean }): Promise<bo
   report({ title: "Starting theStudio", steps: STARTUP_STEPS, progress: 0 });
   try {
     if (!(await ensureDockerReady())) return false;
-    if (!(await ensureBackendConfigured())) return false;
-    if (!(await ensureImages())) return false;
-    if (!(await startFactoryStack())) return false;
-    await warnIfStillDifferent();
+    const outcome = await upgrade.run();
+    const said = outcomeWords(outcome, appBuild());
+    if (said) {
+      logLine(`${said.message} ${said.detail.replace(/\s+/g, " ")}`);
+      void dialog.showMessageBox({ type: outcome.result === "failed" ? "error" : "warning", ...said });
+    }
+    if (outcome.result === "failed") return false;
+    if (outcome.result === "started") await warnIfStillDifferent();
     tray?.setHealth("running");
     return true;
   } finally {
@@ -930,7 +1127,7 @@ async function stopFactory(): Promise<void> {
   stoppedOnPurpose = true;
   tray?.setBusy("Stopping studio…");
   logLine("stopping factory (containers kept, data kept)");
-  for (const argv of stackCommands("stop", stackPaths(), imageTag())) {
+  for (const argv of stackCommands("stop", serviceUpgrade().stack(), imageTag())) {
     await runDocker(argv, { onLine: logLine, timeoutMs: DOCKER_COMPOSE_MS });
   }
   tray?.setBusy(null);
@@ -1023,7 +1220,7 @@ async function supportFile() {
       appLog: () => appLog.tail(SUPPORT_LOG_BYTES),
       consoleLog: () => consoleLog.tail(SUPPORT_LOG_BYTES),
       serviceLogs: async () => {
-        const args = [...composeBase(stackPaths()), "logs", "--no-color", "--tail", "500"];
+        const args = [...composeBase(serviceUpgrade().stack()), "logs", "--no-color", "--tail", "500"];
         const { code, output } = await runDocker(args, { timeoutMs: DOCKER_QUESTION_MS });
         return code === 0 ? output.split(/\r?\n/).filter(Boolean) : null;
       },
@@ -1247,8 +1444,6 @@ async function createWindow(): Promise<void> {
 // ── App lifecycle ───────────────────────────────────────────────────────────
 
 app.whenReady().then(async () => {
-  setupUpdater();
-
   // The console never uses the camera, the microphone or the location.
   const allowedPermissions = new Set(["clipboard-sanitized-write", "fullscreen", "notifications"]);
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
@@ -1470,6 +1665,14 @@ app.whenReady().then(async () => {
     return { ...states, drive };
   });
 
+  // ── IPC: 7D Version and updates ─────────────────────────────────────────
+  handlePage(IPC_CHANNELS.UPDATER_GET_VERSION, () => app.getVersion());
+  const updater = createUpdater();
+  handlePage(IPC_CHANNELS.UPDATER_ACT, (_, action: unknown) => {
+    if (!UPDATE_ACTIONS.includes(action as UpdateAction)) throw new Error("unknown request");
+    return updater.act(action as UpdateAction);
+  });
+
   // ── IPC: 7E App info ────────────────────────────────────────────────────
   handlePage(IPC_CHANNELS.APP_PLATFORM, () => process.platform);
 
@@ -1541,6 +1744,11 @@ app.whenReady().then(async () => {
     // Soon as well: some people have the app open for minutes, never for an hour.
     setTimeout(certificates, CERTIFICATE_FIRST_MS);
     setInterval(certificates, CERTIFICATE_POLL_MS);
+    if (app.isPackaged) {
+      setInterval(() => {
+        updater.tick().catch((error) => logLine(`could not look for an update: ${String(error)}`));
+      }, UPDATE_POLL_MS);
+    }
   }
   startingUp = false;
   await createWindow();

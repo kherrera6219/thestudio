@@ -21,6 +21,8 @@ import {
   type SecondCopyAction,
   type SupportFileResult,
   type ExportRequest,
+  type UpdateAction,
+  type UpdateStatus,
   type VideoFileRequest,
   type VideoFileResult,
 } from "../app/lib/electron-bridge";
@@ -57,9 +59,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   showSaveDialog: (options: object): Promise<string | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.FS_SHOW_SAVE, options),
 
-  // ── 7D: App version (auto-update disabled; manual installer updates only) ─
+  // ── 7D: App version and updates ─────────────────────────────────────────
   getAppVersion: (): Promise<string> =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATER_GET_VERSION),
+
+  update: (action: UpdateAction): Promise<UpdateStatus> =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATER_ACT, action),
 
   // ── 7F: Shell — open artifact directory ─────────────────────────────────
   openArtifactDir: (dirPath: string): Promise<void> =>

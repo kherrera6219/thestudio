@@ -11,6 +11,7 @@ import path from "path";
 
 import { vi } from "vitest";
 
+import { createHash } from "crypto";
 import type { RunOptions, RunResult } from "../run-command";
 import type { ServiceStates } from "../health-source";
 import type { TrayActions } from "../tray";
@@ -44,8 +45,12 @@ export type Options = {
   /** backend.env as an earlier start left it. */
   configured?: string;
   secondCopy?: boolean;
-  /** Puts files in the app's folder before it starts. */
+  /** Writes files of an earlier start to the app's data folder. */
   before?: (data: string) => void;
+  /** The app is a release with this list of images (image-manifest.ts). */
+  manifest?: object;
+  /** Its list was changed after the app was built. */
+  damaged?: boolean;
 };
 
 export class FakeWindow extends EventEmitter {
@@ -99,6 +104,15 @@ export class FakeWindow extends EventEmitter {
   }
 }
 
+/** What the database says before and after an update (upgrade.ts). */
+function databaseAnswer(args: string[]): Partial<RunResult> {
+  const asked = args.at(-1) ?? "";
+  if (asked.includes("FROM pg_database ")) return { output: "~ulr" };
+  if (asked.includes("pg_database_size")) return { output: "~1000" };
+  if (asked.includes("df -Pk")) return { output: "~99999999" };
+  return {};
+}
+
 const folders: string[] = [];
 const processListeners = { uncaughtException: [] as unknown[], unhandledRejection: [] as unknown[] };
 const originalPlatform = process.platform;
@@ -119,12 +133,23 @@ export async function launch(options: Options = {}) {
   fs.mkdirSync(path.dirname(server), { recursive: true });
   fs.writeFileSync(server, "");
   fs.copyFileSync(path.join(__dirname, "..", "..", "..", "..", ".env.example"), path.join(resources, ".env.example"));
+  const buildInfo = path.join(__dirname, "..", "build-info.json");
+  if (options.manifest) {
+    const list = JSON.stringify(options.manifest);
+    fs.writeFileSync(path.join(resources, "deploy", "image-manifest.json"), options.damaged ? `${list} ` : list);
+    const manifest = createHash("sha256").update(list).digest("hex");
+    const read = fs.readFileSync.bind(fs);
+    vi.spyOn(fs, "readFileSync").mockImplementation(((file: fs.PathOrFileDescriptor, how: BufferEncoding) =>
+      file === buildInfo ? JSON.stringify({ commit: COMMIT, manifest }) : read(file, how)) as typeof fs.readFileSync);
+  }
   const data = path.join(paths.appData, "theStudio Console");
   options.before?.(data);
   if (options.configured !== undefined) {
     fs.mkdirSync(data, { recursive: true });
     fs.writeFileSync(path.join(data, "backend.env"), options.configured);
   }
+
+  options.before?.(data);
 
   Object.defineProperty(process, "platform", { value: options.platform ?? "win32", configurable: true });
   Object.defineProperty(process, "resourcesPath", { value: resources, configurable: true });
@@ -225,10 +250,10 @@ export async function launch(options: Options = {}) {
     },
   }));
 
-  vi.doMock("../health-source", async (original) => ({
-    ...(await original<object>()),
-    readServiceStates: async () => options.services?.() ?? null,
-  }));
+  const { services } = options;
+  if (services) {
+    vi.doMock("../service-health", async (original) => ({ ...(await original<object>()), readServiceStates: async () => services() }));
+  } else vi.doUnmock("../service-health");
 
   let started = false;
   vi.doMock("../run-command", () => ({
@@ -237,7 +262,7 @@ export async function launch(options: Options = {}) {
       if (args[0] === "pull") options.pullLines?.forEach((line) => run.onLine?.(line));
       if (args.includes("up")) started = true;
       const missingImage = args[1] === "inspect" ? { code: 1 } : {};
-      return { code: 0, output: "", missing: false, timedOut: false, ...missingImage, ...options.docker?.(args) };
+      return { code: 0, output: "", missing: false, timedOut: false, ...missingImage, ...databaseAnswer(args), ...options.docker?.(args) };
     },
   }));
 

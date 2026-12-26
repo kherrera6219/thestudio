@@ -178,6 +178,10 @@ or hangs, films close to their cap, and errors of the past day. It looks again e
   drive or in a synced folder, so that a broken PC does not take your films with it. The copy is not
   encrypted. How to use it on a new PC:
   [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md#on-a-new-pc-after-the-old-one-is-lost).
+- **Updates:** in the desktop app, **Settings → Updates** shows the version and whether there is a newer
+  one. Nothing is downloaded or installed before you say so, and the daily check can be switched off.
+  The studio copies its data before an update. If the new version does not start, the older one
+  comes back by itself.
 - **Windows notifications:** the desktop app tells you once when a service stops, the disk is nearly
   full, a job fails, the last backup is old or a spending cap is nearly used. Click one to open the
   page for it. **Settings → Windows notifications** switches them off.

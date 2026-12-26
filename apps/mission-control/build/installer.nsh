@@ -139,6 +139,51 @@ FunctionEnd
 
 !endif ; !BUILD_UNINSTALLER
 
+; A version without electron/upgrade.ts kept nothing to go back to, and the installer is about to remove it.
+; So this copies what the update needs for that (electron/upgrade.ts reads it): the Compose
+; files, the version and its own installer. Later versions keep these themselves
+; (upgrade\good), and nothing is copied. Runs as the person, before any elevation.
+!macro customInit
+  ${IfNot} ${UAC_IsInnerInstance}
+    Push $0
+    Push $1
+    Push $2
+    SetShellVarContext current
+    ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+    ReadRegStr $1 HKCU "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
+    ${If} $0 == ""
+      ReadRegStr $0 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+      ReadRegStr $1 HKLM "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
+    ${EndIf}
+    StrCpy $2 "$APPDATA\${PRODUCT_NAME}\upgrade"
+    ${If} $0 != ""
+    ${AndIf} $1 != ""
+    ${AndIf} ${FileExists} "$0\resources\deploy\docker-compose.yaml"
+    ${AndIfNot} ${FileExists} "$2\good\build.json"
+    ${AndIfNot} ${FileExists} "$2\installed\version.txt"
+      CreateDirectory "$2\installed\deploy"
+      ClearErrors
+      CopyFiles /SILENT "$0\resources\deploy\*.*" "$2\installed\deploy"
+      ${IfNot} ${Errors}
+        ${If} ${FileExists} "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+          CopyFiles /SILENT "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}" "$2\installed\installer.exe"
+        ${EndIf}
+        ; Last: it says that the copy is whole.
+        FileOpen $0 "$2\installed\version.txt" w
+        FileWrite $0 $1
+        FileClose $0
+      ${EndIf}
+      ClearErrors
+    ${EndIf}
+    ${If} $installMode == "all"
+      SetShellVarContext all
+    ${EndIf}
+    Pop $2
+    Pop $1
+    Pop $0
+  ${EndIf}
+!macroend
+
 !macro customInstall
   ; The uninstall shortcut passes the mode this copy was installed in, so it
   ; never asks about (or looks for) the other one.
@@ -283,9 +328,29 @@ FunctionEnd
   FindClose $0
 !macroend
 
+; An uninstall without a window (/S) keeps all data. For a test PC, or one that is given away,
+; /REMOVEDATA removes it, and /REMOVEBACKUPS as well the backups on this PC.
+!macro customUnInit
+  ${If} ${Silent}
+  ${AndIfNot} ${isUpdated}
+    ${GetParameters} $R0
+    ClearErrors
+    ${GetOptions} $R0 "/REMOVEDATA" $R1
+    ${IfNot} ${Errors}
+      StrCpy $FactoryRemoveData "1"
+      ClearErrors
+      ${GetOptions} $R0 "/REMOVEBACKUPS" $R1
+      ${IfNot} ${Errors}
+        StrCpy $FactoryRemoveBackups "1"
+      ${EndIf}
+    ${EndIf}
+    ClearErrors
+  ${EndIf}
+!macroend
+
 !macro customUnInstall
   ${ifNot} ${isUpdated}
-    ; Silent uninstalls (/S) never show the page: they keep data.
+    ; Silent uninstalls (/S) never show the page: they keep data, unless told (customUnInit).
     ${If} $FactoryRemoveData == "1"
       StrCpy $R9 "purge"
     ${Else}
@@ -326,6 +391,11 @@ FunctionEnd
     ${If} ${FileExists} "$INSTDIR\resources\app.asar.unpacked\.next\standalone\.next\server\route-cache\*.*"
       RMDir /r "$INSTDIR\resources\app.asar.unpacked\.next\standalone\.next\server\route-cache"
     ${EndIf}
+
+    ; The installer keeps a copy of itself (some 250 MB) that nothing else removes.
+    Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+    ${GetParent} "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}" $0
+    RMDir "$0"
 
     ${If} $R9 == "purge"
       DetailPrint "Removing application data in $R8"

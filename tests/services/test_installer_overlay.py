@@ -63,7 +63,7 @@ def test_installer_images_are_pinned_to_the_app_release() -> None:
 
 def test_release_publishes_every_image_the_installed_app_pulls() -> None:
     release = yaml.safe_load(RELEASE.read_text(encoding="utf-8"))
-    matrix = release["jobs"]["publish-images"]["strategy"]["matrix"]["include"]
+    matrix = release["jobs"]["images"]["strategy"]["matrix"]["include"]
     published = {entry["service"] for entry in matrix}
 
     overlay_images = {
@@ -90,7 +90,7 @@ def test_release_waits_for_every_check_before_it_publishes() -> None:
     assert called["tests"].endswith("/ci.yml")
     assert called["security"].endswith("/security.yml")
     assert called["staging-live-gate"].endswith("/live-stack-gate.yml")
-    for job in ("publish-images", "release"):
+    for job in ("images", "publish"):
         assert {"tests", "security", "staging-live-gate"} <= set(jobs[job]["needs"]), job
 
 

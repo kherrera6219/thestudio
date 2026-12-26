@@ -67,6 +67,10 @@ data-processing commitments apply; the operator must accept them.
 The support file (**Settings → Support file**) is saved on this PC and sent nowhere. It holds no
 keys, titles, scripts, prompts, names or email addresses.
 
+Once a day the desktop app reads one public file on GitHub to see whether there is a new version.
+The request says nothing about you, the PC or your productions; GitHub sees the internet address
+it comes from. **Settings → Updates** switches it off.
+
 Nothing else leaves the machine unless the operator configures it (for example a pager
 webhook or an external log store).
 

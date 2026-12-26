@@ -1,7 +1,7 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
@@ -191,10 +191,11 @@ the threshold, recovery within 60 s. Evidence goes to
 
 | Workflow | Jobs |
 |---|---|
-| `ci.yml` | Lint and test (API type sync, schemas, production audit, docs validation, ruff, console lint, Vitest, build, Lighthouse budget, Playwright, pytest with coverage), Docker build and blocking Trivy scan per image, Electron smoke, PowerShell script tests on Windows, SBOM, agent model inventory, release trust gate. Performance smoke runs on pushes to `main` and on demand |
+| `ci.yml` | Lint and test (API type sync, schemas, production audit, docs validation, ruff, console lint, Vitest, build, Lighthouse budget, Playwright, pytest with coverage), Docker build, size limit and blocking Trivy scan per image, Electron smoke, PowerShell script tests on Windows, SBOM, agent model inventory, release trust gate. Performance smoke runs on pushes to `main` and on demand |
 | `codeql.yml` | CodeQL for Python and JavaScript/TypeScript on pull requests, `main` and weekly. GitHub's own default setup for CodeQL must be off |
 | `security.yml` | Python and Node dependency audit, SAST, licences, Trivy, gitleaks |
 | `live-stack-gate.yml` | Starts the stack and runs the live production flow test; the live sample film, in a job of its own; the OWASP ZAP scan of the API, also in its own job; and the spend cap race tests with 10,000 reservations per cap (`STUDIO_SPEND_RACE_ROUNDS=1250`; the ordinary run does 100 rounds); every night, on demand, or called by release |
 | `paid-smoke.yml` | One paid 15-second film. Only by hand, with a typed confirmation, in the `paid-smoke` environment |
 | `qualification.yml` | Weekly: stack readiness, operator route auth matrix, qualification and DORA summaries |
-| `release.yml` | On signed `v*` tags: runs `ci.yml`, `security.yml` and the live gate, then publishes and signs `thestudio-*` images and the Windows installer behind the `staging` and `production` environments |
+| `release.yml` | On signed `v*` tags: runs `ci.yml`, `security.yml` and the live gate, then builds and signs the images without a name, builds the installer, runs `windows-installer.yml` on it, and publishes everything as the last step, behind the `staging` and `production` environments. A candidate (`v2.5.0-rc.1`) is a pre-release and replaces nothing |
+| `windows-installer.yml` | On Windows: install without a window, start, update over the released version, uninstall, remove data; checks files, shortcuts, registry and kept data. By hand, or called by release. With Docker: [WINDOWS_RELEASE_CHECKLIST.md](WINDOWS_RELEASE_CHECKLIST.md) |

@@ -274,6 +274,9 @@ jobs:
           load: true
           tags: ${{ env.IMAGE_TAG }}
 
+      - name: Refuse an image that grew too large
+        run: python3 scripts/check_image_size.py "${{ matrix.service }}" "${IMAGE_TAG}"
+
       # Twice: once for the Security tab, whatever it finds, then once to block on it.
       - name: Scan container image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

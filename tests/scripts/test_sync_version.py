@@ -98,7 +98,7 @@ def test_every_built_image_is_labelled() -> None:
             assert line in last_stage, (name, line)
 
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text("utf-8"))
-    steps = release["jobs"]["publish-images"]["steps"]
+    steps = release["jobs"]["images"]["steps"]
     args = next(step["with"] for step in steps if step.get("id") == "build")["build-args"]
     assert "APP_VERSION=" in args and "APP_COMMIT=" in args
 

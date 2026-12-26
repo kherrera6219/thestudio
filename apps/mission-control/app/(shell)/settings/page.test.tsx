@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DialogProvider } from "../../components/dialog-provider";
-import type { BackupMirrorStatus } from "../../lib/electron-bridge";
+import type { BackupMirrorStatus, UpdateAction, UpdateStatus } from "../../lib/electron-bridge";
 import type { MediaCleanupPreview, SettingsCheck, StudioBackup, StudioBackups, StudioProviders, StudioUpkeep, UpkeepTask } from "../../lib/api-client";
 import { AT } from "../../lib/test/fixtures";
 import { later, refuse, serve, unreachable } from "../../lib/test/gateway";
@@ -526,6 +526,57 @@ describe("backups that make themselves", () => {
   });
 });
 
+describe("updates", () => {
+  const status = (over: Partial<UpdateStatus> = {}): UpdateStatus => ({
+    check: true, checkedAt: AT, state: "current", version: "2.4.0", release: true, newVersion: null, canInstall: false,
+    progress: null, error: null, ...over,
+  });
+  const desktop = (answers: Partial<Record<UpdateAction, () => Promise<UpdateStatus>>>) => {
+    const update = vi.fn((action: UpdateAction) => (answers[action] ?? answers.status!)());
+    window.electronAPI = { update, secondCopy: async () => null } as unknown as typeof window.electronAPI;
+    settings();
+    return { update, box: panel("Updates") };
+  };
+  afterEach(() => { delete window.electronAPI; });
+
+  it("leaves updates to the desktop app in a browser", async () => {
+    settings();
+    expect(await panel("Updates").findByText(/The desktop app looks for updates/)).toBeVisible();
+    expect(panel("Updates").queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("goes from an update to its download and its installation, each on its own button", async () => {
+    const found = { newVersion: "2.5.0", canInstall: true };
+    const { update, box } = desktop({
+      status: async () => status(),
+      check: async () => status({ ...found, state: "available" }),
+      download: async () => status({ ...found, state: "ready" }),
+      install: async () => status({ ...found, state: "ready", error: "The installer did not start: no" }),
+    });
+    expect(await box.findByText("Up to date")).toBeVisible();
+    await userEvent.click(box.getByRole("button", { name: "Check now" }));
+    expect(await box.findByText(/asked again before it is installed/)).toBeVisible();
+    await userEvent.click(box.getByRole("button", { name: "Download" }));
+    await userEvent.click(await box.findByRole("button", { name: "Install" }));
+    expect(await box.findByText(/The installer did not start/)).toBeVisible();
+    expect(update.mock.calls.flat().filter((action) => action !== "status")).toEqual(["check", "download", "install"]);
+  });
+
+  it("only links to an update it cannot check, and can be switched off", async () => {
+    const { update, box } = desktop({
+      status: async () => status({ state: "available", newVersion: "2.5.0", release: false }),
+      off: async () => status({ check: false }),
+    });
+    expect(await box.findByText(/cannot check whether it is genuine/)).toBeVisible();
+    expect(box.getByText(/Built on a PC from source/)).toBeVisible();
+    expect(box.queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
+    await userEvent.click(box.getByRole("button", { name: "See what is new" }));
+    expect(update).toHaveBeenCalledWith("page");
+    await userEvent.click(box.getByRole("checkbox", { name: "Look for a new version once a day" }));
+    await waitFor(() => expect(box.getByRole("checkbox")).not.toBeChecked());
+  });
+});
+
 describe("the second copy", () => {
   const status = (over: Partial<BackupMirrorStatus> = {}): BackupMirrorStatus => ({
     folder: null, state: "none", lastOkAt: null, newestAt: null, error: null, overdueDays: 0, declined: false,
@@ -533,7 +584,7 @@ describe("the second copy", () => {
   });
   const desktop = (answers: Record<string, () => Promise<BackupMirrorStatus>>) => {
     const secondCopy = vi.fn((action: string) => (answers[action] ?? answers.status)());
-    window.electronAPI = { getAppVersion: async () => "2.5.0", secondCopy } as unknown as typeof window.electronAPI;
+    window.electronAPI = { update: async () => null, secondCopy } as unknown as typeof window.electronAPI;
     settings();
     return secondCopy;
   };
@@ -714,13 +765,12 @@ describe("look and maintenance", () => {
     let told = true;
     const notificationsEnabled = vi.fn(async (wanted?: boolean) => (told = wanted ?? told));
     window.electronAPI = {
-      getAppVersion: async () => "2.4.0",
+      update: async () => null,
       openArtifactDir,
       makeSupportFile,
       notificationsEnabled,
     } as unknown as typeof window.electronAPI;
     settings({ "GET /v1/maintenance/backups": backups({ backups: [saved()] }) });
-    expect(await screen.findByText("2.4.0")).toBeVisible();
     await userEvent.click(await screen.findByRole("button", { name: "Open the backup folder" }));
     expect(openArtifactDir).toHaveBeenCalledWith("C:\\Backups");
 

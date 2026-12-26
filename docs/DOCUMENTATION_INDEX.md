@@ -72,6 +72,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.10 | 2026-12-26 | Canonical |
 | TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.5 | 2026-12-26 | Canonical |
 | TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.1 | 2026-12-24 | Canonical |
+| TS-1.14 | [Windows Release Checklist](WINDOWS_RELEASE_CHECKLIST.md) | 2.0 | 2026-12-26 | Canonical |
 
 ### 2. Architecture
 
@@ -86,10 +87,10 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.3 | 2026-12-26 | Canonical |
-| TS-3.02 | [API Reference](api/README.md) | 2.2 | 2026-12-26 | Canonical |
+| TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.4 | 2026-12-26 | Canonical |
+| TS-3.02 | [API Reference](api/README.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.13 | 2026-12-26 | Canonical |
-| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 3.0 | 2026-12-26 | Canonical |
+| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 3.1 | 2026-12-26 | Canonical |
 | TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.5 | 2026-12-26 | Canonical |
 | TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.2 | 2026-12-25 | Canonical |
 | TS-3.07 | [Schema Registry and Versioning](SCHEMA_REGISTRY_AND_VERSIONING.md) | 2.1 | 2026-12-25 | Canonical (Governance) |
@@ -99,8 +100,8 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-4.01 | [Orchestrator Service — `main.py` Reference](ORCHESTRATOR_MAIN.md) | 2.11 | 2026-12-26 | Canonical |
-| TS-4.02 | [Storage Layer Reference](STORAGE_LAYER.md) | 2.9 | 2026-12-26 | Canonical |
+| TS-4.01 | [Orchestrator Service — `main.py` Reference](ORCHESTRATOR_MAIN.md) | 2.12 | 2026-12-26 | Canonical |
+| TS-4.02 | [Storage Layer Reference](STORAGE_LAYER.md) | 2.10 | 2026-12-26 | Canonical |
 | TS-4.03 | [Supporting Modules Reference](SUPPORTING_MODULES.md) | 2.14 | 2026-12-26 | Canonical |
 | TS-4.04 | [LLM Delegation Layer](LLM_DELEGATION.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-4.05 | [LLM Safety Checks](LLM_SAFETY_AND_DOCUMENT_PARSER.md) | 2.0 | 2026-12-21 | Canonical |
@@ -135,7 +136,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-6.02 | [AGENTS.md — theStudio](../AGENTS.md) | 2.15 | 2026-12-26 | Canonical |
 | TS-6.03 | [Developer Guide](DEVELOPER_GUIDE.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-6.04 | [Developer Onboarding Guide](DEVELOPER_ONBOARDING_GUIDE.md) | 2.2 | 2026-12-26 | Canonical |
-| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.7 | 2026-12-26 | Canonical |
+| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.8 | 2026-12-26 | Canonical |
 | TS-6.06 | [Documentation Standards](DOCUMENTATION_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.07 | [Diagram Standards](DIAGRAM_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.08 | [Definition of Done — theStudio](codex/DEFINITION_OF_DONE.md) | 2.1 | 2026-12-26 | Canonical |
