@@ -53,6 +53,7 @@ media = importlib.import_module("orchestrator.studio_generation")
 models = importlib.import_module("orchestrator.models")
 object_store = importlib.import_module("orchestrator.object_store")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_jobs = importlib.import_module("orchestrator.storage_jobs")
 storage_core = importlib.import_module("orchestrator.storage_core")
 studio_render = importlib.import_module("orchestrator.studio_render")
 
@@ -180,7 +181,7 @@ class _Api:
 
     async def run_ends(self, pid: str) -> None:
         """Wait for the production run that the last call started."""
-        await orchestrator.app.state.studio_pipelines[pid]
+        await orchestrator.app.state.studio_tasks[pid]
 
 
 def _is_json(response: httpx.Response) -> bool:
@@ -266,11 +267,8 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
         "protocol_ready": True,
         "protocol_error": None,
         "db_error": None,
-        "studio_busy": {},
-        "studio_pipelines": {},
-        "studio_renders": {},
-        "studio_shoots": {},
-        "maintenance_job": None,
+        "job_keeper": None,
+        "studio_tasks": {},
         "maintenance_task": None,
     }.items():
         monkeypatch.setitem(orchestrator.app.state._state, name, value)
@@ -396,6 +394,13 @@ async def _from_idea_to_master(api: _Api) -> str:
 
     progress = f"GET {PRODUCTION}/produce"
     await on(progress, "not started")
+    broken = storage_jobs.claim(orchestrator.SETTINGS, pid, "pipeline", owner="another process")
+    storage_jobs.renew(orchestrator.SETTINGS, broken, step="filming the shots")
+    await on(f"GET {PRODUCTION}", "being made")
+    storage_jobs.finish(
+        orchestrator.SETTINGS, broken, "interrupted", error="theStudio was shut down"
+    )
+    await on(f"GET {PRODUCTION}", "interrupted")
     await on(produce, "started", status=202, json={"vault": {"k": "v"}})
     await on(progress, "running")
     await api.run_ends(pid)
@@ -827,9 +832,10 @@ async def _maintenance(api: _Api) -> None:
     await api(restore, "started", status=202, json={"name": made["backups"][0]["name"]})
     await state.maintenance_task
     assert (await api(backups, "restored"))["job"]["status"] == "finished"
-    state.studio_busy["p1"] = "shoot"
+    pid = sp.list_productions(None)[0]["production_id"]
+    shoot = storage_jobs.claim(orchestrator.SETTINGS, pid, "shoot", owner="another process")
     await api(restore, "a production is busy", status=409, json={"name": "x"})
-    state.studio_busy.clear()
+    storage_jobs.finish(orchestrator.SETTINGS, shoot, "finished")
     await api.client.post(
         "/v1/maintenance/restore", json={"name": "../x"}, headers={"x-api-key": ADMIN}
     )

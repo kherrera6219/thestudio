@@ -65,7 +65,7 @@ async def _job(
     return asset, None
 
 
-@activity.step("POST_SUPERVISOR")
+@activity.step("POST_SUPERVISOR", doing="making the sound")
 async def run_sound(
     settings: Any,
     production_id: str,

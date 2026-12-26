@@ -78,6 +78,8 @@ describe("producer helpers", () => {
     expect(at("brief_locked")).toContain("under $20.00");
     expect(at("brief_locked", { shots: 9 })).toContain("9 shots, about $12.50");
     expect(at("in_production", { running: true })).toContain("We're shooting");
+    expect(at("in_production", { interrupted: true })).toContain("we pick up from there");
+    expect(at("in_production", { interrupted: true, running: true })).toContain("We're shooting");
     expect(at("in_production", { artWaiting: 2 })).toContain("2 reference images");
     expect(at("in_production", { stopped: true })).toContain("stopped");
     expect(at("in_production", { stopped: true, notesWaiting: true })).toContain("until you agree");

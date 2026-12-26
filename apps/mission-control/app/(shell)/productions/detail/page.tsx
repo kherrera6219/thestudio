@@ -138,8 +138,11 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   const creative = production.metadata.direction as StudioCreativePlan | undefined;
   const notesWaiting = status === "in_production" && run?.notes_waiting === true;
   const waiting = status === "in_production" && !running && !notesWaiting;
-  const waitingArt = waiting ? artDecisions(production.metadata.pipeline) : [];
-  const missing = waiting ? missingReferences(production.metadata.pipeline) : [];
+  // The studio went away in the middle of the last run, so what earlier runs reported is old.
+  const interrupted = waiting ? (production.interrupted_run ?? null) : null;
+  const deciding = waiting && !interrupted;
+  const waitingArt = deciding ? artDecisions(production.metadata.pipeline) : [];
+  const missing = deciding ? missingReferences(production.metadata.pipeline) : [];
 
   const produce = (redoReferences: string[] = [], filmWithout: string[] = []) =>
     act("produce", async () => {
@@ -194,6 +197,7 @@ function ProductionDetail({ productionId }: { productionId: string }) {
               running={running}
               stopped={run !== null && !running}
               notesWaiting={notesWaiting}
+              interrupted={interrupted}
               waitingArt={waitingArt}
               missing={missing}
               cap={cap ?? ""}

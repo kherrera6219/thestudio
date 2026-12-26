@@ -18,7 +18,7 @@ from ...studio import activity, rights
 from ...studio import script as sc
 from ...studio.direction import directed_brief
 from .._deps import MUTATION_AUTH_DEP
-from ._jobs import claim, release_claim
+from ._jobs import holding
 from ._shared import ONE_MODE_DEP, call, route_id, with_vault
 
 router = APIRouter()
@@ -60,12 +60,9 @@ async def write_script(
     brief_dict = {"title": current["title"], **(current["brief"] or {})}
     # Held like a shoot: two writers would pay twice, and a shoot must not start on a
     # shot plan that is about to be replaced.
-    claim(request.app, pid, "script")
-    try:
+    async with holding(request.app, pid, "script"):
         with activity.for_production(pid):
             return await _write_script(request, pid, payload, current, brief_dict)
-    finally:
-        release_claim(request.app, pid, "script")
 
 
 async def _creative_plan(

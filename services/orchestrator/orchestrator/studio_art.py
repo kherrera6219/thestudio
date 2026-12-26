@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import storage_productions as sp
-from . import studio_intake, studio_render
+from . import studio_intake, studio_render, work_pools
 from .studio import art
 from .studio.brief import ProductionBrief
 from .studio.shoot import ReferenceJob
@@ -33,7 +33,7 @@ async def review_reference(
     model = ""
     if uri.startswith("s3://"):
         try:
-            data = await asyncio.to_thread(studio_render.load_bytes, settings, uri)
+            data = await work_pools.media(studio_render.load_bytes, settings, uri)
         except Exception:
             data = b""
         if data:

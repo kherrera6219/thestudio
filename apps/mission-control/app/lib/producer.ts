@@ -155,7 +155,7 @@ export function scriptStatus(metadata: Record<string, unknown>): string {
 /** What the Producer tells the person once the brief is locked. */
 export function producerUpdate(
   production: Pick<StudioProductionDetail, "status" | "cost_estimate_usd" | "cost_cap_usd">,
-  state: { shots: number; running: boolean; stopped: boolean; artWaiting: number; notesWaiting?: boolean },
+  state: { shots: number; running: boolean; stopped: boolean; artWaiting: number; notesWaiting?: boolean; interrupted?: boolean },
 ): string {
   const cap = usd(production.cost_cap_usd);
   switch (production.status) {
@@ -173,6 +173,9 @@ export function producerUpdate(
       }
       if (state.running) {
         return "We're shooting. I'll keep this page up to date, and you don't need to stay on it.";
+      }
+      if (state.interrupted) {
+        return "The studio stopped in the middle of the last run. What was made is safe, and we pick up from there.";
       }
       return state.stopped
         ? "The shoot has stopped before the cut was finished. The open notes on this page say why. Carry on when you're ready and we pick up from what is already made."

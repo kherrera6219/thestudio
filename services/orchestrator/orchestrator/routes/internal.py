@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .. import studio_backup
+from .. import job_keeper, storage_jobs, studio_backup, work_pools
 from ..auth import AuthContext
 from ..llm_delegation import get_provider_health_summary
 from ..models import (
@@ -64,29 +64,56 @@ class RestoreRequest(BaseModel):
     name: str = Field(max_length=100)
 
 
-def _start_maintenance(app: Any, kind: str, work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+async def _start_maintenance(
+    app: Any, kind: str, work: Callable[[], dict[str, Any]]
+) -> dict[str, Any]:
     """Run a backup or a restore in the background, one at a time."""
-    current = getattr(app.state, "maintenance_job", None)
-    if current and current["status"] == "running":
-        raise HTTPException(status_code=409, detail=f"a {current['kind']} is already running")
-    job: dict[str, Any] = {"kind": kind, "status": "running", "result": None, "error": None}
-    app.state.maintenance_job = job
+    keeper = job_keeper.keeper(app)
+    try:
+        held = await keeper.claim(None, kind)
+    except job_keeper.ShuttingDown as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except storage_jobs.JobBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     async def _run() -> None:
         try:
-            job["result"] = await asyncio.to_thread(work)
-            job["status"] = "finished"
+            result = await work_pools.maintenance(work)
+        except asyncio.CancelledError:
+            await keeper.end_cancelled(held)
+            raise
         except Exception as exc:
             LOGGER.exception("the %s failed", kind)
-            job["error"] = (
+            error = (
                 str(exc)
                 if isinstance(exc, studio_backup.BackupError)
                 else f"the {kind} stopped ({type(exc).__name__}); the service log has details"
             )
-            job["status"] = "failed"
+            await keeper.end(held, "failed", error)
+        else:
+            await keeper.end(held, "finished", result=result)
 
-    app.state.maintenance_task = asyncio.create_task(_run(), name=f"studio-{kind}")
-    return dict(job)
+    held.task = asyncio.create_task(_run(), name=f"studio-{kind}")
+    app.state.maintenance_task = held.task
+    return {"kind": kind, "status": "running", "result": None, "error": None}
+
+
+async def _maintenance_job(app: Any) -> dict[str, Any] | None:
+    """The backup or restore that runs, or that ran last."""
+    # One that runs here is answered from memory: a restore holds every table for a while.
+    here = [h.job.kind for h in job_keeper.keeper(app).held.values() if not h.job.production_id]
+    if here:
+        return {"kind": here[0], "status": "running", "result": None, "error": None}
+    job = await asyncio.to_thread(storage_jobs.last_maintenance, app.state.settings)
+    if job is None:
+        return None
+    status = "failed" if job["status"] in {"interrupted", "stopped"} else job["status"]
+    return {
+        "kind": job["kind"],
+        "status": status,
+        "result": job["result"],
+        "error": job["error"],
+    }
 
 
 @router.get("/internal/maintenance/backups")
@@ -94,8 +121,8 @@ async def list_backups(request: Request, _: AuthContext = INTERNAL_AUTH_DEP) -> 
     """The backups on this PC, and the backup or restore that ran last."""
     return {
         "folder": studio_backup.shown_folder(),
-        "backups": await asyncio.to_thread(studio_backup.list_backups),
-        "job": getattr(request.app.state, "maintenance_job", None),
+        "backups": await work_pools.maintenance(studio_backup.list_backups),
+        "job": await _maintenance_job(request.app),
     }
 
 
@@ -103,7 +130,7 @@ async def list_backups(request: Request, _: AuthContext = INTERNAL_AUTH_DEP) -> 
 async def trigger_backup(request: Request, _: AuthContext = INTERNAL_AUTH_DEP) -> dict[str, Any]:
     """Start copying the database and all media to the backup folder."""
     app = request.app
-    return _start_maintenance(
+    return await _start_maintenance(
         app, "backup", lambda: studio_backup.create_backup(app.state.settings)
     )
 
@@ -114,10 +141,6 @@ async def trigger_restore(
 ) -> dict[str, Any]:
     """Start bringing the studio back to a backup. Nothing else may be running."""
     app = request.app
-    if getattr(app.state, "studio_busy", None):
-        raise HTTPException(
-            status_code=409, detail="a production is still being worked on; restore when it is done"
-        )
-    return _start_maintenance(
+    return await _start_maintenance(
         app, "restore", lambda: studio_backup.restore_backup(app.state.settings, payload.name)
     )

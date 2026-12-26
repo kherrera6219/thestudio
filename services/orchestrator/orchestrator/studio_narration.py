@@ -34,7 +34,7 @@ def _have_lines(assets: list[dict[str, Any]]) -> set[str]:
     }
 
 
-@activity.step("POST_SUPERVISOR")
+@activity.step("POST_SUPERVISOR", doing="recording the narration")
 async def run_narration(
     settings: Any,
     production_id: str,

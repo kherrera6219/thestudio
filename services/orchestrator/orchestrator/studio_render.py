@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
-from . import sample_mode
+from . import sample_mode, work_pools
 from . import storage_productions as sp
 from .studio import activity, art, edit, episode, feature, provenance, routing
 from .studio import shoot as shoot_rules
@@ -108,7 +108,7 @@ class HttpRenderClient:
                 job = f"{self.base_url}/jobs/{opened.json()['job_id']}"
                 try:
                     for name, uri in sources.items():
-                        data = await asyncio.to_thread(load, uri)
+                        data = await work_pools.media(load, uri)
                         sent = await client.put(
                             f"{job}/inputs/{name}", content=data, headers=headers
                         )
@@ -317,10 +317,10 @@ async def _render_to_file(
     cache = cache if cache is not None else {}
     for name, uri in sources.items():
         if name not in cache:
-            data = await asyncio.to_thread(load_bytes, settings, uri)
+            data = await work_pools.media(load_bytes, settings, uri)
             cache[name] = base64.b64encode(data).decode("ascii")
     result = await client.render({"spec": spec, "inputs": {n: cache[n] for n in sources}})
-    await asyncio.to_thread(Path(path).write_bytes, base64.b64decode(result["master_b64"]))
+    await work_pools.media(Path(path).write_bytes, base64.b64decode(result["master_b64"]))
     return result
 
 
@@ -333,7 +333,7 @@ async def _store_manifest(
 ) -> dict[str, Any]:
     """Store the provenance manifest; return what the master's record says about it."""
     body = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
-    saved = await asyncio.to_thread(
+    saved = await work_pools.media(
         _put, settings, production_id, "provenance", body, "application/json", "json"
     )
     return {
@@ -354,7 +354,7 @@ async def _store_captions(
     """Store the captions as a file of their own; return its asset id."""
     if not captions:
         return None
-    saved = await asyncio.to_thread(
+    saved = await work_pools.media(
         _put,
         settings,
         production_id,
@@ -415,7 +415,7 @@ async def _render_master(
     with tempfile.TemporaryDirectory(prefix="studio-master-") as scratch:
         master_path = str(Path(scratch) / "master.mp4")
         result = await _render_to_file(settings, client, spec, sources, cache, master_path)
-        stored = await asyncio.to_thread(
+        stored = await work_pools.media(
             _put_file, settings, production_id, "master", master_path, "video/mp4", "mp4"
         )
     measurements = dict(result.get("measurements") or {})
@@ -560,6 +560,7 @@ async def _render_trailer(
     "RENDER_WRANGLER",
     "TECHNICAL_QC",
     "PACKAGER",
+    doing="cutting the film together",
 )
 async def run_render(
     settings: Any,

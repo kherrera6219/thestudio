@@ -562,7 +562,19 @@ export type StudioShot = {
 
 export type StudioScene = { id: string; title: string; summary?: string; shots: StudioShot[] };
 
+/** The last run broke off because the studio stopped, and nothing has run since. */
+export type StudioInterruptedRun = {
+  kind: string;
+  /** What it was doing, in words that fit after "while". */
+  step: string | null;
+  at: string;
+  reason: string;
+  message: string;
+};
+
 export type StudioProductionDetail = StudioProduction & {
+  running_job?: { kind: string; step: string | null; started_at: string } | null;
+  interrupted_run?: StudioInterruptedRun | null;
   brief: Record<string, unknown>;
   cost_estimate_usd: number | null;
   cost_remaining_usd: number | null;

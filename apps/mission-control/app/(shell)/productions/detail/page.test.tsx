@@ -295,6 +295,27 @@ describe("while it is in production", () => {
     expect(screen.getByRole("progressbar", { name: "Share of the cap spent" })).toHaveValue(95);
   });
 
+  it("says when the last run was interrupted, and carries on", async () => {
+    const interrupted_run = {
+      kind: "pipeline",
+      step: "filming the shots",
+      at: "2026-12-26T08:00:00Z",
+      reason: "theStudio was shut down",
+      message: "The last run was interrupted while filming the shots: theStudio was shut down.",
+    };
+    // What an earlier run waited for no longer matters.
+    const old = decisions({ reference: "location:Harbour", missing: true, reason: "no model answered" });
+    const server = open({ ...shooting(old), interrupted_run }, stopped);
+    const note = await screen.findByText(/It broke off while filming the shots/);
+    expect(note).toHaveTextContent(/theStudio was shut down\). Nothing is lost; press Carry on/);
+    expect(screen.getByText("The last run was interrupted")).toBeVisible();
+    expect(screen.getByText(/we pick up from there/)).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Missing references" })).not.toBeInTheDocument();
+    await userEvent.click(await button("Carry on"));
+    await waitFor(() => expect(server.sent(`POST ${PATH}/produce`)).toEqual([{}]));
+    expect(screen.queryByText("The last run was interrupted")).not.toBeInTheDocument();
+  });
+
   it("follows the run until the cut is ready", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = open(shooting(), { [`GET ${PATH}/produce`]: run({ running: true }) });

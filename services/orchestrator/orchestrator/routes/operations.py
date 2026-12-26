@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from .. import storage, storage_productions
+from .. import storage, storage_jobs, storage_productions
 from ..agent_integrations import build_agent_integration_record, build_agent_integrations_snapshot
 from ..agent_registry import AgentDefinition, active_roster
 from ..auth import AuthContext
@@ -208,10 +208,12 @@ def _build_operations_agents_snapshot(
     runtime: Mapping[str, bool | None],
     productions: list[dict[str, Any]],
     agent_heartbeats: list[dict[str, Any]],
+    jobs: list[dict[str, Any]] | None = None,
+    runs: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Every roster agent with its state and the productions it is working on."""
-    work = workload.work_by_role(activity.snapshot())
-    production_backlog = workload.backlog(productions)
+    work = workload.work_by_role(workload.with_jobs(activity.snapshot(), jobs or []))
+    production_backlog = workload.backlog(productions, runs)
     heartbeat_map = {
         str(record.get("agent_id", "")): record
         for record in agent_heartbeats
@@ -352,6 +354,15 @@ async def _list_productions(app: Any) -> list[dict[str, Any]]:
         return []
 
 
+async def _run_states(app: Any) -> dict[str, str]:
+    """The newest run of each production; {} if storage cannot answer."""
+    try:
+        return await asyncio.to_thread(storage_jobs.run_states, app.state.settings)
+    except Exception as exc:
+        LOGGER.warning("failed to read the runs: %s", type(exc).__name__)
+        return {}
+
+
 @router.get("/internal/operations/summary")
 async def get_operations_summary(
     request: Request,
@@ -363,7 +374,7 @@ async def get_operations_summary(
     _main._initialize_app_state(app)
     redis_ready, db_ready = await _main.ensure_runtime_ready(app)
     productions = await _list_productions(app) if db_ready else []
-    production_backlog = workload.backlog(productions)
+    production_backlog = workload.backlog(productions, await _run_states(app) if db_ready else None)
 
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
 
@@ -422,6 +433,7 @@ async def get_operations_agents(
 
     productions: list[dict[str, Any]] = []
     agent_heartbeats: list[dict[str, Any]] = []
+    jobs: list[dict[str, Any]] = []
     runtime_error: str | None = None
 
     if db_ready:
@@ -436,6 +448,7 @@ async def get_operations_agents(
                 app.state.settings,
                 500,
             )
+            jobs = await asyncio.to_thread(storage_jobs.running_jobs, app.state.settings)
         except Exception:
             # str(exc) on a storage failure carries the driver's message, which
             # for psycopg includes the connection string -- host, port, database
@@ -457,6 +470,8 @@ async def get_operations_agents(
         runtime=runtime,
         productions=productions,
         agent_heartbeats=agent_heartbeats,
+        jobs=jobs,
+        runs=await _run_states(app) if db_ready else None,
     )
     if runtime_error:
         snapshot["runtime_error"] = runtime_error
@@ -514,7 +529,8 @@ async def get_operations_alerts(
     _main._initialize_app_state(app)
     redis_ready, db_ready = await _main.ensure_runtime_ready(app)
     productions = await _list_productions(app) if db_ready else []
-    waiting_on_you = workload.backlog(productions)["waiting_on_you"]
+    runs = await _run_states(app) if db_ready else None
+    waiting_on_you = workload.backlog(productions, runs)["waiting_on_you"]
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
     redis_client = getattr(app.state, "redis", None) if redis_ready else None
     ack_states = await _load_alert_ack_states(redis_client, list(KNOWN_ALERT_IDS))

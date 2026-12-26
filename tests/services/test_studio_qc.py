@@ -411,7 +411,7 @@ def test_a_broken_run_is_logged_and_explained(client, db, storage, monkeypatch, 
             async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
                 started = await api.post(f"/internal/productions/{pid}/produce", json={})
                 assert started.status_code == 202
-                await routes.pipeline_tasks(client.app)[pid]
+                await routes.run_tasks(client.app)[pid]
                 return (await api.get(f"/internal/productions/{pid}/produce")).json()
 
         monkeypatch.setattr(studio_qc, "run_production", broken)

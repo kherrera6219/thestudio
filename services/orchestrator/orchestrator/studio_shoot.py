@@ -21,7 +21,7 @@ from .studio.media_providers import MediaProviderRegistry
 SHOOTABLE_STATUSES = frozenset({"brief_locked", "in_production"})
 
 
-@activity.step("DP")
+@activity.step("DP", doing="filming the shots")
 async def run_shoot(
     settings: Any,
     production_id: str,

@@ -6,9 +6,11 @@ import { SystemMessage } from "../../../components/status";
 import {
   studioAssetUrl,
   type StudioArtDecision,
+  type StudioInterruptedRun,
   type StudioMissingReference,
   type StudioProductionDetail,
 } from "../../../lib/api-client";
+import { formatDateTime } from "../../../lib/format";
 import { producerUpdate, scriptStatus } from "../../../lib/producer";
 import { capStop, usd } from "../../../lib/studio";
 import { ChatTranscript, ProducerMessage } from "./producer-chat";
@@ -26,6 +28,7 @@ export function ProducerUpdate({
   running,
   stopped,
   notesWaiting,
+  interrupted,
   waitingArt,
   missing,
   cap,
@@ -39,6 +42,7 @@ export function ProducerUpdate({
   running: boolean;
   stopped: boolean;
   notesWaiting: boolean;
+  interrupted: StudioInterruptedRun | null;
   waitingArt: StudioArtDecision[];
   missing: StudioMissingReference[];
   cap: string;
@@ -53,7 +57,7 @@ export function ProducerUpdate({
   const decision = SCRIPT_DECISIONS[scriptStatus(production.metadata)];
   const capValue = Number(cap);
   const capValid = Number.isFinite(capValue) && capValue > 0;
-  const stoppedBy = status === "in_production" && stopped && !notesWaiting ? capStop(production) : null;
+  const stoppedBy = status === "in_production" && stopped && !notesWaiting && !interrupted ? capStop(production) : null;
   // The cap can only be raised where the studio is waiting for that answer.
   const canRaiseCap =
     (status === "brief_locked" && Boolean(production.metadata.cost_hold)) || stoppedBy === "production";
@@ -63,7 +67,7 @@ export function ProducerUpdate({
     <section className="panel producer-update" aria-label="Producer">
       <ProducerMessage>
         <p aria-live="polite">
-          {producerUpdate(production, { shots, running, stopped, artWaiting: waitingArt.length, notesWaiting })}
+          {producerUpdate(production, { shots, running, stopped, artWaiting: waitingArt.length, notesWaiting, interrupted: interrupted !== null })}
         </p>
 
         {status === "brief_locked" && decision && (
@@ -88,6 +92,12 @@ export function ProducerUpdate({
                 {busy === "script" ? "Writing..." : "Rewrite script"}
               </button>
             </div>
+        )}
+        {interrupted && (
+          <SystemMessage tone="warning" title="The last run was interrupted">
+            It broke off{interrupted.step ? ` while ${interrupted.step}` : ""} on {formatDateTime(interrupted.at)} (
+            {interrupted.reason}). Nothing is lost; press <strong>Carry on</strong> to film only what is missing.
+          </SystemMessage>
         )}
         {stoppedBy && (
           <SystemMessage tone="warning" title="The spending cap stopped the shoot">

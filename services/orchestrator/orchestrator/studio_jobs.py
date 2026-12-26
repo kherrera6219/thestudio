@@ -8,12 +8,11 @@ cancelled or crashes after that counts at its estimate.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import Any, Final
 
 from . import storage_productions as sp
-from . import storage_spend, studio_generation
+from . import storage_spend, studio_generation, work_pools
 from .spend_settling import finish, hold
 from .studio import activity
 from .studio import shoot as plan
@@ -137,7 +136,7 @@ async def _run_job(
             current_paid_job.reset(token)
         result = generation.result
         try:
-            stored = await asyncio.to_thread(
+            stored = await work_pools.media(
                 studio_generation.store, settings, production_id, result
             )
         except RuntimeError as exc:

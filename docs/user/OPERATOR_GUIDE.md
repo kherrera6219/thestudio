@@ -1,7 +1,7 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, reviewers, and technical users
@@ -46,6 +46,7 @@ The rules are in `studio/production_records.py` (`PRODUCTION_TRANSITIONS`).
 | Prompt refused by the provider | The provider's safety filter refused it | The studio rewrites a refused prompt once; if it is refused again, change the brief |
 | QC "not reviewed" | Creative QC's model could not watch the shot | Fix the text model key, or set `STUDIO_ALLOW_UNREVIEWED_QC=1` |
 | "The studio is already working on this production" | A run, shoot, render or storyboard is still going | Wait; only one step runs per production at a time |
+| "The last run was interrupted" | The studio was closed, restarted or crashed during a run | Nothing is lost. Click **Carry on**; only what is missing is made. A clip that was on order counts at its estimate and is made again |
 
 Dry runs (`STUDIO_MEDIA_PROVIDER=dry-run`) are exempt from the prompt and QC holds.
 

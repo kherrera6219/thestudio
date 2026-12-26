@@ -32,6 +32,7 @@ from . import (
     studio_render,
     studio_shoot,
     studio_sound,
+    work_pools,
 )
 from .studio import activity, edit, episode, routing
 from .studio import qc as rules
@@ -164,7 +165,7 @@ async def review_shot(
     client: studio_render.RenderClient,
 ) -> rules.ShotReview:
     """Sample keyframes, ask Creative QC, and record the verdict on the take and the shot."""
-    data = await asyncio.to_thread(studio_render.load_bytes, settings, str(clip["uri"]))
+    data = await work_pools.media(studio_render.load_bytes, settings, str(clip["uri"]))
     sampled = await client.keyframes(
         {
             "name": edit.input_name(clip["asset_id"], clip["uri"]),
@@ -173,7 +174,7 @@ async def review_shot(
         }
     )
     refs = plan.shot_references(shot, references)[:MAX_REFERENCE_IMAGES]
-    loaded = await asyncio.to_thread(studio_references.loaded_references, settings, refs)
+    loaded = await work_pools.media(studio_references.loaded_references, settings, refs)
     prompt = rules.build_review_prompt(
         brief,
         shot,
@@ -425,7 +426,7 @@ async def _film_again(
     return True
 
 
-@activity.step()
+@activity.step(doing="checking the shots")
 async def run_qc(
     settings: Any,
     production_id: str,

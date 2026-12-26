@@ -111,36 +111,17 @@ def test_lost_provider_job_is_charged_and_unpaid_failure_released(
     assert spend.spend_summary(None)["open_jobs"] == 0
 
 
-# --- 3. One job per production ----------------------------------------------------
-
-
-def test_one_job_holds_a_production() -> None:
-    class _App:
-        class state:
-            pass
-
-    app = _App()
-    routes.claim(app, "p1", "pipeline")
-    with pytest.raises(routes.HTTPException) as info:
-        routes.claim(app, "p1", "shoot")
-    assert info.value.status_code == 409 and "pipeline" in info.value.detail
-    routes.claim(app, "p2", "shoot")  # other productions are free
-    routes.release_claim(app, "p1", "shoot")  # not the holder: no effect
-    with pytest.raises(routes.HTTPException):
-        routes.claim(app, "p1", "render")
-    routes.release_claim(app, "p1", "pipeline")
-    routes.claim(app, "p1", "render")
-
-
 # --- 4. Interrupted jobs close ----------------------------------------------------
 
 
 def test_interrupted_reservations_count_then_close(db, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
     pid = _locked(db, cap=10)
-    spend.reserve(None, pid, 6)
+    sent = spend.reserve(None, pid, 6)["reservation_id"]
+    assert spend.mark_submitted(None, sent, "gemini")
+    spend.reserve(None, pid, 1)  # its record proves that nothing was sent
     assert spend.settle_interrupted(None, production_id=pid) == 0  # still young
-    assert spend.settle_interrupted(None, production_id=pid, older_than_s=0) == 1
+    assert spend.settle_interrupted(None, production_id=pid, older_than_s=0) == 2
     production = sp.get_production(None, pid)
     assert production["cost_actual_usd"] == pytest.approx(6)
     summary = spend.spend_summary(None)

@@ -1,7 +1,7 @@
 # theStudio — Error Codes
 
 Document number: TS-3.05
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, operators, and support
@@ -24,6 +24,7 @@ no studio code raises yet.
 | 422 | `GenerationEscalated` (provider refused the prompt and its rewrite) | `{"status": "escalated", "refusals": […], "prompts": […]}` | Rewrite the shot yourself or drop it |
 | 502 | `ProviderError` from a media provider, `RenderFailed` from the render worker | text | Check the provider or render worker log; run the step again |
 | 503 | `StorageUnavailable` (object store), `RenderUnavailable` (render worker down), or no provider key | text | Check `/health`, start the missing service or add the key in the vault |
+| 503 | The orchestrator is shutting down | text | Start the step again when it is back |
 
 Running `/produce` again after a 502 or 503 is safe: finished shots and passes are
 skipped. It may cost money again: a paid call is free only when it was never sent or the

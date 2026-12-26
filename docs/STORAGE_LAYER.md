@@ -18,12 +18,15 @@ digests.
 | `storage_productions.py` | Productions, scenes, shots, takes and assets; brief lock, script outcome, estimate approval, purges |
 | `storage_changes.py` | Writes the changes a client agreed to after a screening, in one transaction |
 | `storage_spend.py` | Spend reservations for media and text calls, the monthly cap, settlement and the spend summary |
+| `storage_jobs.py` | Which work is running: claims, leases, stop requests and closing the jobs of a process that is gone |
 | `storage_benchmark.py` | Writing benchmark runs |
 | `storage_agents.py` | Role heartbeats, agent action events and audit-table pruning |
 | `storage.py` | Re-exports `storage_core` and the heartbeat functions for older imports |
 
 All functions are synchronous (psycopg 3); async code calls them with
-`asyncio.to_thread`.
+`asyncio.to_thread`, which has 20 threads of its own. Work on media files runs in
+`work_pools.media` (8 threads) and backups in `work_pools.maintenance` (2), so they never use
+up the threads the database calls need.
 
 ## `storage_core.py`
 
@@ -50,7 +53,8 @@ All functions are synchronous (psycopg 3); async code calls them with
 | `production_shots` | V015 | `shot_id`, `scene_id`, `ordinal`, `description`, `duration_s`, `style`, `location`, `camera`, `dialogue`, `characters_json`, `status`, `selected_take_id`, `metadata_json` (narration, references) |
 | `production_takes` | V015 | `take_id`, `shot_id`, `take_number`, `asset_id`, `provider`, `model`, `prompt`, `status`, `score`, `review_notes`, `cost_usd` |
 | `production_assets` | V015 | `asset_id`, `shot_id`, `kind` (image, video, voice, music, sfx, caption, master), `role`, `uri`, `content_digest`, `mime_type`, `duration_s`, `width`, `height`, `provider`, `model`, `cost_usd`, `metadata_json` |
-| `studio_spend_reservations` | V016, V019, V020, V021 | `reservation_id`, `production_id` (empty for work outside a production, and once the production is deleted), `production_ref` and `production_title` (who it was for, set by triggers), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at`, `submitted_at` (sent to the provider; empty for text calls), `provider`, `provider_job_id` |
+| `studio_spend_reservations` | V016, V019, V020, V021, V022 | `reservation_id`, `production_id` (empty for work outside a production, and once the production is deleted), `production_ref` and `production_title` (who it was for, set by triggers), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at`, `submitted_at` (sent to the provider; empty for text calls), `provider`, `provider_job_id`, `job_id` (the job that made it), `submission_tracked` (an empty `submitted_at` proves that nothing was sent) |
+| `studio_jobs` | V022 | `job_id`, `production_id` (empty for a backup or restore), `kind`, `status` (`running`, `finished`, `failed`, `interrupted`, `stopped`), `owner`, `token`, `lease_until`, `stop_requested_at`, `step`, `roles_json`, `request_json` (never keys), `result_json`, `error`, `started_at`, `finished_at`. Unique indexes allow one running job per production and one running backup or restore |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |
@@ -86,10 +90,28 @@ All functions are synchronous (psycopg 3); async code calls them with
   `save_provider_job` adds the provider's id for it.
 - `settle_in_transaction` settles a reservation with the actual cost alongside the asset
   write; `settle_without_asset` charges a job that was sent and left no asset, `release` is
-  for jobs that cost nothing; `settle_interrupted` closes reservations left by a crash or
-  restart at the reserved amount. Async callers go through `spend_settling.finish`, which
+  for jobs that cost nothing. `close_reservations` closes what an ended job left open: released
+  when `submission_tracked` is set and nothing was sent, otherwise settled at the reserved
+  amount. `settle_interrupted` does the same for old reservations without a running job. Async callers go through `spend_settling.finish`, which
   completes the write even when the task is cancelled.
 - `monthly_cap()` reads `STUDIO_MONTHLY_CAP_USD` (a value that is not an amount stops spending); `spend_summary` feeds `/v1/studio/spend`.
+
+- `reserve` and `mark_submitted` refuse (`JobLost`) when the caller's job, taken from
+  `job_fence.current_job`, is no longer held.
+
+## `storage_jobs.py`
+
+- `claim` starts a job or raises `JobBusy`. A backup or restore excludes everything else. It
+  closes jobs whose lease ran out first. `continue_as` changes the kind of a held job.
+- `renew` extends the lease and says whether somebody asked the job to stop; `None` means the
+  job was lost. `finish` ends it with a status and closes its reservations.
+- `recover_expired` marks jobs without a valid lease `interrupted`, closes their reservations,
+  fails their running takes and puts shots that were being filmed back to where carrying on
+  films only what is missing.
+- `request_stop` records a stop request. No route uses it yet: `JobKeeper` sees it at the next
+  renewal (`Held.stop_requested`) and does not act on it.
+- `keep_maintenance` and `after_restore` leave no running job after a restore.
+- Locks are always taken in this order: jobs, spend, rows.
 
 ## `storage_agents.py`
 

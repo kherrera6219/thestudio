@@ -38,4 +38,6 @@ ARG APP_COMMIT=unknown
 ENV APP_COMMIT=${APP_COMMIT}
 LABEL org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${APP_COMMIT}"
-CMD ["uvicorn", "orchestrator.main:app", "--host", "0.0.0.0", "--port", "8001"]
+# On SIGTERM running jobs end first (job_keeper.py); then open requests get 3 seconds. Both
+# have to fit in the stop_grace_period of deploy/docker-compose.yaml.
+CMD ["uvicorn", "orchestrator.main:app", "--host", "0.0.0.0", "--port", "8001", "--timeout-graceful-shutdown", "3"]

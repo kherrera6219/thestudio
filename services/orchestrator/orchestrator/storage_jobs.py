@@ -1,0 +1,443 @@
+"""storage_jobs.py: the studio's running work, in the database (V022).
+
+One row per job: a shoot, a render, a script, a backup. A process holds a job by renewing
+its lease. When it dies the lease runs out, and ``recover_expired`` closes the job as
+``interrupted``: the money it had open is counted, and the shots it left half made go back
+to where carrying on films only what is missing. Nothing starts again by itself.
+
+Rules, the same with one process or several on one database:
+
+- one running job per production;
+- one backup or restore at a time;
+- a restore and work on any production never run together (a backup may).
+
+Locks are always taken in this order: ``_LOCK_KEY``, ``storage_spend``'s lock, then rows.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Final
+
+import psycopg
+
+from . import storage_spend
+from .job_fence import Job, lease_s
+from .settings import Settings
+from .storage_core import _json_to_dict, _json_to_list, _to_iso, get_connection
+from .studio import production_records as pr
+
+_LOCK_KEY: Final[int] = 0x57D10_10B5  # "studio jobs"
+# A restore holds every table while it replaces the rows; a claim does not wait for that.
+_CLAIM_WAIT: Final[str] = "10s"
+
+# The runs a person can carry on with. A script, a storyboard, a change plan and a cleanup
+# answer the request that started them, so their page already knows that they broke off.
+RUN_KINDS: Final[tuple[str, ...]] = ("shoot", "qc", "pipeline", "render")
+RESTORE: Final[str] = "restore"
+GONE: Final[str] = "theStudio stopped unexpectedly"
+_RESTORING: Final[str] = "a backup is being restored; wait for it"
+
+_COLUMNS: Final[str] = """job_id, production_id, kind, status, owner, step, roles_json,
+    stop_requested_at, result_json, error, started_at, finished_at"""
+
+
+class JobBusy(pr.ProductionError):
+    """Another job is in the way; the text says which."""
+
+
+def _row(row: Any) -> dict[str, Any]:
+    return {
+        "job_id": row[0],
+        "production_id": row[1],
+        "kind": row[2],
+        "status": row[3],
+        "owner": row[4],
+        "step": row[5],
+        "roles": _json_to_list(row[6]),
+        "stop_requested_at": _to_iso(row[7]) if row[7] else None,
+        "result": _json_to_dict(row[8]) if row[8] is not None else None,
+        "error": row[9],
+        "started_at": _to_iso(row[10]),
+        "finished_at": _to_iso(row[11]) if row[11] else None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Holding a job
+# ---------------------------------------------------------------------------
+
+
+def claim(
+    settings: Settings,
+    production_id: str | None,
+    kind: str,
+    *,
+    owner: str,
+    request: dict[str, Any] | None = None,
+) -> Job:
+    """Start a job, or raise ``JobBusy``. No production means a backup or a restore.
+
+    ``request`` is what was asked for; never put keys in it.
+    """
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(f"SET LOCAL lock_timeout = '{_CLAIM_WAIT}'")
+            cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
+            # A job whose process is gone is not in the way.
+            _recover(cur)
+            _check_free(cur, production_id, kind)
+            cur.execute(
+                """
+                INSERT INTO studio_jobs
+                    (job_id, production_id, kind, owner, lease_until, request_json)
+                VALUES (%s, %s, %s, %s, clock_timestamp() + make_interval(secs => %s), %s::jsonb)
+                RETURNING token
+                """,
+                (
+                    job_id := pr.new_id("job"),
+                    production_id,
+                    kind,
+                    owner,
+                    lease_s(),
+                    json.dumps(request or {}),
+                ),
+            )
+            token = int(cur.fetchone()[0])
+    except psycopg.errors.ForeignKeyViolation as exc:
+        raise LookupError("production not found") from exc
+    except psycopg.errors.LockNotAvailable as exc:
+        raise JobBusy(_RESTORING) from exc
+    return Job(job_id=job_id, token=token, kind=kind, production_id=production_id)
+
+
+def _check_free(cur: Any, production_id: str | None, kind: str) -> None:
+    cur.execute(
+        "SELECT kind FROM studio_jobs WHERE status = 'running' AND production_id IS NULL LIMIT 1"
+    )
+    row = cur.fetchone()
+    maintenance = str(row[0]) if row else ""
+    if production_id is not None:
+        if maintenance == RESTORE:
+            raise JobBusy(_RESTORING)
+        cur.execute(
+            "SELECT kind FROM studio_jobs WHERE status = 'running' AND production_id = %s",
+            (production_id,),
+        )
+        if holder := cur.fetchone():
+            raise JobBusy(f"the studio is already working on this production ({holder[0]})")
+        return
+    if kind == RESTORE:
+        cur.execute(
+            "SELECT 1 FROM studio_jobs WHERE status = 'running' AND production_id IS NOT NULL "
+            "LIMIT 1"
+        )
+        if cur.fetchone():
+            raise JobBusy("a production is still being worked on; restore when it is done")
+    if maintenance:
+        raise JobBusy(f"a {maintenance} is already running")
+
+
+def renew(
+    settings: Settings, job: Job, *, step: str = "", roles: list[str] | None = None
+) -> bool | None:
+    """Keep a job for another lease, and say what it is doing.
+
+    ``None``: the job is no longer ours. Otherwise whether a person asked it to stop. A lease
+    that ran out can still be renewed while nobody has closed the job, so a database that
+    was away for a while does not end a healthy run.
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE studio_jobs
+            SET lease_until = clock_timestamp() + make_interval(secs => %s),
+                step = COALESCE(NULLIF(%s, ''), step),
+                roles_json = COALESCE(%s::jsonb, roles_json)
+            WHERE job_id = %s AND token = %s AND status = 'running'
+            RETURNING stop_requested_at IS NOT NULL
+            """,
+            (lease_s(), step, None if roles is None else json.dumps(roles), job.job_id, job.token),
+        )
+        row = cur.fetchone()
+    return None if row is None else bool(row[0])
+
+
+def continue_as(settings: Settings, job: Job, kind: str) -> Job:
+    """Turn a held job into the next one without letting go of the production."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE studio_jobs SET kind = %s, started_at = clock_timestamp()
+            WHERE job_id = %s AND token = %s AND status = 'running'
+            """,
+            (kind, job.job_id, job.token),
+        )
+        if cur.rowcount != 1:
+            raise JobBusy("the studio lost its hold on this production; try again")
+    return Job(job_id=job.job_id, token=job.token, kind=kind, production_id=job.production_id)
+
+
+def finish(
+    settings: Settings,
+    job: Job,
+    status: str,
+    *,
+    error: str | None = None,
+    result: dict[str, Any] | None = None,
+) -> bool:
+    """End a job. False when it was not ours any more (another process closed it)."""
+    with get_connection() as conn, conn.cursor() as cur:
+        storage_spend.lock_spend(cur)
+        cur.execute(
+            """
+            SELECT job_id, production_id, started_at FROM studio_jobs
+            WHERE job_id = %s AND token = %s AND status = 'running' FOR UPDATE
+            """,
+            (job.job_id, job.token),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return False
+        _close(cur, row, status, error)
+        if result is not None:
+            cur.execute(
+                "UPDATE studio_jobs SET result_json = %s::jsonb WHERE job_id = %s",
+                (json.dumps(result, default=str), job.job_id),
+            )
+    return True
+
+
+def request_stop(settings: Settings, production_id: str) -> bool:
+    """Ask the running job of a production to stop. False when nothing is running.
+
+    The process that holds the job sees it at its next heartbeat (``job_keeper.py``).
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE studio_jobs SET stop_requested_at = COALESCE(stop_requested_at, NOW())
+            WHERE production_id = %s AND status = 'running'
+            """,
+            (production_id,),
+        )
+        return bool(cur.rowcount)
+
+
+# ---------------------------------------------------------------------------
+# Closing a job
+# ---------------------------------------------------------------------------
+
+
+def recover_expired(settings: Settings) -> list[dict[str, Any]]:
+    """Close every job whose process is gone. Returns the jobs that were closed."""
+    with get_connection() as conn, conn.cursor() as cur:
+        # Without a lock first: on nearly every pass there is nothing to do.
+        cur.execute(
+            "SELECT 1 FROM studio_jobs "
+            "WHERE status = 'running' AND lease_until < clock_timestamp() LIMIT 1"
+        )
+        if cur.fetchone() is None:
+            return []
+        cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
+        return _recover(cur)
+
+
+def _recover(cur: Any) -> list[dict[str, Any]]:
+    """Close the expired jobs inside the caller's transaction, which holds ``_LOCK_KEY``."""
+    expired = "status = 'running' AND lease_until < clock_timestamp()"
+    cur.execute(f"SELECT 1 FROM studio_jobs WHERE {expired} LIMIT 1")  # nosec B608
+    if cur.fetchone() is None:
+        return []
+    storage_spend.lock_spend(cur)
+    cur.execute(
+        f"SELECT job_id, production_id, started_at, kind FROM studio_jobs "  # nosec B608
+        f"WHERE {expired} FOR UPDATE SKIP LOCKED"
+    )
+    rows = cur.fetchall()
+    for row in rows:
+        _close(cur, row[:3], "interrupted", GONE)
+    return [{"job_id": row[0], "production_id": row[1], "kind": row[3]} for row in rows]
+
+
+def _close(cur: Any, row: Any, status: str, error: str | None) -> None:
+    """End one locked job and put its production in order. Needs the spend lock.
+
+    ``row`` is ``(job_id, production_id, started_at)``.
+    """
+    job_id, production_id, started_at = row
+    cur.execute(
+        """
+        UPDATE studio_jobs
+        SET status = %s, error = %s, lease_until = NULL, roles_json = '[]'::jsonb,
+            finished_at = clock_timestamp()
+        WHERE job_id = %s
+        """,
+        (status, (error or "")[:500] or None, job_id),
+    )
+    if production_id is None:
+        return
+    # The order that ``record_asset`` locks in.
+    cur.execute("SELECT 1 FROM productions WHERE production_id = %s FOR UPDATE", (production_id,))
+    storage_spend.close_reservations(cur, job_id)
+    _tidy_shots(cur, production_id, started_at)
+
+
+def _tidy_shots(cur: Any, production_id: str, started_at: Any) -> None:
+    """Close what a job left half made. After a job that ended well there is nothing to do.
+
+    A clip that was stored and recorded is kept, even when its take or its shot did not get
+    to say so; anything else is filmed again by the next run.
+    """
+    cur.execute(
+        """
+        UPDATE production_takes t
+        SET status = 'succeeded', asset_id = a.asset_id, updated_at = NOW()
+        FROM production_assets a
+        WHERE t.production_id = %s AND t.status = 'running' AND t.created_at >= %s
+          AND a.production_id = t.production_id AND a.metadata_json->>'take_id' = t.take_id
+        """,
+        (production_id, started_at),
+    )
+    cur.execute(
+        """
+        UPDATE production_takes
+        SET status = 'failed', updated_at = NOW(),
+            review_notes = COALESCE(review_notes || ' ', '') || '(interrupted)'
+        WHERE production_id = %s AND status = 'running' AND created_at >= %s
+        """,
+        (production_id, started_at),
+    )
+    # A shot becomes ``generating`` just before its takes start, so a newer take is one of
+    # this attempt and an older one is what is being replaced.
+    cur.execute(
+        """
+        UPDATE production_shots s
+        SET status = CASE WHEN EXISTS (
+                SELECT 1 FROM production_takes t
+                WHERE t.shot_id = s.shot_id AND t.status = 'succeeded'
+                  AND t.asset_id IS NOT NULL AND t.created_at >= s.updated_at
+            ) THEN 'generated' ELSE 'planned' END,
+            updated_at = NOW()
+        WHERE s.production_id = %s AND s.status = 'generating'
+        """,
+        (production_id,),
+    )
+
+
+def keep_maintenance(cur: Any) -> None:
+    """Before a restore replaces every row: set the restore's own job aside."""
+    cur.execute(
+        "CREATE TEMP TABLE kept_job ON COMMIT DROP AS SELECT * FROM studio_jobs "
+        "WHERE status = 'running' AND production_id IS NULL"
+    )
+
+
+def after_restore(cur: Any) -> None:
+    """After a restore loaded its rows: nothing in them is running, whatever they say.
+
+    A backup made during a shoot holds that shoot as running. It is closed like a job whose
+    process is gone. The restore's own job comes back, with time to say that it is done.
+    """
+    storage_spend.lock_spend(cur)
+    # The backup that holds these rows was running when it copied them, and it did finish.
+    cur.execute(
+        """
+        UPDATE studio_jobs SET status = 'finished', lease_until = NULL, finished_at = started_at
+        WHERE status = 'running' AND production_id IS NULL
+        """
+    )
+    cur.execute(
+        "SELECT job_id, production_id, started_at FROM studio_jobs WHERE status = 'running'"
+    )
+    for row in cur.fetchall():
+        _close(cur, row, "interrupted", "the backup was made while this was running")
+    cur.execute("DELETE FROM studio_jobs WHERE job_id IN (SELECT job_id FROM kept_job)")
+    cur.execute("INSERT INTO studio_jobs SELECT * FROM kept_job")
+    cur.execute(
+        """
+        UPDATE studio_jobs SET lease_until = clock_timestamp() + make_interval(secs => %s)
+        WHERE status = 'running'
+        """,
+        (lease_s(),),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Reading
+# ---------------------------------------------------------------------------
+
+
+def running_job(settings: Settings, production_id: str) -> dict[str, Any] | None:
+    """What the studio is doing on a production right now, whichever process does it."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"SELECT {_COLUMNS} FROM studio_jobs "  # nosec B608
+            "WHERE production_id = %s AND status = 'running'",
+            (production_id,),
+        )
+        row = cur.fetchone()
+    return _row(row) if row else None
+
+
+def production_jobs(
+    settings: Settings, production_id: str
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """The running job, and the last run if it was interrupted and nothing ran since."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"""
+            (SELECT {_COLUMNS} FROM studio_jobs
+             WHERE production_id = %s AND status = 'running')
+            UNION ALL
+            (SELECT {_COLUMNS} FROM studio_jobs
+             WHERE production_id = %s AND kind = ANY(%s)
+             ORDER BY started_at DESC LIMIT 1)
+            """,  # nosec B608
+            (production_id, production_id, list(RUN_KINDS)),
+        )
+        rows = [_row(row) for row in cur.fetchall()]
+    running = next((r for r in rows if r["status"] == "running"), None)
+    broken = next((r for r in rows if r["status"] == "interrupted"), None)
+    return running, broken
+
+
+def running_jobs(settings: Settings) -> list[dict[str, Any]]:
+    """Every job whose process is alive."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"SELECT {_COLUMNS} FROM studio_jobs "  # nosec B608
+            "WHERE status = 'running' AND lease_until > clock_timestamp()"
+        )
+        rows = cur.fetchall()
+    return [_row(row) for row in rows]
+
+
+def run_states(settings: Settings) -> dict[str, str]:
+    """For each production with a run: the status of the newest one."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT DISTINCT ON (production_id) production_id, status FROM studio_jobs
+            WHERE production_id IS NOT NULL AND kind = ANY(%s)
+            ORDER BY production_id, started_at DESC
+            """,
+            (list(RUN_KINDS),),
+        )
+        rows = cur.fetchall()
+    return {row[0]: row[1] for row in rows}
+
+
+def last_maintenance(settings: Settings) -> dict[str, Any] | None:
+    """The backup or restore that is running, or the last one of the past day."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT {_COLUMNS} FROM studio_jobs
+            WHERE production_id IS NULL
+              AND (status = 'running' OR finished_at > NOW() - INTERVAL '1 day')
+            ORDER BY (status = 'running') DESC, started_at DESC LIMIT 1
+            """  # nosec B608
+        )
+        row = cur.fetchone()
+    return _row(row) if row else None

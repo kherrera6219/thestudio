@@ -17,7 +17,7 @@ import random
 from typing import Any, Final, Literal
 
 from . import storage_productions as sp
-from . import storage_spend, studio_generation, studio_jobs, studio_references
+from . import storage_spend, studio_generation, studio_jobs, studio_references, work_pools
 from .studio import routing
 from .studio import shoot as plan
 from .studio.direction import directed_brief
@@ -195,7 +195,7 @@ class TakeRunner:
             ),
         )
         refs = plan.shot_references(raw, self._references)
-        loaded = await asyncio.to_thread(studio_references.loaded_references, self._settings, refs)
+        loaded = await work_pools.media(studio_references.loaded_references, self._settings, refs)
         if lost := studio_references.unloaded(refs, loaded):
             # Filming now would pay for a clip without the look it was planned with.
             self._stop.set()

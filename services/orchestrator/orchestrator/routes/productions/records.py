@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from ... import sample_mode
+from ... import sample_mode, storage_jobs
 from ... import storage_productions as sp
 from ...auth import AuthContext
 from ...studio import production_records as pr
@@ -139,7 +139,27 @@ async def get_production(
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
     scenes = await call(request, sp.get_shot_plan, pid)
-    return {**production, "scenes": scenes}
+    running, broken = await call(request, storage_jobs.production_jobs, pid)
+    return {
+        **production,
+        "scenes": scenes,
+        "running_job": running and {k: running[k] for k in ("kind", "step", "started_at")},
+        "interrupted_run": None if running else _interrupted(production, broken),
+    }
+
+
+def _interrupted(production: dict[str, Any], job: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The last run when it broke off, for as long as a person can carry on with it."""
+    if job is None or production["status"] not in {"brief_locked", "in_production", "in_review"}:
+        return None
+    where = f" while {job['step']}" if job["step"] else ""
+    return {
+        "kind": job["kind"],
+        "step": job["step"],
+        "at": job["finished_at"],
+        "reason": job["error"],
+        "message": f"The last run was interrupted{where}: {job['error']}.",
+    }
 
 
 @router.patch("/internal/productions/{production_id}")

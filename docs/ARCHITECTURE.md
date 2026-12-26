@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -88,11 +88,11 @@ up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V021`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V022`), publishes the film
 playbooks, checks Redis
-and the object store, runs a provider preflight and loads the prompt registry. Three
-background tasks run for its life: the runtime self-heal loop, the agent heartbeat loop
-(`heartbeat_service.py`) and the protocol bus consumer. Routes: `routes/productions/`
+and the object store, runs a provider preflight and loads the prompt registry. Four
+background tasks run for its life: the runtime self-heal loop, the job keeper
+(`job_keeper.py`), the agent heartbeat loop (`heartbeat_service.py`) and the protocol bus consumer. Routes: `routes/productions/`
 (the studio), `routes/operations.py` (agents, alerts, events, summary) and
 `routes/internal.py` (heartbeats, maintenance, prompt registry). Details:
 [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md).
@@ -237,7 +237,8 @@ PostgreSQL with token matching, not on vectors.
 Schema migrations are plain SQL files applied in order at startup
 (`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations,
 V017 benchmark runs, V018 the film playbooks, V019 text spending without a production,
-V020 spend records that outlive their production and V021 when a paid job was sent.
+V020 spend records that outlive their production, V021 when a paid job was sent and V022 the
+running jobs.
 Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 

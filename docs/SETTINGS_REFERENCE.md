@@ -41,6 +41,10 @@ studio settings in the first section are read where they are used, at call time.
 | `ELEVENLABS_API_KEY` | empty | ElevenLabs key when no vault key is sent | `studio/providers/elevenlabs.py` |
 | `STUDIO_ELEVENLABS_SFX_MODEL` | `eleven_text_to_sound_v3` | Sound-effects model | same |
 | `STUDIO_ELEVENLABS_SFX_FORMAT`, `STUDIO_ELEVENLABS_BASE_URL` | provider defaults | Output format and endpoint | same |
+| `STUDIO_SHUTDOWN_GRACE_SECONDS` | 45 | How long running work may go on after the orchestrator is told to stop. Keep it 15 s under Compose's `stop_grace_period` (60 s) | `job_keeper.py` |
+| `STUDIO_JOB_LEASE_SECONDS` | 60 | How long a job counts as running without a sign of life from its process | `job_fence.py` |
+| `STUDIO_JOB_HEARTBEAT_SECONDS` | 10 | How often a process renews its jobs. Keep it well under the lease | `job_keeper.py` |
+| `STUDIO_JOB_SWEEP_SECONDS` | 15 | How often jobs of a process that is gone are closed | `job_keeper.py` |
 | `STUDIO_RENDER_URL` | set by Compose to `http://render-worker:8090` | Render worker address | `studio_render.py` |
 | `RENDER_WORKER_API_KEY` | placeholder in `.env.example` | Shared key between the orchestrator and the render worker | both |
 | `STUDIO_LIVE_MEDIA_TESTS` | unset | `1` runs the live provider tests (costs money) | tests |

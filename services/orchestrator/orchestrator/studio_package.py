@@ -15,7 +15,7 @@ import logging
 from typing import Any
 
 from . import storage_productions as sp
-from . import storage_spend, studio_generation, studio_jobs, studio_references
+from . import storage_spend, studio_generation, studio_jobs, studio_references, work_pools
 from .studio import episode
 from .studio import shoot as plan_rules
 from .studio.direction import directed_brief
@@ -93,7 +93,7 @@ async def make_thumbnail(
     refs = plan_rules.shot_references(
         dict(shot or {}), studio_references.existing_references(assets)
     )
-    images = await asyncio.to_thread(studio_references.reference_images, settings, refs)
+    images = await work_pools.media(studio_references.reference_images, settings, refs)
     media = MediaRequest(
         kind=MediaKind.IMAGE,
         prompt=episode.thumbnail_prompt(brief, shot),

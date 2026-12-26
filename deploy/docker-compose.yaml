@@ -250,6 +250,9 @@ services:
       context: ..
       dockerfile: services/orchestrator/Dockerfile
       args: *build-args
+    # A shoot that is running gets STUDIO_SHUTDOWN_GRACE_SECONDS (45 s) to end, then a few
+    # seconds to record what was spent. Raise both together.
+    stop_grace_period: 60s
     environment:
       <<: *studio-role-service-keys
       REDIS_URL: rediss://:${REDIS_PASSWORD:-CHANGE_ME_local_dev_redis_password_32chars}@redis:6380/0?ssl_cert_reqs=required&ssl_ca_certs=/run/redis-certs/ca.crt
@@ -259,6 +262,10 @@ services:
       # Tests only: lets a film made in the free sample mode be approved.
       STUDIO_ALLOW_SAMPLE_APPROVAL: ${STUDIO_ALLOW_SAMPLE_APPROVAL:-}
       STUDIO_MONTHLY_CAP_USD: ${STUDIO_MONTHLY_CAP_USD:-}
+      STUDIO_SHUTDOWN_GRACE_SECONDS: ${STUDIO_SHUTDOWN_GRACE_SECONDS:-45}
+      STUDIO_JOB_LEASE_SECONDS: ${STUDIO_JOB_LEASE_SECONDS:-60}
+      STUDIO_JOB_HEARTBEAT_SECONDS: ${STUDIO_JOB_HEARTBEAT_SECONDS:-10}
+      STUDIO_JOB_SWEEP_SECONDS: ${STUDIO_JOB_SWEEP_SECONDS:-15}
       STUDIO_RENDER_URL: ${STUDIO_RENDER_URL:-http://render-worker:8090}
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
       STUDIO_GEMINI_IMAGE_MODEL: ${STUDIO_GEMINI_IMAGE_MODEL:-}
@@ -343,6 +350,12 @@ services:
         condition: service_healthy
       pgbouncer:
         condition: service_healthy
+      # Not needed to start. Compose stops a service before what it depends on, so these two
+      # stay up while running work ends.
+      object-store:
+        condition: service_started
+      render-worker:
+        condition: service_started
     healthcheck:
       # Liveness, not readiness: probe /livez, which returns 200 as soon as the
       # process can serve and performs NO blocking probes. /health additionally

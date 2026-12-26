@@ -236,7 +236,9 @@ against `STUDIO_MONTHLY_CAP_USD` across every production in the calendar month (
 refused reservation stops the shoot before the provider is called; the finished asset
 settles the reservation at the actual cost. A failed job releases it only when nothing was
 sent or the provider certainly billed nothing; one that was sent and then lost or cancelled
-settles at its estimate (V021 records when it was sent). Text calls (the
+settles at its estimate (V021 records when it was sent). A run that dies is closed the same
+way within about 75 seconds (V022, `storage_jobs.py`); its lost clips are filmed again when a
+person carries on, also those an xAI order was already open for. Text calls (the
 Producer chat, writing, Legal, QC) reserve and settle the same way from the tokens the
 provider reports, or at the estimate when the answer to a sent call is lost
 (`studio_text_spend.py`), also while the brief is a draft; the benchmark

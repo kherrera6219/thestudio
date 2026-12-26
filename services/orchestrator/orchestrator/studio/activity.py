@@ -2,9 +2,9 @@
 
 The Agents page used to guess from a production's status, so roles that did nothing
 showed as busy. Roles now report themselves: every model call and every production step
-runs inside ``working``, and the heartbeat loop reads ``snapshot``. All studio work runs
-in the orchestrator process, so an in-memory record is enough; it is empty after a
-restart, like the work itself.
+runs inside ``working``, and the heartbeat loop reads ``snapshot``. This record is of one
+process; ``job_keeper`` copies it to the job's row, where other processes and a later start
+find it.
 """
 
 from __future__ import annotations
@@ -28,6 +28,8 @@ current_studio_work: ContextVar[bool] = ContextVar("studio_current_studio_work",
 _lock = threading.Lock()
 _running: dict[tuple[str, str], int] = {}
 _finished: dict[tuple[str, str], float] = {}
+# Production -> the steps it is in, outermost first, in words for a person.
+_steps: dict[str, list[str]] = {}
 
 
 @contextmanager
@@ -85,23 +87,57 @@ def snapshot(*, linger_s: float = LINGER_S) -> dict[str, set[str]]:
     return found
 
 
+def doing(production_id: str) -> str:
+    """The step a production is in, such as ``filming the shots``, or ``""``."""
+    with _lock:
+        steps = _steps.get(production_id)
+        return steps[-1] if steps else ""
+
+
+@contextmanager
+def _in_step(production_id: str, words: str) -> Iterator[None]:
+    if not words:
+        yield
+        return
+    with _lock:
+        _steps.setdefault(production_id, []).append(words)
+    try:
+        yield
+    finally:
+        with _lock:
+            steps = _steps.get(production_id, [])
+            if words in steps:
+                steps.remove(words)
+            if not steps:
+                _steps.pop(production_id, None)
+
+
 def reset() -> None:
     """Forget everything (tests)."""
     with _lock:
+        _steps.clear()
         _running.clear()
         _finished.clear()
 
 
 def step[**P, T](
     *short_codes: str,
+    doing: str = "",
 ) -> Callable[[Callable[P, Awaitable[T]]], Callable[P, Awaitable[T]]]:
-    """Decorate a production step ``(settings, production_id, ...)`` with who does it."""
+    """Decorate a production step ``(settings, production_id, ...)`` with who does it.
+
+    ``doing`` says it in words that fit after "while", for a run that is interrupted.
+    """
 
     def wrap(func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
         @functools.wraps(func)
         async def inner(*args: P.args, **kwargs: P.kwargs) -> T:
             production_id: Any = args[1] if len(args) > 1 else kwargs.get("production_id", "")
-            with for_production(str(production_id)), working(*short_codes):
+            with (
+                for_production(str(production_id)),
+                working(*short_codes),
+                _in_step(str(production_id), doing),
+            ):
                 return await func(*args, **kwargs)
 
         return inner

@@ -16,16 +16,12 @@ from ... import (
 )
 from ...auth import AuthContext
 from ...studio import changes
-from ...studio import production_records as pr
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 from ._jobs import (
     claim,
-    in_background,
     media_clients,
-    pipeline_tasks,
-    release_claim,
+    running_kind,
     settle_notes_first,
-    shoot_tasks,
     start_run,
 )
 from ._shared import ONE_MODE_DEP, call, route_id, with_vault
@@ -56,6 +52,11 @@ class ShootRequest(BaseModel):
     vault: dict[str, str] = Field(default_factory=dict)
 
 
+def asked_for(payload: BaseModel) -> dict[str, Any]:
+    """What a run was asked to do, to keep with its job. The keys stay out."""
+    return payload.model_dump(exclude={"vault", "wait"}, exclude_defaults=True)
+
+
 @router.post(
     "/internal/productions/{production_id}/shoot", status_code=202, dependencies=[ONE_MODE_DEP]
 )
@@ -71,13 +72,12 @@ async def start_shoot(
     if production["status"] == "in_review":
         raise HTTPException(status_code=409, detail="the production is in review")
     settle_notes_first(production)
-    tasks = shoot_tasks(request.app)
     try:
         studio_generation.registry_for(payload.vault)
     except LookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     settings = request.app.state.settings
-    claim(request.app, pid, "shoot")
+    held = await claim(request.app, pid, "shoot", asked_for(payload))
 
     async def _run() -> dict[str, Any]:
         return await studio_shoot.run_shoot(
@@ -90,19 +90,7 @@ async def start_shoot(
             retry_rejected=True,
         )
 
-    if payload.wait:
-        try:
-            report = await _run()
-        except LookupError as exc:
-            raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
-        except pr.ProductionError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        finally:
-            release_claim(request.app, pid, "shoot")
-        return {"production_id": pid, "running": False, **report}
-
-    tasks[pid] = in_background(request.app, pid, "shoot", _run)
-    return {"production_id": pid, "running": True, "status": "started"}
+    return await start_run(request, held, payload.wait, "shoot", _run)
 
 
 @router.get("/internal/productions/{production_id}/shoot")
@@ -115,8 +103,7 @@ async def get_shoot(
     pid = route_id(production_id, "production_id")
     # Looked up before the report, so a shoot that ends meanwhile is never shown as
     # finished with the report it had before.
-    task = shoot_tasks(request.app).get(pid)
-    running = bool(task is not None and not task.done())
+    running = await running_kind(request, pid) == "shoot"
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
@@ -161,7 +148,7 @@ async def start_qc(
     settings = request.app.state.settings
     return await start_run(
         request,
-        pid,
+        await claim(request.app, pid, "qc"),
         payload.wait,
         "qc",
         lambda: with_vault(
@@ -192,7 +179,7 @@ async def start_production_run(
     settings = request.app.state.settings
     return await start_run(
         request,
-        pid,
+        await claim(request.app, pid, "pipeline", asked_for(payload)),
         payload.wait,
         "pipeline",
         lambda: with_vault(
@@ -218,8 +205,8 @@ async def get_production_run(
 ) -> dict[str, Any]:
     """Where the studio's run stands: the last pipeline, QC and render reports."""
     pid = route_id(production_id, "production_id")
-    task = pipeline_tasks(request.app).get(pid)  # before the report, as in get_shoot
-    running = bool(task is not None and not task.done())
+    # Before the report, as in get_shoot.
+    running = await running_kind(request, pid) in {"pipeline", "qc"}
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")

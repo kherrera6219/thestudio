@@ -58,7 +58,8 @@ The embedded console server listens on `127.0.0.1:47731`.
 theStudio Console*, *New Production*, *Screening*, *Show studio status*, *Start studio*,
 *Stop studio*, *Open logs folder*, *Start with Windows*, *Quit (studio keeps running)* and
 *Quit and stop studio*. *Studio reconnecting…* means that the services run but their database
-or Redis does not answer right now; *Start studio* starts what is missing.
+or Redis does not answer right now; *Start studio* starts what is missing. Stopping gives a
+running shoot up to 45 seconds to end; the production page then offers to carry on.
 
 **Videos.** *Save video* and *Open in my player* fetch the file through the embedded console
 server (`electron/video-files.ts`). The page can only name a production and an asset, and only

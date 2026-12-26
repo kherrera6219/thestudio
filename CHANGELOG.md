@@ -31,6 +31,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **A shot that failed waits before it is filmed again**: a short random pause, plus the time the provider asks for. If that is over two minutes, the shot goes to another model or is left for later.
 - **Model calls pause for a random time** between tries, understand `Retry-After` as seconds or as a date (and Google's own form), and stop at once, saying so in the log, when the provider asks for more than the 2 minutes for retries (`LLM_RETRY_BUDGET_SECONDS`).
 
+### A run survives a restart (2026-12-26)
+
+- **Running work is recorded in the database** (table `studio_jobs`, migration V022), no longer in the memory of one process. One job per production, and one backup or restore for the whole studio, holds across processes too.
+- **An interrupted run is found and closed by itself**, within about 75 seconds of a crash and at once after a normal stop. The production page says **The last run was interrupted**, during which step and why, and **Carry on** films only what is missing. Paid work never restarts by itself.
+- **Money of an interrupted run is closed right away.** A media order that was never sent is released; one that was sent, or may have been, counts at its reserved amount. A long job's reservations are no longer closed because of their age while it runs.
+- **A process that lost its job cannot start new paid work.** A short database outage does not stop a healthy shoot.
+- **Stopping the studio is orderly.** New work is refused, running work gets 45 seconds to end (`STUDIO_SHUTDOWN_GRACE_SECONDS`), and then it is stopped and recorded as interrupted.
+- After a restore no job from the backup counts as running.
+- Large files and backups have their own worker threads, so a long copy no longer holds up the pages.
+
 ### The console's pages and the desktop app are tested (2026-12-26)
 
 Tests now cover every page and the desktop app's start-up. They found these faults, now fixed:

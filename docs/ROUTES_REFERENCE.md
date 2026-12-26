@@ -52,7 +52,7 @@ reason and `Retry-After`.
 | `GET` | `/v1/operations/summary` | Counts and health for Home. |
 | `GET` | `/v1/productions` | List productions (filter by status; paged). |
 | `POST` | `/v1/productions` | Create a production (title, tier, optional brief and runtime). |
-| `GET` | `/v1/productions/{production_id}` | One production with brief, estimate, cap, spend and status. |
+| `GET` | `/v1/productions/{production_id}` | One production with brief, estimate, cap, spend and status; `running_job` (what is running and its step) and `interrupted_run` (when, where and why the last run broke off). |
 | `GET` | `/v1/productions/{production_id}/acts` | Each act's newest master, the decision on it, and the trailer. |
 | `POST` | `/v1/productions/{production_id}/acts/{act}/review` | Screen one act: approve it, or send the film back with notes on that act. |
 | `POST` | `/v1/productions/{production_id}/apply-changes` | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
@@ -163,4 +163,5 @@ whole chain through `/produce`.
 
 Studio routes answer `404` for an unknown production, `409` when a step is refused by the
 production's state (brief not lockable, cap reached, a step already running) with a `detail`
-that says why, and `422` for invalid bodies. Codes and shapes: [ERROR_CODES.md](ERROR_CODES.md).
+that says why, and `422` for invalid bodies. While the orchestrator shuts down, a route that
+starts work answers `503`. Codes and shapes: [ERROR_CODES.md](ERROR_CODES.md).

@@ -19,7 +19,7 @@ from ...studio import production_records as pr
 from ...studio import shoot as plan_rules
 from ...studio.media_providers import MediaKind, MediaRequest, ProviderError
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
-from ._jobs import claim, release_claim
+from ._jobs import holding, refuse_when_closing
 from ._shared import ONE_MODE_DEP, call, route_id
 
 router = APIRouter()
@@ -123,6 +123,7 @@ async def generate_asset(
     pid = route_id(production_id, "production_id")
     shot_id = route_id(payload.shot_id, "shot_id") if payload.shot_id else None
     production = _generation_guard(await call(request, sp.get_production, pid))
+    refuse_when_closing(request.app)
     options: dict[str, Any] = {}
     if payload.voice:
         options["voice"] = payload.voice
@@ -158,11 +159,8 @@ async def generate_storyboard(
         raise HTTPException(status_code=409, detail="write the script before the storyboard")
     aspect = plan_rules.aspect_ratio(production)
     failures: list[dict[str, Any]] = []
-    claim(request.app, pid, "storyboard")
-    try:
+    async with holding(request.app, pid, "storyboard"):
         await _make_storyboard_frames(request, production, payload, frames, aspect, failures)
-    finally:
-        release_claim(request.app, pid, "storyboard")
     made = sum(1 for f in frames if f.pop("_made_now", False))
     script["storyboard"] = frames
     await call(request, sp.update_production, pid, metadata={"script": script})

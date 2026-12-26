@@ -447,10 +447,11 @@ def test_guards(client, db, studio, monkeypatch) -> None:
     assert client.post(f"{url}/changes", json={"notes": "x"}).status_code == 409  # in review
     with pytest.raises(LookupError):
         studio_changes.add_note(None, "missing", "x")
-    client.app.state.studio_busy = {studio.pid: "render"}
+    storage_jobs = importlib.import_module("orchestrator.storage_jobs")
+    render = storage_jobs.claim(None, studio.pid, "render", owner="another process")
     assert client.post(f"{url}/changes", json={}).status_code == 409
     assert client.get(f"{url}/changes").json()["busy"] == "render"
-    client.app.state.studio_busy = {}
+    assert storage_jobs.finish(None, render, "finished")
     monkeypatch.setattr(
         gen, "registry_for", lambda vault: (_ for _ in ()).throw(LookupError("key"))
     )

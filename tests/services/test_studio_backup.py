@@ -24,6 +24,7 @@ backup = importlib.import_module("orchestrator.studio_backup")
 object_store = importlib.import_module("orchestrator.object_store")
 internal = importlib.import_module("orchestrator.routes.internal")
 deps = importlib.import_module("orchestrator.routes._deps")
+storage_jobs = importlib.import_module("orchestrator.storage_jobs")
 sp = importlib.import_module("orchestrator.storage_productions")
 
 SETTINGS = SimpleNamespace(object_storage_enabled=True)
@@ -171,12 +172,13 @@ def test_the_console_is_shown_the_folder_on_the_pc(monkeypatch) -> None:
     assert backup.shown_folder() == str(Path(backup.DEFAULT_FOLDER))
 
 
-def test_backups_run_in_the_background_one_at_a_time(monkeypatch) -> None:
+def test_backups_run_in_the_background_one_at_a_time(db, monkeypatch) -> None:
     app = FastAPI()
     app.include_router(internal.router)
     app.dependency_overrides[deps.INTERNAL_AUTH_DEP.dependency] = lambda: None
     app.state.settings = SETTINGS
-    app.state.studio_busy = {"p1": "shoot"}
+    pid = _make(db)["production_id"]
+    shoot = storage_jobs.claim(None, pid, "shoot", owner="another process")
     monkeypatch.setattr(backup, "list_backups", list)
     outcome: list = [None]
 
@@ -205,14 +207,14 @@ def test_backups_run_in_the_background_one_at_a_time(monkeypatch) -> None:
             restore = {"name": "studio-backup-20261225-000000"}
             busy = await client.post("/internal/maintenance/restore", json=restore)
             assert busy.status_code == 409
-            app.state.studio_busy = {}
+            storage_jobs.finish(None, shoot, "finished")
             assert (
                 await client.post("/internal/maintenance/restore", json=restore)
             ).status_code == 202
             # No production may start while the database is being replaced.
             routes = importlib.import_module("orchestrator.routes.productions._jobs")
-            with pytest.raises(routes.HTTPException):
-                routes.claim(app, "p1", "shoot")
+            with pytest.raises(routes.HTTPException, match="being restored"):
+                await routes.claim(app, pid, "shoot")
             await finished()
 
             outcome[0] = backup.BackupError("no space")

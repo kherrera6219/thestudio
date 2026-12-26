@@ -1,7 +1,7 @@
 # Architecture Data Flows
 
 Document number: TS-2.02
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, operators, and reviewers
@@ -71,8 +71,8 @@ flowchart TB
 
 - Reservations are rows in `studio_spend_reservations`, taken under a row lock on the
   production, so concurrent jobs cannot overspend. A job is marked as sent before
-  its order goes out. Reservations left by a crash settle at the reserved amount when the
-  run resumes.
+  its order goes out. Reservations left by a crash are closed when the run's lease
+  ends: released if nothing was sent, otherwise settled at the reserved amount.
 - Every take, asset and spend change is written in the same transaction as its charge.
 - Dry runs (`STUDIO_MEDIA_PROVIDER=dry-run`) make placeholders and skip the prompt and QC
   holds.

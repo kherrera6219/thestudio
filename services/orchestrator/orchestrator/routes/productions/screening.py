@@ -11,23 +11,26 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from ... import (
+    job_keeper,
     object_store,
+    storage_jobs,
     studio_changes,
     studio_generation,
     studio_qc,
     studio_render,
+    work_pools,
 )
 from ... import storage_productions as sp
 from ...auth import AuthContext
+from ...job_keeper import Held
 from ...studio import production_records as pr
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 from ._jobs import (
-    busy_productions,
     claim,
-    in_background,
+    failure_message,
+    holding,
     media_clients,
-    release_claim,
-    render_tasks,
+    running_kind,
     start_run,
 )
 from ._shared import ONE_MODE_DEP, call, route_id, with_vault
@@ -88,7 +91,6 @@ async def start_render(
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    tasks = render_tasks(request.app)
     try:
         client = studio_render.default_client()
     except studio_render.RenderUnavailable as exc:
@@ -100,29 +102,13 @@ async def start_render(
             settings, pid, client=client, allow_gaps=payload.allow_gaps
         )
 
-    if payload.wait:
-        claim(request.app, pid, "render")
-        try:
-            report = await _run()
-        except LookupError as exc:
-            raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
-        except pr.ProductionError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        except studio_render.RenderUnavailable as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
-        except studio_render.RenderFailed as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
-        finally:
-            release_claim(request.app, pid, "render")
-        return {"production_id": pid, "running": False, **report}
-    if production["status"] not in {"in_production", "in_review"}:
+    if not payload.wait and production["status"] not in {"in_production", "in_review"}:
         raise HTTPException(
             status_code=409, detail=f"a {production['status']} production cannot be rendered"
         )
-
-    claim(request.app, pid, "render")
-    tasks[pid] = in_background(request.app, pid, "render", _run)
-    return {"production_id": pid, "running": True, "status": "started"}
+    asked = {"allow_gaps": payload.allow_gaps}
+    held = await claim(request.app, pid, "render", asked)
+    return await start_run(request, held, payload.wait, "render", _run)
 
 
 @router.get("/internal/productions/{production_id}/render")
@@ -133,8 +119,7 @@ async def get_render(
 ) -> dict[str, Any]:
     """The last render report and whether a render is running now."""
     pid = route_id(production_id, "production_id")
-    task = render_tasks(request.app).get(pid)  # before the report, as in get_shoot
-    running = bool(task is not None and not task.done())
+    running = await running_kind(request, pid) == "render"  # before the report, as in get_shoot
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
@@ -196,7 +181,7 @@ async def get_asset_content(
         "X-Content-Type-Options": "nosniff",
     }
     try:
-        media = await asyncio.to_thread(
+        media = await work_pools.media(
             studio_render.open_media,
             request.app.state.settings,
             str(asset["uri"]),
@@ -241,7 +226,7 @@ async def get_master_provenance(
     if not record.get("manifest_uri"):
         raise HTTPException(status_code=404, detail="no provenance for this master")
     try:
-        body = await asyncio.to_thread(
+        body = await work_pools.media(
             studio_render.load_bytes, request.app.state.settings, str(record["manifest_uri"])
         )
     except pr.ProductionError as exc:
@@ -279,7 +264,7 @@ async def get_changes(
 ) -> dict[str, Any]:
     """The notes still open, the plan that waits for an answer and what is left to spend."""
     pid = route_id(production_id, "production_id")
-    busy = busy_productions(request.app).get(pid)  # before the report, as in get_shoot
+    busy = await running_kind(request, pid)  # before the report, as in get_shoot
     current = await call(request, studio_changes.state, pid)
     return {**current, "busy": busy}
 
@@ -297,21 +282,35 @@ async def plan_changes(
         registry = studio_generation.registry_for(payload.vault)
     except LookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc).strip("'\"")) from exc
-    claim(request.app, pid, "notes")
     try:
-        if payload.notes.strip():
-            await call(request, studio_changes.add_note, pid, payload.notes)
-        await with_vault(
-            payload.vault,
-            lambda: studio_changes.make_plan(request.app.state.settings, pid, registry),
-        )
+        async with holding(request.app, pid, "notes"):
+            if payload.notes.strip():
+                await call(request, studio_changes.add_note, pid, payload.notes)
+            await with_vault(
+                payload.vault,
+                lambda: studio_changes.make_plan(request.app.state.settings, pid, registry),
+            )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
     except pr.ProductionError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    finally:
-        release_claim(request.app, pid, "notes")
     return {**await call(request, studio_changes.state, pid), "busy": None}
+
+
+async def _agreed(request: Request, held: Held, payload: ApplyChangesRequest) -> dict[str, Any]:
+    """Store the agreed changes. The job goes on as the run; it ends here if that fails."""
+    keeper = job_keeper.keeper(request.app)
+    pid = str(held.job.production_id)
+    try:
+        applied = await call(request, studio_changes.agree, pid, payload.plan_id, payload.items)
+        held.job = await call(request, storage_jobs.continue_as, held.job, "pipeline")
+    except asyncio.CancelledError:
+        await keeper.end_cancelled(held)
+        raise
+    except Exception as exc:
+        await keeper.end(held, "failed", failure_message(exc))
+        raise
+    return applied
 
 
 @router.post(
@@ -329,15 +328,12 @@ async def apply_changes(
     pid = route_id(production_id, "production_id")
     registry, client = media_clients(payload.vault)
     settings = request.app.state.settings
-    claim(request.app, pid, "notes")
-    try:
-        applied = await call(request, studio_changes.agree, pid, payload.plan_id, payload.items)
-    finally:
-        release_claim(request.app, pid, "notes")
-    # Nothing awaits between the release and the run's own claim, so no other job gets in.
+    # One hold for the changes and the run they lead to, so no other job gets in between.
+    held = await claim(request.app, pid, "notes")
+    applied = await _agreed(request, held, payload)
     run = await start_run(
         request,
-        pid,
+        held,
         payload.wait,
         "pipeline",
         lambda: with_vault(

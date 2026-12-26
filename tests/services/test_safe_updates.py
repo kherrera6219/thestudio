@@ -314,8 +314,15 @@ def test_a_closed_row_never_counts_for_less(studio) -> None:
 def test_a_backup_from_before_v020_restores(studio) -> None:
     studio.migrate(up_to=19)
     pid = _production("From before")
-    _spent(pid, 3)
-    waiting = _reserve(pid, 1)
+    waiting = "rsv-waiting"
+    # As the older version wrote them, without the columns that came later.
+    old = "INSERT INTO studio_spend_reservations (reservation_id, production_id, amount_usd, "
+    old += "actual_usd, status, period) VALUES (%s, %s, %s, %s, %s, %s)"
+    month = spend.current_period()
+    with core.get_connection() as conn:
+        conn.execute(old, ("rsv-spent", pid, 3, 3, "settled", month))
+        conn.execute(old, (waiting, pid, 1, None, "reserved", month))
+        conn.execute("UPDATE productions SET cost_actual_usd = 3")
 
     studio.migrate()
     (made,) = _names()
