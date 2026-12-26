@@ -18,6 +18,7 @@ import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
   createDiagnosticReport,
+  errorWords,
   fetchJson,
   getOperationsAgentIntegrations,
 } from "../../lib/api-client";
@@ -111,7 +112,7 @@ export default function SettingsPage() {
       downloadJson(res, res.name);
       setMaintenanceMessage(`Saved ${res.name}.json with your downloads.`);
     } catch (err: unknown) {
-      setMaintenanceError(err instanceof Error ? err.message : "Failed to generate diagnostics.");
+      setMaintenanceError(errorWords(err, "Failed to generate diagnostics."));
     } finally {
       setMaintenanceLoading(false);
     }
@@ -130,7 +131,7 @@ export default function SettingsPage() {
         setMaintenanceError("Offline diagnostics are only available in the desktop app.");
       }
     } catch (err: unknown) {
-      setMaintenanceError(err instanceof Error ? err.message : "Failed to generate offline diagnostics.");
+      setMaintenanceError(errorWords(err, "Failed to generate offline diagnostics."));
     } finally {
       setMaintenanceLoading(false);
     }
@@ -175,7 +176,7 @@ export default function SettingsPage() {
       })
       .catch((reason: unknown) => {
         setVaultLoaded(true);
-        setVaultLoadError(reason instanceof Error ? reason.message : "Unable to load vault metadata.");
+        setVaultLoadError(errorWords(reason, "Unable to load vault metadata."));
       });
 
     const integrationsRequest = getOperationsAgentIntegrations()
@@ -357,7 +358,7 @@ export default function SettingsPage() {
         closeEditPanelSoon();
         await loadVaultAndAgents();
       } catch (requestError) {
-        setSlotError(requestError instanceof Error ? requestError.message : "Unable to update slot model.");
+        setSlotError(errorWords(requestError, "Unable to update slot model."));
       } finally {
         setSlotLoading(false);
       }
@@ -394,7 +395,7 @@ export default function SettingsPage() {
       closeEditPanelSoon();
       await loadVaultAndAgents();
     } catch (requestError) {
-      const reason = requestError instanceof Error ? requestError.message : "Unable to save slot.";
+      const reason = errorWords(requestError, "Unable to save slot.");
       if (targets.length > 1) {
         if (saved > 0) {
           await loadVaultAndAgents();
@@ -426,7 +427,7 @@ export default function SettingsPage() {
         (payload.valid ? `Valid: ${payload.reason}` : `Invalid: ${payload.reason}`) + suffix,
       );
     } catch (requestError) {
-      setSlotError(requestError instanceof Error ? requestError.message : "Unable to test slot.");
+      setSlotError(errorWords(requestError, "Unable to test slot."));
     } finally {
       setSlotLoading(false);
     }
@@ -445,7 +446,7 @@ export default function SettingsPage() {
       closeEditPanelSoon();
       await loadVaultAndAgents();
     } catch (requestError) {
-      setSlotError(requestError instanceof Error ? requestError.message : "Unable to clear slot.");
+      setSlotError(errorWords(requestError, "Unable to clear slot."));
     } finally {
       setSlotLoading(false);
     }
@@ -479,7 +480,7 @@ export default function SettingsPage() {
       await loadVaultAndAgents();
     } catch (requestError) {
       setRouteError(
-        requestError instanceof Error ? requestError.message : "Unable to set primary provider.",
+        errorWords(requestError, "Unable to set primary provider."),
       );
     } finally {
       setRouteSaving(false);

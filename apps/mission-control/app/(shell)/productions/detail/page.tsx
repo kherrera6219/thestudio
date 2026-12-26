@@ -10,6 +10,7 @@ import { Panel } from "../../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../../components/status";
 import {
   approveStudioEstimate,
+  errorWords,
   getStudioProduction,
   getStudioRunState,
   getStudioStatusSheet,
@@ -18,13 +19,13 @@ import {
   lockStudioBrief,
   reviewStudioRights,
   startStudioProduction,
-  writeStudioScript,
   type StudioAsset,
   type StudioAssetList,
   type StudioCreativePlan,
   type StudioProductionDetail,
   type StudioRunState,
   type StudioStatusSheet,
+  writeStudioScript,
 } from "../../../lib/api-client";
 import { operatorRecoveryMessage } from "../../../lib/operator-auth-error";
 import { artDecisions, missingReferences, productionStatusLabel, productionStatusTone } from "../../../lib/studio";
@@ -46,7 +47,7 @@ const STOP_POLL_MS = 1_500;
 const STOPPED_ANSWER = "stopped, as you asked";
 
 function errorText(error: unknown, fallback: string): string {
-  return operatorRecoveryMessage(error instanceof Error ? error.message : fallback);
+  return operatorRecoveryMessage(errorWords(error, fallback));
 }
 
 function ProductionDetail({ productionId }: { productionId: string }) {
@@ -82,7 +83,7 @@ function ProductionDetail({ productionId }: { productionId: string }) {
       setLoadError(null);
       setCap((current) => current ?? (detail.cost_cap_usd ? String(detail.cost_cap_usd) : null));
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Unable to load the production.");
+      setLoadError(errorWords(error, "Unable to load the production."));
     }
   }, [productionId, filesShown]);
 

@@ -1,16 +1,9 @@
 import { formatFileSize } from "./format";
 import { usd } from "./studio";
+import type { ApiSchemas } from "./types/api";
 
 /** One line of the studio's own log of decisions, as `/v1/audit` gives it. */
-export type Decision = {
-  seq: number;
-  at: string;
-  actor: string;
-  key_id: string;
-  action: string;
-  production_id: string | null;
-  detail: Record<string, unknown>;
-};
+export type Decision = ApiSchemas["Decision"];
 
 const WORK: Record<string, string> = {
   pipeline: "Production",

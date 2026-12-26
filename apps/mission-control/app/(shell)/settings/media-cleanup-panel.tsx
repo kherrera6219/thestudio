@@ -7,10 +7,11 @@ import { Panel } from "../../components/panel";
 import { SystemMessage } from "../../components/status";
 import {
   chooseMediaCleanup,
+  errorWords,
   getUpkeep,
-  previewMediaCleanup,
   type MediaCleanupChoice,
   type MediaCleanupPreview,
+  previewMediaCleanup,
   type UpkeepTask,
 } from "../../lib/api-client";
 import { formatDateTime, formatFileSize } from "../../lib/format";
@@ -47,7 +48,7 @@ export function MediaCleanupPanel({ title }: { title: string }) {
       await work();
       setError(null);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "That did not work.");
+      setError(errorWords(reason, "That did not work."));
     } finally {
       setBusy(false);
     }

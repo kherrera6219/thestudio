@@ -11,6 +11,9 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import HTTPException, Response
 
+from shared_runtime import api_errors
+from shared_runtime.api_error_answers import ApiProblem
+
 from . import caller, settings
 from .middleware import (
     INTERNAL_MTLS_CA_CERT,
@@ -33,7 +36,7 @@ def require_internal_service_api_key() -> str:
         "INTERNAL_SERVICE_API_KEY is required for internal gateway forwarding when AUTH_MODE=%s",
         settings.AUTH_MODE,
     )
-    raise HTTPException(status_code=503, detail="gateway internal auth is not configured")
+    raise ApiProblem(503, "gateway internal auth is not configured", code="gateway_not_configured")
 
 
 def create_internal_client(timeout: float = 4.0) -> httpx.AsyncClient:
@@ -73,49 +76,66 @@ async def post_internal(
     except httpx.ReadTimeout as exc:
         # The step was accepted and goes on in the orchestrator.
         LOGGER.warning("orchestrator did not answer %s within %.0f s", path, timeout)
-        raise HTTPException(status_code=504, detail=STILL_WORKING_DETAIL) from exc
+        raise ApiProblem(504, STILL_WORKING_DETAIL, code="still_working") from exc
     except httpx.RequestError as exc:
         LOGGER.warning("orchestrator internal mutation failed for %s: %s", path, exc)
-        raise HTTPException(status_code=502, detail="orchestrator unavailable") from exc
+        raise unreachable() from exc
     if response.status_code in {401, 403}:
-        raise HTTPException(status_code=502, detail="orchestrator internal auth rejected request")
-    if 400 <= response.status_code < 500:
-        try:
-            payload = response.json()
-        except ValueError:
-            payload = {}
-        detail = payload.get("detail") if isinstance(payload, dict) else None
-        raise HTTPException(
-            status_code=response.status_code,
-            detail=detail or "orchestrator rejected request",
+        raise ApiProblem(
+            502, "orchestrator internal auth rejected request", code="internal_key_rejected"
         )
+    if 400 <= response.status_code < 500:
+        raise refusal(response, response.status_code, "orchestrator rejected request")
     if response.status_code == 503:
         raise passed_on_503(response)
     if response.status_code >= 400:
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            LOGGER.warning("orchestrator returned non-json error body: %s", exc)
-            payload = {}
-        detail = payload.get("detail") if isinstance(payload, dict) else None
-        raise HTTPException(
-            status_code=502,
-            detail=detail or "orchestrator internal write failed",
-        )
+        raise refusal(response, 502, "orchestrator internal write failed")
     return response.json()
+
+
+def unreachable() -> ApiProblem:
+    return ApiProblem(502, "orchestrator unavailable", code="studio_unreachable")
+
+
+def refusal(
+    response: httpx.Response,
+    status: int,
+    otherwise: str,
+    *,
+    detail: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> ApiProblem:
+    """The orchestrator's error as the gateway's own answer.
+
+    Its code and next step go on when they fit ``status``. ``detail`` replaces its reason, and
+    ``otherwise`` is said when it gave none.
+    """
+    try:
+        payload = response.json()
+    except ValueError:
+        LOGGER.warning("orchestrator answered %s without json", response.status_code)
+        payload = {}
+    payload = payload if isinstance(payload, dict) else {}
+    said = api_errors.passed_on(payload, status)
+    # A failure nobody foresaw has nothing to say that a caller can use.
+    unforeseen = api_errors.is_unforeseen(payload)
+    return ApiProblem(
+        status,
+        detail or (None if unforeseen else payload.get("detail")) or otherwise,
+        code=said.get("code") or api_errors.code_for_status(status),
+        message=said.get("message"),
+        next_step=said.get("next_step"),
+        headers=headers,
+    )
 
 
 def passed_on_503(response: httpx.Response) -> HTTPException:
     """The orchestrator cannot serve this right now: its reason, and when to try again."""
-    try:
-        payload = response.json()
-    except ValueError:
-        payload = None
-    detail = payload.get("detail") if isinstance(payload, dict) else None
     wait = (getattr(response, "headers", None) or {}).get("retry-after")
-    return HTTPException(
-        status_code=503,
-        detail=detail or "orchestrator unavailable",
+    return refusal(
+        response,
+        503,
+        "orchestrator unavailable",
         headers={"Retry-After": str(wait)} if wait else None,
     )
 
@@ -164,25 +184,19 @@ async def get_internal(path: str, *, params: dict[str, Any] | None = None) -> An
             )
     except httpx.RequestError as exc:
         LOGGER.warning("orchestrator internal query failed for %s: %s", path, exc)
-        raise HTTPException(status_code=502, detail="orchestrator unavailable") from exc
+        raise unreachable() from exc
     if response.status_code == 404:
-        raise HTTPException(status_code=404, detail="resource not found")
+        raise refusal(response, 404, "", detail="resource not found")
     if response.status_code in {401, 403}:
-        raise HTTPException(status_code=502, detail="orchestrator internal auth rejected request")
-    if 400 <= response.status_code < 500:
-        try:
-            err_payload = response.json()
-        except ValueError:
-            err_payload = {}
-        detail = err_payload.get("detail") if isinstance(err_payload, dict) else None
-        raise HTTPException(
-            status_code=response.status_code,
-            detail=detail or "orchestrator rejected request",
+        raise ApiProblem(
+            502, "orchestrator internal auth rejected request", code="internal_key_rejected"
         )
+    if 400 <= response.status_code < 500:
+        raise refusal(response, response.status_code, "orchestrator rejected request")
     if response.status_code == 503:
         raise passed_on_503(response)
     if response.status_code >= 500:
-        raise HTTPException(status_code=502, detail="orchestrator internal query failed")
+        raise ApiProblem(502, "orchestrator internal query failed", code="service_failed")
     resp_headers = getattr(response, "headers", None) or {}
     if 300 <= response.status_code < 400:
         location = str(resp_headers.get("location") or "").strip()
@@ -192,7 +206,7 @@ async def get_internal(path: str, *, params: dict[str, Any] | None = None) -> An
                     obj_resp = await client.get(location, follow_redirects=False)
             except httpx.RequestError as exc:
                 LOGGER.warning("object store redirect fetch failed for %s: %s", path, exc)
-                raise HTTPException(status_code=502, detail="object store unavailable") from exc
+                raise ApiProblem(502, "object store unavailable", code="service_failed") from exc
             obj_headers = getattr(obj_resp, "headers", None) or {}
             forward_headers: dict[str, str] = {}
             if "content-disposition" in obj_headers:

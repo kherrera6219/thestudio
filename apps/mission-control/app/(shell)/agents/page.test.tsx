@@ -77,11 +77,11 @@ describe("Crew", () => {
     show(
       crew([], {
         pod_counts: {},
-        runtime: { redis_ready: false, db_ready: false, protocol_ready: false, consumer_running: false },
+        runtime: { redis_ready: false, db_ready: false, protocol_ready: false, object_storage_ready: null },
       }),
     );
     const alert = await screen.findByRole("alert");
-    for (const words of ["message bus listener", "Message checks", "Redis is unavailable", "Database is unavailable"]) {
+    for (const words of ["Message checks", "Redis is unavailable", "Database is unavailable"]) {
       expect(alert).toHaveTextContent(words);
     }
     expect(screen.getByText("The roster is currently unavailable.")).toBeVisible();

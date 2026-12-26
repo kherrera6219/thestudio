@@ -7,6 +7,7 @@ import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
+  errorWords,
   getOperationsSummary,
   listOperationsEvents,
   missionStateStreamUrl,
@@ -206,7 +207,7 @@ export default function ProtocolBusPage() {
     } catch (loadError) {
       setLaneActivity(null);
       setLaneActivityError(
-        loadError instanceof Error ? loadError.message : "Unable to load lane activity.",
+        errorWords(loadError, "Unable to load lane activity."),
       );
     }
   }, []);
@@ -224,7 +225,7 @@ export default function ProtocolBusPage() {
       setError(null);
     } catch (loadError) {
       const rawMessage =
-        loadError instanceof Error ? loadError.message : "Unable to load protocol bus events.";
+        errorWords(loadError, "Unable to load protocol bus events.");
       setError(operatorRecoveryMessage(rawMessage));
       setEvents([]);
     } finally {

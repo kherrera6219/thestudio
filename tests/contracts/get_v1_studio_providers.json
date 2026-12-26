@@ -69,7 +69,13 @@
    "status": 403,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "keys missing": {
@@ -167,7 +173,13 @@
    "status": 401,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   }
  }

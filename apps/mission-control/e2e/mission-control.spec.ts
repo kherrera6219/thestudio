@@ -600,7 +600,6 @@ async function setupMissionControlApiMocks(page: Page, options: MockOptions = {}
           redis_ready: true,
           db_ready: true,
           protocol_ready: true,
-          consumer_running: true,
         },
         production_backlog: {
           status_counts: { in_production: 1 },

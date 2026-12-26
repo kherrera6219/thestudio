@@ -8,6 +8,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from shared_runtime.api_error_answers import ApiProblem
+
 from ... import (
     storage_audit,
     studio_intake,
@@ -204,8 +206,9 @@ async def lock_brief(
         override_note=payload.rights_override_note,
     )
     if issues or rights_problems:
-        raise HTTPException(
-            status_code=409,
+        raise ApiProblem(
+            409,
+            code="brief_not_ready",
             detail={
                 "message": "the brief can't lock yet",
                 "brief_issues": issues,

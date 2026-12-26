@@ -84,9 +84,8 @@ def test_a_declared_length_over_the_limit_is_refused_with_a_plain_message() -> N
         refused = client.post("/stream", content=b"x" * (LIMIT + 1))
         assert client.post("/stream", content=b"x" * LIMIT).json() == {"bytes": LIMIT}
     assert refused.status_code == 413
-    assert refused.json() == {
-        "detail": "This request is too large. The most accepted here is 1000 bytes."
-    }
+    said = "This request is too large. The most accepted here is 1000 bytes."
+    assert refused.json()["detail"] == refused.json()["error"]["message"] == said
 
 
 @pytest.mark.parametrize("path", ["/json", "/stream"])

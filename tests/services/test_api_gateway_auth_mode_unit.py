@@ -152,6 +152,7 @@ def test_require_operator_access_hybrid_rejects_unknown_api_key(monkeypatch) -> 
         raise AssertionError("expected HTTPException for unknown api key in hybrid mode")
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_operations_summary_requires_oidc_operator_role(monkeypatch) -> None:
     async def _fake_proxy_get_internal(_path: str, *, params: dict[str, Any] | None = None) -> Any:
         assert params is None
@@ -256,6 +257,7 @@ def test_validate_startup_auth_config_allows_admin_bypass_outside_production(mon
     gateway_auth.validate_startup_auth_config()
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_maintenance_routes_proxy_call_signatures(monkeypatch) -> None:
     # H-3: diagnostics passed params=, backup omitted json_body — both raised TypeError.
     captured: list[tuple[str, dict[str, Any] | None, dict[str, Any] | None]] = []

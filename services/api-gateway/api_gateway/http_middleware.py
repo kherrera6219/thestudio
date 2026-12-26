@@ -9,13 +9,13 @@ import hmac
 import logging
 import re
 import time
-import uuid
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi import FastAPI, Request
+from fastapi.responses import Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import compile_path
 
-from shared_runtime.audit_identity import clean_request_id
+from shared_runtime import api_error_answers, api_errors
 from shared_runtime.logging_config import audit_log
 
 from . import auth, caller, gateway_metrics, rate_limit, settings
@@ -28,19 +28,9 @@ except ModuleNotFoundError:
     RedisConnectionError = type(None)  # type: ignore[assignment,misc]  # never matched
 
 LOGGER = logging.getLogger(__name__)
-UNSTORABLE_TEXT = "The text has a character that can't be saved. Remove it and try again."
 
 
 UNMATCHED = "(no such route)"
-
-
-def _request_correlation_id(request: Request) -> str:
-    """The caller's own request id when it is a plain token, else a new one."""
-    return (
-        clean_request_id(request.headers.get("x-request-id"))
-        or clean_request_id(request.headers.get("x-correlation-id"))
-        or uuid.uuid4().hex
-    )
 
 
 @functools.lru_cache(maxsize=4)
@@ -79,8 +69,7 @@ async def request_metrics_and_audit(request: Request, call_next):
     method = request.method
     status_code = "500"
     trace_id = current_trace_id()
-    correlation_id = _request_correlation_id(request)
-    request.state.correlation_id = correlation_id
+    correlation_id = api_errors.request_id_of(request.scope)
     who = caller.begin(correlation_id)
     try:
         response = await call_next(request)
@@ -163,10 +152,9 @@ def _route_prefix(path: str) -> str:
     return f"/{parts[0]}"
 
 
-async def auth_failure_metrics_handler(request: Request, exc: HTTPException):
-    """Record authentication/authorization failures, then delegate to the
-    default HTTPException rendering so response behavior is unchanged."""
-    if exc.status_code in (401, 403):
+async def auth_failure_metrics_handler(request: Request, exc: Exception) -> Response:
+    """Record authentication and authorization failures, then answer like any other error."""
+    if isinstance(exc, StarletteHTTPException) and exc.status_code in (401, 403):
         try:
             gateway_metrics.AUTH_FAILURES_TOTAL.labels(
                 reason=_classify_auth_failure_reason(exc.status_code, str(exc.detail)),
@@ -174,20 +162,14 @@ async def auth_failure_metrics_handler(request: Request, exc: HTTPException):
             ).inc()
         except Exception:
             LOGGER.warning("failed to record auth failure metric", exc_info=True)
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"detail": exc.detail},
-        headers=getattr(exc, "headers", None),
-    )
+    return await api_error_answers.http_error(request, exc)
 
 
 async def security_and_rate_limit(request: Request, call_next):
     response: Response
     rate_limit_headers: dict[str, str] = {}
     path = request.url.path
-    correlation_id = getattr(request.state, "correlation_id", "") or _request_correlation_id(
-        request
-    )
+    correlation_id = api_errors.request_id_of(request.scope)
     is_probe = path in {"/health", "/readyz", "/metrics"}
     is_stream = path == "/v1/stream/state"
 
@@ -207,9 +189,10 @@ async def security_and_rate_limit(request: Request, call_next):
                     bucket="read" if is_safe else "write",
                 )
                 if limited:
-                    return JSONResponse(
-                        status_code=429,
-                        content={"detail": "rate limit exceeded"},
+                    return api_error_answers.answer(
+                        request,
+                        429,
+                        "rate limit exceeded",
                         headers={
                             "Retry-After": str(retry_after),
                             "X-RateLimit-Limit": str(active_limit),
@@ -247,9 +230,9 @@ async def security_and_rate_limit(request: Request, call_next):
     return response
 
 
-async def unstorable_text_handler(_request: Request, _exc: Exception) -> JSONResponse:
+async def unstorable_text_handler(request: Request, _exc: Exception) -> Response:
     """The caller's text can't be passed on (half of a surrogate pair)."""
-    return JSONResponse(status_code=400, content={"detail": UNSTORABLE_TEXT})
+    return api_error_answers.unstorable_text(request)
 
 
 def install(app: FastAPI) -> None:
@@ -258,5 +241,6 @@ def install(app: FastAPI) -> None:
     app.middleware("http")(security_and_rate_limit)
     # Keep this one last: it has to see what the others refuse.
     app.middleware("http")(request_metrics_and_audit)
-    app.exception_handler(HTTPException)(auth_failure_metrics_handler)
+    api_error_answers.install(app)
+    app.add_exception_handler(StarletteHTTPException, auth_failure_metrics_handler)
     app.exception_handler(UnicodeEncodeError)(unstorable_text_handler)

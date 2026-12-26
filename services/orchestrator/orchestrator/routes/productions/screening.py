@@ -10,6 +10,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from shared_runtime.api_error_answers import ApiProblem
+
 from ... import (
     job_keeper,
     object_store,
@@ -192,12 +194,15 @@ async def get_asset_content(
     except pr.ProductionError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except object_store.RangeNotSatisfiable as exc:
-        return Response(
-            status_code=416, headers={**headers, "Content-Range": f"bytes */{exc.size}"}
-        )
+        raise ApiProblem(
+            416,
+            "the file ends before that range",
+            code="range_past_the_end",
+            headers={**headers, "Content-Range": f"bytes */{exc.size}"},
+        ) from exc
     except Exception as exc:
         LOGGER.warning("could not open asset %s of %s", aid, pid, exc_info=True)
-        raise HTTPException(status_code=503, detail="object storage unavailable") from exc
+        raise ApiProblem(503, "object storage unavailable", code="media_store_unavailable") from exc
     if media.length is not None:
         headers["Content-Length"] = str(media.length)
     if media.content_range:
@@ -234,7 +239,7 @@ async def get_master_provenance(
     except pr.ProductionError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="object storage unavailable") from exc
+        raise ApiProblem(503, "object storage unavailable", code="media_store_unavailable") from exc
     return {"manifest_sha256": record.get("manifest_sha256"), "manifest": json.loads(body)}
 
 

@@ -7,6 +7,8 @@ from typing import Any, cast
 from fastapi import APIRouter, Header, Query
 from pydantic import BaseModel
 
+from shared_runtime.api_answers import CheckedRoute
+
 from .. import auth, proxy
 
 
@@ -15,7 +17,7 @@ class AlertStateUpdate(BaseModel):
 
 
 def build_operations_router() -> APIRouter:
-    router = APIRouter(tags=["operations"])
+    router = APIRouter(tags=["operations"], route_class=CheckedRoute)
 
     @router.get("/v1/operations/summary")
     async def get_operations_summary(

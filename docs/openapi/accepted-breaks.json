@@ -1,0 +1,22 @@
+[
+  {
+    "break": "GET /metrics: answer 200 is no longer application/json",
+    "reason": "The answer did not change. Its description was wrong: it is a file or a stream, not JSON.",
+    "date": "2026-12-26"
+  },
+  {
+    "break": "GET /v1/productions/{production_id}/assets/{asset_id}/content: answer 200 is no longer application/json",
+    "reason": "The answer did not change. Its description was wrong: it is a file or a stream, not JSON.",
+    "date": "2026-12-26"
+  },
+  {
+    "break": "GET /v1/productions/{production_id}/export: answer 200 is no longer application/json",
+    "reason": "The answer did not change. Its description was wrong: it is a file or a stream, not JSON.",
+    "date": "2026-12-26"
+  },
+  {
+    "break": "GET /v1/stream/state: answer 200 is no longer application/json",
+    "reason": "The answer did not change. Its description was wrong: it is a file or a stream, not JSON.",
+    "date": "2026-12-26"
+  }
+]

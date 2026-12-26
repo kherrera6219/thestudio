@@ -41,6 +41,13 @@ const providers = (over: Partial<StudioProviders> = {}): StudioProviders => ({
   key_in_environment: true,
   rates: { video_per_second: 0.4, voice_per_second: 0.002, music_per_item: 0, custom: 1 },
   terms: {},
+  model_warnings: [],
+  compare_takes: "",
+  sfx_provider: null,
+  video_providers: [],
+  video_routes: {},
+  video_terms: {},
+  storage_policy: {} as StudioProviders["storage_policy"],
   ...over,
 });
 
@@ -356,7 +363,7 @@ describe("backups", () => {
   it("makes a backup and shows when it is ready", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const running = { kind: "backup", status: "running", error: null } as const;
+    const running = { kind: "backup", status: "running", error: null, result: null } as const;
     const server = settings({
       "POST /v1/maintenance/backup": () => {
         server.set("GET /v1/maintenance/backups", backups({ job: running }));
@@ -458,7 +465,7 @@ describe("backups that make themselves", () => {
 
   it("shows an old backup, a failed test and what is tried again", async () => {
     settings({
-      "GET /v1/maintenance/backups": backups({ backups: [daily(50)], job: { kind: "backup", status: "finished", error: null } }),
+      "GET /v1/maintenance/backups": backups({ backups: [daily(50)], job: { kind: "backup", status: "finished", error: null, result: null } }),
       "GET /v1/maintenance/upkeep": upkeep({
         waiting: true,
         tasks: [
@@ -483,7 +490,7 @@ describe("backups that make themselves", () => {
       "GET /v1/maintenance/backups": backups({ backups: [daily(3)] }),
       "POST /v1/maintenance/restore-test": () => {
         server.set("GET /v1/maintenance/backups", backups({
-          backups: [daily(3)], job: { kind: "restore_test", status: "finished", error: null },
+          backups: [daily(3)], job: { kind: "restore_test", status: "finished", error: null, result: null },
         }));
         return {};
       },

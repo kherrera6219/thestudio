@@ -616,7 +616,13 @@
    "status": 400,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "being made": {
@@ -1131,7 +1137,13 @@
    "status": 410,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "delivered": {
@@ -2536,7 +2548,13 @@
    "status": 410,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "interrupted": {
@@ -2796,7 +2814,13 @@
    "status": 403,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "new draft": {
@@ -2830,14 +2854,26 @@
    "status": 401,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "no such production": {
    "status": 404,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "old draft": {

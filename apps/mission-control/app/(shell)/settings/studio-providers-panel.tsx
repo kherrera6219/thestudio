@@ -4,7 +4,13 @@ import { useEffect, useState } from "react";
 
 import { Panel } from "../../components/panel";
 import { StatusBadge, SystemMessage } from "../../components/status";
-import { getStudioProviders, getStudioSpend, type StudioProviders, type StudioSpend } from "../../lib/api-client";
+import {
+  errorWords,
+  getStudioProviders,
+  getStudioSpend,
+  type StudioProviders,
+  type StudioSpend,
+} from "../../lib/api-client";
 import { usd } from "../../lib/studio";
 
 const RATE_LABELS: Record<string, string> = {
@@ -35,7 +41,7 @@ export function StudioProvidersPanel({ title }: { title: string }) {
       })
       .catch((loadError: unknown) => {
         if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : "Unable to load the media providers.");
+          setError(errorWords(loadError, "Unable to load the media providers."));
         }
       });
     return () => {

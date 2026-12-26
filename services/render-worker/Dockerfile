@@ -15,7 +15,8 @@ WORKDIR /app
 ENV PATH=/opt/venv/bin:$PATH
 COPY --from=builder /opt/venv /opt/venv
 COPY services/render-worker /app
-COPY shared_runtime/version.py shared_runtime/body_limit.py /app/shared_runtime/
+COPY shared_runtime/version.py shared_runtime/body_limit.py shared_runtime/api_errors.py \
+    shared_runtime/audit_identity.py /app/shared_runtime/
 # All fixes of the base system: the image scan blocks on any that is missing.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \

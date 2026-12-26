@@ -47,13 +47,12 @@ describe("Databases", () => {
   it("offers to try a broken store again", async () => {
     const runtime = summary().runtime;
     const server = show(
-      { runtime: { ...runtime, db_ready: false, object_storage_ready: false, consumer_running: false } },
+      { runtime: { ...runtime, db_ready: false, object_storage_ready: false } },
       { "GET /health": health({ redis_healthy: false }) },
     );
     const graph = await store("State Graph");
     expect(await graph.findByText("Database dependency unavailable.")).toBeVisible();
     expect(await (await store("Artifact Store")).findByText("Object storage is enabled but not ready.")).toBeVisible();
-    expect(screen.getByRole("status", { name: "Stopped" })).toBeVisible();
     server.set("GET /v1/operations/summary", summary());
     await userEvent.click(graph.getByRole("button", { name: "Retry Connection" }));
     expect(await graph.findByRole("status", { name: "Healthy" })).toBeVisible();

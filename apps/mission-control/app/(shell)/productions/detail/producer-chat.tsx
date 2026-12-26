@@ -7,6 +7,7 @@ import { Icon } from "../../../components/icons";
 import { OperatorAuthErrorAction } from "../../../components/operator-auth-error-action";
 import { SystemMessage } from "../../../components/status";
 import {
+  errorWords,
   sendProducerMessage,
   type StudioProducerConversation,
   type StudioProducerQuestion,
@@ -183,7 +184,7 @@ export function ProducerChat({
         return true;
       } catch (sendError) {
         setError(
-          operatorRecoveryMessage(sendError instanceof Error ? sendError.message : "The Producer did not answer."),
+          operatorRecoveryMessage(errorWords(sendError, "The Producer did not answer.")),
         );
         return false;
       } finally {

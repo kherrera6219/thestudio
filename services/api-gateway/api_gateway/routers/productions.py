@@ -16,7 +16,9 @@ from fastapi import APIRouter, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import auth, proxy, settings
+from shared_runtime.api_answers import CheckedRoute
+
+from .. import auth, caller, proxy, settings
 
 
 class CreateBody(BaseModel):
@@ -94,7 +96,7 @@ class ReviewBody(BaseModel):
 
 
 def build_productions_router() -> APIRouter:
-    router = APIRouter(tags=["productions"])
+    router = APIRouter(tags=["productions"], route_class=CheckedRoute)
 
     @router.get("/v1/productions")
     async def list_productions(
@@ -535,7 +537,11 @@ async def _stream(
 
     ``missing`` and ``failed`` are what the caller reads when there is none.
     """
-    asked = {"x-api-key": proxy.require_internal_service_api_key(), **(headers or {})}
+    asked = {
+        "x-api-key": proxy.require_internal_service_api_key(),
+        **caller.headers(),
+        **(headers or {}),
+    }
     timeout = max(5.0, float(os.getenv("GATEWAY_MEDIA_TIMEOUT_SECONDS", "120") or 120))
     client = proxy.create_internal_client(timeout=timeout)
     try:
@@ -545,12 +551,12 @@ async def _stream(
         )
     except httpx.RequestError as exc:
         await client.aclose()
-        raise HTTPException(status_code=502, detail="orchestrator unavailable") from exc
+        raise proxy.unreachable() from exc
 
     status = upstream.status_code
     if status >= 400 and status != 416:
         try:
-            if status in (409, 410, 503):
+            if status in (404, 409, 410, 503):
                 await upstream.aread()
         finally:
             await upstream.aclose()
@@ -558,9 +564,9 @@ async def _stream(
         if status == 503:
             raise proxy.passed_on_503(upstream)
         if status == 404:
-            raise HTTPException(status_code=404, detail=missing)
+            raise proxy.refusal(upstream, 404, missing, detail=missing)
         if status in (409, 410):
-            raise HTTPException(status_code=status, detail=_reason(upstream) or failed)
+            raise proxy.refusal(upstream, status, failed)
         raise HTTPException(status_code=502, detail=failed)
 
     async def body() -> AsyncIterator[bytes]:
@@ -572,14 +578,6 @@ async def _stream(
             await client.aclose()
 
     return upstream, body()
-
-
-def _reason(response: httpx.Response) -> str:
-    try:
-        payload = response.json()
-    except ValueError:
-        return ""
-    return str(payload.get("detail") or "") if isinstance(payload, dict) else ""
 
 
 def _safe(value: str) -> str:

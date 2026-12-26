@@ -7,6 +7,8 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 
+from shared_runtime import api_answers
+
 TAGS = [
     {
         "name": "system",
@@ -84,5 +86,6 @@ def build_schema(app: FastAPI) -> dict[str, Any]:
                 operation.setdefault("responses", {})
                 for code, body in auth_responses.items():
                     operation["responses"].setdefault(code, body)
+    api_answers.describe(schema)
     app.openapi_schema = schema
     return schema

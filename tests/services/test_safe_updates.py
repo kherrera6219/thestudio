@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
@@ -212,7 +213,7 @@ def test_the_reason_reaches_the_person(monkeypatch) -> None:
             raise problem
 
         monkeypatch.setattr(runtime.storage, "ensure_db_schema", fail)
-        with pytest.raises(main.HTTPException) as caught:
+        with pytest.raises(HTTPException) as caught:
             asyncio.run(main._ensure_db_ready(app))
         assert caught.value.status_code == 503 and caught.value.detail == shown
 

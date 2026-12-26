@@ -4,14 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DialogProvider } from "../../components/dialog-provider";
 import type { StudioChange, StudioChanges, StudioMaster, StudioMasters } from "../../lib/api-client";
-import { AT, master, production, productionList, shot } from "../../lib/test/fixtures";
+import { AT, asset, master, production, productionList, scene, shot } from "../../lib/test/fixtures";
 import { later, refuse, serve } from "../../lib/test/gateway";
 import ScreeningPage from "./page";
 
 const PATH = "/v1/productions/prod-1";
 
 function masters(list: StudioMaster[], over: Partial<StudioMasters> = {}): StudioMasters {
-  return { production_id: "prod-1", status: "in_review", masters: list, reviews: [], ...over };
+  return { production_id: "prod-1", status: "in_review", masters: list, thumbnail: null, render: {}, reviews: [], final_review: null, ...over };
 }
 
 function changes(over: Partial<StudioChanges> = {}): StudioChanges {
@@ -48,7 +48,7 @@ function room(status: string, cuts: StudioMasters, routes: Parameters<typeof ser
     "GET /v1/productions": productionList([production({ status })]),
     [`GET ${PATH}`]: production({
       status,
-      scenes: [{ id: "scene-1", title: "One", shots: [shot("S1"), shot("S2", { duration_s: 6 })] }],
+      scenes: [scene("scene-1", "One", [shot("S1"), shot("S2", { duration_s: 6 })])],
     }),
     [`GET ${PATH}/masters`]: cuts,
     [`GET ${PATH}/acts`]: { production_id: "prod-1", acts: [], waiting_on: [] },
@@ -145,7 +145,7 @@ describe("watching a cut", () => {
     room(
       "in_review",
       masters([master("m2"), master("m1", { platform: "youtube", aspect_ratio: "16:9" })], {
-        thumbnail: { asset_id: "th", metadata: { source: "storyboard" } },
+        thumbnail: asset("th", { kind: "image", role: "thumbnail", metadata: { source: "storyboard" } }),
         final_review: {
           master_asset_id: "m1",
           status: "reviewed",
@@ -213,7 +213,7 @@ describe("deciding", () => {
     });
     await userEvent.type(await notes(), "Slower ending");
     server.set(`GET ${PATH}/masters`, masters([master("m1")], { status: "in_production" }));
-    server.set(`GET ${PATH}/changes`, changes({ open_notes: [{ at: AT, notes: "Slower ending" }] }));
+    server.set(`GET ${PATH}/changes`, changes({ open_notes: [{ decision: "changes", at: AT, notes: "Slower ending" }] }));
     await userEvent.click(await button("Send back with notes"));
     await waitFor(() => expect(server.sent(`POST ${PATH}/changes`)).toEqual([{ notes: "" }]));
     server.set(`GET ${PATH}/changes`, changes({ plan: plan([change("a")]) }));
@@ -260,7 +260,7 @@ describe("changes from the notes", () => {
   it("reads waiting notes when asked, and says when that failed", async () => {
     const reading = later<unknown>();
     await planned(
-      { open_notes: [{ at: AT, notes: "Slower" }] },
+      { open_notes: [{ decision: "changes", at: AT, notes: "Slower" }] },
       { [`POST ${PATH}/changes`]: () => reading.promise },
     );
     await userEvent.click(await button("Work out the changes"));
@@ -368,11 +368,11 @@ describe("changes from the notes", () => {
     });
     await user.click(await screen.findByRole("button", { name: "Paper Boat" }));
     await user.click(await button("Stop"));
-    server.set(`GET ${PATH}`, production({ running_job: { ...job, stop_requested_at: AT, waiting_for: 2 } }));
+    server.set(`GET ${PATH}`, production({ running_job: { ...job, stop_requested_at: AT, stop_now: false, waiting_for: 2 } }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop" }));
     expect(await button("Stop now")).toBeVisible();
     expect(await screen.findByText(/Waiting for 2 jobs/)).toBeVisible();
-    server.set(`GET ${PATH}`, production({ running_job: { ...job, stop_requested_at: AT, waiting_for: 1 } }));
+    server.set(`GET ${PATH}`, production({ running_job: { ...job, stop_requested_at: AT, stop_now: false, waiting_for: 1 } }));
     await act(() => vi.advanceTimersByTimeAsync(5_000));
     expect(screen.getByText(/Waiting for one job/)).toBeVisible();
     server.set(`GET ${PATH}/changes`, changes({ status: "in_production" }));

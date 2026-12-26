@@ -16,7 +16,13 @@
       "msg": "string",
       "type": "string"
      }
-    ]
+    ],
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "compared with the last": {
@@ -129,14 +135,26 @@
    "status": 403,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "no key": {
    "status": 401,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   }
  }

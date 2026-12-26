@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.13
+Document version: 2.14
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -82,6 +82,13 @@ PR 10e.
 - **Outages:** `runtime.py` and `database_probe.py` keep `app.state.db_ready` and `redis_ready`
   true to what answers now. Let `storage_core.DatabaseFailure` leave a route: `main.py` turns it
   into a 503. Never repeat a write. Container health checks use liveness, never `/readyz`.
+- **Answers and errors:** a new gateway route needs its answer in `shared_runtime/api_models/`
+  (`ANSWERS`; `FILES` for streams and files) and `route_class=CheckedRoute`. The answer is
+  compared, logged when it does not fit, and never changed; tests fail on a misfit. A field that
+  is always written is required, and one that old productions lack is `NotRequired`. An error
+  gets its code from `shared_runtime/api_errors.py`: `ApiProblem(status, detail, code=...)`, or
+  `api_code` on the exception behind it. In the console show errors with `errorWords`, and take
+  types from `ApiSchemas`, never by hand.
 - **Jobs:** all work on a production runs as a row in `studio_jobs` (V022), held by a lease
   (`storage_jobs.py`, `job_keeper.py`). A route that changes a production or spends goes
   through `claim`, `holding` or `start_run` in `routes/productions/_jobs.py`; never keep "is it
@@ -165,6 +172,8 @@ PR 10e.
 - [ ] `make lint`, `make test` (coverage gates), `make test-ui` pass; e2e runs in CI.
 - [ ] Gateway route changes: `python scripts/export_openapi.py`, then
       `cd apps/mission-control && npm run gen:api`, in that order.
+- [ ] No breaking change of `/v1`: `python scripts/check_api_breaks.py`. On purpose only as
+      `docs/api/README.md` says. New error codes: `python scripts/generate_error_codes.py`.
 - [ ] Version changes: `python scripts/sync_version.py --set X.Y.Z` (source: `pyproject.toml`),
       then the two commands above. Never type the version anywhere else; services read
       `shared_runtime/version.py`.

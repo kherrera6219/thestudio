@@ -63,6 +63,8 @@ def _running_loop() -> asyncio.AbstractEventLoop | None:
 class ShuttingDown(RuntimeError):
     """No new work is taken: the studio is about to stop."""
 
+    api_code = "shutting_down"
+
 
 class Held:
     """One job that runs in this process."""

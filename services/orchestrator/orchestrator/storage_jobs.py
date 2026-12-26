@@ -56,6 +56,8 @@ _COLUMNS: Final[str] = """job_id, production_id, kind, status, owner, step, role
 class JobBusy(pr.ProductionError):
     """Another job is in the way; the text says which."""
 
+    api_code = "production_busy"
+
 
 class NotNeeded(RuntimeError):
     """What the job was for is not due any more: another process has done it."""

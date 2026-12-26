@@ -643,7 +643,13 @@
    "status": 400,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "database away": {
@@ -653,14 +659,26 @@
     "retry-after"
    ],
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "key without the role": {
    "status": 403,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "limit out of range": {
@@ -679,14 +697,26 @@
       "msg": "string",
       "type": "string"
      }
-    ]
+    ],
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "no key": {
    "status": 401,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "none": {
@@ -780,7 +810,13 @@
    "status": 502,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "short entries": {
@@ -859,14 +895,26 @@
     "retry-after"
    ],
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "unknown status": {
    "status": 400,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   }
  }

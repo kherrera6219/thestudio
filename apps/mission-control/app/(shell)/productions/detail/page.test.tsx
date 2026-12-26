@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DialogProvider } from "../../../components/dialog-provider";
-import { AT, asset, production, shot } from "../../../lib/test/fixtures";
+import { AT, asset, production, scene, shot } from "../../../lib/test/fixtures";
 import { later, refuse, serve } from "../../../lib/test/gateway";
 import { address, push } from "../../../lib/test/navigation";
 import type { StudioProductionDetail } from "../../../lib/api-client";
@@ -35,7 +35,7 @@ const run = (over: object = {}) => ({
   ...over,
 });
 
-const scenes = [{ id: "scene-1", title: "The harbour", shots: [shot("S1"), shot("S2")] }];
+const scenes = [scene("scene-1", "The harbour", [shot("S1"), shot("S2")])];
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const producer = () => screen.findByRole("region", { name: "Producer" });
 
@@ -321,7 +321,7 @@ describe("after the brief is locked", () => {
         status: "brief_locked",
         cost_cap_usd: 10,
         scenes,
-        metadata: { cost_hold: true, script: { status: "needs_approval" } },
+        metadata: { cost_hold: {}, script: { status: "needs_approval" } },
       },
       { [`POST ${PATH}/approve-estimate`]: {} },
     );
@@ -570,14 +570,10 @@ describe("what was made", () => {
   const made = {
     status: "in_review",
     scenes: [
-      {
-        id: "scene-1",
-        title: "The harbour",
-        shots: [
+      scene("scene-1", "The harbour", [
           shot("S1", { dialogue: "Go!", metadata: { qc: { verdict: "pass", overall: 8.5 } } }),
           shot("S2", { narration: "It sailed.", duration_s: null, metadata: { qc: {} } }),
-        ],
-      },
+        ]),
     ],
   };
   const takes = [asset("t1"), asset("t2", { created_at: "2026-12-21T00:00:00Z", model: "omni-2" })];

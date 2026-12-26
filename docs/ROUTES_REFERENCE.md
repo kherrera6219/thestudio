@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.11
+Document version: 2.12
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -34,6 +34,8 @@ request only (`gemini_api_key`, `xai_api_key`, `elevenlabs_api_key`, ...). They 
 
 Public routes. Each forwards to the orchestrator route with the same path under `/internal`
 unless noted.
+
+Answers are described in `shared_runtime/api_models/`, errors in [ERROR_CODES.md](ERROR_CODES.md).
 
 A 503 from the orchestrator (a store is away, no render worker, no key) is passed on with its
 reason and `Retry-After`.

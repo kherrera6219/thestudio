@@ -1,7 +1,7 @@
 # API Integration Guide
 
 Document number: TS-3.01
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -38,6 +38,18 @@ How to drive theStudio from scripts and tools through the API gateway
 
 Send `x-request-id` or `x-correlation-id`; the gateway and orchestrator echo it as
 `X-Correlation-Id`, and it appears in logs and traces.
+
+### Errors
+
+Every error has the same form: `detail`, and `error` with a stable `code`, a `message`, a
+`next_step` and the `request_id`. Branch on `code`, or on the HTTP status for a code you do not
+know. The list is in [ERROR_CODES.md](ERROR_CODES.md).
+
+### What can change
+
+Fields and values are added at any time, so ignore what you do not know. What counts as a
+break, and how an old way is retired, is in
+[api/README.md](api/README.md#changing-the-api-without-breaking-programs).
 
 ## Rate limits
 

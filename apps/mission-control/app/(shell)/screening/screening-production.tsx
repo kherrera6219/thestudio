@@ -8,6 +8,7 @@ import { EmptyState, SystemMessage } from "../../components/status";
 import {
   applyStudioChanges,
   approveStudioEstimate,
+  errorWords,
   getStudioActs,
   getStudioChanges,
   getStudioMasters,
@@ -15,10 +16,10 @@ import {
   planStudioChanges,
   reviewStudioAct,
   reviewStudioProduction,
-  studioAssetUrl,
-  studioMasterLabel,
   type StudioActs,
+  studioAssetUrl,
   type StudioChanges,
+  studioMasterLabel,
   type StudioMasters,
   type StudioRunningJob,
   type StudioShot,
@@ -33,7 +34,7 @@ import { StudioNotes } from "./studio-notes";
 const CHANGES_POLL_MS = 5_000;
 
 function errorText(cause: unknown, fallback: string): string {
-  return cause instanceof Error ? cause.message : fallback;
+  return errorWords(cause, fallback);
 }
 
 type ScreeningProductionProps = {

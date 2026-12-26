@@ -39,6 +39,8 @@ RESERVABLE_STATUSES: Final[frozenset[str]] = frozenset(
 class SpendRefused(pr.ProductionError):
     """A reservation would pass the production's cap or the monthly cap."""
 
+    api_code = "spend_cap_reached"
+
     def __init__(self, message: str, *, scope: str) -> None:
         super().__init__(message)
         self.scope = scope  # "production" or "monthly"

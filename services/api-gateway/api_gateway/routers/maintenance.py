@@ -7,9 +7,11 @@ from typing import Any, cast
 from fastapi import APIRouter, Header, Query
 from pydantic import BaseModel, Field
 
+from shared_runtime.api_answers import CheckedRoute
+
 from .. import auth, proxy
 
-router = APIRouter(tags=["maintenance"])
+router = APIRouter(tags=["maintenance"], route_class=CheckedRoute)
 
 
 @router.post("/v1/maintenance/diagnostics")

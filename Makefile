@@ -74,6 +74,7 @@ validate:
 	python scripts/check_image_pins.py
 	python scripts/validate_documentation.py
 	python scripts/export_openapi.py --check
+	python scripts/generate_error_codes.py --check
 	python scripts/validate_schemas.py
 	pytest --tb=short -q
 	cd apps/mission-control && npm run lint && npm run test

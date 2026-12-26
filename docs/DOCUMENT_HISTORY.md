@@ -19,6 +19,13 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-3.02 | 2.2 | 2026-12-26 | docs/api/README.md | Phase 6: What counts as a break, how old ways are retired |
+| TS-3.01 | 2.3 | 2026-12-26 | docs/API_INTEGRATION_GUIDE.md | Phase 6: Error format, what can change |
+| TS-3.03 | 2.12 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 6: Where answers and errors are described |
+| TS-6.05 | 2.7 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Phase 6: Check for breaking API changes, the form of answers |
+| TS-6.02 | 2.14 | 2026-12-26 | AGENTS.md | Phase 6: Rules for answers, error codes and breaking changes |
+| TS-0.10 | 2.23 | 2026-12-26 | CHANGELOG.md | Phase 6: One error format, described answers, check for breaks |
+| TS-3.05 | 2.5 | 2026-12-26 | docs/ERROR_CODES.md | Phase 6: one error format; the list of codes is generated |
 | TS-3.03 | 2.11 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export, prune route in the gateway; Routes of the upkeep: restore test, state, clean-up of finished films |
 | TS-4.02 | 2.8 | 2026-12-26 | docs/STORAGE_LAYER.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export; Upkeep by itself: daily backups with shared media, weekly restore test, second copy, clean-up of finished films (V027) |
 | TS-4.01 | 2.10 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Phase 5: V026, downloads that break off show it; Upkeep by itself: daily backups with shared media, weekly restore test, second copy, clean-up of finished films (V027) |

@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 
-import { ApiError, stopStudioRun, type StudioRunningJob } from "../lib/api-client";
+import { ApiError, errorWords, stopStudioRun, type StudioRunningJob } from "../lib/api-client";
 import { operatorRecoveryMessage } from "../lib/operator-auth-error";
 import { useConfirm } from "./dialog-provider";
 import { OperatorAuthErrorAction } from "./operator-auth-error-action";
 import { SystemMessage } from "./status";
 
-type Stopping = Pick<StudioRunningJob, "stop_requested_at" | "stop_now" | "waiting_for">;
+type Stopping = Partial<Pick<StudioRunningJob, "stop_requested_at" | "stop_now">> & { waiting_for?: number | null };
 
 function waitingText({ stop_now: now, waiting_for: waiting }: Stopping): string {
   if (now) {
@@ -33,7 +33,7 @@ export function StopRun({
 }: {
   productionId: string;
   /** What the server says is running; null while the page only knows that something does. */
-  job: Partial<Stopping> | null;
+  job: Stopping | null;
   /** The script is being written: there are no clips yet. */
   writing?: boolean;
   onChange: () => unknown;
@@ -79,7 +79,7 @@ export function StopRun({
     } catch (cause) {
       // 409: it ended by itself in the meantime, and the page shows how.
       if (!(cause instanceof ApiError && cause.statusCode === 409)) {
-        setError(operatorRecoveryMessage(cause instanceof Error ? cause.message : "It could not be stopped."));
+        setError(operatorRecoveryMessage(errorWords(cause, "It could not be stopped.")));
       }
     } finally {
       setSending(false);

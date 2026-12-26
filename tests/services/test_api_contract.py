@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 import api_contract as contract
+import error_format
 from test_studio_changes import NIGHT
 from test_studio_crew import ADVICE, ART_BAD, ART_GOOD, GUIDE, MIX_ANSWER, PLAN, VERDICT
 from test_studio_feature import _ChapterStudio, _feature
@@ -178,6 +179,8 @@ class _Api:
             f"{operation} ({case}) answered {response.status_code}, not {status}: "
             f"{response.text[:500]}"
         )
+        if status >= 400:
+            assert (wrong := error_format.problems(response)) == [], (operation, case, wrong)
         cases = self.seen.setdefault(operation, {})
         assert case not in cases, f"{operation} already has a case named {case}"
         cases[case] = _sample(response)
@@ -890,6 +893,7 @@ async def _errors(api: _Api) -> None:
         ("no such method", "DELETE", "/v1/productions"),
     ):
         answer = await api.client.request(method, path, headers={"x-api-key": ADMIN})
+        assert error_format.problems(answer) == []
         api.unknown[case] = _sample(answer)
 
 

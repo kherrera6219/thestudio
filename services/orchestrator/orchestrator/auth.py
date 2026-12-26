@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from fastapi import Header, HTTPException
 
 from shared_runtime import audit_identity as identity
+from shared_runtime.api_error_answers import ApiProblem
 
 from . import storage_audit
 from .settings import Settings
@@ -74,7 +75,7 @@ def require_roles(
         ),
     ) -> AuthContext:
         if not x_api_key:
-            raise HTTPException(status_code=401, detail="x-api-key header is required")
+            raise ApiProblem(401, "x-api-key header is required", code="key_missing")
 
         roles = _match_api_key(x_api_key, api_key_roles)
         if roles is None:

@@ -41,6 +41,8 @@ ROLE_OWNERS: Final[dict[str, str]] = {
 class StorageUnavailable(RuntimeError):
     """Object storage refused the generated file."""
 
+    api_code = "media_store_unavailable"
+
 
 async def run_job(
     settings: Any,

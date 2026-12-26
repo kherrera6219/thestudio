@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { listStudioProductions, type ProductionFilters, type ProductionPage } from "./api-client";
+import { errorWords, listStudioProductions, type ProductionFilters, type ProductionPage } from "./api-client";
 import { useLoadData } from "./use-load-data";
 
 const PAGE = 50;
@@ -49,7 +49,7 @@ export function useProductions(filters: ProductionFilters, options: { intervalMs
       setError(null);
     } catch (problem) {
       if (mine !== latest.current) return;
-      setError(problem instanceof Error ? problem.message : "Unable to load productions.");
+      setError(errorWords(problem, "Unable to load productions."));
     } finally {
       if (mine === latest.current) setBusy(false);
     }

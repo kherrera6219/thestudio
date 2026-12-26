@@ -13,6 +13,8 @@ from typing import Any, cast
 
 from fastapi import HTTPException, Request
 
+from shared_runtime.api_error_answers import ApiProblem
+
 from ... import (
     job_keeper,
     job_stop,
@@ -67,8 +69,8 @@ async def holding(app: Any, pid: str, kind: str) -> AsyncIterator[job_keeper.Hel
         async with working(app, await claim(app, pid, kind)) as held:
             yield held
     except job_stop.StopRequested:
-        raise HTTPException(
-            status_code=409, detail="stopped, as you asked; start it again when you are ready"
+        raise ApiProblem(
+            409, "stopped, as you asked; start it again when you are ready", code="stopped"
         ) from None
 
 

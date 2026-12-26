@@ -74,6 +74,12 @@ jobs:
           fi
         working-directory: apps/mission-control
 
+      # How to make a breaking change on purpose: docs/api/README.md
+      - name: Check that the API breaks no program that uses it
+        env:
+          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: python scripts/check_api_breaks.py --base "$BASE"
+
       - name: Check that the version is the same everywhere
         run: python scripts/sync_version.py --check
 

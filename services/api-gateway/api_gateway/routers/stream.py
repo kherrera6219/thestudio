@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import StreamingResponse
+
+from shared_runtime import api_errors
+from shared_runtime.api_error_answers import ApiProblem
 
 from .. import auth, gateway_metrics, settings
 from ..stream_helpers import state_stream_sse_generator
@@ -34,12 +37,12 @@ async def stream_state_events(
 
     redis_client = getattr(request.app.state, "redis", None)
     if redis_client is None:
-        raise HTTPException(status_code=503, detail="redis dependency is not installed")
+        raise ApiProblem(503, "redis dependency is not installed", code="live_updates_unavailable")
     try:
         request.app.state.redis_ready = bool(await redis_client.ping())
     except (ConnectionError, TimeoutError, OSError, RedisConnectionError) as exc:
         request.app.state.redis_ready = False
-        raise HTTPException(status_code=503, detail=f"redis unavailable: {exc}") from exc
+        raise ApiProblem(503, f"redis unavailable: {exc}", code="live_updates_unavailable") from exc
 
     gateway_metrics.LIVE_STREAM_CONNECTIONS.inc()
     headers = {
@@ -52,6 +55,7 @@ async def stream_state_events(
         mission_id=mission_id,
         include_agent_events=include_agent_events,
         last_event_id=last_event_id,
+        request_id=api_errors.request_id_of(request.scope),
         intake_stream=settings.INTAKE_STREAM,
         state_stream=settings.STATE_STREAM,
         live_stream_count=settings.LIVE_STREAM_COUNT,

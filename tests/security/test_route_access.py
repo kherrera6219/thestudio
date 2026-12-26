@@ -25,7 +25,9 @@ from starlette.routing import Route
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / "services" / "api-gateway"))
 sys.path.append(str(ROOT / "services" / "orchestrator"))
+sys.path.append(str(ROOT / "tests" / "services"))
 
+import error_format
 from api_gateway import main as gateway
 from api_gateway import proxy as gateway_proxy
 from api_gateway import settings as gateway_settings
@@ -246,6 +248,8 @@ def _check(
             code = answer.status_code
             # These would mean that the request ended before anyone asked for the key.
             assert code not in {404, 405, 422, 500}, f"{route} as {caller}: {code} {answer.text}"
+            if code >= 400:
+                wrong += [f"{route} as {caller}: {line}" for line in error_format.problems(answer)]
             got = str(code) if code in {401, 403} else IN
             if got != (expected := grants[caller][levels[route]]):
                 wrong.append(f"{route} as {caller}: {got}, expected {expected}")

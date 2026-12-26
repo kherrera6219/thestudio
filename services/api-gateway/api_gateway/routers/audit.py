@@ -7,9 +7,11 @@ from typing import Any, Literal, cast
 from fastapi import APIRouter, Header, Query, Response
 from pydantic import BaseModel, Field
 
+from shared_runtime.api_answers import CheckedRoute
+
 from .. import auth, proxy
 
-router = APIRouter(tags=["audit"])
+router = APIRouter(tags=["audit"], route_class=CheckedRoute)
 
 
 class KeyChangeBody(BaseModel):

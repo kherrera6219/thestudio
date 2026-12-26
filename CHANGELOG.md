@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.22
+Document version: 2.23
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,17 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Errors that say what to do, and an API that is described (2026-12-26)
+
+- **Every error has one format**: a stable code, a plain message, a next step and the request id, beside the `detail` of before. The codes are listed in `docs/ERROR_CODES.md`.
+- **The console shows the next step** with what went wrong, on every page.
+- **Every answer of the API is described**, also in Swagger. An answer that does not fit is served as before and noted in the log, so older productions keep opening.
+- **CI stops a change that would break programs that use the API**, unless it is recorded with a reason. How old ways are retired is written in `docs/api/README.md`.
+- Fixed: a missing key of an AI provider was shown as *Mission Control is not authorized to read live runtime data*. It now says which key to add.
+- Fixed: Crew and Databases always said that the message bus listener was not running. Nothing has reported that since the software pipeline was removed, so the line is gone.
+- Fixed: downloads and exports did not carry the request id to the orchestrator's log.
+- Fixed: a wrong byte range got an answer in plain text without a format.
 
 ### Find, export and delete productions; where your data goes (2026-12-26)
 

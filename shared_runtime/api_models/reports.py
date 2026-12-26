@@ -1,0 +1,412 @@
+"""The reports a production keeps in its ``metadata``.
+
+An older version of the studio wrote some of them, so every field may be missing.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal, NotRequired, TypedDict
+
+from pydantic import Field
+
+from .common import RightsReview
+
+
+class EstimateReport(TypedDict, total=False):
+    """What a film is expected to cost, from its length or from its shot list."""
+
+    basis: str
+    total_usd: float
+    lines: dict[str, float]
+    planned_shots: int
+    shots: int
+    runtime_s: float
+
+
+class ProducerQuestion(TypedDict):
+    """A decision the Producer asks for."""
+
+    id: str
+    question: str
+    options: NotRequired[list[str]]
+    recommended_default: NotRequired[str | None]
+    impact: NotRequired[str]
+
+
+class ChatLine(TypedDict):
+    role: Literal["user", "producer"]
+    content: str
+    at: NotRequired[str]
+
+
+class ProducerConversation(TypedDict, total=False):
+    chat: list[ChatLine]
+    questions: list[ProducerQuestion]
+    issues: list[str]
+    reply: str
+    source: Annotated[str, Field(description="`fallback` when no language model answered.")]
+    estimate: EstimateReport | None
+
+
+class PlanBeat(TypedDict):
+    title: str
+    purpose: str
+    share: NotRequired[float]
+
+
+class CreativePlan(TypedDict):
+    vision: NotRequired[str]
+    beats: list[PlanBeat]
+    pacing: NotRequired[str]
+
+
+class StyleGuide(TypedDict, total=False):
+    palette: str
+    lighting: str
+    camera: str
+    texture: str
+    characters: dict[str, str]
+    locations: dict[str, str]
+    avoid: list[str]
+
+
+class AudienceAdvice(TypedDict, total=False):
+    hook: str
+    pacing: str
+    notes: list[str]
+
+
+class ResearchFact(TypedDict):
+    fact: str
+    source: NotRequired[str]
+
+
+class Research(TypedDict):
+    facts: list[ResearchFact]
+    cautions: NotRequired[list[str]]
+    sources: NotRequired[list[Any]]
+    searched: NotRequired[bool]
+
+
+class Direction(TypedDict, total=False):
+    """The plan made before the script."""
+
+    plan: CreativePlan | None
+    style_guide: StyleGuide | None
+    audience: AudienceAdvice | None
+    research: Research | None
+    rights_review: RightsReview | None
+    models: dict[str, str | None]
+    brief_digest: str
+    set_aside: Annotated[str, Field(description="Why the script follows the brief alone.")]
+
+
+class ScriptReview(TypedDict, total=False):
+    approved: bool
+    notes: list[str]
+    checked_by: str
+    model: str | None
+    draft: int
+    source: str
+
+
+class OutlinePart(TypedDict, total=False):
+    title: str
+    summary: str
+    runtime_s: float
+    act: str
+    act_number: int
+
+
+class ScriptAct(TypedDict, total=False):
+    title: str
+    summary: str
+    runtime_s: float
+    sequences: list[OutlinePart]
+
+
+class StoryboardFrame(TypedDict, total=False):
+    scene_id: str
+    shot_id: str
+    prompt: str
+    status: str
+    asset_id: str
+    error: Any
+
+
+class CostHold(TypedDict, total=False):
+    """The shot list costs more than the cap: a person has to agree first."""
+
+    estimate_usd: float
+    cost_cap_usd: float | None
+
+
+class ScriptReport(TypedDict, total=False):
+    status: Annotated[
+        str, Field(description="`ready`, `needs_approval`, `needs_revision` or `rights_blocked`.")
+    ]
+    brief_digest: str
+    drafts: int
+    source: str
+    writer_model: str | None
+    review: ScriptReview
+    history: list[ScriptReview]
+    rights_review: RightsReview
+    fact_check: Any
+    outline: list[OutlinePart]
+    outline_source: str
+    acts: list[ScriptAct]
+    draft: Annotated[
+        list[Any], Field(description="The scenes that were not taken over, when it is not ready.")
+    ]
+    storyboard: list[StoryboardFrame]
+    estimate: EstimateReport
+
+
+class ShootDecision(TypedDict, total=False):
+    """Something that waits for a person: a rejected or missing picture, or a refused shot."""
+
+    reference: str
+    shot_id: str
+    asset_id: str | None
+    art_review: bool
+    missing: bool
+    remake: Annotated[bool, Field(description="The stored picture is gone.")]
+    reason: str
+    issues: list[str]
+
+
+class ShootReport(TypedDict, total=False):
+    status: str
+    references_made: int
+    references_existing: int
+    references_reused: int
+    references_redone: int
+    shots_generated: int
+    shots_skipped: int
+    shots_compared: int
+    takes: int
+    takes_by_provider: dict[str, int]
+    spent_usd: float
+    failures: list[Any]
+    decisions: list[ShootDecision] | None
+    stop_reason: str | None
+    error: str
+    finished_at: str
+
+
+class QcReview(TypedDict, total=False):
+    shot_id: str
+    verdict: str
+    overall: float | None
+    scores: dict[str, float | None]
+    issues: list[str]
+    fix: str
+    model: str | None
+    asset_id: str | None
+    has_audio: bool | None
+    at: str
+
+
+class QcReport(TypedDict, total=False):
+    status: str
+    reviewed_at: str
+    shots: int
+    counts: dict[str, int] | None
+    averages: dict[str, float | None] | None
+    redos: dict[str, int] | None
+    redo_shoots: list[Any]
+    decisions: list[ShootDecision] | None
+    reviews: list[QcReview]
+    model_comparisons: list[Any]
+    model_wins: dict[str, Any]
+    error: str
+
+
+class NarrationReport(TypedDict, total=False):
+    status: str
+    lines_planned: int
+    lines_made: int | None
+    lines_existing: int | None
+    voice: str | None
+    problems: list[Any] | None
+    long_lines: list[Any] | None
+    spent_usd: float
+
+
+class SoundReport(TypedDict, total=False):
+    effects_made: int | None
+    effects_existing: int | None
+    score: str | None
+    skipped: list[str] | None
+    problems: list[Any] | None
+    spent_usd: float
+
+
+class RenderedMaster(TypedDict, total=False):
+    """A finished cut as the render reports it."""
+
+    asset_id: str
+    role: str
+    platform: str
+    aspect_ratio: str
+    duration_s: float
+    integrated_lufs: float | None
+    issues: list[str]
+    passed: bool
+    label: str
+    title: str
+    act: int
+
+
+class Chapter(TypedDict):
+    title: str
+    start_s: float
+    duration_s: NotRequired[float]
+    timestamp: NotRequired[str]
+    shot_ids: NotRequired[list[str]]
+
+
+class RenderedAct(Chapter, total=False):
+    number: int
+    role: str
+    master: RenderedMaster | None
+
+
+class RenderedTrailer(RenderedMaster, total=False):
+    key: str
+    shot_ids: list[str]
+    acts: list[int]
+
+
+class RenderReport(TypedDict, total=False):
+    status: str
+    rendered_at: str
+    duration_s: float
+    masters: list[RenderedMaster]
+    gaps: list[str]
+    stills: list[str]
+    chapters: list[Chapter]
+    chapter_lines: str
+    chapter_issues: list[str]
+    cutdowns: list[RenderedMaster]
+    acts: list[RenderedAct]
+    trailer: RenderedTrailer | None
+    error: str
+
+
+class MixReview(TypedDict):
+    scores: dict[str, float | None]
+    notes: list[str]
+    heard: NotRequired[bool]
+    model: NotRequired[str | None]
+
+
+class DirectorVerdict(TypedDict):
+    verdict: str
+    summary: str
+    notes: list[str]
+    model: NotRequired[str | None]
+
+
+class FinalReview(TypedDict, total=False):
+    """What the Mix Reviewer and the Director made of the newest cut. Advice only."""
+
+    master_asset_id: str
+    status: Literal["reviewed", "not_reviewed"] | None
+    at: str
+    reason: str | None
+    mix: MixReview | None
+    director: DirectorVerdict | None
+
+
+class PipelineReport(TypedDict, total=False):
+    """Where the last production run ended, with the outcome of each step."""
+
+    status: str
+    finished_at: str
+    error: str
+    shoot: ShootReport
+    qc: QcReport
+    narration: NarrationReport
+    sound: SoundReport
+    thumbnail: Any
+    render: RenderReport
+    final_review: FinalReview
+
+
+class ReviewEntry(TypedDict):
+    """One decision at a screening."""
+
+    decision: Literal["approve", "changes"]
+    notes: str
+    reviewer: NotRequired[str]
+    at: Annotated[NotRequired[str], Field(description="Early versions did not note it.")]
+    master_asset_id: NotRequired[str | None]
+    act: NotRequired[int]
+
+
+class ChangeItem(TypedDict):
+    id: str
+    kind: Literal["film", "retime", "narration", "leave_out", "bring_back", "look", "music"]
+    shot_id: str | None
+    shots: Annotated[list[str], Field(description="The shots this change films or touches.")]
+    change: str
+    fields: dict[str, str | float]
+    name: NotRequired[str]
+    subject: NotRequired[str]
+    other_usd: Annotated[float, Field(description="What it costs besides filming shots.")]
+    never_filmed: NotRequired[
+        Annotated[bool, Field(description="It comes back to the cut without a clip.")]
+    ]
+
+
+class NotPossible(TypedDict):
+    note: str
+    reason: str
+
+
+class ChangePlan(TypedDict):
+    """Screening notes as priced changes."""
+
+    id: str
+    status: NotRequired[str]
+    at: NotRequired[str]
+    read_by: NotRequired[str]
+    notes_through: NotRequired[str]
+    items: list[ChangeItem]
+    not_done: list[NotPossible]
+    waiting: Annotated[list[str], Field(description="Shots that need a clip whatever is chosen.")]
+    shot_costs: dict[str, float]
+    total_usd: float
+    agreed_usd: NotRequired[float]
+    applied_at: NotRequired[str]
+    skipped: NotRequired[list[str]]
+
+
+class ProductionMetadata(TypedDict, total=False):
+    """What the steps of a production stored about it. More may be here than is described."""
+
+    sample: bool
+    producer: ProducerConversation
+    rights_review: RightsReview
+    rights_override: dict[str, Any]
+    brief_locked_by: str
+    estimate_at_lock: EstimateReport
+    estimate_approval: dict[str, Any]
+    cost_hold: CostHold | None
+    direction: Direction
+    script: ScriptReport
+    shoot: ShootReport
+    qc: QcReport
+    narration: NarrationReport
+    sound: SoundReport
+    render: RenderReport
+    final_review: FinalReview
+    pipeline: PipelineReport
+    reviews: list[ReviewEntry]
+    act_reviews: list[ReviewEntry]
+    changes: ChangePlan
+    agreed_changes: list[Any]
+    notes_handled_through: str
+    look_changes: dict[str, Any]

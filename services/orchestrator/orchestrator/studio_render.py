@@ -49,9 +49,13 @@ DELETE_TIMEOUT_S = 10.0
 class RenderUnavailable(RuntimeError):
     """No render worker is configured, or it could not be reached."""
 
+    api_code = "render_worker_unavailable"
+
 
 class RenderFailed(RuntimeError):
     """The render worker refused or failed the job."""
+
+    api_code = "render_failed"
 
 
 class UnreadableMedia(RenderFailed):

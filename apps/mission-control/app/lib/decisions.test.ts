@@ -4,6 +4,8 @@ import { byWhom, moreAbout, original, whatHappened, type Decision } from "./deci
 
 const entry = (action: string, detail: object = {}, over: Partial<Decision> = {}): Decision => ({
   seq: 7,
+  prev_hash: "",
+  hash: "",
   at: "2026-12-26T10:00:00Z",
   actor: "console key",
   key_id: "1a2b3c4d5e6f",

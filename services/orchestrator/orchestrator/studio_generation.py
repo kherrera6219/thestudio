@@ -32,6 +32,7 @@ from .studio.media_providers import (
     MediaProviderRegistry,
     MediaRequest,
     MediaResult,
+    ProviderMissing,
     ProviderNotCharged,
     ProviderRefusal,
     SampleProvider,
@@ -63,6 +64,8 @@ _EXTENSIONS: Final[dict[str, str]] = {
 class GenerationBlocked(RuntimeError):
     """Legal flagged the prompt, or could not review it; nothing was generated or charged."""
 
+    api_code = "rights_blocked"
+
     def __init__(self, review: rights.RightsReview) -> None:
         if review.flags or review.phrase_flags:
             message = "the prompt did not clear the rights review"
@@ -77,6 +80,8 @@ class GenerationBlocked(RuntimeError):
 
 class GenerationEscalated(RuntimeError):
     """The provider refused the prompt and its one rewrite; a person must decide."""
+
+    api_code = "prompt_refused"
 
     def __init__(self, reasons: list[str], prompts: list[str]) -> None:
         super().__init__("the provider refused the prompt and its rewrite")
@@ -158,7 +163,7 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
         return samples
     key = gemini_key(vault)
     if not key:
-        raise LookupError("No Gemini API key: add one in Settings or pass it in the vault.")
+        raise ProviderMissing("No Gemini API key: add one in Settings or pass it in the vault.")
     from .studio.providers.gemini import gemini_registry
 
     rates = studio_intake.studio_rates()
