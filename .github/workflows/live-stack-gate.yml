@@ -190,7 +190,10 @@ jobs:
           LIVE_SAMPLE_FILM: "1"
           LIVE_STACK_REQUIRED: "1"
           LIVE_FILM_OUTPUT_DIR: reports/sample-film
-        run: python -m pytest tests/services/test_live_sample_film.py -q -rs --durations=0
+        run: |
+          # Made first: the tests refuse to add folders to the repository's root.
+          mkdir -p "${LIVE_FILM_OUTPUT_DIR}"
+          python -m pytest tests/services/test_live_sample_film.py -q -rs --durations=0
 
       - name: Build the console
         working-directory: apps/mission-control
