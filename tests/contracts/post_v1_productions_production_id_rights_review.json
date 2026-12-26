@@ -1,0 +1,83 @@
+{
+ "operation": "POST /v1/productions/{production_id}/rights-review",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "clear": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "checked_by": "string",
+    "clear": "boolean",
+    "digest": "string",
+    "flags": [],
+    "model": "string",
+    "phrase_flags": [],
+    "production_id": "string"
+   }
+  },
+  "flagged": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "checked_by": "string",
+    "clear": "boolean",
+    "digest": "string",
+    "flags": [
+     {
+      "kind": "string",
+      "name": "string",
+      "reason": "string"
+     }
+    ],
+    "model": "string",
+    "phrase_flags": [],
+    "production_id": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

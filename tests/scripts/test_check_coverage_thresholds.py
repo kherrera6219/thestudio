@@ -187,14 +187,14 @@ def test_invalid_module_threshold_raises() -> None:
         raise AssertionError("expected ValueError for invalid --module-threshold")
 
 
-def test_makefile_and_ci_keep_line_threshold_80() -> None:
+def test_makefile_and_ci_keep_the_90_percent_floor() -> None:
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     for text in (makefile, ci):
-        assert "--line-threshold 80" in text
+        assert "--line-threshold 90" in text
         assert "--branch-threshold 70" in text
-        assert "--global-threshold 80" in text
-        assert "--cov-fail-under=80" in text
+        assert "--global-threshold 90" in text
+        assert "--cov-fail-under=90" in text
         # Studio money, rights and provenance paths keep their own floors.
         assert "storage_spend.py=90" in text
         assert "storage_productions.py=90" in text

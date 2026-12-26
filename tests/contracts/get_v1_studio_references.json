@@ -1,0 +1,87 @@
+{
+ "operation": "GET /v1/studio/references",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "newest": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "query": "string",
+    "results": [
+     {
+      "asset_id": "string",
+      "created_at": "string",
+      "production_id": "string",
+      "production_title": "string",
+      "score": "null",
+      "series": "string",
+      "subject": "null|string",
+      "uri": "string"
+     }
+    ],
+    "series": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "nothing found": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "query": "string",
+    "results": [],
+    "series": "string"
+   }
+  },
+  "search": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "query": "string",
+    "results": [
+     {
+      "asset_id": "string",
+      "created_at": "string",
+      "production_id": "string",
+      "production_title": "string",
+      "score": "number",
+      "series": "string",
+      "subject": "string",
+      "uri": "string"
+     }
+    ],
+    "series": "string"
+   }
+  },
+  "unknown kind": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "ctx": {
+       "pattern": "string"
+      },
+      "input": "string",
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -157,8 +157,10 @@ PR 10e.
 
 - `make up` / `make down`: start or stop the local stack (`make tls-certs` first).
 - `make lint`: Ruff on `services`, `tests` and `scripts`.
-- `make test`: pytest with coverage gates (line ≥ 80%, branch ≥ 70%, mixed ≥ 80%, module
+- `make test`: pytest with coverage gates (line ≥ 90%, branch ≥ 70%, mixed ≥ 90%, module
   floors in the Makefile and `ci.yml`, kept in step).
+- `UPDATE_API_CONTRACT=1 python -m pytest tests/services/test_api_contract.py`: rewrite the
+  stored API answers in `tests/contracts/` after adding or changing a gateway route.
 - `make test-ui`: console TypeScript checks and Vitest.
 - `make desktop-images`: build this checkout's images for the installed desktop app.
 - `make audit`: production checklist audit.

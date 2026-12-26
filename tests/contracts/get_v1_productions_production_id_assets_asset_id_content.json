@@ -1,0 +1,73 @@
+{
+ "operation": "GET /v1/productions/{production_id}/assets/{asset_id}/content",
+ "cases": {
+  "a range": {
+   "status": 206,
+   "content_type": "video/mp4",
+   "headers": [
+    "accept-ranges",
+    "content-range"
+   ],
+   "body": "bytes"
+  },
+  "a range past the end": {
+   "status": 416,
+   "content_type": "application/octet-stream",
+   "headers": [
+    "accept-ranges",
+    "content-range"
+   ],
+   "body": "empty"
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "file is gone": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "orchestrator away": {
+   "status": 502,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "whole file": {
+   "status": 200,
+   "content_type": "video/mp4",
+   "headers": [
+    "accept-ranges"
+   ],
+   "body": "bytes"
+  }
+ }
+}

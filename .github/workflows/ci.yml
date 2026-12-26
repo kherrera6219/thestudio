@@ -131,11 +131,11 @@ jobs:
       - name: Test with Coverage
         run: |
           mkdir -p reports
-          pytest -n auto --cov=services --cov=shared_runtime --cov-report=term-missing --cov-report=xml --cov-fail-under=80 --junitxml=reports/junit.xml
+          pytest -n auto --cov=services --cov=shared_runtime --cov-report=term-missing --cov-report=xml --cov-fail-under=90 --junitxml=reports/junit.xml
           python scripts/check_coverage_thresholds.py \
             --coverage-file coverage.xml \
-            --global-threshold 80 \
-            --line-threshold 80 \
+            --global-threshold 90 \
+            --line-threshold 90 \
             --branch-threshold 70 \
             --module-threshold services/protocol-bus-mcp/protocol_bus/mcp_server.py=100 \
             --module-threshold services/orchestrator/orchestrator/protocol.py=100 \
@@ -686,3 +686,25 @@ jobs:
         run: |
           pip install -r requirements-dev.txt -r services/orchestrator/requirements.txt -r services/api-gateway/requirements.txt
           pytest tests/services/test_studio_foundation.py tests/services/test_gateway_productions.py -q --no-cov
+
+  windows-scripts:
+    name: PowerShell Script Tests
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install test tools
+        run: pip install -r requirements-dev.txt
+
+      # On Windows a missing PowerShell is not an expected skip, so it fails the run.
+      - name: Test the backup and restore drill scripts
+        run: python -m pytest tests/scripts/test_backup_dr_scripts.py -q -rs --no-cov

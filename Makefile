@@ -74,11 +74,11 @@ lint:
 	mypy
 
 test:
-	pytest --cov=services --cov=shared_runtime --cov-report=term-missing --cov-report=xml --cov-fail-under=80
+	pytest --cov=services --cov=shared_runtime --cov-report=term-missing --cov-report=xml --cov-fail-under=90
 	python scripts/check_coverage_thresholds.py \
 		--coverage-file coverage.xml \
-		--global-threshold 80 \
-		--line-threshold 80 \
+		--global-threshold 90 \
+		--line-threshold 90 \
 		--branch-threshold 70 \
 		--module-threshold services/protocol-bus-mcp/protocol_bus/mcp_server.py=100 \
 		--module-threshold services/orchestrator/orchestrator/protocol.py=100 \

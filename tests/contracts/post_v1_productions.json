@@ -1,0 +1,145 @@
+{
+ "operation": "POST /v1/productions",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "database away": {
+   "status": 502,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "orchestrator away": {
+   "status": 502,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "title only": {
+   "status": 201,
+   "content_type": "application/json",
+   "body": {
+    "brief": {},
+    "brief_issues": [
+     "string"
+    ],
+    "brief_locked_at": "null",
+    "cost_actual_usd": "number",
+    "cost_cap_usd": "null",
+    "cost_estimate_usd": "null",
+    "cost_remaining_usd": "null",
+    "created_at": "string",
+    "created_by": "string",
+    "metadata": {},
+    "mission_id": "null",
+    "production_id": "string",
+    "project_id": "null",
+    "status": "string",
+    "target_runtime_s": "null",
+    "tier": "string",
+    "title": "string",
+    "updated_at": "string"
+   }
+  },
+  "unknown tier": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "with a brief": {
+   "status": 201,
+   "content_type": "application/json",
+   "body": {
+    "brief": {
+     "acceptance_criteria": [],
+     "aspect_ratios": [
+      "string"
+     ],
+     "audience": "string",
+     "budget_cap_usd": "null",
+     "characters": [
+      {
+       "description": "string",
+       "name": "string",
+       "voice": "string"
+      }
+     ],
+     "content_rules": [
+      "string"
+     ],
+     "content_type": "string",
+     "deliverables": [
+      "string"
+     ],
+     "locations": [
+      "string"
+     ],
+     "locked": "boolean",
+     "logline": "string",
+     "out_of_scope": [],
+     "platforms": [
+      "string"
+     ],
+     "series": "string",
+     "synopsis": "string",
+     "target_runtime_s": "number",
+     "tier": "string",
+     "title": "string",
+     "tone": "string",
+     "visual_style": "string"
+    },
+    "brief_issues": [],
+    "brief_locked_at": "null",
+    "cost_actual_usd": "number",
+    "cost_cap_usd": "null",
+    "cost_estimate_usd": "null",
+    "cost_remaining_usd": "null",
+    "created_at": "string",
+    "created_by": "string",
+    "metadata": {},
+    "mission_id": "null",
+    "production_id": "string",
+    "project_id": "null",
+    "status": "string",
+    "target_runtime_s": "number",
+    "tier": "string",
+    "title": "string",
+    "updated_at": "string"
+   }
+  }
+ }
+}

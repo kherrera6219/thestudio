@@ -27,6 +27,13 @@ Tests now cover every page and the desktop app's start-up. They found these faul
 - Removed a Gemini warning in Settings that could never appear.
 - CI now measures all console and desktop code: at least 90% of statements, lines and functions, and 85% of branches.
 
+### Tests that guard the API and themselves (2026-12-26)
+
+- **The API's answers are now a checked contract.** `tests/contracts/` stores the shape of what each of the gateway's 45 operations answers, refusals and older productions included. Removing or retyping a field fails the tests; adding one does not.
+- **CI fails when a test skips for an unlisted reason**, and names it.
+- The backend coverage floor is 90% (was 80%).
+- The PowerShell backup and restore drill scripts are tested on Windows in CI.
+
 ### The spending caps hold when jobs start together (2026-12-26)
 
 - **Jobs that start at the same moment can no longer pass a cap together.** The lock around the caps was let go too early: in a test, eight $1 jobs passed a $1 cap in 19 of 20 tries. Each database step is now one whole transaction, and a job's settlement and its charge are saved together or not at all.

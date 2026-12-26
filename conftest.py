@@ -46,6 +46,9 @@ for _helper_root in _TEST_HELPER_ROOTS:
     if _helper_root.is_dir() and str(_helper_root) not in sys.path:
         sys.path.insert(0, str(_helper_root))
 
+# In CI, a test that skips for a reason nobody listed fails the run.
+pytest_plugins = ("ci_skip_gate",)
+
 _INITIAL_ROOT_ENTRIES: set[str] = set()
 
 
