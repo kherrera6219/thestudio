@@ -325,3 +325,15 @@ def test_errors_keep_their_details_and_a_slow_step_is_not_an_outage(monkeypatch)
     assert slow.status_code == 504 and "still working" in slow.json()["detail"]
     down = client.post("/v1/productions/p1/producer", json={"message": "hi"})
     assert down.status_code == 502
+
+
+def test_half_a_surrogate_pair_is_refused_and_not_a_crash(monkeypatch) -> None:
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_settings, "INTERNAL_SERVICE_API_KEY", "internal-key")
+    answer = TestClient(gateway.app, raise_server_exceptions=False).post(
+        "/v1/productions",
+        content='{"title": "a\\ud800"}',
+        headers={"x-api-key": "internal-key", "content-type": "application/json"},
+    )
+    assert answer.status_code == 400
+    assert "can't be saved" in answer.json()["detail"]

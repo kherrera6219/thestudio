@@ -1,8 +1,8 @@
 # Developer Onboarding Guide
 
 Document number: TS-6.04
-Document version: 2.1
-Last updated: 2026-12-25
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: New contributors
 
@@ -54,7 +54,7 @@ cd apps/mission-control && npm ci && cd ../..
 make up            # Windows: makes local TLS certs (PowerShell), then builds and starts everything
 # Linux or macOS, where make's cert step needs PowerShell:
 sh scripts/generate_dev_tls_certs.sh
-docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build
+docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build
 docker compose --env-file .env -f deploy/docker-compose.yaml ps
 curl http://localhost:8200/readyz
 curl http://localhost:8201/health

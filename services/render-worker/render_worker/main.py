@@ -47,6 +47,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from shared_runtime.body_limit import BodyLimitMiddleware, max_request_bytes
 from shared_runtime.version import VERSION
 
 from . import c2pa_sign, color, measure, sample_clip, timeline, work
@@ -74,6 +75,17 @@ def limits() -> dict[str, int]:
         "queue": _int_env("RENDER_QUEUE", 4),
     }
 
+
+# Media comes in base64 (a third larger) in two requests, and as plain files in the third.
+# Each still counts the media itself against its own limit.
+_MEDIA_JSON_BYTES = limits()["max_input_bytes"] * 4 // 3 + max_request_bytes()
+app.add_middleware(
+    BodyLimitMiddleware,
+    larger=(
+        (r"/render|/keyframes", _MEDIA_JSON_BYTES),
+        (r"/jobs/[^/]+/inputs/[^/]+", limits()["max_input_bytes"]),
+    ),
+)
 
 RENDERS = work.Queue()
 # What each staged job is doing, so that deleting the job can end it.

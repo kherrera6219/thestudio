@@ -1,7 +1,7 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
@@ -23,6 +23,10 @@ curl http://localhost:8280/health     # dashboard
 curl http://localhost:8200/readyz
 curl http://localhost:8201/readyz
 ```
+
+Only 8200 and 3200 are open in the installed app and after `make up-closed`. `make up` also
+opens the others (`-f deploy/docker-compose.ports.yaml`), which the commands in this runbook
+need; without it, run them inside a container with `docker compose exec`.
 
 Host ports bind to `127.0.0.1` over plain HTTP; TLS is used between the services and the
 data stores. Open the console at `http://localhost:3200`. The orchestrator's `/health`

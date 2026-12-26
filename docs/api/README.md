@@ -1,8 +1,8 @@
 # API Reference
 
 Document number: TS-3.02
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Integrators, developers, operators, and auditors
 
@@ -10,6 +10,9 @@ theStudio ships two primary HTTP APIs backed by FastAPI:
 
 - API Gateway: `http://localhost:8200`
 - Orchestrator internal API: `http://localhost:8201`
+
+> The orchestrator's and the protocol bus's host ports are open after `make up`. In the installed
+> app they are closed: add `-f deploy/docker-compose.ports.yaml` to the `up` command first.
 
 ## Interactive Docs
 

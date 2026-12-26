@@ -72,6 +72,10 @@ def _compose_command(compose_file: str, *tail: str) -> list[str]:
     # POSTGRES_PASSWORD rather than the placeholder default in the compose file.
     env_file = str((Path(compose_file).parent.parent / ".env").resolve())
     cmd = ["docker", "compose", "-f", compose_file]
+    # The orchestrator is probed too, and only this overlay opens its port.
+    ports = Path(compose_file).with_name("docker-compose.ports.yaml")
+    if ports.exists():
+        cmd += ["-f", ports.as_posix()]
     if Path(env_file).exists():
         cmd += ["--env-file", env_file]
     return [*cmd, *tail]

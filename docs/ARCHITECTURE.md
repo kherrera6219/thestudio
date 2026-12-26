@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.12
+Document version: 2.13
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -65,9 +65,11 @@ Protocol bus MCP (:8202) ◄─► Redis streams
 | `object-store` (SeaweedFS) | 9100 → 9000 | `hgr-network` |
 | `jaeger` | 16786 → 16686, 4417/4418 → OTLP | `hgr-network` |
 
-All host ports bind to `127.0.0.1` by default. `hgr-network` has no fixed Docker name, so
+All host ports bind to `127.0.0.1` by default. Only the console and the gateway are open in
+the base file, and so in the installed app and production; the other ports above come from
+`docker-compose.ports.yaml`, which `make up` adds for development. `hgr-network` has no fixed Docker name, so
 Compose names it per project (`thestudio_hgr-network`, `thestudio-app_hgr-network`) and a
-studio stack never shares a network, or service names like `postgres`, with theFactory. Overlays: `docker-compose.dev.yaml`,
+studio stack never shares a network, or service names like `postgres`, with theFactory. Overlays: `docker-compose.ports.yaml`, `docker-compose.dev.yaml`,
 `docker-compose.staging.yaml`, `docker-compose.prod.yaml`, `docker-compose.installer.yaml`
 (the desktop app's published images, project `thestudio-app`) and
 `docker-compose.monitoring.yaml` (Prometheus, Alertmanager, Grafana, Loki, Promtail). See

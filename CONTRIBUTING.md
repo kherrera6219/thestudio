@@ -60,7 +60,7 @@ npm --prefix apps/mission-control ci
 make tls-certs
 
 # 6. Start the stack (console on http://localhost:3200)
-docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build --wait
+docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build --wait
 
 # 7. Run validation & test suites
 ruff check services shared_runtime tests scripts
@@ -163,7 +163,8 @@ The CI pipeline enforces:
 | SAST | `bandit` | Zero high/critical |
 | Dependency audit | `pip-audit`, `npm audit` | Zero high/critical CVEs |
 | Secret scan | `gitleaks` | Zero secrets |
-| Container CVEs | `trivy` | Zero high/critical |
+| Container CVEs | `trivy` | Zero high/critical with a fix; exceptions in `.trivyignore` with a reason and an end date |
+| Image pins | `python scripts/check_image_pins.py` | Exact version and digest |
 | Performance budget | Lighthouse CI | Pass |
 | E2E tests | Playwright | Pass |
 

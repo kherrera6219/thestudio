@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.20
+Document version: 2.21
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,20 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Smaller target: limits, fewer secrets, fewer open ports, checked images (2026-12-26)
+
+- **Requests over 2 MB are refused** with a 413 and a plain message, before they are read into memory, in the gateway, orchestrator, protocol bus, render worker and the console's proxy (`STUDIO_MAX_REQUEST_BYTES`). The orchestrator's shot-plan route takes 8 MB (`STUDIO_MAX_SHOT_PLAN_BYTES`): a 10-hour film's plan is about 3.4 MB.
+- **The gateway no longer gets the AI provider keys.** It never used them. Every container now has a reviewed list of the secrets it may hold.
+- **Only the console (3200) and the gateway (8200) are open** in the installed app and in production. `make up` still opens the databases and internal services, through the new `deploy/docker-compose.ports.yaml`.
+- **Every image is pinned** to an exact version and digest, PostgreSQL still on 16. A check in CI refuses an unpinned one.
+- **Image scans block** a build and a release on a HIGH or CRITICAL finding that has a fix, now for the console too. CodeQL scans the code, and an OWASP ZAP scan attacks the running API every night.
+- **Every route is tested with every kind of key.** A new route fails until someone writes down who may use it.
+- Fixed: a role's own service key could start a backup or a restore, read diagnostics and delete audit rows in the orchestrator. The first three now take the gateway's key or an admin, the last an admin only.
+- Fixed: the log store of the optional monitoring stack (Loki) was open to the whole network.
+- Fixed: text with a character that can't be saved (a zero byte, half of a surrogate pair) answered 500; it is now a 400 that says so.
+- Fixed: the setup guide's script gave the operator key and the internal key one value, which made the orchestrator refuse the gateway.
+- Removed the unused settings `APPROVAL_HMAC_SECRET`, `APPROVAL_TTL_SECONDS` and `ORCHESTRATOR_INTERNAL_BASE_URL`.
 
 ### A Stop button, and renders that can be stopped (2026-12-26)
 

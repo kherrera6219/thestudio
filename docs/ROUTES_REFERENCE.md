@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -20,7 +20,12 @@ schemas are in those files. How to call the API: [API_INTEGRATION_GUIDE.md](API_
 | Gateway `/v1/maintenance/*` | Admin key |
 | Orchestrator `internal` | `INTERNAL_SERVICE_API_KEY` (from the gateway, the console or another service) |
 | Orchestrator `mutation` | A key with the `mutate` role in `ORCHESTRATOR_API_KEYS` |
+| Orchestrator `maintenance` | `INTERNAL_SERVICE_API_KEY` (the gateway asks for an admin first) or the admin key. The per-role keys don't pass |
+| Orchestrator `admin` | The admin key |
 | Health and metrics | Open |
+
+Every route is asked with every kind of key in `tests/security/test_route_access.py`; a new
+route needs a line in its table. Requests over 2 MB get a 413.
 
 Studio `POST` bodies that call models accept a `vault` object with provider keys for that
 request only (`gemini_api_key`, `xai_api_key`, `elevenlabs_api_key`, ...). They are never stored.
@@ -100,10 +105,10 @@ whole chain through `/produce`.
 | `GET` | `/health` | `main.py` | open | Full health report: each data store, heartbeats, provider preflight. |
 | `POST` | `/internal/agents/heartbeat` | `internal.py` | internal | Record a role heartbeat. |
 | `GET` | `/internal/broker/provider-health` | `internal.py` | internal | Text model provider health and circuit state. |
-| `GET` | `/internal/maintenance/backups` | `internal.py` | internal | List the backups and the last job. |
-| `POST` | `/internal/maintenance/backup` | `internal.py` | internal | Start a backup of the database and all media. |
-| `POST` | `/internal/maintenance/restore` | `internal.py` | internal | Start restoring a backup. |
-| `POST` | `/internal/maintenance/diagnostics` | `internal.py` | internal | A support report without secrets. |
+| `GET` | `/internal/maintenance/backups` | `internal.py` | maintenance | List the backups and the last job. |
+| `POST` | `/internal/maintenance/backup` | `internal.py` | maintenance | Start a backup of the database and all media. |
+| `POST` | `/internal/maintenance/restore` | `internal.py` | maintenance | Start restoring a backup. |
+| `POST` | `/internal/maintenance/diagnostics` | `internal.py` | maintenance | A support report without secrets. |
 | `GET` | `/internal/operations/agent-events` | `operations.py` | internal | Recent agent action events. |
 | `GET` | `/internal/operations/agent-integrations` | `operations.py` | internal | Each role's model routing, provider and model counts. |
 | `GET` | `/internal/operations/agents` | `operations.py` | internal | The 38 roles with state, workload, model tier and heartbeat. |
@@ -159,7 +164,7 @@ whole chain through `/produce`.
 | `GET` | `/livez` | `main.py` | open | Liveness probe — returns 200 as soon as the process can serve a request. |
 | `GET` | `/metrics` | `main.py` | open | Prometheus metrics. |
 | `GET` | `/readyz` | `main.py` | open | Strict readiness: database, Redis and protocol state. |
-| `POST` | `/v1/maintenance/prune-audit` | `operations.py` | mutation | Delete audit rows older than the retention window. |
+| `POST` | `/v1/maintenance/prune-audit` | `operations.py` | admin | Delete audit rows older than the retention window. |
 
 ## Errors
 

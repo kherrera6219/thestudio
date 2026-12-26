@@ -1,23 +1,26 @@
 # theStudio render worker: FFmpeg behind a small HTTP API (build-out PR 7).
 # Stage 1: install Python dependencies into a virtual environment
-FROM python:3.14-slim-trixie@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS builder
+FROM python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS builder
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 RUN pip install --no-cache-dir --upgrade "pip>=26.1.2" "setuptools>=83.0.0"
 COPY services/render-worker/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Nothing is installed at run time, so neither tool goes along.
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -m pip uninstall -y setuptools pip
 
 # Stage 2: runtime with FFmpeg (libx264, libass for captions) and a caption font
-FROM python:3.14-slim-trixie@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
+FROM python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 WORKDIR /app
 ENV PATH=/opt/venv/bin:$PATH
 COPY --from=builder /opt/venv /opt/venv
 COPY services/render-worker /app
-COPY shared_runtime/version.py /app/shared_runtime/version.py
+COPY shared_runtime/version.py shared_runtime/body_limit.py /app/shared_runtime/
+# All fixes of the base system: the image scan blocks on any that is missing.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
-    && apt-get upgrade -y --no-install-recommends ca-certificates liblzma5 \
-    && /usr/local/bin/python -m pip install --no-cache-dir --upgrade "pip>=26.1.2" "setuptools>=83.0.0" \
+    && apt-get upgrade -y --no-install-recommends \
+    && /usr/local/bin/python -m pip uninstall -y pip \
     && rm -rf /usr/local/lib/python3.14/ensurepip /var/lib/apt/lists/* \
     && useradd --system --create-home --uid 10001 appuser \
     && mkdir -p /jobs \

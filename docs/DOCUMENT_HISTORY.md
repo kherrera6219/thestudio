@@ -19,6 +19,29 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.01 | 3.3 | 2026-12-26 | README.md | Phase 4: internal ports only with the ports overlay |
+| TS-2.01 | 2.13 | 2026-12-26 | docs/ARCHITECTURE.md | Phase 4: internal ports only with the ports overlay |
+| TS-2.03 | 2.3 | 2026-12-26 | docs/ARCHITECTURE_DIAGRAMS.md | Phase 4: internal ports only with the ports overlay |
+| TS-5.04 | 2.3 | 2026-12-26 | docs/COMPOSE_ENVIRONMENT_PROFILES.md | Phase 4: ports overlay, secrets per service, pinned images |
+| TS-5.02 | 2.4 | 2026-12-26 | docs/DEPLOYMENT_DR_PLAYBOOK.md | Phase 4: internal ports only with the ports overlay |
+| TS-6.04 | 2.2 | 2026-12-26 | docs/DEVELOPER_ONBOARDING_GUIDE.md | Phase 4: internal ports only with the ports overlay |
+| TS-5.05 | 2.2 | 2026-12-26 | docs/OBJECT_STORE_MIGRATION.md | Phase 4: internal ports only with the ports overlay |
+| TS-5.01 | 2.5 | 2026-12-26 | docs/OPERATIONS_RUNBOOK.md | Phase 4: internal ports only with the ports overlay |
+| TS-5.03 | 2.5 | 2026-12-26 | docs/OBSERVABILITY_STACK.md | Phase 4: internal ports only with the ports overlay |
+| TS-4.11 | 2.1 | 2026-12-26 | docs/TRACING.md | Phase 4: internal ports only with the ports overlay |
+| TS-5.08 | 2.1 | 2026-12-26 | docs/runbooks/protocol_bus_incident_runbook.md | Phase 4: internal ports only with the ports overlay |
+| TS-5.07 | 2.3 | 2026-12-26 | docs/runbooks/optional_data_plane_incident_runbook.md | Phase 4: internal ports only with the ports overlay |
+| TS-5.06 | 2.2 | 2026-12-26 | docs/runbooks/dr_validation_runbook.md | Phase 4: internal ports only with the ports overlay |
+| TS-3.02 | 2.1 | 2026-12-26 | docs/api/README.md | Phase 4: internal ports only with the ports overlay |
+| TS-3.01 | 2.2 | 2026-12-26 | docs/API_INTEGRATION_GUIDE.md | Phase 4: request size limit, bus port |
+| TS-1.05 | 2.3 | 2026-12-26 | docs/setup/04-launch-and-verify-stack.md | Phase 4: internal ports only with the ports overlay |
+| TS-1.03 | 2.4 | 2026-12-26 | docs/setup/02-environment-and-secrets.md | Phase 4: operator key separate from the internal key; approval settings removed |
+| TS-3.04 | 2.11 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Phase 4: request size limits |
+| TS-3.03 | 2.10 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 4: maintenance and admin auth levels, access table |
+| TS-6.05 | 2.6 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Phase 4: blocking image scans, CodeQL, API security scan, route access table |
+| TS-7.01 | 2.3 | 2026-12-26 | SECURITY.md | Phase 4: least access and blocking scans |
+| TS-6.02 | 2.12 | 2026-12-26 | AGENTS.md | Phase 4: access table, secrets, ports and image rules |
+| TS-0.10 | 2.21 | 2026-12-26 | CHANGELOG.md | Phase 4: Phase 4: limits, least access, pinned and scanned images |
 | TS-1.10 | 2.6 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Stop button (V023), one render at a time, renders that can be cancelled |
 | TS-1.09 | 2.4 | 2026-12-26 | docs/user/GETTING_STARTED.md | Stop button (V023), one render at a time, renders that can be cancelled |
 | TS-6.05 | 2.5 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Stop button (V023), one render at a time, renders that can be cancelled |

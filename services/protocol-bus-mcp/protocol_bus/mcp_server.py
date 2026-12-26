@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from shared_runtime import protocol as protocol_guard
 from shared_runtime.agent_auth import verify_agent_message
+from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
 
@@ -436,6 +437,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="theStudio Protocol Bus MCP", version=VERSION, lifespan=lifespan)
 configure_tracing(app, service_name="protocol-bus-mcp")
+# Cut off at the limit while it arrives; _parse_message checks what is left.
+app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_MESSAGE_BYTES)
 
 
 @app.middleware("http")

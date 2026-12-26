@@ -79,7 +79,7 @@ jobs:
 
       - name: Start live Compose stack
         run: |
-          docker compose -f deploy/docker-compose.yaml up -d --build \
+          docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build \
             redis postgres object-store render-worker orchestrator api-gateway
 
       - name: Wait for stack readiness

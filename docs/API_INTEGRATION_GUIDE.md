@@ -1,8 +1,8 @@
 # API Integration Guide
 
 Document number: TS-3.01
-Document version: 2.1
-Last updated: 2026-12-24
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
 
@@ -120,7 +120,7 @@ supports `Last-Event-ID` for resuming, sends keepalive comments, and
 
 ## Protocol bus
 
-The protocol bus (`http://localhost:8202`, `x-api-key: $MCP_API_KEY`) takes typed messages on
+The protocol bus (`http://localhost:8202` when `docker-compose.ports.yaml` opens it, `x-api-key: $MCP_API_KEY`) takes typed messages on
 six lanes (`alpha`, `beta`, `delta`, `sigma`, `omega`, `rho`) with an `x-agent-id` header
 naming the sending role (for example `STUDIO-02-DIRECTOR`). Envelopes and payloads:
 [PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md). Integrations normally do not need it.
@@ -130,6 +130,7 @@ naming the sending role (for example `STUDIO-02-DIRECTOR`). Envelopes and payloa
 | Status | Meaning |
 |---|---|
 | `401` / `403` | Missing or wrong key, or the key lacks the role |
+| `413` | The request is larger than 2 MB (`STUDIO_MAX_REQUEST_BYTES`) |
 | `404` | Unknown production or asset |
 | `409` | The production's state refuses the step (not lockable, cap reached, a step already running, estimate not approved) |
 | `422` | Invalid body |

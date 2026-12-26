@@ -1,7 +1,7 @@
 # Deployment, Backup & Disaster Recovery Playbook
 
 Document number: TS-5.02
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical  
 Audience: Operators, maintainers, incident responders, and release owners
@@ -59,7 +59,7 @@ docker compose -f deploy/docker-compose.yaml down
 docker compose -f deploy/docker-compose.yaml build --no-cache
 
 # 3. Start stack
-docker compose -f deploy/docker-compose.yaml up -d
+docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d
 
 # 4. Wait for health (all services should show healthy within 60s)
 docker compose -f deploy/docker-compose.yaml ps
@@ -106,7 +106,7 @@ powershell -ExecutionPolicy Bypass -File scripts/restore_postgres.ps1 \
   -BackupFile backups/<pre-deploy-backup>.sql
 
 # 4. Rebuild and restart
-docker compose -f deploy/docker-compose.yaml up -d --build
+docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build
 
 # 5. Validate
 curl http://localhost:8200/health
@@ -217,7 +217,7 @@ docker exec thestudio-postgres-1 psql -U postgres -d ulr \
   -c "SELECT table_name, n_live_tup FROM pg_stat_user_tables ORDER BY n_live_tup DESC;"
 
 # 5. Restart services
-docker compose -f deploy/docker-compose.yaml up -d
+docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d
 ```
 
 ### Validate Restore
@@ -286,7 +286,7 @@ approved.
 | 2 | Check Docker service | `docker info` |
 | 3 | Clone/update repository | `git clone https://github.com/kherrera6219/thestudio && cd thestudio` |
 | 4 | Configure environment | `cp .env.example .env` then edit |
-| 5 | Start stack | `docker compose -f deploy/docker-compose.yaml up -d --build` |
+| 5 | Start stack | `docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build` |
 | 6 | Restore database and media | `scripts/restore_postgres.ps1 -BackupFile <latest>`, then untar the object store backup into its volume |
 | 7 | Verify health | `curl http://localhost:8200/health` |
 | 8 | Run audit | `make audit` |

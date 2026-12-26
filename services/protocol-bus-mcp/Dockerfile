@@ -1,23 +1,25 @@
 # Stage 1: install Python dependencies into a virtual environment
-FROM python:3.14-slim-trixie@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS builder
+FROM python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS builder
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 RUN pip install --no-cache-dir --upgrade "pip>=26.1.2" "setuptools>=83.0.0"
 COPY services/protocol-bus-mcp/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Nothing is installed at run time, so neither tool goes along.
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -m pip uninstall -y setuptools pip
 
 # Stage 2: lean runtime image — no pip, no build artefacts
-FROM python:3.14-slim-trixie@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
+FROM python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 WORKDIR /app
 ENV PATH=/opt/venv/bin:$PATH
 COPY --from=builder /opt/venv /opt/venv
 COPY services/protocol-bus-mcp /app
 COPY shared_runtime /app/shared_runtime
 ENV PYTHONPATH=/app:/app/shared_runtime
+# All fixes of the base system: the image scan blocks on any that is missing.
 RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends ca-certificates liblzma5 \
-    && /usr/local/bin/python -m pip install --no-cache-dir --upgrade "pip>=26.1.2" "setuptools>=83.0.0" \
-    && python -m pip install --no-cache-dir --upgrade "pip>=26.1.2" "setuptools>=83.0.0" \
+    && apt-get upgrade -y --no-install-recommends \
+    && /usr/local/bin/python -m pip uninstall -y pip \
     && rm -rf /usr/local/lib/python3.14/ensurepip /var/lib/apt/lists/* \
     && useradd --system --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app

@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -107,6 +107,8 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 | `AUTH_MODE` | `api_key` | `api_key`, `hybrid` or `oidc` |
 | `OIDC_ISSUER_URL`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`, `OIDC_REQUIRED_ROLE`, `OIDC_OPERATOR_ROLE`, `OIDC_ENFORCE_OPERATOR_ROUTES` | empty | OIDC validation and roles |
 | `API_RATE_LIMIT_PER_MINUTE`, `API_READ_RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_WINDOW_SECONDS` | 120, 600, 60 | Rate limits |
+| `STUDIO_MAX_REQUEST_BYTES` | 2097152 | The largest request, in bytes. Used by the gateway, the orchestrator, the render worker and the console's proxy; more gets a 413 |
+| `STUDIO_MAX_SHOT_PLAN_BYTES` | 8388608 | The same for `PUT /internal/productions/{id}/shot-plan` in the orchestrator: a 10-hour film's shot plan is about 3.4 MB |
 | `RATE_LIMIT_HMAC_KEY` | required | Key for hashing rate-limit identities |
 | `CORS_ALLOW_ORIGINS` | console origin | Allowed browser origins |
 | `GATEWAY_STUDIO_TIMEOUT_SECONDS` | 600 | Wait for model-backed studio steps |

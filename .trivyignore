@@ -1,6 +1,11 @@
-# .trivyignore — theFactory baseline vulnerability suppression
-# Document version: 2026.10.27
+# Findings the image scans let through (.github/workflows/ci.yml and release.yml).
 #
-# List known, investigated, or upstream CVEs below with justification and expiration date.
-# Format:
-# CVE-YYYY-XXXXX
+# A scan fails on every HIGH or CRITICAL finding that has a fix. Fix it first: rebuild for a
+# newer base system, or raise the package. Only what cannot be fixed yet, or does not apply,
+# goes here, one per line, with an end date at most 90 days away and the reason above it:
+#
+#   # 2026-12-26 <who>: <image and package>: <why it is safe until then>
+#   CVE-2026-00000 exp:2027-03-26
+#
+# After its end date Trivy reports the finding again. tests/scripts/test_image_supply_chain.py
+# checks the form of every entry. Nothing is let through at the moment.

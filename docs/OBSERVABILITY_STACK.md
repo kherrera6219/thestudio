@@ -1,7 +1,7 @@
 # Observability Stack
 
 Document number: TS-5.03
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
@@ -18,7 +18,7 @@ in the code or in `deploy/monitoring/`; the full metric list with source modules
 | Grafana | 3001 | Dashboards. Credentials come from `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`; there is no admin/admin default |
 | Alertmanager | 9093 | Routes alerts to the pager webhook |
 | Loki and Promtail | 3101 | Container logs |
-| Jaeger | 16786 | Traces (part of the main stack, not the monitoring overlay) |
+| Jaeger | 16786 | Traces (part of the main stack, not the monitoring overlay; the port needs `docker-compose.ports.yaml`, which `make up` adds) |
 
 ```bash
 make monitor-up                 # docker compose -f deploy/docker-compose.monitoring.yaml up -d

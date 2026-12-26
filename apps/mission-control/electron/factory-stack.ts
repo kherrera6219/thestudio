@@ -257,7 +257,6 @@ export const EMBEDDED_SERVER_SECRETS = [
   "MISSION_CONTROL_ADMIN_KEY",
   "MISSION_CONTROL_SESSION_SECRET",
   "VAULT_ADMIN_KEY",
-  "APPROVAL_HMAC_SECRET",
 ] as const;
 
 export function gatewayBaseUrl(backend: Record<string, string>): string {
@@ -282,7 +281,6 @@ export function embeddedServerEnv(
   const env: Record<string, string> = {
     MISSION_API_BASE_URL: gatewayBaseUrl(backend),
     NEXT_PUBLIC_API_BASE_URL: gatewayBaseUrl(backend),
-    ORCHESTRATOR_INTERNAL_BASE_URL: `http://localhost:${backend.ORCHESTRATOR_HOST_PORT || "8201"}`,
     ...(trimmedToken
       ? { MISSION_CONTROL_DESKTOP_TOKEN: trimmedToken }
       : {

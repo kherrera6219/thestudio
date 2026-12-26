@@ -249,6 +249,7 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
     for guard, roles in (
         (orchestrator.MUTATION_AUTH, {"mutate", "admin", "worker"}),
         (orchestrator.INTERNAL_AUTH, {"internal", "admin", "worker"}),
+        (orchestrator.MAINTENANCE_AUTH, {"maintenance", "admin"}),
     ):
         monkeypatch.setitem(
             orchestrator.app.dependency_overrides,

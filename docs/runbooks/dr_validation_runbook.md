@@ -1,13 +1,16 @@
 # Disaster Recovery Validation Runbook
 
 Document number: TS-5.06
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Platform Engineering, maintainers, and on-call responders
 
 **Owner:** Platform Engineering
 **Review cycle:** Quarterly
+
+> The orchestrator's and the protocol bus's host ports are open after `make up`. In the installed
+> app they are closed: add `-f deploy/docker-compose.ports.yaml` to the `up` command first.
 
 ## Overview
 

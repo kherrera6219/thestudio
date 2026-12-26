@@ -51,7 +51,6 @@ const SECRET_FAMILY_BY_VAR: Record<string, string> = {
   ORCHESTRATOR_API_KEYS: "operator_key",
   INTERNAL_SERVICE_API_KEY: "internal_service_api_key",
   MCP_API_KEY: "mcp_api_key",
-  APPROVAL_HMAC_SECRET: "approval_hmac_secret",
   RATE_LIMIT_HMAC_KEY: "rate_limit_hmac_key",
 };
 

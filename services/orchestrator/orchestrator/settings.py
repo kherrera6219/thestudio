@@ -85,7 +85,15 @@ class Settings:
         if self.admin_api_key:
             mapping[self.admin_api_key] = {"admin", "mutate", "internal", "read"}
         if self.internal_service_api_key:
-            mapping[self.internal_service_api_key] = {"worker", "mutate", "internal", "read"}
+            # The gateway's own key. It has asked for an administrator before it passes on a
+            # backup or a restore; the per-role keys below never get "maintenance".
+            mapping[self.internal_service_api_key] = {
+                "worker",
+                "mutate",
+                "internal",
+                "read",
+                "maintenance",
+            }
         if self.readonly_api_key:
             mapping[self.readonly_api_key] = {"read"}
 

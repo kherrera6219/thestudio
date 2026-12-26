@@ -52,9 +52,18 @@ CONNECT_OPTIONS: Final[dict[str, int]] = {
 
 # What a storage call raises when the database, or the pool in front of it, fails it.
 DatabaseFailure: type[Exception] = ConnectionError if psycopg is None else psycopg.OperationalError
+# Text PostgreSQL refuses to keep: a zero byte, or half of a surrogate pair.
+UnstorableText: type[Exception] = ValueError if psycopg is None else psycopg.DataError
 # SQLSTATE classes and codes that pass: connection trouble, a lost race between two
 # transactions, a server that is stopping or starting, and too many connections.
 _PASSING_STATES: Final[tuple[str, ...]] = ("08", "40", "57P", "53300")
+
+
+def is_unstorable_text(exc: Exception) -> bool:
+    """Whether the caller's text has a character that can't be saved, and nothing else is wrong."""
+    if isinstance(exc, UnicodeEncodeError):
+        return True
+    return getattr(exc, "sqlstate", None) == "22P05" or "cannot contain NUL" in str(exc)
 
 
 def is_passing_failure(exc: Exception) -> bool:

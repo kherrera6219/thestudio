@@ -1,8 +1,8 @@
 # Compose Environment Profiles
 
 Document number: TS-5.04
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and release engineers
 
@@ -16,6 +16,7 @@ production.
 | File | Role |
 |---|---|
 | `deploy/docker-compose.yaml` | The whole stack and its hardening defaults. Compose project `thestudio`. Services: `api-gateway`, `orchestrator`, `render-worker`, `protocol-bus-mcp`, `dashboard`, `mission-control` (the console), `postgres`, `pgbouncer`, `redis`, `object-store` (SeaweedFS), `jaeger` |
+| `deploy/docker-compose.ports.yaml` | Opens the ports of the internal services on `127.0.0.1`, for development, scripts and CI. The base file opens the console (3200) and the gateway (8200) only |
 | `deploy/docker-compose.dev.yaml` | Dev overlay |
 | `deploy/docker-compose.staging.yaml` | Staging overlay |
 | `deploy/docker-compose.prod.yaml` | Production overlay |
@@ -25,7 +26,8 @@ production.
 ## Commands
 
 ```bash
-make up                                                     # base stack, builds images
+make up                                                     # base stack and ports overlay, builds images
+make up-closed                                              # base stack only: what the installed app opens
 docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.dev.yaml up -d --build
 docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.staging.yaml up -d --build
 docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.prod.yaml up -d --build
@@ -51,6 +53,11 @@ Running the base file alone recreates services without the overlay's settings.
 - Seccomp stays at Docker's default. `unconfined` is not allowed in any environment.
 - Redis uses TLS with `ssl_cert_reqs=required`; PgBouncer connects to Postgres with
   `verify-full`.
+- Each service gets only the secrets it reads: the AI provider keys go to the orchestrator and
+  nowhere else. `tests/services/test_compose_network_security.py` holds the reviewed lists of
+  secrets and open ports.
+- Third-party images are pinned to a version and digest (`scripts/check_image_pins.py`).
+  PostgreSQL stays on 16.x, because another major version can't open existing data.
 - Compose files carry no live secrets. Keys come from `.env`, the shell, or a secret
   manager. With `ENVIRONMENT=production` the orchestrator refuses to start with the
   default object-store credentials.

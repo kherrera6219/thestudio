@@ -1,4 +1,5 @@
 import { gatewayFetch, gaveUpWaiting } from "../../../lib/server/gateway-fetch";
+import { readLimitedBody } from "../../../lib/server/limited-body";
 import { requireOperatorRequestSession } from "../../../lib/server/operator-session";
 import { getMissionVaultContext, getVaultSecret } from "../../../lib/server/vault";
 
@@ -75,7 +76,10 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
 
   const { path } = await context.params;
   const method = request.method.toUpperCase();
-  const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
+  const body = method === "GET" || method === "HEAD" ? undefined : await readLimitedBody(request);
+  if (body instanceof Response) {
+    return body;
+  }
 
   const headers = forwardedHeaders(request);
 

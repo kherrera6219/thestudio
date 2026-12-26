@@ -1,5 +1,11 @@
-# docker-compose.yaml: the whole theStudio stack. The dev, staging, prod, installer
+# docker-compose.yaml: the whole theStudio stack. The dev, ports, staging, prod, installer
 # and monitoring files next to it are overlays on this one.
+#
+# Only the console and the API gateway open a port on this machine, on 127.0.0.1: the
+# installed app needs no other. docker-compose.ports.yaml opens the rest for development.
+#
+# Images from others carry an exact version and digest (scripts/check_image_pins.py). A new
+# PostgreSQL major version cannot open the data an older one wrote: stay on 16.
 
 # Fixed project name so this stack never shares containers, networks or volumes
 # with a theFactory checkout on the same machine (both live in a `deploy/` dir).
@@ -92,7 +98,7 @@ x-studio-role-service-keys: &studio-role-service-keys
 services:
   redis:
     <<: [*common-service, *data-service-hardening]
-    image: redis:8.12-alpine
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     entrypoint:
       - /bin/sh
       - /usr/local/bin/docker-entrypoint-init-tls.sh
@@ -101,8 +107,6 @@ services:
       - /usr/local/etc/redis/redis.conf
       - --requirepass
       - ${REDIS_PASSWORD:-CHANGE_ME_local_dev_redis_password_32chars}
-    ports:
-      - "${REDIS_HOST_BIND:-127.0.0.1}:${REDIS_HOST_PORT:-6480}:6380"
     volumes:
       - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
       - ./redis/entrypoint.sh:/usr/local/bin/docker-entrypoint-init-tls.sh:ro
@@ -122,7 +126,7 @@ services:
 
   postgres:
     <<: [*common-service, *data-service-hardening]
-    image: postgres:16
+    image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
     entrypoint:
       - /bin/bash
       - /docker-entrypoint-init-tls.sh
@@ -130,8 +134,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_local_dev_postgres_password_32chars}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-ulr}
-    ports:
-      - "${POSTGRES_HOST_BIND:-127.0.0.1}:${POSTGRES_HOST_PORT:-5533}:5432"
     volumes:
       - ./postgres/entrypoint.sh:/docker-entrypoint-init-tls.sh:ro
       - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
@@ -152,7 +154,7 @@ services:
 
   pgbouncer:
     <<: [*common-service, *data-service-hardening]
-    image: edoburu/pgbouncer:v1.24.1-p1
+    image: edoburu/pgbouncer:v1.24.1-p1@sha256:3db3d7223e93af52b4116f642951a1a5fa44702a88c2a59cf7562cac19320c9e
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
@@ -183,8 +185,6 @@ services:
       SERVER_TLS_SSLMODE: verify-full
       SERVER_TLS_CA_FILE: /run/postgres-certs/ca.crt
     volumes: *postgres-client-certs
-    ports:
-      - "127.0.0.1:${PGBOUNCER_HOST_PORT:-5534}:${PGBOUNCER_PORT:-5432}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -217,8 +217,6 @@ services:
       # two can never disagree.
       AWS_ACCESS_KEY_ID: ${OBJECT_STORAGE_ACCESS_KEY:-factory-object-store}
       AWS_SECRET_ACCESS_KEY: ${OBJECT_STORAGE_SECRET_KEY:-CHANGE_ME_local_dev_object_store_secret}
-    ports:
-      - "${OBJECT_STORE_HOST_BIND:-127.0.0.1}:${OBJECT_STORE_HOST_PORT:-9100}:9000"
     volumes:
       - object-store-data:/data
     networks:
@@ -238,11 +236,7 @@ services:
   jaeger:
     <<: [*common-service, *data-service-hardening]
     # Without arguments it keeps traces in memory and takes OTLP on 4317 and 4318.
-    image: jaegertracing/jaeger:2.23.0
-    ports:
-      - "${JAEGER_UI_HOST_BIND:-127.0.0.1}:${JAEGER_UI_HOST_PORT:-16786}:16686"
-      - "${OTLP_GRPC_HOST_BIND:-127.0.0.1}:${OTLP_GRPC_HOST_PORT:-4417}:4317"
-      - "${OTLP_HTTP_HOST_BIND:-127.0.0.1}:${OTLP_HTTP_HOST_PORT:-4418}:4318"
+    image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
 
   orchestrator:
     <<: [*common-service, *runtime-service-hardening, *readonly-service-hardening]
@@ -310,6 +304,8 @@ services:
       INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY:-}
       ORCHESTRATOR_READONLY_API_KEY: ${ORCHESTRATOR_READONLY_API_KEY:-}
       ORCHESTRATOR_API_KEYS: ${ORCHESTRATOR_API_KEYS:-}
+      STUDIO_MAX_REQUEST_BYTES: ${STUDIO_MAX_REQUEST_BYTES:-2097152}
+      STUDIO_MAX_SHOT_PLAN_BYTES: ${STUDIO_MAX_SHOT_PLAN_BYTES:-8388608}
       ORCHESTRATOR_PORT: 8001
       PROTOCOL_BUS_URL: ${PROTOCOL_BUS_URL:-http://protocol-bus-mcp:8090}
       PROTOCOL_BUS_API_KEY: ${PROTOCOL_BUS_API_KEY:-${MCP_API_KEY:-}}
@@ -341,8 +337,6 @@ services:
       - ${FACTORY_POSTGRES_CERTS:-./.local/postgres-certs}:/run/postgres-certs:ro
       # The desktop app points this at %APPDATA%\theStudio Console\output.
       - ${MISSION_OUTPUT_HOST_ROOT:-../output}:/app/output
-    ports:
-      - "${ORCHESTRATOR_HOST_BIND:-127.0.0.1}:${ORCHESTRATOR_HOST_PORT:-8201}:8001"
     depends_on:
       redis:
         condition: service_healthy
@@ -404,6 +398,7 @@ services:
       args: *build-args
     environment:
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
+      STUDIO_MAX_REQUEST_BYTES: ${STUDIO_MAX_REQUEST_BYTES:-2097152}
       RENDER_TIMEOUT_SECONDS: ${RENDER_TIMEOUT_SECONDS:-1800}
       RENDER_THREADS: ${RENDER_THREADS:-2}
       # Renders that may wait while one is running.
@@ -489,23 +484,8 @@ services:
       # (e.g. http://192.168.x.x:3000) via .env when reaching the UI from
       # another device. The prod overlay requires an explicit value.
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:${MISSION_CONTROL_HOST_PORT:-3200},http://127.0.0.1:${MISSION_CONTROL_HOST_PORT:-3200},http://localhost:3000,http://127.0.0.1:3000}
-      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.1-terrea}
-      OPENAI_TIMEOUT_SECONDS: ${OPENAI_TIMEOUT_SECONDS:-180}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com/v1}
-      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
-      ANTHROPIC_TIMEOUT_SECONDS: ${ANTHROPIC_TIMEOUT_SECONDS:-180}
-      ANTHROPIC_VERSION: ${ANTHROPIC_VERSION:-2023-06-01}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-tiered}
-
-      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-180}
-      GEMINI_THINKING_BUDGET: ${GEMINI_THINKING_BUDGET:--1}
-      GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-high}
+      # The largest request body taken; more is refused with 413 (shared_runtime/body_limit.py).
+      STUDIO_MAX_REQUEST_BYTES: ${STUDIO_MAX_REQUEST_BYTES:-2097152}
       API_GATEWAY_PORT: 8000
       OTEL_TRACING_ENABLED: ${OTEL_TRACING_ENABLED:-true}
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://jaeger:4318/v1/traces}
@@ -554,8 +534,6 @@ services:
       MCP_API_KEY: ${MCP_API_KEY:-}
       ENVIRONMENT: ${ENVIRONMENT:-development}
     volumes: *redis-client-certs
-    ports:
-      - "${MCP_HOST_BIND:-127.0.0.1}:${MCP_HOST_PORT:-8202}:8090"
     depends_on:
       redis:
         condition: service_healthy
@@ -590,8 +568,6 @@ services:
     environment:
       API_GATEWAY_URL: http://api-gateway:8000
       DASHBOARD_PORT: 8080
-    ports:
-      - "${DASHBOARD_HOST_BIND:-127.0.0.1}:${DASHBOARD_HOST_PORT:-8280}:8080"
     depends_on:
       api-gateway:
         condition: service_healthy
@@ -619,17 +595,15 @@ services:
     environment:
       NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_GATEWAY_HOST_PORT:-8200}
       MISSION_API_BASE_URL: http://api-gateway:8000
-      ORCHESTRATOR_INTERNAL_BASE_URL: ${ORCHESTRATOR_INTERNAL_BASE_URL:-http://orchestrator:8001}
       INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY:-}
       ORCHESTRATOR_ADMIN_API_KEY: ${ORCHESTRATOR_ADMIN_API_KEY:-}
-      APPROVAL_HMAC_SECRET: ${APPROVAL_HMAC_SECRET:-}
-      APPROVAL_TTL_SECONDS: ${APPROVAL_TTL_SECONDS:-86400}
       MISSION_CONTROL_ADMIN_KEY: ${MISSION_CONTROL_ADMIN_KEY:-}
       MISSION_CONTROL_SESSION_SECRET: ${MISSION_CONTROL_SESSION_SECRET:-}
       MISSION_CONTROL_SESSION_TTL_SECONDS: ${MISSION_CONTROL_SESSION_TTL_SECONDS:-28800}
       MISSION_CONTROL_SESSION_SECURE: ${MISSION_CONTROL_SESSION_SECURE:-false}
       VAULT_ADMIN_KEY: ${VAULT_ADMIN_KEY:-}
       OPERATOR_SESSION_BYPASS: ${OPERATOR_SESSION_BYPASS:-true}
+      STUDIO_MAX_REQUEST_BYTES: ${STUDIO_MAX_REQUEST_BYTES:-2097152}
       MISSION_CONTROL_ALLOWED_HOSTS: ${MISSION_CONTROL_ALLOWED_HOSTS:-}
       # The volume keeps its first path, so keys saved by earlier versions stay readable.
       VAULT_DATA_PATH: /home/node/.thefactory/vault.json

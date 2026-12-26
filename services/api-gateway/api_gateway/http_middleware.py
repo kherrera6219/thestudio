@@ -20,6 +20,7 @@ except ModuleNotFoundError:
     RedisConnectionError = type(None)  # type: ignore[assignment,misc]  # never matched
 
 LOGGER = logging.getLogger(__name__)
+UNSTORABLE_TEXT = "The text has a character that can't be saved. Remove it and try again."
 
 
 def _request_correlation_id(request: Request) -> str:
@@ -202,9 +203,15 @@ async def security_and_rate_limit(request: Request, call_next):
     return response
 
 
+async def unstorable_text_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    """The caller's text can't be passed on (half of a surrogate pair)."""
+    return JSONResponse(status_code=400, content={"detail": UNSTORABLE_TEXT})
+
+
 def install(app: FastAPI) -> None:
     """The last one added runs first."""
     app.middleware("http")(request_metrics_and_audit)
     app.middleware("http")(security_hardening_headers)
     app.middleware("http")(security_and_rate_limit)
     app.exception_handler(HTTPException)(auth_failure_metrics_handler)
+    app.exception_handler(UnicodeEncodeError)(unstorable_text_handler)

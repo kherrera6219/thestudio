@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.11
+Document version: 2.12
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -194,6 +194,12 @@ PR 10e.
 
 ## 9. Security and configuration
 
+- A new gateway or orchestrator route needs a line in `tests/security/test_route_access.py`; a new
+  open port or a secret for a container needs one in `tests/services/test_compose_network_security.py`.
+  Give a service only the secrets it reads; provider keys go to the orchestrator only.
+- Pin images to an exact version and digest; PostgreSQL stays on 16.x (`make image-pins`).
+- Request bodies are limited to 2 MB (`shared_runtime/body_limit.py`); a route that needs more
+  names its own limit.
 - Start from `.env.example`; never commit secrets or real API keys.
 - PostgreSQL and Redis TLS keys come from `make tls-certs` and are never committed.
 - Local key handling goes through the console vault (`/api/vault`, `/api/vault/test`).

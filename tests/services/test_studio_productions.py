@@ -513,6 +513,21 @@ def test_routes_validate_before_touching_storage(client) -> None:
     assert client.post("/internal/productions/p1/assets", json=bad_asset).status_code == 400
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{"title": "a\\u0000b"}',
+        '{"title": "x", "metadata": {"note": "\\u0000"}}',
+        '{"title": "a\\ud800b"}',
+    ],
+)
+def test_text_that_cannot_be_saved_is_the_callers_mistake(client, db, body) -> None:
+    headers = {"content-type": "application/json"}
+    answer = client.post("/internal/productions", content=body, headers=headers)
+    assert answer.status_code == 400
+    assert "can't be saved" in answer.json()["detail"]
+
+
 def test_routes_end_to_end(client, db, monkeypatch) -> None:
     intake = importlib.import_module("orchestrator.studio_intake")
 

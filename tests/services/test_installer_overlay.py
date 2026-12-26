@@ -18,6 +18,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "deploy" / "docker-compose.yaml"
 OVERLAY = ROOT / "deploy" / "docker-compose.installer.yaml"
+PORTS = ROOT / "deploy" / "docker-compose.ports.yaml"
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 FACTORY_STACK = ROOT / "apps" / "mission-control" / "electron" / "factory-stack.ts"
 
@@ -119,7 +120,7 @@ def test_host_ports_in_env_example_match_compose_and_are_unique() -> None:
         for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
         if re.match(r"^[A-Z0-9_]+_HOST_PORT=", line)
     )
-    compose = BASE.read_text(encoding="utf-8")
+    compose = BASE.read_text(encoding="utf-8") + PORTS.read_text(encoding="utf-8")
     defaults = dict(re.findall(r"\$\{([A-Z0-9_]+_HOST_PORT):-(\d+)\}", compose))
     assert defaults
     assert {k: env.get(k, v) for k, v in defaults.items()} == defaults

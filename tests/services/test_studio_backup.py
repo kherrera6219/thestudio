@@ -175,7 +175,7 @@ def test_the_console_is_shown_the_folder_on_the_pc(monkeypatch) -> None:
 def test_backups_run_in_the_background_one_at_a_time(db, monkeypatch) -> None:
     app = FastAPI()
     app.include_router(internal.router)
-    app.dependency_overrides[deps.INTERNAL_AUTH_DEP.dependency] = lambda: None
+    app.dependency_overrides[deps.MAINTENANCE_AUTH_DEP.dependency] = lambda: None
     app.state.settings = SETTINGS
     pid = _make(db)["production_id"]
     shoot = storage_jobs.claim(None, pid, "shoot", owner="another process")

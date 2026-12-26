@@ -97,7 +97,8 @@ updates:
       node-base:
         patterns: [node]
 
-  # Third-party images in the compose files (Postgres, Redis, monitoring stack)
+  # Third-party images in the compose files (Postgres, Redis, monitoring stack), pinned by
+  # version and digest; scripts/check_image_pins.py refuses anything less.
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule:
@@ -105,3 +106,7 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     labels: [dependencies, security]
+    ignore:
+      # A new PostgreSQL major version can't open the data folder of the one before it.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]

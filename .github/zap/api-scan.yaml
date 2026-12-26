@@ -1,0 +1,64 @@
+# The OWASP ZAP scan of the gateway's API (live-stack-gate.yml, job api-security-scan).
+# /zap/wrk is the folder that holds openapi.json (scripts/prepare_zap_scan.py) and gets the reports.
+# The key is added to every request by ZAP_AUTH_HEADER, ZAP_AUTH_HEADER_VALUE and
+# ZAP_AUTH_HEADER_SITE in the environment.
+env:
+  contexts:
+    - name: gateway
+      urls:
+        - http://localhost:8200
+      includePaths:
+        - http://localhost:8200/.*
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: openapi
+    parameters:
+      apiFile: /zap/wrk/openapi.json
+      targetUrl: http://localhost:8200
+      context: gateway
+    # An import that finds nothing would let the scan pass without asking anything.
+    tests:
+      - name: the API was imported
+        type: stats
+        statistic: openapi.urls.added
+        operator: ">="
+        value: 40
+        onFail: error
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: activeScan
+    parameters:
+      context: gateway
+      policy: API
+      maxScanDurationInMins: 40
+      maxRuleDurationInMins: 5
+      threadPerHost: 4
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk
+      reportFile: zap-report.html
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap-report.json
+
+  # High findings fail the job; the lower ones are in the report.
+  - type: exitStatus
+    parameters:
+      errorLevel: High
+      warnLevel: Medium
+      warnExitValue: 0
