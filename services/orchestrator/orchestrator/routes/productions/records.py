@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from ... import sample_mode
 from ... import storage_productions as sp
 from ...auth import AuthContext
 from ...studio import production_records as pr
@@ -122,7 +123,7 @@ async def create_production(
         project_id=route_id(payload.project_id, "project_id") if payload.project_id else None,
         mission_id=route_id(payload.mission_id, "mission_id") if payload.mission_id else None,
         target_runtime_s=target,
-        metadata=payload.metadata,
+        metadata={**payload.metadata, **({"sample": True} if sample_mode.active() else {})},
     )
     return {**production, "brief_issues": issues}
 

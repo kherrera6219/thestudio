@@ -24,7 +24,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Final, cast
 
-from . import studio_intake
+from . import sample_mode, studio_intake
 from .studio import rights
 from .studio.brief import screen_text_for_rights
 from .studio.media_providers import (
@@ -32,7 +32,9 @@ from .studio.media_providers import (
     MediaProviderRegistry,
     MediaRequest,
     MediaResult,
+    ProviderNotCharged,
     ProviderRefusal,
+    SampleProvider,
     dry_run_registry,
 )
 from .studio.project_guidance import guidance
@@ -42,11 +44,13 @@ from .studio.providers import PROVIDER_TERMS
 LOGGER = logging.getLogger(__name__)
 
 REWRITER_AGENT_ID: Final[str] = "STUDIO-14-DP"
-PROVIDER_ENV: Final[str] = "STUDIO_MEDIA_PROVIDER"
+PROVIDER_ENV: Final[str] = sample_mode.PROVIDER_ENV
 # A prompt goes to a paid provider only after Legal's model has read it. With
 # this set, the phrase screen alone is enough when no model can review.
 PHRASE_ONLY_ENV: Final[str] = "STUDIO_ALLOW_PHRASE_ONLY_PROMPTS"
-SUPPORTED_PROVIDERS: Final[tuple[str, ...]] = ("gemini", "dry-run")
+SUPPORTED_PROVIDERS: Final[tuple[str, ...]] = ("gemini", "dry-run", sample_mode.SAMPLE)
+# No model and no bill, so nothing has to wait for a real review.
+FREE_PROVIDERS: Final[frozenset[str]] = frozenset({"dry-run", sample_mode.SAMPLE})
 _EXTENSIONS: Final[dict[str, str]] = {
     "image/png": "png",
     "image/jpeg": "jpg",
@@ -129,6 +133,16 @@ def elevenlabs_key(vault: dict[str, str] | None) -> str:
     ).strip()
 
 
+async def _sample_clip(clip: dict[str, Any]) -> bytes:
+    """A sample clip from the render worker. Free, so nothing is owed when it fails."""
+    from . import studio_render
+
+    try:
+        return await studio_render.default_client().sample_clip(clip)
+    except (studio_render.RenderUnavailable, studio_render.RenderFailed) as exc:
+        raise ProviderNotCharged(f"the render worker made no sample clip: {exc}") from exc
+
+
 def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
     """The provider registry for one request. Fails closed without a key.
 
@@ -138,6 +152,10 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
     """
     if provider_name() == "dry-run":
         return dry_run_registry()
+    if provider_name() == sample_mode.SAMPLE:
+        samples = MediaProviderRegistry()
+        samples.register(SampleProvider(_sample_clip))
+        return samples
     key = gemini_key(vault)
     if not key:
         raise LookupError("No Gemini API key: add one in Settings or pass it in the vault.")
@@ -175,10 +193,11 @@ def providers_snapshot() -> dict[str, Any]:
     name = provider_name()
     xai_ready = name == "gemini" and bool(os.getenv("XAI_API_KEY", "").strip())
     rates = studio_intake.studio_rates()
+    stand_in = SampleProvider.model if name == sample_mode.SAMPLE else "placeholder"
     models = (
         {kind.value: model_for(kind) for kind in DEFAULT_MODELS}
         if name == "gemini"
-        else {kind.value: "placeholder" for kind in MediaKind}
+        else {kind.value: stand_in for kind in MediaKind}
     )
     return {
         "provider": name,
@@ -198,7 +217,7 @@ def providers_snapshot() -> dict[str, Any]:
                 },
             ]
             if name == "gemini"
-            else [{"provider": name, "model": "placeholder", "default": True}]
+            else [{"provider": name, "model": stand_in, "default": True}]
         ),
         "sfx_provider": (
             {
@@ -249,10 +268,10 @@ def _review_material(prompt: str, request: MediaRequest) -> str:
 def phrase_only_allowed() -> bool:
     """Whether a prompt may go out on the phrase screen alone.
 
-    Dry runs generate placeholders and spend nothing, so they never wait for a
+    Dry runs and sample films make stand-ins and spend nothing, so they never wait for a
     model review; real providers do unless ``STUDIO_ALLOW_PHRASE_ONLY_PROMPTS``.
     """
-    if provider_name() == "dry-run":
+    if provider_name() in FREE_PROVIDERS:
         return True
     return os.getenv(PHRASE_ONLY_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
 

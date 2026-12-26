@@ -30,7 +30,7 @@ from ._jobs import (
     render_tasks,
     start_run,
 )
-from ._shared import call, route_id, with_vault
+from ._shared import ONE_MODE_DEP, call, route_id, with_vault
 
 LOGGER = logging.getLogger(__name__)
 
@@ -284,7 +284,7 @@ async def get_changes(
     return {**current, "busy": busy}
 
 
-@router.post("/internal/productions/{production_id}/changes")
+@router.post("/internal/productions/{production_id}/changes", dependencies=[ONE_MODE_DEP])
 async def plan_changes(
     request: Request,
     production_id: str,
@@ -314,7 +314,11 @@ async def plan_changes(
     return {**await call(request, studio_changes.state, pid), "busy": None}
 
 
-@router.post("/internal/productions/{production_id}/apply-changes", status_code=202)
+@router.post(
+    "/internal/productions/{production_id}/apply-changes",
+    status_code=202,
+    dependencies=[ONE_MODE_DEP],
+)
 async def apply_changes(
     request: Request,
     production_id: str,

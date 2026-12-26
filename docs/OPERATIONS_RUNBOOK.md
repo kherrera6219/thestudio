@@ -1,7 +1,7 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
@@ -32,6 +32,8 @@ provider preflight, and how many of the 38 roles have a heartbeat.
 ## Production smoke test (no spend)
 
 With `STUDIO_MEDIA_PROVIDER=dry-run` nothing is billed and the shots are placeholders.
+To prove the whole path up to a finished file, set `STUDIO_MEDIA_PROVIDER=sample` and
+`RENDER_SAMPLE_CLIPS=1` instead: see [Sample mode](SETTINGS_REFERENCE.md#sample-mode).
 
 ```bash
 KEY="x-api-key: $ORCHESTRATOR_ADMIN_API_KEY"

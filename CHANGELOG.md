@@ -34,6 +34,12 @@ Tests now cover every page and the desktop app's start-up. They found these faul
 - The backend coverage floor is 90% (was 80%).
 - The PowerShell backup and restore drill scripts are tested on Windows in CI.
 
+### A free sample film, from idea to finished file (2026-12-26)
+
+- **Sample mode makes a whole film without a key and for $0.** With `STUDIO_MEDIA_PROVIDER=sample` and `RENDER_SAMPLE_CLIPS=1`, an idea goes through the Producer, the rights review, the script, the shoot, quality control and the render to a real file with picture, sound and captions. The pictures are test patterns and the text roles give scripted answers.
+- **A sample film can't pass for a real one.** SAMPLE is burned into every shot, the production page says so, sample and real work never mix in one production, and a sample film can't be approved or delivered.
+- Tests now take an idea to a delivered film with the real routes, database, render worker and FFmpeg, including a redo, a refused brief, a reached monthly cap, a screening note and a render worker that is down.
+
 ### The spending caps hold when jobs start together (2026-12-26)
 
 - **Jobs that start at the same moment can no longer pass a cap together.** The lock around the caps was let go too early: in a test, eight $1 jobs passed a $1 cap in 19 of 20 tries. Each database step is now one whole transaction, and a job's settlement and its charge are saved together or not at all.

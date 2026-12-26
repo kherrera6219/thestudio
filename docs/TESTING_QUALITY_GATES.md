@@ -46,6 +46,8 @@ npm run gen:api       # after changing gateway routes; CI fails if the types dri
 Storage tests need PostgreSQL 16. Run as a non-root user and the fixture starts one with
 `initdb`; otherwise set `STUDIO_PG_TEST_DSN` in `key=value` form
 (`host=... port=... user=postgres dbname=postgres`). Render tests need `ffmpeg` on `PATH`.
+`tests/services/test_idea_to_master.py` takes an idea to a finished film in sample mode; in CI it
+fails, and does not skip, when PostgreSQL or FFmpeg is missing.
 
 ## API contract
 

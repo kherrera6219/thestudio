@@ -47,11 +47,11 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.02 | [theStudio Documentation Index](DOCUMENTATION_INDEX.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-0.03 | [Document History](DOCUMENT_HISTORY.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-0.04 | [theStudio Docs](README.md) | 2.2 | 2026-12-25 | Canonical |
-| TS-0.05 | [Product Overview](00_PRODUCT_OVERVIEW.md) | 2.1 | 2026-12-24 | Canonical |
+| TS-0.05 | [Product Overview](00_PRODUCT_OVERVIEW.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.2 | 2026-12-24 | Canonical |
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.6 | 2026-12-25 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.8 | 2026-12-25 | Canonical |
-| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.10 | 2026-12-26 | Canonical |
+| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.11 | 2026-12-26 | Canonical |
 | TS-0.10 | [Changelog](../CHANGELOG.md) | 2.18 | 2026-12-26 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
@@ -77,7 +77,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-2.01 | [Architecture — theStudio](ARCHITECTURE.md) | 2.9 | 2026-12-26 | Canonical |
+| TS-2.01 | [Architecture — theStudio](ARCHITECTURE.md) | 2.10 | 2026-12-26 | Canonical |
 | TS-2.02 | [Architecture Data Flows](ARCHITECTURE_DATA_FLOWS.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-2.03 | [Architecture Diagrams](ARCHITECTURE_DIAGRAMS.md) | 2.2 | 2026-12-25 | Canonical |
 | TS-2.04 | [theStudio Diagrams](diagrams/README.md) | 2.0 | 2026-12-21 | Canonical |
@@ -89,7 +89,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-3.02 | [API Reference](api/README.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.7 | 2026-12-26 | Canonical |
-| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.7 | 2026-12-26 | Canonical |
+| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.8 | 2026-12-26 | Canonical |
 | TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.2 | 2026-12-25 | Canonical |
 | TS-3.07 | [Schema Registry and Versioning](SCHEMA_REGISTRY_AND_VERSIONING.md) | 2.1 | 2026-12-25 | Canonical (Governance) |
@@ -115,7 +115,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-5.01 | [Operations Runbook](OPERATIONS_RUNBOOK.md) | 2.2 | 2026-12-26 | Canonical |
+| TS-5.01 | [Operations Runbook](OPERATIONS_RUNBOOK.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-5.02 | [Deployment, Backup & Disaster Recovery Playbook](DEPLOYMENT_DR_PLAYBOOK.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-5.03 | [Observability Stack](OBSERVABILITY_STACK.md) | 2.3 | 2026-12-25 | Canonical |
 | TS-5.04 | [Compose Environment Profiles](COMPOSE_ENVIRONMENT_PROFILES.md) | 2.2 | 2026-12-25 | Canonical |
@@ -132,7 +132,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-6.01 | [Contributing to theStudio](../CONTRIBUTING.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-6.02 | [AGENTS.md — theStudio](../AGENTS.md) | 2.9 | 2026-12-26 | Canonical |
-| TS-6.03 | [Developer Guide](DEVELOPER_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
+| TS-6.03 | [Developer Guide](DEVELOPER_GUIDE.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-6.04 | [Developer Onboarding Guide](DEVELOPER_ONBOARDING_GUIDE.md) | 2.1 | 2026-12-25 | Canonical |
 | TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-6.06 | [Documentation Standards](DOCUMENTATION_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |

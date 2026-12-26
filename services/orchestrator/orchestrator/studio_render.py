@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
+from . import sample_mode
 from . import storage_productions as sp
 from .studio import activity, art, edit, episode, feature, provenance, routing
 from .studio import shoot as shoot_rules
@@ -76,6 +77,11 @@ class HttpRenderClient:
     async def keyframes(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Sample keyframes and sound measurements from one clip (Creative QC)."""
         return await self._post("/keyframes", payload)
+
+    async def sample_clip(self, clip: dict[str, Any]) -> bytes:
+        """One labelled test-pattern clip (sample mode only)."""
+        made = await self._post("/sample-clip", clip)
+        return base64.b64decode(made["clip_b64"])
 
     async def render_staged(
         self,
@@ -691,6 +697,7 @@ def record_review(
     except ValueError as exc:
         raise ProductionError(str(exc)) from exc
     if decision == "approve":
+        sample_mode.check_delivery(production.get("metadata"))
         _require_publishable(settings, production_id)
         _require_acts_approved(settings, production)
     clean_notes = str(notes or "").strip()[:4000]

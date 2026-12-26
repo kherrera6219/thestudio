@@ -95,7 +95,10 @@ PR 10e.
   (`studio/activity.py`): wrap new production steps in `activity.step(...)` or
   `activity.working(...)`. Alerts and `/v1/operations/events` use `studio/workload.py`. Prometheus exports `studio_production_*` metrics; the
   alert rules are in `deploy/monitoring/prometheus/rules/`.
-- **Media providers:** `STUDIO_MEDIA_PROVIDER=dry-run` produces placeholders; the Gemini
+- **Media providers:** `STUDIO_MEDIA_PROVIDER=dry-run` produces placeholders. `sample` makes a
+  finished film of test patterns for free (`sample_mode.py`): a new model call needs an answer
+  in `studio/sample_script.py`, a new route that asks a model needs `ONE_MODE_DEP`, and
+  `tests/services/test_idea_to_master.py` runs the whole path. The Gemini
   adapters (Omni, Nano Banana, Gemini TTS, Lyria) need a key. xAI Grok Imagine is a second video
   model when an xAI key is present (vault `xai_api_key` or `XAI_API_KEY`).
   `studio/routing.py` routes shots by type (`STUDIO_VIDEO_ROUTES`), and

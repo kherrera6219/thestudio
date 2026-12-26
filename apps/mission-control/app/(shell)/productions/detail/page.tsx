@@ -155,6 +155,12 @@ function ProductionDetail({ productionId }: { productionId: string }) {
       />
       <StageBar status={status} />
 
+      {production.metadata.sample === true && (
+        <SystemMessage tone="warning" title="Sample film">
+          Made of free test patterns to try the studio. It can&apos;t be approved or delivered.
+        </SystemMessage>
+      )}
+
       {actionError && (
         <SystemMessage tone="critical" title="That step did not finish">
           {actionError}

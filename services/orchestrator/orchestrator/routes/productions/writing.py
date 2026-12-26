@@ -19,7 +19,7 @@ from ...studio import script as sc
 from ...studio.direction import directed_brief
 from .._deps import MUTATION_AUTH_DEP
 from ._jobs import claim, release_claim
-from ._shared import call, route_id, with_vault
+from ._shared import ONE_MODE_DEP, call, route_id, with_vault
 
 router = APIRouter()
 
@@ -34,7 +34,7 @@ class EstimateApproval(BaseModel):
     approved_by: str = Field(default="operator", max_length=160)
 
 
-@router.post("/internal/productions/{production_id}/script")
+@router.post("/internal/productions/{production_id}/script", dependencies=[ONE_MODE_DEP])
 async def write_script(
     request: Request,
     production_id: str,

@@ -1,8 +1,8 @@
 # Developer Guide
 
 Document number: TS-6.03
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Engineers and maintainers
 
@@ -21,7 +21,8 @@ are in [../AGENTS.md](../AGENTS.md).
 ## Workflow
 
 1. Run the stack: `make up` (see [setup/04-launch-and-verify-stack.md](setup/04-launch-and-verify-stack.md)).
-   Keep `STUDIO_MEDIA_PROVIDER=dry-run` while developing so nothing is billed.
+   Keep `STUDIO_MEDIA_PROVIDER=dry-run` while developing so nothing is billed, or
+   `sample` (with `RENDER_SAMPLE_CLIPS=1`) for a finished film of test patterns.
 2. Change code with its tests. Studio logic goes in the pure `studio/` package; I/O goes
    in the `studio_*` service modules and `storage_*` modules.
 3. Validate:
