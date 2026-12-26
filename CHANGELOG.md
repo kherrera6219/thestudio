@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.16
-Last updated: 2026-12-25
+Document version: 2.17
+Last updated: 2026-12-26
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Safe updates and lasting spend records (2026-12-26)
+
+- **An update saves your data first.** Before a new version changes the database of an existing studio, it makes a backup of the database (*saved before an update* in **Settings → Backups**). If that can't be saved, the update stops and nothing is changed.
+- **A failed update leaves nothing half done.** Each migration and its version record are saved together or not at all.
+- **An older version refuses data made by a newer one**, and says to install the newer version. It used to open it and write to it.
+- **Money spent stays counted.** Restoring a backup used to forget everything spent since, which reopened the monthly cap. That spending is now kept, in the month and in the productions' totals. Deleting a production keeps its spending too, with the production's id and title.
+- Database migration V020: `production_ref` and `production_title` on the spend record.
 
 ### Code clean-up (2026-12-25)
 

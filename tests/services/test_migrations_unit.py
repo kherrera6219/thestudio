@@ -1,6 +1,7 @@
 import hashlib
 import importlib
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -66,6 +67,9 @@ class FakeConn:
 
     def cursor(self) -> FakeCursor:
         return self._cursor
+
+    def transaction(self) -> Any:
+        return nullcontext()
 
     def __enter__(self) -> FakeConn:
         return self

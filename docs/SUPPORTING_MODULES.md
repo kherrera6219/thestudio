@@ -1,8 +1,8 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.7
-Last updated: 2026-12-25
+Document version: 2.8
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -13,13 +13,17 @@ The orchestrator modules outside the studio layer and storage. The studio layer 
 
 ## `migrations.py` and `migrations/`
 
-Plain SQL migrations, `V001_…sql` to `V019_…sql`, applied in version order at startup by
+Plain SQL migrations, `V001_…sql` to `V020_…sql`, applied in version order at startup by
 `apply_migrations(settings, connect=…)` (called from `storage_core.ensure_db_schema`):
 
 1. Connect straight to PostgreSQL (`MIGRATION_POSTGRES_URL`), not through PgBouncer.
 2. Take advisory lock `12345678` so concurrent boots wait for each other.
-3. Apply each script not yet in `schema_migrations`, recording its checksum.
-4. Refuse to start if an applied script's checksum has changed.
+3. Refuse to start if an applied script's checksum has changed, or if the database has a
+   version above the newest one shipped (it was made by a newer theStudio).
+4. If the database already has versions and some are new, back it up
+   (`studio_backup.before_update`). Without that backup nothing is changed.
+5. Apply each new script and record its checksum in one transaction. A script may not hold
+   statements that cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY`.
 
 To add one: create the next `V0NN_description.sql`. Never edit an applied file.
 
@@ -84,6 +88,16 @@ stored media file, each with its SHA-256. Restoring checks all of them, keeps th
 database as a backup of its own, adds missing media and replaces the rows in one
 transaction. A backup from an older version can be restored, one from a newer version is
 refused. API keys are not part of a backup.
+
+`before_update` makes a backup of the database alone (`studio-before-update-…`) when an
+update is about to change it. While an update keeps failing and the data has not changed,
+the first one is used again. Restoring a backup without media leaves all media in place.
+
+A restore gives no money back. Rows of `studio_spend_reservations` that the backup lacks are
+kept; for a row in both, the closed state wins, and of two closed ones the one that counts
+for more. What was settled since is added to the restored productions' totals. A row whose
+production is not in the backup keeps its id and title in `production_ref` and
+`production_title`.
 
 ## `system_maintenance.py`
 

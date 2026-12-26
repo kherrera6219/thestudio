@@ -1,8 +1,8 @@
 # Deployment, Backup & Disaster Recovery Playbook
 
 Document number: TS-5.02
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical  
 Audience: Operators, maintainers, incident responders, and release owners
 
@@ -115,6 +115,22 @@ make audit
 
 > **Important:** Always take a backup (`make backup`) immediately before deploying. Label it with the commit SHA.
 
+### Going back with the backup made before the update
+
+The first start of a new version saves the database as `studio-before-update-…` in the
+backup folder before changing it. An older version refuses, or does not understand, a
+database that a newer one has changed, so it needs an empty one:
+
+1. Stop the stack. Remove only the PostgreSQL volume (`postgres-data`); keep
+   `object-store-data`, which holds the media.
+2. Start the older version. It makes an empty database.
+3. Versions from before 2026-12-26 do not list these backups: rename the folder to
+   `studio-backup-…` with the same date and time.
+4. Restore it in **Settings → Backups**.
+
+Spending since the update is not in that backup. Lower `STUDIO_MONTHLY_CAP_USD` for the
+rest of the month by what was spent.
+
 ---
 
 ## Backup Procedures
@@ -147,6 +163,8 @@ make backup
 **Settings → Backups** copies the database and all media to one folder with checksums, and
 can restore it. In the desktop app this is the way to make a backup. The commands around
 this section are for server installs and scheduled backups.
+
+A restore keeps the spending recorded since the backup, so the monthly cap still counts it.
 
 ### Media backups
 
@@ -318,6 +336,12 @@ docker compose -f deploy/docker-compose.yaml logs orchestrator --tail 200 | grep
 # A changed checksum on an applied V0NN_*.sql stops startup: restore the original file.
 # Never edit an applied migration; add a new one.
 ```
+
+- **A failed script** is undone completely and tried again every few seconds. The data as it
+  was before the update is in `studio-before-update-…`.
+- **"made by a newer version of theStudio":** install that version or a newer one.
+- **"could not save a copy first":** make the backup folder (`output/backups`) writable for
+  the orchestrator (user id 10001 on Linux), or free disk space.
 
 ---
 

@@ -1,8 +1,8 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.3
-Last updated: 2026-12-25
+Document version: 2.4
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -33,7 +33,8 @@ All functions are synchronous (psycopg 3); async code calls them with
   them). `get_connection()` borrows a connection.
 - **Migrations:** `ensure_db_schema(settings)` applies `migrations/V*.sql` in order over a
   direct connection on `MIGRATION_POSTGRES_URL`, under a session advisory lock, so two
-  orchestrators cannot migrate at once. Add a migration as the next `V0NN_name.sql`; never
+  orchestrators cannot migrate at once. Each script and its version row are one transaction.
+  Existing data is backed up first, and data from a newer version is refused. Add a migration as the next `V0NN_name.sql`; never
   edit an applied one.
 - **Helpers:** `factory_json_dumps` (JSON with datetimes and decimals), `_json_to_dict`,
   `_json_to_list`, `_to_iso`. `get_database_diagnostics` feeds the Databases page.
@@ -47,7 +48,7 @@ All functions are synchronous (psycopg 3); async code calls them with
 | `production_shots` | V015 | `shot_id`, `scene_id`, `ordinal`, `description`, `duration_s`, `style`, `location`, `camera`, `dialogue`, `characters_json`, `status`, `selected_take_id`, `metadata_json` (narration, references) |
 | `production_takes` | V015 | `take_id`, `shot_id`, `take_number`, `asset_id`, `provider`, `model`, `prompt`, `status`, `score`, `review_notes`, `cost_usd` |
 | `production_assets` | V015 | `asset_id`, `shot_id`, `kind` (image, video, voice, music, sfx, caption, master), `role`, `uri`, `content_digest`, `mime_type`, `duration_s`, `width`, `height`, `provider`, `model`, `cost_usd`, `metadata_json` |
-| `studio_spend_reservations` | V016, V019 | `reservation_id`, `production_id` (empty for work outside a production), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at` |
+| `studio_spend_reservations` | V016, V019, V020 | `reservation_id`, `production_id` (empty for work outside a production, and once the production is deleted), `production_ref` and `production_title` (who it was for, set by triggers), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at` |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |

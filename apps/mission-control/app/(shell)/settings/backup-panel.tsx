@@ -16,7 +16,9 @@ const POLL_MS = 3000;
 function describe(backup: StudioBackup): string {
   const productions = `${backup.productions} ${backup.productions === 1 ? "production" : "productions"}`;
   const files = `${backup.media_files} media ${backup.media_files === 1 ? "file" : "files"}`;
-  return `${productions}, ${backup.with_media ? files : "saved before a restore, without media"}`;
+  if (backup.with_media) return `${productions}, ${files}`;
+  const moment = backup.name.startsWith("studio-before-update-") ? "an update" : "a restore";
+  return `${productions}, saved before ${moment}, without media`;
 }
 
 /** Copy the whole studio to a folder on this PC, and bring a copy back. */
@@ -56,7 +58,7 @@ export function BackupPanel({ title }: { title: string }) {
       title: "Restore this backup?",
       message:
         `Everything in the studio goes back to ${formatDateTime(backup.created_at)}. Productions made or ` +
-        "changed after that are replaced. The current state is saved as a backup first.",
+        "changed after that are replaced. Money already spent stays counted. The current state is saved as a backup first.",
       confirmText: "Restore",
       dangerous: true,
     });

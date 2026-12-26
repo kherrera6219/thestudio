@@ -1,8 +1,8 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.8
-Last updated: 2026-12-25
+Document version: 2.9
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
 
@@ -88,7 +88,7 @@ up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V019`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V020`), publishes the film
 playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Three
 background tasks run for its life: the runtime self-heal loop, the agent heartbeat loop
@@ -235,7 +235,7 @@ PostgreSQL with token matching, not on vectors.
 
 Schema migrations are plain SQL files applied in order at startup
 (`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations,
-V017 benchmark runs, V018 the film playbooks and V019 text spending without a production. Tables from theFactory's mission pipeline are still in V001 to V014 and
+V017 benchmark runs, V018 the film playbooks, V019 text spending without a production and V020 spend records that outlive their production. Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 
 ## Events and the protocol bus

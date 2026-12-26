@@ -1,8 +1,8 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.6
-Last updated: 2026-12-25
+Document version: 2.7
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
 
@@ -28,7 +28,7 @@ studio settings in the first section are read where they are used, at call time.
 | `STUDIO_COMPARE_TAKES` | `off` | `off`, `sample` (first shot of each scene) or `all`: alternate takes on the second video model for Creative QC to compare. A production's `metadata.compare_models` wins | `studio_shoot.py` |
 | `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS` | `0` | `1` lets a prompt go to a paid provider on the phrase screen alone when no model can review it | `studio_generation.py` |
 | `STUDIO_ALLOW_UNREVIEWED_QC` | `0` | `1` lets shots Creative QC could not review pass | `studio_qc.py` |
-| `STUDIO_BACKUP_DIR` | `/app/output/backups` | Where backups are written inside the orchestrator container | `studio_backup.py` |
+| `STUDIO_BACKUP_DIR` | `/app/output/backups` | Where backups are written inside the orchestrator container. It must be writable: an update of existing data does not start without its backup | `studio_backup.py` |
 | `STUDIO_STORAGE_POLICY_JSON` | limits in MB: image 25, video 512, voice 100, music 200, sfx 50, caption 5, master 4096; `retention_days` 14 | Media size limits and how long unused media is kept before a cleanup may delete it | `studio/storage_policy.py` |
 | `STUDIO_GEMINI_IMAGE_MODEL` | `gemini-nano-banana-2.1` | Image model | `studio/providers/gemini.py` |
 | `STUDIO_GEMINI_VIDEO_MODEL` | `gemini-omni-1.2-flash` | Video model | same |

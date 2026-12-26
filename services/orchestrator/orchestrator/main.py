@@ -115,7 +115,10 @@ async def _ensure_db_ready(app: FastAPI) -> tuple[bool, bool]:
     _initialize_app_state(app)
     redis_ready, db_ready = await ensure_runtime_ready(app)
     if not db_ready:
-        raise HTTPException(status_code=503, detail="orchestrator database is unavailable")
+        message = getattr(app.state, "db_message", None)
+        raise HTTPException(
+            status_code=503, detail=message or "orchestrator database is unavailable"
+        )
     return redis_ready, db_ready
 
 

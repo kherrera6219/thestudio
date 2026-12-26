@@ -1,8 +1,8 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.1
-Last updated: 2026-12-25
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
 
@@ -153,7 +153,8 @@ media and the stored provider keys. Only use it on purpose.
 2. After changing TLS material: `make tls-certs && make down && make up`.
 3. Migration or database errors: `docker compose ... logs orchestrator --tail 200` and
    `docker compose ... logs postgres --tail 200`. A changed checksum on an applied migration
-   stops startup; restore the original file.
+   stops startup; restore the original file. So does data made by a newer version (install
+   that version) and a backup folder that can't be written; the log and the API say which.
 4. Hard stop when Compose hangs: `python scripts/force_stop.py` (add `--wipe-volumes` only
    to delete data).
 
@@ -173,7 +174,9 @@ procedure: [DEPLOYMENT_DR_PLAYBOOK.md](DEPLOYMENT_DR_PLAYBOOK.md) and
 [runbooks/dr_validation_runbook.md](runbooks/dr_validation_runbook.md).
 
 In the console, **Settings → Backups** copies the database and all media to
-`output/backups` and brings a copy back. **Settings → Maintenance** builds a sanitized
+`output/backups` and brings a copy back. An update that changes the database first saves it
+there as `studio-before-update-…`; the update waits when that folder can't be written.
+Restoring never lowers the spend counted this month. **Settings → Maintenance** builds a sanitized
 diagnostics bundle.
 
 ## Optional data plane
