@@ -82,7 +82,7 @@ export function whatHappened({ action, detail }: Decision): string {
     case "production_moved":
       return `Production moved to ${text(detail.to).replaceAll("_", " ")}`;
     case "cleanup_started":
-      return `Clean-up of ${String(detail.files)} files started`;
+      return `${detail.automatic ? "Automatic clean-up" : "Clean-up"} of ${String(detail.files)} files started`;
     case "cleanup_finished":
       return `Clean-up finished: ${String(detail.deleted)} files deleted`;
     case "history_pruned":
@@ -91,6 +91,16 @@ export function whatHappened({ action, detail }: Decision): string {
       return "Backup started";
     case "backup_finished":
       return "Backup finished";
+    case "restore_test_started":
+      return "Restore test started";
+    case "restore_test_finished":
+      return "Restore test passed";
+    case "restore_test_failed":
+      return "Restore test failed";
+    case "media_cleanup_set":
+      return detail.enabled
+        ? `Automatic clean-up of finished films switched on, after ${String(detail.days)} days`
+        : "Automatic clean-up of finished films switched off";
     case "restore_started":
       return "Restore started";
     case "restored":

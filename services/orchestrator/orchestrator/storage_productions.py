@@ -255,6 +255,17 @@ def page_productions(
     }
 
 
+def production_ids(settings: Settings, *, status: str) -> list[str]:
+    """The id of every production in one status, except those in the trash."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT production_id FROM productions WHERE status = %s AND deleted_at IS NULL "
+            "ORDER BY production_id",
+            (status,),
+        )
+        return [str(row[0]) for row in cur.fetchall()]
+
+
 def _lock_production_row(cur: Any, production_id: str) -> dict[str, Any]:
     cur.execute(
         _q(

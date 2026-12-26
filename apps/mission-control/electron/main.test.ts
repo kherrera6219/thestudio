@@ -236,6 +236,31 @@ describe("files and folders", () => {
     });
   });
 
+  it("makes the second copy where the person chose, and lets a page name no folder", async () => {
+    const shell = await installed();
+    await vi.waitFor(() => expect(shell.consoleWindow()).toBeDefined());
+    const ask = (action: unknown) => shell.invoke(IPC_CHANNELS.BACKUP_SECOND_COPY, action);
+    expect(await ask("status")).toMatchObject({ state: "none", folder: null });
+    for (const action of ["constructor", "", { choose: "C:\\" }]) await expect(ask(action)).rejects.toThrow("unknown request");
+    shell.dialog.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
+    expect(await ask("choose")).toMatchObject({ state: "none" });
+
+    const drive = path.join(shell.paths.documents, "drive");
+    fs.mkdirSync(drive);
+    shell.dialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [drive] });
+    expect(await ask("choose")).toMatchObject({ folder: path.join(drive, "theStudio backups") });
+    await vi.waitFor(async () => expect(await ask("status")).toMatchObject({ state: "ok", copies: 0 }));
+
+    // The drive is away for a good week: the minute check says so, once.
+    fs.rmSync(drive, { recursive: true });
+    const later = Date.now() + 9 * 86_400_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => later);
+    await vi.advanceTimersByTimeAsync(180_000);
+    await vi.waitFor(() => expect(shell.notices.map((notice) => notice.title)).toEqual(["Your backups have no recent second copy"]));
+    clock.mockRestore();
+    expect(await ask("forget")).toMatchObject({ state: "none", declined: true });
+  });
+
   it("passes the choice in a file window back to the page", async () => {
     const shell = await open();
     expect(await shell.invoke(IPC_CHANNELS.FS_SHOW_OPEN)).toEqual(["/picked"]);

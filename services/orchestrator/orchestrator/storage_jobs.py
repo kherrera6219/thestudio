@@ -17,6 +17,7 @@ Locks are always taken in this order: ``_LOCK_KEY``, ``storage_spend``'s lock, t
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any, Final
 
 import psycopg
@@ -37,6 +38,13 @@ _CLAIM_WAIT: Final[str] = "10s"
 # answer the request that started them, so their page already knows that they broke off.
 RUN_KINDS: Final[tuple[str, ...]] = ("shoot", "qc", "pipeline", "render")
 RESTORE: Final[str] = "restore"
+# Work on the whole studio, and what a person who has to wait is told about it.
+MAINTENANCE_NAMES: Final[dict[str, str]] = {
+    "restore_test": "restore test",
+    "upkeep": "short clean-up",
+}
+# Its steps log what they delete themselves.
+UPKEEP: Final[str] = "upkeep"
 GONE: Final[str] = "theStudio stopped unexpectedly"
 RESTORING: Final[str] = "a backup is being restored; wait for it"
 
@@ -47,6 +55,10 @@ _COLUMNS: Final[str] = """job_id, production_id, kind, status, owner, step, role
 
 class JobBusy(pr.ProductionError):
     """Another job is in the way; the text says which."""
+
+
+class NotNeeded(RuntimeError):
+    """What the job was for is not due any more: another process has done it."""
 
 
 def _row(row: Any) -> dict[str, Any]:
@@ -89,15 +101,19 @@ def claim(
     *,
     owner: str,
     request: dict[str, Any] | None = None,
+    only_if: Callable[[Any], bool] | None = None,
 ) -> Job:
-    """Start a job, or raise ``JobBusy``. No production means a backup or a restore.
+    """Start a job, or raise ``JobBusy``. No production means work on the whole studio.
 
-    ``request`` is what was asked for; never put keys in it.
+    ``request`` is what was asked for; never put keys in it. ``only_if`` gets the cursor of
+    the same transaction; when it says no, nothing is started and ``NotNeeded`` is raised.
     """
     try:
         with get_connection() as conn, conn.cursor() as cur:
             lock_jobs(cur)
             _check_free(cur, production_id, kind)
+            if only_if is not None and not only_if(cur):
+                raise NotNeeded(kind)
             cur.execute(
                 """
                 INSERT INTO studio_jobs
@@ -130,7 +146,8 @@ _SPENDING_KINDS: Final[tuple[str, ...]] = ("pipeline", "shoot", "qc", "script", 
 def _log_start(cur: Any, production_id: str | None, kind: str) -> None:
     """The activity log's entry for a job a person started, before any of it happens."""
     if production_id is None:
-        storage_audit.append(cur, f"{kind}_started")
+        if kind != UPKEEP:
+            storage_audit.append(cur, f"{kind}_started")
         return
     if kind not in _SPENDING_KINDS:
         return
@@ -159,10 +176,12 @@ def _log_end(
     cur: Any, kind: str, status: str, error: str | None, result: dict[str, Any] | None
 ) -> None:
     """How a backup or a restore ended. A restore that worked has said so (``restored``)."""
-    if kind == RESTORE and status == "finished":
+    if kind == UPKEEP or (kind == RESTORE and status == "finished"):
         return
     made = result or {}
-    detail: dict[str, Any] = {key: made[key] for key in ("name", "bytes") if key in made}
+    detail: dict[str, Any] = {
+        key: made[key] for key in ("name", "bytes", "media_checked") if key in made
+    }
     if error:
         detail["error"] = error[:300]
     storage_audit.append(cur, f"{kind}_{status}", detail=detail)
@@ -199,7 +218,8 @@ def _check_free(cur: Any, production_id: str | None, kind: str) -> None:
         if cur.fetchone():
             raise JobBusy("a production is still being worked on; restore when it is done")
     if maintenance:
-        raise JobBusy(f"a {maintenance} is already running")
+        name = MAINTENANCE_NAMES.get(maintenance, maintenance)
+        raise JobBusy(f"a {name} is already running")
 
 
 def renew(settings: Settings, job: Job, *, step: str = "", roles: list[str] | None = None) -> bool:
@@ -387,7 +407,7 @@ def _recover(cur: Any) -> list[dict[str, Any]]:
     for row in rows:
         _close(cur, row[:3], "interrupted", GONE)
     for row in rows:
-        if row[1] is None:  # a backup or a restore; nobody's request ended it
+        if row[1] is None and row[3] != UPKEEP:  # nobody's request ended it
             detail = {"error": GONE}
             storage_audit.append(cur, f"{row[3]}_interrupted", detail=detail, actor=SYSTEM)
     return [{"job_id": row[0], "production_id": row[1], "kind": row[3]} for row in rows]
@@ -563,12 +583,12 @@ def run_states(settings: Settings) -> dict[str, str]:
 
 
 def last_maintenance(settings: Settings) -> dict[str, Any] | None:
-    """The backup or restore that is running, or the last one of the past day."""
+    """The backup, restore or restore test that is running, or the last one of the past day."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             f"""
             SELECT {_COLUMNS} FROM studio_jobs
-            WHERE production_id IS NULL
+            WHERE production_id IS NULL AND kind <> '{UPKEEP}'
               AND (status = 'running' OR finished_at > NOW() - INTERVAL '1 day')
             ORDER BY (status = 'running') DESC, started_at DESC LIMIT 1
             """  # nosec B608

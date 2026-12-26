@@ -89,6 +89,7 @@ against a flawed query, not against someone who controls that process.
 | `studio_audit` | V025 | `seq`, `at`, `actor` and `key_id` (which key, never a person), `action`, `production_id` (no foreign key: the log outlives the production), `detail`, `prev_hash`, `hash`. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` |
 | `studio_audit_head` | V025 | One row: `seq` and `hash` of the newest entry, `seal_id` and `seal`. It only moves forward |
 | `studio_deleted_productions` | V026 | The tombstone of a production deleted for good: `production_id`, `deleted_at`, `files_done_at` (empty until its files are gone). No title, no content |
+| `studio_upkeep` | V027 | One row per task of the upkeep: `task`, `enabled`, `options_json`, `last_started_at`, `last_ok_at`, `last_error`, `failed_at`, `failures`, `next_try_at`, `result_json`. A restore leaves it alone |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |
@@ -150,6 +151,15 @@ against a flawed query, not against someone who controls that process.
 
 - `reserve` and `mark_submitted` refuse (`JobLost`) when the caller's job, taken from
   `job_fence.current_job`, is no longer held.
+
+## `storage_upkeep.py`
+
+- `take` marks a task as begun and says whether it is due, under a row lock in the transaction that
+  claims its job, so that two processes never both run it. It writes down a failure first: a task
+  that was cut short is tried again later, not at every start.
+- `done` and `failed` note how it ended. The next try after a failure is 30 minutes later, then 1,
+  2, 4 and at most 6 hours.
+- `choose_cleanup` switches the clean-up of finished films, with an entry in the activity log.
 
 ## `storage_jobs.py`
 

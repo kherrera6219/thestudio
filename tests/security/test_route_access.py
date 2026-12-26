@@ -68,6 +68,8 @@ GATEWAY: dict[str, str] = {
         POST /v1/maintenance/diagnostics   GET /v1/maintenance/backups
         POST /v1/maintenance/backup   POST /v1/maintenance/restore
         POST /v1/maintenance/prune-audit
+        POST /v1/maintenance/restore-test   GET /v1/maintenance/upkeep
+        GET /v1/maintenance/media-cleanup   POST /v1/maintenance/media-cleanup
     """,
 }
 
@@ -104,6 +106,8 @@ ORCHESTRATOR: dict[str, str] = {
         POST /internal/maintenance/diagnostics   GET /internal/maintenance/backups
         POST /internal/maintenance/backup   POST /internal/maintenance/restore
         POST /internal/maintenance/prune-audit
+        POST /internal/maintenance/restore-test   GET /internal/maintenance/upkeep
+        GET /internal/maintenance/media-cleanup   POST /internal/maintenance/media-cleanup
     """,
     "admin": "POST /v1/maintenance/prune-audit",
 }
@@ -216,6 +220,7 @@ BODIES: dict[str, Any] = {
     "/v1/operations/alerts/{alert_id}/state": {"state": "resolved"},
     "/v1/audit/key-changes": {"slot_id": "x", "change": "add", "stage": "started"},
     "/v1/maintenance/restore": {"name": "studio-backup-20200101-000000"},
+    "/v1/maintenance/media-cleanup": {"enabled": False, "days": 30},
 }
 
 

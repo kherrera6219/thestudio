@@ -52,6 +52,10 @@ reason and `Retry-After`.
 | `POST` | `/v1/maintenance/backup` | Start a backup of the database and all media (admin key). |
 | `POST` | `/v1/maintenance/prune-audit` | Delete old event records (heartbeats and runtime events) past the retention time (admin key). Never touches the activity log. |
 | `POST` | `/v1/maintenance/restore` | Start restoring a backup by name (admin key). |
+| `POST` | `/v1/maintenance/restore-test` | Start a test of the newest backup in a database of its own (admin key). |
+| `GET` | `/v1/maintenance/upkeep` | What the studio does by itself: when each task last worked, what failed and when it runs next (admin key). |
+| `GET` | `/v1/maintenance/media-cleanup` | The files a clean-up of finished films would delete now, with `days` after delivery (admin key). |
+| `POST` | `/v1/maintenance/media-cleanup` | Switch the clean-up of finished films on or off (admin key). |
 | `POST` | `/v1/maintenance/diagnostics` | A support report without secrets, as JSON (admin key). |
 | `GET` | `/v1/operations/agent-events` | Recent agent action events. |
 | `GET` | `/v1/operations/agent-integrations` | Each role's model routing, provider and model counts. |
@@ -121,6 +125,10 @@ whole chain through `/produce`.
 | `GET` | `/internal/maintenance/backups` | `internal.py` | maintenance | List the backups and the last job. |
 | `POST` | `/internal/maintenance/backup` | `internal.py` | maintenance | Start a backup of the database and all media. |
 | `POST` | `/internal/maintenance/restore` | `internal.py` | maintenance | Start restoring a backup. |
+| `POST` | `/internal/maintenance/restore-test` | `internal.py` | maintenance | Start a test of the newest backup. |
+| `GET` | `/internal/maintenance/upkeep` | `internal.py` | maintenance | State of the scheduled upkeep. |
+| `GET` | `/internal/maintenance/media-cleanup` | `internal.py` | maintenance | What a clean-up of finished films would delete now. |
+| `POST` | `/internal/maintenance/media-cleanup` | `internal.py` | maintenance | Switch the clean-up of finished films on or off. |
 | `POST` | `/internal/maintenance/diagnostics` | `internal.py` | maintenance | A support report without secrets. |
 | `GET` | `/internal/operations/agent-events` | `operations.py` | internal | Recent agent action events. |
 | `GET` | `/internal/operations/agent-integrations` | `operations.py` | internal | Each role's model routing, provider and model counts. |

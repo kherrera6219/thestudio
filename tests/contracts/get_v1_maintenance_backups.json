@@ -7,8 +7,10 @@
    "body": {
     "backups": [
      {
+      "added_bytes": "number",
       "bytes": "number",
       "created_at": "string",
+      "kind": "string",
       "media_files": "number",
       "name": "string",
       "productions": "number",
@@ -20,8 +22,10 @@
      "error": "null",
      "kind": "string",
      "result": {
+      "added_bytes": "number",
       "bytes": "number",
       "created_at": "string",
+      "kind": "string",
       "media_files": "number",
       "name": "string",
       "productions": "number",
@@ -60,8 +64,10 @@
    "body": {
     "backups": [
      {
+      "added_bytes": "number",
       "bytes": "number",
       "created_at": "string",
+      "kind": "string",
       "media_files": "number",
       "name": "string",
       "productions": "number",
@@ -83,8 +89,10 @@
    "body": {
     "backups": [
      {
+      "added_bytes": "number",
       "bytes": "number",
       "created_at": "string",
+      "kind": "string",
       "media_files": "number",
       "name": "string",
       "productions": "number",
@@ -96,8 +104,10 @@
      "error": "null",
      "kind": "string",
      "result": {
+      "added_bytes": "number",
       "bytes": "number",
       "created_at": "string",
+      "kind": "string",
       "media_added": "number",
       "media_files": "number",
       "name": "string",

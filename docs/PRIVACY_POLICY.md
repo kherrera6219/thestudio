@@ -71,7 +71,7 @@ webhook or an external log store).
 | Data | Default | Control |
 |---|---|---|
 | Productions, their records and their media | Until deleted | **Move to trash** on the production, then **Delete for good**, or by itself after `STUDIO_TRASH_DAYS` (30) days in the trash |
-| Unused media of a production that is kept | Until cleaned up | The production's clean-up (a preview by default); size limits in `studio/storage_policy.py` |
+| Unused media of a production that is kept | Until cleaned up | The production's clean-up (a preview by default; for finished films also by itself, when you switch that on); size limits in `studio/storage_policy.py` |
 | That a production was deleted: its id and the date | Always | So that restoring an older backup does not bring it back |
 | Spending, and the log of who approved what | Always, with the production's title | None: both are append-only |
 | Old event records (crew status and actions) | 90 days | **Databases → Delete old event records**, `AUDIT_RETENTION_DAYS`, `make prune-audit` |

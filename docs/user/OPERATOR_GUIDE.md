@@ -132,20 +132,28 @@ together stops at once and costs nothing to cut again.
 
 ## Housekeeping
 
-- **Media cleanup** is never scheduled. `POST /v1/productions/{id}/cleanup` previews what
+- **Media cleanup** runs when you ask for it. `POST /v1/productions/{id}/cleanup` previews what
   would be deleted (takes no longer used, superseded renders); send `{"dry_run": false}` to
   delete. Deleted media cannot be recovered. Size limits and retention are set with
   `STUDIO_STORAGE_POLICY_JSON`. If that setting has a mistake, **Settings** and the preview
   say what is wrong, and nothing is deleted until it is fixed.
+  **Settings → Finished films** does the same by itself, a number of days after delivery, once you
+  switch it on. *Show what would be deleted* lists exactly those files first. The finished
+  videos, the clips in them and the reference pictures stay.
 - **Writing benchmark:** `POST /v1/studio/benchmark` writes, reviews and scores the built-in
   test briefs and compares the run with the previous one. Use it after changing the text
   model. Past runs are at `GET /v1/studio/benchmark`.
-- **Backups:** **Settings → Backups** copies every production, script, clip and finished
-  video to the folder it shows, and **Restore** brings one back. The state before a restore
+- **Backups:** every day the studio copies every production, script, clip and finished video to
+  the folder shown in **Settings → Backups**, and once a week it tests that a backup can be
+  restored. **Back up now** and **Test now** do it at once, and **Restore** brings one back. The state before a restore
   is saved first. Money already spent stays counted, also when the production it was for is
   not in the backup. The studio also saves its database here before an update changes it;
-  those backups hold no media, and restoring one leaves your media as it is. Copy a backup to another drive to survive a broken PC. API keys are not
+  those backups hold no media, and restoring one leaves your media as it is. API keys are not
   included.
+- **Second copy:** in the desktop app, **Settings → Backups → Second copy** keeps a copy on another
+  drive or in a synced folder, so that a broken PC does not take your films with it. The copy is not
+  encrypted. How to use it on a new PC:
+  [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md#on-a-new-pc-after-the-old-one-is-lost).
 - **Diagnostics:** **Settings → Maintenance** builds a diagnostics bundle. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
   [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md).
 

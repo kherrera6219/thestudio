@@ -43,6 +43,7 @@ STUDIO_MIGRATIONS = (
     "V023_stop_requests.sql",
     "V025_studio_audit.sql",
     "V026_trash_and_tombstones.sql",
+    "V027_studio_upkeep.sql",
 )
 
 APP_PASSWORD = "a-password-for-tests"

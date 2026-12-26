@@ -116,11 +116,11 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
 | TS-5.01 | [Operations Runbook](OPERATIONS_RUNBOOK.md) | 2.6 | 2026-12-26 | Canonical |
-| TS-5.02 | [Deployment, Backup & Disaster Recovery Playbook](DEPLOYMENT_DR_PLAYBOOK.md) | 2.4 | 2026-12-26 | Canonical |
+| TS-5.02 | [Deployment, Backup & Disaster Recovery Playbook](DEPLOYMENT_DR_PLAYBOOK.md) | 2.5 | 2026-12-26 | Canonical |
 | TS-5.03 | [Observability Stack](OBSERVABILITY_STACK.md) | 2.5 | 2026-12-26 | Canonical |
 | TS-5.04 | [Compose Environment Profiles](COMPOSE_ENVIRONMENT_PROFILES.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-5.05 | [Object store: MinIO → SeaweedFS](OBJECT_STORE_MIGRATION.md) | 2.2 | 2026-12-26 | Implemented (compose default); local data migration is an operator step |
-| TS-5.06 | [Disaster Recovery Validation Runbook](runbooks/dr_validation_runbook.md) | 2.2 | 2026-12-26 | Canonical |
+| TS-5.06 | [Disaster Recovery Validation Runbook](runbooks/dr_validation_runbook.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-5.07 | [Incident Runbook: Object Storage](runbooks/optional_data_plane_incident_runbook.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-5.08 | [Incident Runbook — Protocol Bus](runbooks/protocol_bus_incident_runbook.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-5.09 | [Qualification Matrix Runbook](runbooks/qualification_matrix_runbook.md) | 2.1 | 2026-12-25 | Canonical |

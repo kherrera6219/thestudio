@@ -7,7 +7,8 @@ import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, session
 import { setupTray, type TrayController } from "./tray";
 import { setupUpdater } from "./updater";  // version IPC only — auto-update disabled
 import { installCrashHandlers, generateDiagnostics, recordProcessIncident } from "./diagnostics";
-import { IPC_CHANNELS, type VideoFileResult } from "../app/lib/electron-bridge";
+import { BackupMirror } from "./backup-mirror";
+import { IPC_CHANNELS, type SecondCopyAction, type VideoFileResult } from "../app/lib/electron-bridge";
 import { isConsolePage, isWebLink } from "./links";
 import { desktopC2paMount } from "./c2pa-certs";
 import { desktopTlsMounts } from "./tls-certs";
@@ -80,6 +81,9 @@ const GATEWAY_READYZ_URL =
 // once they are running before offering the manual retry/quit dialog.
 const BACKEND_STARTUP_TIMEOUT_MS = 20 * 60 * 1000;
 const HEALTH_POLL_MS = 15_000;
+const SECOND_COPY_POLL_MS = 60_000;
+/** A missing second copy is brought up once a week, not every day. */
+const REMIND_MS = 7 * 24 * 60 * 60_000;
 /**
  * Registry value name for "Start with Windows". Must match the value the NSIS
  * finish page writes (build/installer.nsh) and the appId electron-builder uses
@@ -1239,6 +1243,49 @@ app.whenReady().then(async () => {
     }),
   );
 
+  // ── IPC: The second copy of the backups ──────────────────────────────────
+  const mirror = new BackupMirror({
+    stateFile: path.join(app.getPath("userData"), "second-copy.json"),
+    source: path.join(app.getPath("userData"), "output", "backups"),
+    log: logLine,
+  });
+  const secondCopy: Record<SecondCopyAction, () => Promise<unknown>> = {
+    status: async () => undefined,
+    choose: async () => {
+      const options: Electron.OpenDialogOptions = {
+        title: "Choose a folder for the second copy of your backups",
+        buttonLabel: "Use this folder",
+        properties: ["openDirectory", "createDirectory"],
+      };
+      const choice = mainWindow
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options);
+      if (!choice.canceled && choice.filePaths[0]) await mirror.choose(choice.filePaths[0]);
+    },
+    // These can take hours, so the answer is that they have begun.
+    copy: async () => void mirror.copyNow(),
+    bring_back: async () => void mirror.bringBack(),
+    forget: () => mirror.forget(),
+    decline: () => mirror.decline(),
+  };
+  handlePage(IPC_CHANNELS.BACKUP_SECOND_COPY, async (_, action: unknown) => {
+    if (typeof action !== "string" || !Object.hasOwn(secondCopy, action)) throw new Error("unknown request");
+    await secondCopy[action as SecondCopyAction]();
+    return mirror.status();
+  });
+
+  let remindedAt = 0;
+  const lookAfterSecondCopy = async () => {
+    await mirror.tick();
+    const { folder, overdueDays } = await mirror.status();
+    if (!folder || !overdueDays || Date.now() - remindedAt < REMIND_MS || !Notification.isSupported()) return;
+    remindedAt = Date.now();
+    new Notification({
+      title: "Your backups have no recent second copy",
+      body: `There has been none for ${overdueDays} days. Plug in the drive, or look in Settings, Backups.`,
+    }).show();
+  };
+
   // ── IPC: 7E App info ────────────────────────────────────────────────────
   handlePage(IPC_CHANNELS.APP_PLATFORM, () => process.platform);
 
@@ -1293,6 +1340,9 @@ app.whenReady().then(async () => {
       hideStatusWindow();
     }
     setInterval(() => void pollHealth(), HEALTH_POLL_MS);
+    setInterval(() => {
+      lookAfterSecondCopy().catch((error) => logLine(`the second copy could not be looked after: ${String(error)}`));
+    }, SECOND_COPY_POLL_MS);
   }
   startingUp = false;
   await createWindow();

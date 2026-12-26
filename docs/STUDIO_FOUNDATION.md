@@ -426,8 +426,9 @@ PR 12 lands in two slices. 12a makes the episode itself:
   thumbnails wait out a retention window (14 days) while a production is live, then a
   cleanup may delete them; a delivered or cancelled production can be cleaned at once.
   References, storyboards, the cut's takes and the newest master of each shape always
-  stay. The cleanup is a preview unless asked otherwise and never runs on a timer, because
-  deleting media cannot be undone. Purged rows stay, with a `purged://` uri.
+  stay. The cleanup is a preview unless asked otherwise, because deleting media cannot be undone.
+  Only films that are finished can be cleaned on a timer, a chosen number of days after
+  delivery, and only after a person has switched that on in Settings. Purged rows stay, with a `purged://` uri.
 - **Bible.** The story and style bible gathers the characters, places, look, tone, chapters
   and content rules with each subject's reference images.
 - **Series.** Episodes that name the same `series` reuse each other's references for a

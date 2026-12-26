@@ -1,7 +1,7 @@
 # Disaster Recovery Validation Runbook
 
 Document number: TS-5.06
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Platform Engineering, maintainers, and on-call responders
@@ -20,6 +20,13 @@ or less, and no loss of productions or media beyond the last backup. The automat
 (`make dr`, `scripts/run_automated_dr_drill.py`) covers Drill 1 in dry-run form; the others
 are run by hand. Commands use the default Compose project; add `-p thestudio-app` for the
 desktop stack. All drills use `STUDIO_MEDIA_PROVIDER=dry-run`, so nothing is billed.
+
+## Every week by itself
+
+The studio loads its newest backup into a database made for the test and compares it
+([playbook](../DEPLOYMENT_DR_PLAYBOOK.md#from-the-console)). **Settings → Backups** shows
+*Restore tested on …* or what failed; `POST /v1/maintenance/restore-test` starts one. The drills
+below cover what that test can't: the SQL dumps, the volumes and the whole stack.
 
 ## Drill 1 — Database backup and restore
 

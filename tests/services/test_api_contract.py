@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import functools
+import hashlib
 import importlib
 import json
 import os
@@ -297,7 +298,10 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
     for name, stand_in in {
         "object_storage_ready": lambda _s: True,
         "ensure_bucket": lambda _s: None,
-        "list_objects": lambda _s: [(k, len(v)) for k, v in storage.items()],
+        "list_stored": lambda _s: [
+            object_store.Stored(k, len(v), hashlib.md5(v, usedforsecurity=False).hexdigest())
+            for k, v in storage.items()
+        ],
         "list_prefix": lambda _s, prefix: [
             (k, len(v)) for k, v in storage.items() if k.startswith(prefix)
         ],
@@ -818,6 +822,7 @@ async def _live_stream(api: _Api) -> None:
 
 BODIES: dict[str, Any] = {
     "POST /v1/audit/key-changes": {"slot_id": "X", "change": "add", "stage": "started"},
+    "POST /v1/maintenance/media-cleanup": {"enabled": True, "days": 30},
     "POST /v1/maintenance/restore": {"name": "studio-backup-20200101-000000"},
     "POST /v1/operations/alerts/{alert_id}/state": {"state": "resolved"},
     "POST /v1/productions": {"title": "x"},
@@ -836,6 +841,7 @@ NO_BODY = {
     "POST /v1/maintenance/prune-audit",
     f"POST {PRODUCTION}/restore",
     f"POST {PRODUCTION}/delete-for-good",
+    "POST /v1/maintenance/restore-test",
 }
 
 
@@ -895,12 +901,21 @@ async def _maintenance(api: _Api) -> None:
     await api("POST /v1/maintenance/prune-audit", "nothing that old", params={"retention_days": 90})
     backups, backup = "GET /v1/maintenance/backups", "POST /v1/maintenance/backup"
     restore = "POST /v1/maintenance/restore"
+    upkeep, cleanup = "GET /v1/maintenance/upkeep", "/v1/maintenance/media-cleanup"
+    await api(upkeep, "nothing ran yet")
+    await api(f"GET {cleanup}", "nothing to delete")
+    await api(f"POST {cleanup}", "switched on", json={"enabled": True, "days": 30})
     await api(backups, "none yet")
     await api(backup, "started", status=202)
     await api(backup, "already running", status=409)
     await state.maintenance_task
     made = await api(backups, "backed up")
     assert made["job"]["status"] == "finished", made
+    await api("POST /v1/maintenance/restore-test", "started", status=202)
+    await state.maintenance_task
+    tested = await api(upkeep, "a tested backup")
+    test = next(t for t in tested["tasks"] if t["task"] == "restore_test")
+    assert test["error"] is None and test["result"]["name"] == made["backups"][0]["name"], test
     await api(restore, "started", status=202, json={"name": made["backups"][0]["name"]})
     await state.maintenance_task
     assert (await api(backups, "restored"))["job"]["status"] == "finished"

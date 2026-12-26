@@ -116,11 +116,15 @@ class JobKeeper:
             raise ShuttingDown("theStudio is shutting down; start this again when it is back")
 
     async def claim(
-        self, production_id: str | None, kind: str, request: dict[str, Any] | None = None
+        self,
+        production_id: str | None,
+        kind: str,
+        request: dict[str, Any] | None = None,
+        only_if: Callable[[Any], bool] | None = None,
     ) -> Held:
         """Hold a production (or the whole studio) for one job.
 
-        Raises ``storage_jobs.JobBusy`` or ``ShuttingDown``.
+        Raises ``storage_jobs.JobBusy``, ``storage_jobs.NotNeeded`` or ``ShuttingDown``.
         """
         self.refuse_when_closing()
 
@@ -132,6 +136,7 @@ class JobKeeper:
                     kind,
                     owner=self.owner,
                     request=request,
+                    only_if=only_if,
                 )
             )
 

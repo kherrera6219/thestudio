@@ -74,3 +74,58 @@ async def prune_old_events(
         "dict[str, Any]",
         await proxy.post_internal(f"/internal/maintenance/prune-audit{asked}", timeout=60.0),
     )
+
+
+@router.post("/v1/maintenance/restore-test", status_code=202)
+async def trigger_gateway_restore_test(
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> dict[str, Any]:
+    """Restore the newest backup into a database of its own, to prove that it works."""
+    auth.require_admin_access(x_api_key=x_api_key, authorization=authorization)
+    return cast("dict[str, Any]", await proxy.post_internal("/internal/maintenance/restore-test"))
+
+
+@router.get("/v1/maintenance/upkeep")
+async def get_gateway_upkeep(
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> dict[str, Any]:
+    """What the studio does by itself: backups, restore tests and clean-ups."""
+    auth.require_admin_access(x_api_key=x_api_key, authorization=authorization)
+    return cast("dict[str, Any]", await proxy.get_internal("/internal/maintenance/upkeep"))
+
+
+class MediaCleanupRequest(BaseModel):
+    enabled: bool
+    days: int = Field(ge=1, le=3650)
+
+
+@router.get("/v1/maintenance/media-cleanup")
+async def preview_gateway_media_cleanup(
+    days: int = Query(default=30, ge=1, le=3650),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> dict[str, Any]:
+    """The files that the automatic clean-up of finished films would delete now."""
+    auth.require_admin_access(x_api_key=x_api_key, authorization=authorization)
+    return cast(
+        "dict[str, Any]",
+        await proxy.get_internal("/internal/maintenance/media-cleanup", params={"days": days}),
+    )
+
+
+@router.post("/v1/maintenance/media-cleanup")
+async def choose_gateway_media_cleanup(
+    payload: MediaCleanupRequest,
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> dict[str, Any]:
+    """Switch the automatic clean-up of finished films on or off."""
+    auth.require_admin_access(x_api_key=x_api_key, authorization=authorization)
+    return cast(
+        "dict[str, Any]",
+        await proxy.post_internal(
+            "/internal/maintenance/media-cleanup", json_body=payload.model_dump()
+        ),
+    )

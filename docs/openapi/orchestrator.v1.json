@@ -569,6 +569,27 @@
         "title": "KeyChange",
         "type": "object"
       },
+      "MediaCleanupRequest": {
+        "description": "Whether media that finished films no longer use is deleted, and after how many days.",
+        "properties": {
+          "days": {
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "days"
+        ],
+        "title": "MediaCleanupRequest",
+        "type": "object"
+      },
       "ProduceRequest": {
         "properties": {
           "film_without": {
@@ -1698,6 +1719,124 @@
         "summary": "Create Diagnostics"
       }
     },
+    "/internal/maintenance/media-cleanup": {
+      "get": {
+        "description": "Exactly the files that the automatic clean-up would delete now. Deletes nothing.",
+        "operationId": "preview_media_cleanup_internal_maintenance_media_cleanup_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Media Cleanup Internal Maintenance Media Cleanup Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Media Cleanup"
+      },
+      "post": {
+        "description": "Switch the automatic clean-up on or off. The first one is a day later.",
+        "operationId": "choose_media_cleanup_internal_maintenance_media_cleanup_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaCleanupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Choose Media Cleanup Internal Maintenance Media Cleanup Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Media Cleanup"
+      }
+    },
     "/internal/maintenance/prune-audit": {
       "post": {
         "description": "The same for the console: the gateway has asked for an administrator.",
@@ -1822,6 +1961,104 @@
           }
         },
         "summary": "Trigger Restore"
+      }
+    },
+    "/internal/maintenance/restore-test": {
+      "post": {
+        "description": "Start restoring the newest backup into a database of its own, and drop that again.",
+        "operationId": "trigger_restore_test_internal_maintenance_restore_test_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trigger Restore Test Internal Maintenance Restore Test Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger Restore Test"
+      }
+    },
+    "/internal/maintenance/upkeep": {
+      "get": {
+        "description": "What the studio does by itself: when it last worked, what failed and what is next.",
+        "operationId": "get_upkeep_internal_maintenance_upkeep_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Upkeep Internal Maintenance Upkeep Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Upkeep"
       }
     },
     "/internal/operations/agent-events": {

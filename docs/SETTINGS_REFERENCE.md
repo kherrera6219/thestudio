@@ -46,6 +46,8 @@ studio settings in the first section are read where they are used, at call time.
 | `STUDIO_JOB_LEASE_SECONDS` | 60 | How long a job counts as running without a sign of life from its process | `job_fence.py` |
 | `STUDIO_JOB_HEARTBEAT_SECONDS` | 10 | How often a process renews its jobs. Keep it well under the lease | `job_keeper.py` |
 | `STUDIO_JOB_SWEEP_SECONDS` | 15 | How often jobs of a process that is gone are closed | `job_keeper.py` |
+| `STUDIO_UPKEEP` | `on` | `off` stops the scheduled upkeep: the daily backup, the weekly restore test, the pruning of old records, the emptying of the trash and the clean-up of finished films. All of it can still be started by hand | `studio_maintenance.py` |
+| `STUDIO_UPKEEP_DELAY_SECONDS` | 180 | How long after a start the upkeep begins, so that a missed day is made up without slowing the start down | `studio_maintenance.py` |
 | `STUDIO_RENDER_URL` | set by Compose to `http://render-worker:8090` | Render worker address | `studio_render.py` |
 | `RENDER_WORKER_API_KEY` | placeholder in `.env.example` | Shared key between the orchestrator and the render worker | both |
 | `STUDIO_LIVE_MEDIA_TESTS` | unset | `1` runs the live provider tests (costs money) | tests |

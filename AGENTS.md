@@ -102,6 +102,14 @@ PR 10e.
 - **Lists** page with `storage_paging` cursors and give a `total`; never show the first page as all.
 - **A new provider, or something new sent to one,** goes in
   `apps/mission-control/app/lib/data-care.json` and `docs/PRIVACY_POLICY.md`.
+- **Upkeep:** scheduled work is a task in `studio_maintenance.py` with a row in `studio_upkeep`
+  (V027, `storage_upkeep.py`), never a timer of its own. It runs under a job of kind `upkeep`,
+  one task at a time and only when nothing else runs. Never delete media in it that a person has
+  not chosen to have deleted.
+- **Backups:** a backup's media is in the shared `media-pool`; only `studio_backup.prune` deletes from
+  it. A change to the format must keep older backups restorable. A new table that must survive a
+  restore goes in `_KEPT_TABLES`. `load_database` also runs in the restore test's scratch
+  database, so it may touch the database only.
 - **Threads:** `asyncio.to_thread` is for database calls; use `work_pools.media` for media
   files and `work_pools.maintenance` for work of minutes.
 - **Roster:** the 38 studio roles in `studio/roster.py` are the only roster
@@ -144,8 +152,8 @@ PR 10e.
 - **Features:** `studio/feature.py` (act outline, act masters, trailer, per-act screening
   rules); `studio_render.record_act_review` gates the film's approval on every act.
 - **Storage and series:** `studio/storage_policy.py` (size limits, retention, what a cleanup
-  may delete) and `studio_storage.py` (checks and the cleanup, preview by default, never
-  scheduled). `studio/bible.py` builds the story bible and searches references; episodes of
+  may delete) and `studio_storage.py` (checks and the cleanup, preview by default;
+  scheduled only for finished films, when a person has switched that on). `studio/bible.py` builds the story bible and searches references; episodes of
   one `series` reuse references in `studio_shoot.py`.
 - **Gone:** the software pipeline (mission intake, Mission Flow v2, LangGraph, sandbox,
   pod-worker, audit-worker, agent-runtime), the 43 factory agents and `STUDIO_MODE`, the

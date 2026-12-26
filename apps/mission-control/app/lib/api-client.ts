@@ -401,20 +401,78 @@ export async function exportDecisions(): Promise<Blob> {
 
 export type StudioBackup = {
   name: string;
+  kind: "scheduled" | "manual" | "before_update" | "before_restore";
   created_at: string;
   with_media: boolean;
   productions: number;
   media_files: number;
   bytes: number;
+  /** What it took on the disk; media that earlier backups have is not stored again. */
+  added_bytes: number;
 };
 
 export type MaintenanceJob = {
-  kind: "backup" | "restore";
+  kind: "backup" | "restore" | "restore_test";
   status: "running" | "finished" | "failed";
   error: string | null;
 };
 
 export type StudioBackups = { folder: string; backups: StudioBackup[]; job: MaintenanceJob | null };
+
+/** One thing the studio does by itself. */
+export type UpkeepTask = {
+  task: "backup" | "restore_test" | "trash" | "history" | "media_cleanup";
+  running: boolean;
+  last_ok_at: string | null;
+  error: string | null;
+  failed_at: string | null;
+  next_run_at: string | null;
+  result: Record<string, unknown> | null;
+};
+
+export type MediaCleanupChoice = { enabled: boolean; days: number };
+
+export type StudioUpkeep = {
+  /** False when STUDIO_UPKEEP switches all of it off. */
+  on: boolean;
+  /** A film is being worked on, so nothing starts now. */
+  waiting: boolean;
+  tasks: UpkeepTask[];
+  media_cleanup: MediaCleanupChoice;
+};
+
+export type MediaCleanupPreview = {
+  days: number;
+  films: {
+    production_id: string;
+    title: string;
+    delivered_at: string;
+    files: { asset_id: string; kind: string; shot_id: string | null; reason: string; bytes: number }[];
+    bytes: number;
+  }[];
+  files: number;
+  bytes: number;
+  problems: string[];
+};
+
+export async function getUpkeep(): Promise<StudioUpkeep> {
+  return fetchJson<StudioUpkeep>(missionApiUrl("/v1/maintenance/upkeep"));
+}
+
+export async function triggerRestoreTest(): Promise<MaintenanceJob> {
+  return fetchJson<MaintenanceJob>(missionApiUrl("/v1/maintenance/restore-test"), { method: "POST" });
+}
+
+export async function previewMediaCleanup(days: number): Promise<MediaCleanupPreview> {
+  return fetchJson<MediaCleanupPreview>(missionApiUrl(`/v1/maintenance/media-cleanup?days=${days}`));
+}
+
+export async function chooseMediaCleanup(choice: MediaCleanupChoice): Promise<MediaCleanupChoice> {
+  return fetchJson<MediaCleanupChoice>(missionApiUrl("/v1/maintenance/media-cleanup"), {
+    method: "POST",
+    body: JSON.stringify(choice),
+  });
+}
 
 export async function listBackups(): Promise<StudioBackups> {
   return fetchJson<StudioBackups>(missionApiUrl("/v1/maintenance/backups"));

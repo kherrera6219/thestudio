@@ -8,6 +8,7 @@
 ;   * Uninstall: KEEP data by default; removing everything is an explicit,
 ;     twice-confirmed choice because the data includes audit evidence under
 ;     legal hold.
+;   * Backups (output\backups) outlive even that, unless their own box is ticked.
 ;
 ; The uninstaller never runs Docker itself: it asks the app, run as plain Node
 ; (ELECTRON_RUN_AS_NODE=1), to execute resources\maintenance\maintenance.js,
@@ -29,6 +30,8 @@
   Var FactoryKeepRadio
   Var FactoryRemoveRadio
   Var FactoryRemoveData
+  Var FactoryBackupsBox
+  Var FactoryRemoveBackups
 !else
   Var FactoryPrereqDialog
   Var FactoryDockerLabel
@@ -207,21 +210,45 @@ Function un.FactoryDataPage
   ${NSD_CreateLabel} 12u 50u 96% 24u "Stops and removes theStudio's containers. Productions, media, settings and the key vault are kept, and a reinstall picks them up again."
   Pop $0
 
-  ${NSD_CreateRadioButton} 0 80u 100% 12u "Remove everything"
+  ${NSD_CreateRadioButton} 0 76u 100% 12u "Remove my data"
   Pop $FactoryRemoveRadio
-  ${NSD_CreateLabel} 12u 94u 96% 32u "Also deletes theStudio's data volumes and images: every production, all rendered media, the key vault and the spend and audit records. Other apps' data is not touched. This cannot be undone."
+  ${NSD_CreateLabel} 12u 90u 96% 32u "Also deletes theStudio's data volumes and images: every production, all rendered media, the key vault and the spend and audit records. Other apps' data is not touched. This cannot be undone."
   Pop $0
+  ${NSD_CreateCheckBox} 12u 124u 96% 12u "Delete my backups on this PC too"
+  Pop $FactoryBackupsBox
 
+  ${NSD_OnClick} $FactoryKeepRadio un.FactoryDataChoice
+  ${NSD_OnClick} $FactoryRemoveRadio un.FactoryDataChoice
   ${NSD_Check} $FactoryKeepRadio
+  EnableWindow $FactoryBackupsBox 0
   nsDialogs::Show
+FunctionEnd
+
+; The box about backups belongs to "Remove my data": it is off otherwise.
+Function un.FactoryDataChoice
+  Pop $0
+  ${NSD_GetState} $FactoryRemoveRadio $0
+  ${If} $0 == ${BST_CHECKED}
+    EnableWindow $FactoryBackupsBox 1
+  ${Else}
+    ${NSD_Uncheck} $FactoryBackupsBox
+    EnableWindow $FactoryBackupsBox 0
+  ${EndIf}
 FunctionEnd
 
 Function un.FactoryDataLeave
   StrCpy $FactoryRemoveData "0"
+  StrCpy $FactoryRemoveBackups "0"
   ${NSD_GetState} $FactoryRemoveRadio $0
   ${If} $0 == ${BST_CHECKED}
+    StrCpy $1 "Your backups on this PC are kept, and a reinstall finds them again."
+    ${NSD_GetState} $FactoryBackupsBox $0
+    ${If} $0 == ${BST_CHECKED}
+      StrCpy $FactoryRemoveBackups "1"
+      StrCpy $1 "Your backups on this PC are deleted too: nothing can bring your films back, unless you have a second copy elsewhere."
+    ${EndIf}
     MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 \
-      "Permanently delete ALL theStudio data?$\r$\n$\r$\nThis removes every production, all rendered media, your key vault, and the spend and audit records.$\r$\n$\r$\nIf you might need any of it, choose No and keep your data." \
+      "Permanently delete theStudio's data?$\r$\n$\r$\nThis removes every production, all rendered media, your key vault, and the spend and audit records.$\r$\n$\r$\n$1$\r$\n$\r$\nIf you might need any of it, choose No and keep your data." \
       IDYES factory_confirmed
     Abort ; back to the page, nothing removed
     factory_confirmed:
@@ -237,6 +264,25 @@ FunctionEnd
 ; ---------------------------------------------------------------------------
 ; Uninstaller: stop/remove the stack, then clean up app-level state
 ; ---------------------------------------------------------------------------
+; Deletes everything in the folder PARENT except the entry KEEP. A folder that
+; is not there has nothing to delete. Uses $0 and $1.
+!macro factoryDeleteAllBut PARENT KEEP
+  FindFirst $0 $1 "${PARENT}\*.*"
+  ${DoWhile} $1 != ""
+    ${If} $1 != "."
+    ${AndIf} $1 != ".."
+    ${AndIf} $1 != "${KEEP}"
+      ${If} ${FileExists} "${PARENT}\$1\*.*"
+        RMDir /r "${PARENT}\$1"
+      ${Else}
+        Delete "${PARENT}\$1"
+      ${EndIf}
+    ${EndIf}
+    FindNext $0 $1
+  ${Loop}
+  FindClose $0
+!macroend
+
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     ; Silent uninstalls (/S) never show the page: they keep data.
@@ -283,7 +329,19 @@ FunctionEnd
 
     ${If} $R9 == "purge"
       DetailPrint "Removing application data in $R8"
-      RMDir /r "$R8"
+      ${If} $FactoryRemoveBackups == "1"
+        RMDir /r "$R8"
+      ${Else}
+        !insertmacro factoryDeleteAllBut "$R8" "output"
+        !insertmacro factoryDeleteAllBut "$R8\output" "backups"
+        ; These go only when they are empty.
+        RMDir "$R8\output\backups"
+        RMDir "$R8\output"
+        RMDir "$R8"
+        ${If} ${FileExists} "$R8\output\backups\*.*"
+          DetailPrint "Kept your backups in $R8\output\backups"
+        ${EndIf}
+      ${EndIf}
     ${Else}
       ; backend.env holds the secrets that unlock the kept volumes; a
       ; reinstall must find it or the old database can no longer be opened.

@@ -242,8 +242,8 @@ Schema migrations are plain SQL files applied in order at startup
 (`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations,
 V017 benchmark runs, V018 the film playbooks, V019 text spending without a production,
 V020 spend records that outlive their production, V021 when a paid job was sent, V022 the
-running jobs, V023 the requests to stop them, V025 the activity log and V026
-the trash and the list of productions deleted for good.
+running jobs, V023 the requests to stop them, V025 the activity log, V026 the trash and the list
+of productions deleted for good, and V027 the state of the upkeep.
 Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 

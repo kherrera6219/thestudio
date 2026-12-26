@@ -2,13 +2,21 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from .. import job_keeper, storage_jobs, studio_backup, work_pools
+from .. import (
+    job_keeper,
+    storage_jobs,
+    storage_upkeep,
+    studio_backup,
+    studio_maintenance,
+    studio_restore_test,
+    work_pools,
+)
 from ..auth import AuthContext
 from ..llm_delegation import get_provider_health_summary
 from ..models import (
@@ -65,43 +73,33 @@ class RestoreRequest(BaseModel):
 
 
 async def _start_maintenance(
-    app: Any, kind: str, work: Callable[[], dict[str, Any]]
+    app: Any,
+    kind: str,
+    work: Callable[[], Awaitable[dict[str, Any]]],
+    task: studio_maintenance.Task | None = None,
 ) -> dict[str, Any]:
-    """Run a backup or a restore in the background, one at a time."""
-    keeper = job_keeper.keeper(app)
+    """Run a backup, a restore or a restore test in the background, one at a time."""
     try:
-        held = await keeper.claim(None, kind)
+        app.state.maintenance_task = await studio_maintenance.begin(
+            app, kind, work, task=task, anyway=True
+        )
     except job_keeper.ShuttingDown as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except storage_jobs.JobBusy as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-
-    async def _run() -> None:
-        try:
-            result = await work_pools.maintenance(work)
-        except asyncio.CancelledError:
-            await keeper.end_cancelled(held)
-            raise
-        except Exception as exc:
-            LOGGER.exception("the %s failed", kind)
-            error = (
-                str(exc)
-                if isinstance(exc, studio_backup.BackupError)
-                else f"the {kind} stopped ({type(exc).__name__}); the service log has details"
-            )
-            await keeper.end(held, "failed", error)
-        else:
-            await keeper.end(held, "finished", result=result)
-
-    held.task = asyncio.create_task(_run(), name=f"studio-{kind}")
-    app.state.maintenance_task = held.task
     return {"kind": kind, "status": "running", "result": None, "error": None}
 
 
+def _held_here(app: Any) -> list[str]:
+    """The kinds of work on the whole studio that this process does right now."""
+    held = job_keeper.keeper(app).held.values()
+    return [h.job.kind for h in held if not h.job.production_id]
+
+
 async def _maintenance_job(app: Any) -> dict[str, Any] | None:
-    """The backup or restore that runs, or that ran last."""
+    """The backup, restore or restore test that runs, or that ran last."""
     # One that runs here is answered from memory: a restore holds every table for a while.
-    here = [h.job.kind for h in job_keeper.keeper(app).held.values() if not h.job.production_id]
+    here = [kind for kind in _held_here(app) if kind != storage_jobs.UPKEEP]
     if here:
         return {"kind": here[0], "status": "running", "result": None, "error": None}
     job = await asyncio.to_thread(storage_jobs.last_maintenance, app.state.settings)
@@ -131,7 +129,9 @@ async def trigger_backup(request: Request, _: AuthContext = MAINTENANCE_AUTH_DEP
     """Start copying the database and all media to the backup folder."""
     app = request.app
     return await _start_maintenance(
-        app, "backup", lambda: studio_backup.create_backup(app.state.settings)
+        app,
+        "backup",
+        lambda: work_pools.maintenance(studio_backup.create_backup, app.state.settings),
     )
 
 
@@ -142,5 +142,69 @@ async def trigger_restore(
     """Start bringing the studio back to a backup. Nothing else may be running."""
     app = request.app
     return await _start_maintenance(
-        app, "restore", lambda: studio_backup.restore_backup(app.state.settings, payload.name)
+        app,
+        "restore",
+        lambda: work_pools.maintenance(
+            studio_backup.restore_backup, app.state.settings, payload.name
+        ),
+    )
+
+
+@router.post("/internal/maintenance/restore-test", status_code=202)
+async def trigger_restore_test(
+    request: Request, _: AuthContext = MAINTENANCE_AUTH_DEP
+) -> dict[str, Any]:
+    """Start restoring the newest backup into a database of its own, and drop that again."""
+    app = request.app
+    return await _start_maintenance(
+        app,
+        "restore_test",
+        lambda: work_pools.maintenance(studio_restore_test.run, app.state.settings),
+        task=studio_maintenance.RESTORE_TEST,
+    )
+
+
+@router.get("/internal/maintenance/upkeep")
+async def get_upkeep(request: Request, _: AuthContext = MAINTENANCE_AUTH_DEP) -> dict[str, Any]:
+    """What the studio does by itself: when it last worked, what failed and what is next."""
+    app = request.app
+    return await asyncio.to_thread(
+        studio_maintenance.overview,
+        app.state.settings,
+        restoring=storage_jobs.RESTORE in _held_here(app),
+    )
+
+
+class MediaCleanupRequest(BaseModel):
+    """Whether media that finished films no longer use is deleted, and after how many days."""
+
+    enabled: bool
+    days: int = Field(ge=1, le=storage_upkeep.MAX_CLEANUP_DAYS)
+
+
+@router.get("/internal/maintenance/media-cleanup")
+async def preview_media_cleanup(
+    request: Request,
+    days: int = Query(
+        default=storage_upkeep.DEFAULT_CLEANUP_DAYS, ge=1, le=storage_upkeep.MAX_CLEANUP_DAYS
+    ),
+    _: AuthContext = MAINTENANCE_AUTH_DEP,
+) -> dict[str, Any]:
+    """Exactly the files that the automatic clean-up would delete now. Deletes nothing."""
+    return await asyncio.to_thread(
+        studio_maintenance.cleanup_preview, request.app.state.settings, days
+    )
+
+
+@router.post("/internal/maintenance/media-cleanup")
+async def choose_media_cleanup(
+    request: Request, payload: MediaCleanupRequest, _: AuthContext = MAINTENANCE_AUTH_DEP
+) -> dict[str, Any]:
+    """Switch the automatic clean-up on or off. The first one is a day later."""
+    return await asyncio.to_thread(
+        storage_upkeep.choose_cleanup,
+        request.app.state.settings,
+        enabled=payload.enabled,
+        days=payload.days,
+        first_after=studio_maintenance.DAILY,
     )

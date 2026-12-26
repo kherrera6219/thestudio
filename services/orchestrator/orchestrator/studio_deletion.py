@@ -264,11 +264,12 @@ def _remove_expired(settings: Settings, days: int) -> int:
 
 
 def _maintenance() -> str:
-    """The backup or restore that runs now, or nothing."""
+    """The backup or restore that runs now, or nothing. Emptying the trash is itself upkeep."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT kind FROM studio_jobs WHERE status = 'running' AND production_id IS NULL "
-            "AND lease_until > clock_timestamp() LIMIT 1"
+            "AND kind <> %s AND lease_until > clock_timestamp() LIMIT 1",
+            (storage_jobs.UPKEEP,),
         )
         row = cur.fetchone()
     return str(row[0]) if row else ""

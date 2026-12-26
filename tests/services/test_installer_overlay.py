@@ -113,6 +113,38 @@ def test_uninstall_shortcut_is_created_and_removed() -> None:
         assert f"Delete {shortcut}" in uninstall
 
 
+def test_uninstall_keeps_the_backups_unless_their_own_box_is_ticked() -> None:
+    page, uninstall = INSTALLER_NSH.read_text(encoding="utf-8").split("!macro customUnInstall", 1)
+    box = page.index("Pop $FactoryBackupsBox")
+    assert "NSD_Check} $FactoryBackupsBox" not in page, "the box starts unticked"
+    assert (
+        box < page.index("EnableWindow $FactoryBackupsBox 0") < page.index("nsDialogs::Show", box)
+    )
+    leave = page.split("Function un.FactoryDataLeave", 1)[1].split("FunctionEnd", 1)[0]
+    ticked = leave.index("${NSD_GetState} $FactoryBackupsBox $0")
+    assert (
+        leave.index('StrCpy $FactoryRemoveBackups "0"')
+        < ticked
+        < leave.index('StrCpy $FactoryRemoveBackups "1"')
+    )
+
+    # The whole data folder goes only with the box; a silent uninstall never asks, so never gets there.
+    whole = 'RMDir /r "$R8"'
+    assert uninstall.count("RMDir /r") == 2, (
+        "one for the page cache in the program folder, one for the data"
+    )
+    asked = uninstall.index('${If} $FactoryRemoveBackups == "1"')
+    kept = uninstall.index("${Else}", asked)
+    assert asked < uninstall.index(whole) < kept
+    assert '!insertmacro factoryDeleteAllBut "$R8" "output"' in uninstall[kept:]
+    assert '!insertmacro factoryDeleteAllBut "$R8\\output" "backups"' in uninstall[kept:]
+    # That is where the backups are, and where the app looks for them.
+    compose = (ROOT / "apps" / "mission-control" / "electron" / "main.ts").read_text(
+        encoding="utf-8"
+    )
+    assert '"output", "backups"' in compose
+
+
 def test_host_ports_in_env_example_match_compose_and_are_unique() -> None:
     """The desktop app generates its configuration from .env.example."""
     env = dict(

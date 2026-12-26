@@ -13,7 +13,7 @@ The orchestrator modules outside the studio layer and storage. The studio layer 
 
 ## `migrations.py` and `migrations/`
 
-Plain SQL migrations, `V001_…sql` to `V026_…sql`, applied in version order at startup by
+Plain SQL migrations, `V001_…sql` to `V027_…sql`, applied in version order at startup by
 `apply_migrations(settings, connect=…)` (called from `storage_core.ensure_db_schema`):
 
 1. Connect straight to PostgreSQL (`MIGRATION_POSTGRES_URL`), not through PgBouncer.
@@ -99,8 +99,12 @@ sheet and matching guides ahead of a role's prompt. See
 ## `studio_backup.py`
 
 Behind `/internal/maintenance/backup`, `/backups` and `/restore`, and the console's
-**Settings → Backups**. A backup is a folder with a manifest, one file per table and every
-stored media file, each with its SHA-256. Restoring checks all of them, keeps the current
+**Settings → Backups**. A backup (format 2) is a folder with a manifest and one file per table;
+its media files are in `media-pool`, stored once under their SHA-256 and shared by all backups.
+Format 1, with the media inside the folder, still restores, and a backup without media is still
+written that way. `prune` keeps 7 daily and 4 weekly scheduled backups and removes pool files that no
+manifest names; it deletes the backup first and the files later, so a crash between leaves only
+files too many. Restoring checks all of them, keeps the current
 database as a backup of its own, adds missing media and replaces the rows in one
 transaction. A backup from an older version can be restored, one from a newer version is
 refused. API keys are not part of a backup.
@@ -114,6 +118,18 @@ kept; for a row in both, the closed state wins, and of two closed ones the one t
 for more. What was settled since is added to the restored productions' totals. A row whose
 production is not in the backup keeps its id and title in `production_ref` and
 `production_title`.
+
+## `studio_maintenance.py`, `studio_restore_test.py`
+
+`studio_maintenance.loop` looks every 30 seconds whether a task is due: daily backup, weekly restore
+test, emptying the trash, pruning audit tables, cleaning up finished films (off until a person
+switches it on). It begins `STUDIO_UPKEEP_DELAY_SECONDS` after a start, one task at a time in the
+low-priority `work_pools.upkeep`, and never while a job runs. `overview` is what Settings shows.
+
+`studio_restore_test.run` loads a backup with the restore's own code into a database of its own
+name, checks it and drops it. Databases left over from a crash are dropped by the next test.
+
+The second copy is the desktop app's: `apps/mission-control/electron/backup-mirror.ts`.
 
 ## `system_maintenance.py`
 
