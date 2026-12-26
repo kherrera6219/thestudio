@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "api-gateway"))
 
-from shared_runtime import logging_config
+from shared_runtime import body_limit, logging_config
 from shared_runtime.audit_identity import key_id
 
 gateway = importlib.import_module("api_gateway.main")
@@ -106,6 +106,9 @@ def test_every_answer_has_one_full_line(ask, lines, monkeypatch) -> None:
     assert logged("GET", "/v1/film-7")["route"] == "(no such route)"
     assert logged("DELETE", lock, ADMIN)["status"] == 405
     assert logged("POST", lock, ADMIN, json=[])["status"] == 422
+    # Refused by the size limit, before the key is looked at.
+    large = logged("POST", lock, ADMIN, content=b"x" * (body_limit.DEFAULT_MAX_REQUEST_BYTES + 1))
+    assert (large["status"], large["route"], large["actor"]) == (413, template, "admin key")
 
     async def limited(*_args: Any, **_kwargs: Any) -> tuple[bool, int, int]:
         return True, 9, 0
