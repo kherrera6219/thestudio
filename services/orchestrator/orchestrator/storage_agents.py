@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from . import storage_audit
 from .models import AgentActionEventRecord
 from .settings import Settings
 from .storage_core import (
@@ -549,4 +550,9 @@ def prune_audit_tables(
     with owner_transaction(settings) as conn, conn.cursor() as cur:
         cur.execute("SELECT table_name, rows_deleted FROM prune_audit_tables(%s)", (days,))
         rows = cur.fetchall()
+        removed = {str(row[0]): int(row[1]) for row in rows if row[1]}
+        if removed:
+            storage_audit.append(
+                cur, "history_pruned", detail={"older_than_days": days, "tables": removed}
+            )
     return [{"table_name": str(row[0]), "rows_deleted": int(row[1])} for row in rows]

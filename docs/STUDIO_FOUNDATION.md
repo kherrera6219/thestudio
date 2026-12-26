@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.13
+Document version: 2.14
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -492,10 +492,17 @@ Seven roles had instructions but no job. They now work on every production:
 Still not separate jobs: the five roles covered by the Head Writer or Creative QC, and a
 Songwriter for music videos, which is not on the roster yet.
 
+## Who approved what
+
+Every decision about money, films, keys and backups adds one entry to an activity log that only
+grows (V025, `storage_audit.py`), saved together with the decision. It names the key, not the
+person. **Activity log** in the console lists, checks and exports it; see
+[STORAGE_LAYER.md](STORAGE_LAYER.md#storage_auditpy).
+
 ## What carried over unchanged
 
 The API gateway and auth, the six-lane protocol bus (only the Rho lane carries traffic now),
-the audit ledger, the encrypted vault, cost tracking, observability, the desktop app and the console
+the agent audit tables, the encrypted vault, cost tracking, observability, the desktop app and the console
 shell are kept from theFactory v2.3.0.
 
 ## Branding and isolation from theFactory

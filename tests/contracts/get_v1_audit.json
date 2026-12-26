@@ -1,0 +1,155 @@
+{
+ "operation": "GET /v1/audit",
+ "cases": {
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "limit out of range": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "ctx": {
+       "ge": "number"
+      },
+      "input": "string",
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "newest first": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [
+     {
+      "action": "string",
+      "actor": "string",
+      "at": "string",
+      "detail": {
+       "$each": "number|string"
+      },
+      "hash": "string",
+      "key_id": "string",
+      "prev_hash": "string",
+      "production_id": "null|string",
+      "seq": "number"
+     }
+    ],
+    "next_before": "number"
+   }
+  },
+  "next page": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [
+     {
+      "action": "string",
+      "actor": "string",
+      "at": "string",
+      "detail": {
+       "$each": "boolean|number|string"
+      },
+      "hash": "string",
+      "key_id": "string",
+      "prev_hash": "string",
+      "production_id": "string",
+      "seq": "number"
+     }
+    ],
+    "next_before": "number"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "nothing found": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [],
+    "next_before": "null"
+   }
+  },
+  "one action": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [
+     {
+      "action": "string",
+      "actor": "string",
+      "at": "string",
+      "detail": {
+       "$each": {
+        "$any": [
+         "null|number|string",
+         {
+          "youtube_shorts": "string"
+         }
+        ]
+       }
+      },
+      "hash": "string",
+      "key_id": "string",
+      "prev_hash": "string",
+      "production_id": "string",
+      "seq": "number"
+     }
+    ],
+    "next_before": "null"
+   }
+  },
+  "one production": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [
+     {
+      "action": "string",
+      "actor": "string",
+      "at": "string",
+      "detail": {
+       "$each": {
+        "$any": [
+         "boolean|null|number|string",
+         {
+          "youtube_shorts": "string"
+         }
+        ]
+       }
+      },
+      "hash": "string",
+      "key_id": "string",
+      "prev_hash": "string",
+      "production_id": "string",
+      "seq": "number"
+     }
+    ],
+    "next_before": "null"
+   }
+  }
+ }
+}

@@ -7,7 +7,7 @@ folder without that ending is always a whole backup. API keys are not part of it
 Restoring checks every file against the manifest first, then adds the missing media, and
 replaces the database in one transaction: it either all changes or nothing does. The
 database as it was is saved as a backup of its own before that. Money stays spent: the
-spend recorded since the backup is kept.
+spend recorded since the backup is kept. The activity log is not rolled back either.
 
 A backup of the database alone is also made before an update changes the data
 (``before_update``, called by ``migrations.py``). Restoring one leaves all media in place.
@@ -29,7 +29,7 @@ from typing import Any, Final
 
 from shared_runtime.atomic_io import atomic_write_json
 
-from . import object_store, storage_jobs
+from . import object_store, storage_audit, storage_jobs
 from .settings import Settings
 from .storage_core import db_connect
 
@@ -145,7 +145,8 @@ def _check_fits(cur: Any, database: dict[str, Any]) -> dict[str, list[str]]:
             raise BackupError(
                 f"this backup does not fit this version of theStudio (table {item['table']})"
             )
-    if "job_id" not in known.get(_SPEND, []) or "studio_jobs" not in known:
+    needed = {"studio_jobs", *storage_audit.TABLES}
+    if "job_id" not in known.get(_SPEND, []) or needed - set(known):
         raise BackupError("theStudio has not finished updating its data; restore after that")
     return known
 
@@ -231,10 +232,31 @@ def _merge_spend(cur: Any, columns: list[str]) -> None:
     cur.execute(f"INSERT INTO {_SPEND} ({names}) SELECT {names} FROM kept_spend")  # nosec B608
 
 
+def _restored_log(cur: Any, folder: Path, database: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """The backup's own activity log; None for a backup from before there was one."""
+    item = next((t for t in database["tables"] if t["table"] == "studio_audit"), None)
+    if item is None:
+        return None
+    cur.execute("CREATE TEMP TABLE restored_audit (LIKE studio_audit) ON COMMIT DROP")
+    _copy_in(cur, "restored_audit", item["columns"], folder / "studio_audit.copy")
+    return storage_audit.read_rows(cur, "restored_audit")
+
+
+def _copy_in(cur: Any, table: str, columns: list[str], path: Path) -> None:
+    statement = f"COPY {_identifier(table)} ({_columns(columns)}) FROM STDIN"
+    with cur.copy(statement) as copy:
+        for block in _blocks(path):
+            copy.write(block)
+
+
 def _load_database(settings: Settings, folder: Path, database: dict[str, Any]) -> None:
-    """Replace every table's rows in one transaction, and keep the spend made since."""
+    """Replace every table's rows in one transaction, and keep the spend made since.
+
+    The activity log is never replaced: it goes on, with an entry that says what was restored.
+    """
     with db_connect(settings) as conn, conn.transaction(), conn.cursor() as cur:
         known = _check_fits(cur, database)
+        known = {t: cols for t, cols in known.items() if t not in storage_audit.TABLES}
         cur.execute(f"SET LOCAL lock_timeout = '{_LOCK_TIMEOUT}'")
         # Rows arrive table by table, so links between tables are checked by the backup's
         # own consistency, not row by row.
@@ -245,15 +267,13 @@ def _load_database(settings: Settings, folder: Path, database: dict[str, Any]) -
         storage_jobs.keep_maintenance(cur)
         cur.execute(f"TRUNCATE {_columns(list(known))}")
         for item in database["tables"]:
-            statement = (
-                f"COPY {_identifier(item['table'])} ({_columns(item['columns'])}) FROM STDIN"
-            )
-            with cur.copy(statement) as copy:
-                for block in _blocks(folder / f"{item['table']}.copy"):
-                    copy.write(block)
+            if item["table"] not in storage_audit.TABLES:
+                _copy_in(cur, item["table"], item["columns"], folder / f"{item['table']}.copy")
         _merge_spend(cur, known[_SPEND])
         storage_jobs.after_restore(cur)
         _move_counters(cur, known)
+        restored = _restored_log(cur, folder, database)
+        storage_audit.after_restore(cur, folder.parent.name, restored)
 
 
 def _move_counters(cur: Any, tables: dict[str, list[str]]) -> None:

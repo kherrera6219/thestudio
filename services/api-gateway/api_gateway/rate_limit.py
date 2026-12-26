@@ -23,14 +23,17 @@ def client_identifier(request: Request) -> str:
         digest = hmac.digest(settings.RATE_LIMIT_HMAC_KEY, api_key.encode("utf-8"), "sha256").hex()
         return f"api-key:{digest}"
 
+    return f"ip:{client_address(request)}"
+
+
+def client_address(request: Request) -> str:
+    """The caller's address; a proxy's word for it only when that proxy is trusted."""
     forwarded_for = (
         request.headers.get("x-forwarded-for", "") if settings.GATEWAY_TRUST_PROXY_HEADERS else ""
     )
     if forwarded_for:
-        client_ip = forwarded_for.split(",")[0].strip()
-    else:
-        client_ip = request.client.host if request.client is not None else "unknown"
-    return f"ip:{client_ip}"
+        return forwarded_for.split(",")[0].strip()
+    return request.client.host if request.client is not None else "unknown"
 
 
 async def check_rate_limit(

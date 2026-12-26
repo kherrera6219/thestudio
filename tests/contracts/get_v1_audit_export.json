@@ -1,0 +1,24 @@
+{
+ "operation": "GET /v1/audit/export",
+ "cases": {
+  "a signed file": {
+   "status": 200,
+   "content_type": "application/x-ndjson",
+   "body": "bytes"
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

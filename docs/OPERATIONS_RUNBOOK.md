@@ -162,6 +162,27 @@ again every 2 seconds (`SERVER_LOGIN_RETRY`) and refuses a query that waited 10 
 
 If it lasts, look at `docker compose ... ps` and the logs of `postgres`, `pgbouncer` and `redis`.
 
+## Activity log
+
+`studio_audit` holds who approved what. It is never pruned. **Activity log → Who approved what**
+checks it on every visit. If it says **Not verified**:
+
+1. Export the log and keep the file, also when it does not verify.
+2. Find out who can reach PostgreSQL with the owner's password. The studio itself has no way to
+   change an entry, but a database command, `scripts/restore_postgres.ps1` or a restored volume can.
+3. Compare with the container log. Every entry's number and hash is there:
+   `docker compose -f deploy/docker-compose.yaml logs orchestrator | grep "activity log"`.
+   The first number whose hash differs is where the change starts.
+
+The log goes on after that, and keeps saying what was wrong. "The seal was made with another
+secret" means that `APPROVAL_HMAC_SECRET` changed: the next entry seals the log again.
+
+Check an export with `python scripts/verify_audit_export.py <file> --seal <seal on the page>`.
+
+Not listed one by one: single model calls under a cap that was approved, such as the Producer
+chat. The spend record has those. The log proves which key was used, not which person; on one PC
+everyone at the console uses the same key.
+
 ## Audit tables and retention
 
 `llm_usage_events`, `agent_action_events` and the other audit tables are append-only.

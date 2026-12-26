@@ -50,6 +50,8 @@ Storage tests need PostgreSQL 16. Run as a non-root user and the fixture starts 
 (`host=... port=... user=postgres dbname=postgres`). Render tests need `ffmpeg` on `PATH`.
 `tests/services/test_live_job_recovery.py` kills and stops a real orchestrator during a sample shoot,
 starts it again and finishes the film (about 40 s).
+`test_activity_log.py` changes, removes and cuts off entries as the database's owner could, and
+counts one entry for each decision of a whole film. `test_request_log.py` reads the gateway's log.
 `test_stop_button.py` stops a film in every phase and compares the ledger with the bill of a
 fake provider; `test_render_cancel.py` looks for the FFmpeg processes themselves. `tests/services/test_idea_to_master.py` takes an idea to a finished film in sample mode; in CI it
 fails, and does not skip, when PostgreSQL or FFmpeg is missing.

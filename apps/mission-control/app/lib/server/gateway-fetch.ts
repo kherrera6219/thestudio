@@ -11,6 +11,7 @@ export type GatewayInit = {
   method: string;
   headers: Headers;
   body?: ArrayBuffer;
+  signal?: AbortSignal;
 };
 
 let agent: Agent | undefined;
@@ -22,6 +23,7 @@ export async function gatewayFetch(url: string, init: GatewayInit, dispatcher?: 
     method: init.method,
     headers: [...init.headers],
     body: init.body,
+    signal: init.signal,
     dispatcher: dispatcher ?? agent,
   };
   return (await undiciFetch(url, options)) as unknown as Response;

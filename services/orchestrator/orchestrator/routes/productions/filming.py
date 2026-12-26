@@ -203,7 +203,8 @@ class StopRequest(BaseModel):
     # Do not wait for clips that were already sent either: they are lost, and count at their
     # estimate.
     now: bool = False
-    requested_by: str = Field(default="operator", max_length=160)
+    # Accepted from older callers and not used: the key says who asked.
+    requested_by: str = Field(default="", max_length=160)
 
 
 @router.post("/internal/productions/{production_id}/stop")
@@ -224,7 +225,6 @@ async def stop_job(
         storage_jobs.request_stop,
         pid,
         now=payload.now,
-        by=payload.requested_by,
         step=activity.doing(pid),
     )
     if job is None:

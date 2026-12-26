@@ -40,6 +40,8 @@ from test_studio_qc import GOOD
 from test_studio_script import _model_script
 from test_studio_shoot import _Provider, _registry, storage  # noqa: F401
 
+from shared_runtime import audit_chain
+
 gateway = importlib.import_module("api_gateway.main")
 gateway_health = importlib.import_module("api_gateway.health")
 gateway_proxy = importlib.import_module("api_gateway.proxy")
@@ -211,6 +213,7 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
     monkeypatch.setenv("STUDIO_BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setenv("STUDIO_VIDEO_ROUTES", "")
     monkeypatch.setenv("OTEL_TRACING_ENABLED", "true")
+    monkeypatch.setenv("APPROVAL_HMAC_SECRET", "seals the log")
 
     # The gateway: its own keys, and the orchestrator in place of the network.
     for name, value in {
@@ -659,6 +662,25 @@ async def _studio_wide(api: _Api) -> None:
     await api("GET /v1/studio/benchmark", "two runs")
 
 
+async def _activity_log(api: _Api, pid: str) -> None:
+    listed = "GET /v1/audit"
+    page = await api(listed, "newest first", params={"limit": 3})
+    assert page["next_before"] and len(page["entries"]) == 3
+    await api(listed, "next page", params={"limit": 3, "before": page["next_before"]})
+    of_one = await api(listed, "one production", params={"production_id": pid})
+    assert {e["production_id"] for e in of_one["entries"]} == {pid}
+    found = await api(listed, "one action", params={"action": "film_approved"})
+    assert [e["production_id"] for e in found["entries"]] == [pid]
+    await api(listed, "nothing found", params={"action": "unheard-of"})
+    await api(listed, "limit out of range", status=422, params={"limit": 0})
+    await api(listed, "bad production id", status=400, params={"production_id": "bad id"})
+    change = {"slot_id": "XAI-API-KEY", "provider": "xai", "change": "add", "stage": "started"}
+    await api("POST /v1/audit/key-changes", "noted", status=201, json=change)
+    assert (await api("GET /v1/audit/verify", "whole"))["state"] == "verified"
+    exported = await api("GET /v1/audit/export", "a signed file")
+    assert audit_chain.check_export(exported)["problems"] == []
+
+
 async def _operations(api: _Api) -> None:
     for state in ("IDLE", "ACTIVE"):
         await orchestrator._upsert_agent_heartbeat(
@@ -764,6 +786,7 @@ async def _live_stream(api: _Api) -> None:
 
 
 BODIES: dict[str, Any] = {
+    "POST /v1/audit/key-changes": {"slot_id": "X", "change": "add", "stage": "started"},
     "POST /v1/maintenance/restore": {"name": "studio-backup-20200101-000000"},
     "POST /v1/operations/alerts/{alert_id}/state": {"state": "resolved"},
     "POST /v1/productions": {"title": "x"},
@@ -843,6 +866,8 @@ async def _maintenance(api: _Api) -> None:
     await api(restore, "started", status=202, json={"name": made["backups"][0]["name"]})
     await state.maintenance_task
     assert (await api(backups, "restored"))["job"]["status"] == "finished"
+    after = await api("GET /v1/audit/verify", "after a restore")
+    assert after["state"] == "verified", after
     pid = sp.list_productions(None)[0]["production_id"]
     shoot = storage_jobs.claim(orchestrator.SETTINGS, pid, "shoot", owner="another process")
     await api(restore, "a production is busy", status=409, json={"name": "x"})
@@ -858,12 +883,13 @@ async def _ask_everything(world: Any) -> _Api:
     transport = httpx.ASGITransport(gateway.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://gateway") as client:
         api = _Api(client, world.studio, world.redis)
-        await _from_idea_to_master(api)
+        pid = await _from_idea_to_master(api)
         await _stopped_runs(api)
         await _longer_scripts(api)
         await _a_feature(api, world.storage)
         await _old_data(api)
         await _studio_wide(api)
+        await _activity_log(api, pid)
         await _operations(api)
         await _errors(api)
         await _maintenance(api)

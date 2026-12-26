@@ -20,6 +20,10 @@ TAGS = [
         "name": "operations",
         "description": "Operator/console aggregate views across all agents, and the live stream.",
     },
+    {
+        "name": "audit",
+        "description": "The activity log: decisions by key, verification and a signed export.",
+    },
     {"name": "maintenance", "description": "Operator maintenance actions (diagnostics, backups)."},
 ]
 
@@ -33,6 +37,8 @@ def _openapi_tag_for_path(path: str) -> str:
         return "system"
     if path.startswith(("/v1/operations", "/v1/stream")):
         return "operations"
+    if path.startswith("/v1/audit"):
+        return "audit"
     if path.startswith("/v1/maintenance"):
         return "maintenance"
     return "productions"

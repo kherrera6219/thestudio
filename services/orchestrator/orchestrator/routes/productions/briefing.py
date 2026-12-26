@@ -8,10 +8,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ... import storage_productions as sp
 from ... import (
+    storage_audit,
     studio_intake,
 )
+from ... import storage_productions as sp
 from ...auth import AuthContext
 from ...studio import activity, producer, rights
 from ...studio.brief import normalize_brief
@@ -26,7 +27,8 @@ class BriefLockRequest(BaseModel):
     cost_cap_usd: float = Field(ge=0)
     # Optional: the server prices the brief itself and keeps the higher figure.
     cost_estimate_usd: float | None = Field(default=None, ge=0)
-    locked_by: str = Field(default="operator", max_length=160)
+    # Accepted from older callers and not used: the key says who locked it.
+    locked_by: str = Field(default="", max_length=160)
     # A written sign-off that lets a brief lock without a clear model rights review.
     rights_override_note: str | None = Field(default=None, max_length=2000)
 
@@ -218,7 +220,7 @@ async def lock_brief(
     if payload.rights_override_note:
         extra["rights_override"] = {
             "note": payload.rights_override_note.strip(),
-            "by": payload.locked_by,
+            "by": storage_audit.acting_as(),
         }
     return await call(
         request,
@@ -226,6 +228,5 @@ async def lock_brief(
         pid,
         cost_estimate_usd=total,
         cost_cap_usd=payload.cost_cap_usd,
-        locked_by=payload.locked_by,
         metadata=extra,
     )

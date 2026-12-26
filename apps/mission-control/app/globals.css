@@ -1900,6 +1900,10 @@ dd {
   font-size: 0.82rem;
 }
 
+.decision-check { margin: 8px 0; }
+.decision-entry .audit-entry-title { flex: 1 1 240px; white-space: normal; }
+.decision-entry .audit-entry-detail { margin-left: 0; }
+
 .audit-entry-skeleton {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);

@@ -6,7 +6,8 @@
  * `window.electronAPI.showSaveDialog(blob)` via the IPC bridge.
  */
 
-function triggerDownload(blob: Blob, filename: string): void {
+/** Save a file exactly as it came. */
+export function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;

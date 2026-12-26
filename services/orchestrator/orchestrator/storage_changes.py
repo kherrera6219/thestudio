@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from . import storage_audit
 from .settings import Settings
 from .storage_core import get_connection
 from .storage_productions import _lock_production_row
@@ -202,5 +203,17 @@ def apply_plan(
             WHERE production_id = %s
             """,
             (json.dumps(updates), production_id),
+        )
+        storage_audit.append(
+            cur,
+            "changes_agreed",
+            production_id=production_id,
+            detail={
+                "title": production["title"],
+                "plan_id": plan_id,
+                "agreed_usd": applied["agreed_usd"],
+                "changes": len(items),
+                "skipped": len(applied["skipped"]),
+            },
         )
     return applied

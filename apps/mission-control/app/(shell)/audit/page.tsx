@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
+import { DecisionsPanel } from "../../components/decisions-panel";
 import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { EmptyState, SystemMessage } from "../../components/status";
@@ -99,6 +100,7 @@ const PAGE_SIZE = 30;
 
 export default function AuditPage() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
+  const [productions, setProductions] = useState<StudioProduction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
@@ -113,20 +115,20 @@ export default function AuditPage() {
     setLoading(true);
     setError(null);
     try {
-      const [productions, alerts, events] = await Promise.allSettled([
+      const [films, alerts, events] = await Promise.allSettled([
         listStudioProductions(),
         listOperationsAlerts(50),
         listOperationsEvents(100),
       ]);
 
       const failed = [
-        productions.status === "rejected" ? "productions" : "",
+        films.status === "rejected" ? "productions" : "",
         alerts.status === "rejected" ? "alerts" : "",
         events.status === "rejected" ? "production changes" : "",
       ].filter(Boolean);
       setMissing(failed);
 
-      const productionList = productions.status === "fulfilled" ? productions.value : [];
+      const productionList = films.status === "fulfilled" ? films.value : [];
       const titles = new Map(productionList.map((p) => [p.production_id, p.title] as const));
       const productionEntries = productionList.map(productionToEntry);
       const alertEntries =
@@ -144,6 +146,7 @@ export default function AuditPage() {
         setError("All audit data sources are unavailable. Start the local runtime to populate this log.");
       }
 
+      setProductions(productionList);
       setEntries(all);
       setLastFetchAt(new Date().toISOString());
       setPage(0);
@@ -215,8 +218,10 @@ export default function AuditPage() {
     <div className="page shell-page">
       <PageHeader
         title="Activity log"
-        description="Every production change and alert, newest first."
+        description="Who approved what, and every production change and alert, newest first."
       />
+
+      <DecisionsPanel productions={productions} />
 
       <Panel
         title="Everything that happened"

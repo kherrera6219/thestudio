@@ -80,7 +80,6 @@ services:
       # --- observability ---
       LOG_LEVEL: WARNING
       LOG_FORMAT: json
-      AUDIT_LOG_ENABLED: "true"
       # Sample 10% of traces in prod to bound Jaeger volume / storage.
       OTEL_SAMPLING_RATIO: "0.1"
 

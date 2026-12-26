@@ -90,7 +90,7 @@ up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V023`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V025`), publishes the film
 playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Four
 background tasks run for its life: the runtime self-heal loop, the job keeper
@@ -122,7 +122,7 @@ A small read-only status page on 8280.
 ### Console (`apps/mission-control`)
 
 Next.js 16 app router. Screens: Home, Productions (and the production detail page),
-Screening, Agents, Protocol Bus, Alerts, Databases, Audit Log and Settings. The console
+Screening, Agents, Protocol Bus, Alerts, Databases, Activity log and Settings. The console
 proxies gateway calls through `app/api/gateway/[...path]`, keeps provider keys in an
 encrypted local vault (`app/api/vault`, AES-256-GCM with `MISSION_CONTROL_ADMIN_KEY`) and
 adds them to each studio request. `proxy.ts` checks the host header (DNS rebinding) and
@@ -231,7 +231,7 @@ effects when its key is present.
 
 | Store | Holds |
 |---|---|
-| PostgreSQL 16 (`ulr`, through PgBouncer) | Productions, scenes, shots, takes, assets, spend reservations, benchmark runs, film playbooks, agent heartbeats and action events, the LLM cost ledger, audit tables |
+| PostgreSQL 16 (`ulr`, through PgBouncer) | Productions, scenes, shots, takes, assets, spend reservations, the activity log (who approved what, chained and sealed), benchmark runs, film playbooks, agent heartbeats and action events, the LLM cost ledger, audit tables |
 | Object store (SeaweedFS, S3 API) | Media: references, takes, voice, music, effects, captions, masters, thumbnails |
 | Redis 8 (TLS) | The state stream for live updates, protocol bus streams, task locks |
 
@@ -242,7 +242,7 @@ Schema migrations are plain SQL files applied in order at startup
 (`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations,
 V017 benchmark runs, V018 the film playbooks, V019 text spending without a production,
 V020 spend records that outlive their production, V021 when a paid job was sent, V022 the
-running jobs and V023 the requests to stop them.
+running jobs, V023 the requests to stop them and V025 the activity log.
 Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 

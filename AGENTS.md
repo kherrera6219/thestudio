@@ -89,7 +89,13 @@ PR 10e.
   A person's stop (V023, `job_stop.py`) reaches every phase: call `job_stop.check()` before new
   work, wait with `job_stop.pause`, use `job_stop.all_done` instead of `asyncio.gather`, and
   never catch `BaseException` without raising it again. A stop never cancels a sent order.
-  Never put keys in `request_json`. Lock order: jobs, spend, rows.
+  Never put keys in `request_json`. Lock order: jobs, spend, rows, and the activity log last.
+- **Activity log:** every decision about money, films, keys or backups adds one entry with
+  `storage_audit.append` in the decision's own transaction, as its last statement (V025). A
+  status move by a person passes a `Decision` to `update_production`. Work outside the
+  database writes an entry before it and one after. Take who acted from
+  `storage_audit.acting_as()`, never from the request body, and never put keys in an entry. A
+  new action needs its words in `apps/mission-control/app/lib/decisions.ts`.
 - **Threads:** `asyncio.to_thread` is for database calls; use `work_pools.media` for media
   files and `work_pools.maintenance` for work of minutes.
 - **Roster:** the 38 studio roles in `studio/roster.py` are the only roster

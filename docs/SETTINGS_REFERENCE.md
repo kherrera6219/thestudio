@@ -109,7 +109,7 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 | `API_RATE_LIMIT_PER_MINUTE`, `API_READ_RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_WINDOW_SECONDS` | 120, 600, 60 | Rate limits |
 | `STUDIO_MAX_REQUEST_BYTES` | 2097152 | The largest request, in bytes. Used by the gateway, the orchestrator, the render worker and the console's proxy; more gets a 413 |
 | `STUDIO_MAX_SHOT_PLAN_BYTES` | 8388608 | The same for `PUT /internal/productions/{id}/shot-plan` in the orchestrator: a 10-hour film's shot plan is about 3.4 MB |
-| `RATE_LIMIT_HMAC_KEY` | required | Key for hashing rate-limit identities |
+| `RATE_LIMIT_HMAC_KEY` | required | Key for hashing rate-limit identities and the client address in the request log |
 | `CORS_ALLOW_ORIGINS` | console origin | Allowed browser origins |
 | `GATEWAY_STUDIO_TIMEOUT_SECONDS` | 600 | Wait for model-backed studio steps |
 | `GATEWAY_MEDIA_TIMEOUT_SECONDS` | 120 | Wait for asset content |
@@ -182,6 +182,7 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 
 | Field | Env var | Default | Description |
 |---|---|---|---|
+| (read by `storage_audit.py`) | `APPROVAL_HMAC_SECRET` | made by the installer | Seals and signs the activity log. Keep it: after a change, older entries can no longer be proven complete. Not set: `INTERNAL_SERVICE_API_KEY` is used |
 | `audit_retention_days` | `AUDIT_RETENTION_DAYS` | 90 | Retention for audit tables (`make prune-audit`) |
 
 `AUTO_TRANSITION_ENABLED`, `TRANSITION_STEP_SECONDS`, `INTAKE_STREAM` and
@@ -202,7 +203,7 @@ pipeline was removed.
 | Env var | What it does |
 |---|---|
 | `OTEL_TRACING_ENABLED`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_SAMPLING_RATIO` | Tracing to Jaeger; see [TRACING.md](TRACING.md) |
-| `LOG_LEVEL`, `LOG_FORMAT` | Logging |
+| `LOG_LEVEL`, `LOG_FORMAT` | Logging. The request log and the activity log's own lines are written at every level |
 | `PAGER_WEBHOOK_URL`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` | Monitoring stack |
 
 ## Less common settings

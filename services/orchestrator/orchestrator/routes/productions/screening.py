@@ -51,13 +51,15 @@ class RenderRequest(BaseModel):
 class ActReviewRequest(BaseModel):
     decision: str = Field(pattern="^(approve|changes)$")
     notes: str = Field(default="", max_length=4000)
-    reviewer: str = Field(default="operator", max_length=120)
+    # Accepted from older callers and not used: the key says who decided.
+    reviewer: str = Field(default="", max_length=120)
 
 
 class ReviewRequest(BaseModel):
     decision: str = Field(pattern="^(approve|changes)$")
     notes: str = Field(default="", max_length=4000)
-    reviewer: str = Field(default="operator", max_length=120)
+    # Accepted from older callers and not used: the key says who decided.
+    reviewer: str = Field(default="", max_length=120)
     master_asset_id: str | None = None
 
 
@@ -251,7 +253,6 @@ async def review_production(
         pid,
         decision=payload.decision,
         notes=payload.notes,
-        reviewer=payload.reviewer,
         master_asset_id=payload.master_asset_id,
     )
 
@@ -386,5 +387,4 @@ async def review_act(
         act,
         decision=payload.decision,
         notes=payload.notes,
-        reviewer=payload.reviewer,
     )

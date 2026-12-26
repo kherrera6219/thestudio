@@ -31,7 +31,8 @@ class ScriptRequest(BaseModel):
 
 class EstimateApproval(BaseModel):
     cost_cap_usd: float = Field(gt=0)
-    approved_by: str = Field(default="operator", max_length=160)
+    # Accepted from older callers and not used: the key says who approved.
+    approved_by: str = Field(default="", max_length=160)
 
 
 @router.post("/internal/productions/{production_id}/script", dependencies=[ONE_MODE_DEP])
@@ -173,5 +174,4 @@ async def approve_estimate(
         sp.approve_estimate,
         pid,
         cost_cap_usd=payload.cost_cap_usd,
-        approved_by=payload.approved_by,
     )

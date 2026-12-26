@@ -41,6 +41,7 @@ STUDIO_MIGRATIONS = (
     "V021_studio_spend_submission.sql",
     "V022_studio_jobs.sql",
     "V023_stop_requests.sql",
+    "V025_studio_audit.sql",
 )
 
 APP_PASSWORD = "a-password-for-tests"
@@ -368,7 +369,7 @@ def test_storage_production_lifecycle(db) -> None:
     locked = sp.lock_production_brief(None, pid, cost_estimate_usd=16, cost_cap_usd=25)
     assert locked["status"] == "brief_locked" and locked["brief_locked_at"]
     assert locked["cost_remaining_usd"] == 25.0
-    assert locked["metadata"]["brief_locked_by"] == "operator"
+    assert locked["metadata"]["brief_locked_by"] == "the studio"
     with pytest.raises(pr.ProductionError, match="only change while"):
         sp.update_production(None, pid, brief={"logline": "new"})
 

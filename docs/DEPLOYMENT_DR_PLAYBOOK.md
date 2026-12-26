@@ -165,6 +165,9 @@ can restore it. In the desktop app this is the way to make a backup. The command
 this section are for server installs and scheduled backups.
 
 A restore keeps the spending recorded since the backup, so the monthly cap still counts it.
+It does not roll the activity log back either: the log goes on and says what was restored. On a
+new PC the backup's own entries are added to the new log. `scripts/restore_postgres.ps1` works on
+the whole database and does replace the log; export it first.
 
 ### Media backups
 

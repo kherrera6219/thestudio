@@ -113,7 +113,15 @@ Promtail ships container logs to Loki; query them in Grafana under **Explore →
 {container="orchestrator"} |= "<production_id>"
 {container="render-worker"} |= "ERROR"
 {container="api-gateway"} |= "HTTP 5"
+{container="api-gateway"} |= "AUDIT request" |= "status=403"
 ```
+
+The gateway writes one `AUDIT request` line for every request, whatever `LOG_LEVEL` says:
+`request_id`, `method`, `route` (the pattern, such as `/v1/productions/{production_id}`),
+`status`, `duration_ms`, `actor`, `key_id`, `role`, `client` and `trace_id`. With
+`LOG_FORMAT=json` it is an object with `"audit": true`. `client` is a keyed hash: the same address
+gives the same value, and the address cannot be read from it. The orchestrator writes `AUDIT
+activity log` with the number and hash of each entry of the activity log.
 
 The desktop app also writes its own log to `%APPDATA%\theStudio Console\Logs\factory.log`.
 

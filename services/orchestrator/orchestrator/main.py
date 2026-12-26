@@ -605,10 +605,12 @@ async def metrics() -> Response:
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
+from .routes.audit import router as audit_router  # noqa: E402
 from .routes.internal import router as internal_router  # noqa: E402
 from .routes.operations import router as operations_router  # noqa: E402
 from .routes.productions import router as productions_router  # noqa: E402
 
+app.include_router(audit_router)
 app.include_router(internal_router)
 app.include_router(operations_router)
 app.include_router(productions_router)

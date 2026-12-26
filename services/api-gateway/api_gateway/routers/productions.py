@@ -206,7 +206,7 @@ def build_productions_router() -> APIRouter:
         auth.require_mutation_access(x_api_key=x_api_key, authorization=authorization)
         return await proxy.post_internal(
             f"/internal/productions/{_safe(production_id)}/review",
-            json_body={**body.model_dump(), "reviewer": "operator"},
+            json_body=body.model_dump(),
         )
 
     async def _post(path: str, body: dict[str, Any], *, slow: bool = False) -> Any:
@@ -263,7 +263,7 @@ def build_productions_router() -> APIRouter:
         _mutate(x_api_key, authorization)
         return await _post(
             f"/internal/productions/{_safe(production_id)}/lock-brief",
-            {**body.model_dump(exclude_none=True), "locked_by": "operator"},
+            body.model_dump(exclude_none=True),
         )
 
     @router.post("/v1/productions/{production_id}/script")
@@ -288,7 +288,7 @@ def build_productions_router() -> APIRouter:
         _mutate(x_api_key, authorization)
         return await _post(
             f"/internal/productions/{_safe(production_id)}/approve-estimate",
-            {**body.model_dump(), "approved_by": "operator"},
+            body.model_dump(),
         )
 
     @router.get("/v1/productions/{production_id}/changes")
@@ -427,7 +427,7 @@ def build_productions_router() -> APIRouter:
             raise HTTPException(status_code=422, detail="act must be between 1 and 20")
         return await _post(
             f"/internal/productions/{_safe(production_id)}/acts/{act}/review",
-            {**body.model_dump(), "reviewer": "operator"},
+            body.model_dump(),
         )
 
     @router.post("/v1/productions/{production_id}/cleanup")

@@ -7,7 +7,8 @@ by the ``LOG_FORMAT`` env var:
 - ``plain`` (default): human-readable one-line-per-record output
 - ``json``: one JSON object per record, suitable for log aggregators
 
-Log level comes from ``LOG_LEVEL`` (default ``INFO``).
+Log level comes from ``LOG_LEVEL`` (default ``INFO``). Audit lines (``audit_log``) are
+written at every level, in either format, and there is no setting that turns them off.
 
 Stdlib-only — no new dependency.
 """
@@ -17,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import sys
 from datetime import UTC, datetime
 from typing import Any
@@ -163,6 +165,76 @@ class PiiRedactingFormatter(logging.Formatter):
         return _redact_text(super().format(record))
 
 
+AUDIT_LOGGER_NAME = "thestudio.audit"
+_AUDIT_FIELDS = "audit_fields"
+_PLAIN_VALUE = re.compile(r"[A-Za-z0-9._:/{}()+-]+")
+
+
+def audit_log(event: str, **fields: Any) -> None:
+    """Write one audit line. The caller passes only what may be read by anyone with the logs.
+
+    Fields are written as they are, not redacted: a fingerprint or a hash looks like a key.
+    """
+    logging.getLogger(AUDIT_LOGGER_NAME).info(
+        "%s %s", event, _as_pairs(fields), extra={_AUDIT_FIELDS: {"event": event, **fields}}
+    )
+
+
+def _as_pairs(fields: dict[str, Any]) -> str:
+    """``method=GET status=200``; anything unusual is quoted, so a line stays one line."""
+    return " ".join(
+        f"{key}={text if _PLAIN_VALUE.fullmatch(text) else json.dumps(text)}"
+        for key, text in ((key, str(value)) for key, value in fields.items())
+    )
+
+
+class _AuditJsonFormatter(logging.Formatter):
+    def __init__(self, service_name: str) -> None:
+        super().__init__()
+        self._service_name = service_name
+
+    def format(self, record: logging.LogRecord) -> str:
+        fields = getattr(record, _AUDIT_FIELDS, {"event": record.getMessage()})
+        return json.dumps(
+            {
+                "ts": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
+                "level": record.levelname,
+                "logger": record.name,
+                "service": self._service_name,
+                "message": "audit",
+                "audit": True,
+                **fields,
+            },
+            default=str,
+        )
+
+
+class _StdoutHandler(logging.StreamHandler):
+    """Writes to what ``sys.stdout`` is now, not to what it was at startup."""
+
+    def __init__(self) -> None:
+        logging.Handler.__init__(self)
+
+    @property
+    def stream(self) -> Any:
+        return sys.stdout
+
+
+def _configure_audit(service_name: str, log_format: str) -> None:
+    handler = _StdoutHandler()
+    if log_format == "json":
+        handler.setFormatter(_AuditJsonFormatter(service_name))
+    else:
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s AUDIT %(message)s", datefmt="%Y-%m-%dT%H:%M:%S%z")
+        )
+    logger = logging.getLogger(AUDIT_LOGGER_NAME)
+    logger.handlers[:] = [handler]
+    logger.setLevel(logging.INFO)
+    # Its own way out, so the root logger's level and redaction do not apply.
+    logger.propagate = False
+
+
 def configure_logging(service_name: str) -> None:
     """Wire the root logger to stdout with either plain or JSON formatting.
 
@@ -189,3 +261,4 @@ def configure_logging(service_name: str) -> None:
         root.removeHandler(existing)
     root.addHandler(handler)
     root.setLevel(log_level)
+    _configure_audit(service_name, log_format)

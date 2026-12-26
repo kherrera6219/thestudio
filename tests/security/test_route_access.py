@@ -52,6 +52,7 @@ GATEWAY: dict[str, str] = {
         GET {P}/acts   GET {P}/bible   GET {P}/status-sheet   GET {P}/creative-record
         GET /v1/studio/spend   GET /v1/studio/providers   GET /v1/studio/benchmark
         GET /v1/studio/references
+        GET /v1/audit   GET /v1/audit/verify   GET /v1/audit/export
     """,
     "mutate": f"""
         POST /v1/operations/alerts/{{alert_id}}/state
@@ -59,6 +60,7 @@ GATEWAY: dict[str, str] = {
         POST {P}/script   POST {P}/approve-estimate   POST {P}/changes   POST {P}/apply-changes
         POST {P}/produce   POST {P}/stop   POST {P}/review   POST {P}/acts/{{act}}/review
         POST {P}/cleanup   POST /v1/studio/benchmark
+        POST /v1/audit/key-changes
     """,
     "admin": """
         POST /v1/maintenance/diagnostics   GET /v1/maintenance/backups
@@ -81,6 +83,7 @@ ORCHESTRATOR: dict[str, str] = {
         GET {Q}/creative-record
         GET /internal/studio/providers   GET /internal/studio/spend
         GET /internal/studio/benchmark   GET /internal/studio/references
+        GET /internal/audit   GET /internal/audit/verify   GET /internal/audit/export
     """,
     "mutate": f"""
         POST /internal/operations/alerts/{{alert_id}}/state
@@ -91,6 +94,7 @@ ORCHESTRATOR: dict[str, str] = {
         POST {Q}/shoot   POST {Q}/qc   POST {Q}/produce   POST {Q}/stop   POST {Q}/render
         POST {Q}/review   POST {Q}/changes   POST {Q}/apply-changes
         POST {Q}/acts/{{act}}/review   POST {Q}/cleanup   POST /internal/studio/benchmark
+        POST /internal/audit/key-changes
     """,
     "maintenance": """
         POST /internal/maintenance/diagnostics   GET /internal/maintenance/backups

@@ -164,7 +164,12 @@ SECRETS: dict[str, set[str]] = {
     | OPERATOR_KEYS
     | STORAGE_KEYS
     | {"MIGRATION_POSTGRES_URL", "POSTGRES_URL", "REDIS_URL"}
-    | {"PROTOCOL_BUS_API_KEY", "RENDER_WORKER_API_KEY", "ARTIFACT_SIGNING_KEY_PATH"},
+    | {
+        "APPROVAL_HMAC_SECRET",
+        "PROTOCOL_BUS_API_KEY",
+        "RENDER_WORKER_API_KEY",
+        "ARTIFACT_SIGNING_KEY_PATH",
+    },
     "render-worker": {"RENDER_C2PA_KEY_PATH", "RENDER_WORKER_API_KEY"},
     "api-gateway": OPERATOR_KEYS | {"OIDC_SHARED_SECRET", "RATE_LIMIT_HMAC_KEY", "REDIS_URL"},
     "protocol-bus-mcp": {"MCP_API_KEY", "REDIS_URL"},
@@ -219,6 +224,8 @@ def test_only_the_orchestrator_gets_the_ai_provider_keys() -> None:
                 found = [key for key in PROVIDER_KEYS if key in text]
                 assert not found, f"{name}: {service} gets {found}"
                 assert "_SERVICE_API_KEY" not in text.replace("INTERNAL_SERVICE_API_KEY", "")
+
+
 def test_the_running_studio_never_gets_the_owners_account_through_pgbouncer() -> None:
     services = yaml.safe_load(BASE_COMPOSE.read_text(encoding="utf-8"))["services"]
     bouncer, studio = services["pgbouncer"]["environment"], services["orchestrator"]["environment"]

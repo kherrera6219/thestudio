@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import (
+    storage_audit,
     storage_changes,
     storage_spend,
     studio_intake,
@@ -44,12 +45,17 @@ def add_note(settings: Any, production_id: str, notes: str) -> dict[str, Any]:
     entry = {
         "decision": "changes",
         "notes": notes.strip()[:4000],
-        "reviewer": "operator",
+        "reviewer": storage_audit.acting_as(),
         "master_asset_id": None,
         "at": datetime.now(UTC).isoformat(),
     }
     history = [*(production["metadata"].get("reviews") or []), entry]
-    return sp.update_production(settings, production_id, metadata={"reviews": history[-50:]})
+    return sp.update_production(
+        settings,
+        production_id,
+        metadata={"reviews": history[-50:]},
+        decision=sp.Decision("note_added", production["status"], {"notes": entry["notes"]}),
+    )
 
 
 def state(settings: Any, production_id: str) -> dict[str, Any]:

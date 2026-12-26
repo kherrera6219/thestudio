@@ -12,7 +12,7 @@ from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
 
 from . import auth, health, http_middleware, openapi_schema, settings
-from .routers import maintenance, stream
+from .routers import audit, maintenance, stream
 from .routers.operations import build_operations_router
 from .routers.productions import build_productions_router
 from .routers.system import build_system_router
@@ -94,3 +94,4 @@ app.include_router(stream.router)
 app.include_router(build_operations_router())
 app.include_router(build_productions_router())
 app.include_router(maintenance.router)
+app.include_router(audit.router)

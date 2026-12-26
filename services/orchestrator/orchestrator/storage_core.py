@@ -236,6 +236,7 @@ _DIAGNOSTIC_TABLES: tuple[str, ...] = (
     "production_takes",
     "production_assets",
     "studio_spend_reservations",
+    "studio_audit",
     "studio_benchmark_runs",
     "knowledge_packs",
     "knowledge_revisions",
