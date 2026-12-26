@@ -1,8 +1,8 @@
 # theStudio — Error Codes
 
 Document number: TS-3.05
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, operators, and support
 
@@ -26,8 +26,10 @@ no studio code raises yet.
 | 503 | `StorageUnavailable` (object store), `RenderUnavailable` (render worker down), or no provider key | text | Check `/health`, start the missing service or add the key in the vault |
 
 Running `/produce` again after a 502 or 503 is safe: finished shots and passes are
-skipped, and a reservation is released when a paid call fails before it is charged
-(`ProviderCharged` keeps it when the provider charged anyway).
+skipped. It may cost money again: a paid call is free only when it was never sent or the
+provider clearly turned it down (`ProviderNotCharged`: a 4xx, a rate limit, no connection).
+Any other failure after sending counts at its estimate, or at its price when that is known
+(`ProviderCharged`).
 
 ## Render worker errors
 

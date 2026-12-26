@@ -17,6 +17,7 @@ from .config import (
     PROMPT_GUARD_BLOCK_ENABLED,
     PROMPT_GUARD_BLOCK_LEVEL,
     current_agent_id,
+    current_route,
 )
 from .health import (
     _record_provider_health,
@@ -98,6 +99,7 @@ async def _call_provider(
     backend = getattr(_pkg(), _BACKENDS[normalized])
     started = time.perf_counter()
     result: dict[str, Any] | None = None
+    route = current_route.set((normalized, model))
     try:
         result = cast(
             "dict[str, Any] | None",
@@ -105,6 +107,7 @@ async def _call_provider(
         )
         return result
     finally:
+        current_route.reset(route)
         elapsed_seconds = time.perf_counter() - started
         answered = isinstance(result, dict)
         try:

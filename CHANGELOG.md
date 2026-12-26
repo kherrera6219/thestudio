@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.16
-Last updated: 2026-12-25
+Document version: 2.17
+Last updated: 2026-12-26
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Spending counts from the moment a job is sent (2026-12-26)
+
+- **A paid job that is cancelled or lost after it was sent now counts at its estimate.** It used to be released as if nothing was spent. Only a job that was never sent, or that the provider clearly turned down (a refusal, a 4xx, a rate limit), is free. A server error (5xx), or a video job that xAI reports as failed without a price, counts too.
+- **A video xAI made and then withheld counts at its price**, also when a rewritten prompt gives a usable one.
+- **Writing and review calls that time out, lose the connection or are cancelled after they were sent count at their estimate**, each attempt on its own. Failed connections and error answers stay free.
+- A cancelled job finishes writing its spend record before it stops.
+- Database migration V021: a spend record says when the job was sent, to which provider and under which id.
 
 ### Code clean-up (2026-12-25)
 
