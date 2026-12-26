@@ -1,13 +1,14 @@
 # Current TODO
 
 Document number: TS-0.08
-Document version: 2.8
-Last updated: 2026-12-25
+Document version: 2.9
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
 The active list for theStudio. theFactory's last list is archived at
-[archive/factory-era/CURRENT_TODO_FACTORY_2026-12-19.md](archive/factory-era/CURRENT_TODO_FACTORY_2026-12-19.md).
+`docs/archive/factory-era/CURRENT_TODO_FACTORY_2026-12-19.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## Now
@@ -39,5 +40,4 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 - [ ] Platform uploads (publishing is manual for now).
 - [ ] Lip sync beyond what the video model's own audio gives.
-- [ ] Migrate Postgres 16 to 17 or newer (needs a dump and restore), and replace Jaeger 1.x,
-      which is out of support.
+- [ ] Migrate Postgres 16 to 17 or newer (needs a dump and restore).

@@ -21,7 +21,7 @@ This mapping links theStudio's controls to machine-checkable and document eviden
 
 Evidence artifact generation:
 - Production control status: `python scripts/production_review_audit.py --json`
-- Reliability evidence: `docs/evidence/reliability_qualification_baseline_2026-06-26.json` and `docs/evidence/reliability_qualification_baseline_*.json`
+- Reliability evidence: `make reliability` writes `docs/evidence/reliability_qualification_baseline_*.json`; the speed test keeps its report with every CI run
 - CI attestation artifacts: `reports/promotion-decision*.json`
 
-Evidence files under `docs/evidence/` dated before 2026-12-20 were produced by theFactory (missions, agent canaries, brownfield benchmarks) and describe software that theStudio no longer contains.
+theFactory's evidence was removed on 2026-12-26 because it describes software that theStudio no longer contains; see [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md#documents-that-left-the-tree).

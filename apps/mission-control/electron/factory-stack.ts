@@ -32,6 +32,17 @@ export const SERVICE_IMAGES = [
   "mission-control",
 ] as const;
 
+/** Services that only run when COMPOSE_PROFILES names their profile, and that profile. */
+export const OPTIONAL_SERVICES: Record<string, string> = { jaeger: "tracing", dashboard: "dashboard" };
+
+/** The optional services that these settings (backend.env) do not ask for. */
+export function unusedServices(backend: Record<string, string>): string[] {
+  const asked = (backend.COMPOSE_PROFILES ?? "").split(",").map((name) => name.trim());
+  return Object.entries(OPTIONAL_SERVICES)
+    .filter(([, profile]) => !asked.includes(profile) && !asked.includes("*"))
+    .map(([service]) => service);
+}
+
 export type StackPaths = {
   /** Directory holding docker-compose.yaml and docker-compose.installer.yaml. */
   deployDir: string;
@@ -55,8 +66,8 @@ export function publishedImage(name: string, tag: string, registry = DEFAULT_IMA
 }
 
 /** Every image a first run pulls, in the order the progress window shows. */
-export function imagesToPull(tag: string, registry = DEFAULT_IMAGE_REGISTRY): string[] {
-  return SERVICE_IMAGES.map((name) => publishedImage(name, tag, registry));
+export function imagesToPull(tag: string, unused: string[] = [], registry = DEFAULT_IMAGE_REGISTRY): string[] {
+  return SERVICE_IMAGES.filter((name) => !unused.includes(name)).map((name) => publishedImage(name, tag, registry));
 }
 
 /**
@@ -150,6 +161,17 @@ export function composeBase(paths: StackPaths): string[] {
   ];
 }
 
+/** Compose leaves out what a profile switches off, also when it stops or removes. This names all. */
+const EVERY_PROFILE = Object.values(OPTIONAL_SERVICES).flatMap((profile) => ["--profile", profile]);
+
+/**
+ * Removes the containers of optional services that nobody asked for: an earlier version
+ * always ran them, and `up --remove-orphans` does not see them. Their images stay.
+ */
+export function removeUnused(paths: StackPaths, unused: string[]): string[][] {
+  return unused.length ? [[...composeBase(paths), ...EVERY_PROFILE, "rm", "--stop", "--force", ...unused]] : [];
+}
+
 export type StackAction = "up" | "stop" | "down" | "purge";
 
 /**
@@ -174,12 +196,12 @@ export function stackCommands(
     case "up":
       return [[...base, "up", "-d", "--no-build", "--remove-orphans"]];
     case "stop":
-      return [[...base, "stop"]];
+      return [[...base, ...EVERY_PROFILE, "stop"]];
     case "down":
-      return [[...base, "down", "--remove-orphans"]];
+      return [[...base, ...EVERY_PROFILE, "down", "--remove-orphans"]];
     case "purge":
       return [
-        [...base, "down", "--volumes", "--remove-orphans"],
+        [...base, ...EVERY_PROFILE, "down", "--volumes", "--remove-orphans"],
         ...[...imagesToPull(tag), ...exactImages, ...SERVICE_IMAGES.map(keptImage)]
           .map((image) => ["image", "rm", "--force", image]),
       ];

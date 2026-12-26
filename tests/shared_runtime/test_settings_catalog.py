@@ -172,7 +172,8 @@ def _example() -> dict[str, tuple[bool, str]]:
 
 def test_the_example_file_agrees_with_the_definitions() -> None:
     passed = set(re.findall(r"\$\{([A-Z0-9_]+)", "".join(_compose().values())))
-    addresses = {"REDIS_URL", "POSTGRES_URL", "MIGRATION_POSTGRES_URL"}
+    # COMPOSE_PROFILES is read by Compose itself.
+    addresses = {"COMPOSE_PROFILES", "REDIS_URL", "POSTGRES_URL", "MIGRATION_POSTGRES_URL"}
     for name, (active, value) in _example().items():
         assert is_known(name), f".env.example has {name}, which nobody reads"
         if name not in SETTINGS:

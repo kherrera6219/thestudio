@@ -96,7 +96,13 @@ logger.info("shot submitted", extra={"trace_id": current_trace_id()})
 
 ## Jaeger UI
 
-In the default `docker compose up` environment, Jaeger runs at:
+Jaeger is optional. Put `COMPOSE_PROFILES=tracing` in `.env` and start the stack; without it, nothing
+keeps the traces. The services find out by themselves (`shared_runtime/trace_export.py`): when nobody
+answers at the address, a batch is dropped without an error, and a minute later they look again. So
+Jaeger can be started and stopped at any time, and `OTEL_TRACING_ENABLED` can stay on. The Health page
+says nothing about tracing that is not installed.
+
+It then runs at:
 
 - **Trace collector (OTLP HTTP):** `http://jaeger:4318` (in-network) / `http://localhost:4418` (host)
 - **Jaeger UI:** `http://localhost:16786` (host ports need `docker-compose.ports.yaml`, which `make up` adds)

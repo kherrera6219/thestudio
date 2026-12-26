@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from prometheus_client import REGISTRY, Counter, Gauge, Histogram
@@ -43,7 +44,7 @@ LLM_FALLBACK_TOTAL = _get_metric("llm_fallback_total") or Counter(
 # Production lifecycle metrics
 #
 # Status moves are recorded where they are written (storage_productions); the
-# heartbeat loop refreshes the active gauge from the database every cycle, so it
+# heartbeat loop refreshes the active gauge from the database, so it
 # stays right across restarts.
 # ---------------------------------------------------------------------------
 
@@ -94,15 +95,10 @@ def record_production_transition(*, from_status: str | None, to_status: str) -> 
         LOGGER.warning("failed to record production transition metric", exc_info=True)
 
 
-def set_active_productions(productions: list[dict]) -> None:
-    """Set the open-productions gauge from a fresh list. Never raises."""
+def set_active_productions(counts: Mapping[str, int]) -> None:
+    """Set the open-productions gauge from fresh counts by status. Never raises."""
     try:
-        counts = dict.fromkeys(PRODUCTION_STATUSES, 0)
-        for production in productions:
-            status = str(production.get("status") or "")
-            if status in counts:
-                counts[status] += 1
-        for status, count in counts.items():
-            PRODUCTIONS_ACTIVE.labels(status=status).set(count)
+        for status in PRODUCTION_STATUSES:
+            PRODUCTIONS_ACTIVE.labels(status=status).set(counts.get(status, 0))
     except Exception:
         LOGGER.warning("failed to set the active productions metric", exc_info=True)

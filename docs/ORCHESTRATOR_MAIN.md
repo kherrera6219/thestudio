@@ -37,7 +37,7 @@ Startup, in order:
    have their own pools).
 2. `readiness.initialize_app_state(app)`.
 3. `storage.init_connection_pool(settings)` (failure is logged; readiness stays false).
-4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V029`, publish the film playbooks
+4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V030`, publish the film playbooks
    and note changed spending settings in the activity log (a failure is logged and startup goes on).
 5. `run_provider_preflight(settings)`.
 6. `load_prompt_assets()` into the prompt registry (theStudio ships no asset files).
@@ -50,7 +50,7 @@ Shutdown, on SIGTERM:
    6 more seconds, and recorded as `interrupted` ("theStudio was shut down"). Money already
    sent out counts as for a crash.
 3. uvicorn gets the signal and closes requests (3 seconds, `--timeout-graceful-shutdown`).
-4. The background tasks end, then Redis and, last, the connection pool are closed.
+4. The background tasks end, then Redis, the shared connections and, last, the connection pool are closed.
 
 All of it fits in the 60 seconds of `stop_grace_period`. A second SIGTERM ends the grace time;
 Ctrl-C has none. A backup or restore test ends at its next file; what it had begun is cleared away
@@ -64,7 +64,7 @@ step fails open: a missing dependency leaves readiness false and the self-heal l
 | Task | Where | What it does |
 |---|---|---|
 | `runtime_self_heal_loop` | `runtime.py` | Every 2 s, asks Redis and the database whether they answer and sets `redis_ready` and `db_ready` to match; applies the schema when it has not been. After an outage it replaces the pooled connections before it reports ready |
-| `agent_heartbeat_loop` | `heartbeat_service.py` | Every `AGENT_HEARTBEAT_INTERVAL_SECONDS`, reads the productions, works out each role's state and work from `studio/workload.py`, writes heartbeats to PostgreSQL and the Redis state stream |
+| `agent_heartbeat_loop` | `heartbeat_service.py` | Every `AGENT_HEARTBEAT_INTERVAL_SECONDS`, asks which jobs run, works out each role's state and work from `studio/workload.py` and writes it to the Redis state stream; to PostgreSQL only when something changed, else every 15 s |
 | `JobKeeper.run` | `job_keeper.py` | Every 10 s renews the leases (60 s) of the jobs held here; at startup and every 15 s closes jobs whose lease ran out; every 2 s looks whether another process was asked to stop a job held here |
 | `protocol_bus_consumer_loop` | `main.py` | Tails the `rho` lane (traffic control: backs off text model concurrency on provider `429` bursts) and restarts on failure |
 

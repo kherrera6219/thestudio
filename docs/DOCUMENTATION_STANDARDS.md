@@ -1,8 +1,8 @@
 # Documentation Standards
 
 Document number: TS-6.06
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical  
 Audience: Operators, developers, maintainers, and auditors
 
@@ -47,9 +47,7 @@ theStudio uses a Diataxis-aligned information architecture:
 - `docs/runbooks/`
   - operational procedures and incident guides
 - `docs/evidence/`
-  - test, audit, and release qualification evidence
-- `docs/archive/`
-  - superseded historical material retained for traceability
+  - the qualification results that the release checks read; nothing older
 
 ## Required Metadata for Canonical Docs
 
@@ -89,12 +87,11 @@ the file. `Audience` is required for documents under `docs/` and recommended els
   version without a history row.
 - **Scope.** Root documents (README, AGENTS, CHANGELOG, CLA, CODE_OF_CONDUCT, CONTRIBUTING,
   MIGRATION, SECURITY), the console and C2PA READMEs, and everything under `docs/` except
-  `archive/`, `evidence/`, `openapi/` and the generated `REPOSITORY_BUILD_MAP_*.md`.
+  `evidence/`, `openapi/` and the generated `REPOSITORY_BUILD_MAP_*.md`.
 
 ## Scope and Exceptions
 
-- Evidence notes under `docs/evidence/`, archive contents under `docs/archive/` and generated
-  repository maps under `docs/REPOSITORY_BUILD_MAP_*.md` keep their own historical or
+- Evidence under `docs/evidence/` and generated repository maps under `docs/REPOSITORY_BUILD_MAP_*.md` keep their own historical or
   generated metadata and are not numbered.
 - When a document is intentionally historical but still kept in the live docs tree, mark
   `Status` as `Historical` (for example TS-7.06, the security alert record).
@@ -132,8 +129,8 @@ For theStudio, the minimum current diagram set is:
   reference to use in other documents and in reviews.
 - Historical snapshots, audit outputs and point-in-time evidence may keep date-stamped
   filenames.
-- Material superseded by a current document moves to `docs/archive/` instead of staying in
-  the live documentation tree, and its number is retired.
+- Material superseded by a current document is deleted: git keeps it. It does not stay in
+  the documentation tree, and its number is retired.
 
 ## Review and Update Rules
 
@@ -144,17 +141,16 @@ For theStudio, the minimum current diagram set is:
 
 ## Archive Policy
 
-Move documentation into `docs/archive/` when any of the following are true:
+The tree holds fewer than 100 current files; `scripts/validate_documentation.py` checks it. There is
+no archive folder: git history is the archive. Delete a document when any of the following are true:
 
 - the document is superseded by a canonical stable document
 - it is a dated audit, todo list, wireframe log, or temporary planning artifact no longer used as the live source of truth
 - it is imported source material such as `.docx`, raw notes, or legacy specification bundles
 
-Archive moves must preserve:
-
-- original filename
-- original date where present
-- enough path context to understand where the file came from
+When you delete one, say so in its row of [DOCUMENT_HISTORY.md](DOCUMENT_HISTORY.md), and for a
+whole folder write the last commit that had it in
+[DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md#documents-that-left-the-tree).
 
 ## Validation Workflow
 

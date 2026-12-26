@@ -7,10 +7,11 @@ import {
   imagesToPull,
   localImageCandidates,
   parsePullProgress,
+  unusedServices,
 } from "./factory-stack";
 import { askDocker, runDocker } from "./docker";
 import { ManifestProblem, exactRef, manifestOverlay, type ImageManifest } from "./image-manifest";
-import { appBuild, imageTag, imagesOverlayPath, releaseImages } from "./installation";
+import { appBuild, imageTag, imagesOverlayPath, readEnv, releaseImages } from "./installation";
 import { logLine } from "./logs";
 import type { RunResult } from "./run-command";
 import {
@@ -76,10 +77,12 @@ async function pullImage(image: string, imgProgressText: string, fraction: numbe
  */
 async function ensureExactImages(manifest: ImageManifest): Promise<boolean> {
   const has = async (ref: string) => (await askDocker(["image", "inspect", "--format", "{{.Id}}", ref])).code === 0;
-  for (const [index, image] of manifest.images.entries()) {
+  const unused = unusedServices(readEnv());
+  const images = manifest.images.filter(({ service }) => !unused.includes(service));
+  for (const [index, image] of images.entries()) {
     const ref = exactRef(image);
-    const fraction = index / manifest.images.length;
-    const text = `Image ${index + 1} of ${manifest.images.length}`;
+    const fraction = index / images.length;
+    const text = `Image ${index + 1} of ${images.length}`;
     if (await has(ref)) {
       stepReport("images", `${text} already present.`, fraction, `present: ${ref}`);
       continue;
@@ -94,8 +97,8 @@ async function ensureExactImages(manifest: ImageManifest): Promise<boolean> {
   const overlay = imagesOverlayPath();
   fs.writeFileSync(`${overlay}.partial`, manifestOverlay(manifest));
   fs.renameSync(`${overlay}.partial`, overlay);
-  stepReport("images", `All ${manifest.images.length} images ready.`, 1,
-    `all ${manifest.images.length} images have the fingerprints of release ${manifest.version}`);
+  stepReport("images", `All ${images.length} images ready.`, 1,
+    `all ${images.length} images have the fingerprints of release ${manifest.version}`);
   return true;
 }
 
@@ -106,7 +109,7 @@ async function ensureExactImages(manifest: ImageManifest): Promise<boolean> {
  */
 export async function ensureImages(): Promise<boolean> {
   const tag = imageTag();
-  const images = imagesToPull(tag);
+  const images = imagesToPull(tag, unusedServices(readEnv()));
   const build = appBuild();
   const localOnly = localImagesForced(process.env);
   if (!localOnly) {

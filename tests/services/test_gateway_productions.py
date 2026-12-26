@@ -84,7 +84,7 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
     monkeypatch.setattr(
         gateway_proxy,
         "create_internal_client",
-        lambda timeout: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        lambda timeout, **_: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
     )
     ok = client.get("/v1/productions/p1/assets/a1/content")
     assert ok.status_code == 200 and ok.content == b"....ftyp"
@@ -319,7 +319,7 @@ def test_errors_keep_their_details_and_a_slow_step_is_not_an_outage(monkeypatch)
     monkeypatch.setattr(
         gateway_proxy,
         "create_internal_client",
-        lambda timeout: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        lambda timeout, **_: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
     )
     monkeypatch.setattr(gateway_auth, "require_mutation_access", lambda **_kwargs: None)
     client = TestClient(gateway.app)

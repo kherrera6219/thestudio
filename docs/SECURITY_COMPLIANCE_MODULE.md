@@ -10,7 +10,8 @@ theFactory's `security_compliance.py` scanned generated **code** for secrets and
 APIs before a mission could complete, and its sandbox ran that code in locked-down
 containers. Both were removed with the software pipeline: theStudio generates media, not
 code. theFactory's description is archived at
-[archive/factory-era/SECURITY_COMPLIANCE_MODULE.md](archive/factory-era/SECURITY_COMPLIANCE_MODULE.md).
+`docs/archive/factory-era/SECURITY_COMPLIANCE_MODULE.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 This document lists the controls that gate a production instead.
 
 ## Content controls

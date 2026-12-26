@@ -43,7 +43,7 @@ ROOT_DOCUMENTS = (
     "apps/mission-control/README.md",
     "deploy/c2pa/README.md",
 )
-SKIP_DIR_NAMES = {"archive", "evidence", "openapi", "phases"}
+SKIP_DIR_NAMES = {"evidence", "openapi"}
 # Generated files carry their own date-based header and are listed separately.
 GENERATED_PREFIXES = ("REPOSITORY_BUILD_MAP_",)
 

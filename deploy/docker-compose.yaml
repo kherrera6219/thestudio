@@ -236,7 +236,10 @@ services:
       retries: 5
       start_period: 30s
 
+  # Optional: keeps how long each step took. Start it with COMPOSE_PROFILES=tracing. Without
+  # it the services drop their traces quietly.
   jaeger:
+    profiles: ["tracing"]
     <<: [*common-service, *data-service-hardening]
     # Without arguments it keeps traces in memory and takes OTLP on 4317 and 4318.
     image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
@@ -593,7 +596,10 @@ services:
     mem_limit: 768m
     cpus: 0.75
 
+  # Optional: the plain status page from before the console had a Health page. Start it with
+  # COMPOSE_PROFILES=dashboard, or both with COMPOSE_PROFILES=tracing,dashboard.
   dashboard:
+    profiles: ["dashboard"]
     <<: [*common-service, *runtime-service-hardening, *readonly-service-hardening]
     build:
       context: ..

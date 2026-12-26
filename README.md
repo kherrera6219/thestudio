@@ -1,6 +1,6 @@
 <!--
 Document number: TS-0.01
-Document version: 3.3
+Document version: 3.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Everyone
@@ -219,7 +219,7 @@ S3-compatible object storage.
 | `services/orchestrator` | Productions, Producer intake, writing, shoot, QC, sound, spend and operations |
 | `services/render-worker` | FFmpeg masters on the internal-only `render-net` |
 | `services/protocol-bus-mcp` | Typed Redis protocol lanes for agent events |
-| `services/dashboard` | Small status dashboard |
+| `services/dashboard` | Small status dashboard (optional) |
 | `apps/mission-control` | The console (Next.js), also packaged as the Windows desktop app |
 
 The console is on port 3200 and the API gateway on 8200, on this machine only. `make up` also

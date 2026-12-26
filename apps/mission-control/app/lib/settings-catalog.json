@@ -780,6 +780,10 @@
    "kind": "text",
    "default": "../output"
   },
+  "COMPOSE_PROFILES": {
+   "kind": "text",
+   "default": ""
+  },
   "COMPOSE_PROJECT_DIR": {
    "kind": "text",
    "default": ""

@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 3.1
+Document version: 3.2
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -279,6 +279,7 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 | `ELECTRON_DEV` | on or off | `off` | Run the app against `npm run dev` | desktop | no | 2.3.0 |
 | `ELECTRON_E2E` | on or off | `off` | The app runs under Playwright | desktop | no | 2.3.0 |
 | `MISSION_OUTPUT_HOST_ROOT` | text | `../output` | Host folder mounted at `/app/output`; the app sets it | compose, desktop | yes | 2.3.0 |
+| `COMPOSE_PROFILES` | text | empty | Optional parts to run: `tracing` (Jaeger), `dashboard` (the old status page) | compose, desktop | no | 2.3.0 |
 | `COMPOSE_PROJECT_DIR` | text | empty | The app's `deploy` folder; it sets it | desktop | no | 2.3.0 |
 | `FACTORY_IMAGE_TAG` | text | `latest` | Release of the images; the app sets its own version at every start | compose, desktop | yes | 2.3.0 |
 | `FACTORY_IMAGE_REGISTRY` | text | `ghcr.io/kherrera6219` | Registry of the images | compose, desktop | yes | 2.3.0 |

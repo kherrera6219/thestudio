@@ -79,24 +79,16 @@ def test_production_self_loop_is_not_counted() -> None:
 
 
 def test_active_productions_gauge_counts_open_statuses() -> None:
-    orchestrator_metrics.set_active_productions(
-        [
-            {"status": "draft"},
-            {"status": "in_production"},
-            {"status": "in_production"},
-            {"status": "delivered"},
-            {"status": None},
-        ]
-    )
+    orchestrator_metrics.set_active_productions({"draft": 1, "in_production": 2, "delivered": 1})
     assert _gauge_value(orchestrator_metrics.PRODUCTIONS_ACTIVE, status="draft") == 1
     assert _gauge_value(orchestrator_metrics.PRODUCTIONS_ACTIVE, status="in_production") == 2
     assert _gauge_value(orchestrator_metrics.PRODUCTIONS_ACTIVE, status="in_review") == 0
-    orchestrator_metrics.set_active_productions([])
+    orchestrator_metrics.set_active_productions({})
     assert _gauge_value(orchestrator_metrics.PRODUCTIONS_ACTIVE, status="in_production") == 0
 
 
 def test_production_metrics_never_raise() -> None:
-    orchestrator_metrics.set_active_productions([object()])  # type: ignore[list-item]
+    orchestrator_metrics.set_active_productions(object())  # type: ignore[arg-type]
     orchestrator_metrics.record_production_transition(from_status=None, to_status="???")
 
 

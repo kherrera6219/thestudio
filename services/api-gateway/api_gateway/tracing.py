@@ -28,13 +28,14 @@ def configure_tracing(app: Any, *, service_name: str) -> bool:
 
     try:
         from opentelemetry import trace
-        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
         from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
         from opentelemetry.sdk.resources import Resource
         from opentelemetry.sdk.trace import TracerProvider
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
         from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
+
+        from shared_runtime.trace_export import QuietExporter
     except Exception as exc:
         LOGGER.warning("tracing disabled (dependencies unavailable): %s", exc)
         return False
@@ -45,7 +46,7 @@ def configure_tracing(app: Any, *, service_name: str) -> bool:
     provider = trace.get_tracer_provider()
     if not isinstance(provider, TracerProvider):
         provider = TracerProvider(resource=resource, sampler=sampler)
-        provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
+        provider.add_span_processor(BatchSpanProcessor(QuietExporter(endpoint)))
         trace.set_tracer_provider(provider)
 
     try:

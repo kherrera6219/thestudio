@@ -6,8 +6,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOCS_ROOT = REPO_ROOT / "docs"
-SKIP_DIR_NAMES = {"archive", "evidence", "openapi", "phases"}
+SKIP_DIR_NAMES = {"evidence", "openapi"}
 SKIP_NAME_PREFIXES = ("ADR_", "REPOSITORY_BUILD_MAP_")
+MOST_FILES = 100
 REQUIRED_METADATA = (
     "Document version:",
     "Last updated:",
@@ -31,10 +32,19 @@ def current_source_docs() -> list[Path]:
 def markdown_files_for_link_check() -> list[Path]:
     paths = [REPO_ROOT / "README.md"]
     for path in DOCS_ROOT.rglob("*.md"):
-        if any(part in {"archive", "phases"} for part in path.relative_to(DOCS_ROOT).parts):
-            continue
         paths.append(path)
     return sorted(paths)
+
+
+def validate_size(root: Path = DOCS_ROOT) -> list[str]:
+    """Only current documents are in the tree; git history is the archive."""
+    files = [path for path in root.rglob("*") if path.is_file()]
+    if len(files) < MOST_FILES:
+        return []
+    return [
+        f"docs: {len(files)} files, and fewer than {MOST_FILES} are allowed; delete what is no "
+        "longer true (docs/DOCUMENTATION_STANDARDS.md, Archive Policy)"
+    ]
 
 
 def validate_metadata(path: Path) -> list[str]:
@@ -187,7 +197,7 @@ def validate_document_index() -> list[str]:
 
 
 def main() -> int:
-    failures: list[str] = []
+    failures: list[str] = validate_size()
 
     for path in current_source_docs():
         for error in validate_metadata(path):

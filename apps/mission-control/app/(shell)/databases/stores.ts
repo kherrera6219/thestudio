@@ -86,7 +86,7 @@ export function buildCards(summary: OperationsSummary | null, health: GatewayHea
       ready: runtimeFlag(summary, "jaeger_ready"),
       healthyDetails: "It records how long each step takes.",
       degradedDetails: "It does not answer.",
-      disabledDetails: "Switched off in the settings file.",
+      disabledDetails: "It is optional, and not running.",
       lastWrite,
     }),
   ];

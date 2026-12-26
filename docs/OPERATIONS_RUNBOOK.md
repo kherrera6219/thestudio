@@ -1,7 +1,7 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
@@ -19,7 +19,7 @@ docker compose --env-file .env -f deploy/docker-compose.yaml ps
 curl http://localhost:8200/health     # api-gateway
 curl http://localhost:8201/health     # orchestrator (data plane, render worker, roster)
 curl http://localhost:8202/health     # protocol-bus-mcp
-curl http://localhost:8280/health     # dashboard
+curl http://localhost:8280/health     # dashboard, only with COMPOSE_PROFILES=dashboard
 curl http://localhost:8200/readyz
 curl http://localhost:8201/readyz
 ```

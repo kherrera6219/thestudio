@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import { app, safeStorage } from "electron";
 
-import { imageTagForVersion, type StackPaths } from "./factory-stack";
+import { imageTagForVersion, parseEnvText, type StackPaths } from "./factory-stack";
 import "./identity";
 import { readManifest, type ImageManifest } from "./image-manifest";
 import type { SecretCipher } from "./secrets";
@@ -70,4 +70,10 @@ export function appBuild(): Build {
 export function releaseImages(): ImageManifest | null {
   const { manifest } = buildInfo();
   return readManifest(resourcesDeployDir(), typeof manifest === "string" ? manifest : "", appBuild());
+}
+
+/** The settings of the services, without the secrets. */
+export function readEnv(): Record<string, string> {
+  const envPath = userDataEnvPath();
+  return fs.existsSync(envPath) ? parseEnvText(fs.readFileSync(envPath, "utf-8")) : {};
 }

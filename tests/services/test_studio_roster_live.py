@@ -17,6 +17,7 @@ llm_agents = importlib.import_module("orchestrator.llm_delegation.agents")
 roster = importlib.import_module("orchestrator.studio.roster")
 personas = importlib.import_module("orchestrator.studio.personas")
 activity = importlib.import_module("orchestrator.studio.activity")
+workload = importlib.import_module("orchestrator.studio.workload")
 studio_intake = importlib.import_module("orchestrator.studio_intake")
 
 RUNTIME = {
@@ -154,7 +155,7 @@ def test_operations_snapshot_shows_the_studio_roster() -> None:
     snapshot = operations._build_operations_agents_snapshot(
         generated_at=datetime.now(UTC),
         runtime=RUNTIME,
-        productions=[],
+        production_backlog=workload.backlog([], counts={}),
         agent_heartbeats=[],
     )
     assert snapshot["roster"] == "studio"

@@ -52,7 +52,7 @@ Status: Canonical
 | `services/orchestrator` | Productions, Producer intake, writing, shoot, QC, spend, operations |
 | `services/render-worker` | FFmpeg masters on the internal-only `render-net` |
 | `services/protocol-bus-mcp` | Typed protocol-lane router for agent events |
-| `services/dashboard` | Small status dashboard |
+| `services/dashboard` | Small status dashboard (optional: profile `dashboard`) |
 | `apps/mission-control` | The console (Next.js, also packaged as the Electron desktop app) |
 
 Data plane: PostgreSQL (through PgBouncer), Redis and S3-compatible object storage
@@ -124,6 +124,11 @@ PR 10e.
   `reference.using(job.request_id)`. A call to one of our own services goes through
   `own_calls.calling` (orchestrator) or `reference.headers()`. Never send it, or a trace header, to a
   provider, and never instrument httpx in the orchestrator: `tests/security/test_outgoing_headers.py`.
+- **HTTP calls** go through `shared_runtime/http_pool.py` (`transport=http_pool.shared("name")`), never
+  through a client without it. Never repeat a request that can cost money because a connection closed.
+- **Work in the background** must stay cheap: what runs every few seconds asks the database once and lets
+  it count. `tests/services/test_idle_database_work.py` counts the statements of an idle studio, and
+  `scripts/speed_test.py` those of each page. A new query on a table that grows needs an index.
 - **Health page:** `studio_health.py` (orchestrator), `api_gateway/studio_health.py` and
   `electron/service-health.ts` (Docker, for when the backend is down). Something new that can
   break gets an item there, in plain words with a fix. Never a title, prompt or error text.
@@ -230,8 +235,8 @@ PR 10e.
 - `tests/`: Python tests (`tests/services`, `tests/scripts`).
 - `deploy/`: Docker Compose stacks and monitoring config.
 - `docs/`: references, runbooks and setup guides, rewritten for theStudio on 2026-12-21.
-  theFactory-era documents are kept in `docs/archive/factory-era/` and dated evidence in
-  `docs/evidence/` from before 2026-12-20 describes theFactory.
+  theFactory's documents and evidence are only in git history; `docs/DOCUMENTATION_INDEX.md` says
+  at which commit. There is no archive folder: delete what is superseded.
 
 ## 7. Commands
 

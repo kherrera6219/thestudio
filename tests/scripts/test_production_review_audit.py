@@ -110,11 +110,11 @@ def test_run_audit_returns_expected_checks() -> None:
         "PERF-010",
         "GRC-012",
         "SEC-KEY-001",
-        "DR-001",
         "AI-001",
         "AI-002",
-        "PHASE-001",
     ]
+    # The repository itself passes, all of it: CI stops at the first one that does not.
+    assert [result.check_id for result in results if not result.passed] == []
 
 
 def test_check_release_trust_controls_passes_with_required_artifacts(tmp_path, monkeypatch) -> None:
@@ -258,6 +258,12 @@ def test_check_environment_template_requires_agent_keys_and_redis_tls(
 
     result = audit.check_environment_template()
     assert result.passed is True
+
+    # A setting that a service refuses to start without has to be in the template too.
+    _write(tmp_path / "deploy" / "docker-compose.yaml", "KEY: ${NEW_KEY:?set NEW_KEY}\n")
+    result = audit.check_environment_template()
+    assert result.passed is False
+    assert "NEW_KEY" in result.notes
 
 
 def test_check_mission_control_typescript_strict_accepts_shell_page(tmp_path, monkeypatch) -> None:
@@ -582,12 +588,8 @@ reliability:
     )
     _write(tmp_path / "docs" / "CURRENT_TODO.md", "# Current TODO\n")
     _write(
-        tmp_path / "docs" / "archive" / "2026-06-13" / "LONG_DURATION_RELIABILITY_QUALIFICATION.md",
+        tmp_path / "docs" / "TESTING_QUALITY_GATES.md",
         "# Reliability\n",
-    )
-    _write(
-        tmp_path / "docs" / "evidence" / "reliability_qualification_baseline_2026-03-03.json",
-        "{}\n",
     )
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
     result = audit.check_long_duration_reliability_controls()

@@ -260,7 +260,7 @@ def test_the_gateway_passes_it_on(monkeypatch) -> None:
     monkeypatch.setattr(
         gateway_proxy,
         "create_internal_client",
-        lambda timeout=0: httpx.AsyncClient(transport=httpx.MockTransport(answer)),
+        lambda timeout=0, **_: httpx.AsyncClient(transport=httpx.MockTransport(answer)),
     )
     api = TestClient(gateway.app, headers={"x-api-key": "admin", "Idempotency-Key": "k1"})
     path = "/v1/productions/p1/producer"

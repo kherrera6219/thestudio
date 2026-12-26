@@ -1,5 +1,6 @@
 import importlib
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,12 @@ def _productions() -> list[dict]:
 
 
 def _patch_productions(monkeypatch, productions: list[dict]) -> None:
+    counts = Counter(production["status"] for production in productions)
+    monkeypatch.setattr(
+        orchestrator_operations.storage_backlog,
+        "read",
+        lambda _settings: orchestrator_operations.workload.backlog(productions, counts=counts),
+    )
     monkeypatch.setattr(
         orchestrator_operations.storage_productions,
         "list_productions",

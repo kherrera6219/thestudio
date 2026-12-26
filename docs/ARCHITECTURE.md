@@ -59,11 +59,11 @@ Protocol bus MCP (:8202) ◄─► Redis streams
 | `orchestrator` | 8201 → 8001 | `hgr-network`, `render-net` |
 | `render-worker` | none | `render-net` only (`internal: true`, no route out) |
 | `protocol-bus-mcp` | 8202 → 8090 | `hgr-network` |
-| `dashboard` | 8280 → 8080 | `hgr-network` |
+| `dashboard` (optional, profile `dashboard`) | 8280 → 8080 | `hgr-network` |
 | `postgres`, `pgbouncer` | 5533 → 5432, 5534 → 5432 | `hgr-network` |
 | `redis` | 6480 → 6380 (TLS) | `hgr-network` |
 | `object-store` (SeaweedFS) | 9100 → 9000 | `hgr-network` |
-| `jaeger` | 16786 → 16686, 4417/4418 → OTLP | `hgr-network` |
+| `jaeger` (optional, profile `tracing`) | 16786 → 16686, 4417/4418 → OTLP | `hgr-network` |
 
 All host ports bind to `127.0.0.1` by default. Only the console and the gateway are open in
 the base file, and so in the installed app and production; the other ports above come from
@@ -92,7 +92,7 @@ the orchestrator keeps the answers (`idempotency.py`).
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V029`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V030`), publishes the film
 playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Four
 background tasks run for its life: the runtime self-heal loop, the job keeper
@@ -134,7 +134,8 @@ pressure. See [PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md).
 
 ### Dashboard (`services/dashboard`)
 
-A small read-only status page on 8280.
+A small read-only status page on 8280 from before the console had its Health page. It runs only
+with `COMPOSE_PROFILES=dashboard`.
 
 ### Console (`apps/mission-control`)
 
@@ -261,7 +262,8 @@ V017 benchmark runs, V018 the film playbooks, V019 text spending without a produ
 V020 spend records that outlive their production, V021 when a paid job was sent, V022 the
 running jobs, V023 the requests to stop them, V025 the activity log, V026 the trash and the list
 of productions deleted for good, V027 the state of the upkeep, V028 the answers kept for
-repeated requests, and V029 the reference number of each job.
+repeated requests, V029 the reference number of each job, and V030
+the indexes that a large library needs.
 Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 
@@ -317,4 +319,5 @@ specialists, repo import and Milvus are gone (build-out PRs 10a to 10e). Some na
 in code and configuration, because they hold a person's data or an installed app knows them
 (`FACTORY_IMAGE_TAG`, `FactoryError`, `hgr-network`, the unused mission tables). The full list, with
 reasons, is in `tests/test_old_names.py`; any other old name fails it. The factory-era
-documents are in [`archive/factory-era/`](archive/factory-era/README.md).
+documents are in `docs/archive/factory-era/`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).

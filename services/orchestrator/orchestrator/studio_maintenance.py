@@ -219,12 +219,13 @@ async def run_due(app: Any) -> list[str]:
     """Run what is due, one after the other. Returns the names of what ran."""
     settings = app.state.settings
     ran: list[str] = []
+    resting = await asyncio.to_thread(storage_upkeep.resting, settings)
     for task in _TASKS:
+        if task.name in resting:
+            continue
         # Asked again before each: a person may have started filming meanwhile.
         if job_keeper.keeper(app).closing or await asyncio.to_thread(_is_busy, settings):
             break
-        if not await asyncio.to_thread(storage_upkeep.due, settings, task.name):
-            continue
         if not await work_pools.maintenance(task.wanted, settings):
             continue
         try:

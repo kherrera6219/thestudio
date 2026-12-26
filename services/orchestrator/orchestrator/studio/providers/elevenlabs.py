@@ -27,7 +27,7 @@ from typing import Final
 
 import httpx
 
-from shared_runtime import config
+from shared_runtime import config, http_pool
 
 from ..media_providers import (
     MediaKind,
@@ -87,7 +87,8 @@ def _mime(fmt: str) -> str:
 
 
 def _default_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=HTTP_TIMEOUT)
+    connections = http_pool.shared("sound-effects")
+    return httpx.AsyncClient(timeout=HTTP_TIMEOUT, transport=connections)
 
 
 class ElevenLabsSfxProvider:

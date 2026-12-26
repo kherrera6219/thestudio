@@ -16,6 +16,7 @@ from .storage_agents import (
     list_agent_heartbeats,
     list_recent_agent_events,
     prune_audit_tables,
+    save_heartbeats,
     upsert_agent_heartbeat,
 )
 from .storage_core import (
@@ -44,5 +45,6 @@ __all__ = [
     "list_agent_heartbeats",
     "list_recent_agent_events",
     "prune_audit_tables",
+    "save_heartbeats",
     "upsert_agent_heartbeat",
 ]

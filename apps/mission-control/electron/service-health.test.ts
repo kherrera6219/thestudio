@@ -30,15 +30,17 @@ describe("what Docker says about the studio's services", () => {
 
   it("names the one that stopped and the one that is gone, of the installed studio only", async () => {
     const lines = Object.keys(SERVICE_LABELS)
-      .filter((service) => service !== "jaeger")
+      .filter((service) => service !== "jaeger" && service !== "render-worker")
       .map((service) => `${service}\t${service === "redis" ? "exited\tExited (137) 2 minutes ago" : "running\tUp 3 hours (healthy)"}`);
     const { ask, asked } = answering({ output: ["WARNING: something of Docker's", ...lines, ""].join("\r\n") });
     const { docker, services } = await readServiceStates(ask);
     expect(docker).toBe("running");
     expect(services.filter(({ state }) => state !== "running")).toEqual([
       { service: "redis", label: "The live-update store", state: "stopped", detail: "It ended with exit code 137." },
-      { service: "jaeger", label: "The tracing service", state: "missing", detail: null },
+      { service: "render-worker", label: "The film renderer", state: "missing", detail: null },
     ]);
+    // Jaeger is optional: not there is right. The status page is here, so it is shown.
+    expect(services.map(({ service }) => service)).toContain("dashboard");
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain(`label=com.docker.compose.project=${COMPOSE_PROJECT}`);
   });
@@ -50,7 +52,7 @@ describe("what Docker says about the studio's services", () => {
   ])("still answers without Docker: %j", async (result, docker, state) => {
     const found = await readServiceStates(answering(result).ask);
     expect(found.docker).toBe(docker);
-    expect(found.services).toHaveLength(Object.keys(SERVICE_LABELS).length);
+    expect(found.services).toHaveLength(Object.keys(SERVICE_LABELS).length - 2);
     expect(new Set(found.services.map((service) => service.state))).toEqual(new Set([state]));
   });
 

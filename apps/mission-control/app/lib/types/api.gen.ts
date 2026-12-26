@@ -4345,7 +4345,7 @@ export interface components {
             db_ready: boolean;
             /**
              * Jaeger Ready
-             * @description Null when tracing is off.
+             * @description Null when tracing is off or not installed.
              */
             jaeger_ready: boolean | null;
             /** Object Storage Ready */

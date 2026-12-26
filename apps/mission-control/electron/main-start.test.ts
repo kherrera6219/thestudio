@@ -28,17 +28,33 @@ describe("starting the installed app", () => {
     expect(shell.statusWindow()).toBeUndefined();
     expect(shell.trayState).toMatchObject({ health: "running", busy: null });
     const pulled = shell.dockerCalls.filter(([command]) => command === "pull");
-    expect(pulled).toHaveLength(6);
+    expect(pulled).toHaveLength(5);
     expect(pulled.every(([, image]) => image.endsWith(`:v${VERSION}`))).toBe(true);
-    expect(shell.dockerCalls.at(-1)).toContain("up");
+    // What an earlier version always ran goes, once the studio is ready.
+    expect(shell.dockerCalls.at(-2)).toContain("up");
+    expect(shell.dockerCalls.at(-1)!.slice(-5)).toEqual(["rm", "--stop", "--force", "jaeger", "dashboard"]);
     // The key is kept, but not as readable text.
     expect(shell.envFile()).toContain(`FACTORY_IMAGE_TAG=v${VERSION}`);
     expect(shell.envFile() + shell.log()).not.toContain(keys.anthropic);
   });
 
+  it("keeps the optional services that the settings ask for", async () => {
+    const shell = await installed({ configured: "COMPOSE_PROFILES=tracing,dashboard\n" });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(shell.dockerCalls.filter(([command]) => command === "pull")).toHaveLength(6);
+    expect(shell.dockerCalls.some((args) => args.includes("rm"))).toBe(false);
+  });
+
+  it("runs all the same when the optional services can't be removed", async () => {
+    const shell = await installed({ docker: (args) => (args.includes("rm") ? { code: 1 } : undefined) });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(shell.trayState).toMatchObject({ health: "running" });
+    expect(shell.log()).toContain("the optional services from before could not be removed");
+  });
+
   it("gives an older installation the passwords it lacks before it starts the services", async () => {
     const shell = await installed({ configured: "POSTGRES_PASSWORD=CHANGE_ME_local_dev_postgres_password_32chars\n" });
-    await vi.waitFor(() => expect(shell.dockerCalls.at(-1)).toContain("up"));
+    await vi.waitFor(() => expect(shell.dockerCalls.some((args) => args.includes("up"))).toBe(true));
     expect(shell.envFile()).toMatch(/^POSTGRES_PASSWORD=[0-9a-f]{64}$/m);
     expect(shell.envFile()).toMatch(/^POSTGRES_APP_PASSWORD=[0-9a-f]{64}$/m);
     expect(shell.log()).toMatch(/new random passwords for: .*POSTGRES_PASSWORD/);
@@ -71,7 +87,7 @@ describe("starting the installed app", () => {
       write(file, data, options);
     });
     const shell = await installed();
-    await vi.waitFor(() => expect(shell.dockerCalls.at(-1)).toContain("up"));
+    await vi.waitFor(() => expect(shell.dockerCalls.some((args) => args.includes("up"))).toBe(true));
     expect(shell.dialogs[0]).toMatchObject({ title: "The settings file was not updated" });
     expect(shell.log()).toContain("could not bring the settings file up to date: the disk is full");
     vi.restoreAllMocks();
@@ -140,7 +156,7 @@ describe("starting the installed app", () => {
     });
     await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
     expect(shell.dockerCalls.filter(([command]) => command === "pull")).toEqual([]);
-    expect(shell.dockerCalls.filter(([command]) => command === "tag")).toHaveLength(6);
+    expect(shell.dockerCalls.filter(([command]) => command === "tag")).toHaveLength(5);
   });
 
   it("does not run images of another build when the right ones cannot be downloaded", async () => {
@@ -160,7 +176,7 @@ describe("starting the installed app", () => {
   describe("of a release", () => {
     const image = (service: string, digit: string) =>
       ({ service, image: `ghcr.io/kherrera6219/thestudio-${service}`, digest: `sha256:${digit.repeat(64)}` });
-    const manifest = { format: 1, version: VERSION, commit: COMMIT, images: [image("orchestrator", "a"), image("dashboard", "b")] };
+    const manifest = { format: 1, version: VERSION, commit: COMMIT, images: [image("orchestrator", "a"), image("render-worker", "b"), image("dashboard", "c")] };
     const refs = manifest.images.map(({ image: name, digest }) => `${name}@${digest}`);
 
     it("fetches the right image when the one on the PC has the name but not the fingerprint", async () => {
@@ -202,7 +218,7 @@ describe("starting the installed app", () => {
     expect(shell.log()).toContain("Downloaded newer image");
     const updates = status.sent.map(([, update]) => update);
     expect(updates).toContainEqual(expect.objectContaining({
-      imageProgress: "Image 1 of 6 (25%)",
+      imageProgress: "Image 1 of 5 (25%)",
       bytesProgress: "10.0 MB / 40.0 MB",
       throughput: expect.stringMatching(/MB\/s$/) as string,
     }));

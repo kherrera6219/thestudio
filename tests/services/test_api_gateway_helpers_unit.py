@@ -169,7 +169,9 @@ def test_a_503_keeps_its_reason_and_its_retry_after(monkeypatch, send) -> None:
         monkeypatch.setattr(
             gateway_proxy,
             "create_internal_client",
-            lambda timeout: httpx.AsyncClient(transport=httpx.MockTransport(lambda _r: answer)),
+            lambda timeout, **_: httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda _r: answer)
+            ),
         )
         with pytest.raises(HTTPException) as caught:
             asyncio.run(getattr(gateway_proxy, send)("/internal/x"))

@@ -6,10 +6,10 @@ Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
-The current state of theStudio. When an older document or anything under
-[archive/](archive/) disagrees with this file, this file wins. theFactory's last status
+The current state of theStudio. When an older document disagrees with this file, this file wins. theFactory's last status
 snapshot is kept at
-[archive/factory-era/IMPLEMENTATION_STATUS_FACTORY_2026-12-16.md](archive/factory-era/IMPLEMENTATION_STATUS_FACTORY_2026-12-16.md).
+`docs/archive/factory-era/IMPLEMENTATION_STATUS_FACTORY_2026-12-16.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 
 ## Summary
 

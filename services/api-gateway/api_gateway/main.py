@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from shared_runtime import config
+from shared_runtime import config, http_pool
 from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.logging_config import configure_logging
@@ -54,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     yield
 
+    await http_pool.close()
     if app.state.redis is not None:
         aclose = getattr(app.state.redis, "aclose", None)
         if callable(aclose):

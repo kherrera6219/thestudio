@@ -51,6 +51,7 @@ STUDIO_MIGRATIONS = (
     "V027_studio_upkeep.sql",
     "V028_studio_idempotency.sql",
     "V029_job_reference.sql",
+    "V030_large_library_indexes.sql",
 )
 
 APP_PASSWORD = "a-password-for-tests"

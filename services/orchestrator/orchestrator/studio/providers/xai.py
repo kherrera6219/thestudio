@@ -26,7 +26,7 @@ from typing import Any, Final
 
 import httpx
 
-from shared_runtime import config
+from shared_runtime import config, http_pool
 
 from ..media_providers import (
     MediaKind,
@@ -92,7 +92,8 @@ def _looks_like_refusal(text: str) -> bool:
 
 
 def _default_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=HTTP_TIMEOUT, follow_redirects=True)
+    connections = http_pool.shared("xai-video")
+    return httpx.AsyncClient(timeout=HTTP_TIMEOUT, transport=connections, follow_redirects=True)
 
 
 def _data_url(image: dict[str, Any]) -> str | None:

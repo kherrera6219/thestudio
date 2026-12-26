@@ -371,7 +371,7 @@ def _text(monkeypatch, post, *, route=ROUTE) -> tuple[float, list[int]]:
     attempts: list[int] = []
 
     class Client:
-        def __init__(self, timeout) -> None: ...
+        def __init__(self, **_given) -> None: ...
 
         async def __aenter__(self):
             return self

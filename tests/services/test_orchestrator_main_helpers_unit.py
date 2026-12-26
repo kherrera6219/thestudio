@@ -335,33 +335,58 @@ def test_agent_heartbeat_loop_iteration(monkeypatch) -> None:
         return (True, True)
 
     monkeypatch.setattr(orchestrator_heartbeat, "ensure_runtime_ready", _mock_ensure)
+    counted: list[str] = []
     monkeypatch.setattr(
-        orchestrator_heartbeat.storage_productions,
-        "list_productions",
-        lambda _s, **_kw: [
-            {"production_id": "prod-1", "status": "draft", "metadata": {}, "updated_at": "x"}
-        ],
+        orchestrator_heartbeat.storage_backlog,
+        "status_counts",
+        lambda _s: counted.append("counted") or {"draft": 1},
     )
+    jobs: list[dict[str, Any]] = []
+    monkeypatch.setattr(orchestrator_heartbeat.storage_job_views, "running_jobs", lambda _s: jobs)
 
-    monkeypatch.setattr(orchestrator_heartbeat.storage_job_views, "running_jobs", lambda _s: [])
+    written: list[list[str]] = []
 
-    upsert_calls = []
+    def _save(_settings, beats, at):
+        written.append([beat["state"] for beat in beats])
+        return [{**beat, "last_heartbeat": at, "state_changed": True} for beat in beats]
 
-    async def _mock_upsert(_app, payload, emit_stream_event):
-        upsert_calls.append(payload.agent_id)
-        return {}
+    monkeypatch.setattr(orchestrator_heartbeat.storage, "save_heartbeats", _save)
 
-    monkeypatch.setattr(orchestrator_heartbeat, "_upsert_agent_heartbeat", _mock_upsert)
+    told: list[str] = []
 
-    async def _mock_sleep(_secs):
-        raise asyncio.CancelledError()
+    async def _emit(_app, *, record, event_type):
+        assert record["agent_id"] and record["last_heartbeat"]
+        told.append(event_type)
 
-    monkeypatch.setattr(asyncio, "sleep", _mock_sleep)
+    monkeypatch.setattr(orchestrator_heartbeat, "_emit_agent_telemetry_event", _emit)
+
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(orchestrator_heartbeat.time, "monotonic", lambda: clock["now"])
+    rounds: list[int] = []
+
+    async def _next_round(seconds):
+        rounds.append(len(written))
+        clock["now"] += seconds
+        if len(rounds) == 2:  # a film starts
+            jobs.append({"job_id": "j", "production_id": "p", "roles": ["DIRECTOR"]})
+        if len(rounds) == 3:
+            clock["now"] += orchestrator_heartbeat.AGENT_HEARTBEAT_REFRESH_SECONDS
+        if len(rounds) == 4:
+            raise asyncio.CancelledError()
+
+    monkeypatch.setattr(asyncio, "sleep", _next_round)
 
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(orchestrator_heartbeat.agent_heartbeat_loop(app))
 
-    assert len(upsert_calls) > 0
+    # Written at the start, not when nothing changed, at once when a film starts, and again
+    # after a while. The live pages are told every time, and of a change only once.
+    assert rounds == [1, 1, 2, 3]
+    assert written[0] != written[1] == written[2]
+    assert len(counted) == 3
+    roles = len(written[0])
+    assert len(told) == 4 * roles
+    assert told[roles : 2 * roles] == ["AGENT_HEARTBEAT"] * roles
 
 
 def test_probe_object_storage_gives_up_on_a_store_that_hangs(monkeypatch) -> None:

@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import httpx
+
 _ORCH = str(Path(__file__).resolve().parents[2] / "services" / "orchestrator")
 if _ORCH not in sys.path:
     sys.path.insert(0, _ORCH)
@@ -464,16 +466,12 @@ class TestSending:
         from orchestrator.protocol_bus_producer import send_rho_control
 
         captured: list[Any] = []
-        resp = MagicMock()
-        resp.status = 200
-        resp.__enter__ = lambda s: resp
-        resp.__exit__ = MagicMock(return_value=False)
 
-        def capture(req, timeout=None):
-            captured.append(req)
-            return resp
+        def capture(method, url, **given):
+            captured.append({"method": method, "url": url, **given})
+            return httpx.Response(200)
 
-        with patch("orchestrator.protocol_bus_producer.urlopen", side_effect=capture):
+        with patch("orchestrator.protocol_bus_producer._ask", side_effect=capture):
             ok = send_rho_control(
                 settings=_producer_settings(),
                 sender="AGENT-02-CEO",
@@ -486,10 +484,10 @@ class TestSending:
 
         assert ok is True
         req = captured[0]
-        assert req.full_url.endswith("/send")
-        assert req.get_header("X-agent-id") == "AGENT-02-CEO"
-        assert req.get_header("X-api-key") == "alpha-secret"
-        body = json.loads(req.data)
+        assert req["url"].endswith("/send")
+        assert req["headers"]["X-Agent-Id"] == "AGENT-02-CEO"
+        assert req["headers"]["X-API-Key"] == "alpha-secret"
+        body = json.loads(req["body"])
         assert body["protocol"] == "rho"
         assert body["sender"] == "AGENT-02-CEO"
         assert body["recipient"] == "AGENT-12-PODA-MGR"
@@ -514,16 +512,12 @@ class TestSending:
         )
 
         captured: list[Any] = []
-        resp = MagicMock()
-        resp.status = 200
-        resp.__enter__ = lambda s: resp
-        resp.__exit__ = MagicMock(return_value=False)
 
-        def capture(req, timeout=None):
-            captured.append(req)
-            return resp
+        def capture(method, url, **given):
+            captured.append({"method": method, "url": url, **given})
+            return httpx.Response(200)
 
-        with patch("orchestrator.protocol_bus_producer.urlopen", side_effect=capture):
+        with patch("orchestrator.protocol_bus_producer._ask", side_effect=capture):
             send_rho_control(
                 settings=_producer_settings(),
                 sender="AGENT-02-CEO",
@@ -534,7 +528,7 @@ class TestSending:
                 metadata={"mission_id": "m-2", "specialist_agent_id": "AGENT-36-GO"},
             )
 
-        body = json.loads(captured[0].data)
+        body = json.loads(captured[0]["body"])
         validated = SendMessageRequest.model_validate(body)
         validate_protocol_payload(validated.protocol, validated.payload)
 
@@ -560,8 +554,8 @@ class TestSending:
         from orchestrator.protocol_bus_producer import send_rho_control
 
         with patch(
-            "orchestrator.protocol_bus_producer.urlopen",
-            side_effect=OSError("connection refused"),
+            "orchestrator.protocol_bus_producer._ask",
+            side_effect=httpx.ConnectError("connection refused"),
         ):
             ok = send_rho_control(
                 settings=_producer_settings(),

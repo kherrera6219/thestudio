@@ -50,6 +50,7 @@ out/
 
 # Runtime outputs
 backups/
+!tests/fixtures/backups/
 MagicMock/
 /output/
 .dep-cache/

@@ -283,7 +283,7 @@ def open_gateway(monkeypatch):
     monkeypatch.setattr(
         gateway_proxy,
         "create_internal_client",
-        lambda timeout=0: httpx.AsyncClient(transport=behind),
+        lambda timeout=0, **_: httpx.AsyncClient(transport=behind),
     )
     monkeypatch.setitem(gateway.app.state._state, "redis", None)
     monkeypatch.setitem(gateway.app.state._state, "redis_ready", False)

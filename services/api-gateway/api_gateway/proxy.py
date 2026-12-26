@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
+import ssl
 from typing import Any
 from urllib.parse import urlparse
 
 import httpx
 from fastapi import HTTPException, Response
 
-from shared_runtime import api_errors, config
+from shared_runtime import api_errors, config, http_pool
 from shared_runtime.api_error_answers import ApiProblem
 
 from . import caller, settings
@@ -38,16 +40,20 @@ def require_internal_service_api_key() -> str:
     raise ApiProblem(503, "gateway internal auth is not configured", code="gateway_not_configured")
 
 
-def create_internal_client(timeout: float = 4.0) -> httpx.AsyncClient:
-    if INTERNAL_MTLS_ENABLED:
-        ctx = build_mtls_ssl_context(
-            ca_cert=INTERNAL_MTLS_CA_CERT,
-            client_cert=INTERNAL_MTLS_CLIENT_CERT,
-            client_key=INTERNAL_MTLS_CLIENT_KEY,
-        )
-        if ctx:
-            return httpx.AsyncClient(timeout=timeout, verify=ctx)
-    return httpx.AsyncClient(timeout=timeout)
+@functools.cache
+def _own_certificate() -> ssl.SSLContext | None:
+    return build_mtls_ssl_context(
+        ca_cert=INTERNAL_MTLS_CA_CERT,
+        client_cert=INTERNAL_MTLS_CLIENT_CERT,
+        client_key=INTERNAL_MTLS_CLIENT_KEY,
+    )
+
+
+def create_internal_client(timeout: float = 4.0, *, files: bool = False) -> httpx.AsyncClient:
+    """A client for one call. ``files``: for media, so that a few players can't hold up pages."""
+    verify = (INTERNAL_MTLS_ENABLED and _own_certificate()) or True
+    connections = http_pool.shared("files" if files else "studio", verify=verify)
+    return httpx.AsyncClient(timeout=timeout, transport=connections)
 
 
 STILL_WORKING_DETAIL = (

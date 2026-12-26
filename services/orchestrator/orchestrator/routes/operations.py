@@ -16,6 +16,7 @@ from .. import (
     alerts,
     readiness,
     storage,
+    storage_backlog,
     storage_job_views,
     storage_paging,
     storage_productions,
@@ -89,14 +90,12 @@ def _build_operations_agents_snapshot(
     *,
     generated_at: datetime,
     runtime: Mapping[str, bool | None],
-    productions: list[dict[str, Any]],
+    production_backlog: dict[str, Any],
     agent_heartbeats: list[dict[str, Any]],
     jobs: list[dict[str, Any]] | None = None,
-    runs: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Every roster agent with its state and the productions it is working on."""
     work = workload.work_by_role(workload.with_jobs(activity.snapshot(), jobs or []))
-    production_backlog = workload.backlog(productions, runs)
     heartbeat_map = {
         str(record.get("agent_id", "")): record
         for record in agent_heartbeats
@@ -220,31 +219,18 @@ def _build_operations_agents_snapshot(
     }
 
 
-async def _list_productions(app: Any) -> list[dict[str, Any]]:
-    """Every production, in short; [] if storage cannot answer.
+async def _backlog(app: Any, db_ready: bool) -> dict[str, Any]:
+    """The productions by status, and those that wait on a person.
 
-    The summary and alerts feeds must keep working when this lookup fails, so a
-    storage error degrades to "none known" instead of a 500.
+    The summary and alerts feeds must keep working when storage can't answer, so an error
+    becomes "none known" instead of a 500.
     """
-    try:
-        return await asyncio.to_thread(
-            storage_productions.list_productions,
-            app.state.settings,
-            limit=None,
-            summary=True,
-        )
-    except Exception as exc:
-        LOGGER.warning("failed to list productions: %s", type(exc).__name__)
-        return []
-
-
-async def _run_states(app: Any) -> dict[str, str]:
-    """The newest run of each production; {} if storage cannot answer."""
-    try:
-        return await asyncio.to_thread(storage_job_views.run_states, app.state.settings)
-    except Exception as exc:
-        LOGGER.warning("failed to read the runs: %s", type(exc).__name__)
-        return {}
+    if db_ready:
+        try:
+            return await asyncio.to_thread(storage_backlog.read, app.state.settings)
+        except Exception as exc:
+            LOGGER.warning("failed to count the productions: %s", type(exc).__name__)
+    return workload.backlog([], counts={})
 
 
 @router.get("/internal/operations/summary")
@@ -255,8 +241,7 @@ async def get_operations_summary(
     app = request.app
     readiness.initialize_app_state(app)
     redis_ready, db_ready = await readiness.ensure_runtime_ready(app)
-    productions = await _list_productions(app) if db_ready else []
-    production_backlog = workload.backlog(productions, await _run_states(app) if db_ready else None)
+    production_backlog = await _backlog(app, db_ready)
 
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
 
@@ -311,19 +296,14 @@ async def get_operations_agents(
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
     object_storage_ready = await readiness.probe_object_storage(app.state.settings)
 
-    productions: list[dict[str, Any]] = []
+    production_backlog = workload.backlog([], counts={})
     agent_heartbeats: list[dict[str, Any]] = []
     jobs: list[dict[str, Any]] = []
     runtime_error: str | None = None
 
     if db_ready:
         try:
-            productions = await asyncio.to_thread(
-                storage_productions.list_productions,
-                app.state.settings,
-                limit=None,
-                summary=True,
-            )
+            production_backlog = await asyncio.to_thread(storage_backlog.read, app.state.settings)
             agent_heartbeats = await asyncio.to_thread(
                 storage.list_agent_heartbeats,
                 app.state.settings,
@@ -349,10 +329,9 @@ async def get_operations_agents(
     snapshot = _build_operations_agents_snapshot(
         generated_at=datetime.now(UTC),
         runtime=runtime,
-        productions=productions,
+        production_backlog=production_backlog,
         agent_heartbeats=agent_heartbeats,
         jobs=jobs,
-        runs=await _run_states(app) if db_ready else None,
     )
     if runtime_error:
         snapshot["runtime_error"] = runtime_error
@@ -438,9 +417,7 @@ async def get_operations_alerts(
     app = request.app
     readiness.initialize_app_state(app)
     redis_ready, db_ready = await readiness.ensure_runtime_ready(app)
-    productions = await _list_productions(app) if db_ready else []
-    runs = await _run_states(app) if db_ready else None
-    waiting_on_you = workload.backlog(productions, runs)["waiting_on_you"]
+    waiting_on_you = (await _backlog(app, db_ready))["waiting_on_you"]
     protocol_ready = bool(getattr(app.state, "protocol_ready", False))
     redis_client = getattr(app.state, "redis", None) if redis_ready else None
     ack_states = await alerts.load_acks(redis_client, list(alerts.KNOWN_IDS))

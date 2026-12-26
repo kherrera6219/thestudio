@@ -11,7 +11,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from starlette.middleware.base import RequestResponseEndpoint
 
-from shared_runtime import api_answers, api_error_answers, api_errors, config, recent_errors
+from shared_runtime import (
+    api_answers,
+    api_error_answers,
+    api_errors,
+    config,
+    http_pool,
+    recent_errors,
+)
 from shared_runtime.api_models import internal_operation
 from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.cut_off import CutOffMiddleware
@@ -203,6 +210,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else:
             await app.state.redis.close()
 
+    await http_pool.close()
     storage.close_connection_pool()
 
 

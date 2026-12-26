@@ -32,6 +32,7 @@ digests.
 | `storage_job_views.py` | Reads about jobs: what runs, how runs ended, what needs attention |
 | `storage_audit.py` | The activity log: one entry per decision, the check of the whole log, the signed export |
 | `storage_benchmark.py` | Writing benchmark runs |
+| `storage_backlog.py` | How many productions have each status, and which may wait for a person: counted by the database, for the pages that ask every few seconds |
 | `storage_agents.py` | Role heartbeats, runtime events and audit-table pruning |
 | `storage.py` | Re-exports `storage_core` and the heartbeat functions for older imports |
 

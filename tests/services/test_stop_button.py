@@ -24,6 +24,7 @@ from shared_runtime.audit_identity import Actor
 fence = importlib.import_module("orchestrator.job_fence")
 stop = importlib.import_module("orchestrator.job_stop")
 job_keeper = importlib.import_module("orchestrator.job_keeper")
+backlog = importlib.import_module("orchestrator.storage_backlog")
 jobs = importlib.import_module("orchestrator.storage_jobs")
 storage_job_views = importlib.import_module("orchestrator.storage_job_views")
 llm = importlib.import_module("orchestrator.llm_delegation")
@@ -200,7 +201,8 @@ def test_one_film_stopped_in_every_phase(studio, provider) -> None:
             assert (stopped["step"], stopped["by"], stopped["now"]) == (step, "the studio", False)
             assert stopped["open_orders"] == out and stopped["at"]
             assert (await desk.ask("GET", "produce"))["pipeline"]["status"] == "stopped"
-            assert storage_job_views.run_states(None) == {pid: "stopped"}
+            waiting = backlog.read(None)["waiting_on_you"]
+            assert [(one["production_id"], one["reason"]) for one in waiting] == [(pid, "decision")]
         provider.hold(None)
 
         # In the middle of the render: free, so FFmpeg is killed at once.

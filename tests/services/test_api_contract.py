@@ -249,9 +249,11 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
         "API_READ_RATE_LIMIT_PER_MINUTE": 100_000,
     }.items():
         monkeypatch.setattr(gateway_settings, name, value)
-    inside = functools.partial(
-        httpx.AsyncClient, transport=httpx.ASGITransport(orchestrator.app, client=("gateway", 1))
-    )
+
+    def inside(timeout: float = 5, **_connections: Any) -> httpx.AsyncClient:
+        within = httpx.ASGITransport(orchestrator.app, client=("gateway", 1))
+        return httpx.AsyncClient(timeout=timeout, transport=within)
+
     monkeypatch.setattr(gateway_proxy, "create_internal_client", inside)
     monkeypatch.setattr(
         gateway_health,
@@ -305,7 +307,7 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
     # The protocol bus answers with its own route.
     monkeypatch.setitem(bus.app.state._state, "redis", redis)
     monkeypatch.setitem(bus.app.state._state, "redis_ready", True)
-    monkeypatch.setattr(bus_producer, "urlopen", _ask_the_bus)
+    monkeypatch.setattr(bus_producer, "_ask", _ask_the_bus)
     monkeypatch.setattr(readiness, "_probe_jaeger", lambda: True)
 
     # Models, media and object storage.
@@ -336,24 +338,8 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
     return SimpleNamespace(studio=studio, redis=redis, storage=storage, monkeypatch=monkeypatch)
 
 
-class _BusAnswer:
-    status = 200
-
-    def __init__(self, body: dict[str, Any]) -> None:
-        self.body = body
-
-    def __enter__(self) -> _BusAnswer:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        return None
-
-    def read(self) -> bytes:
-        return json.dumps(self.body).encode()
-
-
-def _ask_the_bus(request: Any, timeout: float) -> _BusAnswer:
-    return _BusAnswer(asyncio.run(bus.lane_stats(x_api_key=request.get_header("X-api-key"))))
+def _ask_the_bus(_method: str, _url: str, *, headers: dict[str, Any], **_: Any) -> httpx.Response:
+    return httpx.Response(200, json=asyncio.run(bus.lane_stats(x_api_key=headers["X-API-Key"])))
 
 
 def _open_object(
@@ -925,7 +911,7 @@ async def _errors(api: _Api) -> None:
         def refuse(_request: httpx.Request) -> httpx.Response:
             raise error("refused")
 
-        return lambda timeout=0: httpx.AsyncClient(transport=httpx.MockTransport(refuse))
+        return lambda timeout=0, **_: httpx.AsyncClient(transport=httpx.MockTransport(refuse))
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(gateway_proxy, "create_internal_client", unreachable(httpx.ConnectError))

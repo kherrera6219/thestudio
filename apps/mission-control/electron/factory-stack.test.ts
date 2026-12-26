@@ -1,12 +1,16 @@
+import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import {
   COMPOSE_PROJECT,
+  OPTIONAL_SERVICES,
   keptImage,
   imageTagForVersion,
   imagesToPull,
   overallProgress,
+  removeUnused,
   stackCommands,
+  unusedServices,
   standaloneServerCandidates,
   embeddedServerEnv,
   parseEnvText,
@@ -59,6 +63,33 @@ describe("factory stack", () => {
     const removed = stackCommands("purge", PATHS, "v1.2.3", [`${own}@sha256:1`]).flat();
     expect(removed).toContain(`${own}@sha256:1`);
     expect(removed).toContain(keptImage("dashboard"));
+  });
+
+  it("leaves the optional services out until the settings ask for them", () => {
+    expect(unusedServices({})).toEqual(["jaeger", "dashboard"]);
+    expect(unusedServices({ COMPOSE_PROFILES: " dashboard, x" })).toEqual(["jaeger"]);
+    expect(unusedServices({ COMPOSE_PROFILES: "tracing,dashboard" })).toEqual([]);
+    const without = imagesToPull("v1.2.3", unusedServices({}));
+    expect(without).toHaveLength(imagesToPull("v1.2.3").length - 1);
+    expect(without.join()).not.toContain("dashboard");
+  });
+
+  it("agrees with the Compose file about which services are optional", () => {
+    const compose = fs.readFileSync(path.join(import.meta.dirname, "../../../deploy/docker-compose.yaml"), "utf-8");
+    const found = [...compose.matchAll(/^ {2}([a-z-]+):\n {4}profiles: \["([a-z-]+)"\]$/gm)];
+    expect(Object.fromEntries(found.map(([, service, profile]) => [service, profile]))).toEqual(OPTIONAL_SERVICES);
+  });
+
+  it("removes what an earlier version left running, and nothing that is asked for", () => {
+    expect(removeUnused(PATHS, [])).toEqual([]);
+    const [argv] = removeUnused(PATHS, ["jaeger"]);
+    // Compose only finds a service whose profile is on.
+    expect(argv.join(" ")).toContain("--profile tracing");
+    expect(argv.slice(-4)).toEqual(["rm", "--stop", "--force", "jaeger"]);
+    for (const action of ["stop", "down", "purge"] as const) {
+      expect(stackCommands(action, PATHS, "v1.2.3")[0].join(" ")).toContain("--profile tracing --profile dashboard");
+    }
+    expect(stackCommands("up", PATHS, "v1.2.3")[0]).not.toContain("--profile");
   });
 
   it("derives the image tag from the app version, and refuses anything else", () => {

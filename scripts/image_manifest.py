@@ -39,7 +39,7 @@ class ManifestError(ValueError):
 
 
 def _images(deploy: Path) -> dict[str, str]:
-    """The image of every service that a plain ``up`` starts."""
+    """The image of every service, also of those that run only when asked for."""
     services: dict[str, dict[str, Any]] = {}
     for name in COMPOSE:
         for service, spec in yaml.safe_load((deploy / name).read_text(encoding="utf-8"))[
@@ -48,8 +48,7 @@ def _images(deploy: Path) -> dict[str, str]:
             services.setdefault(service, {}).update(spec or {})
     return {
         name: str(spec.get("image", ""))
-        for name, spec in services.items()
-        if not spec.get("profiles")
+        for name, spec in services.items()  # the optional ones too
     }
 
 

@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any, Protocol, cast
 
-from shared_runtime import config
+from shared_runtime import config, http_pool
 
 from . import own_calls, work_pools
 from .http_outcomes import asked_wait_seconds
@@ -67,9 +67,8 @@ class HttpRenderClient:
 
         key = {"x-api-key": self.api_key} if self.api_key else {}
         with own_calls.calling("render-worker", what, key) as headers:
-            async with httpx.AsyncClient(
-                timeout=self.timeout_s, transport=self.transport
-            ) as client:
+            transport = self.transport or http_pool.shared("render-worker")
+            async with httpx.AsyncClient(timeout=self.timeout_s, transport=transport) as client:
                 yield client, headers
 
     async def version(self, timeout_s: float) -> str:

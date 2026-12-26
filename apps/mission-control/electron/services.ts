@@ -5,13 +5,14 @@ import { app, dialog, shell } from "electron";
 import { ensureBackendConfigured, protectBackendKeys } from "./backend-settings";
 import { desktop, quit } from "./desktop-state";
 import { DOCKER_COMPOSE_MS, dockerState, ensureDockerReady, runDocker } from "./docker";
-import { STARTUP_STEPS, composeBase, stackCommands, type StackPaths } from "./factory-stack";
+import { STARTUP_STEPS, composeBase, removeUnused, stackCommands, unusedServices, type StackPaths } from "./factory-stack";
 import { currentWork, gatewayAnswer, gatewayState, isBackendReady } from "./gateway";
 import { ensureImages } from "./images";
 import {
   appBuild,
   freeDiskBytes,
   imageTag,
+  readEnv,
   resourcesDeployDir,
   secretCipher,
   stackPaths,
@@ -115,7 +116,18 @@ async function startFactoryStack(stack: StackPaths): Promise<boolean> {
     }
   }
   stepReport("start", "Services started.", 1);
-  return waitUntilReady();
+  if (!(await waitUntilReady())) return false;
+  // Not after going back: the older version's services are all needed by it.
+  if (stack.deployDir === stackPaths().deployDir) await dropUnusedServices(stack);
+  return true;
+}
+
+/** The studio runs without them, so a problem here is only written down. */
+async function dropUnusedServices(stack: StackPaths): Promise<void> {
+  for (const argv of removeUnused(stack, unusedServices(readEnv()))) {
+    const result = await runDocker(argv, { onLine: logLine, timeoutMs: DOCKER_COMPOSE_MS });
+    if (result.code !== 0) logLine("the optional services from before could not be removed; the next start tries again");
+  }
 }
 
 async function waitUntilReady(): Promise<boolean> {

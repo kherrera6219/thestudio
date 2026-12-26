@@ -25,7 +25,7 @@ async def stream(
         **(headers or {}),
     }
     timeout = config.number("GATEWAY_MEDIA_TIMEOUT_SECONDS")
-    client = proxy.create_internal_client(timeout=timeout)
+    client = proxy.create_internal_client(timeout=timeout, files=True)
     try:
         upstream = await client.send(
             client.build_request("GET", f"{settings.ORCHESTRATOR_URL}{path}", headers=asked),

@@ -18,7 +18,7 @@ in the code or in `deploy/monitoring/`; the full metric list with source modules
 | Grafana | 3001 | Dashboards. Credentials come from `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`; there is no admin/admin default |
 | Alertmanager | 9093 | Sends alerts to `PAGER_WEBHOOK_URL`; does not start without a real address |
 | Loki and Promtail | 3101 | Container logs |
-| Jaeger | 16786 | Traces (part of the main stack, not the monitoring overlay; the port needs `docker-compose.ports.yaml`, which `make up` adds) |
+| Jaeger | 16786 | Traces. Optional: only with `COMPOSE_PROFILES=tracing` (part of the main stack, not the monitoring overlay; the port needs `docker-compose.ports.yaml`, which `make up` adds) |
 
 ```bash
 make monitor-up                 # docker compose -f deploy/docker-compose.monitoring.yaml up -d
@@ -104,7 +104,8 @@ and `protocol-bus-mcp` has its own `protocol_bus/tracing.py`. Spans go over OTLP
 (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4318/v1/traces`). The orchestrator's calls to
 the render worker and the message bus have a span each, and the trace goes on in the bus. The render
 worker itself is not traced. AI providers never get a trace header.
-Open `http://localhost:16786`, pick a service and find the request by time or by the
+Jaeger is optional: start it with `COMPOSE_PROFILES=tracing`. Without it the traces are dropped, with
+one line in the log. Open `http://localhost:16786`, pick a service and find the request by time or by the
 `trace_id` in its log line. Details: [TRACING.md](TRACING.md).
 
 ## Logs
@@ -175,5 +176,5 @@ curl http://localhost:9093/api/v2/receivers
 - [ ] Grafana loads at `http://localhost:3001` with the overview dashboard.
 - [ ] `curl http://localhost:8200/metrics` and `curl http://localhost:8201/metrics` return metrics.
 - [ ] `studio_productions_active` appears in Prometheus after one production exists.
-- [ ] Jaeger lists `api-gateway`, `orchestrator`, `protocol-bus-mcp` and `dashboard`.
+- [ ] With `COMPOSE_PROFILES=tracing`: Jaeger lists `api-gateway`, `orchestrator` and `protocol-bus-mcp`.
 - [ ] Alertmanager runs; if not, its log says what is wrong with `PAGER_WEBHOOK_URL`.

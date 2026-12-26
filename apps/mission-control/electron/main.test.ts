@@ -549,7 +549,7 @@ describe("the certificates of the database and the queue", () => {
   it("are replaced at the start when they ended while the PC was off", async () => {
     const shell = await installed({ before: withDaysLeft(-5) });
     await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
-    const compose = shell.dockerCalls.filter(([command]) => command === "compose").map((args) => (args.includes("up") ? "up" : args.at(-1)));
+    const compose = shell.dockerCalls.filter((args) => args[0] === "compose" && !args.includes("rm")).map((args) => (args.includes("up") ? "up" : args.at(-1)));
     expect(compose).toEqual(["stop", "up"]);
     expect(left(shell.data)).toBeGreaterThan(800);
   });

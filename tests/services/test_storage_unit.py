@@ -220,21 +220,11 @@ def test_agent_heartbeat_and_event_views(monkeypatch) -> None:
         now,
         now,
     )
-    second_upsert_row = (
-        "AGENT-01-PM",
-        "RUNNING",
-        1,
-        40,
-        ["mission-1"],
-        {"source": "test"},
-        now,
-        now,
-    )
     _patch_db(
         monkeypatch,
         [
-            FakeCursor(fetchone_results=[None, first_upsert_row]),
-            FakeCursor(fetchone_results=[("RUNNING",), second_upsert_row]),
+            FakeCursor(fetchall_results=[[("AGENT-01-PM", now, now, None)]]),
+            FakeCursor(fetchall_results=[[("AGENT-01-PM", now, now, "RUNNING")]]),
             FakeCursor(fetchone_results=[first_upsert_row]),
             FakeCursor(fetchall_results=[[first_upsert_row]]),
             FakeCursor(
@@ -280,6 +270,7 @@ def test_agent_heartbeat_and_event_views(monkeypatch) -> None:
         now.isoformat(),
     )
     assert updated["state_changed"] is False
+    assert updated["previous_state"] == "RUNNING"
 
     heartbeat = storage.get_agent_heartbeat(settings, "AGENT-01-PM")
     assert heartbeat is not None

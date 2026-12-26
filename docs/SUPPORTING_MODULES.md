@@ -13,7 +13,7 @@ The orchestrator modules outside the studio layer and storage. The studio layer 
 
 ## `migrations.py` and `migrations/`
 
-Plain SQL migrations, `V001_…sql` to `V029_…sql`, applied in version order at startup by
+Plain SQL migrations, `V001_…sql` to `V030_…sql`, applied in version order at startup by
 `apply_migrations(settings, connect=…, copy_first=…)` (called from `database_setup.ensure_db_schema`):
 
 1. Connect straight to PostgreSQL (`MIGRATION_POSTGRES_URL`), not through PgBouncer.
@@ -26,6 +26,20 @@ Plain SQL migrations, `V001_…sql` to `V029_…sql`, applied in version order a
    statements that cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY`.
 
 To add one: create the next `V0NN_description.sql`. Never edit an applied file.
+
+## `shared_runtime/http_pool.py`: connections that are used again
+
+`shared(name)` gives the transport of a named pool, one per event loop: `studio` and `files` in the
+gateway, `render-worker`, `protocol-bus`, `writing-models`, `gemini-media`, `xai-video` and
+`sound-effects` in the orchestrator. Each call still has an `httpx.AsyncClient` of its own around it,
+with its own time limits, headers and cookies, so nothing leaks from one call to the next. A
+connection rests for at most 4 seconds, because our servers close theirs after 5.
+
+A kept connection can be closed just as a request goes out. A GET or HEAD is then sent once more. For
+everything else the caller gets `ConnectionWasClosed`: the request may have arrived, so whether to
+repeat it is for the spend rules to decide, never for the pool.
+
+`shared_runtime/trace_export.py` sends traces when a collector is there and drops them quietly when not.
 
 ## `auth.py` and `routes/_deps.py`
 

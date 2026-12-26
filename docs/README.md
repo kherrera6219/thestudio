@@ -1,14 +1,15 @@
 # theStudio Docs
 
 Document number: TS-0.04
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
 The documentation for theStudio, an AI movie studio. The full map is
 [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md). theFactory-era documents live in
-[archive/factory-era/](archive/factory-era/README.md) and don't describe the current app.
+`docs/archive/factory-era/`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)) and don't describe the current app.
 
 | Need | Read |
 |---|---|
@@ -26,11 +27,11 @@ The documentation for theStudio, an AI movie studio. The full map is
 - All 13 build-out PRs and the gap work after them are merged. The studio runs end to end
   with the `dry-run` media provider; no production has used paid provider calls yet.
 - Services: console (Next.js, also a Windows desktop app), api-gateway, orchestrator,
-  render-worker (FFmpeg on an isolated network), protocol-bus-mcp, dashboard, PostgreSQL
-  through PgBouncer, Redis, SeaweedFS, Jaeger.
+  render-worker (FFmpeg on an isolated network), protocol-bus-mcp, PostgreSQL
+  through PgBouncer, Redis, SeaweedFS; optional: Jaeger, a status page.
 - 38 AI roles: Producer, Director, four departments and a support ring; text models tiered flagship, advanced and economy.
 - Media: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound.
-- CI runs the production audit (23 checks) and the documentation validator on every PR.
+- CI runs the production audit (21 checks) and the documentation validator on every PR.
 
 ## Writing docs
 

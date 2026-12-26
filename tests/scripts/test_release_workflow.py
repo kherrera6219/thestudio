@@ -95,7 +95,8 @@ def _manifest(version: str = "2.5.0") -> dict[str, Any]:
 def test_every_service_of_the_installed_app_has_an_exact_image() -> None:
     listed = {entry["service"]: entry for entry in _manifest()["images"]}
     compose = yaml.safe_load((ROOT / "deploy/docker-compose.yaml").read_text("utf-8"))
-    assert set(listed) == {n for n, s in compose["services"].items() if not s.get("profiles")}
+    # The optional ones too: the app downloads those only when they are switched on.
+    assert set(listed) == set(compose["services"])
     assert {"postgres", "redis", *OWN} <= set(listed)
     assert all(re.fullmatch(r"sha256:[0-9a-f]{64}", entry["digest"]) for entry in listed.values())
     assert listed["dashboard"]["digest"] == _digests()["dashboard"]

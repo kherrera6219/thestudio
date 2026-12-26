@@ -193,7 +193,7 @@ def _behind(monkeypatch, answer: httpx.Response) -> None:
     monkeypatch.setattr(
         gateway_proxy,
         "create_internal_client",
-        lambda timeout=0: httpx.AsyncClient(transport=transport),
+        lambda timeout=0, **_: httpx.AsyncClient(transport=transport),
     )
     monkeypatch.setattr(gateway_settings, "INTERNAL_SERVICE_API_KEY", "internal-key")
     monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")

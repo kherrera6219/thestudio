@@ -3,25 +3,12 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 from orchestrator import protocol_bus_producer
-
-
-class _Response:
-    def __init__(self, status: int, body: bytes = b"") -> None:
-        self.status = status
-        self._body = body
-
-    def read(self) -> bytes:
-        return self._body
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc, tb) -> bool:
-        return False
 
 
 def _settings(**overrides):
@@ -49,11 +36,11 @@ def test_send_protocol_message_returns_false_when_bus_url_missing() -> None:
 def test_send_protocol_message_returns_false_on_http_error(monkeypatch) -> None:
     requests = []
 
-    def _urlopen(request, timeout):
-        requests.append((request, timeout))
-        return _Response(503)
+    def _ask(method, url, **given):
+        requests.append((method, url, given))
+        return httpx.Response(503)
 
-    monkeypatch.setattr(protocol_bus_producer, "urlopen", _urlopen)
+    monkeypatch.setattr(protocol_bus_producer, "_ask", _ask)
 
     assert (
         protocol_bus_producer.send_protocol_message(
@@ -68,19 +55,19 @@ def test_send_protocol_message_returns_false_on_http_error(monkeypatch) -> None:
         is False
     )
 
-    request, timeout = requests[0]
-    assert request.full_url == "http://protocol-bus.test/send"
-    assert timeout == 1.5
-    assert request.headers["X-api-key"] == "bus-key"
-    assert request.headers["X-agent-id"] == "AGENT-02-CEO"
-    assert json.loads(request.data.decode("utf-8"))["correlation_id"] == "mission-1"
+    method, url, given = requests[0]
+    assert (method, url) == ("POST", "http://protocol-bus.test/send")
+    assert given["timeout"] == 1.5
+    assert given["headers"]["X-API-Key"] == "bus-key"
+    assert given["headers"]["X-Agent-Id"] == "AGENT-02-CEO"
+    assert json.loads(given["body"])["correlation_id"] == "mission-1"
 
 
 def test_send_protocol_message_returns_false_on_network_exception(monkeypatch) -> None:
-    def _urlopen(_request, _timeout):
-        raise TimeoutError("event bus down")
+    def _ask(*_args, **_given):
+        raise httpx.ConnectTimeout("event bus down")
 
-    monkeypatch.setattr(protocol_bus_producer, "urlopen", _urlopen)
+    monkeypatch.setattr(protocol_bus_producer, "_ask", _ask)
 
     assert (
         protocol_bus_producer.send_protocol_message(
@@ -106,32 +93,32 @@ def test_fetch_lane_activity_returns_parsed_json_on_success(monkeypatch) -> None
     )
     requests = []
 
-    def _urlopen(request, timeout):
-        requests.append((request, timeout))
-        return _Response(200, body)
+    def _ask(method, url, **given):
+        requests.append((method, url, given))
+        return httpx.Response(200, content=body)
 
-    monkeypatch.setattr(protocol_bus_producer, "urlopen", _urlopen)
+    monkeypatch.setattr(protocol_bus_producer, "_ask", _ask)
 
     result = protocol_bus_producer.fetch_lane_activity(settings=_settings(), timeout=2.0)
 
     assert result == {"generated_at": "now", "redis_ready": True, "lanes": {"alpha": {}}}
-    request, timeout = requests[0]
-    assert request.full_url == "http://protocol-bus.test/lane-stats"
-    assert request.get_method() == "GET"
-    assert timeout == 2.0
-    assert request.headers["X-api-key"] == "bus-key"
+    method, url, given = requests[0]
+    assert url == "http://protocol-bus.test/lane-stats"
+    assert method == "GET"
+    assert given["timeout"] == 2.0
+    assert given["headers"]["X-API-Key"] == "bus-key"
 
 
 def test_fetch_lane_activity_returns_none_on_http_error(monkeypatch) -> None:
-    monkeypatch.setattr(protocol_bus_producer, "urlopen", lambda request, timeout: _Response(503))
+    monkeypatch.setattr(protocol_bus_producer, "_ask", lambda *_, **_given: httpx.Response(503))
 
     assert protocol_bus_producer.fetch_lane_activity(settings=_settings()) is None
 
 
 def test_fetch_lane_activity_returns_none_on_network_exception(monkeypatch) -> None:
-    def _urlopen(_request, _timeout):
-        raise TimeoutError("event bus down")
+    def _ask(*_args, **_given):
+        raise httpx.ConnectTimeout("event bus down")
 
-    monkeypatch.setattr(protocol_bus_producer, "urlopen", _urlopen)
+    monkeypatch.setattr(protocol_bus_producer, "_ask", _ask)
 
     assert protocol_bus_producer.fetch_lane_activity(settings=_settings()) is None

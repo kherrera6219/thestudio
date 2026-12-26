@@ -1102,6 +1102,14 @@ _ALL: Final[tuple[tuple[Setting, ...], ...]] = (
             COMPOSE,
             DESKTOP,
         ),
+        _s(
+            "COMPOSE_PROFILES",
+            "text",
+            "",
+            "Optional parts to run: `tracing` (Jaeger), `dashboard` (the old status page)",
+            COMPOSE,
+            DESKTOP,
+        ),
         _s("COMPOSE_PROJECT_DIR", "text", "", "The app's `deploy` folder; it sets it", DESKTOP),
         _s(
             "FACTORY_IMAGE_TAG",

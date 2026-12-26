@@ -15,6 +15,9 @@ from .roster import STUDIO_ROSTER, is_online
 # Statuses a production is still being worked in. ``delivered`` and ``cancelled`` are done.
 ACTIVE_STATUSES: Final[tuple[str, ...]] = ("draft", "brief_locked", "in_production", "in_review")
 
+# The only ones of them that can wait on a person (see ``waiting_reason``).
+MAY_WAIT: Final[tuple[str, ...]] = ("in_production", "in_review")
+
 # Production-run outcomes (``metadata.pipeline.status``) that stop for a person.
 _WAITING_RUN_STATUSES: Final[frozenset[str]] = frozenset(
     {"needs_decision", "shoot_needs_decision", "shoot_stopped_at_cap", "shoot_partial"}
@@ -48,7 +51,7 @@ def run_status(production: Mapping[str, Any]) -> str:
 def waiting_reason(production: Mapping[str, Any], run: str = "") -> str | None:
     """Why a production waits on the operator: ``decision``, ``screening`` or None.
 
-    ``run`` is the status of its newest run (``storage_jobs.run_states``): while one is
+    ``run`` is the status of its newest run (``storage_backlog.read``): while one is
     running nothing waits, and one that was interrupted or stopped waits for a person to
     carry on.
     """
@@ -93,18 +96,20 @@ def with_jobs(
 
 
 def backlog(
-    productions: Iterable[Mapping[str, Any]], runs: Mapping[str, str] | None = None
+    productions: Iterable[Mapping[str, Any]],
+    runs: Mapping[str, str] | None = None,
+    *,
+    counts: Mapping[str, int],
 ) -> dict[str, Any]:
     """Counts by status, plus the productions that wait on the operator and why.
 
-    ``runs`` is ``storage_jobs.run_states``.
+    ``productions`` need only be those that can wait (``MAY_WAIT``), ``counts`` is about all,
+    and ``runs`` the status of the newest run of each of them.
     """
-    counts = dict.fromkeys((*ACTIVE_STATUSES, "delivered", "cancelled"), 0)
+    statuses = (*ACTIVE_STATUSES, "delivered", "cancelled")
+    counts = {status: int(counts.get(status, 0)) for status in statuses}
     waiting: list[dict[str, str]] = []
     for production in productions:
-        status = production_status(production)
-        if status in counts:
-            counts[status] += 1
         reason = waiting_reason(production, (runs or {}).get(production_id(production), ""))
         if reason is not None:
             waiting.append(

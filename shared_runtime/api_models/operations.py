@@ -48,7 +48,9 @@ class RuntimeState(TypedDict):
 
 
 class SummaryRuntime(RuntimeState):
-    jaeger_ready: Annotated[bool | None, Field(description="Null when tracing is off.")]
+    jaeger_ready: Annotated[
+        bool | None, Field(description="Null when tracing is off or not installed.")
+    ]
 
 
 class LaneActivity(TypedDict):

@@ -17,8 +17,10 @@ import json
 import logging
 import uuid
 from typing import Any, cast
-from urllib.error import URLError
-from urllib.request import Request, urlopen
+
+import httpx
+
+from shared_runtime import http_pool
 
 from . import own_calls
 
@@ -36,6 +38,13 @@ def _protocol_bus_api_key(settings: Any) -> str:
     return str(
         getattr(settings, "protocol_bus_api_key", "") or getattr(settings, "mcp_api_key", "") or ""
     )
+
+
+def _ask(
+    method: str, url: str, *, headers: dict[str, Any], timeout: float, body: bytes | None = None
+) -> httpx.Response:
+    with httpx.Client(timeout=timeout, transport=http_pool.shared_sync("protocol-bus")) as client:
+        return client.request(method, url, headers=headers, content=body)
 
 
 def send_protocol_message(
@@ -81,9 +90,8 @@ def send_protocol_message(
             "X-Agent-Id": sender,
         }
         with own_calls.calling("protocol-bus-mcp", "/send", given) as headers:
-            req = Request(f"{bus_url.rstrip('/')}/send", data=body, method="POST", headers=headers)
-            with urlopen(req, timeout=timeout) as resp:  # nosec B310
-                status = resp.status
+            address = f"{bus_url.rstrip('/')}/send"
+            status = _ask("POST", address, headers=headers, timeout=timeout, body=body).status_code
         if status < 300:
             LOGGER.info(
                 "protocol_bus_producer: %s message sent sender=%s recipient=%s",
@@ -125,21 +133,16 @@ def fetch_lane_activity(*, settings: Any, timeout: float = 3.0) -> dict[str, Any
             "X-API-Key": _protocol_bus_api_key(settings),
             "X-Agent-Id": "AGENT-00-ORCHESTRATOR",
         }
-        with (
-            own_calls.calling("protocol-bus-mcp", "/lane-stats", given) as headers,
-            urlopen(  # nosec B310
-                Request(f"{bus_url.rstrip('/')}/lane-stats", method="GET", headers=headers),
-                timeout=timeout,
-            ) as resp,
-        ):
-            if resp.status >= 300:
-                LOGGER.warning(
-                    "protocol_bus_producer: lane-stats fetch returned HTTP %s",
-                    resp.status,
-                )
-                return None
-            return cast("dict[str, Any] | None", json.loads(resp.read().decode("utf-8")))
-    except (URLError, TimeoutError, ValueError) as exc:
+        with own_calls.calling("protocol-bus-mcp", "/lane-stats", given) as headers:
+            address = f"{bus_url.rstrip('/')}/lane-stats"
+            answer = _ask("GET", address, headers=headers, timeout=timeout)
+        if answer.status_code >= 300:
+            LOGGER.warning(
+                "protocol_bus_producer: lane-stats fetch returned HTTP %s", answer.status_code
+            )
+            return None
+        return cast("dict[str, Any] | None", answer.json())
+    except (httpx.HTTPError, TimeoutError, ValueError) as exc:
         LOGGER.warning("protocol_bus_producer: lane-stats fetch failed: %s", exc)
         return None
     except Exception as exc:

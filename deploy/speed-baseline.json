@@ -1,0 +1,119 @@
+{
+  "pace": 7.73,
+  "parts": {
+    "calm": {
+      "users": 20,
+      "read": {
+        "count": 1072,
+        "p50": 30.3,
+        "p95": 84.7,
+        "max": 231.9
+      },
+      "write": {
+        "count": 236,
+        "p50": 12.8,
+        "p95": 44.1,
+        "max": 229.8
+      }
+    },
+    "shoot": {
+      "users": 20,
+      "read": {
+        "count": 1033,
+        "p50": 50.3,
+        "p95": 154.7,
+        "max": 280.6
+      },
+      "write": {
+        "count": 224,
+        "p50": 26.5,
+        "p95": 119.6,
+        "max": 295.9
+      }
+    },
+    "no-render-worker": {
+      "users": 20,
+      "read": {
+        "count": 1049,
+        "p50": 44.2,
+        "p95": 137.6,
+        "max": 281.8
+      },
+      "write": {
+        "count": 228,
+        "p50": 21.7,
+        "p95": 75.3,
+        "max": 269.1
+      }
+    },
+    "no-redis": {
+      "users": 20,
+      "read": {
+        "count": 1015,
+        "p50": 59.3,
+        "p95": 202.1,
+        "max": 405.6
+      },
+      "write": {
+        "count": 224,
+        "p50": 24.3,
+        "p95": 102.1,
+        "max": 210.9
+      }
+    }
+  },
+  "work": {
+    "productions": {
+      "statements": 6,
+      "bytes": 15259
+    },
+    "productions, searched": {
+      "statements": 6,
+      "bytes": 15295
+    },
+    "one film": {
+      "statements": 17,
+      "bytes": 466152
+    },
+    "its files": {
+      "statements": 5,
+      "bytes": 365160
+    },
+    "its takes": {
+      "statements": 5,
+      "bytes": 1552231
+    },
+    "its status sheet": {
+      "statements": 11,
+      "bytes": 374
+    },
+    "its masters": {
+      "statements": 12,
+      "bytes": 6033
+    },
+    "spending": {
+      "statements": 10,
+      "bytes": 138
+    },
+    "alerts": {
+      "statements": 5,
+      "bytes": 2242
+    },
+    "health": {
+      "statements": 24,
+      "bytes": 2198
+    },
+    "agents": {
+      "statements": 13,
+      "bytes": 175027
+    },
+    "events": {
+      "statements": 4,
+      "bytes": 14454
+    },
+    "summary": {
+      "statements": 11,
+      "bytes": 2747
+    }
+  }
+}

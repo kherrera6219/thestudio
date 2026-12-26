@@ -16,13 +16,3 @@
 "scripts/production_review_audit.py" = "a flat list of independent checks that share nothing but the report"
 "scripts/operator_route_auth_matrix_qualification.py" = "one command that is copied and run alone; its options take 100 lines"
 
-# Being split in phase 8; each entry goes when its file is short.
-[being_split]
-"apps/mission-control/app/globals.css" = "being split"
-"apps/mission-control/electron/main.ts" = "being split"
-"apps/mission-control/app/lib/server/vault.ts" = "being split"
-"apps/mission-control/app/lib/api-client.ts" = "being split"
-"apps/mission-control/electron/upgrade.ts" = "being split"
-"apps/mission-control/app/(shell)/agents/page.tsx" = "being split"
-"apps/mission-control/app/(shell)/settings/page.tsx" = "being split"
-"apps/mission-control/app/(shell)/protocol-bus/page.tsx" = "being split"

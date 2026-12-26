@@ -1,8 +1,8 @@
 # Current Handoff
 
 Document number: TS-0.06
-Document version: 2.2
-Last updated: 2026-12-24
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
@@ -31,14 +31,15 @@ project. Nothing syncs back to theFactory.
 - PR #133 moved the console to Node 26 and brought the dependencies up to date. Redis 8
   followed: it opens existing 7.2 data as it is, but 7.2 cannot open that data afterwards.
 - The documentation has been rewritten for theStudio; theFactory-era documents are in
-  [archive/factory-era/](archive/factory-era/README.md).
+  `docs/archive/factory-era/`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 - No production has been made with paid provider calls yet. The first-run guide is
   [setup/05-first-production.md](setup/05-first-production.md).
 
 ## Running it side by side with theFactory
 
 theStudio uses its own ports (theFactory's plus 100: console 3200, gateway 8200,
-orchestrator 8201, MCP 8202, dashboard 8280, data services +100), its own Compose project
+orchestrator 8201, MCP 8202, dashboard 8280 (optional), data services +100), its own Compose project
 (`thestudio`, or `thestudio-app` from the desktop installer), its own images
 (`thestudio-*`), its own app id (`com.thestudio.console`) and its own Docker network
 (`thestudio_hgr-network`). Both stacks can run on one machine.
@@ -56,4 +57,5 @@ root, or set `STUDIO_PG_TEST_DSN` in `key=value` form. Console checks: `npm run 
 and `python scripts/production_review_audit.py`.
 
 theFactory's last handoff is archived at
-[archive/factory-era/HANDOFF_FACTORY_2026-12-19.md](archive/factory-era/HANDOFF_FACTORY_2026-12-19.md).
+`docs/archive/factory-era/HANDOFF_FACTORY_2026-12-19.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).

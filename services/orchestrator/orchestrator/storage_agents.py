@@ -27,44 +27,67 @@ def upsert_agent_heartbeat(
     metadata: dict[str, Any],
     last_heartbeat: str | datetime,
 ) -> dict[str, Any]:
-    """Insert or update one agent heartbeat and log state changes atomically."""
-    normalized_mission_ids = [
-        str(mission_id).strip()
-        for mission_id in active_mission_ids
-        if isinstance(mission_id, str) and str(mission_id).strip()
-    ][:100]
-    normalized_state = str(state).strip().upper() or "IDLE"
-    normalized_queue_depth = max(0, int(queue_depth))
-    normalized_workload = min(100, max(0, int(workload_pct)))
+    """Insert or update one agent heartbeat and log a state change with it."""
+    beat = {
+        "agent_id": agent_id,
+        "state": state,
+        "queue_depth": queue_depth,
+        "workload_pct": workload_pct,
+        "active_mission_ids": active_mission_ids,
+        "metadata": metadata,
+    }
+    return save_heartbeats(settings, [beat], last_heartbeat)[0]
 
-    with get_connection() as conn:
-        # The heartbeat upsert and the AGENT_STATE_CHANGED event commit together,
-        # so a failure between them leaves no heartbeat without its event.
-        with conn.transaction(), conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT state
-                FROM agent_runtime_heartbeats
-                WHERE agent_id = %s
-                """,
-                (agent_id,),
-            )
-            previous = cur.fetchone()
-            previous_state = str(previous[0]) if previous else None
 
-            cur.execute(
-                """
+def _normalized(beat: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "agent_id": beat["agent_id"],
+        "state": str(beat["state"]).strip().upper() or "IDLE",
+        "queue_depth": max(0, int(beat["queue_depth"])),
+        "workload_pct": min(100, max(0, int(beat["workload_pct"]))),
+        "active_mission_ids": [
+            one.strip()
+            for one in beat["active_mission_ids"]
+            if isinstance(one, str) and one.strip()
+        ][:100],
+        "metadata": beat["metadata"],
+    }
+
+
+def save_heartbeats(
+    settings: Settings, beats: list[dict[str, Any]], at: str | datetime
+) -> list[dict[str, Any]]:
+    """Write the heartbeats of any number of roles, each at most once, with one statement.
+
+    Every part of it sees the table as it was before, so a role whose state changed gets its
+    ``AGENT_STATE_CHANGED`` event together with the heartbeat, or neither is written.
+    """
+    clean = [_normalized(beat) for beat in beats]
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            WITH beats AS (
+                SELECT b.*, h.state AS previous
+                FROM jsonb_to_recordset(%(beats)s::jsonb) AS b(
+                    agent_id text, state text, queue_depth int, workload_pct int,
+                    active_mission_ids jsonb, metadata jsonb)
+                LEFT JOIN agent_runtime_heartbeats h USING (agent_id)
+            ), changes AS (
+                INSERT INTO agent_runtime_events (
+                    agent_id, previous_state, new_state, event_type, payload_json, created_at)
+                SELECT agent_id, previous, state, 'AGENT_STATE_CHANGED',
+                       jsonb_build_object(
+                           'queue_depth', queue_depth, 'workload_pct', workload_pct,
+                           'active_mission_ids', active_mission_ids, 'metadata', metadata),
+                       %(at)s::timestamptz
+                FROM beats WHERE previous IS DISTINCT FROM state
+            ), saved AS (
                 INSERT INTO agent_runtime_heartbeats (
-                    agent_id,
-                    state,
-                    queue_depth,
-                    workload_pct,
-                    active_mission_ids_json,
-                    metadata_json,
-                    last_heartbeat,
-                    updated_at
-                )
-                VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::timestamptz, NOW())
+                    agent_id, state, queue_depth, workload_pct, active_mission_ids_json,
+                    metadata_json, last_heartbeat, updated_at)
+                SELECT agent_id, state, queue_depth, workload_pct, active_mission_ids, metadata,
+                       %(at)s::timestamptz, NOW()
+                FROM beats ORDER BY agent_id
                 ON CONFLICT (agent_id) DO UPDATE SET
                     state = EXCLUDED.state,
                     queue_depth = EXCLUDED.queue_depth,
@@ -73,79 +96,24 @@ def upsert_agent_heartbeat(
                     metadata_json = EXCLUDED.metadata_json,
                     last_heartbeat = EXCLUDED.last_heartbeat,
                     updated_at = NOW()
-                RETURNING
-                    agent_id,
-                    state,
-                    queue_depth,
-                    workload_pct,
-                    active_mission_ids_json,
-                    metadata_json,
-                    last_heartbeat,
-                    updated_at
-                """,
-                (
-                    agent_id,
-                    normalized_state,
-                    normalized_queue_depth,
-                    normalized_workload,
-                    json.dumps(normalized_mission_ids),
-                    json.dumps(metadata),
-                    last_heartbeat,
-                ),
+                RETURNING agent_id, last_heartbeat, updated_at
             )
-            row = cur.fetchone()
-
-            state_changed = previous_state is None or previous_state != normalized_state
-            if state_changed:
-                cur.execute(
-                    """
-                    INSERT INTO agent_runtime_events (
-                        agent_id,
-                        previous_state,
-                        new_state,
-                        event_type,
-                        payload_json,
-                        created_at
-                    )
-                    VALUES (
-                        %s,
-                        %s,
-                        %s,
-                        'AGENT_STATE_CHANGED',
-                        %s::jsonb,
-                        %s::timestamptz
-                    )
-                    """,
-                    (
-                        agent_id,
-                        previous_state,
-                        normalized_state,
-                        json.dumps(
-                            {
-                                "queue_depth": normalized_queue_depth,
-                                "workload_pct": normalized_workload,
-                                "active_mission_ids": normalized_mission_ids,
-                                "metadata": metadata,
-                            }
-                        ),
-                        last_heartbeat,
-                    ),
-                )
-
-    return {
-        "agent_id": row[0],
-        "state": row[1],
-        "queue_depth": int(row[2]),
-        "workload_pct": int(row[3]),
-        "active_mission_ids": [
-            str(value) for value in _json_to_list(row[4]) if isinstance(value, str)
-        ],
-        "metadata": _json_to_dict(row[5]),
-        "last_heartbeat": _to_iso(row[6]),
-        "updated_at": _to_iso(row[7]),
-        "previous_state": previous_state,
-        "state_changed": state_changed,
-    }
+            SELECT s.agent_id, s.last_heartbeat, s.updated_at, b.previous
+            FROM saved s JOIN beats b USING (agent_id)
+            """,
+            {"beats": json.dumps(clean), "at": at},
+        )
+        saved = {row[0]: row[1:] for row in cur.fetchall()}
+    return [
+        {
+            **beat,
+            "last_heartbeat": _to_iso(saved[beat["agent_id"]][0]),
+            "updated_at": _to_iso(saved[beat["agent_id"]][1]),
+            "previous_state": saved[beat["agent_id"]][2],
+            "state_changed": saved[beat["agent_id"]][2] != beat["state"],
+        }
+        for beat in clean
+    ]
 
 
 def get_agent_heartbeat(settings: Settings, agent_id: str) -> dict[str, Any] | None:

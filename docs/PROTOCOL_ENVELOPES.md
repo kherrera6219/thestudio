@@ -102,4 +102,5 @@ protocol bus page show per-lane activity.
 - [SCHEMA_REGISTRY_AND_VERSIONING.md](SCHEMA_REGISTRY_AND_VERSIONING.md)
 - Contract tests: `tests/services/test_envelope_schema_contract.py`
 - theFactory's version of this document, with the mission and pod lane map:
-  [archive/factory-era/PROTOCOL_ENVELOPES_FACTORY_2026-12-18.md](archive/factory-era/PROTOCOL_ENVELOPES_FACTORY_2026-12-18.md)
+  `docs/archive/factory-era/PROTOCOL_ENVELOPES_FACTORY_2026-12-18.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree))

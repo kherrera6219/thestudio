@@ -306,7 +306,6 @@ def test_the_production_says_that_its_run_was_interrupted(client, db, monkeypatc
     assert broken["message"] == (
         "The last run was interrupted while filming the shots: theStudio stopped unexpectedly."
     )
-    assert storage_job_views.run_states(None) == {pid: "interrupted"}
     # Other work in between does not hide it; the next run does.
     jobs.finish(None, _claim(pid, "cleanup"), "finished")
     assert client.get(url).json()["interrupted_run"]["at"] == broken["at"]

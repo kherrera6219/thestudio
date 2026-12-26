@@ -87,21 +87,6 @@ def running_jobs(settings: Settings) -> list[dict[str, Any]]:
     return [storage_jobs.job_row(row) for row in rows]
 
 
-def run_states(settings: Settings) -> dict[str, str]:
-    """For each production with a run: the status of the newest one."""
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT DISTINCT ON (production_id) production_id, status FROM studio_jobs
-            WHERE production_id IS NOT NULL AND kind = ANY(%s)
-            ORDER BY production_id, started_at DESC
-            """,
-            (list(storage_jobs.RUN_KINDS),),
-        )
-        rows = cur.fetchall()
-    return {row[0]: row[1] for row in rows}
-
-
 def needing_attention(
     settings: Settings, *, failed: timedelta, long: timedelta
 ) -> list[dict[str, Any]]:

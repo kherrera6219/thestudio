@@ -95,22 +95,20 @@ async def run_bounded_probe(
         return default
 
 
-def _probe_jaeger() -> bool:
-    import socket
+def _probe_jaeger() -> bool | None:
+    from shared_runtime.trace_export import answers
 
-    try:
-        with socket.create_connection(("jaeger", 4318), timeout=0.5):
-            return True
-    except Exception:
-        return False
+    return answers(config.text("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"))
 
 
 async def probe_jaeger_ready() -> bool | None:
+    """Whether traces are kept; None when tracing is off or Jaeger is not installed."""
     if not config.flag("OTEL_TRACING_ENABLED"):
         return None
-    return bool(
-        await run_bounded_probe("jaeger", _probe_jaeger, timeout_seconds=0.5, default=False)
+    ready: bool | None = await run_bounded_probe(
+        "jaeger", _probe_jaeger, timeout_seconds=0.5, default=None
     )
+    return ready
 
 
 async def probe_object_storage(settings: Any) -> bool | None:
