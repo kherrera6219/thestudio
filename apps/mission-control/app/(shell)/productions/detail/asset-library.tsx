@@ -2,7 +2,17 @@ import { Panel } from "../../../components/panel";
 import { studioAssetUrl, type StudioAsset } from "../../../lib/api-client";
 import { usd } from "../../../lib/studio";
 
-export function AssetLibrary({ productionId, assets }: { productionId: string; assets: StudioAsset[] }) {
+export function AssetLibrary({
+  productionId,
+  assets,
+  total,
+  onMore,
+}: {
+  productionId: string;
+  assets: StudioAsset[];
+  total: number;
+  onMore: () => void;
+}) {
   return (
     <Panel title="Made so far">
       {assets.length === 0 ? (
@@ -23,6 +33,16 @@ export function AssetLibrary({ productionId, assets }: { productionId: string; a
             </li>
           ))}
         </ul>
+      )}
+      {total > assets.length && (
+        <div className="pagination-bar">
+          <span className="muted">
+            The newest {assets.length} of {total} files
+          </span>
+          <button type="button" className="secondary-button" onClick={onMore}>
+            Show more
+          </button>
+        </div>
       )}
     </Panel>
   );

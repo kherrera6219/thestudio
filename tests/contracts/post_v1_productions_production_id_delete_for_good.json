@@ -1,0 +1,48 @@
+{
+ "operation": "POST /v1/productions/{production_id}/delete-for-good",
+ "cases": {
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "deleted": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "deleted": "boolean",
+    "production_id": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "refused outside the trash": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

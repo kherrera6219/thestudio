@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from .. import storage, storage_jobs, storage_productions
+from .. import storage, storage_jobs, storage_paging, storage_productions
 from ..agent_integrations import build_agent_integration_record, build_agent_integrations_snapshot
 from ..agent_registry import AgentDefinition, active_roster
 from ..auth import AuthContext
@@ -24,7 +24,12 @@ from ..heartbeat_service import (
 from ..models import AlertStateUpdate
 from ..protocol_bus_producer import fetch_lane_activity
 from ..studio import activity, workload
-from ._deps import ADMIN_AUTH_DEP, INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
+from ._deps import (
+    ADMIN_AUTH_DEP,
+    INTERNAL_AUTH_DEP,
+    MAINTENANCE_AUTH_DEP,
+    MUTATION_AUTH_DEP,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -49,10 +54,6 @@ KNOWN_ALERT_IDS = (
     "runtime-protocol-not-ready",
     "productions-waiting-on-you",
 )
-
-# Productions the operations views read per request. A studio runs a handful at a
-# time; the newest ones are the ones that matter.
-PRODUCTION_SCAN_LIMIT = 200
 
 
 def _alert_ack_redis_key(alert_id: str) -> str:
@@ -338,7 +339,7 @@ def _build_operations_agents_snapshot(
 
 
 async def _list_productions(app: Any) -> list[dict[str, Any]]:
-    """The newest productions; [] if storage cannot answer.
+    """Every production, in short; [] if storage cannot answer.
 
     The summary and alerts feeds must keep working when this lookup fails, so a
     storage error degrades to "none known" instead of a 500.
@@ -347,7 +348,8 @@ async def _list_productions(app: Any) -> list[dict[str, Any]]:
         return await asyncio.to_thread(
             storage_productions.list_productions,
             app.state.settings,
-            limit=PRODUCTION_SCAN_LIMIT,
+            limit=None,
+            summary=True,
         )
     except Exception as exc:
         LOGGER.warning("failed to list productions: %s", type(exc).__name__)
@@ -441,7 +443,8 @@ async def get_operations_agents(
             productions = await asyncio.to_thread(
                 storage_productions.list_productions,
                 app.state.settings,
-                limit=PRODUCTION_SCAN_LIMIT,
+                limit=None,
+                summary=True,
             )
             agent_heartbeats = await asyncio.to_thread(
                 storage.list_agent_heartbeats,
@@ -490,18 +493,35 @@ async def get_operations_agent_integrations(
 async def get_operations_events(
     request: Request,
     limit: int = Query(default=200, ge=1, le=1000),
+    cursor: str | None = Query(default=None, max_length=400),
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> list[dict[str, Any]]:
+    """The newest change of each production. The last one's ``cursor`` asks for older ones."""
     import orchestrator.main as _main
 
     app = request.app
     await _main._ensure_db_ready(app)
-    productions = await asyncio.to_thread(
-        storage_productions.list_productions,
-        app.state.settings,
-        limit=min(limit, PRODUCTION_SCAN_LIMIT),
-    )
-    return workload.activity_events(productions, limit)
+    productions: list[dict[str, Any]] = []
+    while len(productions) < limit:
+        wanted = min(limit - len(productions), storage_productions.MAX_PAGE)
+        try:
+            page = await asyncio.to_thread(
+                storage_productions.list_productions,
+                app.state.settings,
+                limit=wanted,
+                cursor=cursor,
+                summary=True,
+            )
+        except storage_paging.BadCursor as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        productions += page
+        if len(page) < wanted:
+            break
+        cursor = storage_paging.encode(page[-1]["updated_at"], page[-1]["production_id"])
+    events = workload.activity_events(productions, limit)
+    for event in events:
+        event["cursor"] = storage_paging.encode(event["ts"], event["production_id"])
+    return events
 
 
 @router.get("/internal/operations/agent-events")
@@ -576,7 +596,7 @@ async def prune_audit(
     retention_days: int | None = Query(default=None, ge=1, le=3650),
     _: AuthContext = ADMIN_AUTH_DEP,
 ) -> dict[str, Any]:
-    """Delete audit rows older than the retention window.
+    """Delete event records older than the retention window. The activity log stays whole.
 
     Runs the ``prune_audit_tables()`` SQL function as the database's owner; the studio's
     own account may not delete audit rows.
@@ -598,3 +618,13 @@ async def prune_audit(
         "total_rows_deleted": sum(int(item["rows_deleted"]) for item in results),
         "tables": results,
     }
+
+
+@router.post("/internal/maintenance/prune-audit")
+async def prune_audit_for_gateway(
+    request: Request,
+    retention_days: int | None = Query(default=None, ge=1, le=3650),
+    auth: AuthContext = MAINTENANCE_AUTH_DEP,
+) -> dict[str, Any]:
+    """The same for the console: the gateway has asked for an administrator."""
+    return await prune_audit(request, retention_days, auth)

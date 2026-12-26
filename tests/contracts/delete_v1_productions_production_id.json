@@ -1,0 +1,62 @@
+{
+ "operation": "DELETE /v1/productions/{production_id}",
+ "cases": {
+  "a draft moved to the trash": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "days_left": "number",
+    "deleted_at": "string",
+    "production_id": "string",
+    "removed_after": "string",
+    "title": "string"
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "moved to the trash": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "days_left": "number",
+    "deleted_at": "string",
+    "production_id": "string",
+    "removed_after": "string",
+    "title": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "refused at work": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

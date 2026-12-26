@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 
 import { IdeaComposer } from "../components/idea-composer";
@@ -12,7 +12,7 @@ import {
   getGatewayReadyState,
   getStudioSpend,
   listStudioProductions,
-  type StudioProduction,
+  type StudioProductionEntry,
   type StudioSpend,
 } from "../lib/api-client";
 import { productionStatusLabel, productionStatusTone, usd } from "../lib/studio";
@@ -22,27 +22,14 @@ import { useLoadData } from "../lib/use-load-data";
 
 const POLL_INTERVAL_MS = 10_000;
 
-export type ProductionCounts = {
-  total: number;
-  briefing: number;
-  inProduction: number;
-  toScreen: number;
-  delivered: number;
-};
-
-export function countProductions(productions: StudioProduction[]): ProductionCounts {
-  const by = (status: string) => productions.filter((p) => p.status === status).length;
-  return {
-    total: productions.length,
-    briefing: by("draft") + by("brief_locked"),
-    inProduction: by("in_production"),
-    toScreen: by("in_review"),
-    delivered: by("delivered"),
-  };
+/** How many of all productions are in these states. */
+function countOf(counts: Record<string, number>, ...statuses: string[]): number {
+  return statuses.reduce((sum, status) => sum + (counts[status] ?? 0), 0);
 }
 
 export default function LaunchPad() {
-  const [productions, setProductions] = useState<StudioProduction[]>([]);
+  const [toScreen, setToScreen] = useState<StudioProductionEntry[]>([]);
+  const [byStatus, setByStatus] = useState<Record<string, number>>({});
   const [spend, setSpend] = useState<StudioSpend | null>(null);
   const [health, setHealth] = useState<GatewayHealth | null>(null);
   const [readyState, setReadyState] = useState<{ ready: boolean; detail?: string } | null>(null);
@@ -51,19 +38,25 @@ export default function LaunchPad() {
   const [lastFetchAt, setLastFetchAt] = useState<string | null>(null);
   const lastRefreshedLabel = useLastRefreshed(lastFetchAt);
 
-  const counts = useMemo(() => countProductions(productions), [productions]);
-  const toScreen = useMemo(() => productions.filter((p) => p.status === "in_review"), [productions]);
+  const counts = {
+    total: countOf(byStatus, ...Object.keys(byStatus)),
+    briefing: countOf(byStatus, "draft", "brief_locked"),
+    inProduction: countOf(byStatus, "in_production"),
+    toScreen: countOf(byStatus, "in_review"),
+    delivered: countOf(byStatus, "delivered"),
+  };
 
   const loadData = useCallback(async () => {
     setError(null);
     try {
       const [list, month, healthData, ready] = await Promise.all([
-        listStudioProductions(),
+        listStudioProductions({ status: "in_review" }),
         getStudioSpend().catch(() => null),
         getGatewayHealth().catch(() => null),
         getGatewayReadyState().catch(() => null),
       ]);
-      setProductions(list);
+      setToScreen(list.productions);
+      setByStatus(list.status_counts);
       setSpend(month);
       setHealth(healthData);
       setReadyState(ready);
@@ -106,6 +99,11 @@ export default function LaunchPad() {
               </li>
             ))}
           </ul>
+        )}
+        {counts.toScreen > toScreen.length && toScreen.length > 0 && (
+          <p className="muted">
+            The newest {toScreen.length} of {counts.toScreen}. <Link href="/screening">See them all</Link>
+          </p>
         )}
       </Panel>
 

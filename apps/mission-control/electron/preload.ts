@@ -14,7 +14,7 @@
  */
 
 import { contextBridge, ipcRenderer } from "electron";
-import { IPC_CHANNELS, type VideoFileRequest, type VideoFileResult } from "../app/lib/electron-bridge";
+import { IPC_CHANNELS, type ExportRequest, type VideoFileRequest, type VideoFileResult } from "../app/lib/electron-bridge";
 
 contextBridge.exposeInMainWorld("electronAPI", {
 
@@ -62,6 +62,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   openVideo: (request: VideoFileRequest): Promise<VideoFileResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.VIDEO_OPEN, request),
+
+  saveExport: (request: ExportRequest): Promise<VideoFileResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_SAVE, request),
 
   // ── Misc ──────────────────────────────────────────────────────────────
   getPlatform: (): Promise<"darwin" | "win32" | "linux"> =>

@@ -1230,13 +1230,18 @@ dd {
   border-color: var(--border-strong);
 }
 
-.info-card h3 {
+.info-card h3,
+.info-card h4 {
   margin: 0 0 6px;
   font-size: 0.875rem;
 }
 
 .info-card p {
   margin: 0 0 8px;
+}
+
+.info-card > .card-meta + .inline-actions {
+  margin-top: 10px;
 }
 
 .card-meta {
@@ -1574,6 +1579,18 @@ dd {
   align-items: center;
   gap: 10px;
   margin-bottom: 16px;
+}
+
+.history-filters .table-search {
+  margin-bottom: 0;
+}
+
+.production-filters .table-search {
+  flex: 1 1 240px;
+}
+
+.production-filters select {
+  width: auto;
 }
 
 .history-count {

@@ -134,7 +134,9 @@
       "width": "null|number"
      }
     ],
-    "production_id": "string"
+    "next_cursor": "null",
+    "production_id": "string",
+    "total": "number"
    }
   },
   "feature": {
@@ -265,7 +267,9 @@
       "width": "null|number"
      }
     ],
-    "production_id": "string"
+    "next_cursor": "null",
+    "production_id": "string",
+    "total": "number"
    }
   },
   "in review": {
@@ -393,7 +397,9 @@
       "width": "null|number"
      }
     ],
-    "production_id": "string"
+    "next_cursor": "null",
+    "production_id": "string",
+    "total": "number"
    }
   },
   "key without the role": {
@@ -415,7 +421,9 @@
    "content_type": "application/json",
    "body": {
     "assets": [],
-    "production_id": "string"
+    "next_cursor": "null",
+    "production_id": "string",
+    "total": "number"
    }
   },
   "old draft": {
@@ -423,7 +431,9 @@
    "content_type": "application/json",
    "body": {
     "assets": [],
-    "production_id": "string"
+    "next_cursor": "null",
+    "production_id": "string",
+    "total": "number"
    }
   },
   "old production in review": {
@@ -450,7 +460,9 @@
       "width": "null"
      }
     ],
-    "production_id": "string"
+    "next_cursor": "null",
+    "production_id": "string",
+    "total": "number"
    }
   },
   "one kind": {
@@ -540,7 +552,9 @@
       "width": "number"
      }
     ],
-    "production_id": "string"
+    "next_cursor": "null",
+    "production_id": "string",
+    "total": "number"
    }
   }
  }

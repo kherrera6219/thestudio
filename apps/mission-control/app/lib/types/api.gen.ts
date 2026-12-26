@@ -203,6 +203,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/maintenance/prune-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prune Old Events
+         * @description Delete old event records. What people approved and decided is never deleted.
+         */
+        post: operations["prune_old_events_v1_maintenance_prune_audit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/maintenance/restore": {
         parameters: {
             query?: never;
@@ -346,7 +366,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Productions */
+        /**
+         * List Productions
+         * @description A page, newest activity first; ``next_cursor`` given back as ``cursor`` is the next.
+         */
         get: operations["list_productions_v1_productions_get"];
         put?: never;
         /** Create Production */
@@ -368,7 +391,11 @@ export interface paths {
         get: operations["get_production_v1_productions__production_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Trash Production
+         * @description Into the trash; ``restore`` takes it out again until its days are over.
+         */
+        delete: operations["trash_production_v1_productions__production_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -545,6 +572,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/delete-for-good": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Production For Good
+         * @description Only for one that is in the trash. This cannot be undone.
+         */
+        post: operations["delete_production_for_good_v1_productions__production_id__delete_for_good_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/productions/{production_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Production
+         * @description The film with its script, records and costs as one zip, made while it is sent.
+         */
+        get: operations["export_production_v1_productions__production_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/lock-brief": {
         parameters: {
             query?: never;
@@ -625,6 +692,23 @@ export interface paths {
         put?: never;
         /** Producer */
         post: operations["producer_v1_productions__production_id__producer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/productions/{production_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Production */
+        post: operations["restore_production_v1_productions__production_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1435,6 +1519,56 @@ export interface operations {
             };
         };
     };
+    prune_old_events_v1_maintenance_prune_audit_post: {
+        parameters: {
+            query?: {
+                retention_days?: number | null;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trigger_gateway_restore_v1_maintenance_restore_post: {
         parameters: {
             query?: never;
@@ -1741,6 +1875,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                cursor?: string | null;
             };
             header?: {
                 "x-api-key"?: string | null;
@@ -1839,6 +1974,10 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
+                q?: string;
+                trash?: boolean;
+                summary?: boolean;
+                cursor?: string | null;
                 limit?: number;
             };
             header?: {
@@ -1935,6 +2074,54 @@ export interface operations {
         };
     };
     get_production_v1_productions__production_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trash_production_v1_productions__production_id__delete: {
         parameters: {
             query?: never;
             header?: {
@@ -2192,6 +2379,7 @@ export interface operations {
             query?: {
                 kind?: string | null;
                 limit?: number | null;
+                cursor?: string | null;
             };
             header?: {
                 "x-api-key"?: string | null;
@@ -2536,6 +2724,102 @@ export interface operations {
             };
         };
     };
+    delete_production_for_good_v1_productions__production_id__delete_for_good_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_production_v1_productions__production_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lock_brief_v1_productions__production_id__lock_brief_post: {
         parameters: {
             query?: never;
@@ -2802,6 +3086,54 @@ export interface operations {
                 "application/json": components["schemas"]["ProducerBody"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_production_v1_productions__production_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

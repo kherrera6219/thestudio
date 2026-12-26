@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { production } from "../lib/test/fixtures";
+import { production, productionList } from "../lib/test/fixtures";
 import { later, refuse, serve } from "../lib/test/gateway";
 import { DecisionsPanel } from "./decisions-panel";
 
@@ -20,11 +20,12 @@ const whole = { state: "verified", entries: 2, seal_id: "1a2b-3c4d-5e6f-7a8b", p
 
 function show(over: Parameters<typeof serve>[0] = {}) {
   const server = serve({
+    "GET /v1/productions": productionList([production(), production({ production_id: "prod-2", title: "Storm" })]),
     "GET /v1/audit": { entries: [entry(2)], next_before: null },
     "GET /v1/audit/verify": whole,
     ...over,
   });
-  render(<DecisionsPanel productions={[production(), production({ production_id: "prod-2", title: "Storm" })]} />);
+  render(<DecisionsPanel />);
   return server;
 }
 
@@ -66,12 +67,28 @@ describe("DecisionsPanel", () => {
     });
     expect(await screen.findByText("No decisions here yet")).toBeVisible();
     const choice = screen.getByLabelText("Production");
+    await within(choice).findByRole("option", { name: "Storm" });
     await userEvent.selectOptions(choice, "Paper Boat");
     await userEvent.selectOptions(choice, "Storm");
     expect((await listed())[0]).toContain("Entry 9");
     slow.answer({ entries: [entry(1)], next_before: null });
     await waitFor(() => expect(screen.getByRole("button", { name: "Check again" })).toBeEnabled());
     expect((await listed())[0]).toContain("Entry 9");
+  });
+
+  it("finds a production that is not in the first list, and keeps the choice", async () => {
+    const films = Array.from({ length: 60 }, (_, n) => production({ production_id: `p${n}`, title: `Film ${n}` }));
+    const server = show({ "GET /v1/productions": productionList(films) });
+    const choice = await screen.findByLabelText("Production");
+    const find = await screen.findByRole("searchbox", { name: "Find a production in the list" });
+    expect(within(choice).queryByRole("option", { name: "Film 59" })).toBeNull();
+    await userEvent.type(find, "film 59");
+    await within(choice).findByRole("option", { name: "Film 59" });
+    await userEvent.selectOptions(choice, "Film 59");
+    await userEvent.clear(find);
+    await within(choice).findByRole("option", { name: "Film 0" });
+    expect(choice).toHaveDisplayValue("Film 59");
+    expect(server.sent("GET /v1/audit")).toHaveLength(2);
   });
 
   it("goes back in time, and marks what a backup brought", async () => {

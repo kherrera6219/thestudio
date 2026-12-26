@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { health, production } from "../lib/test/fixtures";
+import { health, production, productionList } from "../lib/test/fixtures";
 import { later, refuse, serve, unreachable } from "../lib/test/gateway";
 import { push } from "../lib/test/navigation";
 import HomePage from "./page";
@@ -44,15 +44,13 @@ describe("Home", () => {
 
   it("counts productions by stage and offers the cuts that wait for the person", async () => {
     studio({
-      "GET /v1/productions": {
-        productions: [
-          production({ production_id: "a", title: "In talks" }),
-          production({ production_id: "b", status: "brief_locked" }),
-          production({ production_id: "c", status: "in_production" }),
-          production({ production_id: "d e", title: "Cut to watch", status: "in_review" }),
-          production({ production_id: "f", status: "delivered" }),
-        ],
-      },
+      "GET /v1/productions": productionList([
+        production({ production_id: "a", title: "In talks" }),
+        production({ production_id: "b", status: "brief_locked" }),
+        production({ production_id: "c", status: "in_production" }),
+        production({ production_id: "d e", title: "Cut to watch", status: "in_review" }),
+        production({ production_id: "f", status: "delivered" }),
+      ]),
     });
     render(<HomePage />);
     const link = await screen.findByRole("link", { name: "Cut to watch" });
@@ -67,12 +65,27 @@ describe("Home", () => {
     expect(screen.queryByText("In talks")).not.toBeInTheDocument();
   });
 
+  it("counts all productions, not only the ones on the first page", async () => {
+    studio({
+      "GET /v1/productions": productionList(
+        Array.from({ length: 301 }, (_, n) =>
+          production({ production_id: `p${n}`, title: `Film ${n}`, status: n < 60 ? "in_review" : "delivered" }),
+        ),
+      ),
+    });
+    render(<HomePage />);
+    expect(await screen.findByRole("link", { name: "Film 0" })).toBeVisible();
+    expect([count("Productions"), count("Ready to screen"), count("Delivered")]).toEqual(["301", "60", "241"]);
+    expect(screen.getByText(/The newest 50 of 60/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "See them all" })).toHaveAttribute("href", "/screening");
+  });
+
   it("shows no numbers while they load", async () => {
     const list = later<object>();
     studio({ "GET /v1/productions": () => list.promise });
     render(<HomePage />);
     expect(count("Delivered")).toBeNull();
-    list.answer({ productions: [] });
+    list.answer({ productions: [], total: 0, status_counts: { delivered: 0 } });
     await waitFor(() => expect(count("Delivered")).toBe("0"));
   });
 

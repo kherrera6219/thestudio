@@ -11,6 +11,7 @@ import { OperatorUnlockForm } from "../../components/operator-unlock-form";
 import { PageHeader } from "../../components/page-header";
 import { AppearancePanel } from "./appearance-panel";
 import { BackupPanel } from "./backup-panel";
+import { DataCarePanel } from "./data-care-panel";
 import { StudioProvidersPanel } from "./studio-providers-panel";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
@@ -861,6 +862,8 @@ export default function SettingsPage() {
       </Panel>
 
       <BackupPanel title="Backups" />
+
+      <DataCarePanel title="Your data" />
 
       {/* SECTION 5 — Maintenance */}
       <Panel title="Maintenance">

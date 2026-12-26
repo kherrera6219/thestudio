@@ -1,7 +1,7 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
@@ -60,6 +60,9 @@ theStudio Console*, *New Production*, *Screening*, *Show studio status*, *Start 
 *Quit and stop studio*. *Studio reconnecting…* means that the services run but their database
 or Redis does not answer right now; *Start studio* starts what is missing. Stopping gives a
 running shoot up to 45 seconds to end; the production page then offers to carry on.
+
+**Exports.** *Export production* asks where to save first and writes the zip straight there, so a
+long film does not need its size twice on the disk. A download that breaks off leaves no file.
 
 **Videos.** *Save video* and *Open in my player* fetch the file through the embedded console
 server (`electron/video-files.ts`). The page can only name a production and an asset, and only

@@ -5,7 +5,7 @@ import path from "path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clearPlaybackCopies, playbackCopy, saveVideo, videoSource } from "./video-files";
+import { clearPlaybackCopies, exportSource, playbackCopy, saveExport, saveVideo, videoSource } from "./video-files";
 
 const CONSOLE = "http://localhost:47731";
 const request = { productionId: "prod-1", assetId: "asset_1", name: "Paper Boat - shot s1 take 1" };
@@ -91,5 +91,48 @@ describe("clearPlaybackCopies", () => {
     await clearPlaybackCopies(folder);
     expect(fs.readdirSync(folder)).toEqual([]);
     await expect(clearPlaybackCopies(path.join(folder, "none"))).resolves.toBeUndefined();
+  });
+});
+
+describe("saveExport", () => {
+  const zip = Buffer.concat([Buffer.from("files"), Buffer.from([0x50, 0x4b, 5, 6]), Buffer.alloc(18)]);
+  const answer = (body: BodyInit | null, status = 200, type = "application/zip") =>
+    new Response(body, { status, headers: { "content-type": type } });
+  const source = exportSource(CONSOLE, { productionId: "prod_1", name: 'Boat: "1/2"' });
+
+  it("asks where first and writes the zip there", async () => {
+    expect(source).toEqual({ url: `${CONSOLE}/api/gateway/v1/productions/prod_1/export`, name: "Boat 1 2" });
+    const ask = vi.fn(async () => path.join(folder, "mine"));
+    const saved = await saveExport(source, async () => answer(zip), ask);
+    expect(ask).toHaveBeenCalledWith("Boat 1 2.zip");
+    expect(saved).toBe(path.join(folder, "mine.zip"));
+    expect(fs.readFileSync(path.join(folder, "mine.zip")).equals(zip)).toBe(true);
+  });
+
+  it("fetches nothing when the person cancels", async () => {
+    const fetchExport = vi.fn(async () => answer(zip));
+    expect(await saveExport(source, fetchExport, async () => null)).toBeNull();
+    expect(fetchExport).not.toHaveBeenCalled();
+  });
+
+  it("keeps the file that is there when the new one is cut off, and says why it could not", async () => {
+    const target = path.join(folder, "mine.zip");
+    fs.writeFileSync(target, "earlier");
+    const choose = async () => target;
+    await expect(saveExport(source, async () => answer(zip.subarray(0, 24)), choose)).rejects.toThrow("broke off");
+    const refusal = JSON.stringify({ detail: "This production is in the trash." });
+    await expect(saveExport(source, async () => answer(refusal, 410, "application/json"), choose)).rejects.toThrow(
+      "This production is in the trash.",
+    );
+    await expect(saveExport(source, async () => answer("<html>", 200, "text/html"), choose)).rejects.toThrow(
+      "error 200",
+    );
+    expect(fs.readdirSync(folder)).toEqual(["mine.zip"]);
+    expect(fs.readFileSync(target, "utf-8")).toBe("earlier");
+  });
+
+  it("refuses an id that could point anywhere else", () => {
+    expect(() => exportSource(CONSOLE, { productionId: "../x", name: "a" })).toThrow("could not be found");
+    expect(() => exportSource(CONSOLE, null)).toThrow("could not be found");
   });
 });

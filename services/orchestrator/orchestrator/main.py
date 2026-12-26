@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from shared_runtime.body_limit import BodyLimitMiddleware, bytes_setting
+from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
@@ -363,6 +364,7 @@ app.add_middleware(
         ),
     ),
 )
+app.add_middleware(CutOffMiddleware)
 _initialize_app_state(app)
 
 
@@ -451,6 +453,9 @@ async def _request_metrics(request, call_next):
             trace_id = current_trace_id()
             if trace_id:
                 response.headers["X-Trace-Id"] = trace_id
+
+
+app.add_middleware(CutOffMiddleware)  # once more, around the one above
 
 
 @app.get("/health")

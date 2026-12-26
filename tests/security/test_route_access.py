@@ -50,6 +50,7 @@ GATEWAY: dict[str, str] = {
         GET /v1/productions   GET {P}   GET {P}/masters   GET {P}/masters/{{asset_id}}/provenance
         GET {P}/assets   GET {P}/assets/{{asset_id}}/content   GET {P}/changes   GET {P}/produce
         GET {P}/acts   GET {P}/bible   GET {P}/status-sheet   GET {P}/creative-record
+        GET {P}/export
         GET /v1/studio/spend   GET /v1/studio/providers   GET /v1/studio/benchmark
         GET /v1/studio/references
         GET /v1/audit   GET /v1/audit/verify   GET /v1/audit/export
@@ -60,11 +61,13 @@ GATEWAY: dict[str, str] = {
         POST {P}/script   POST {P}/approve-estimate   POST {P}/changes   POST {P}/apply-changes
         POST {P}/produce   POST {P}/stop   POST {P}/review   POST {P}/acts/{{act}}/review
         POST {P}/cleanup   POST /v1/studio/benchmark
+        DELETE {P}   POST {P}/restore   POST {P}/delete-for-good
         POST /v1/audit/key-changes
     """,
     "admin": """
         POST /v1/maintenance/diagnostics   GET /v1/maintenance/backups
         POST /v1/maintenance/backup   POST /v1/maintenance/restore
+        POST /v1/maintenance/prune-audit
     """,
 }
 
@@ -80,7 +83,7 @@ ORCHESTRATOR: dict[str, str] = {
         GET {Q}/estimate   GET {Q}/shoot   GET {Q}/produce   GET {Q}/render   GET {Q}/masters
         GET {Q}/assets/{{asset_id}}/content   GET {Q}/masters/{{asset_id}}/provenance
         GET {Q}/changes   GET {Q}/acts   GET {Q}/bible   GET {Q}/status-sheet
-        GET {Q}/creative-record
+        GET {Q}/creative-record   GET {Q}/export
         GET /internal/studio/providers   GET /internal/studio/spend
         GET /internal/studio/benchmark   GET /internal/studio/references
         GET /internal/audit   GET /internal/audit/verify   GET /internal/audit/export
@@ -94,11 +97,13 @@ ORCHESTRATOR: dict[str, str] = {
         POST {Q}/shoot   POST {Q}/qc   POST {Q}/produce   POST {Q}/stop   POST {Q}/render
         POST {Q}/review   POST {Q}/changes   POST {Q}/apply-changes
         POST {Q}/acts/{{act}}/review   POST {Q}/cleanup   POST /internal/studio/benchmark
+        POST {Q}/trash   POST {Q}/restore   POST {Q}/delete-for-good
         POST /internal/audit/key-changes
     """,
     "maintenance": """
         POST /internal/maintenance/diagnostics   GET /internal/maintenance/backups
         POST /internal/maintenance/backup   POST /internal/maintenance/restore
+        POST /internal/maintenance/prune-audit
     """,
     "admin": "POST /v1/maintenance/prune-audit",
 }

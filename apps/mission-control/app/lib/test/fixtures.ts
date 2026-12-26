@@ -1,5 +1,5 @@
 /** Made-up records in the shapes the services answer with. */
-import type { StudioAsset, StudioMaster, StudioProductionDetail, StudioShot } from "../api-client";
+import type { StudioAsset, StudioMaster, StudioProduction, StudioProductionDetail, StudioShot } from "../api-client";
 import type { OperationsAgentRecord, OperationsAgentsSnapshot, OperationsSummary } from "../types";
 
 export const AT = "2026-12-20T10:00:00.000Z";
@@ -20,6 +20,27 @@ export function production(over: Partial<StudioProductionDetail> = {}): StudioPr
     metadata: {},
     scenes: [],
     ...over,
+  };
+}
+
+/** Answers `GET /v1/productions` as the gateway does: filters, pages of 50, totals, and the trash. */
+export function productionList<T extends StudioProduction>(films: T[], trash: T[] = []) {
+  return ({ query }: { query: URLSearchParams }) => {
+    const statuses = query.get("status")?.split(",");
+    const words = query.get("q")?.toLowerCase() ?? "";
+    const found = (query.get("trash") ? trash : films).filter(
+      (film) => (!statuses || statuses.includes(film.status)) && film.title.toLowerCase().includes(words),
+    );
+    const from = Number(query.get("cursor") ?? 0);
+    const to = from + Number(query.get("limit") ?? 50);
+    const status_counts: Record<string, number> = {};
+    for (const film of films) status_counts[film.status] = (status_counts[film.status] ?? 0) + 1;
+    return {
+      productions: found.slice(from, to),
+      total: found.length,
+      status_counts,
+      next_cursor: to < found.length ? String(to) : null,
+    };
   };
 }
 

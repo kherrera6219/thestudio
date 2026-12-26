@@ -20,6 +20,7 @@ import {
   startStudioProduction,
   writeStudioScript,
   type StudioAsset,
+  type StudioAssetList,
   type StudioCreativePlan,
   type StudioProductionDetail,
   type StudioRunState,
@@ -34,10 +35,11 @@ import { CreativePlan } from "./creative-plan";
 import { ProducerChat } from "./producer-chat";
 import { ProducerUpdate } from "./producer-update";
 import { ShotBoard } from "./shot-board";
-import { CostPanel, CreativeRecordPanel, RunPanel, StatusSheetPanel } from "./side-panels";
+import { CostPanel, CreativeRecordPanel, KeepOrDeletePanel, RunPanel, StatusSheetPanel } from "./side-panels";
 import { StageBar } from "./stage-bar";
 
 const RUN_POLL_MS = 5_000;
+const FILES_STEP = 200;
 // Somebody is waiting for it to stop.
 const STOP_POLL_MS = 1_500;
 // How the server answers a request whose work a person stopped.
@@ -49,7 +51,9 @@ function errorText(error: unknown, fallback: string): string {
 
 function ProductionDetail({ productionId }: { productionId: string }) {
   const [production, setProduction] = useState<StudioProductionDetail | null>(null);
-  const [assets, setAssets] = useState<StudioAsset[]>([]);
+  const [files, setFiles] = useState<StudioAssetList>({ assets: [], total: 0 });
+  // How many files the list shows; a long film has thousands.
+  const [filesShown, setFilesShown] = useState(FILES_STEP);
   const [takes, setTakes] = useState<StudioAsset[]>([]);
   const [sheet, setSheet] = useState<StudioStatusSheet | null>(null);
   const [run, setRun] = useState<StudioRunState | null>(null);
@@ -64,15 +68,15 @@ function ProductionDetail({ productionId }: { productionId: string }) {
 
   const reload = useCallback(async () => {
     try {
-      const [detail, files, clips, status] = await Promise.all([
+      const [detail, made, clips, status] = await Promise.all([
         getStudioProduction(productionId),
-        listStudioAssets(productionId).catch(() => null),
+        listStudioAssets(productionId, filesShown).catch(() => null),
         listStudioTakes(productionId).catch(() => null),
         getStudioStatusSheet(productionId).catch(() => null),
       ]);
       setProduction(detail);
       // A list that failed to load keeps what is on screen, and so a shot that is playing.
-      setAssets((current) => files ?? current);
+      setFiles((current) => made ?? current);
       setTakes((current) => clips ?? current);
       setSheet((current) => status ?? current);
       setLoadError(null);
@@ -80,9 +84,9 @@ function ProductionDetail({ productionId }: { productionId: string }) {
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "Unable to load the production.");
     }
-  }, [productionId]);
+  }, [productionId, filesShown]);
 
-  useLoadData(reload, { key: productionId });
+  useLoadData(reload, { key: `${productionId} ${filesShown}` });
 
   const status = production?.status ?? "";
   const job = production?.running_job ?? null;
@@ -239,7 +243,12 @@ function ProductionDetail({ productionId }: { productionId: string }) {
             {creative && (creative.plan || creative.style_guide || creative.set_aside) && (
               <CreativePlan creative={creative} />
             )}
-            <AssetLibrary productionId={productionId} assets={assets} />
+            <AssetLibrary
+              productionId={productionId}
+              assets={files.assets}
+              total={files.total}
+              onMore={() => setFilesShown((shown) => shown + FILES_STEP)}
+            />
           </div>
           <div className="production-side">
             <CostPanel production={production} />
@@ -249,9 +258,11 @@ function ProductionDetail({ productionId }: { productionId: string }) {
               <BriefList brief={production.brief} />
             </Panel>
             <CreativeRecordPanel production={production} />
+            <KeepOrDeletePanel production={production} />
           </div>
         </div>
       )}
+      {inDraft && <KeepOrDeletePanel production={production} />}
     </>
   );
 }

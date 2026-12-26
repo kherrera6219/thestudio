@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.14
+Document version: 2.15
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -498,6 +498,15 @@ Every decision about money, films, keys and backups adds one entry to an activit
 grows (V025, `storage_audit.py`), saved together with the decision. It names the key, not the
 person. **Activity log** in the console lists, checks and exports it; see
 [STORAGE_LAYER.md](STORAGE_LAYER.md#storage_auditpy).
+
+## Lists, trash and export
+
+The console finds and counts all productions, not only the newest 50. Deleting one puts it in
+the trash for `STUDIO_TRASH_DAYS` (30); after that its rows and files go for good, while the
+spend record and the activity log stay. A production can be exported as one zip. What is stored
+where, and what each provider gets, is written once, in
+`apps/mission-control/app/lib/data-care.json`; Settings, the setup wizard and a test read it from
+there. See [STORAGE_LAYER.md](STORAGE_LAYER.md#studio_deletionpy).
 
 ## What carried over unchanged
 

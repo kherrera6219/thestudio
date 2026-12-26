@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.12
+Document version: 2.13
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -96,6 +96,12 @@ PR 10e.
   database writes an entry before it and one after. Take who acted from
   `storage_audit.acting_as()`, never from the request body, and never put keys in an entry. A
   new action needs its words in `apps/mission-control/app/lib/decisions.ts`.
+- **Trash (V026, `studio_deletion.py`):** a query on productions leaves out `deleted_at IS NOT
+  NULL`. Store a production's files only under `studio_files.ROOT` and its id: deleting for good
+  removes that prefix. Lock before you use another production's file (`studio_files.py`).
+- **Lists** page with `storage_paging` cursors and give a `total`; never show the first page as all.
+- **A new provider, or something new sent to one,** goes in
+  `apps/mission-control/app/lib/data-care.json` and `docs/PRIVACY_POLICY.md`.
 - **Threads:** `asyncio.to_thread` is for database calls; use `work_pools.media` for media
   files and `work_pools.maintenance` for work of minutes.
 - **Roster:** the 38 studio roles in `studio/roster.py` are the only roster

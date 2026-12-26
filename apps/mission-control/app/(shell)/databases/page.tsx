@@ -173,10 +173,11 @@ export default function DatabasesPage() {
 
   const handlePrune = async () => {
     const confirmed = await confirm({
-      title: "Prune expired audit logs?",
+      title: "Delete old event records?",
       message:
-        "Audit rows older than the retention window are permanently deleted. This cannot be undone.",
-      confirmText: "Delete expired rows",
+        "What the crew and the services reported is deleted when it is older than the days shown here. " +
+        "Who approved what, your productions and what they cost are kept. This can't be undone.",
+      confirmText: "Delete old records",
       dangerous: true,
     });
     if (!confirmed) return;
@@ -185,11 +186,13 @@ export default function DatabasesPage() {
     try {
       const res = await pruneAuditTables();
       setPruneResult(
-        `Pruned ${res.total_rows_deleted} audit row(s) older than ${res.retention_days} days across ${res.tables.length} tables.`
+        res.total_rows_deleted === 0
+          ? `Nothing is older than ${res.retention_days} days.`
+          : `${res.total_rows_deleted.toLocaleString()} event records older than ${res.retention_days} days deleted.`,
       );
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setPruneResult(`Prune failed: ${err instanceof Error ? err.message : "unexpected error"}`);
+      setPruneResult(`The old records were not deleted: ${err instanceof Error ? err.message : "unexpected error"}`);
     } finally {
       setPruning(false);
     }
@@ -327,7 +330,7 @@ export default function DatabasesPage() {
                 <span>{diagnostics.pool.requests_waiting ?? 0}</span>
               </li>
               <li>
-                <strong>Audit retention window</strong>
+                <strong>Event records are kept for</strong>
                 <span>{diagnostics.retention_days_default} days</span>
               </li>
             </ul>
@@ -347,16 +350,23 @@ export default function DatabasesPage() {
                 ))}
               </tbody>
             </table>
-            <div style={{ marginTop: "1rem", display: "flex", alignItems: "center", gap: "1rem" }}>
+            <p className="muted" style={{ marginTop: "1rem" }}>
+              The crew&apos;s signs of life fill the event tables over time. The log of approvals is never shortened.
+            </p>
+            <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
               <button
                 type="button"
                 className="secondary-button"
                 disabled={pruning}
                 onClick={() => void handlePrune()}
               >
-                {pruning ? "Pruning Audit Logs..." : "Prune Expired Audit Logs"}
+                {pruning ? "Deleting old records…" : "Delete old event records"}
               </button>
-              {pruneResult && <span className="muted">{pruneResult}</span>}
+              {pruneResult && (
+                <span role="status" className="muted">
+                  {pruneResult}
+                </span>
+              )}
             </div>
           </>
         )}

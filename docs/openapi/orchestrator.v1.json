@@ -1698,6 +1698,73 @@
         "summary": "Create Diagnostics"
       }
     },
+    "/internal/maintenance/prune-audit": {
+      "post": {
+        "description": "The same for the console: the gateway has asked for an administrator.",
+        "operationId": "prune_audit_for_gateway_internal_maintenance_prune_audit_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "retention_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Retention Days"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Prune Audit For Gateway Internal Maintenance Prune Audit Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prune Audit For Gateway"
+      }
+    },
     "/internal/maintenance/restore": {
       "post": {
         "description": "Start bringing the studio back to a backup. Nothing else may be running.",
@@ -2049,6 +2116,7 @@
     },
     "/internal/operations/events": {
       "get": {
+        "description": "The newest change of each production. The last one's ``cursor`` asks for older ones.",
         "operationId": "get_operations_events_internal_operations_events_get",
         "parameters": [
           {
@@ -2061,6 +2129,23 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 400,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           },
           {
@@ -2160,6 +2245,7 @@
     },
     "/internal/productions": {
       "get": {
+        "description": "Productions, newest activity first, a page at a time.\n\n``next_cursor`` given back as ``cursor`` is the next page. ``status`` may name several,\nwith commas. ``summary`` leaves out the brief\nand the reports. ``trash`` lists what is in the trash instead, with the days it has left.",
         "operationId": "list_productions_internal_productions_get",
         "parameters": [
           {
@@ -2169,7 +2255,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 40,
+                  "maxLength": 100,
                   "type": "string"
                 },
                 {
@@ -2194,6 +2280,54 @@
                 }
               ],
               "title": "Project Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trash",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Trash",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "summary",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Summary",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 400,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           },
           {
@@ -2704,6 +2838,7 @@
     },
     "/internal/productions/{production_id}/assets": {
       "get": {
+        "description": "A production's files, newest first; ``next_cursor`` as ``cursor`` is the next page.",
         "operationId": "get_assets_internal_productions__production_id__assets_get",
         "parameters": [
           {
@@ -2730,6 +2865,23 @@
                 }
               ],
               "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 400,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           },
           {
@@ -3224,6 +3376,64 @@
         "summary": "Get Creative Record"
       }
     },
+    "/internal/productions/{production_id}/delete-for-good": {
+      "post": {
+        "description": "Remove a production that is in the trash. Its files go in the background.",
+        "operationId": "delete_production_for_good_internal_productions__production_id__delete_for_good_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Production For Good Internal Productions  Production Id  Delete For Good Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Production For Good"
+      }
+    },
     "/internal/productions/{production_id}/estimate": {
       "get": {
         "operationId": "get_estimate_internal_productions__production_id__estimate_get",
@@ -3279,6 +3489,60 @@
           }
         },
         "summary": "Get Estimate"
+      }
+    },
+    "/internal/productions/{production_id}/export": {
+      "get": {
+        "description": "The film, its script, records and costs as one zip, made while it is sent.",
+        "operationId": "export_production_internal_productions__production_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Production"
       }
     },
     "/internal/productions/{production_id}/generate": {
@@ -3923,6 +4187,64 @@
           }
         },
         "summary": "Start Render"
+      }
+    },
+    "/internal/productions/{production_id}/restore": {
+      "post": {
+        "description": "Take a production out of the trash, as it was.",
+        "operationId": "restore_production_internal_productions__production_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Restore Production Internal Productions  Production Id  Restore Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Production"
       }
     },
     "/internal/productions/{production_id}/review": {
@@ -4730,6 +5052,64 @@
         "summary": "Patch Take"
       }
     },
+    "/internal/productions/{production_id}/trash": {
+      "post": {
+        "description": "Put a production in the trash. 409 while the studio works on it.",
+        "operationId": "trash_production_internal_productions__production_id__trash_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trash Production Internal Productions  Production Id  Trash Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trash Production"
+      }
+    },
     "/internal/prompt-registry": {
       "get": {
         "description": "Return all registered versioned prompt assets.",
@@ -5163,7 +5543,7 @@
     },
     "/v1/maintenance/prune-audit": {
       "post": {
-        "description": "Delete audit rows older than the retention window.\n\nRuns the ``prune_audit_tables()`` SQL function as the database's owner; the studio's\nown account may not delete audit rows.\n``retention_days`` overrides the configured AUDIT_RETENTION_DAYS for this run.",
+        "description": "Delete event records older than the retention window. The activity log stays whole.\n\nRuns the ``prune_audit_tables()`` SQL function as the database's owner; the studio's\nown account may not delete audit rows.\n``retention_days`` overrides the configured AUDIT_RETENTION_DAYS for this run.",
         "operationId": "prune_audit_v1_maintenance_prune_audit_post",
         "parameters": [
           {

@@ -12,7 +12,7 @@ import {
   listOperationsAlerts,
   listOperationsEvents,
   listStudioProductions,
-  type StudioProduction,
+  type StudioProductionEntry,
 } from "../../lib/api-client";
 import { downloadCsv, downloadJson } from "../../lib/export";
 import { formatDateTime, humanizeState } from "../../lib/format";
@@ -31,7 +31,7 @@ type AuditEntry = {
   productionId?: string;
 };
 
-function productionToEntry(p: StudioProduction): AuditEntry {
+function productionToEntry(p: StudioProductionEntry): AuditEntry {
   return {
     id: `production-${p.production_id}`,
     ts: p.updated_at,
@@ -62,7 +62,6 @@ function alertToEntry(a: OperationsAlertRecord): AuditEntry {
 
 function eventToEntry(
   ev: ProductionActivityEvent,
-  index: number,
   titles: Map<string, string>,
 ): AuditEntry {
   const sev: AuditEntry["severity"] =
@@ -76,7 +75,7 @@ function eventToEntry(
   const name = ev.title || titles.get(ev.production_id) || ev.production_id.slice(0, 12);
   const run = ev.run_status ? ` · run: ${humanizeState(ev.run_status)}` : "";
   return {
-    id: `event-${ev.production_id}-${ev.ts}-${index}`,
+    id: `event-${ev.production_id}-${ev.ts}`,
     ts: ev.ts,
     category: "event",
     severity: sev,
@@ -97,10 +96,12 @@ const CATEGORY_LABELS = [
 type CategoryFilter = (typeof CATEGORY_LABELS)[number]["value"];
 
 const PAGE_SIZE = 30;
+const CHANGES = 100;
 
 export default function AuditPage() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
-  const [productions, setProductions] = useState<StudioProduction[]>([]);
+  // Where the productions and changes that are not loaded yet start.
+  const [older, setOlder] = useState<{ films: string | null; events: string | null }>({ films: null, events: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
@@ -111,14 +112,15 @@ export default function AuditPage() {
 
   const lastRefreshedLabel = useLastRefreshed(lastFetchAt);
 
-  async function load() {
+  /** The first page of everything, or what comes after `from`. */
+  async function load(from?: typeof older) {
     setLoading(true);
     setError(null);
     try {
       const [films, alerts, events] = await Promise.allSettled([
-        listStudioProductions(),
-        listOperationsAlerts(50),
-        listOperationsEvents(100),
+        from && !from.films ? null : listStudioProductions({ limit: CHANGES, cursor: from?.films }),
+        from ? [] : listOperationsAlerts(50),
+        from && !from.events ? [] : listOperationsEvents(CHANGES, from?.events ?? undefined),
       ]);
 
       const failed = [
@@ -128,28 +130,37 @@ export default function AuditPage() {
       ].filter(Boolean);
       setMissing(failed);
 
-      const productionList = films.status === "fulfilled" ? films.value : [];
+      const productionList = (films.status === "fulfilled" && films.value?.productions) || [];
       const titles = new Map(productionList.map((p) => [p.production_id, p.title] as const));
       const productionEntries = productionList.map(productionToEntry);
       const alertEntries =
         alerts.status === "fulfilled" ? alerts.value.map(alertToEntry) : [];
       const eventEntries =
         events.status === "fulfilled"
-          ? events.value.map((ev, i) => eventToEntry(ev, i, titles))
+          ? events.value.map((ev) => eventToEntry(ev, titles))
           : [];
 
-      const all = [...productionEntries, ...alertEntries, ...eventEntries].sort(
-        (a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime(),
-      );
+      const last = events.status === "fulfilled" && events.value.length === CHANGES ? events.value.at(-1) : undefined;
+      setOlder({
+        films: (films.status === "fulfilled" && films.value?.next_cursor) || null,
+        events: last?.cursor ?? null,
+      });
+
+      const found = [...productionEntries, ...alertEntries, ...eventEntries];
+      const inOrder = (list: AuditEntry[]) =>
+        [...new Map(list.map((entry) => [entry.id, entry])).values()].sort(
+          (a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime(),
+        );
 
       if (failed.length === 3) {
         setError("All audit data sources are unavailable. Start the local runtime to populate this log.");
       }
 
-      setProductions(productionList);
-      setEntries(all);
-      setLastFetchAt(new Date().toISOString());
-      setPage(0);
+      setEntries((shown) => inOrder(from ? [...shown, ...found] : found));
+      if (!from) {
+        setLastFetchAt(new Date().toISOString());
+        setPage(0);
+      }
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -161,7 +172,7 @@ export default function AuditPage() {
     }
   }
 
-  useLoadData(load);
+  useLoadData(() => load());
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -221,7 +232,7 @@ export default function AuditPage() {
         description="Who approved what, and every production change and alert, newest first."
       />
 
-      <DecisionsPanel productions={productions} />
+      <DecisionsPanel />
 
       <Panel
         title="Everything that happened"
@@ -315,7 +326,7 @@ export default function AuditPage() {
           </EmptyState>
         )}
 
-        {!loading && visible.length > 0 && (
+        {visible.length > 0 && (!loading || page > 0) && (
           <>
             <p className="muted history-count">
               Showing {safePage * PAGE_SIZE + 1}–
@@ -376,6 +387,13 @@ export default function AuditPage() {
               </div>
             )}
           </>
+        )}
+        {(older.films || older.events) && safePage >= totalPages - 1 && (
+          <div className="pagination-bar">
+            <button type="button" className="secondary-button" disabled={loading} onClick={() => void load(older)}>
+              Load older entries
+            </button>
+          </div>
         )}
       </Panel>
     </div>

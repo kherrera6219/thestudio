@@ -1,8 +1,8 @@
 # Privacy Policy — theStudio
 
 Document number: TS-8.01
-Document version: 2.3
-Last updated: 2026-12-25
+Document version: 2.4
+Last updated: 2026-12-26
 Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers
 
@@ -16,31 +16,46 @@ controller.
 
 ## 2. Data stored
 
-| Data | Where | Purpose |
+The console shows the same list in **Settings → Your data**. Both come from
+`apps/mission-control/app/lib/data-care.json`, and a test compares it with the providers in
+the code (`tests/services/test_data_care.py`).
+
+| Data | Where | How to remove it |
 |---|---|---|
-| Production records: title, brief (idea, audience, style, characters, narrator voice, platforms, budget), status, events | PostgreSQL | Running and auditing the production |
-| Producer chat messages | PostgreSQL, with the production | Filling in the brief |
-| Scripts, shot plans, reviews and review notes | PostgreSQL | The production itself |
-| Spend reservations and charges | PostgreSQL | Caps and cost reporting |
-| Generated media: reference images, shots, takes, voice, music, sound, renders, masters, thumbnails, provenance manifests | Object store (SeaweedFS) | The production itself |
-| Text model usage (tokens, cost, duration, role) | PostgreSQL (the production's spend records) | Cost tracking and the spending caps |
-| Role heartbeats | PostgreSQL, Redis | Status display |
-| Provider API keys | Console vault (encrypted with AES-256-GCM) or HashiCorp Vault | Calling providers |
-| Logs and traces | Docker logs, Loki, Jaeger when enabled | Operations |
+| Your productions: ideas, talks with the Producer, scripts, shots, notes and approvals | The studio's database on this PC | Open the production and choose Move to trash. It is removed for good after its time there (30 days unless you changed it), or at once with Delete for good in Productions, Trash |
+| Pictures, clips, voices, music and finished films | The studio's media store on this PC | They go with their production. A picture that another production uses stays until that one is deleted too |
+| What was spent, and who approved what | The studio's database on this PC | Kept when a production is deleted, with its title, so that your books and the monthly cap stay right. It holds no scripts or pictures. It goes when you uninstall theStudio and choose Remove everything |
+| Your provider keys | An encrypted vault on this PC | Settings, API keys: Configure, then Clear |
+| Backups of the studio | The backup folder on this PC, named in Settings, Backups | Delete the backup's folder. A backup still holds productions that you deleted after it was made; restoring it does not bring back those you deleted for good |
+| Copies you saved: exports and videos | The folder you chose | Delete the files yourself; the studio does not know where they are |
+| Technical logs of the services and of the crew's signs of life | Docker and the studio's database on this PC | Databases: Delete old event records. Docker replaces its own logs over time |
+
+In technical terms: the database is PostgreSQL, the media store is SeaweedFS, crew status and
+live messages also pass through Redis, keys are encrypted with AES-256-GCM (or kept in
+HashiCorp Vault when that is configured), and service logs are in Docker, plus Loki and Jaeger
+when they are switched on.
 
 theStudio's content rules forbid real people and real footage, so a brief should not hold
 personal data about anyone else. Operators remain responsible for what users type.
 
 ## 3. Data sent to third parties
 
-theStudio calls cloud AI providers chosen by the operator:
+theStudio calls the AI providers whose keys the operator adds:
 
-| Provider | What is sent |
-|---|---|
-| Google Gemini (text, Omni video, Nano Banana images, TTS, Lyria music) | Role prompts built from the brief and script; shot prompts; reference images for video and thumbnails; narration text. Media requests ask Google not to store them (`store: false`). Google still keeps prompts, context and answers for 55 days to detect misuse ([Google's policy](https://ai.google.dev/gemini-api/docs/usage-policies)); the app says so at first setup and in Settings |
-| xAI Grok Imagine (optional) | Shot prompts and reference images |
-| ElevenLabs (optional) | Sound-effect descriptions |
-| OpenAI, Anthropic (optional) | Role prompts when chosen for a role |
+| Provider | Used for | What it gets | How long it keeps that |
+|---|---|---|---|
+| Google Gemini | Writing and reviews, web research, and by default pictures, video, voices and music | Your idea and talks with the Producer, the script, shot descriptions, reference pictures, frames and sound of the film for review, and the words to speak or search for | Google keeps what it gets, and its answers, for 55 days to look for misuse, also when the studio asks it not to store them ([terms](https://ai.google.dev/gemini-api/terms)) |
+| OpenAI | Writing and reviews, only when you choose it as a language model | Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review | As long as its own terms say ([terms](https://openai.com/policies/)) |
+| Anthropic | Writing and reviews, only when you choose it as a language model | Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review | As long as its own terms say ([terms](https://www.anthropic.com/legal)) |
+| xAI (Grok Imagine) | Video, only when you add its key | Shot descriptions and reference pictures | As long as its own terms say ([terms](https://x.ai/legal/terms-of-service-enterprise)) |
+| ElevenLabs | Sound effects, only when you add its key | Descriptions of the sounds | As long as its own terms say ([terms](https://elevenlabs.io/sound-effects-terms)) |
+| Ollama | Writing and reviews, only when you set it up as a language model on your own computer | The same as to the other language models, but to the address you set, which is this PC unless you change it | Whatever you set up there |
+
+To stop sending anything to a provider, clear its key in Settings, API keys. What a provider already has can't be taken back from here: ask it, or delete it in your account there. Deleting a production in the studio does not reach the providers.
+
+Media requests to Google ask it not to store them (`store: false`); its
+[usage policy](https://ai.google.dev/gemini-api/docs/usage-policies) keeps the 55 days anyway.
+The desktop app's first setup says what the providers it asks for get.
 
 Before any text prompt leaves, PII-shaped strings (emails, phone numbers, card numbers,
 keys and similar) are redacted and secret patterns are scanned
@@ -55,9 +70,11 @@ webhook or an external log store).
 
 | Data | Default | Control |
 |---|---|---|
-| Productions and their records | Until deleted | Database admin |
-| Generated media | Until cleaned up | Media cleanup in **Settings → Housekeeping** (preview by default, never scheduled), size limits in `studio/storage_policy.py` |
-| Audit tables | 90 days | `AUDIT_RETENTION_DAYS`, `make prune-audit` |
+| Productions, their records and their media | Until deleted | **Move to trash** on the production, then **Delete for good**, or by itself after `STUDIO_TRASH_DAYS` (30) days in the trash |
+| Unused media of a production that is kept | Until cleaned up | The production's clean-up (a preview by default); size limits in `studio/storage_policy.py` |
+| That a production was deleted: its id and the date | Always | So that restoring an older backup does not bring it back |
+| Spending, and the log of who approved what | Always, with the production's title | None: both are append-only |
+| Old event records (crew status and actions) | 90 days | **Databases → Delete old event records**, `AUDIT_RETENTION_DAYS`, `make prune-audit` |
 | Object Lock retention on legal-hold objects | 90 days | `OBJECT_STORAGE_RETENTION_DAYS`, `OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL` |
 | Redis streams | Rolling window | `MAX_STREAM_LEN` |
 

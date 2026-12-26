@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from ... import sample_mode, storage_jobs
+from ... import sample_mode, storage_jobs, studio_deletion
 from ... import storage_productions as sp
 from ...auth import AuthContext
 from ...studio import production_records as pr
@@ -86,17 +86,40 @@ class TakePatch(BaseModel):
 @router.get("/internal/productions")
 async def list_productions(
     request: Request,
-    status: str | None = Query(default=None, max_length=40),
+    status: str | None = Query(default=None, max_length=100),
     project_id: str | None = Query(default=None, max_length=128),
+    q: str = Query(default="", max_length=200),
+    trash: bool = Query(default=False),
+    summary: bool = Query(default=False),
+    cursor: str | None = Query(default=None, max_length=400),
     limit: int = Query(default=50, ge=1, le=200),
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
-    if status is not None and status not in pr.PRODUCTION_STATUSES:
-        raise HTTPException(status_code=400, detail=f"unknown production status: {status}")
-    productions = await call(
-        request, sp.list_productions, status=status, project_id=project_id, limit=limit
+    """Productions, newest activity first, a page at a time.
+
+    ``next_cursor`` given back as ``cursor`` is the next page. ``status`` may name several,
+    with commas. ``summary`` leaves out the brief
+    and the reports. ``trash`` lists what is in the trash instead, with the days it has left.
+    """
+    unknown = set(status.split(",") if status is not None else ()) - set(pr.PRODUCTION_STATUSES)
+    if unknown:
+        raise HTTPException(
+            status_code=400, detail=f"unknown production status: {', '.join(sorted(unknown))}"
+        )
+    wanted = sp.Wanted(status=status, project_id=project_id, query=q, trash=trash)
+    page = await call(
+        request,
+        sp.page_productions,
+        wanted,
+        limit=limit,
+        cursor=cursor,
+        summary=summary or trash,
     )
-    return {"productions": productions, "count": len(productions)}
+    productions = page["productions"]
+    if trash:
+        productions = [{**p, **studio_deletion.kept_until(p["deleted_at"])} for p in productions]
+        page = {**page, "productions": productions, "trash_days": studio_deletion.trash_days()}
+    return {**page, "count": len(productions)}
 
 
 @router.post("/internal/productions", status_code=201)
@@ -252,12 +275,14 @@ async def get_assets(
     request: Request,
     production_id: str,
     kind: str | None = Query(default=None, max_length=20),
+    cursor: str | None = Query(default=None, max_length=400),
     limit: int = Query(default=200, ge=1, le=1000),
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
+    """A production's files, newest first; ``next_cursor`` as ``cursor`` is the next page."""
     pid = route_id(production_id, "production_id")
-    assets = await call(request, sp.list_assets, pid, kind=kind, limit=limit)
-    return {"production_id": pid, "assets": assets}
+    page = await call(request, sp.page_assets, pid, kind=kind, limit=limit, cursor=cursor)
+    return {"production_id": pid, **page}
 
 
 @router.post("/internal/productions/{production_id}/assets", status_code=201)

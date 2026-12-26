@@ -1,10 +1,10 @@
-"""Diagnostics, backup and restore. Only an administrator may use them."""
+"""Diagnostics, backup, restore and old event records. Only an administrator may use them."""
 
 from __future__ import annotations
 
 from typing import Any, cast
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Query
 from pydantic import BaseModel, Field
 
 from .. import auth, proxy
@@ -58,4 +58,19 @@ async def trigger_gateway_restore(
         await proxy.post_internal(
             "/internal/maintenance/restore", json_body={"name": payload.name}
         ),
+    )
+
+
+@router.post("/v1/maintenance/prune-audit")
+async def prune_old_events(
+    retention_days: int | None = Query(default=None, ge=1, le=3650),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> dict[str, Any]:
+    """Delete old event records. What people approved and decided is never deleted."""
+    auth.require_admin_access(x_api_key=x_api_key, authorization=authorization)
+    asked = "" if retention_days is None else f"?retention_days={retention_days}"
+    return cast(
+        "dict[str, Any]",
+        await proxy.post_internal(f"/internal/maintenance/prune-audit{asked}", timeout=60.0),
     )

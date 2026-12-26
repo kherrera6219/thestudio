@@ -6,6 +6,7 @@ import { DialogProvider } from "../../components/dialog-provider";
 import type { StudioBackups, StudioProviders } from "../../lib/api-client";
 import { AT } from "../../lib/test/fixtures";
 import { later, refuse, serve, unreachable } from "../../lib/test/gateway";
+import { DataCarePanel } from "./data-care-panel";
 import SettingsPage from "./page";
 
 const AGENT = "STUDIO-01-PRODUCER";
@@ -461,4 +462,24 @@ describe("look and maintenance", () => {
   function saved() {
     return { name: "s", created_at: AT, with_media: true, productions: 1, media_files: 1, bytes: 10 };
   }
+});
+
+describe("Your data", () => {
+  it("names every provider with what it gets, and how to remove what is stored here", () => {
+    render(<DataCarePanel title="Your data" />);
+    const sent = within(screen.getByRole("list", { name: "Sent to AI providers" }));
+    expect(sent.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+      "Google Gemini",
+      "OpenAI",
+      "Anthropic",
+      "xAI (Grok Imagine)",
+      "ElevenLabs",
+      "Ollama",
+    ]);
+    expect(sent.getByText(/for 55 days/)).toBeVisible();
+    expect(sent.getByRole("link", { name: "ElevenLabs's terms" })).toHaveAttribute("target", "_blank");
+    const here = screen.getByRole("list", { name: "Stored on this PC" });
+    expect(here).toHaveTextContent("Move to trash");
+    expect(here).toHaveTextContent("does not bring back those you deleted for good");
+  });
 });

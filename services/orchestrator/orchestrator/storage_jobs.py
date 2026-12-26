@@ -38,7 +38,7 @@ _CLAIM_WAIT: Final[str] = "10s"
 RUN_KINDS: Final[tuple[str, ...]] = ("shoot", "qc", "pipeline", "render")
 RESTORE: Final[str] = "restore"
 GONE: Final[str] = "theStudio stopped unexpectedly"
-_RESTORING: Final[str] = "a backup is being restored; wait for it"
+RESTORING: Final[str] = "a backup is being restored; wait for it"
 
 _COLUMNS: Final[str] = """job_id, production_id, kind, status, owner, step, roles_json,
     stop_requested_at, result_json, error, started_at, finished_at,
@@ -74,6 +74,14 @@ def _row(row: Any) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def lock_jobs(cur: Any) -> None:
+    """No job starts or ends until the caller's transaction does."""
+    cur.execute(f"SET LOCAL lock_timeout = '{_CLAIM_WAIT}'")
+    cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
+    # A job whose process is gone is not in the way.
+    _recover(cur)
+
+
 def claim(
     settings: Settings,
     production_id: str | None,
@@ -88,10 +96,7 @@ def claim(
     """
     try:
         with get_connection() as conn, conn.cursor() as cur:
-            cur.execute(f"SET LOCAL lock_timeout = '{_CLAIM_WAIT}'")
-            cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
-            # A job whose process is gone is not in the way.
-            _recover(cur)
+            lock_jobs(cur)
             _check_free(cur, production_id, kind)
             cur.execute(
                 """
@@ -114,7 +119,7 @@ def claim(
     except psycopg.errors.ForeignKeyViolation as exc:
         raise LookupError("production not found") from exc
     except psycopg.errors.LockNotAvailable as exc:
-        raise JobBusy(_RESTORING) from exc
+        raise JobBusy(RESTORING) from exc
     return Job(job_id=job_id, token=token, kind=kind, production_id=production_id)
 
 
@@ -171,13 +176,20 @@ def _check_free(cur: Any, production_id: str | None, kind: str) -> None:
     maintenance = str(row[0]) if row else ""
     if production_id is not None:
         if maintenance == RESTORE:
-            raise JobBusy(_RESTORING)
+            raise JobBusy(RESTORING)
         cur.execute(
             "SELECT kind FROM studio_jobs WHERE status = 'running' AND production_id = %s",
             (production_id,),
         )
         if holder := cur.fetchone():
             raise JobBusy(f"the studio is already working on this production ({holder[0]})")
+        # The trash takes this lock too (``studio_deletion``), so nothing gets in between.
+        cur.execute(
+            "SELECT 1 FROM productions WHERE production_id = %s AND deleted_at IS NOT NULL",
+            (production_id,),
+        )
+        if cur.fetchone():
+            raise LookupError("this production is in the trash")
         return
     if kind == RESTORE:
         cur.execute(

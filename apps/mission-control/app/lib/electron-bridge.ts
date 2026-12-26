@@ -39,6 +39,8 @@ export const IPC_CHANNELS = {
   // Videos: save one to disk, or open it in the PC's own video app
   VIDEO_SAVE: "video:save",
   VIDEO_OPEN: "video:open",
+  // A whole production, saved as one zip file
+  EXPORT_SAVE: "production:export",
 
   // Misc
   APP_PLATFORM: "app:platform",
@@ -47,6 +49,8 @@ export const IPC_CHANNELS = {
   DIAGNOSTICS_GENERATE: "diagnostics:generate",
 } as const;
 
+/** A production the desktop app fetches as one zip; `name` is the file name without extension. */
+export type ExportRequest = { productionId: string; name: string };
 /** A video the desktop app fetches itself; `name` is the file name without extension. */
 export type VideoFileRequest = { productionId: string; assetId: string; name: string };
 
@@ -90,6 +94,7 @@ declare global {
       // Videos
       saveVideo(request: VideoFileRequest): Promise<VideoFileResult>;
       openVideo(request: VideoFileRequest): Promise<VideoFileResult>;
+      saveExport(request: ExportRequest): Promise<VideoFileResult>;
 
       // Misc
       getPlatform(): Promise<"darwin" | "win32" | "linux">;
@@ -228,4 +233,10 @@ export async function electronOpenVideo(request: VideoFileRequest): Promise<Vide
 export async function electronGenerateDiagnostics(): Promise<string | null> {
   if (!isElectron() || !window.electronAPI) return null;
   return window.electronAPI.generateDiagnostics();
+}
+
+/** Save a production as one zip file with the desktop's save window. Null in the browser. */
+export async function electronSaveExport(request: ExportRequest): Promise<VideoFileResult | null> {
+  if (!isElectron() || !window.electronAPI) return null;
+  return window.electronAPI.saveExport(request);
 }

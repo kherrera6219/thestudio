@@ -1,7 +1,7 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
@@ -193,6 +193,23 @@ through `prune_audit_tables(retention_days)` (default `AUDIT_RETENTION_DAYS`, 90
 ```bash
 make prune-audit                 # RETENTION_DAYS=30 make prune-audit to override
 ```
+
+**Databases → Delete old event records** in the console does the same with the set number of days.
+Neither touches the activity log or the spend record.
+
+## Trash and deleting for good
+
+A deleted production waits in **Productions → Trash** for `STUDIO_TRASH_DAYS`. Then
+`studio_deletion.purge_expired` removes it. To see what still waits for its files to go:
+
+```sql
+SELECT * FROM studio_deleted_productions WHERE files_done_at IS NULL;
+```
+
+Such a row is normal for a short time, and while a backup runs. If it stays, the object store is
+away or refuses; the orchestrator's log says "could not delete files of". Nothing has to be
+repaired: the next run goes on. Do not delete rows of this table: they keep a restored older
+backup from bringing the production back.
 
 Media retention is separate: see **Housekeeping** in
 [user/OPERATOR_GUIDE.md](user/OPERATOR_GUIDE.md). Cleanup previews by default and is never

@@ -45,9 +45,25 @@
     font-size: 14px;
   }
   .hint {
-    color: #6e7681;
+    color: #9da7b3;
     font-size: 12px;
     margin-top: 4px;
+  }
+  details {
+    margin-top: 24px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #9da7b3;
+  }
+  summary {
+    cursor: pointer;
+    color: #58a6ff;
+  }
+  details ul {
+    padding-left: 18px;
+  }
+  details li {
+    margin-bottom: 6px;
   }
   .actions {
     margin-top: 32px;
@@ -105,6 +121,18 @@
 
     <label for="anthropic">Anthropic API key (optional)</label>
     <input type="password" id="anthropic" autocomplete="off" placeholder="sk-ant-..." />
+
+    <details id="yourData">
+      <summary>What stays on this PC, and what each provider gets</summary>
+      <p>Your productions, films, keys and backups are stored on this PC. The AI models run at the
+        provider whose key you enter, so what they need goes there:</p>
+      <ul>
+        <li><strong>Google Gemini</strong> gets: Your idea and talks with the Producer, the script, shot descriptions, reference pictures, frames and sound of the film for review, and the words to speak or search for. Google keeps what it gets, and its answers, for 55 days to look for misuse, also when the studio asks it not to store them.</li>
+        <li><strong>OpenAI</strong> gets: Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review. As long as its own terms say.</li>
+        <li><strong>Anthropic</strong> gets: Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review. As long as its own terms say.</li>
+      </ul>
+      <p>The whole list, and how to remove each part, is in the console: Settings, Your data.</p>
+    </details>
 
     <div id="error"></div>
 

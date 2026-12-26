@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -50,6 +50,7 @@ reason and `Retry-After`.
 | `GET` | `/v1/audit/verify` | Whether the log is whole and unchanged: `verified`, `not_verified` with the problems, or `empty`. |
 | `GET` | `/v1/maintenance/backups` | List the backups and the last backup or restore (admin key). |
 | `POST` | `/v1/maintenance/backup` | Start a backup of the database and all media (admin key). |
+| `POST` | `/v1/maintenance/prune-audit` | Delete old event records (heartbeats and runtime events) past the retention time (admin key). Never touches the activity log. |
 | `POST` | `/v1/maintenance/restore` | Start restoring a backup by name (admin key). |
 | `POST` | `/v1/maintenance/diagnostics` | A support report without secrets, as JSON (admin key). |
 | `GET` | `/v1/operations/agent-events` | Recent agent action events. |
@@ -57,16 +58,20 @@ reason and `Retry-After`.
 | `GET` | `/v1/operations/agents` | The 38 roles with state, workload, model tier and heartbeat. |
 | `GET` | `/v1/operations/alerts` | Alerts: productions that need a person and system health. |
 | `POST` | `/v1/operations/alerts/{alert_id}/state` | Persist an operator's acknowledge/resolve action on a synthetic alert. |
-| `GET` | `/v1/operations/events` | Recent studio events for the console feed. |
+| `GET` | `/v1/operations/events` | Studio events, newest first; `cursor` (the last answer's `next_cursor`) gets older ones. |
 | `GET` | `/v1/operations/summary` | Counts and health for Home. |
-| `GET` | `/v1/productions` | List productions (filter by status; paged). |
+| `GET` | `/v1/productions` | List productions, newest first: `status` (one or several with commas), `q` (title or idea), `trash`, `summary` (short entries for a list), `limit` and `cursor` (the last answer's `next_cursor`). `total` counts all that match. |
 | `POST` | `/v1/productions` | Create a production (title, tier, optional brief and runtime). |
 | `GET` | `/v1/productions/{production_id}` | One production with brief, estimate, cap, spend and status; `running_job` (what is running, its step, and whether it was asked to stop), `interrupted_run` (when, where and why the last run broke off) and `stopped_run` (when, where and by whom it was stopped, and how many sent jobs were out). |
+| `DELETE` | `/v1/productions/{production_id}` | Put a production in the trash. 409, with the reason, while the studio works on it. |
+| `POST` | `/v1/productions/{production_id}/restore` | Take a production out of the trash, as it was. |
+| `POST` | `/v1/productions/{production_id}/delete-for-good` | Remove a production in the trash, and its files, at once. |
+| `GET` | `/v1/productions/{production_id}/export` | The films, captions, script, records, provenance and costs as one zip with checksums, made while it is sent. |
 | `GET` | `/v1/productions/{production_id}/acts` | Each act's newest master, the decision on it, and the trailer. |
 | `POST` | `/v1/productions/{production_id}/acts/{act}/review` | Screen one act: approve it, or send the film back with notes on that act. |
 | `POST` | `/v1/productions/{production_id}/apply-changes` | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
 | `POST` | `/v1/productions/{production_id}/approve-estimate` | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
-| `GET` | `/v1/productions/{production_id}/assets` | Assets of a production, newest first (filter by kind; `limit` up to 1000, default 200). |
+| `GET` | `/v1/productions/{production_id}/assets` | Assets of a production, newest first (filter by kind; `limit` up to 1000, default 200; `cursor` for the next page; `total`). |
 | `GET` | `/v1/productions/{production_id}/assets/{asset_id}/content` | The stored bytes of one asset, for the player. |
 | `GET` | `/v1/productions/{production_id}/bible` | The production's story and style bible, with each subject's reference images. |
 | `GET` | `/v1/productions/{production_id}/changes` | The notes still open, the plan that waits for an answer and what is left to spend. |
@@ -124,15 +129,19 @@ whole chain through `/produce`.
 | `POST` | `/internal/operations/alerts/{alert_id}/state` | `operations.py` | mutation | Persist an operator's acknowledge/resolve action on a synthetic alert. |
 | `GET` | `/internal/operations/events` | `operations.py` | internal | Recent studio events for the console feed. |
 | `GET` | `/internal/operations/summary` | `operations.py` | internal | Counts and health for Home. |
-| `GET` | `/internal/productions` | `productions/records.py` | internal | List productions (filter by status; paged). |
+| `GET` | `/internal/productions` | `productions/records.py` | internal | List productions (`status`, `q`, `trash`, `summary`, `limit`, `cursor`; `total` counts all that match). |
 | `POST` | `/internal/productions` | `productions/records.py` | mutation | Create a production (title, tier, optional brief and runtime). |
 | `GET` | `/internal/productions/{production_id}` | `productions/records.py` | internal | One production with brief, estimate, cap, spend and status. |
 | `PATCH` | `/internal/productions/{production_id}` | `productions/records.py` | mutation | Change title, brief, free metadata, or status (allowed moves only). 409 for `in_review`, `delivered` and any record the studio keeps itself (reviews, approvals, holds, rights results, reports). |
+| `POST` | `/internal/productions/{production_id}/trash` | `productions/trash.py` | mutation | Put a production in the trash. 409 while the studio works on it. |
+| `POST` | `/internal/productions/{production_id}/restore` | `productions/trash.py` | mutation | Take a production out of the trash, as it was. |
+| `POST` | `/internal/productions/{production_id}/delete-for-good` | `productions/trash.py` | mutation | Remove a production that is in the trash. Its files go in the background. |
+| `GET` | `/internal/productions/{production_id}/export` | `productions/trash.py` | internal | The whole production as one zip, made while it is sent. |
 | `GET` | `/internal/productions/{production_id}/acts` | `productions/screening.py` | internal | Each act's newest master, the decision on it, and the trailer. |
 | `POST` | `/internal/productions/{production_id}/acts/{act}/review` | `productions/screening.py` | mutation | Screen one act: approve it, or send the film back with notes on that act. |
 | `POST` | `/internal/productions/{production_id}/apply-changes` | `productions/screening.py` | mutation | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
 | `POST` | `/internal/productions/{production_id}/approve-estimate` | `productions/writing.py` | mutation | Approve a higher cap after the shot-list estimate, or a shoot in progress, hit it. |
-| `GET` | `/internal/productions/{production_id}/assets` | `productions/records.py` | internal | Assets of a production (filter by kind). |
+| `GET` | `/internal/productions/{production_id}/assets` | `productions/records.py` | internal | Assets of a production (filter by kind; `limit`, `cursor`, `total`). |
 | `POST` | `/internal/productions/{production_id}/assets` | `productions/records.py` | mutation | Record an asset (tools and tests). 409 for a master, or metadata that says a file passed a check. |
 | `GET` | `/internal/productions/{production_id}/assets/{asset_id}/content` | `productions/screening.py` | internal | The stored bytes of one asset, for the player. |
 | `GET` | `/internal/productions/{production_id}/bible` | `productions/library.py` | internal | The production's story and style bible, with each subject's reference images. |
@@ -172,6 +181,7 @@ whole chain through `/produce`.
 | `GET` | `/livez` | `main.py` | open | Liveness probe — returns 200 as soon as the process can serve a request. |
 | `GET` | `/metrics` | `main.py` | open | Prometheus metrics. |
 | `GET` | `/readyz` | `main.py` | open | Strict readiness: database, Redis and protocol state. |
+| `POST` | `/internal/maintenance/prune-audit` | `operations.py` | maintenance | The gateway's way to the route below. |
 | `POST` | `/v1/maintenance/prune-audit` | `operations.py` | admin | Delete audit rows older than the retention window. |
 
 ## Who asked

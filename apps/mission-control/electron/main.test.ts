@@ -211,6 +211,20 @@ describe("files and folders", () => {
     expect(shell.log()).toContain("save video failed");
   });
 
+  it("asks where to save an export, and shows the studio's reason when there is none", async () => {
+    const shell = await open();
+    const request = { productionId: "prod-1", name: "Paper Boat" };
+    expect(await shell.invoke(IPC_CHANNELS.EXPORT_SAVE, request)).toEqual({ cancelled: true });
+    expect(shell.dialog.showSaveDialog.mock.calls[0][1]).toMatchObject({
+      defaultPath: path.join(shell.paths.documents, "Paper Boat.zip"),
+    });
+    // What answers here sends a video, which is no export.
+    const file = path.join(shell.paths.documents, "boat.zip");
+    shell.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: file });
+    expect(await shell.invoke(IPC_CHANNELS.EXPORT_SAVE, request)).toHaveProperty("error");
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
   it("plays a copy of a video in the PC's own player", async () => {
     const shell = await open();
     const request = { productionId: "prod-1", assetId: "m1", name: "Paper Boat" };

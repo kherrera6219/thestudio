@@ -69,7 +69,7 @@ describe("Databases", () => {
     expect(screen.queryByText(/offline mode/)).not.toBeInTheDocument();
   });
 
-  it("deletes old audit rows only after the person agrees", async () => {
+  it("deletes old event records only after the person agrees", async () => {
     const server = show(
       { database_diagnostics: diagnostics },
       {
@@ -80,17 +80,17 @@ describe("Databases", () => {
         },
       },
     );
-    const prune = await screen.findByRole("button", { name: "Prune Expired Audit Logs" });
+    const prune = await screen.findByRole("button", { name: "Delete old event records" });
     await userEvent.click(prune);
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(server.sent("POST /v1/maintenance/prune-audit")).toEqual([]);
     await userEvent.click(prune);
-    await userEvent.click(screen.getByRole("button", { name: "Delete expired rows" }));
-    expect(await screen.findByText("Pruned 7 audit row(s) older than 90 days across 1 tables.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Delete old records" }));
+    expect(await screen.findByText("7 event records older than 90 days deleted.")).toBeVisible();
     server.set("POST /v1/maintenance/prune-audit", () => refuse(500, "Locked"));
     await waitFor(() => expect(prune).toBeEnabled());
     await userEvent.click(prune);
-    await userEvent.click(screen.getByRole("button", { name: "Delete expired rows" }));
-    expect(await screen.findByText("Prune failed: Locked")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Delete old records" }));
+    expect(await screen.findByText("The old records were not deleted: Locked")).toBeVisible();
   });
 });

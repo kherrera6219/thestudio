@@ -10,9 +10,18 @@ import asyncio
 import base64
 import functools
 import logging
+from collections.abc import Mapping
 from typing import Any
 
-from . import job_stop, object_store, storage_spend, studio_art, studio_generation, studio_jobs
+from . import (
+    job_stop,
+    object_store,
+    storage_spend,
+    studio_art,
+    studio_files,
+    studio_generation,
+    studio_jobs,
+)
 from . import storage_productions as sp
 from .studio import activity, art, bible
 from .studio import shoot as plan
@@ -67,6 +76,20 @@ def _reuse_reference(
         return None
     meta = dict(match.get("metadata") or {})
     meta.pop("reused_from", None)
+    try:
+        return _record_reuse(settings, production_id, job, match, meta)
+    except studio_files.FileGone:
+        # The other production was deleted since the list was read: make a new picture.
+        return None
+
+
+def _record_reuse(
+    settings: Any,
+    production_id: str,
+    job: plan.ReferenceJob,
+    match: Mapping[str, Any],
+    meta: dict[str, Any],
+) -> dict[str, Any]:
     return sp.record_asset(
         settings,
         production_id,

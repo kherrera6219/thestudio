@@ -631,6 +631,17 @@ def list_objects(settings: Settings) -> list[tuple[str, int]]:
     ]
 
 
+def list_prefix(settings: Settings, prefix: str) -> list[tuple[str, int]]:
+    """The key and size of every object whose key starts with ``prefix``."""
+    ensure_bucket(settings)
+    pages = _s3_client(settings).get_paginator("list_objects_v2")
+    return [
+        (str(item["Key"]), int(item["Size"]))
+        for page in pages.paginate(Bucket=settings.object_storage_bucket, Prefix=prefix)
+        for item in page.get("Contents") or []
+    ]
+
+
 def delete_object(settings: Settings, key: str) -> bool:
     """Delete one object and every stored version of it, so the space is freed.
 

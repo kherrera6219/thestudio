@@ -8,6 +8,8 @@ export type ProductionActivityEvent = {
   /** The last production run's outcome (metadata.pipeline.status), if it has run. */
   run_status?: string | null;
   ts: string;
+  /** Where the next older changes start. */
+  cursor?: string;
 };
 
 export type LiveStateStreamEvent = {

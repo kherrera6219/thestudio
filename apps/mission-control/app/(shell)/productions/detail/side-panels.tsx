@@ -1,15 +1,22 @@
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useConfirm } from "../../../components/dialog-provider";
 import { Panel } from "../../../components/panel";
 import {
   getStudioCreativeRecord,
+  studioExportUrl,
+  trashStudioProduction,
   type StudioProductionDetail,
   type StudioRunState,
   type StudioStatusSheet,
 } from "../../../lib/api-client";
+import { electronSaveExport } from "../../../lib/electron-bridge";
 import { downloadText } from "../../../lib/export";
 import { plainName } from "../../../lib/producer";
 import { capUsedPercent, usd } from "../../../lib/studio";
+import { useIsElectron } from "../../../lib/use-is-electron";
+import { safeFileName } from "../../../lib/video-files";
 
 export function CostPanel({ production }: { production: StudioProductionDetail }) {
   const used = capUsedPercent(production.cost_actual_usd, production.cost_cap_usd);
@@ -103,6 +110,94 @@ export function CreativeRecordPanel({ production }: { production: StudioProducti
         {busy ? "Saving…" : "Save as text"}
       </button>
       {problem && <p role="alert">{problem}</p>}
+    </Panel>
+  );
+}
+
+/** Take the whole production out of the studio as a file, or throw it away. */
+export function KeepOrDeletePanel({ production }: { production: StudioProductionDetail }) {
+  const { production_id: productionId, title } = production;
+  const inElectron = useIsElectron();
+  const router = useRouter();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState<"export" | "trash" | null>(null);
+  const [note, setNote] = useState("");
+  const [problem, setProblem] = useState("");
+
+  async function saveExport() {
+    setBusy("export");
+    setProblem("");
+    setNote("Exporting. A long film takes a few minutes.");
+    try {
+      const result = await electronSaveExport({ productionId, name: title });
+      setNote(result?.path ? `Saved to ${result.path}` : "");
+      setProblem(result?.error ?? "");
+    } catch {
+      setNote("");
+      setProblem("That did not work. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function moveToTrash() {
+    const sure = await confirm({
+      title: "Move this production to the trash?",
+      message: `"${title}" leaves every list. You can put it back from Productions, Trash until its days there are over.`,
+      confirmText: "Move to trash",
+    });
+    if (!sure) return;
+    setBusy("trash");
+    setProblem("");
+    setNote("");
+    try {
+      await trashStudioProduction(productionId);
+      router.push("/productions");
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "That did not work. Try again.");
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Panel
+      title="Export or delete"
+      description="The export is one zip file: the finished films, captions, script and shots, your creative record, costs, provenance and activity log, with a checksum for each."
+    >
+      <div className="inline-actions">
+        {inElectron ? (
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={busy !== null}
+            onClick={() => void saveExport()}
+          >
+            {busy === "export" ? "Exporting…" : "Export production"}
+          </button>
+        ) : (
+          <a className="secondary-button" href={studioExportUrl(productionId)} download={`${safeFileName(title)}.zip`}>
+            Export production
+          </a>
+        )}
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={busy !== null}
+          onClick={() => void moveToTrash()}
+        >
+          {busy === "trash" ? "Moving…" : "Move to trash"}
+        </button>
+      </div>
+      {note && (
+        <p role="status" className="muted">
+          {note}
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="video-actions-error">
+          {problem}
+        </p>
+      )}
     </Panel>
   );
 }

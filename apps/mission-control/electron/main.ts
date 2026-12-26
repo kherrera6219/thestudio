@@ -14,7 +14,7 @@ import { desktopTlsMounts } from "./tls-certs";
 import { runCommand, type RunOptions, type RunResult } from "./run-command";
 import { composeSecrets, protectSecrets, readBackendEnv, type SecretCipher } from "./secrets";
 import { replaceKnownPasswords } from "./service-passwords";
-import { clearPlaybackCopies, playbackCopy, saveVideo, videoSource } from "./video-files";
+import { clearPlaybackCopies, exportSource, playbackCopy, saveExport, saveVideo, videoSource } from "./video-files";
 import { generateEnvFile, releaseModelDefaults, upsertEnvValues, type LlmProviderKeys } from "./env-generator";
 import {
   SETUP_WIZARD_CHANNELS,
@@ -1198,19 +1198,35 @@ app.whenReady().then(async () => {
     }
   };
 
+  const chooseFile = async (options: Electron.SaveDialogOptions): Promise<string | null> => {
+    const choice = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, options)
+      : await dialog.showSaveDialog(options);
+    return choice.canceled ? null : choice.filePath;
+  };
+
+  handlePage(IPC_CHANNELS.EXPORT_SAVE, (_, request: unknown) =>
+    videoResult("export production", async () => {
+      const saved = await saveExport(exportSource(consoleUrl, request), fetchVideo, (fileName) =>
+        chooseFile({
+          title: "Export production",
+          defaultPath: path.join(app.getPath("documents"), fileName),
+          filters: [{ name: "Zip file", extensions: ["zip"] }],
+        }),
+      );
+      return saved ? { path: saved } : { cancelled: true };
+    }),
+  );
+
   handlePage(IPC_CHANNELS.VIDEO_SAVE, (_, request: unknown) =>
     videoResult("save video", async () => {
-      const saved = await saveVideo(videoSource(consoleUrl, request), fetchVideo, playbackFolder, async (fileName, extension) => {
-        const options = {
+      const saved = await saveVideo(videoSource(consoleUrl, request), fetchVideo, playbackFolder, (fileName, extension) =>
+        chooseFile({
           title: "Save video",
           defaultPath: path.join(app.getPath("videos"), fileName),
           filters: [{ name: "Video", extensions: [extension.slice(1)] }],
-        };
-        const choice = mainWindow
-          ? await dialog.showSaveDialog(mainWindow, options)
-          : await dialog.showSaveDialog(options);
-        return choice.canceled ? null : choice.filePath;
-      });
+        }),
+      );
       return saved ? { path: saved } : { cancelled: true };
     }),
   );

@@ -181,7 +181,7 @@ def _check_production_cap(cur: Any, production_id: str, amount: float, *, any_st
     cur.execute(
         """
             SELECT status, cost_cap_usd, cost_actual_usd, metadata_json FROM productions
-            WHERE production_id = %s FOR UPDATE
+            WHERE production_id = %s AND deleted_at IS NULL FOR UPDATE
             """,
         (production_id,),
     )
@@ -503,3 +503,28 @@ def production_budget(settings: Settings, production_id: str) -> dict[str, Any]:
         "left_usd": None if cap is None else round(max(0.0, cap - spent - held), 4),
         "monthly_left_usd": spend_summary(settings)["remaining_usd"],
     }
+
+
+def production_costs(settings: Settings, production_id: str) -> list[dict[str, Any]]:
+    """Every charge for a production, oldest first; what was released cost nothing."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+                SELECT created_at, purpose, provider, status, amount_usd, actual_usd
+                FROM studio_spend_reservations
+                WHERE production_ref = %s AND status <> 'released' ORDER BY created_at
+                """,
+            (production_id,),
+        )
+        rows = cur.fetchall()
+    return [
+        {
+            "at": row[0].astimezone(UTC).isoformat(timespec="seconds"),
+            "purpose": str(row[1] or ""),
+            "provider": str(row[2] or ""),
+            "status": str(row[3]),
+            "reserved": _num(row[4]),
+            "charged": _num(row[5]),
+        }
+        for row in rows
+    ]

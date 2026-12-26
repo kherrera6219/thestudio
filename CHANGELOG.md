@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.21
+Document version: 2.22
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,17 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Find, export and delete productions; where your data goes (2026-12-26)
+
+- **Search and filter all productions**, and load them page by page. Home, Productions, Screening, the search box and the activity log only knew the newest 50; Home counted those as all. Lists send short entries.
+- **Trash.** A deleted production leaves every list and can be brought back for 30 days (`STUDIO_TRASH_DAYS`), or deleted for good. It cannot be deleted while the studio works on it. Migration V026.
+- **Deleting for good removes its files too**, except those another production uses. The spend record and the activity log stay. A stop half way is harmless, and restoring an older backup does not bring it back.
+- **Export production** saves the films, captions, script, creative record, provenance, costs and log as one zip with checksums, at any size.
+- **Settings → Your data** says what is stored where, what each AI provider gets and how to remove it. The setup wizard shows the short form, and a test compares it with the providers in the code.
+- Fixed: the button to delete old event records asked for a route the gateway did not have.
+- Fixed: a download that broke off in the middle ended as if it were complete.
+- Fixed: counts, alerts and crew activity stopped at 200 productions.
 
 ### Smaller target: limits, fewer secrets, fewer open ports, checked images (2026-12-26)
 

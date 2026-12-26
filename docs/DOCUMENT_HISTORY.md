@@ -19,6 +19,20 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-3.03 | 2.11 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export, prune route in the gateway |
+| TS-4.02 | 2.8 | 2026-12-26 | docs/STORAGE_LAYER.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export |
+| TS-4.01 | 2.10 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Phase 5: V026, downloads that break off show it |
+| TS-4.03 | 2.12 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Phase 5: V026 |
+| TS-2.01 | 2.14 | 2026-12-26 | docs/ARCHITECTURE.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export |
+| TS-0.09 | 2.15 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export |
+| TS-5.01 | 2.6 | 2026-12-26 | docs/OPERATIONS_RUNBOOK.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export |
+| TS-1.10 | 2.8 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export, Your data |
+| TS-3.05 | 2.4 | 2026-12-26 | docs/ERROR_CODES.md | Phase 5: 410 for deleted productions |
+| TS-1.11 | 2.8 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | Phase 5: saving an export; what stays on the PC, in the setup wizard |
+| TS-3.04 | 2.12 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Phase 5: `STUDIO_TRASH_DAYS` |
+| TS-8.01 | 2.4 | 2026-12-26 | docs/PRIVACY_POLICY.md | Phase 5: what is stored where, what each provider gets, how to remove it |
+| TS-6.02 | 2.13 | 2026-12-26 | AGENTS.md | Phase 5: rules for the trash, lists and data-care.json |
+| TS-0.10 | 2.22 | 2026-12-26 | CHANGELOG.md | Phase 5: lists, trash, export, your data |
 | TS-0.01 | 3.3 | 2026-12-26 | README.md | Phase 4: internal ports only with the ports overlay |
 | TS-2.01 | 2.13 | 2026-12-26 | docs/ARCHITECTURE.md | Phase 4: internal ports only with the ports overlay; Activity log of decisions (V025), the key behind each one, signed export, full request log lines |
 | TS-2.03 | 2.3 | 2026-12-26 | docs/ARCHITECTURE_DIAGRAMS.md | Phase 4: internal ports only with the ports overlay |

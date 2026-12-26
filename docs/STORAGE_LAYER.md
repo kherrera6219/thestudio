@@ -1,7 +1,7 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -17,6 +17,10 @@ digests.
 | `storage_core.py` | Connections, the pool, schema migration, JSON and time helpers, database diagnostics |
 | `database_access.py` | The studio's limited database account: makes it and sets its rights at every start |
 | `storage_productions.py` | Productions, scenes, shots, takes and assets; brief lock, script outcome, estimate approval, purges |
+| `storage_paging.py` | The place in a list (`cursor`) from which the next page goes on |
+| `studio_deletion.py` | The trash, deleting for good, the files that follow, and what a restore may not bring back |
+| `studio_files.py` | Which production a stored file belongs to, and the locks around using another one's file |
+| `studio_export.py` | One production as a zip, made while it is sent |
 | `storage_changes.py` | Writes the changes a client agreed to after a screening, in one transaction |
 | `storage_spend.py` | Spend reservations for media and text calls, the monthly cap, settlement and the spend summary |
 | `storage_jobs.py` | Which work is running: claims, leases, stop requests and closing the jobs of a process that is gone |
@@ -84,6 +88,7 @@ against a flawed query, not against someone who controls that process.
 | `studio_jobs` | V022, V023 | `job_id`, `production_id` (empty for a backup or restore), `kind`, `status` (`running`, `finished`, `failed`, `interrupted`, `stopped`), `owner`, `token`, `lease_until`, `stop_requested_at`, `stop_now`, `stop_requested_by`, `stop_open_orders` (what was out at a provider when it was stopped), `step`, `roles_json`, `request_json` (never keys), `result_json`, `error`, `started_at`, `finished_at`. Unique indexes allow one running job per production and one running backup or restore |
 | `studio_audit` | V025 | `seq`, `at`, `actor` and `key_id` (which key, never a person), `action`, `production_id` (no foreign key: the log outlives the production), `detail`, `prev_hash`, `hash`. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` |
 | `studio_audit_head` | V025 | One row: `seq` and `hash` of the newest entry, `seal_id` and `seal`. It only moves forward |
+| `studio_deleted_productions` | V026 | The tombstone of a production deleted for good: `production_id`, `deleted_at`, `files_done_at` (empty until its files are gone). No title, no content |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |
@@ -109,6 +114,24 @@ against a flawed query, not against someone who controls that process.
   (`_charge`, `_charge_reserved`), and refuse a charge over the cap.
 - `mark_asset_purged` swaps a deleted file's URI for `purged://…` and keeps the row.
 - `list_reference_assets` serves reference search across productions and series.
+
+- Lists are read by place, not by row number: `cursor` holds the time and id of the last row, so
+  a production made meanwhile neither repeats nor hides one. `total` counts every match.
+- `productions.deleted_at` (V026) puts a production in the trash. Every function here leaves
+  such rows out (`_not_in_trash`); a new query on productions must do the same.
+
+## `studio_deletion.py`
+
+- `move_to_trash` refuses while a job runs; `take_back` undoes it.
+- `delete_for_good` and `purge_expired` (after `STUDIO_TRASH_DAYS`) remove the rows and leave a
+  tombstone in one transaction. The files go afterwards, by the production's own prefix in the
+  store, so a stop at any point leaves only work that the next call finishes.
+- A file that another production uses stays until that one is gone too.
+- `studio_spend_reservations` and `studio_audit` keep their rows, with the title.
+- `purge_expired(settings)` does a limited step and says with `more` whether to call it again. It
+  deletes no files while a backup or restore runs, so never call it from inside such a job.
+- A restore calls `before_restore` and `after_restore`: productions with a tombstone here are
+  removed again from what an older backup brought back.
 
 ## `storage_spend.py`
 

@@ -7,6 +7,7 @@ import { AT, asset, production, shot } from "../../../lib/test/fixtures";
 import { later, refuse, serve } from "../../../lib/test/gateway";
 import { address, push } from "../../../lib/test/navigation";
 import type { StudioProductionDetail } from "../../../lib/api-client";
+import type { VideoFileResult } from "../../../lib/electron-bridge";
 import ProductionDetailPage from "./page";
 
 const PATH = "/v1/productions/prod-1";
@@ -62,6 +63,65 @@ describe("opening a production", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The production is unavailable");
     await userEvent.click(screen.getByRole("button", { name: "Open Settings" }));
     expect(push).toHaveBeenCalledWith("/settings");
+  });
+});
+
+describe("taking it out or throwing it away", () => {
+  it("exports it as a zip, in the browser as a download", async () => {
+    open({ title: 'Boat: "1"', status: "delivered" });
+    const link = await screen.findByRole("link", { name: "Export production" });
+    expect(link).toHaveAttribute("href", `/api/gateway${PATH}/export`);
+    expect(link).toHaveAttribute("download", "Boat 1.zip");
+  });
+
+  it("says in the desktop app where the export was saved, or why it was not", async () => {
+    const saveExport = vi.fn<() => Promise<VideoFileResult>>();
+    window.electronAPI = { saveExport } as unknown as typeof window.electronAPI;
+    open({});
+    const save = await button("Export production");
+    saveExport.mockResolvedValueOnce({ path: "C:\\Documents\\Paper Boat.zip" });
+    await userEvent.click(save);
+    expect(await screen.findByText("Saved to C:\\Documents\\Paper Boat.zip")).toBeVisible();
+    expect(saveExport).toHaveBeenCalledWith({ productionId: "prod-1", name: "Paper Boat" });
+    saveExport.mockResolvedValueOnce({ error: "The export broke off." });
+    await userEvent.click(save);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The export broke off.");
+    saveExport.mockResolvedValueOnce({ cancelled: true });
+    await userEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("asks before it moves to the trash, and says why when it can't", async () => {
+    const server = open({}, { [`DELETE ${PATH}`]: () => refuse(409, "the studio is still working on this production") });
+    const move = await button("Move to trash");
+    await userEvent.click(move);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(server.sent(`DELETE ${PATH}`)).toHaveLength(0);
+    await userEvent.click(move);
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Move to trash" }));
+    expect(await screen.findByText("the studio is still working on this production")).toBeVisible();
+    expect(push).not.toHaveBeenCalledWith("/productions");
+    server.set(`DELETE ${PATH}`, { days_left: 30 });
+    await userEvent.click(move);
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Move to trash" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/productions"));
+  });
+
+  it("shows more files when there are more", async () => {
+    const many = Array.from({ length: 250 }, (_, n) => asset(`a${n}`));
+    open(
+      { status: "delivered" },
+      {
+        [`GET ${PATH}/assets`]: ({ query }) => {
+          const from = Number(query.get("cursor") ?? 0);
+          const to = from + Number(query.get("limit"));
+          return { assets: many.slice(from, to), total: 250, next_cursor: to < 250 ? String(to) : null };
+        },
+      },
+    );
+    expect(await screen.findByText("The newest 200 of 250 files")).toBeVisible();
+    await userEvent.click(await button("Show more"));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Assets" })).getAllByRole("listitem")).toHaveLength(250));
   });
 });
 

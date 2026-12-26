@@ -29,7 +29,7 @@ from typing import Any, Final
 
 from shared_runtime.atomic_io import atomic_write_json
 
-from . import object_store, storage_audit, storage_jobs
+from . import object_store, storage_audit, storage_jobs, studio_deletion
 from .settings import Settings
 from .storage_core import db_connect
 
@@ -145,7 +145,7 @@ def _check_fits(cur: Any, database: dict[str, Any]) -> dict[str, list[str]]:
             raise BackupError(
                 f"this backup does not fit this version of theStudio (table {item['table']})"
             )
-    needed = {"studio_jobs", *storage_audit.TABLES}
+    needed = {"studio_jobs", "studio_deleted_productions", *storage_audit.TABLES}
     if "job_id" not in known.get(_SPEND, []) or needed - set(known):
         raise BackupError("theStudio has not finished updating its data; restore after that")
     return known
@@ -265,12 +265,14 @@ def _load_database(settings: Settings, folder: Path, database: dict[str, Any]) -
         cur.execute(f"LOCK TABLE {_columns(list(known))} IN ACCESS EXCLUSIVE MODE")
         _keep_spend(cur, known[_SPEND])
         storage_jobs.keep_maintenance(cur)
+        studio_deletion.before_restore(cur)
         cur.execute(f"TRUNCATE {_columns(list(known))}")
         for item in database["tables"]:
             if item["table"] not in storage_audit.TABLES:
                 _copy_in(cur, item["table"], item["columns"], folder / f"{item['table']}.copy")
         _merge_spend(cur, known[_SPEND])
         storage_jobs.after_restore(cur)
+        studio_deletion.after_restore(cur)
         _move_counters(cur, known)
         restored = _restored_log(cur, folder, database)
         storage_audit.after_restore(cur, folder.parent.name, restored)
