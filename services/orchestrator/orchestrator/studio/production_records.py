@@ -44,6 +44,52 @@ TAKE_STATUSES = ("queued", "running", "succeeded", "failed", "rejected", "select
 ASSET_KINDS = ("image", "video", "voice", "music", "sfx", "caption", "master")
 SHOT_STYLES = ("photoreal", "stylized", "animation")
 
+# Status moves that belong to a studio step, with what to do instead. The general edit
+# route refuses them; the step that makes the checks writes the status itself.
+STEP_OWNED_STATUSES: dict[str, str] = {
+    "in_review": "a production goes to review when its finished cut passes the technical "
+    "checks; render it",
+    "delivered": "a production is delivered by approving its cut in the screening room",
+}
+
+# Production metadata only the studio's own steps write: a person's decisions (reviews,
+# approvals, holds, rights results) and the reports those decisions rest on. A new
+# ``update_production(metadata={...})`` key belongs here too; a test checks it.
+RESERVED_METADATA_KEYS = frozenset(
+    {
+        "act_reviews",
+        "agreed_changes",
+        "brief_locked_by",
+        "changes",
+        "cost_hold",
+        "direction",
+        "estimate_approval",
+        "estimate_at_lock",
+        "filmed_without",
+        "final_review",
+        "look_changes",
+        "narration",
+        "notes_handled_through",
+        "pipeline",
+        "producer",
+        "qc",
+        "render",
+        "reviews",
+        "rights_override",
+        "rights_review",
+        "score_wanted",
+        "script",
+        "shoot",
+        "sound",
+        "storage",
+    }
+)
+
+# Asset metadata that says a file passed a check.
+RESERVED_ASSET_METADATA_KEYS = frozenset(
+    {"art_review", "measurements", "provenance", "technical_issues"}
+)
+
 MAX_TITLE_LEN = 300
 MAX_TEXT_LEN = 4000
 MAX_SCENES = 500
@@ -98,6 +144,40 @@ def check_transition(current: str, target: str) -> None:
         return
     if target not in PRODUCTION_TRANSITIONS.get(current, frozenset()):
         raise ProductionError(f"a production cannot move from {current} to {target}")
+
+
+def check_edit_status(status: str | None) -> None:
+    """Refuse a plain edit that would skip the step which approves this status."""
+    if status in STEP_OWNED_STATUSES:
+        raise ProductionError(STEP_OWNED_STATUSES[status])
+
+
+def _refuse_reserved(metadata: dict[str, Any] | None, reserved: frozenset[str]) -> None:
+    taken = sorted(reserved.intersection(metadata or {}))
+    if taken:
+        raise ProductionError(
+            f"the studio keeps these records itself and they cannot be edited: {', '.join(taken)}"
+        )
+
+
+def check_edit_metadata(metadata: dict[str, Any] | None) -> None:
+    """Refuse caller metadata that would write a review, approval, hold or studio report."""
+    _refuse_reserved(metadata, RESERVED_METADATA_KEYS)
+
+
+def check_added_asset(kind: str, metadata: dict[str, Any] | None) -> None:
+    """Refuse a caller's asset that would pass for a checked one."""
+    if kind == "master":
+        raise ProductionError("masters come from the render worker; render the production")
+    _refuse_reserved(metadata, RESERVED_ASSET_METADATA_KEYS)
+
+
+def check_delivery(metadata: dict[str, Any] | None) -> None:
+    """A production becomes delivered only in the same write as the approval of its cut."""
+    reviews = (metadata or {}).get("reviews")
+    last = reviews[-1] if isinstance(reviews, list) and reviews else None
+    if not isinstance(last, dict) or last.get("decision") != "approve":
+        raise ProductionError(STEP_OWNED_STATUSES["delivered"])
 
 
 def check_brief_lock(

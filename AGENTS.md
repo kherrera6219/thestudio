@@ -32,6 +32,8 @@ Status: Canonical
   (`studio/providers/ordering.py`; every adapter must use it) and from then on counts at its
   estimate unless the provider certainly billed nothing. Close reservations through
   `spend_settling.finish`, so a cancelled task still settles.
+  Only the step that makes a decision may store it: list any new
+  production metadata key in `RESERVED_METADATA_KEYS` (`studio/production_records.py`).
 - **Keys.** Provider keys arrive per request in `vault`, are visible only to that request's
   model calls, and are never stored (not in `metadata_json`, not in Redis streams).
 - **Rendering.** `services/render-worker` runs FFmpeg on `render-net` (no route out). Media

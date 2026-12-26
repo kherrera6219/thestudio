@@ -66,6 +66,11 @@ export function StudioProvidersPanel({ title }: { title: string }) {
               {providers.model_warnings?.join(" ")}
             </SystemMessage>
           )}
+          {(providers.storage_policy?.problems ?? []).length > 0 && (
+            <SystemMessage tone="warning" title="The storage settings have a mistake">
+              Media cleanup deletes nothing until this is fixed. {providers.storage_policy?.problems?.join(". ")}.
+            </SystemMessage>
+          )}
           <dl className="card-meta" aria-label="Models">
             {Object.entries(providers.models).map(([kind, model]) => (
               <div key={kind}>

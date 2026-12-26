@@ -14,7 +14,7 @@ from ... import (
 )
 from ... import storage_productions as sp
 from ...auth import AuthContext
-from ...studio import art, creative_record, status_sheet
+from ...studio import art, creative_record, status_sheet, storage_policy
 from ...studio import bible as story_bible
 from ...studio.direction import directed_brief
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
@@ -80,7 +80,8 @@ async def cleanup_production_media(
 
     References, storyboards, the cut's takes and the newest master of each shape
     are always kept; other files wait out the retention window unless the
-    production is delivered or cancelled.
+    production is delivered or cancelled. Answers 409 instead of deleting while the
+    storage settings have a mistake.
     """
     import orchestrator.main as _main
 
@@ -94,6 +95,8 @@ async def cleanup_production_media(
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="production not found") from exc
+    except storage_policy.PolicyInvalid as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:

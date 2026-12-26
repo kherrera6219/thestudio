@@ -661,6 +661,13 @@ export type StudioSpend = {
   remaining_usd: number | null;
 };
 
+export interface StudioStoragePolicy {
+  limits_mb: Record<string, number>;
+  retention_days: number;
+  /** One line per mistake in the storage settings. Nothing is deleted while there are any. */
+  problems?: string[];
+}
+
 export type StudioProviders = {
   provider: string;
   models: Record<string, string>;
@@ -670,6 +677,7 @@ export type StudioProviders = {
   key_in_environment: boolean;
   rates: Record<string, number>;
   terms: { label?: string; commercial_use?: string; terms_url?: string; checked_on?: string };
+  storage_policy?: StudioStoragePolicy;
 };
 
 function productionPath(productionId: string, suffix = ""): string {
@@ -799,7 +807,7 @@ export interface StudioReferenceHit {
 export interface StudioCleanupReport {
   production_id: string;
   dry_run: boolean;
-  policy: { limits_mb: Record<string, number>; retention_days: number };
+  policy: StudioStoragePolicy;
   purge: Array<{ asset_id: string; kind: string; role: string; reason: string; bytes: number }>;
   purge_count: number;
   purge_bytes: number;

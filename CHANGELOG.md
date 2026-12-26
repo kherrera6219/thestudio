@@ -27,6 +27,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - A cancelled job finishes writing its spend record before it stops.
 - Database migration V021: a spend record says when the job was sent, to which provider and under which id.
 
+### Closing the gates (2026-12-26)
+
+- **A production can only be delivered by approving its cut.** The internal edit route accepted `delivered` and any metadata, so it could skip the approval checks or rewrite reviews, holds and approvals. It now answers 409 for those, for `in_review`, and for masters or checked files added by hand.
+- **A mistake in `STUDIO_STORAGE_POLICY_JSON` stops media cleanup.** A typo used to fall back to the 14-day default without a word, and the cleanup then deleted. Settings and the preview now name each mistake and what is allowed.
+- **The release check on `main` works again.** The model inventory export lacked its packages. It now runs on every pull request too.
+- The spending caps are tested every night with 10,000 reservations per cap.
+
 ### Code clean-up (2026-12-25)
 
 - **`start_app.bat` can be run again while the stack is up.** It compared the running stack with a second layout that no longer exists and refused. The `--condensed` option and the `*-condensed` make targets are gone; use `make up` and `make down`.

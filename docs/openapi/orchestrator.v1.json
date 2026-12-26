@@ -2031,6 +2031,7 @@
         "summary": "Get Production"
       },
       "patch": {
+        "description": "Edit a production's own fields. Reviews, approvals, holds and delivery have their routes.",
         "operationId": "patch_production_internal_productions__production_id__patch",
         "parameters": [
           {
@@ -2765,7 +2766,7 @@
     },
     "/internal/productions/{production_id}/cleanup": {
       "post": {
-        "description": "Preview, or with ``dry_run: false`` delete, media the production no longer uses.\n\nReferences, storyboards, the cut's takes and the newest master of each shape\nare always kept; other files wait out the retention window unless the\nproduction is delivered or cancelled.",
+        "description": "Preview, or with ``dry_run: false`` delete, media the production no longer uses.\n\nReferences, storyboards, the cut's takes and the newest master of each shape\nare always kept; other files wait out the retention window unless the\nproduction is delivered or cancelled. Answers 409 instead of deleting while the\nstorage settings have a mistake.",
         "operationId": "cleanup_production_media_internal_productions__production_id__cleanup_post",
         "parameters": [
           {
@@ -4494,7 +4495,7 @@
     },
     "/internal/studio/providers": {
       "get": {
-        "description": "The configured media provider, its models, prices and commercial-use terms.",
+        "description": "The configured media provider, its models, prices, terms and the media storage policy.",
         "operationId": "get_media_providers_internal_studio_providers_get",
         "parameters": [
           {

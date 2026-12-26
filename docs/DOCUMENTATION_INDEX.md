@@ -88,9 +88,9 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.1 | 2026-12-24 | Canonical |
 | TS-3.02 | [API Reference](api/README.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.6 | 2026-12-25 | Canonical |
-| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.6 | 2026-12-25 | Canonical |
-| TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.1 | 2026-12-26 | Canonical |
+| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.7 | 2026-12-26 | Canonical |
+| TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 2.7 | 2026-12-26 | Canonical |
+| TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.2 | 2026-12-25 | Canonical |
 | TS-3.07 | [Schema Registry and Versioning](SCHEMA_REGISTRY_AND_VERSIONING.md) | 2.1 | 2026-12-25 | Canonical (Governance) |
 | TS-3.08 | [Protocol Envelopes](PROTOCOL_ENVELOPES.md) | 2.1 | 2026-12-25 | Canonical |
@@ -99,10 +99,10 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-4.01 | [Orchestrator Service — `main.py` Reference](ORCHESTRATOR_MAIN.md) | 2.6 | 2026-12-26 | Canonical |
+| TS-4.01 | [Orchestrator Service — `main.py` Reference](ORCHESTRATOR_MAIN.md) | 2.5 | 2026-12-25 | Canonical |
 | TS-4.02 | [Storage Layer Reference](STORAGE_LAYER.md) | 2.4 | 2026-12-26 | Canonical |
-| TS-4.03 | [Supporting Modules Reference](SUPPORTING_MODULES.md) | 2.8 | 2026-12-26 | Canonical |
-| TS-4.04 | [LLM Delegation Layer](LLM_DELEGATION.md) | 2.3 | 2026-12-26 | Canonical |
+| TS-4.03 | [Supporting Modules Reference](SUPPORTING_MODULES.md) | 2.7 | 2026-12-25 | Canonical |
+| TS-4.04 | [LLM Delegation Layer](LLM_DELEGATION.md) | 2.2 | 2026-12-25 | Canonical |
 | TS-4.05 | [LLM Safety Checks](LLM_SAFETY_AND_DOCUMENT_PARSER.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-4.06 | [Prompt Registry and Prompt Assets](PROMPT_REGISTRY_AND_ASSETS.md) | 2.3 | 2026-12-23 | Canonical |
 | TS-4.07 | [Knowledge Lake](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md) | 2.2 | 2026-12-25 | Canonical |
@@ -134,12 +134,12 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-6.02 | [AGENTS.md — theStudio](../AGENTS.md) | 2.8 | 2026-12-26 | Canonical |
 | TS-6.03 | [Developer Guide](DEVELOPER_GUIDE.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.04 | [Developer Onboarding Guide](DEVELOPER_ONBOARDING_GUIDE.md) | 2.1 | 2026-12-25 | Canonical |
-| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.1 | 2026-12-25 | Canonical |
+| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-6.06 | [Documentation Standards](DOCUMENTATION_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.07 | [Diagram Standards](DIAGRAM_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.08 | [Definition of Done — theStudio](codex/DEFINITION_OF_DONE.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.09 | [PR Review Checklist — theStudio](codex/REVIEW_CHECKLIST.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-6.10 | [Release Trust and Promotion Gate](RELEASE_TRUST_PROMOTION_GATE.md) | 2.2 | 2026-12-25 | Canonical |
+| TS-6.10 | [Release Trust and Promotion Gate](RELEASE_TRUST_PROMOTION_GATE.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-6.11 | [Model Promotion Governance](MODEL_PROMOTION_GOVERNANCE.md) | 2.1 | 2026-12-25 | Canonical |
 
 ### 7. Security and compliance
@@ -147,7 +147,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
 | TS-7.01 | [Security Policy](../SECURITY.md) | 2.2 | 2026-12-24 | Canonical |
-| TS-7.02 | [Security and Compliance Controls](SECURITY_COMPLIANCE_MODULE.md) | 2.1 | 2026-12-25 | Canonical |
+| TS-7.02 | [Security and Compliance Controls](SECURITY_COMPLIANCE_MODULE.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-7.03 | [ADR - Security Model: API Keys vs JWT/OIDC (2026-03-04)](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) | 2.0 | 2026-12-21 | Accepted |
 | TS-7.04 | [Data Classification Policy](DATA_CLASSIFICATION_POLICY.md) | 2.1 | 2026-12-25 | Canonical |
 | TS-7.05 | [Compliance Evidence Mapping](COMPLIANCE_EVIDENCE_MAPPING.md) | 2.1 | 2026-12-25 | Canonical |

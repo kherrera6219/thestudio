@@ -38,6 +38,16 @@ Add new rows at the top of the table.
 | TS-4.02 | 2.4 | 2026-12-26 | docs/STORAGE_LAYER.md | Paid jobs and text calls count from the moment they are sent; V021 |
 | TS-0.09 | 2.10 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Paid jobs and text calls count from the moment they are sent; V021 |
 | TS-4.03 | 2.8 | 2026-12-26 | docs/SUPPORTING_MODULES.md | V021 |
+| TS-6.05 | 2.2 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Model inventory checked on pull requests; nightly spend cap race |
+| TS-6.10 | 2.3 | 2026-12-26 | docs/RELEASE_TRUST_PROMOTION_GATE.md | Model inventory checked on pull requests; nightly spend cap race |
+| TS-0.09 | 2.10 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Mistakes in the storage settings stop media cleanup |
+| TS-1.10 | 2.4 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Mistakes in the storage settings stop media cleanup |
+| TS-3.04 | 2.7 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Mistakes in the storage settings stop media cleanup |
+| TS-4.02 | 2.4 | 2026-12-26 | docs/STORAGE_LAYER.md | Delivery and stored decisions refused outside the approval steps |
+| TS-7.02 | 2.2 | 2026-12-26 | docs/SECURITY_COMPLIANCE_MODULE.md | Delivery and stored decisions refused outside the approval steps |
+| TS-3.03 | 2.7 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Delivery and stored decisions refused outside the approval steps |
+| TS-6.02 | 2.8 | 2026-12-26 | AGENTS.md | Delivery and stored decisions refused outside the approval steps |
+| TS-0.10 | 2.17 | 2026-12-26 | CHANGELOG.md | Delivery and stored decisions refused outside the approval steps |
 | TS-6.02 | 2.7 | 2026-12-25 | AGENTS.md | Code clean-up: modules split, theFactory leftovers removed |
 | TS-0.10 | 2.16 | 2026-12-25 | CHANGELOG.md | Code clean-up: modules split, theFactory leftovers removed |
 | TS-2.01 | 2.8 | 2026-12-25 | docs/ARCHITECTURE.md | Code clean-up: modules split, theFactory leftovers removed |

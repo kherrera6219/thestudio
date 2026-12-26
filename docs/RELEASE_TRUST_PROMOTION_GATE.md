@@ -1,8 +1,8 @@
 # Release Trust and Promotion Gate
 
 Document number: TS-6.10  
-Document version: 2.2  
-Last updated: 2026-12-25  
+Document version: 2.3  
+Last updated: 2026-12-26  
 Status: Canonical  
 Audience: Maintainers, release owners, and auditors
 
@@ -13,7 +13,7 @@ Define and enforce signed release-trust controls so theStudio promotions fail cl
 ## Controls Implemented
 
 1. CI release-trust job in `.github/workflows/ci.yml`:
-   - Runs after `lint-test`, `docker-build`, and `sbom`.
+   - Runs after `lint-test`, `docker-build`, `sbom` and `model-inventory`.
    - Limited to `refs/heads/main` and semantic version tags (`refs/tags/v*`).
    - Builds and uploads `reports/release-manifest.json`.
    - Generates provenance attestation with `actions/attest-build-provenance@v2`.
@@ -21,7 +21,9 @@ Define and enforce signed release-trust controls so theStudio promotions fail cl
    - Signs the release manifest and SBOM blobs with `cosign sign-blob`.
    - Verifies the resulting cosign bundles before policy evaluation. cosign 3 puts the signature,
      the certificate and the transparency-log entry in one `*.sigstore.json` file.
-   - Exports a machine-readable agent model inventory.
+   - Takes the machine-readable agent model inventory from the `model-inventory` job. That job
+     runs on every pull request with only the orchestrator's packages, so a broken export shows
+     before `main`. The job that signs installs no Python packages.
    - On a release tag, checks its signature with `scripts/verify_release_tag.sh` and uses the
      evidence of the qualification run that `release.yml` started for the same tag.
    - Summarizes qualification evidence against policy thresholds.
