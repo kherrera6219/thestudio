@@ -19,8 +19,10 @@ const webServerEnv = Object.entries(process.env).reduce<Record<string, string>>(
 webServerEnv.MISSION_CONTROL_ADMIN_KEY ??= testMissionControlAdminKey;
 webServerEnv.MISSION_CONTROL_SESSION_SECRET ??= testMissionControlSessionSecret;
 webServerEnv.MISSION_CONTROL_SESSION_SECURE ??= "false";
-webServerEnv.MISSION_API_BASE_URL = "http://localhost:8200";
-webServerEnv.NEXT_PUBLIC_API_BASE_URL = "http://localhost:8200";
+const stubGatewayPort = 3998;
+const stubGateway = `http://127.0.0.1:${stubGatewayPort}`;
+webServerEnv.MISSION_API_BASE_URL = stubGateway;
+webServerEnv.NEXT_PUBLIC_API_BASE_URL = stubGateway;
 
 const reuseExistingServer = process.env.PLAYWRIGHT_REUSE_SERVER === "true";
 
@@ -42,13 +44,20 @@ export default defineConfig({
     trace: "on-first-retry",
     headless: true,
   },
-  webServer: {
-    command: "npm run dev -- --hostname 127.0.0.1 --port 3000",
-    env: webServerEnv,
-    url: "http://127.0.0.1:3000",
-    reuseExistingServer,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `node e2e/stub-gateway.mjs ${stubGatewayPort}`,
+      url: `${stubGateway}/healthz`,
+      reuseExistingServer,
+    },
+    {
+      command: "npm run dev -- --hostname 127.0.0.1 --port 3000",
+      env: webServerEnv,
+      url: "http://127.0.0.1:3000",
+      reuseExistingServer,
+      timeout: 120_000,
+    },
+  ],
   projects: [
     {
       name: "chromium",
