@@ -1,7 +1,7 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
@@ -141,7 +141,8 @@ environment the app starts from. This is for developers.
 
 ## Testing
 
-- `npx vitest run electron`: stack contract, build matching, maintenance helper, env refresh, tray menu.
+- `npx vitest run electron`: the app's start, update and quit (`main.ts`, with Electron and Docker replaced), stack contract,
+  build matching, maintenance helper, env refresh, tray, diagnostics.
 - `pytest tests/services/test_installer_overlay.py`: overlay and release coverage.
 - `npm run electron:package` builds `dist/installers/theStudio-Console-Setup-<v>.exe`;
   NSIS warnings are errors.

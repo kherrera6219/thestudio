@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.17
+Document version: 2.18
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,22 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### The console's pages and the desktop app are tested (2026-12-26)
+
+Tests now cover every page and the desktop app's start-up. They found these faults, now fixed:
+
+- **Desktop app: the status window's Open logs and Hide buttons did nothing during a start or first download**, when they are needed. They work from the beginning now.
+- **Desktop app: opening the console from the tray, or starting the app again, during a start opened a console that had no settings, and a second one later.** It now shows the status window until the studio is ready.
+- **The cost cap for a change filled itself in again when emptied**, so typing 12 could give 1112. The production page's cap could change while it was being edited.
+- **A backup or restore that was refused looked as if nothing had happened.** The reason now stays on the page.
+- A failed key save no longer also says that the saved keys could not be read, and *Apply this key to all role slots* no longer stays ticked for the next key.
+- **Open Settings** is offered again when the studio refuses the app's sign-in.
+- CSV exports open correctly in spreadsheets when a value contains quotes.
+- Confirmation windows say **Cancel** (not *Keep Running*), and Tab stays inside them.
+- The guided tour can be opened again, its **Next** and **Back** work with Enter, and closing it returns to where you were.
+- Removed a Gemini warning in Settings that could never appear.
+- CI now measures all console and desktop code: at least 90% of statements, lines and functions, and 85% of branches.
 
 ### The spending caps hold when jobs start together (2026-12-26)
 

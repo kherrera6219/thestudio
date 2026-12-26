@@ -19,6 +19,10 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.18 | 2026-12-26 | CHANGELOG.md | Console page and desktop app tests, and the faults they found |
+| TS-6.05 | 2.3 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | What the console tests cover and their coverage limits |
+| TS-1.11 | 2.5 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | What the desktop app's tests cover |
+| TS-1.12 | 2.3 | 2026-12-26 | apps/mission-control/README.md | `npm run test:coverage` |
 | TS-0.10 | 2.17 | 2026-12-26 | CHANGELOG.md | Safe updates, and spending that outlives restores (V020); Paid jobs and text calls count from the moment they are sent; V021; Delivery and stored decisions refused outside the approval steps; Version 2.4.0: app and services stay in step |
 | TS-4.03 | 2.8 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Safe updates, and spending that outlives restores (V020); V021 |
 | TS-4.02 | 2.4 | 2026-12-26 | docs/STORAGE_LAYER.md | Safe updates, and spending that outlives restores (V020); Paid jobs and text calls count from the moment they are sent; V021; Delivery and stored decisions refused outside the approval steps |

@@ -1,7 +1,7 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
@@ -15,7 +15,7 @@ What runs before a change merges or a release ships, and how to run it locally.
 | Unit and service tests | `tests/services/`, `tests/shared_runtime/`, `tests/scripts/` | Studio domain layer, production routes, storage (real PostgreSQL 16), spend, providers (mocked), render worker (real FFmpeg), gateway auth, scripts |
 | AI evals | `tests/eval/` | Prompt registry and safety evals |
 | Security tests | `tests/security/` | Auth on state-changing routes |
-| Console unit tests | `apps/mission-control/**/*.test.ts(x)` (Vitest) | `app/lib/**`, Electron helpers |
+| Console unit tests | `apps/mission-control/**/*.test.ts(x)` (Vitest) | Every page and component as a person uses it (Testing Library), the console's own API routes, `app/lib/**`, and the desktop shell (`electron/**`, with Electron, Docker and the network replaced by stand-ins) |
 | Console end to end | `apps/mission-control/e2e/` (Playwright) | Idea to running shoot, roster, settings and vault, data plane pages, error states, accessibility; Electron smoke |
 | Live stack | `tests/services/test_live_production_flow_integration.py` | A production through the running stack; skips when no stack is up |
 | Load | `tests/load/locustfile.py`, `scripts/perf_smoke.py` | Gateway latency under load |
@@ -48,7 +48,13 @@ Storage tests need PostgreSQL 16. Run as a non-root user and the fixture starts 
 
 ## Coverage
 
-CI fails under **80%** total line coverage (`fail_under = 80` in `pyproject.toml`), and
+**Console.** `npm run test:coverage` measures all of `app/**` and `electron/**` and fails under
+90% statements, lines and functions, or 85% branches (`vitest.config.mts`). Page tests use the
+real API client against a stubbed gateway (`app/lib/test/gateway.ts`); the desktop shell's tests
+start `electron/main.ts` through `electron/test/shell.ts`. A real Electron window, the NSIS
+installer and Docker itself are not part of these tests; the Electron smoke job covers the first.
+
+**Python.** CI fails under **80%** total line coverage (`fail_under = 80` in `pyproject.toml`), and
 `scripts/check_coverage_thresholds.py` also enforces 80% lines, 70% branches, and these
 per-module floors:
 

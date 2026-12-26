@@ -1,8 +1,8 @@
 # theStudio Console
 
 Document number: TS-1.12
-Document version: 2.2
-Last updated: 2026-12-24
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 
 The console is theStudio's Next.js 16 operator app, also packaged as the Electron desktop
@@ -26,6 +26,7 @@ npm ci
 npm run dev        # http://localhost:3200 against the gateway on :8200
 npm run lint       # tsc, then ESLint
 npm test           # Vitest
+npm run test:coverage  # Vitest with the coverage limits CI uses
 npm run test:e2e   # Playwright, needs a running stack
 ```
 

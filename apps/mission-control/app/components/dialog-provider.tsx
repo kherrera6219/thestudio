@@ -26,6 +26,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const [resolveRef, setResolveRef] = useState<((value: boolean) => void) | null>(null);
 
   const dialogTitleId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -54,6 +55,13 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       if (event.key === "Escape") {
         event.preventDefault();
         handleClose(false);
+      } else if (event.key === "Tab") {
+        const buttons = [...(dialogRef.current?.querySelectorAll("button") ?? [])];
+        const leaving = event.shiftKey ? buttons[0] : buttons.at(-1);
+        if (document.activeElement === leaving || !dialogRef.current?.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -77,6 +85,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
           }}
         >
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby={dialogTitleId}
@@ -92,7 +101,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 className="secondary-button"
                 onClick={() => handleClose(false)}
               >
-                {options.cancelText ?? "Keep Running"}
+                {options.cancelText ?? "Cancel"}
               </button>
               <button
                 ref={confirmButtonRef}
