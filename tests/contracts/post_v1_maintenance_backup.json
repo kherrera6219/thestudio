@@ -1,0 +1,36 @@
+{
+ "operation": "POST /v1/maintenance/backup",
+ "cases": {
+  "already running": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "started": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "error": "null",
+    "kind": "string",
+    "result": "null",
+    "status": "string"
+   }
+  }
+ }
+}

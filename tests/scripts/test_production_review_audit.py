@@ -20,9 +20,9 @@ def _write(path: Path, content: str) -> None:
 def test_check_coverage_gate_passes_with_required_thresholds(tmp_path, monkeypatch) -> None:
     _write(
         tmp_path / ".github" / "workflows" / "ci.yml",
-        "pytest --cov=services --cov-fail-under=80",
+        "pytest --cov=services --cov-fail-under=90",
     )
-    _write(tmp_path / "pyproject.toml", "[tool.coverage.report]\nfail_under = 80\n")
+    _write(tmp_path / "pyproject.toml", "[tool.coverage.report]\nfail_under = 90\n")
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
 
     result = audit.check_coverage_gate()

@@ -28,7 +28,7 @@ from ._jobs import (
     shoot_tasks,
     start_run,
 )
-from ._shared import call, route_id, with_vault
+from ._shared import ONE_MODE_DEP, call, route_id, with_vault
 from .generation import _generation_guard
 
 router = APIRouter()
@@ -56,7 +56,9 @@ class ShootRequest(BaseModel):
     vault: dict[str, str] = Field(default_factory=dict)
 
 
-@router.post("/internal/productions/{production_id}/shoot", status_code=202)
+@router.post(
+    "/internal/productions/{production_id}/shoot", status_code=202, dependencies=[ONE_MODE_DEP]
+)
 async def start_shoot(
     request: Request,
     production_id: str,
@@ -139,7 +141,9 @@ async def get_studio_spend(
     return await call(request, storage_spend.spend_summary, period)
 
 
-@router.post("/internal/productions/{production_id}/qc", status_code=202)
+@router.post(
+    "/internal/productions/{production_id}/qc", status_code=202, dependencies=[ONE_MODE_DEP]
+)
 async def start_qc(
     request: Request,
     production_id: str,
@@ -169,7 +173,9 @@ async def start_qc(
     )
 
 
-@router.post("/internal/productions/{production_id}/produce", status_code=202)
+@router.post(
+    "/internal/productions/{production_id}/produce", status_code=202, dependencies=[ONE_MODE_DEP]
+)
 async def start_production_run(
     request: Request,
     production_id: str,

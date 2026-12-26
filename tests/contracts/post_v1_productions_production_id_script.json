@@ -1,0 +1,499 @@
+{
+ "operation": "POST /v1/productions/{production_id}/script",
+ "cases": {
+  "a feature in acts": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "acts": [
+     {
+      "runtime_s": "number",
+      "sequences": [
+       {
+        "runtime_s": "number",
+        "summary": "string",
+        "title": "string"
+       }
+      ],
+      "summary": "string",
+      "title": "string"
+     }
+    ],
+    "brief_digest": "string",
+    "cost_hold": "null",
+    "drafts": "number",
+    "estimate": {
+     "basis": "string",
+     "lines": {
+      "music": "number",
+      "quality_review": "number",
+      "reference_images": "number",
+      "sound_effects": "number",
+      "storyboard": "number",
+      "video": "number",
+      "voice": "number",
+      "writing_and_review": "number"
+     },
+     "runtime_s": "number",
+     "shots": "number",
+     "total_usd": "number"
+    },
+    "history": [
+     {
+      "approved": "boolean",
+      "checked_by": "string",
+      "draft": "number",
+      "model": "string",
+      "notes": [
+       "string"
+      ],
+      "source": "string"
+     }
+    ],
+    "outline": [
+     {
+      "act": "string",
+      "act_number": "number",
+      "runtime_s": "number",
+      "summary": "string",
+      "title": "string"
+     }
+    ],
+    "outline_source": "string",
+    "plan": {
+     "production_id": "string",
+     "runtime_s": "number",
+     "scene_count": "number",
+     "shot_count": "number",
+     "warnings": []
+    },
+    "production_id": "string",
+    "review": {
+     "approved": "boolean",
+     "checked_by": "string",
+     "model": "string",
+     "notes": [
+      "string"
+     ]
+    },
+    "rights_review": {
+     "checked_by": "string",
+     "clear": "boolean",
+     "digest": "string",
+     "flags": [],
+     "model": "string",
+     "phrase_flags": []
+    },
+    "source": "string",
+    "status": "string",
+    "storyboard": [
+     {
+      "prompt": "string",
+      "scene_id": "string",
+      "shot_id": "string",
+      "status": "string"
+     }
+    ],
+    "writer_model": "string"
+   }
+  },
+  "an episode with facts": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "brief_digest": "string",
+    "cost_hold": "null",
+    "drafts": "number",
+    "estimate": {
+     "basis": "string",
+     "lines": {
+      "music": "number",
+      "quality_review": "number",
+      "reference_images": "number",
+      "sound_effects": "number",
+      "storyboard": "number",
+      "video": "number",
+      "voice": "number",
+      "writing_and_review": "number"
+     },
+     "runtime_s": "number",
+     "shots": "number",
+     "total_usd": "number"
+    },
+    "history": [
+     {
+      "approved": "boolean",
+      "checked_by": "string",
+      "draft": "number",
+      "model": "string",
+      "notes": [
+       "string"
+      ],
+      "source": "string"
+     }
+    ],
+    "outline": [
+     {
+      "runtime_s": "number",
+      "summary": "string",
+      "title": "string"
+     }
+    ],
+    "outline_source": "string",
+    "plan": {
+     "production_id": "string",
+     "runtime_s": "number",
+     "scene_count": "number",
+     "shot_count": "number",
+     "warnings": []
+    },
+    "production_id": "string",
+    "review": {
+     "approved": "boolean",
+     "checked_by": "string",
+     "model": "string",
+     "notes": [
+      "string"
+     ]
+    },
+    "rights_review": {
+     "checked_by": "string",
+     "clear": "boolean",
+     "digest": "string",
+     "flags": [],
+     "model": "string",
+     "phrase_flags": []
+    },
+    "source": "string",
+    "status": "string",
+    "storyboard": [
+     {
+      "prompt": "string",
+      "scene_id": "string",
+      "shot_id": "string",
+      "status": "string"
+     }
+    ],
+    "writer_model": "string"
+   }
+  },
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "needs a revision": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "brief_digest": "string",
+    "draft": [
+     {
+      "id": "string",
+      "shots": [
+       {
+        "camera": "string",
+        "characters": [
+         "string"
+        ],
+        "description": "string",
+        "dialogue": "string",
+        "duration_s": "number",
+        "id": "string",
+        "location": "string",
+        "style": "string"
+       }
+      ],
+      "title": "string"
+     }
+    ],
+    "drafts": "number",
+    "history": [
+     {
+      "approved": "boolean",
+      "checked_by": "string",
+      "draft": "number",
+      "model": "string",
+      "notes": [
+       "string"
+      ],
+      "source": "string"
+     }
+    ],
+    "production_id": "string",
+    "review": {
+     "approved": "boolean",
+     "checked_by": "string",
+     "model": "string",
+     "notes": [
+      "string"
+     ]
+    },
+    "source": "string",
+    "status": "string",
+    "writer_model": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "over the cap": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "brief_digest": "string",
+    "cost_hold": {
+     "cost_cap_usd": "number",
+     "estimate_usd": "number"
+    },
+    "drafts": "number",
+    "estimate": {
+     "basis": "string",
+     "lines": {
+      "music": "number",
+      "quality_review": "number",
+      "reference_images": "number",
+      "sound_effects": "number",
+      "storyboard": "number",
+      "video": "number",
+      "voice": "number",
+      "writing_and_review": "number"
+     },
+     "runtime_s": "number",
+     "shots": "number",
+     "total_usd": "number"
+    },
+    "history": [
+     {
+      "approved": "boolean",
+      "checked_by": "string",
+      "draft": "number",
+      "model": "string",
+      "notes": [
+       "string"
+      ],
+      "source": "string"
+     }
+    ],
+    "plan": {
+     "production_id": "string",
+     "runtime_s": "number",
+     "scene_count": "number",
+     "shot_count": "number",
+     "warnings": []
+    },
+    "production_id": "string",
+    "review": {
+     "approved": "boolean",
+     "checked_by": "string",
+     "model": "string",
+     "notes": [
+      "string"
+     ]
+    },
+    "rights_review": {
+     "checked_by": "string",
+     "clear": "boolean",
+     "digest": "string",
+     "flags": [],
+     "model": "string",
+     "phrase_flags": []
+    },
+    "source": "string",
+    "status": "string",
+    "storyboard": [
+     {
+      "prompt": "string",
+      "scene_id": "string",
+      "shot_id": "string",
+      "status": "string"
+     }
+    ],
+    "writer_model": "string"
+   }
+  },
+  "ready": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "brief_digest": "string",
+    "cost_hold": "null",
+    "drafts": "number",
+    "estimate": {
+     "basis": "string",
+     "lines": {
+      "music": "number",
+      "quality_review": "number",
+      "reference_images": "number",
+      "sound_effects": "number",
+      "storyboard": "number",
+      "video": "number",
+      "voice": "number",
+      "writing_and_review": "number"
+     },
+     "runtime_s": "number",
+     "shots": "number",
+     "total_usd": "number"
+    },
+    "history": [
+     {
+      "approved": "boolean",
+      "checked_by": "string",
+      "draft": "number",
+      "model": "string",
+      "notes": [
+       "string"
+      ],
+      "source": "string"
+     }
+    ],
+    "plan": {
+     "production_id": "string",
+     "runtime_s": "number",
+     "scene_count": "number",
+     "shot_count": "number",
+     "warnings": []
+    },
+    "production_id": "string",
+    "review": {
+     "approved": "boolean",
+     "checked_by": "string",
+     "model": "string",
+     "notes": [
+      "string"
+     ]
+    },
+    "rights_review": {
+     "checked_by": "string",
+     "clear": "boolean",
+     "digest": "string",
+     "flags": [],
+     "model": "string",
+     "phrase_flags": []
+    },
+    "source": "string",
+    "status": "string",
+    "storyboard": [
+     {
+      "prompt": "string",
+      "scene_id": "string",
+      "shot_id": "string",
+      "status": "string"
+     }
+    ],
+    "writer_model": "string"
+   }
+  },
+  "still working": {
+   "status": 504,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "stopped by Legal": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "brief_digest": "string",
+    "draft": [
+     {
+      "id": "string",
+      "shots": [
+       {
+        "camera": "string",
+        "characters": [
+         "string"
+        ],
+        "description": "string",
+        "dialogue": "string",
+        "duration_s": "number",
+        "id": "string",
+        "location": "string",
+        "style": "string"
+       }
+      ],
+      "title": "string"
+     }
+    ],
+    "drafts": "number",
+    "history": [
+     {
+      "approved": "boolean",
+      "checked_by": "string",
+      "draft": "number",
+      "model": "string",
+      "notes": [
+       "string"
+      ],
+      "source": "string"
+     }
+    ],
+    "production_id": "string",
+    "review": {
+     "approved": "boolean",
+     "checked_by": "string",
+     "model": "string",
+     "notes": [
+      "string"
+     ]
+    },
+    "rights_review": {
+     "checked_by": "string",
+     "clear": "boolean",
+     "digest": "string",
+     "flags": [
+      {
+       "kind": "string",
+       "name": "string",
+       "reason": "string"
+      }
+     ],
+     "model": "string",
+     "phrase_flags": []
+    },
+    "source": "string",
+    "status": "string",
+    "writer_model": "string"
+   }
+  }
+ }
+}

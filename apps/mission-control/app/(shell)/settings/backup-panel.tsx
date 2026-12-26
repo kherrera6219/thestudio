@@ -25,6 +25,8 @@ function describe(backup: StudioBackup): string {
 export function BackupPanel({ title }: { title: string }) {
   const [state, setState] = useState<StudioBackups | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Apart from `error`, because the reload after a refused start would clear it at once.
+  const [refused, setRefused] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const inElectron = useIsElectron();
   const confirm = useConfirm();
@@ -43,11 +45,12 @@ export function BackupPanel({ title }: { title: string }) {
 
   const start = async (run: () => Promise<unknown>) => {
     setStarting(true);
+    setRefused(null);
     try {
       await run();
       await load();
     } catch (startError) {
-      setError(startError instanceof Error ? startError.message : "That did not start.");
+      setRefused(startError instanceof Error ? startError.message : "That did not start.");
     } finally {
       setStarting(false);
     }
@@ -105,6 +108,11 @@ export function BackupPanel({ title }: { title: string }) {
             title={job.kind === "restore" ? "The restore did not work" : "The backup did not work"}
           >
             {job.error}
+          </SystemMessage>
+        )}
+        {refused && (
+          <SystemMessage tone="critical" title="It did not start">
+            {refused}
           </SystemMessage>
         )}
         {error && (

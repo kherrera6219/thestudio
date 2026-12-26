@@ -1,0 +1,211 @@
+{
+ "operation": "GET /v1/productions/{production_id}/changes",
+ "cases": {
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "delivered": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "budget": {
+     "cost_cap_usd": "number",
+     "left_usd": "number",
+     "monthly_left_usd": "null",
+     "reserved_usd": "number",
+     "spent_usd": "number"
+    },
+    "busy": "null",
+    "open_notes": [],
+    "plan": "null",
+    "production_id": "string",
+    "status": "string"
+   }
+  },
+  "feature": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "budget": {
+     "cost_cap_usd": "number",
+     "left_usd": "number",
+     "monthly_left_usd": "null",
+     "reserved_usd": "number",
+     "spent_usd": "number"
+    },
+    "busy": "null",
+    "open_notes": [],
+    "plan": "null",
+    "production_id": "string",
+    "status": "string"
+   }
+  },
+  "in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "budget": {
+     "cost_cap_usd": "number",
+     "left_usd": "number",
+     "monthly_left_usd": "null",
+     "reserved_usd": "number",
+     "spent_usd": "number"
+    },
+    "busy": "null",
+    "open_notes": [],
+    "plan": "null",
+    "production_id": "string",
+    "status": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "notes open": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "budget": {
+     "cost_cap_usd": "number",
+     "left_usd": "number",
+     "monthly_left_usd": "null",
+     "reserved_usd": "number",
+     "spent_usd": "number"
+    },
+    "busy": "null",
+    "open_notes": [
+     {
+      "at": "string",
+      "decision": "string",
+      "master_asset_id": "null",
+      "notes": "string",
+      "reviewer": "string"
+     }
+    ],
+    "plan": "null",
+    "production_id": "string",
+    "status": "string"
+   }
+  },
+  "old draft": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "budget": {
+     "cost_cap_usd": "null",
+     "left_usd": "null",
+     "monthly_left_usd": "null",
+     "reserved_usd": "number",
+     "spent_usd": "number"
+    },
+    "busy": "null",
+    "open_notes": [],
+    "plan": "null",
+    "production_id": "string",
+    "status": "string"
+   }
+  },
+  "old production in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "budget": {
+     "cost_cap_usd": "number",
+     "left_usd": "number",
+     "monthly_left_usd": "null",
+     "reserved_usd": "number",
+     "spent_usd": "number"
+    },
+    "busy": "null",
+    "open_notes": [],
+    "plan": "null",
+    "production_id": "string",
+    "status": "string"
+   }
+  },
+  "plan waiting": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "budget": {
+     "cost_cap_usd": "number",
+     "left_usd": "number",
+     "monthly_left_usd": "null",
+     "reserved_usd": "number",
+     "spent_usd": "number"
+    },
+    "busy": "null",
+    "open_notes": [
+     {
+      "at": "string",
+      "decision": "string",
+      "master_asset_id": "null",
+      "notes": "string",
+      "reviewer": "string"
+     }
+    ],
+    "plan": {
+     "at": "string",
+     "id": "string",
+     "items": [
+      {
+       "change": "string",
+       "fields": {
+        "description?": "string",
+        "look?": "string",
+        "music?": "string"
+       },
+       "id": "string",
+       "kind": "string",
+       "name?": "string",
+       "other_usd": "number",
+       "shot_id": "null|string",
+       "shots": [
+        "string"
+       ],
+       "subject?": "string"
+      }
+     ],
+     "not_done": [
+      {
+       "note": "string",
+       "reason": "string"
+      }
+     ],
+     "notes_through": "string",
+     "read_by": "string",
+     "shot_costs": {
+      "$each": "number"
+     },
+     "status": "string",
+     "total_usd": "number",
+     "waiting": []
+    },
+    "production_id": "string",
+    "status": "string"
+   }
+  }
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "operation": "POST /v1/productions/{production_id}/cleanup",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "done": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "cleaned_at": "string",
+    "dry_run": "boolean",
+    "errors": [],
+    "kept": "number",
+    "policy": {
+     "limits_mb": {
+      "caption": "number",
+      "image": "number",
+      "master": "number",
+      "music": "number",
+      "sfx": "number",
+      "video": "number",
+      "voice": "number"
+     },
+     "problems": [],
+     "retention_days": "number"
+    },
+    "production_id": "string",
+    "purge": [
+     {
+      "asset_id": "string",
+      "bytes": "number",
+      "delete_object": "boolean",
+      "kind": "string",
+      "reason": "string",
+      "role": "string",
+      "shot_id": "null|string",
+      "uri": "string"
+     }
+    ],
+    "purge_bytes": "number",
+    "purge_count": "number",
+    "purged": [
+     "string"
+    ],
+    "status": "string",
+    "waiting": "number"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "old draft": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "dry_run": "boolean",
+    "kept": "number",
+    "policy": {
+     "limits_mb": {
+      "caption": "number",
+      "image": "number",
+      "master": "number",
+      "music": "number",
+      "sfx": "number",
+      "video": "number",
+      "voice": "number"
+     },
+     "problems": [],
+     "retention_days": "number"
+    },
+    "production_id": "string",
+    "purge": [],
+    "purge_bytes": "number",
+    "purge_count": "number",
+    "status": "string",
+    "waiting": "number"
+   }
+  },
+  "old production in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "dry_run": "boolean",
+    "kept": "number",
+    "policy": {
+     "limits_mb": {
+      "caption": "number",
+      "image": "number",
+      "master": "number",
+      "music": "number",
+      "sfx": "number",
+      "video": "number",
+      "voice": "number"
+     },
+     "problems": [],
+     "retention_days": "number"
+    },
+    "production_id": "string",
+    "purge": [],
+    "purge_bytes": "number",
+    "purge_count": "number",
+    "status": "string",
+    "waiting": "number"
+   }
+  },
+  "preview": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "dry_run": "boolean",
+    "kept": "number",
+    "policy": {
+     "limits_mb": {
+      "caption": "number",
+      "image": "number",
+      "master": "number",
+      "music": "number",
+      "sfx": "number",
+      "video": "number",
+      "voice": "number"
+     },
+     "problems": [],
+     "retention_days": "number"
+    },
+    "production_id": "string",
+    "purge": [
+     {
+      "asset_id": "string",
+      "bytes": "number",
+      "delete_object": "boolean",
+      "kind": "string",
+      "reason": "string",
+      "role": "string",
+      "shot_id": "null|string",
+      "uri": "string"
+     }
+    ],
+    "purge_bytes": "number",
+    "purge_count": "number",
+    "status": "string",
+    "waiting": "number"
+   }
+  }
+ }
+}

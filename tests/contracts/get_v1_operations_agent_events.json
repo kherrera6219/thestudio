@@ -1,0 +1,43 @@
+{
+ "operation": "GET /v1/operations/agent-events",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": [
+    {
+     "agent_id": "string",
+     "created_at": "string",
+     "event_id": "number",
+     "event_type": "string",
+     "new_state": "string",
+     "payload": {
+      "active_mission_ids": [
+       "string"
+      ],
+      "metadata": {
+       "source": "string"
+      },
+      "queue_depth": "number",
+      "workload_pct": "number"
+     },
+     "previous_state": "null|string"
+    }
+   ]
+  }
+ }
+}

@@ -29,7 +29,8 @@ export default defineConfig({
   // Electron E2E runs against a launched desktop app, not the Next web server.
   // It has its own config (playwright.electron.config.ts) and must not be swept
   // into the default chromium/web-server run.
-  testIgnore: ["**/electron.spec.ts"],
+  // The live film spec needs the whole stack (playwright.live.config.ts).
+  testIgnore: ["**/electron.spec.ts", "**/live-film.spec.ts"],
   timeout: 30_000,
   expect: {
     timeout: 5_000,

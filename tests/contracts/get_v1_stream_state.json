@@ -1,0 +1,64 @@
+{
+ "operation": "GET /v1/stream/state",
+ "cases": {
+  "connected": {
+   "status": 200,
+   "content_type": "text/event-stream; charset=utf-8",
+   "body": {
+    "connected": {
+     "include_agent_events": "boolean",
+     "mission_id": "null",
+     "state_stream": "string",
+     "stream": "string"
+    },
+    "state_event": {
+     "created_at": "null",
+     "event_type": "string",
+     "mission_id": "null",
+     "payload": {
+      "active_mission_ids": [
+       "string"
+      ],
+      "agent_id": "string",
+      "event_type": "string",
+      "last_heartbeat": "string",
+      "latency_ms": "null",
+      "live_health_probe": "boolean",
+      "metadata": {
+       "source": "string"
+      },
+      "queue_depth": "number",
+      "rss_bytes": "null",
+      "state": "string",
+      "workload_pct": "number"
+     },
+     "producer": "string",
+     "state": "string",
+     "stream_id": "string",
+     "topic": "string"
+    }
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "redis away": {
+   "status": 503,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

@@ -122,6 +122,8 @@ def ingredients_manifest(
         "platform": get_platform_spec(platform).key,
         "ai_generated": True,
         "contains_real_footage": False,
+        # A sample film is test patterns and tones; its file says so too.
+        **({"sample": True} if (production.get("metadata") or {}).get("sample") is True else {}),
         "disclosure": disclosure_for(platform),
         "ingredients": [ingredient(a) for a in sources],
         "c2pa_signed": False,
@@ -142,6 +144,7 @@ def embedded_tags(manifest: dict[str, Any]) -> dict[str, str]:
         "comment": f"AI-generated with {CLAIM_GENERATOR}. No real footage. Provenance {digest}",
         "ai_generated": "true",
         "provenance_sha256": digest,
+        **({"sample": "true"} if manifest.get("sample") else {}),
     }
 
 

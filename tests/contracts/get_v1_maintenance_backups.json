@@ -1,0 +1,113 @@
+{
+ "operation": "GET /v1/maintenance/backups",
+ "cases": {
+  "backed up": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "backups": [
+     {
+      "bytes": "number",
+      "created_at": "string",
+      "media_files": "number",
+      "name": "string",
+      "productions": "number",
+      "with_media": "boolean"
+     }
+    ],
+    "folder": "string",
+    "job": {
+     "error": "null",
+     "kind": "string",
+     "result": {
+      "bytes": "number",
+      "created_at": "string",
+      "media_files": "number",
+      "name": "string",
+      "productions": "number",
+      "with_media": "boolean"
+     },
+     "status": "string"
+    }
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "none yet": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "backups": [],
+    "folder": "string",
+    "job": "null"
+   }
+  },
+  "restore failed": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "backups": [
+     {
+      "bytes": "number",
+      "created_at": "string",
+      "media_files": "number",
+      "name": "string",
+      "productions": "number",
+      "with_media": "boolean"
+     }
+    ],
+    "folder": "string",
+    "job": {
+     "error": "string",
+     "kind": "string",
+     "result": "null",
+     "status": "string"
+    }
+   }
+  },
+  "restored": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "backups": [
+     {
+      "bytes": "number",
+      "created_at": "string",
+      "media_files": "number",
+      "name": "string",
+      "productions": "number",
+      "with_media": "boolean"
+     }
+    ],
+    "folder": "string",
+    "job": {
+     "error": "null",
+     "kind": "string",
+     "result": {
+      "bytes": "number",
+      "created_at": "string",
+      "media_added": "number",
+      "media_files": "number",
+      "name": "string",
+      "productions": "number",
+      "saved_before": "string",
+      "with_media": "boolean"
+     },
+     "status": "string"
+    }
+   }
+  }
+ }
+}

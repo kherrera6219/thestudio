@@ -1,0 +1,45 @@
+{
+ "operation": "GET /v1/studio/spend",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no monthly cap": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "monthly_cap_usd": "null",
+    "open_jobs": "number",
+    "period": "string",
+    "remaining_usd": "null",
+    "reserved_usd": "number",
+    "settled_jobs": "number",
+    "settled_usd": "number"
+   }
+  },
+  "with a monthly cap": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "monthly_cap_usd": "number",
+    "open_jobs": "number",
+    "period": "string",
+    "remaining_usd": "number",
+    "reserved_usd": "number",
+    "settled_jobs": "number",
+    "settled_usd": "number"
+   }
+  }
+ }
+}

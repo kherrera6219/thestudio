@@ -32,7 +32,8 @@ _ATTACHMENT: Final[re.Pattern[str]] = re.compile(r"data:[\w.+-]+/[\w.+-]+;base64
 ATTACHMENT_TOKENS: Final[int] = 5_000
 # Room for the answer and the model's thinking, which is billed as output.
 RESERVED_OUTPUT_TOKENS: Final[int] = 8_192
-LOCAL_PROVIDERS: Final[frozenset[str]] = frozenset({"ollama", "vllm", "local"})
+# Models that run here, or no model at all: nobody bills these calls.
+LOCAL_PROVIDERS: Final[frozenset[str]] = frozenset({"ollama", "vllm", "local", "sample"})
 
 
 def reservation_usd(provider: str, model: str, prompt: str) -> float:

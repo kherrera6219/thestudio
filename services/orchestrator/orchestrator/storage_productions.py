@@ -14,6 +14,7 @@ from typing import Any
 
 from psycopg import sql
 
+from . import sample_mode
 from .orchestrator_metrics import record_production_transition
 from .settings import Settings
 from .storage_core import _json_to_dict, _json_to_list, _to_iso, get_connection
@@ -202,6 +203,7 @@ def update_production(
                 pr.check_transition(current["status"], status)
                 if status == "delivered":
                     pr.check_delivery(metadata)
+                    sample_mode.check_delivery(current["metadata"])
                 if status == "in_production" and (current.get("metadata") or {}).get("cost_hold"):
                     raise pr.ProductionError(
                         "the shot-list estimate passes the cap; approve it before production"
@@ -698,6 +700,7 @@ def record_asset(
     shot_id = pr.scoped_id(production_id, shot_plan_id) if shot_plan_id else None
     with get_connection() as conn, conn.cursor() as cur:
         current = _lock_production_row(cur, production_id)
+        sample_mode.check_asset(sample_mode.is_sample(current["metadata"]), provider)
         if shot_id:
             _shot_in_production(cur, production_id, shot_id)
         if reservation_id:
@@ -948,6 +951,7 @@ def list_reference_assets(
         series,
         exclude_production_id,
         exclude_production_id,
+        exclude_production_id,
         max(1, min(int(limit), 2000)),
     )
     cols = ", ".join(f"a.{c.strip()}" for c in _ASSET_COLUMNS.split(",") if c.strip())
@@ -958,7 +962,13 @@ def list_reference_assets(
         WHERE a.role IN ('character_ref', 'location_ref') AND a.uri LIKE 's3://%%'
           AND COALESCE(a.metadata_json->'art_review'->>'verdict', '') <> 'replaced'
           AND (%s = '' OR lower(p.brief_json->>'series') = lower(%s))
-          AND (%s::text IS NULL OR a.production_id <> %s)
+          AND (%s::text IS NULL OR (
+            a.production_id <> %s
+            -- A sample film's test patterns never become a real film's references.
+            AND (p.metadata_json ? 'sample') = COALESCE(
+                (SELECT o.metadata_json ? 'sample' FROM productions o WHERE o.production_id = %s),
+                false)
+          ))
         ORDER BY a.created_at DESC LIMIT %s
         """,
         cols=cols,
@@ -987,9 +997,12 @@ def series_style_guide(
                 SELECT metadata_json->'direction'->'style_guide' FROM productions
                 WHERE lower(brief_json->>'series') = lower(%s) AND production_id <> %s
                   AND jsonb_typeof(metadata_json->'direction'->'style_guide') = 'object'
+                  AND (metadata_json ? 'sample') = COALESCE(
+                      (SELECT o.metadata_json ? 'sample' FROM productions o
+                       WHERE o.production_id = %s), false)
                 ORDER BY created_at DESC LIMIT 1
                 """,
-            (series.strip(), exclude_production_id),
+            (series.strip(), exclude_production_id, exclude_production_id),
         )
         row = cur.fetchone()
     return row[0] if row and isinstance(row[0], dict) else None

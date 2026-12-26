@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.17
+Document version: 2.19
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,40 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### A film every night on the full stack, and a bounded paid test (2026-12-26)
+
+- **Every night CI makes whole films on the real containers, for free.** One goes from idea to delivery through the gateway. One survives a crash of the orchestrator in the middle of the shoot: everything already made is kept and nothing is made twice. One is made, watched and approved in the real console, with nothing mocked.
+- **A paid smoke test is ready, and has not been run.** `paid-smoke.yml` makes one real 15-second film for $6 at most. Only a person can start it, by typing a confirmation. It refuses before the first paid call when the estimate is above the cap, never makes a failed film again, and always writes a spend report. Steps for the owner: `docs/runbooks/paid_smoke_runbook.md`.
+
+### The console's pages and the desktop app are tested (2026-12-26)
+
+Tests now cover every page and the desktop app's start-up. They found these faults, now fixed:
+
+- **Desktop app: the status window's Open logs and Hide buttons did nothing during a start or first download**, when they are needed. They work from the beginning now.
+- **Desktop app: opening the console from the tray, or starting the app again, during a start opened a console that had no settings, and a second one later.** It now shows the status window until the studio is ready.
+- **The cost cap for a change filled itself in again when emptied**, so typing 12 could give 1112. The production page's cap could change while it was being edited.
+- **A backup or restore that was refused looked as if nothing had happened.** The reason now stays on the page.
+- A failed key save no longer also says that the saved keys could not be read, and *Apply this key to all role slots* no longer stays ticked for the next key.
+- **Open Settings** is offered again when the studio refuses the app's sign-in.
+- CSV exports open correctly in spreadsheets when a value contains quotes.
+- Confirmation windows say **Cancel** (not *Keep Running*), and Tab stays inside them.
+- The guided tour can be opened again, its **Next** and **Back** work with Enter, and closing it returns to where you were.
+- Removed a Gemini warning in Settings that could never appear.
+- CI now measures all console and desktop code: at least 90% of statements, lines and functions, and 85% of branches.
+
+### Tests that guard the API and themselves (2026-12-26)
+
+- **The API's answers are now a checked contract.** `tests/contracts/` stores the shape of what each of the gateway's 45 operations answers, refusals and older productions included. Removing or retyping a field fails the tests; adding one does not.
+- **CI fails when a test skips for an unlisted reason**, and names it.
+- The backend coverage floor is 90% (was 80%).
+- The PowerShell backup and restore drill scripts are tested on Windows in CI.
+
+### A free sample film, from idea to finished file (2026-12-26)
+
+- **Sample mode makes a whole film without a key and for $0.** With `STUDIO_MEDIA_PROVIDER=sample` and `RENDER_SAMPLE_CLIPS=1`, an idea goes through the Producer, the rights review, the script, the shoot, quality control and the render to a real file with picture, sound and captions. The pictures are test patterns and the text roles give scripted answers.
+- **A sample film can't pass for a real one.** SAMPLE is burned into every shot, the production page says so, sample and real work never mix in one production, and a sample film can't be approved or delivered.
+- Tests now take an idea to a delivered film with the real routes, database, render worker and FFmpeg, including a redo, a refused brief, a reached monthly cap, a screening note and a render worker that is down.
 
 ### The spending caps hold when jobs start together (2026-12-26)
 

@@ -1,0 +1,84 @@
+{
+ "operation": "GET /v1/productions/{production_id}/masters/{asset_id}/provenance",
+ "cases": {
+  "a master": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "manifest": {
+     "ai_generated": "boolean",
+     "c2pa": {
+      "signed": "boolean"
+     },
+     "c2pa_signed": "boolean",
+     "claim_generator": "string",
+     "contains_real_footage": "boolean",
+     "created_at": "string",
+     "disclosure": {
+      "how": "string",
+      "label": "string",
+      "platform": "string"
+     },
+     "embedded_tags": {
+      "$each": "string"
+     },
+     "ingredients": [
+      {
+       "asset_id": "string",
+       "content_digest": "string",
+       "kind": "string",
+       "model": "string",
+       "provider": "string",
+       "role": "string",
+       "shot_id": "null|string",
+       "terms_checked_on": "string",
+       "terms_url": "string"
+      }
+     ],
+     "ingredients_sha256": "string",
+     "master_sha256": "string",
+     "platform": "string",
+     "production_id": "string",
+     "spec": "string",
+     "title": "string"
+    },
+    "manifest_sha256": "string"
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "old master": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

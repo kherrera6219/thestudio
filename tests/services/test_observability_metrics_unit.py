@@ -214,11 +214,13 @@ def test_auth_failure_classification_and_route_prefix() -> None:
     assert gw._route_prefix("/") == "/"
 
 
-def test_auth_failure_handler_increments_on_401_and_403() -> None:
+def test_auth_failure_handler_increments_on_401_and_403(monkeypatch) -> None:
     from fastapi import HTTPException
     from fastapi.testclient import TestClient
 
     gw = api_gateway_main
+    # The two routes below belong to this test only.
+    monkeypatch.setattr(gw.app.router, "routes", list(gw.app.router.routes))
 
     @gw.app.get("/v1/__metrics_authtest__")
     def _raise_401():

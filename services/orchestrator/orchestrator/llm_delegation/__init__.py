@@ -2,6 +2,7 @@
 
 - ``providers``: checks on the prompt, the circuit breaker, the main and fallback model.
 - ``openai_api``, ``anthropic_api``, ``gemini_api``, ``ollama_api``: one call each.
+- ``sample_api``: the scripted answers of sample mode, which call nobody.
 - ``transport``: the request itself, its retries, and refusals for lack of credit.
 - ``agents``: each role's persona and recommended model.
 - ``config``: settings from the environment, and what holds for one request (keys, role).
@@ -77,6 +78,7 @@ from .providers import (
     _call_with_recommendation,
     check_user_input,
 )
+from .sample_api import _call_sample
 from .text import (
     _clean_text,
     _extract_anthropic_text,

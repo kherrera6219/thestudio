@@ -20,7 +20,7 @@ from ...studio import shoot as plan_rules
 from ...studio.media_providers import MediaKind, MediaRequest, ProviderError
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 from ._jobs import claim, release_claim
-from ._shared import call, route_id
+from ._shared import ONE_MODE_DEP, call, route_id
 
 router = APIRouter()
 
@@ -110,7 +110,9 @@ async def get_media_providers(_: AuthContext = INTERNAL_AUTH_DEP) -> dict[str, A
     }
 
 
-@router.post("/internal/productions/{production_id}/generate", status_code=201)
+@router.post(
+    "/internal/productions/{production_id}/generate", status_code=201, dependencies=[ONE_MODE_DEP]
+)
 async def generate_asset(
     request: Request,
     production_id: str,
@@ -138,7 +140,9 @@ async def generate_asset(
     )
 
 
-@router.post("/internal/productions/{production_id}/storyboard/generate")
+@router.post(
+    "/internal/productions/{production_id}/storyboard/generate", dependencies=[ONE_MODE_DEP]
+)
 async def generate_storyboard(
     request: Request,
     production_id: str,

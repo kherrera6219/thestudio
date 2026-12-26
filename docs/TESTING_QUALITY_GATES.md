@@ -1,7 +1,7 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.2
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
@@ -13,14 +13,17 @@ What runs before a change merges or a release ships, and how to run it locally.
 | Layer | Where | What it covers |
 |---|---|---|
 | Unit and service tests | `tests/services/`, `tests/shared_runtime/`, `tests/scripts/` | Studio domain layer, production routes, storage (real PostgreSQL 16), spend, providers (mocked), render worker (real FFmpeg), gateway auth, scripts |
+| API contract | `tests/services/test_api_contract.py`, `tests/contracts/` | The shape of every gateway operation's answers, checked against the stored ones |
 | AI evals | `tests/eval/` | Prompt registry and safety evals |
 | Security tests | `tests/security/` | Auth on state-changing routes |
-| Console unit tests | `apps/mission-control/**/*.test.ts(x)` (Vitest) | `app/lib/**`, Electron helpers |
+| Console unit tests | `apps/mission-control/**/*.test.ts(x)` (Vitest) | Every page and component as a person uses it (Testing Library), the console's own API routes, `app/lib/**`, and the desktop shell (`electron/**`, with Electron, Docker and the network replaced by stand-ins) |
 | Console end to end | `apps/mission-control/e2e/` (Playwright) | Idea to running shoot, roster, settings and vault, data plane pages, error states, accessibility; Electron smoke |
 | Live stack | `tests/services/test_live_production_flow_integration.py` | A production through the running stack; skips when no stack is up |
+| Live sample film | `tests/services/test_live_sample_film.py`, `apps/mission-control/e2e/live-film.spec.ts` | A film from idea to delivery on the running stack in sample mode, for $0: through the gateway, through a crash of the orchestrator in the middle of the shoot, and by hand in the real console |
+| Paid smoke | `scripts/paid_smoke.py`, `.github/workflows/paid-smoke.yml` | One real 15-second film for $6 at most; only a person starts it ([runbook](runbooks/paid_smoke_runbook.md)) |
 | Load | `tests/load/locustfile.py`, `scripts/perf_smoke.py` | Gateway latency under load |
 
-Paid provider calls are never made in CI. Live media tests need `STUDIO_LIVE_MEDIA_TESTS=1`
+CI makes no paid provider calls by itself; the paid smoke needs a person. Live media tests need `STUDIO_LIVE_MEDIA_TESTS=1`
 and real keys, and are run by hand.
 
 ## Running tests
@@ -45,11 +48,61 @@ npm run gen:api       # after changing gateway routes; CI fails if the types dri
 Storage tests need PostgreSQL 16. Run as a non-root user and the fixture starts one with
 `initdb`; otherwise set `STUDIO_PG_TEST_DSN` in `key=value` form
 (`host=... port=... user=postgres dbname=postgres`). Render tests need `ffmpeg` on `PATH`.
+`tests/services/test_idea_to_master.py` takes an idea to a finished film in sample mode; in CI it
+fails, and does not skip, when PostgreSQL or FFmpeg is missing.
+
+## Live sample film
+
+Every night `live-stack-gate.yml` starts the containers in sample mode, without any AI key, and
+makes three films. To run the same tests, put these in `.env` and start the stack:
+`STUDIO_MEDIA_PROVIDER=sample`, `RENDER_SAMPLE_CLIPS=1`, `STUDIO_ALLOW_SAMPLE_APPROVAL=1`.
+
+```bash
+LIVE_SAMPLE_FILM=1 LIVE_STACK_REQUIRED=1 python -m pytest tests/services/test_live_sample_film.py
+
+cd apps/mission-control && npm run build
+INTERNAL_SERVICE_API_KEY=<the stack's key> npm run test:e2e:live   # nothing is mocked
+```
+
+- One test kills and restarts the orchestrator during the shoot, then carries on as a user
+  would. Every picture and clip made before must still be there and not be made again.
+  `LIVE_ORCHESTRATOR_RESTART_COMMAND` replaces the default `docker compose ... restart -t 0`.
+- On a stack that is not in sample mode the tests stop before the first call that costs money.
+- The workflow keeps the films and the Playwright report for 5 days.
+
+## API contract
+
+`tests/contracts/` holds one file for each operation in the gateway's OpenAPI document: the
+status, field names and types of its good answers and its main refusals. The test runs the
+real gateway in front of the real orchestrator and a real database; only AI providers, file
+storage and Redis are stand-ins. It includes productions stored by older versions.
+
+- Removing a field, changing its type or letting it be empty where it never was fails the
+  test. A new field passes.
+- A new operation fails the test until it has stored answers.
+- After an intended change, rewrite the files and read the difference before you commit:
+
+```bash
+UPDATE_API_CONTRACT=1 python -m pytest tests/services/test_api_contract.py
+```
+
+## Skipped tests
+
+A run with `CI=true` fails when a test skips for a reason that is not listed in
+`tests/services/ci_skip_gate.py`, and names the test. The listed reasons are live media
+tests, live stack tests (the sample film included), and PowerShell tests on a machine that is not Windows. A missing
+`ffmpeg`, `openssl`, `c2pa-python` or PostgreSQL is not listed: CI has them.
 
 ## Coverage
 
-CI fails under **80%** total line coverage (`fail_under = 80` in `pyproject.toml`), and
-`scripts/check_coverage_thresholds.py` also enforces 80% lines, 70% branches, and these
+**Console.** `npm run test:coverage` measures all of `app/**` and `electron/**` and fails under
+90% statements, lines and functions, or 85% branches (`vitest.config.mts`). Page tests use the
+real API client against a stubbed gateway (`app/lib/test/gateway.ts`); the desktop shell's tests
+start `electron/main.ts` through `electron/test/shell.ts`. A real Electron window, the NSIS
+installer and Docker itself are not part of these tests; the Electron smoke job covers the first.
+
+**Python.** CI fails under **90%** total coverage (`fail_under = 90` in `pyproject.toml`), and
+`scripts/check_coverage_thresholds.py` also enforces 90% lines, 70% branches, and these
 per-module floors:
 
 | Module | Floor |
@@ -115,8 +168,9 @@ the threshold, recovery within 60 s. Evidence goes to
 
 | Workflow | Jobs |
 |---|---|
-| `ci.yml` | Lint and test (API type sync, schemas, production audit, docs validation, ruff, console lint, Vitest, build, Lighthouse budget, Playwright, pytest with coverage), Docker build and Trivy per service, Electron smoke, SBOM, agent model inventory, release trust gate. Performance smoke runs on pushes to `main` and on demand |
+| `ci.yml` | Lint and test (API type sync, schemas, production audit, docs validation, ruff, console lint, Vitest, build, Lighthouse budget, Playwright, pytest with coverage), Docker build and Trivy per service, Electron smoke, PowerShell script tests on Windows, SBOM, agent model inventory, release trust gate. Performance smoke runs on pushes to `main` and on demand |
 | `security.yml` | Python and Node dependency audit, SAST, licences, Trivy, gitleaks |
-| `live-stack-gate.yml` | Starts the stack and runs the live production flow test; and the spend cap race tests with 10,000 reservations per cap (`STUDIO_SPEND_RACE_ROUNDS=1250`; the ordinary run does 100 rounds); every night, on demand, or called by release |
+| `live-stack-gate.yml` | Starts the stack and runs the live production flow test; the live sample film, in a job of its own; and the spend cap race tests with 10,000 reservations per cap (`STUDIO_SPEND_RACE_ROUNDS=1250`; the ordinary run does 100 rounds); every night, on demand, or called by release |
+| `paid-smoke.yml` | One paid 15-second film. Only by hand, with a typed confirmation, in the `paid-smoke` environment |
 | `qualification.yml` | Weekly: stack readiness, operator route auth matrix, qualification and DORA summaries |
 | `release.yml` | On signed `v*` tags: runs `ci.yml`, `security.yml` and the live gate, then publishes and signs `thestudio-*` images and the Windows installer behind the `staging` and `production` environments |

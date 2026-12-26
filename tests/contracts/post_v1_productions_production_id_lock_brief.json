@@ -1,0 +1,170 @@
+{
+ "operation": "POST /v1/productions/{production_id}/lock-brief",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "locked": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "brief": {
+     "characters": [
+      {
+       "description": "string",
+       "name": "string"
+      }
+     ],
+     "content_type": "string",
+     "locations": [
+      "string"
+     ],
+     "logline": "string",
+     "target_runtime_s": "number",
+     "tier": "string",
+     "title": "string",
+     "visual_style": "string"
+    },
+    "brief_locked_at": "string",
+    "cost_actual_usd": "number",
+    "cost_cap_usd": "number",
+    "cost_estimate_usd": "number",
+    "cost_remaining_usd": "number",
+    "created_at": "string",
+    "created_by": "string",
+    "metadata": {
+     "brief_locked_by": "string",
+     "estimate_at_lock": {
+      "basis": "string",
+      "lines": {
+       "music": "number",
+       "quality_review": "number",
+       "reference_images": "number",
+       "sound_effects": "number",
+       "storyboard": "number",
+       "video": "number",
+       "voice": "number",
+       "writing_and_review": "number"
+      },
+      "planned_shots": "number",
+      "runtime_s": "number",
+      "total_usd": "number"
+     },
+     "producer": {
+      "chat": [
+       {
+        "at": "string",
+        "content": "string",
+        "role": "string"
+       }
+      ],
+      "estimate": {
+       "basis": "string",
+       "lines": {
+        "music": "number",
+        "quality_review": "number",
+        "reference_images": "number",
+        "sound_effects": "number",
+        "storyboard": "number",
+        "video": "number",
+        "voice": "number",
+        "writing_and_review": "number"
+       },
+       "planned_shots": "number",
+       "runtime_s": "number",
+       "total_usd": "number"
+      },
+      "issues": [],
+      "questions": [],
+      "source": "string"
+     },
+     "rights_override": {
+      "by": "string",
+      "note": "string"
+     },
+     "rights_review": {
+      "checked_by": "string",
+      "clear": "boolean",
+      "digest": "string",
+      "flags": [],
+      "model": "string",
+      "phrase_flags": []
+     }
+    },
+    "mission_id": "null",
+    "production_id": "string",
+    "project_id": "null",
+    "status": "string",
+    "target_runtime_s": "number",
+    "tier": "string",
+    "title": "string",
+    "updated_at": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "refused under the estimate": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "refused without a rights review": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": {
+     "brief_issues": [
+      "string"
+     ],
+     "message": "string",
+     "rights_issues": [
+      "string"
+     ]
+    }
+   }
+  }
+ }
+}
