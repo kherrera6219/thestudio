@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "test:e2e": "node scripts/run-npm-exec-clean-env.mjs playwright test",
     "test:e2e:electron": "node scripts/run-npm-exec-clean-env.mjs playwright test --config=playwright.electron.config.ts",
+    "test:e2e:live": "node scripts/run-npm-exec-clean-env.mjs playwright test --config=playwright.live.config.ts",
     "test:perf": "node scripts/run-npm-exec-clean-env.mjs lhci autorun --config=./lighthouserc.json",
     "electron:dev": "node scripts/build-electron.mjs --electron-only && cross-env ELECTRON_DEV=1 electron .",
     "electron:build": "node scripts/build-electron.mjs",

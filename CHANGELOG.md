@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.18
+Document version: 2.19
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,11 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### A film every night on the full stack, and a bounded paid test (2026-12-26)
+
+- **Every night CI makes whole films on the real containers, for free.** One goes from idea to delivery through the gateway. One survives a crash of the orchestrator in the middle of the shoot: everything already made is kept and nothing is made twice. One is made, watched and approved in the real console, with nothing mocked.
+- **A paid smoke test is ready, and has not been run.** `paid-smoke.yml` makes one real 15-second film for $6 at most. Only a person can start it, by typing a confirmation. It refuses before the first paid call when the estimate is above the cap, never makes a failed film again, and always writes a spend report. Steps for the owner: `docs/runbooks/paid_smoke_runbook.md`.
 
 ### The console's pages and the desktop app are tested (2026-12-26)
 

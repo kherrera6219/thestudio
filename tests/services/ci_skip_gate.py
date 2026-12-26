@@ -22,6 +22,7 @@ EXPECTED_SKIPS = [
     "live media test: set STUDIO_LIVE_MEDIA_TESTS=1",
     # Need the whole stack running; live-stack-gate.yml starts it and runs them.
     "Live stack tests are opt-in; set LIVE_STACK_ENABLED=1",
+    "Live sample film is opt-in; set LIVE_SAMPLE_FILM=1",
     "NOTHING WAS VERIFIED by this run",
 ]
 if sys.platform != "win32":

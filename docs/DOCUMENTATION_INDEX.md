@@ -52,7 +52,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.6 | 2026-12-25 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.8 | 2026-12-25 | Canonical |
 | TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.11 | 2026-12-26 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.18 | 2026-12-26 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.19 | 2026-12-26 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use
@@ -70,7 +70,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.3 | 2026-12-24 | Canonical |
 | TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.5 | 2026-12-26 | Canonical |
-| TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.3 | 2026-12-26 | Canonical |
+| TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.1 | 2026-12-24 | Canonical |
 
 ### 2. Architecture
@@ -125,6 +125,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-5.08 | [Incident Runbook — Protocol Bus](runbooks/protocol_bus_incident_runbook.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-5.09 | [Qualification Matrix Runbook](runbooks/qualification_matrix_runbook.md) | 2.1 | 2026-12-25 | Canonical |
 | TS-5.10 | [C2PA signer](../deploy/c2pa/README.md) | 2.2 | 2026-12-25 | Canonical |
+| TS-5.11 | [Paid Smoke Runbook](runbooks/paid_smoke_runbook.md) | 2.0 | 2026-12-26 | Canonical |
 
 ### 6. Development and quality
 
@@ -134,7 +135,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-6.02 | [AGENTS.md — theStudio](../AGENTS.md) | 2.9 | 2026-12-26 | Canonical |
 | TS-6.03 | [Developer Guide](DEVELOPER_GUIDE.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-6.04 | [Developer Onboarding Guide](DEVELOPER_ONBOARDING_GUIDE.md) | 2.1 | 2026-12-25 | Canonical |
-| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.3 | 2026-12-26 | Canonical |
+| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-6.06 | [Documentation Standards](DOCUMENTATION_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.07 | [Diagram Standards](DIAGRAM_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.08 | [Definition of Done — theStudio](codex/DEFINITION_OF_DONE.md) | 2.1 | 2026-12-26 | Canonical |

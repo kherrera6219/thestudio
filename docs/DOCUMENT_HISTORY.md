@@ -19,6 +19,10 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.19 | 2026-12-26 | CHANGELOG.md | Nightly sample films on the full stack; the paid smoke |
+| TS-6.05 | 2.4 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Nightly sample films on the full stack; the paid smoke |
+| TS-1.12 | 2.4 | 2026-12-26 | apps/mission-control/README.md | `npm run test:e2e:live` |
+| TS-5.11 | 2.0 | 2026-12-26 | docs/runbooks/paid_smoke_runbook.md | New: how the owner runs the paid smoke |
 | TS-0.10 | 2.18 | 2026-12-26 | CHANGELOG.md | Console page and desktop app tests, and the faults they found; API contract samples, unexpected skips fail CI, coverage floor 90%; Free sample mode, from idea to finished file |
 | TS-6.05 | 2.3 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | What the console tests cover and their coverage limits; API contract samples, unexpected skips fail CI, coverage floor 90%; Free sample mode, from idea to finished file |
 | TS-1.11 | 2.5 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | What the desktop app's tests cover |

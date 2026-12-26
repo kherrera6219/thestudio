@@ -1,7 +1,7 @@
 # theStudio Console
 
 Document number: TS-1.12
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -28,6 +28,7 @@ npm run lint       # tsc, then ESLint
 npm test           # Vitest
 npm run test:coverage  # Vitest with the coverage limits CI uses
 npm run test:e2e   # Playwright, needs a running stack
+npm run test:e2e:live   # makes a film on a running stack in sample mode; build first
 ```
 
 `npm run dev`, `npm run build` and `npm run start` set `NEXT_BUILD_TARGET=docker`, which
