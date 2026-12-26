@@ -31,6 +31,7 @@ backup = importlib.import_module("orchestrator.studio_backup")
 agents = importlib.import_module("orchestrator.storage_agents")
 spend = importlib.import_module("orchestrator.storage_spend")
 sp = importlib.import_module("orchestrator.storage_productions")
+log = importlib.import_module("orchestrator.storage_audit")
 jobs = importlib.import_module("orchestrator.storage_jobs")
 
 EVENT = """
@@ -215,8 +216,9 @@ def test_functions_of_the_owner_find_only_the_studios_own_tables(studio) -> None
     assert ("prune_audit_tables", ["search_path=public, pg_temp"]) in rows
 
 
-def test_tables_of_later_versions_are_covered(studio, refused) -> None:
-    for table in ("studio_audit", "zz_later"):
+def test_tables_of_later_versions_are_covered(studio, refused, monkeypatch) -> None:
+    monkeypatch.setattr(access, "APPEND_ONLY", (*access.APPEND_ONLY, "zz_audit"))
+    for table in ("zz_audit", "zz_later"):
         _run(studio.owner, f"CREATE TABLE {table} (id bigserial PRIMARY KEY, note text)")
     # Usable at once, and complete after the next start.
     with core.get_connection() as conn:
@@ -225,10 +227,21 @@ def test_tables_of_later_versions_are_covered(studio, refused) -> None:
     with core.get_connection() as conn:
         conn.execute("UPDATE zz_later SET note = 'b'")
         conn.execute("DELETE FROM zz_later")
-        conn.execute("INSERT INTO studio_audit (note) VALUES ('what happened')")
-        assert conn.execute("SELECT note FROM studio_audit").fetchall() == [("what happened",)]
-    for statement in ("UPDATE studio_audit SET note = ''", "DELETE FROM studio_audit",
-                      "TRUNCATE studio_audit", "DROP TABLE studio_audit"):  # fmt: skip
+        conn.execute("INSERT INTO zz_audit (note) VALUES ('what happened')")
+        assert conn.execute("SELECT note FROM zz_audit").fetchall() == [("what happened",)]
+    for statement in ("UPDATE zz_audit SET note = ''", "DELETE FROM zz_audit",
+                      "TRUNCATE zz_audit", "DROP TABLE zz_audit"):  # fmt: skip
+        refused(statement)
+
+
+def test_the_activity_log_can_only_grow(studio, refused) -> None:
+    log.record(None, "note_added", detail={"number": 1})
+    assert log.verify(None)["state"] == "verified"
+    # The rights refuse it, before any trigger is asked.
+    for statement in ("UPDATE studio_audit SET actor = 'x'", "DELETE FROM studio_audit",
+                      "TRUNCATE studio_audit", "DROP TABLE studio_audit",
+                      "ALTER TABLE studio_audit DISABLE TRIGGER ALL",
+                      "DELETE FROM studio_audit_head", "TRUNCATE studio_audit_head"):  # fmt: skip
         refused(statement)
 
 

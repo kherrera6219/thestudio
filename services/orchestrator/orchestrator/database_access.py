@@ -40,6 +40,8 @@ APPEND_ONLY: Final[tuple[str, ...]] = (
     "mission_state_events",
     "studio_audit",
 )
+# The sealed end of the activity log: it moves on, and never goes away.
+KEPT_ROWS: Final[tuple[str, ...]] = ("studio_audit_head",)
 # Only the owner writes these.
 READ_ONLY: Final[tuple[str, ...]] = ("schema_migrations",)
 # Money: rows stay, and what was reserved, when and for whom stays as it was written.
@@ -225,7 +227,7 @@ def _grant(cur: Any, name: str) -> None:
             rights = "SELECT, INSERT"
         elif table == SPEND_LEDGER:
             rights = f"SELECT, INSERT, UPDATE ({_changing_columns(cur, schema_name)})"
-        elif table in kept:
+        elif table in kept or table in KEPT_ROWS:
             rights = "SELECT, INSERT, UPDATE"
         _run(
             cur,

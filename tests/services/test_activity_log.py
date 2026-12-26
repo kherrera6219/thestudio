@@ -19,6 +19,7 @@ from test_studio_shoot import storage  # noqa: F401
 from shared_runtime import audit_chain
 from shared_runtime.audit_identity import Actor, key_id
 
+access = importlib.import_module("orchestrator.database_access")
 log = importlib.import_module("orchestrator.storage_audit")
 jobs = importlib.import_module("orchestrator.storage_jobs")
 pr = importlib.import_module("orchestrator.studio.production_records")
@@ -42,6 +43,10 @@ def _empty(dsn: str) -> None:
     with psycopg.connect(dsn) as conn:
         conn.execute("DROP TABLE studio_audit, studio_audit_head")
         conn.execute((MIGRATION_DIR / "V025_studio_audit.sql").read_text("utf-8"))
+        # New tables: the studio's limited account gets its rights again, as at a start.
+        app = f"{conn.info.dbname}_app"
+        if conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (app,)).fetchone():
+            access._grant(conn.cursor(), app)
 
 
 def _entries(production_id: str | None = None) -> list[dict[str, Any]]:

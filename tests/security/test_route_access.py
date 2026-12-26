@@ -209,6 +209,7 @@ BODIES: dict[str, Any] = {
     f"{P}/review": {"decision": "approve"},
     f"{P}/acts/{{act}}/review": {"decision": "approve"},
     "/v1/operations/alerts/{alert_id}/state": {"state": "resolved"},
+    "/v1/audit/key-changes": {"slot_id": "x", "change": "add", "stage": "started"},
     "/v1/maintenance/restore": {"name": "studio-backup-20200101-000000"},
 }
 
