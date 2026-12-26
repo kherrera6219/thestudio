@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.14
+Document version: 2.15
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -112,6 +112,14 @@ PR 10e.
   database writes an entry before it and one after. Take who acted from
   `storage_audit.acting_as()`, never from the request body, and never put keys in an entry. A
   new action needs its words in `apps/mission-control/app/lib/decisions.ts`.
+- **Reference number:** `shared_runtime/reference.py` holds the number of the request or job, and
+  every log line gets it by itself. A job keeps it (V029); work outside a request runs in
+  `reference.using(job.request_id)`. A call to one of our own services goes through
+  `own_calls.calling` (orchestrator) or `reference.headers()`. Never send it, or a trace header, to a
+  provider, and never instrument httpx in the orchestrator: `tests/security/test_outgoing_headers.py`.
+- **Health page:** `studio_health.py` (orchestrator), `api_gateway/studio_health.py` and
+  `electron/service-health.ts` (Docker, for when the backend is down). Something new that can
+  break gets an item there, in plain words with a fix. Never a title, prompt or error text.
 - **Trash (V026, `studio_deletion.py`):** a query on productions leaves out `deleted_at IS NOT
   NULL`. Store a production's files only under `studio_files.ROOT` and its id: deleting for good
   removes that prefix. Lock before you use another production's file (`studio_files.py`).

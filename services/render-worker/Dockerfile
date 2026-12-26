@@ -18,7 +18,9 @@ COPY services/render-worker /app
 COPY shared_runtime/version.py shared_runtime/body_limit.py shared_runtime/config.py \
      shared_runtime/api_errors.py shared_runtime/audit_identity.py \
      shared_runtime/environments.py shared_runtime/known_secrets.py \
-     shared_runtime/settings_catalog.py /app/shared_runtime/
+     shared_runtime/settings_catalog.py shared_runtime/logging_config.py \
+     shared_runtime/pii_guard.py shared_runtime/recent_errors.py \
+     shared_runtime/reference.py /app/shared_runtime/
 # All fixes of the base system: the image scan blocks on any that is missing.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \

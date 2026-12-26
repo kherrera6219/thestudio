@@ -51,7 +51,7 @@ const broken = (
   kind: string,
   how: "failed" | "interrupted" | "stopped",
   { error = "", text = "", picked = false } = {},
-) => ({ kind, how, error, at: AT, asked: { text, picked } });
+) => ({ kind, how, error, at: AT, asked: { text, picked }, request_id: "k7f3-92qd-4m8x" });
 
 const scenes = [scene("scene-1", "The harbour", [shot("S1"), shot("S2")])];
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
@@ -117,7 +117,7 @@ describe("taking it out or throwing it away", () => {
     expect(server.sent(`DELETE ${PATH}`)).toHaveLength(0);
     await userEvent.click(move);
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Move to trash" }));
-    expect(await screen.findByText("the studio is still working on this production")).toBeVisible();
+    expect(await screen.findByText(/^the studio is still working on this production\. Reference: \S+$/)).toBeVisible();
     expect(push).not.toHaveBeenCalledWith("/productions");
     server.set(`DELETE ${PATH}`, { days_left: 30 });
     await userEvent.click(move);
@@ -232,7 +232,7 @@ describe("a draft: talking to the Producer", () => {
     open({ step_problem: broken("producer", "failed", { error: "No model answered", text: "Make it rain" }) });
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The Producer did not get that");
-    expect(alert).toHaveTextContent("No model answered");
+    expect(alert).toHaveTextContent("No model answered. Reference: k7f3-92qd-4m8x");
     expect(screen.getByLabelText("Message to the Producer")).toHaveValue("Make it rain");
   });
 
@@ -483,12 +483,13 @@ describe("while it is in production", () => {
       at: "2026-12-26T08:00:00Z",
       reason: "theStudio was shut down",
       message: "The last run was interrupted while filming the shots: theStudio was shut down.",
+      request_id: "k7f3-92qd-4m8x",
     };
     // What an earlier run waited for no longer matters.
     const old = decisions({ reference: "location:Harbour", missing: true, reason: "no model answered" });
     const server = open({ ...shooting(old), interrupted_run }, stopped);
     const note = await screen.findByText(/It broke off while filming the shots/);
-    expect(note).toHaveTextContent(/theStudio was shut down\). Nothing is lost; press Carry on/);
+    expect(note).toHaveTextContent(/theStudio was shut down\). Nothing is lost; press Carry on.* Reference: k7f3-92qd-4m8x$/);
     expect(screen.getByText("The last run was interrupted")).toBeVisible();
     expect(screen.getByText(/we pick up from there/)).toBeVisible();
     expect(screen.queryByRole("list", { name: "Missing references" })).not.toBeInTheDocument();

@@ -20,12 +20,11 @@ Standard library only, so that the ASGI middleware can use it too.
 from __future__ import annotations
 
 import json
-import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from .audit_identity import clean_request_id
+from .audit_identity import clean_request_id, new_request_id
 
 
 @dataclass(frozen=True)
@@ -298,7 +297,7 @@ def request_id_of(scope: Any) -> str:
         found = (
             clean_request_id(sent.get(b"x-request-id", b"").decode("latin-1"))
             or clean_request_id(sent.get(b"x-correlation-id", b"").decode("latin-1"))
-            or uuid.uuid4().hex
+            or new_request_id()
         )
         state["correlation_id"] = found
     return str(found)

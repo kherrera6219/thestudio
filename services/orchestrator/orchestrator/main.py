@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from typing import Any
@@ -12,13 +11,14 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from shared_runtime import api_answers, api_error_answers, config
+from shared_runtime import api_answers, api_error_answers, api_errors, config, recent_errors
 from shared_runtime.api_error_answers import ApiProblem
 from shared_runtime.api_models import internal_operation
 from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import audit_log, configure_logging
+from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION
 
 from . import idempotency, job_keeper, object_store, storage, studio_maintenance, work_pools
@@ -397,7 +397,7 @@ async def _factory_error_handler(request: Request, exc: FactoryError) -> Respons
     standard object (with developer_message) goes to structured logs only.
     """
     if exc.correlation_id is None:
-        exc.correlation_id = _request_correlation_id(request)
+        exc.correlation_id = api_errors.request_id_of(request.scope)
     LOGGER.warning("FactoryError %s: %s", exc.error_code, exc.to_dict())
     status = _SEVERITY_STATUS.get(exc.severity, 500)
     return api_error_answers.answer(
@@ -436,13 +436,7 @@ async def _unstorable_text_handler(request: Request, exc: Exception) -> Response
     return api_error_answers.unstorable_text(request)
 
 
-def _request_correlation_id(request) -> str:
-    header = (
-        request.headers.get("x-request-id") or request.headers.get("x-correlation-id") or ""
-    ).strip()
-    if header:
-        return header[:128]
-    return uuid.uuid4().hex
+_PROBES = frozenset({"/health", "/livez", "/readyz", "/metrics"})
 
 
 @app.middleware("http")
@@ -450,8 +444,7 @@ async def _request_metrics(request, call_next):
     started = time.perf_counter()
     method = request.method
     status_code = "500"
-    correlation_id = _request_correlation_id(request)
-    request.state.correlation_id = correlation_id
+    correlation_id = api_errors.request_id_of(request.scope)
     response: Response | None = None
     try:
         response = await call_next(request)
@@ -465,6 +458,8 @@ async def _request_metrics(request, call_next):
     finally:
         route = request.scope.get("route")
         path = route.path if route is not None else request.url.path
+        if status_code >= "500" and path not in _PROBES:
+            recent_errors.note(correlation_id)
         REQUEST_COUNTER.labels(method=method, path=path, status_code=status_code).inc()
         REQUEST_LATENCY.labels(method=method, path=path).observe(time.perf_counter() - started)
         if response is not None:
@@ -475,6 +470,7 @@ async def _request_metrics(request, call_next):
 
 
 app.add_middleware(CutOffMiddleware)  # once more, around the one above
+app.add_middleware(ReferenceMiddleware)  # around everything, so that every line has the number
 
 
 @app.get("/health")

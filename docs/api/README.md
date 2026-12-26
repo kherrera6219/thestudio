@@ -1,7 +1,7 @@
 # API Reference
 
 Document number: TS-3.02
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Integrators, developers, operators, and auditors
@@ -98,7 +98,7 @@ The entries stay as a record. Each counts only in the change that adds it.
 - Studio: `/v1/studio/providers`, `/v1/studio/spend`, `/v1/studio/references`,
   `/v1/studio/benchmark`
 - Operations: `/v1/operations/summary`, `/agents`, `/agent-integrations`, `/agent-events`,
-  `/events`, `/alerts`
+  `/events`, `/alerts`, `/health`
 - Live: `/v1/stream/state`
 - Maintenance: `/v1/maintenance/backup`, `/v1/maintenance/backups`, `/v1/maintenance/restore`, `/v1/maintenance/diagnostics`
 

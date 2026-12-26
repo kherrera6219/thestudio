@@ -16,12 +16,15 @@ Locks are always taken in this order: ``_LOCK_KEY``, ``storage_spend``'s lock, t
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any, Final
 
 import psycopg
 
+from shared_runtime import reference
 from shared_runtime.audit_identity import SYSTEM
 
 from . import storage_audit, storage_spend
@@ -63,7 +66,7 @@ RESTORING: Final[str] = "a backup is being restored; wait for it"
 
 _COLUMNS: Final[str] = """job_id, production_id, kind, status, owner, step, roles_json,
     stop_requested_at, result_json, error, started_at, finished_at,
-    stop_now, stop_requested_by, stop_open_orders, request_json"""
+    stop_now, stop_requested_by, stop_open_orders, request_json, request_id"""
 
 
 class JobBusy(pr.ProductionError):
@@ -94,6 +97,8 @@ def _row(row: Any) -> dict[str, Any]:
         "stop_requested_by": row[13],
         "stop_open_orders": row[14],
         "request": _json_to_dict(row[15]),
+        # The reference number of the request that started it; older jobs have none.
+        "request_id": row[16],
     }
 
 
@@ -123,9 +128,11 @@ def claim(
 
     ``request`` is what was asked for; never put keys in it. ``only_if`` gets the cursor of
     the same transaction; when it says no, nothing is started and ``NotNeeded`` is raised.
+    The job keeps the reference number of the request, or gets one of its own.
     """
+    request_id = reference.of_job()
     try:
-        with get_connection() as conn, conn.cursor() as cur:
+        with reference.using(request_id), get_connection() as conn, conn.cursor() as cur:
             lock_jobs(cur)
             _check_free(cur, production_id, kind)
             if only_if is not None and not only_if(cur):
@@ -133,8 +140,9 @@ def claim(
             cur.execute(
                 """
                 INSERT INTO studio_jobs
-                    (job_id, production_id, kind, owner, lease_until, request_json)
-                VALUES (%s, %s, %s, %s, clock_timestamp() + make_interval(secs => %s), %s::jsonb)
+                    (job_id, production_id, kind, owner, lease_until, request_json, request_id)
+                VALUES (%s, %s, %s, %s, clock_timestamp() + make_interval(secs => %s), %s::jsonb,
+                        %s)
                 RETURNING token
                 """,
                 (
@@ -144,6 +152,7 @@ def claim(
                     owner,
                     lease_s(),
                     json.dumps(request or {}),
+                    request_id,
                 ),
             )
             token = int(cur.fetchone()[0])
@@ -152,7 +161,13 @@ def claim(
         raise LookupError("production not found") from exc
     except psycopg.errors.LockNotAvailable as exc:
         raise JobBusy(RESTORING) from exc
-    return Job(job_id=job_id, token=token, kind=kind, production_id=production_id)
+    return Job(
+        job_id=job_id,
+        token=token,
+        kind=kind,
+        production_id=production_id,
+        request_id=request_id,
+    )
 
 
 # Jobs that spend money. A change plan is logged when it is agreed to (``storage_changes``).
@@ -271,7 +286,7 @@ def continue_as(settings: Settings, job: Job, kind: str) -> Job:
         )
         if cur.rowcount != 1:
             raise JobBusy("the studio lost its hold on this production; try again")
-    return Job(job_id=job.job_id, token=job.token, kind=kind, production_id=job.production_id)
+    return dataclasses.replace(job, kind=kind)
 
 
 def finish(
@@ -420,8 +435,8 @@ def _recover(cur: Any) -> list[dict[str, Any]]:
         return []
     storage_spend.lock_spend(cur)
     cur.execute(
-        f"SELECT job_id, production_id, started_at, kind FROM studio_jobs "  # nosec B608
-        f"WHERE {expired} FOR UPDATE SKIP LOCKED"
+        f"SELECT job_id, production_id, started_at, kind, request_id "  # nosec B608
+        f"FROM studio_jobs WHERE {expired} FOR UPDATE SKIP LOCKED"
     )
     rows = cur.fetchall()
     for row in rows:
@@ -430,7 +445,8 @@ def _recover(cur: Any) -> list[dict[str, Any]]:
         if row[1] is None and row[3] not in _LOG_THEMSELVES:  # nobody's request ended it
             detail = {"error": GONE}
             storage_audit.append(cur, f"{row[3]}_interrupted", detail=detail, actor=SYSTEM)
-    return [{"job_id": row[0], "production_id": row[1], "kind": row[3]} for row in rows]
+    names = ("job_id", "production_id", "kind", "request_id")
+    return [dict(zip(names, (*row[:2], *row[3:5]), strict=True)) for row in rows]
 
 
 def _close(cur: Any, row: Any, status: str, error: str | None) -> None:
@@ -628,6 +644,63 @@ def run_states(settings: Settings) -> dict[str, str]:
         )
         rows = cur.fetchall()
     return {row[0]: row[1] for row in rows}
+
+
+def needing_attention(
+    settings: Settings, *, failed: timedelta, long: timedelta
+) -> list[dict[str, Any]]:
+    """The newest job of each production, or of each kind for the whole studio, when it
+    failed lately (and nothing ran since), hangs, or runs very long. Never what it said.
+
+    A stop is a person's own choice. The upkeep keeps its own record of what failed.
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM (
+                SELECT DISTINCT ON (j.production_id, CASE WHEN j.production_id IS NULL
+                                                          THEN j.kind END)
+                    j.job_id, j.production_id, j.kind, j.status, j.started_at, j.finished_at,
+                    j.request_id,
+                    CASE
+                        WHEN j.status IN ('failed', 'interrupted')
+                             AND j.finished_at > clock_timestamp() - %(failed)s THEN 'failed'
+                        WHEN j.status = 'running'
+                             AND j.lease_until < clock_timestamp() - INTERVAL '1 minute'
+                            THEN 'stuck'
+                        WHEN j.status = 'running'
+                             AND j.started_at < clock_timestamp() - %(long)s THEN 'long'
+                    END AS problem
+                FROM studio_jobs j
+                LEFT JOIN productions p USING (production_id)
+                WHERE j.production_id IS NULL
+                   OR (p.deleted_at IS NULL AND p.status <> 'cancelled')
+                ORDER BY j.production_id, CASE WHEN j.production_id IS NULL THEN j.kind END,
+                         j.started_at DESC
+            ) newest
+            WHERE problem IS NOT NULL
+              AND NOT (problem = 'failed' AND EXISTS (
+                  SELECT 1 FROM studio_upkeep u
+                  WHERE u.task = newest.kind AND u.last_error IS NOT NULL
+                    AND newest.production_id IS NULL))
+            ORDER BY started_at DESC LIMIT 50
+            """,
+            {"failed": failed, "long": long},
+        )
+        rows = cur.fetchall()
+    return [
+        {
+            "job_id": row[0],
+            "production_id": row[1],
+            "kind": row[2],
+            "status": row[3],
+            "started_at": _to_iso(row[4]),
+            "finished_at": _to_iso(row[5]) if row[5] else None,
+            "request_id": row[6],
+            "problem": row[7],
+        }
+        for row in rows
+    ]
 
 
 def last_maintenance(settings: Settings) -> dict[str, Any] | None:

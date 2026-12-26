@@ -17,14 +17,15 @@ import json
 import logging
 import tempfile
 import time
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
 from shared_runtime import config, flags
 
-from . import job_stop, sample_mode, storage_audit, studio_files, work_pools
+from . import job_stop, own_calls, sample_mode, storage_audit, studio_files, work_pools
 from . import storage_productions as sp
 from .http_outcomes import asked_wait_seconds
 from .studio import activity, art, edit, episode, feature, provenance, routing
@@ -84,6 +85,33 @@ class HttpRenderClient:
         self.timeout_s = timeout_s
         self.transport = transport
 
+    @asynccontextmanager
+    async def _calling(self, what: str) -> AsyncIterator[tuple[Any, dict[str, str]]]:
+        """A client for the worker, and the headers of each request to it."""
+        import httpx
+
+        key = {"x-api-key": self.api_key} if self.api_key else {}
+        with own_calls.calling("render-worker", what, key) as headers:
+            async with httpx.AsyncClient(
+                timeout=self.timeout_s, transport=self.transport
+            ) as client:
+                yield client, headers
+
+    async def version(self, timeout_s: float) -> str:
+        """The version of a worker that is ready; ``RenderUnavailable`` when it is not."""
+        import httpx
+
+        try:
+            async with self._calling("/readyz") as (client, headers):
+                answer = await client.get(
+                    f"{self.base_url}/readyz", headers=headers, timeout=timeout_s
+                )
+        except httpx.HTTPError as exc:
+            raise RenderUnavailable(f"render worker unreachable: {exc}") from exc
+        if answer.status_code != 200:
+            raise RenderUnavailable(f"render worker answered {answer.status_code}")
+        return str(answer.json().get("version") or "")
+
     async def render(self, payload: dict[str, Any]) -> dict[str, Any]:
         return await self._post("/render", payload)
 
@@ -112,11 +140,8 @@ class HttpRenderClient:
         """
         import httpx
 
-        headers = {"x-api-key": self.api_key} if self.api_key else {}
         try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout_s, transport=self.transport
-            ) as client:
+            async with self._calling("a staged render") as (client, headers):
                 opened = await client.post(f"{self.base_url}/jobs", headers=headers)
                 _raise_for(opened)
                 job = f"{self.base_url}/jobs/{opened.json()['job_id']}"
@@ -157,11 +182,8 @@ class HttpRenderClient:
     async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         import httpx
 
-        headers = {"x-api-key": self.api_key} if self.api_key else {}
         try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout_s, transport=self.transport
-            ) as client:
+            async with self._calling(path) as (client, headers):
                 response = await client.post(
                     f"{self.base_url}{path}", json=payload, headers=headers
                 )

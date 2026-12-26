@@ -43,6 +43,7 @@ from test_studio_script import _model_script
 from test_studio_shoot import _Provider, _registry, storage  # noqa: F401
 
 from shared_runtime import audit_chain
+from shared_runtime.version import VERSION
 
 gateway = importlib.import_module("api_gateway.main")
 gateway_health = importlib.import_module("api_gateway.health")
@@ -145,6 +146,9 @@ class _Studio(_ChapterStudio):
         about = kwargs["call_context"]
         answer = self.answers.get(about, {"flags": []} if "rights review" in about else None)
         return answer, "gemini", "test", "r"
+
+    async def version(self, _timeout_s: float) -> str:
+        return VERSION
 
 
 class _Api:
@@ -768,6 +772,7 @@ async def _operations(api: _Api) -> None:
         "agents",
         "alerts",
         "events",
+        "health",
         "summary",
     ):
         await api(f"{ops}/{part}", "running")
@@ -797,7 +802,7 @@ async def _operations(api: _Api) -> None:
         patch.setattr(orchestrator, "ensure_runtime_ready", offline)
         patch.setitem(gateway.app.state._state, "redis", None)
         patch.setitem(gateway.app.state._state, "redis_ready", False)
-        for part in ("agents", "alerts", "summary"):
+        for part in ("agents", "alerts", "health", "summary"):
             await api(f"{ops}/{part}", "stores away")
         await api(state, "stores away", status=503, alert_id=waiting, json={"state": "resolved"})
         await api("GET /v1/productions", "database away", status=503)
@@ -920,6 +925,7 @@ async def _errors(api: _Api) -> None:
         for op in ("GET /v1/productions", "POST /v1/productions"):
             body = {"json": {"title": "x"}} if op.startswith("POST") else {}
             await api(op, "orchestrator away", status=502, **body)
+        await api("GET /v1/operations/health", "orchestrator away")
         content = f"GET {PRODUCTION}/assets/{{asset_id}}/content"
         await api(content, "orchestrator away", status=502, production_id="p1", asset_id="a1")
         patch.setattr(gateway_proxy, "create_internal_client", unreachable(httpx.ReadTimeout))

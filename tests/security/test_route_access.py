@@ -48,7 +48,7 @@ GATEWAY: dict[str, str] = {
     "read": f"""
         GET /v1/operations/summary   GET /v1/operations/agents   GET /v1/operations/events
         GET /v1/operations/agent-events   GET /v1/operations/agent-integrations   GET /v1/operations/settings
-        GET /v1/operations/alerts   GET /v1/stream/state
+        GET /v1/operations/alerts   GET /v1/operations/health   GET /v1/stream/state
         GET /v1/productions   GET {P}   GET {P}/masters   GET {P}/masters/{{asset_id}}/provenance
         GET {P}/assets   GET {P}/assets/{{asset_id}}/content   GET {P}/changes   GET {P}/produce
         GET {P}/acts   GET {P}/bible   GET {P}/status-sheet   GET {P}/creative-record
@@ -83,7 +83,7 @@ ORCHESTRATOR: dict[str, str] = {
         GET /internal/prompt-registry   GET /internal/operations/summary
         GET /internal/operations/agents   GET /internal/operations/agent-integrations   GET /internal/operations/settings
         GET /internal/operations/events   GET /internal/operations/agent-events
-        GET /internal/operations/alerts
+        GET /internal/operations/alerts   GET /internal/operations/health
         GET /internal/productions   GET {Q}   GET {Q}/assets   GET {Q}/shots/{{shot_id}}/takes
         GET {Q}/estimate   GET {Q}/shoot   GET {Q}/produce   GET {Q}/render   GET {Q}/masters
         GET {Q}/assets/{{asset_id}}/content   GET {Q}/masters/{{asset_id}}/provenance

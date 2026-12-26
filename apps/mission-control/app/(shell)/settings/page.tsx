@@ -34,6 +34,7 @@ import {
   modelOptionFor,
   type ModelOption,
 } from "./model-options";
+import { splitReference, withReference } from "../../lib/reference";
 import { useLoadData } from "../../lib/use-load-data";
 
 
@@ -401,7 +402,9 @@ export default function SettingsPage() {
         if (saved > 0) {
           await loadVaultAndAgents();
         }
-        setSlotError(`Saved the key to ${saved} of ${targets.length} role slots, then stopped: ${reason} Save again to finish.`);
+        const [why, reference] = splitReference(reason);
+        const words = `Saved the key to ${saved} of ${targets.length} role slots, then stopped: ${why} Save again to finish.`;
+        setSlotError(withReference(words, reference));
       } else {
         setSlotError(reason);
       }

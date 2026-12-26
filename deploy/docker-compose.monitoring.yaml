@@ -19,20 +19,17 @@ services:
 
   alertmanager:
     image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
-    # Alertmanager does not expand environment variables in its config, so the
-    # pager URL is written to the file that alertmanager.yml names in url_file.
-    entrypoint:
-      - /bin/sh
-      - -c
-      - >-
-        printf '%s' "$$PAGER_WEBHOOK_URL" > /tmp/pager-webhook-url &&
-        exec /bin/alertmanager
-        --config.file=/etc/alertmanager/alertmanager.yml
-        --storage.path=/alertmanager
+    # start.sh checks the address and writes it to the file that alertmanager.yml reads. While
+    # it is missing or a placeholder, Alertmanager stops with the reason in its log, and
+    # `docker compose ps -a` shows it as exited: alerts never go nowhere unnoticed.
+    entrypoint: ["/bin/sh", "/etc/alertmanager/start.sh"]
     environment:
-      PAGER_WEBHOOK_URL: ${PAGER_WEBHOOK_URL:-http://host.docker.internal:9999/pager}
+      PAGER_WEBHOOK_URL: ${PAGER_WEBHOOK_URL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./monitoring/alertmanager/start.sh:/etc/alertmanager/start.sh:ro
     ports:
       # Bind to loopback only — Alertmanager has no auth and must not be exposed externally.
       - "127.0.0.1:9093:9093"

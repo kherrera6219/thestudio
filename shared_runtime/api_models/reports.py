@@ -192,6 +192,7 @@ class ShootReport(TypedDict, total=False):
     decisions: list[ShootDecision] | None
     stop_reason: str | None
     error: str
+    request_id: str
     finished_at: str
 
 
@@ -221,6 +222,7 @@ class QcReport(TypedDict, total=False):
     model_comparisons: list[Any]
     model_wins: dict[str, Any]
     error: str
+    request_id: str
 
 
 class NarrationReport(TypedDict, total=False):
@@ -293,6 +295,7 @@ class RenderReport(TypedDict, total=False):
     acts: list[RenderedAct]
     trailer: RenderedTrailer | None
     error: str
+    request_id: str
 
 
 class MixReview(TypedDict):
@@ -326,6 +329,7 @@ class PipelineReport(TypedDict, total=False):
     status: str
     finished_at: str
     error: str
+    request_id: str
     shoot: ShootReport
     qc: QcReport
     narration: NarrationReport

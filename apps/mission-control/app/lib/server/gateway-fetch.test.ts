@@ -6,6 +6,7 @@ import { Agent } from "undici";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { GATEWAY_WAIT_MS, gatewayFetch, gaveUpWaiting } from "./gateway-fetch";
+import { traced } from "./log";
 
 let server: Server | undefined;
 
@@ -15,7 +16,7 @@ async function serve(delayMs: number): Promise<string> {
     request.on("data", (chunk: Buffer) => (body += chunk.toString()));
     request.on("end", () => {
       setTimeout(() => {
-        response.writeHead(201, { "x-seen": String(request.headers["x-api-key"]) });
+        response.writeHead(201, { "x-seen": String(request.headers["x-api-key"]), "x-reference": String(request.headers["x-request-id"]) });
         response.end(`${request.method} ${body}`);
       }, delayMs);
     });
@@ -45,6 +46,14 @@ describe("gatewayFetch", () => {
     expect(new Headers(response.headers).get("x-seen")).toBe("k");
     // The route hands the body on as a stream.
     expect(await new Response(response.body).text()).toBe("POST {}");
+  });
+
+  it("carries the reference number of the request it is made for", async () => {
+    const url = await serve(0);
+    const ask = async () => new Response(null, await gatewayFetch(url, { method: "GET", headers: new Headers() }));
+    const answer = await traced(ask)(new Request("http://localhost/", { headers: { "X-Request-Id": "k7f3-92qd-4m8x" } }));
+    expect(answer.headers.get("x-reference")).toBe("k7f3-92qd-4m8x");
+    expect((await ask()).headers.get("x-reference")).toBe("undefined");
   });
 
   it("tells a slow answer from a gateway that is not there", async () => {

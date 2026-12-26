@@ -17,6 +17,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import {
   IPC_CHANNELS,
   type BackupMirrorStatus,
+  type PcHealth,
   type SecondCopyAction,
   type ExportRequest,
   type VideoFileRequest,
@@ -76,6 +77,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // ── The second copy of the backups ────────────────────────────────────
   secondCopy: (action: SecondCopyAction): Promise<BackupMirrorStatus> =>
     ipcRenderer.invoke(IPC_CHANNELS.BACKUP_SECOND_COPY, action),
+
+  // ── Health ────────────────────────────────────────────────────────────
+  pcHealth: (): Promise<PcHealth> =>
+    ipcRenderer.invoke(IPC_CHANNELS.HEALTH_PC),
 
   // ── Misc ──────────────────────────────────────────────────────────────
   getPlatform: (): Promise<"darwin" | "win32" | "linux"> =>

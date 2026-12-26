@@ -106,6 +106,7 @@ export function ProducerUpdate({
           <SystemMessage tone="warning" title="The last run was interrupted">
             It broke off{interrupted.step ? ` while ${interrupted.step}` : ""} on {formatDateTime(interrupted.at)} (
             {interrupted.reason}). Nothing is lost; press <strong>Carry on</strong> to film only what is missing.
+            {interrupted.request_id && ` Reference: ${interrupted.request_id}`}
           </SystemMessage>
         )}
         {stoppedRun && (

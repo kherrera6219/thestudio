@@ -655,7 +655,8 @@
      "at": "string",
      "error": "string",
      "how": "string",
-     "kind": "string"
+     "kind": "string",
+     "request_id": "string"
     },
     "stopped_run": "null",
     "target_runtime_s": "number",
@@ -3123,6 +3124,7 @@
      "kind": "string",
      "message": "string",
      "reason": "string",
+     "request_id": "string",
      "step": "string"
     },
     "metadata": {
@@ -3939,6 +3941,7 @@
      "brief_locked_by": "string",
      "pipeline": {
       "error": "string",
+      "request_id": "string",
       "status": "string"
      },
      "shoot": {

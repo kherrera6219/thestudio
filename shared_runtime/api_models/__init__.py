@@ -82,6 +82,7 @@ ANSWERS: Final[dict[str, Any]] = {
     "GET /v1/operations/events": list[ops.ActivityEvent],
     "GET /v1/operations/agent-events": list[ops.CrewEvent],
     "GET /v1/operations/settings": SettingsReport,
+    "GET /v1/operations/health": ops.StudioHealth,
     "GET /v1/operations/alerts": list[ops.Alert],
     "POST /v1/operations/alerts/{alert_id}/state": ops.AlertState,
     # Maintenance

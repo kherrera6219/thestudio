@@ -45,6 +45,9 @@ export const IPC_CHANNELS = {
   // The second copy of the backups on another drive or in a synced folder
   BACKUP_SECOND_COPY: "backup:second-copy",
 
+  // What Docker and the PC's drive say, also while the studio is down
+  HEALTH_PC: "health:pc",
+
   // Misc
   APP_PLATFORM: "app:platform",
 
@@ -87,6 +90,18 @@ export type BackupMirrorStatus = {
   progress: number | null;
 };
 
+export type ServiceState = {
+  /** Compose's name of it, as in the Health page's `service:<name>`. */
+  service: string;
+  label: string;
+  state: "running" | "starting" | "unhealthy" | "stopped" | "missing";
+  detail: string | null;
+};
+export type ServiceStates = { docker: "running" | "stopped" | "missing"; services: ServiceState[] };
+export type DriveSpace = { freeBytes: number; totalBytes: number };
+/** What the desktop app sees on this PC. `drive`: the one with the studio's files. */
+export type PcHealth = ServiceStates & { drive: DriveSpace | null };
+
 // ── Type declaration for contextBridge API ──────────────────────────────────
 // `electron/preload.ts` exposes exactly this shape via contextBridge.
 declare global {
@@ -128,6 +143,9 @@ declare global {
 
       // The second copy of the backups
       secondCopy(action: SecondCopyAction): Promise<BackupMirrorStatus>;
+
+      // Health
+      pcHealth(): Promise<PcHealth>;
 
       // Misc
       getPlatform(): Promise<"darwin" | "win32" | "linux">;
@@ -263,6 +281,14 @@ export async function electronOpenVideo(request: VideoFileRequest): Promise<Vide
 export async function electronSecondCopy(action: SecondCopyAction): Promise<BackupMirrorStatus | null> {
   if (!isElectron() || !window.electronAPI) return null;
   return window.electronAPI.secondCopy(action);
+}
+
+// ── Health ──────────────────────────────────────────────────────────────────
+
+/** What Docker and the PC's drive say right now. Null in the browser, which can't look. */
+export async function electronPcHealth(): Promise<PcHealth | null> {
+  // An installed desktop app older than the console doesn't have it yet.
+  return (await window.electronAPI?.pcHealth?.()) ?? null;
 }
 
 // ── A9: Offline diagnostics ───────────────────────────────────────────────────

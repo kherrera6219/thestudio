@@ -508,17 +508,20 @@ def check_model_governance_and_qualification_controls() -> AuditResult:
 def check_tracing_and_pager_controls() -> AuditResult:
     app_compose = _read_text(REPO_ROOT / "deploy" / "docker-compose.yaml").lower()
     monitoring_compose = _read_text(REPO_ROOT / "deploy" / "docker-compose.monitoring.yaml").lower()
-    alertmanager_config = _read_text(
-        REPO_ROOT / "deploy" / "monitoring" / "alertmanager" / "alertmanager.yml"
-    ).lower()
+    alertmanager = REPO_ROOT / "deploy" / "monitoring" / "alertmanager"
+    alertmanager_config = _read_text(alertmanager / "alertmanager.yml").lower()
+    start = alertmanager / "start.sh"
+    alertmanager_start = _read_text(start).lower() if start.is_file() else ""
 
     missing_items: list[str] = []
     if "jaeger" not in app_compose:
         missing_items.append("missing jaeger service in deploy/docker-compose.yaml")
     if "otel_exporter_otlp_traces_endpoint" not in app_compose:
         missing_items.append("missing OTEL exporter endpoint wiring in app compose")
-    if "pager-webhook-url" not in monitoring_compose:
-        missing_items.append("alertmanager does not write the pager webhook file")
+    if "pager-webhook-url" not in alertmanager_start or "refuse" not in alertmanager_start:
+        missing_items.append("alertmanager does not check and write the pager address")
+    if "/etc/alertmanager/start.sh" not in monitoring_compose:
+        missing_items.append("alertmanager does not start through start.sh")
     if "url_file:" not in alertmanager_config:
         missing_items.append("alertmanager pager receiver does not read the webhook file")
     if "pager_webhook_url" not in monitoring_compose:

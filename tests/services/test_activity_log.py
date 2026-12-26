@@ -6,6 +6,7 @@ import asyncio
 import importlib
 import json
 import threading
+from collections import Counter
 from typing import Any
 
 import httpx
@@ -394,11 +395,11 @@ def test_one_film_leaves_one_entry_per_decision(world, pg_dsn) -> None:
         "restore_failed",
     ]
     assert log.verify(None)["state"] == "verified"
-    # The film claims three of its runs itself, without a request.
-    by_request = [e for e in entries if "request_id" in e["detail"]]
-    assert len(by_request) == len(entries) - 3
-    asked_by = {(e["actor"], e["key_id"]) for e in by_request}
-    assert asked_by == {("admin key", key_id(public.ADMIN))}
+    # The film claims three of its runs itself; they keep the number of the request before.
+    assert all(e["detail"]["request_id"] for e in entries)
+    asked_by = Counter((e["actor"], e["key_id"]) for e in entries)
+    person = ("admin key", key_id(public.ADMIN))
+    assert asked_by == {person: len(entries) - 3, ("the studio", ""): 3}
 
 
 def test_the_entry_names_the_key_and_not_the_name_it_was_given(world, pg_dsn) -> None:

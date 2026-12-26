@@ -1,7 +1,8 @@
 """The real orchestrator for tests that kill it: ``uvicorn live_orchestrator:app``.
 
 Only two things are not real: object storage is a folder (``LIVE_MEDIA_DIR``), which like a
-real store outlives the process, and the render worker answers inside this process. With
+real store outlives the process, and the render worker answers inside this process, unless
+``LIVE_RENDER_URL`` names one. With
 ``LIVE_SLOW_JOB_S`` each generation job takes at least that long, and with ``LIVE_SLOW_MODEL_S``
 each answer of a writing model, so a test can stop the process in the middle of one. A clip is
 priced at $1, so lost work shows in the spending.
@@ -20,7 +21,6 @@ import httpx
 object_store = importlib.import_module("orchestrator.object_store")
 studio_render = importlib.import_module("orchestrator.studio_render")
 media_providers = importlib.import_module("orchestrator.studio.media_providers")
-worker = importlib.import_module("render_worker.main")
 
 FOLDER = Path(os.environ["LIVE_MEDIA_DIR"])
 
@@ -46,8 +46,13 @@ def _open(_settings, key, byte_range=None):
 object_store.put_object = _put
 object_store.get_object = _get
 object_store.open_object = _open
+# With LIVE_RENDER_URL it is a worker of its own.
+if not (RENDER_URL := os.getenv("LIVE_RENDER_URL", "")):
+    worker = importlib.import_module("render_worker.main")
 studio_render.default_client = lambda: studio_render.HttpRenderClient(
-    "http://render", api_key="worker-key", transport=httpx.ASGITransport(app=worker.app)
+    RENDER_URL or "http://render",
+    api_key="worker-key",
+    transport=None if RENDER_URL else httpx.ASGITransport(app=worker.app),
 )
 
 _generate = media_providers.SampleProvider.generate

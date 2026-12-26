@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import compile_path
 
-from shared_runtime import api_error_answers, api_errors, environments
+from shared_runtime import api_error_answers, api_errors, environments, recent_errors
 from shared_runtime.logging_config import audit_log
 
 from . import auth, caller, gateway_metrics, rate_limit, settings
@@ -31,6 +31,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 UNMATCHED = "(no such route)"
+# Asked every few seconds: while the studio is away they would drown the real errors.
+_PROBES = frozenset({"/health", "/readyz", "/metrics"})
 
 
 @functools.lru_cache(maxsize=4)
@@ -81,6 +83,8 @@ async def request_metrics_and_audit(request: Request, call_next):
     finally:
         elapsed_ms = (time.perf_counter() - started) * 1000
         path = _route_template(request)
+        if status_code >= "500" and path not in _PROBES:
+            recent_errors.note(correlation_id)
         gateway_metrics.REQUEST_COUNTER.labels(
             method=method, path=path, status_code=status_code
         ).inc()
@@ -170,7 +174,7 @@ async def security_and_rate_limit(request: Request, call_next):
     rate_limit_headers: dict[str, str] = {}
     path = request.url.path
     correlation_id = api_errors.request_id_of(request.scope)
-    is_probe = path in {"/health", "/readyz", "/metrics"}
+    is_probe = path in _PROBES
     is_stream = path == "/v1/stream/state"
 
     is_safe = request.method.upper() in rate_limit.SAFE_METHODS

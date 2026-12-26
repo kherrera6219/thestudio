@@ -20,6 +20,7 @@ import {
 } from "../../lib/api-client";
 import { shellOpenArtifactDir } from "../../lib/electron-bridge";
 import { formatAge, formatDateTime, formatFileSize } from "../../lib/format";
+import { withReference } from "../../lib/reference";
 import { useIsElectron } from "../../lib/use-is-electron";
 import { useLoadData } from "../../lib/use-load-data";
 import { SecondCopy } from "./second-copy";
@@ -167,7 +168,7 @@ export function BackupPanel({ title }: { title: string }) {
         )}
         {watched && !starting && job?.status === "failed" && words && (
           <SystemMessage tone="critical" title={words.failed}>
-            {job.error}
+            {withReference(job.error ?? "", job.request_id)}
           </SystemMessage>
         )}
         {failures

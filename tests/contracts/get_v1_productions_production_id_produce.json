@@ -500,6 +500,7 @@
     "notes_waiting": "boolean",
     "pipeline": {
      "error": "string",
+     "request_id": "string",
      "status": "string"
     },
     "production_id": "string",

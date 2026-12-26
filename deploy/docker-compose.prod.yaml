@@ -111,6 +111,8 @@ services:
   render-worker:
     environment:
       ENVIRONMENT: production
+      LOG_LEVEL: WARNING
+      LOG_FORMAT: json
 
   # Published ports default to 127.0.0.1 in the base compose file. Internal
   # service-to-service traffic uses the Docker bridge network and does not rely

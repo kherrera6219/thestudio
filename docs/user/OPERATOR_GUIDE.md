@@ -1,7 +1,7 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, reviewers, and technical users
@@ -141,6 +141,18 @@ together stops at once and costs nothing to cut again.
   and who approved what, stays, with the title. Restoring an older backup does not bring it back.
 - **Settings → Your data** says what is stored where, what each AI provider gets and how to remove
   it.
+
+## Is everything all right?
+
+**Health** lists what needs you first, each with **What to do**, and below it everything that was
+checked: the services and their versions, disk space, backups and the restore test, work that failed
+or hangs, films close to their cap, and errors of the past day. It looks again every 10 seconds.
+
+- **In the desktop app** it names a part that stopped within half a minute, also when the whole
+  studio is down. A browser can only say that the studio does not answer; open the app's own
+  window on that PC to see which part it is.
+- **Reference:** every error ends with a number such as `k7f3-92qd-4m8x`. It finds that action in all
+  logs of the studio, so send it along when you ask for help. It says nothing about your film.
 
 ## Housekeeping
 

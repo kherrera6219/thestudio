@@ -287,13 +287,13 @@ describe("api-client", () => {
         recoveryAction: "Wait until that work is done, or stop it first.",
         requestId: "req-1",
       });
-      expect(errorWords(error, "no")).toBe("script is running. Wait until that work is done, or stop it first.");
+      expect(errorWords(error, "no")).toBe("script is running. Wait until that work is done, or stop it first. Reference: req-1");
     });
 
     it("keeps the better words the console already had", async () => {
       const step = { code: "x", message: "General words.", next_step: "Settle them, then lock it." };
       const brief = await refused(409, { message: "The brief is not ready", brief_issues: ["No length", "No idea"] }, step);
-      expect(errorWords(brief, "no")).toBe("The brief is not ready: No length; No idea. Settle them, then lock it.");
+      expect(errorWords(brief, "no")).toBe("The brief is not ready: No length; No idea. Settle them, then lock it. Reference: req-1");
       const away = await refused(503, "orchestrator unavailable", { ...step, code: "service_unavailable" });
       expect(away).toMatchObject({ errorCode: "ORCHESTRATOR_UNREACHABLE", requestId: "req-1" });
       const fields = await refused(422, [{ loc: ["body", "title"], msg: "too short" }], step);
@@ -305,12 +305,38 @@ describe("api-client", () => {
     it("does not take a provider's missing key for one of its own", async () => {
       const message = "xAI needs an API key";
       const error = await refused(503, message, { code: "provider_not_set_up", message, next_step: "Add it in Settings." });
-      expect(errorWords(error, "no")).toBe("xAI needs an API key. Add it in Settings.");
+      expect(errorWords(error, "no")).toBe("xAI needs an API key. Add it in Settings. Reference: req-1");
     });
 
     it("uses the answer's words when the detail has none", async () => {
       const error = await refused(500, null, { code: "unexpected", message: "Something broke.", next_step: "Try again." });
-      expect(errorWords(error, "no")).toBe("Something broke. Try again.");
+      expect(errorWords(error, "no")).toBe("Something broke. Try again. Reference: req-1");
+    });
+
+    it("names the request's own number when the answer has none, or never came", async () => {
+      const sent = () => new Headers(fetchMock.mock.calls.at(-1)![1]!.headers).get("X-Request-Id")!;
+      const caught = () => fetchJson("http://example.com/x").catch((cause: ApiError) => cause) as Promise<ApiError>;
+      fetchMock.mockResolvedValueOnce(new Response("<html>", { status: 502 }));
+      const strange = await caught();
+      expect(strange.requestId).toMatch(/^[2-9a-z]{4}-[2-9a-z]{4}-[2-9a-z]{4}$/);
+      expect(strange.requestId).toBe(sent());
+      fetchMock.mockRejectedValueOnce(new DOMException("aborted", "AbortError"));
+      const late = await caught();
+      expect(errorWords(late, "no")).toBe(
+        `The local runtime took too long to respond. Wait for the runtime to finish warming up, then retry the request. Reference: ${sent()}`,
+      );
+      fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      expect(errorWords(await caught(), "no")).toBe(`Failed to fetch. Reference: ${sent()}`);
+      expect(toDisplayError(strange).reference).toBe(strange.requestId);
+    });
+
+    it("sends one action again under the same number", async () => {
+      fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      fetchMock.mockResolvedValueOnce(new Response("{}"));
+      await fetchJson("http://example.com/x", { method: "POST", body: "{}" });
+      const [first, second] = fetchMock.mock.calls.slice(-2).map(([, init]) => new Headers(init!.headers).get("X-Request-Id"));
+      expect(first).toBeTruthy();
+      expect(second).toBe(first);
     });
 
     it("says each thing once, and nothing made up", () => {

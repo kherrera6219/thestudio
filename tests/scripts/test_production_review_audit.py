@@ -411,11 +411,14 @@ services:
         """
 services:
   alertmanager:
-    entrypoint:
-      - printf '%s' "$$PAGER_WEBHOOK_URL" > /tmp/pager-webhook-url
+    entrypoint: ["/bin/sh", "/etc/alertmanager/start.sh"]
     environment:
-      PAGER_WEBHOOK_URL: http://localhost:9999/pager
+      PAGER_WEBHOOK_URL: ${PAGER_WEBHOOK_URL:-}
 """.strip(),
+    )
+    _write(
+        tmp_path / "deploy" / "monitoring" / "alertmanager" / "start.sh",
+        "refuse; echo > /tmp/pager-webhook-url",
     )
     _write(
         tmp_path / "deploy" / "monitoring" / "alertmanager" / "alertmanager.yml",

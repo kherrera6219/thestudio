@@ -14,6 +14,7 @@ import { desktopC2paMount } from "./c2pa-certs";
 import { desktopTlsMounts } from "./tls-certs";
 import { runCommand, type RunOptions, type RunResult } from "./run-command";
 import { composeSecrets, protectSecrets, readBackendEnv, type SecretCipher } from "./secrets";
+import { readDrive, readServiceStates } from "./service-health";
 import { replaceKnownPasswords } from "./service-passwords";
 import { upgradeSettings } from "./settings-upgrade";
 import { sentence, settingProblems } from "../app/lib/settings-check";
@@ -1313,6 +1314,12 @@ app.whenReady().then(async () => {
       body: `There has been none for ${overdueDays} days. Plug in the drive, or look in Settings, Backups.`,
     }).show();
   };
+
+  // ── IPC: Health ─────────────────────────────────────────────────────────
+  handlePage(IPC_CHANNELS.HEALTH_PC, async () => {
+    const [states, drive] = await Promise.all([readServiceStates(), readDrive(app.getPath("userData"))]);
+    return { ...states, drive };
+  });
 
   // ── IPC: 7E App info ────────────────────────────────────────────────────
   handlePage(IPC_CHANNELS.APP_PLATFORM, () => process.platform);

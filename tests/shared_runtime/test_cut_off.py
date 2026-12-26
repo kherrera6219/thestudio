@@ -16,6 +16,7 @@ from fastapi.responses import StreamingResponse
 from orchestrator import main as orchestrator
 
 from shared_runtime.cut_off import CutOffMiddleware
+from shared_runtime.reference import ReferenceMiddleware
 
 
 def _pieces(*, breaks: bool) -> Iterator[bytes]:
@@ -64,4 +65,5 @@ def test_a_broken_answer_is_not_ended_as_a_whole_one(service: FastAPI) -> None:
 def test_the_note_is_taken_inside_all_others(service: FastAPI) -> None:
     kinds = [m.cls for m in service.user_middleware]  # outermost first
     assert kinds.count(CutOffMiddleware) == 2
-    assert kinds[0] is CutOffMiddleware
+    # Only the reference number is taken before it, so that its own log lines have one.
+    assert kinds[:2] == [ReferenceMiddleware, CutOffMiddleware]

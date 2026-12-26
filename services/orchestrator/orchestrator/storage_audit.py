@@ -26,7 +26,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from shared_runtime import audit_chain, config
+from shared_runtime import audit_chain, config, reference
 from shared_runtime.audit_identity import SYSTEM, Actor
 from shared_runtime.logging_config import audit_log
 
@@ -67,7 +67,6 @@ SPEND_SETTINGS: Final[tuple[str, ...]] = (
 
 # Set by the key check (``auth.py``) for the request, and copied into the work it starts.
 current_actor: ContextVar[Actor] = ContextVar("audit_actor", default=SYSTEM)
-current_request_id: ContextVar[str] = ContextVar("audit_request_id", default="")
 
 
 def acting_as() -> str:
@@ -156,7 +155,7 @@ def append(
 ) -> dict[str, Any]:
     """Add one entry inside the caller's transaction. Call it last. Never put keys in it."""
     content = dict(detail or {})
-    if actor is None and (request_id := current_request_id.get()):
+    if actor is None and (request_id := reference.current.get()):
         content["request_id"] = request_id
     return _append(cur, [(action, production_id, content, actor or current_actor.get())])[-1]
 

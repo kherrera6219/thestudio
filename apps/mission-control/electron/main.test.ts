@@ -4,7 +4,7 @@ import path from "path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { IPC_CHANNELS } from "../app/lib/electron-bridge";
+import { IPC_CHANNELS, type PcHealth } from "../app/lib/electron-bridge";
 import { launch, SAME_BUILD, shutDown, VERSION, type Options } from "./test/shell";
 import { SETUP_WIZARD_CHANNELS, STARTING_WINDOW_ACTIONS } from "./wizard-ipc-channels";
 
@@ -28,6 +28,19 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval"], shouldAdvanceTime: true });
 });
 afterEach(shutDown);
+
+it("looks at Docker and the PC's drive for the Health page, also while the studio is down", async () => {
+  const shell = await open({
+    docker: ([command]) =>
+      command === "ps" ? { output: "postgres\texited\tExited (1) 5 seconds ago\nredis\trunning\tUp 2 hours (healthy)\n" } : undefined,
+  });
+  fs.mkdirSync(shell.app.getPath("userData"), { recursive: true });
+  const found = (await shell.invoke(IPC_CHANNELS.HEALTH_PC)) as PcHealth;
+  const states = Object.fromEntries(found.services.map(({ service, state }) => [service, state]));
+  expect(found.docker).toBe("running");
+  expect(states).toMatchObject({ postgres: "stopped", redis: "running", orchestrator: "missing" });
+  expect(found.drive!.freeBytes).toBeGreaterThan(0);
+});
 
 describe("which pages may use the desktop app", () => {
   it("answers the console and refuses every other page", async () => {

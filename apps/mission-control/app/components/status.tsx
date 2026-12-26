@@ -93,6 +93,11 @@ export function ErrorMessage({ error, action }: ErrorMessageProps) {
           <strong>Error code:</strong> <code>{display.errorCode}</code>
         </p>
       ) : null}
+      {display.reference ? (
+        <p className="error-line">
+          <strong>Reference:</strong> <code>{display.reference}</code>
+        </p>
+      ) : null}
     </SystemMessage>
   );
 }

@@ -21,6 +21,7 @@
     "job": {
      "error": "null",
      "kind": "string",
+     "request_id": "string",
      "result": {
       "added_bytes": "number",
       "bytes": "number",
@@ -90,6 +91,7 @@
     "job": {
      "error": "string",
      "kind": "string",
+     "request_id": "string",
      "result": "null",
      "status": "string"
     }
@@ -115,6 +117,7 @@
     "job": {
      "error": "null",
      "kind": "string",
+     "request_id": "string",
      "result": {
       "added_bytes": "number",
       "bytes": "number",

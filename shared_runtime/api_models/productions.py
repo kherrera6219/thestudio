@@ -78,6 +78,7 @@ class StepProblem(TypedDict):
     error: str
     at: str
     asked: Asked
+    request_id: Annotated[str, Field(description="Finds the step in the logs.")]
 
 
 class RunningJob(TypedDict):
@@ -98,6 +99,7 @@ class InterruptedRun(TypedDict):
     at: str
     reason: str | None
     message: str
+    request_id: Annotated[str, Field(description="Finds the run in the logs.")]
 
 
 class StoppedRun(TypedDict):

@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-import { attachOperatorSession } from "./test-helpers";
+import { attachOperatorSession, studioHealth } from "./test-helpers";
 
 type MockOptions = {
   failMissionList?: boolean;
@@ -645,6 +645,10 @@ async function setupMissionControlApiMocks(page: Page, options: MockOptions = {}
       });
     }
 
+    if (pathname === "/v1/operations/health" && request.method() === "GET") {
+      return fulfillJson(route, 200, studioHealth());
+    }
+
     if (pathname === "/v1/operations/logicnodes" && request.method() === "GET") {
       const missionId = url.searchParams.get("mission_id") ?? missions[0]?.mission_id ?? seedMissionId;
       return fulfillJson(route, 200, missionLogicNodes.get(missionId) ?? []);
@@ -818,7 +822,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await setupMissionControlApiMocks(page);
 
     const found: string[] = [];
-    for (const path of ["/", "/productions", "/screening", "/agents", "/protocol-bus", "/alerts", "/databases", "/audit", "/settings"]) {
+    for (const path of ["/", "/productions", "/screening", "/agents", "/protocol-bus", "/health", "/alerts", "/databases", "/audit", "/settings"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       const { violations } = await new AxeBuilder({ page }).analyze();

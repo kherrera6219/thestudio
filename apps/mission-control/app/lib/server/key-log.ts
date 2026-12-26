@@ -2,6 +2,7 @@ import "server-only";
 
 import { text } from "./config";
 import { gatewayFetch } from "./gateway-fetch";
+import { kindOf, logLine } from "./log";
 
 /** What happens to a saved key. The key itself is never sent to the log. */
 export type KeyChange = {
@@ -35,7 +36,7 @@ export async function logged<T>(change: KeyChange, make: () => Promise<T>): Prom
   try {
     await note(change, "started");
   } catch (error) {
-    console.error("A key change was refused, because it could not be logged:", error);
+    logLine("ERROR", "key_change_refused", { error: kindOf(error) });
     throw new Error(NOT_LOGGED);
   }
   let ended: "finished" | "failed" = "failed";
@@ -45,7 +46,7 @@ export async function logged<T>(change: KeyChange, make: () => Promise<T>): Prom
     return result;
   } finally {
     await note(change, ended).catch((error: unknown) => {
-      console.error(`The activity log does not say that a key change ${ended}:`, error);
+      logLine("ERROR", "key_change_end_not_logged", { ended, error: kindOf(error) });
     });
   }
 }

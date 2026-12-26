@@ -1,7 +1,7 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.11
+Document version: 2.12
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -36,7 +36,7 @@ Startup, in order:
    have their own pools).
 2. `_initialize_app_state(app)`.
 3. `storage.init_connection_pool(settings)` (failure is logged; readiness stays false).
-4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V028`, publish the film playbooks
+4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V029`, publish the film playbooks
    and note changed spending settings in the activity log (a failure is logged and startup goes on).
 5. `run_provider_preflight(settings)`.
 6. `load_prompt_assets()` into the prompt registry (theStudio ships no asset files).
@@ -111,6 +111,10 @@ dependencies (`READ_AUTH_DEP`, `MUTATION_AUTH_DEP`, `INTERNAL_AUTH_DEP`) are in
 The request metrics middleware records count and latency per route template and method,
 and sets `X-Correlation-Id` (from `x-request-id` or `x-correlation-id`, or a new id) and
 `X-Trace-Id` on every response.
+
+`ReferenceMiddleware` (`shared_runtime/reference.py`, in every service) stands around all others. It
+takes the id of the request, or makes one, so that every log line written meanwhile has it. A
+job that the request starts keeps it.
 
 `CutOffMiddleware` (`shared_runtime/cut_off.py`, also in the gateway) stands innermost and
 outermost. When an answer breaks off in the middle, it closes the connection. Without it the

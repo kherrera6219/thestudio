@@ -1,5 +1,6 @@
 import type { StudioStepProblem } from "../lib/api-client";
 import { operatorRecoveryMessage } from "../lib/operator-auth-error";
+import { withReference } from "../lib/reference";
 import { OperatorAuthErrorAction } from "./operator-auth-error-action";
 import { SystemMessage } from "./status";
 
@@ -27,11 +28,14 @@ export function StepProblem({ problem }: { problem: StudioStepProblem }) {
   if (problem.how === "interrupted") {
     return (
       <SystemMessage tone="warning" title="That step was interrupted">
-        It broke off before it was done{problem.error ? ` (${problem.error})` : ""}. Try it again.
+        {withReference(
+          `It broke off before it was done${problem.error ? ` (${problem.error})` : ""}. Try it again.`,
+          problem.request_id,
+        )}
       </SystemMessage>
     );
   }
-  const error = operatorRecoveryMessage(problem.error);
+  const error = operatorRecoveryMessage(withReference(problem.error, problem.request_id));
   return (
     <SystemMessage tone="critical" title={FAILED[problem.kind] ?? "That step did not finish"}>
       {error}

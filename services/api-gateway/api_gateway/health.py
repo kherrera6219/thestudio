@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 from fastapi import FastAPI
 
+from shared_runtime import reference
 from shared_runtime.version import build_info
 
 from . import settings
@@ -27,7 +28,9 @@ async def _orchestrator_state() -> dict[str, bool]:
             # /livez, not /health or /readyz: those wait for probes of object storage and
             # tracing, and this service's own health would inherit the delay. The
             # orchestrator's /readyz has the full list.
-            response = await client.get(f"{settings.ORCHESTRATOR_URL}/livez")
+            response = await client.get(
+                f"{settings.ORCHESTRATOR_URL}/livez", headers=reference.headers()
+            )
         if response.status_code == 200:
             seen = response.json()
             return {

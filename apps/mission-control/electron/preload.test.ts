@@ -47,6 +47,7 @@ describe("what a page can ask of the desktop app", () => {
     await api().getPlatform();
     await api().generateDiagnostics();
     await api().secondCopy("copy");
+    await api().pcHealth();
     expect(bridge.ipcRenderer.invoke.mock.calls).toEqual([
       [IPC_CHANNELS.VIDEO_SAVE, video],
       [IPC_CHANNELS.VIDEO_OPEN, video],
@@ -57,6 +58,7 @@ describe("what a page can ask of the desktop app", () => {
       [IPC_CHANNELS.APP_PLATFORM],
       [IPC_CHANNELS.DIAGNOSTICS_GENERATE],
       [IPC_CHANNELS.BACKUP_SECOND_COPY, "copy"],
+      [IPC_CHANNELS.HEALTH_PC],
     ]);
   });
 

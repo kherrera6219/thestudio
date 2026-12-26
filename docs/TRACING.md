@@ -1,7 +1,7 @@
 # OpenTelemetry Tracing
 
 Document number: TS-4.11
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, Operators
@@ -49,6 +49,14 @@ The default of 10% is intentional for production — full trace capture under lo
 - `/health`
 - `/readyz`
 - `/metrics`
+
+### Calls to other services
+
+httpx is not instrumented in the orchestrator, on purpose: a trace header on a call to an AI
+provider would tell that company which calls belong together. `own_calls.calling` makes the span
+and the `traceparent` header for calls to the render worker and the message bus, by name.
+`tests/security/test_outgoing_headers.py` checks what every provider client sends, and fails when a
+new place calls out. The gateway, which calls no providers, instruments httpx.
 
 ---
 
@@ -128,6 +136,9 @@ Set `OTEL_SAMPLING_RATIO=1.0` locally to ensure all traces appear in the UI duri
 ---
 
 ## Log Correlation
+
+Every log line has the reference number of its request or job by itself, sampled or not
+([OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.md#logs)). The trace id is for finding the timing.
 
 To correlate Prometheus/structured log lines with Jaeger traces, inject `current_trace_id()` into your log `extra` dict:
 

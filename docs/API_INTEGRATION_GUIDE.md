@@ -1,7 +1,7 @@
 # API Integration Guide
 
 Document number: TS-3.01
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -34,10 +34,12 @@ How to drive theStudio from scripts and tools through the API gateway
 
 `GET` routes need `read`; `POST` routes need `mutate`.
 
-### Correlation ids
+### Reference numbers
 
 Send `x-request-id` or `x-correlation-id`; the gateway and orchestrator echo it as
-`X-Correlation-Id`, and it appears in logs and traces.
+`X-Correlation-Id`, and make one when you send none. It is in every log line of the request, of the
+job it starts and of the renders, in all services, and as `request_id` in every error. Letters,
+digits and `. _ : -`, at most 128; anything else is replaced.
 
 ### Errors
 

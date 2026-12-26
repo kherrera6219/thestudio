@@ -142,7 +142,8 @@
      "at": "string",
      "error": "string",
      "how": "string",
-     "kind": "string"
+     "kind": "string",
+     "request_id": "string"
     }
    }
   },
@@ -252,7 +253,8 @@
      "at": "string",
      "error": "string",
      "how": "string",
-     "kind": "string"
+     "kind": "string",
+     "request_id": "string"
     }
    }
   }

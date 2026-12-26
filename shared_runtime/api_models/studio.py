@@ -177,6 +177,7 @@ class MaintenanceJob(TypedDict):
     status: Literal["running", "finished", "failed"]
     error: str | None
     result: dict[str, Any] | None
+    request_id: Annotated[str, Field(description="Finds it in the logs.")]
 
 
 class Backups(TypedDict):

@@ -212,16 +212,23 @@ def test_the_render_workers_image_has_what_it_imports() -> None:
     """It gets single files of shared_runtime, not the folder."""
     dockerfile = (ROOT / "services/render-worker/Dockerfile").read_text("utf-8")
     copied = set(re.findall(r"shared_runtime/(\w+)\.py", dockerfile))
-    needed, todo = set(), {"version", "body_limit", "config", "environments", "known_secrets"}
+    part = re.compile(r"^from (?:shared_runtime)?\.(\w+) import", re.MULTILINE)
+    whole = re.compile(r"^from (?:shared_runtime|\.) import (.+)$", re.MULTILINE)
+
+    def imported(texts: list[str]) -> set[str]:
+        text = "\n".join(texts)
+        names = [name.split()[0] for line in whole.findall(text) for name in line.split(",")]
+        return {*part.findall(text), *names}
+
+    worker = (ROOT / "services/render-worker/render_worker").glob("*.py")
+    own = {path.stem for path in worker}
+    texts = [path.read_text("utf-8") for path in (ROOT / "services/render-worker").rglob("*.py")]
+    needed: set[str] = set()
+    todo = imported(texts) - own
     while todo:
         needed |= todo
-        texts = [(ROOT / "shared_runtime" / f"{name}.py").read_text("utf-8") for name in todo]
-        todo = {
-            name
-            for text in texts
-            for line in re.findall(r"^from \.(\w*) import (.+)$", text, re.MULTILINE)
-            for name in ([line[0]] if line[0] else re.findall(r"\w+", line[1]))
-        } - needed
+        files = [ROOT / f"shared_runtime/{name}.py" for name in todo]
+        todo = imported([path.read_text("utf-8") for path in files]) - needed
     assert copied == needed
 
 

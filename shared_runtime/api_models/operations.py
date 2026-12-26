@@ -316,6 +316,35 @@ class Alert(TypedDict):
     production_ids: NotRequired[list[str]]
 
 
+class HealthItem(TypedDict):
+    """One thing that was checked. It never holds a title or the text of an error."""
+
+    id: Annotated[
+        str,
+        Field(
+            description="`service:<name>`, `disk`, `backup`, `restore_test`, `job:<job id>`, "
+            "`spend:<production id>`, `spend:month` or `errors`; `jobs` and `spend` when "
+            "there is nothing to say about any."
+        ),
+    ]
+    area: Literal["services", "disk", "backups", "jobs", "spending", "errors"]
+    state: Literal["ok", "warning", "critical", "unknown"]
+    title: str
+    detail: str
+    fix: Annotated[str | None, Field(description="What to do. Null when there is nothing to.")]
+    since: str | None
+    version: NotRequired[str]
+    production_id: NotRequired[str]
+    request_id: NotRequired[Annotated[str, Field(description="The job's reference number.")]]
+    count: NotRequired[Annotated[int, Field(description="Errors of the past day.")]]
+    references: NotRequired[list[str]]
+
+
+class StudioHealth(TypedDict):
+    checked_at: str
+    items: list[HealthItem]
+
+
 class AlertState(TypedDict):
     alert_id: str
     state: str

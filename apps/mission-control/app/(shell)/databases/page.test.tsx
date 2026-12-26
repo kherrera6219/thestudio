@@ -90,6 +90,6 @@ describe("Databases", () => {
     await waitFor(() => expect(prune).toBeEnabled());
     await userEvent.click(prune);
     await userEvent.click(screen.getByRole("button", { name: "Delete old records" }));
-    expect(await screen.findByText("The old records were not deleted: Locked")).toBeVisible();
+    expect(await screen.findByText(/^The old records were not deleted: Locked\. Reference: \S+$/)).toBeVisible();
   });
 });

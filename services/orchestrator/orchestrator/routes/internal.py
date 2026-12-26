@@ -8,6 +8,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from shared_runtime import reference
+
 from .. import (
     job_keeper,
     storage_jobs,
@@ -18,6 +20,7 @@ from .. import (
     work_pools,
 )
 from ..auth import AuthContext
+from ..job_fence import Job
 from ..llm_delegation import get_provider_health_summary
 from ..models import (
     AgentHeartbeatUpsert,
@@ -87,25 +90,37 @@ async def _start_maintenance(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except storage_jobs.JobBusy as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return {"kind": kind, "status": "running", "result": None, "error": None}
+    return {
+        "kind": kind,
+        "status": "running",
+        "result": None,
+        "error": None,
+        "request_id": reference.current.get(),
+    }
 
 
 # Settings shows these somewhere else, or not at all.
 _NOT_SHOWN = {storage_jobs.UPKEEP, storage_jobs.BENCHMARK}
 
 
-def _held_here(app: Any) -> list[str]:
-    """The kinds of work on the whole studio that this process does right now."""
+def _held_here(app: Any) -> list[Job]:
+    """The work on the whole studio that this process does right now."""
     held = job_keeper.keeper(app).held.values()
-    return [h.job.kind for h in held if not h.job.production_id]
+    return [h.job for h in held if not h.job.production_id]
 
 
 async def _maintenance_job(app: Any) -> dict[str, Any] | None:
     """The backup, restore or restore test that runs, or that ran last."""
     # One that runs here is answered from memory: a restore holds every table for a while.
-    here = [kind for kind in _held_here(app) if kind not in _NOT_SHOWN]
+    here = [job for job in _held_here(app) if job.kind not in _NOT_SHOWN]
     if here:
-        return {"kind": here[0], "status": "running", "result": None, "error": None}
+        return {
+            "kind": here[0].kind,
+            "status": "running",
+            "result": None,
+            "error": None,
+            "request_id": here[0].request_id,
+        }
     job = await asyncio.to_thread(storage_jobs.last_maintenance, app.state.settings)
     if job is None:
         return None
@@ -115,6 +130,7 @@ async def _maintenance_job(app: Any) -> dict[str, Any] | None:
         "status": status,
         "result": job["result"],
         "error": job["error"],
+        "request_id": job["request_id"] or "",
     }
 
 
@@ -175,7 +191,7 @@ async def get_upkeep(request: Request, _: AuthContext = MAINTENANCE_AUTH_DEP) ->
     return await asyncio.to_thread(
         studio_maintenance.overview,
         app.state.settings,
-        restoring=storage_jobs.RESTORE in _held_here(app),
+        restoring=any(job.kind == storage_jobs.RESTORE for job in _held_here(app)),
     )
 
 

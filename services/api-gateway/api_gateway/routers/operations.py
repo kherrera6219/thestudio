@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from shared_runtime.api_answers import CheckedRoute
 from shared_runtime.settings_report import SettingsReport, add_problems, report
 
-from .. import auth, proxy
+from .. import auth, proxy, studio_health
 
 
 class AlertStateUpdate(BaseModel):
@@ -86,6 +86,18 @@ def build_operations_router() -> APIRouter:
             await proxy.get_internal("/internal/operations/settings")
         )
         return add_problems(studio, report("api-gateway"))
+
+    @router.get("/v1/operations/health")
+    async def get_operations_health(
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> dict[str, Any]:
+        """Services, disk, backups, work, spending and errors, each with what to do about it.
+
+        Answers while the studio service is away too: then it says so.
+        """
+        auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
+        return await studio_health.snapshot()
 
     @router.get("/v1/operations/alerts")
     async def get_operations_alerts(

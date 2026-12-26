@@ -311,6 +311,7 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-plain}
       AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-90}
       INTAKE_STREAM: missions.intake
       STATE_STREAM: missions.state
@@ -422,6 +423,8 @@ services:
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-plain}
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
       STUDIO_MAX_REQUEST_BYTES: ${STUDIO_MAX_REQUEST_BYTES:-2097152}
       RENDER_TIMEOUT_SECONDS: ${RENDER_TIMEOUT_SECONDS:-1800}
@@ -492,6 +495,7 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-plain}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
@@ -565,6 +569,7 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-plain}
     volumes: *redis-client-certs
     depends_on:
       redis:
@@ -602,6 +607,7 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-plain}
     depends_on:
       api-gateway:
         condition: service_healthy

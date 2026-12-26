@@ -13,6 +13,7 @@ import { Readable } from "stream";
 import { pipeline } from "stream/promises";
 import type { ReadableStream as NodeReadableStream } from "stream/web";
 import type { ExportRequest, VideoFileRequest } from "../app/lib/electron-bridge";
+import { withReference } from "../app/lib/reference";
 import { safeFileName } from "../app/lib/video-files";
 
 export type FetchVideo = (url: string) => Promise<Response>;
@@ -48,11 +49,11 @@ async function requestVideo(source: VideoSource, fetchVideo: FetchVideo) {
   const response = await fetchVideo(source.url);
   if (!response.ok || !response.body) {
     await response.body?.cancel();
-    throw new Error(
+    const words =
       response.status === 404
         ? "The studio no longer has this video file."
-        : `The studio could not send the video (error ${response.status}).`,
-    );
+        : `The studio could not send the video (error ${response.status}).`;
+    throw new Error(withReference(words, response.headers.get("x-correlation-id")));
   }
   const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   const extension = EXTENSIONS[type];
@@ -174,9 +175,9 @@ export async function saveExport(
   if (!response.ok || !response.body || type !== "application/zip") {
     const answer: unknown = await response.json().catch(() => null);
     const detail = (answer as { detail?: unknown } | null)?.detail;
-    throw new Error(
-      typeof detail === "string" ? detail : `The studio could not export this production (error ${response.status}).`,
-    );
+    const words =
+      typeof detail === "string" ? detail : `The studio could not export this production (error ${response.status}).`;
+    throw new Error(withReference(words, response.headers.get("x-correlation-id")));
   }
   const broke = "The export broke off before its end. Nothing was saved; try again.";
   await writeWhole(response.body, target, async (partial) => {

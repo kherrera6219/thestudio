@@ -232,7 +232,7 @@ describe("changing a key", () => {
     await userEvent.click(form.getByRole("checkbox", { name: "Apply this key to all 2 role slots" }));
     await userEvent.click(form.getByRole("button", { name: "Save" }));
     expect(await form.findByRole("alert")).toHaveTextContent(
-      "Saved the key to 1 of 2 role slots, then stopped: Disk full Save again to finish.",
+      "Saved the key to 1 of 2 role slots, then stopped: Disk full. Save again to finish. Reference:",
     );
     await userEvent.click(form.getByRole("button", { name: "Save" }));
     expect(await form.findByText("Saved the key to 2 role slots.")).toBeVisible();
@@ -353,7 +353,7 @@ describe("media providers", () => {
   it("says when they can't be read", async () => {
     settings({ "GET /v1/studio/providers": () => refuse(503, "Starting up") });
     expect(await screen.findByText("Media providers are unavailable")).toBeVisible();
-    expect(screen.getByText("Starting up")).toBeVisible();
+    expect(screen.getByText(/^Starting up\. Reference: \S+$/)).toBeVisible();
   });
 });
 
@@ -373,7 +373,7 @@ describe("backups", () => {
   it("makes a backup and shows when it is ready", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const running = { kind: "backup", status: "running", error: null, result: null } as const;
+    const running = { kind: "backup", status: "running", error: null, result: null, request_id: "" } as const;
     const server = settings({
       "POST /v1/maintenance/backup": () => {
         server.set("GET /v1/maintenance/backups", backups({ job: running }));
@@ -407,7 +407,7 @@ describe("backups", () => {
       "POST /v1/maintenance/restore": () => {
         server.set("GET /v1/maintenance/backups", {
           ...list,
-          job: { kind: "restore", status: "failed", error: "The file is damaged" },
+          job: { kind: "restore", status: "failed", error: "The file is damaged", request_id: "k7f3-92qd-4m8x" },
         });
         return {};
       },
@@ -424,14 +424,14 @@ describe("backups", () => {
 
     await userEvent.click(restore);
     await userEvent.click(screen.getByRole("button", { name: "Restore" }));
-    expect(await box.findByRole("alert")).toHaveTextContent("The restore did not workThe file is damaged");
+    expect(await box.findByRole("alert")).toHaveTextContent("The restore did not workThe file is damaged. Reference: k7f3-92qd-4m8x");
     expect(server.sent("POST /v1/maintenance/restore")).toEqual([{ name: "studio-before-update-9" }]);
   });
 
   it("says when backups can't be listed or started", async () => {
     const server = settings({ "GET /v1/maintenance/backups": () => refuse(503, "No backup folder") });
     const box = panel("Backups");
-    expect(await box.findByText("No backup folder")).toBeVisible();
+    expect(await box.findByText(/^No backup folder\. Reference: \S+$/)).toBeVisible();
     server.set("GET /v1/maintenance/backups", backups());
     server.set("POST /v1/maintenance/backup", () => refuse(409, "A production is running"));
     await userEvent.click(box.getByRole("button", { name: "Back up now" }));
@@ -475,7 +475,7 @@ describe("backups that make themselves", () => {
 
   it("shows an old backup, a failed test and what is tried again", async () => {
     settings({
-      "GET /v1/maintenance/backups": backups({ backups: [daily(50)], job: { kind: "backup", status: "finished", error: null, result: null } }),
+      "GET /v1/maintenance/backups": backups({ backups: [daily(50)], job: { kind: "backup", status: "finished", error: null, result: null, request_id: "" } }),
       "GET /v1/maintenance/upkeep": upkeep({
         waiting: true,
         tasks: [
@@ -500,7 +500,7 @@ describe("backups that make themselves", () => {
       "GET /v1/maintenance/backups": backups({ backups: [daily(3)] }),
       "POST /v1/maintenance/restore-test": () => {
         server.set("GET /v1/maintenance/backups", backups({
-          backups: [daily(3)], job: { kind: "restore_test", status: "finished", error: null, result: null },
+          backups: [daily(3)], job: { kind: "restore_test", status: "finished", error: null, result: null, request_id: "" },
         }));
         return {};
       },
@@ -787,6 +787,6 @@ describe("settings check", () => {
 
   it("says why it could not check", async () => {
     settings({ "GET /v1/operations/settings": () => refuse(500, "The gateway is restarting") });
-    expect(await screen.findByText("The gateway is restarting")).toBeVisible();
+    expect(await screen.findByText(/^The gateway is restarting\. Reference: \S+$/)).toBeVisible();
   });
 });

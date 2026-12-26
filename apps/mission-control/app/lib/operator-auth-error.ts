@@ -1,3 +1,5 @@
+import { splitReference, withReference } from "./reference";
+
 /**
  * Shared operator-authentication error detection. Previously this heuristic
  * only existed in chat/page.tsx, so every other page that can hit the same
@@ -10,9 +12,10 @@ const RECOVERY_MESSAGE =
 
 /** Also true for the message `operatorRecoveryMessage` shows instead, so its page still offers Settings. */
 export function isOperatorAuthError(message: string): boolean {
-  const normalized = message.toLowerCase();
+  const [words] = splitReference(message);
+  const normalized = words.toLowerCase();
   return (
-    message === RECOVERY_MESSAGE ||
+    words === RECOVERY_MESSAGE ||
     normalized.includes("operator authentication required") ||
     normalized.includes("operator session") ||
     normalized.includes("operator api key not found")
@@ -20,5 +23,5 @@ export function isOperatorAuthError(message: string): boolean {
 }
 
 export function operatorRecoveryMessage(message: string): string {
-  return isOperatorAuthError(message) ? RECOVERY_MESSAGE : message;
+  return isOperatorAuthError(message) ? withReference(RECOVERY_MESSAGE, splitReference(message)[1]) : message;
 }

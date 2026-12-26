@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
 
-from shared_runtime import config
+from shared_runtime import config, reference
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
 
@@ -46,6 +46,7 @@ class SnapshotResponse(BaseModel):
 
 app = FastAPI(title="theStudio Dashboard", version=VERSION)
 configure_tracing(app, service_name="dashboard")
+app.add_middleware(reference.ReferenceMiddleware)
 
 
 @app.get("/health", response_model=HealthResponse, status_code=200)
@@ -59,7 +60,7 @@ async def readyz(response: Response) -> ReadinessResponse:
     api_gateway_error: str | None = None
     try:
         async with httpx.AsyncClient(timeout=1.5) as client:
-            upstream = await client.get(f"{API_GATEWAY_URL}/readyz")
+            upstream = await client.get(f"{API_GATEWAY_URL}/readyz", headers=reference.headers())
         api_gateway_ok = upstream.status_code == 200
         if not api_gateway_ok:
             api_gateway_error = f"upstream status {upstream.status_code}"
@@ -83,7 +84,7 @@ async def readyz(response: Response) -> ReadinessResponse:
 async def snapshot() -> SnapshotResponse:
     try:
         async with httpx.AsyncClient(timeout=1.5) as client:
-            response = await client.get(f"{API_GATEWAY_URL}/health")
+            response = await client.get(f"{API_GATEWAY_URL}/health", headers=reference.headers())
         return SnapshotResponse(
             ok=True,
             api_gateway_status=response.status_code,
