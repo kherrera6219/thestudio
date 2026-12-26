@@ -9,6 +9,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
 
 from shared_runtime.logging_config import configure_logging
+from shared_runtime.version import VERSION
 
 from .tracing import configure_tracing
 
@@ -42,7 +43,7 @@ class SnapshotResponse(BaseModel):
     error: str | None = None
 
 
-app = FastAPI(title="theStudio Dashboard", version="0.1.0")
+app = FastAPI(title="theStudio Dashboard", version=VERSION)
 configure_tracing(app, service_name="dashboard")
 
 

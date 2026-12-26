@@ -37,6 +37,21 @@ import {
   type StackPaths,
   type StartupStepId,
 } from "./factory-stack";
+import {
+  IMAGE_INSPECT_FORMAT,
+  LOCAL_IMAGES_SWITCH,
+  chooseImage,
+  describeBuild,
+  gatewayBuild,
+  makeBuild,
+  parseImage,
+  shouldReplaceStack,
+  studioWork,
+  localImagesForced,
+  type Build,
+  type LocalImage,
+  type StudioWork,
+} from "./stack-version";
 import type { StatusUpdate } from "./starting-preload";
 
 /**
@@ -451,6 +466,18 @@ function imageTag(): string {
   return imageTagForVersion(app.getVersion());
 }
 
+/** This app's version, and the git commit that scripts/build-electron.mjs wrote beside it. */
+function appBuild(): Build {
+  let commit: unknown;
+  try {
+    const file = path.join(__dirname, "build-info.json");
+    commit = (JSON.parse(fs.readFileSync(file, "utf-8")) as { commit?: unknown }).commit;
+  } catch {
+    // Built without git: the version alone decides.
+  }
+  return makeBuild(app.getVersion(), commit);
+}
+
 /** The keys the person entered, or null when they closed the window: the app then quits. */
 async function runFirstRunWizard(): Promise<LlmProviderKeys | null> {
   return new Promise((resolve) => {
@@ -572,39 +599,51 @@ function protectBackendKeys(envPath: string, templatePath: string): void {
   }
 }
 
-/** Pulls each factory image not already present, counting them for the progress bar. */
+/** The images on this PC that could be `image`: the release's own name first. */
+async function localImages(image: string, tag: string): Promise<LocalImage[]> {
+  const found: LocalImage[] = [];
+  for (const ref of [image, ...localImageCandidates(image, tag)]) {
+    const answer = await askDocker(["image", "inspect", "--format", IMAGE_INSPECT_FORMAT, ref]);
+    if (answer.code === 0) found.push(parseImage(ref, answer.output));
+  }
+  return found;
+}
+
+/**
+ * Makes sure every studio image of this build is present, downloading what is missing.
+ * An image from another build never stands in for this one, whatever its name.
+ */
 async function ensureImages(): Promise<boolean> {
   const tag = imageTag();
   const images = imagesToPull(tag);
+  const build = appBuild();
+  const localOnly = localImagesForced(process.env);
+  if (localOnly) logLine(`${LOCAL_IMAGES_SWITCH} is set: local images are used whatever build they are`);
   for (const [index, image] of images.entries()) {
     const fraction = index / images.length;
     const imgProgressText = `Image ${index + 1} of ${images.length}`;
 
-    // 1. Check if exact published image is already present
-    let present = await askDocker(["image", "inspect", "--format", "{{.Id}}", image]);
-
-    // 2. Local cache detection: check candidate local / developer / pre-warmed tags
-    if (present.code !== 0) {
-      const candidates = localImageCandidates(image, tag);
-      for (const candidate of candidates) {
-        const candidateCheck = await askDocker(["image", "inspect", "--format", "{{.Id}}", candidate]);
-        if (candidateCheck.code === 0) {
-          await askDocker(["tag", candidate, image]);
-          present = candidateCheck;
-          stepReport("images", `${imgProgressText} pre-cached locally (${candidate}).`, fraction,
-            `using local cache: ${candidate} -> ${image}`);
-          break;
+    // 1. Use an image on this PC that belongs to this build
+    const found = await localImages(image, tag);
+    const chosen = chooseImage(found, image, build, localOnly);
+    if (chosen) {
+      if (chosen.ref !== image) {
+        const tagged = await askDocker(["tag", chosen.ref, image]);
+        if (tagged.code !== 0) {
+          report({ step: "images", failed: true, detail: `Could not use the local image ${chosen.ref}.`,
+            log: tagged.output.trim() });
+          return false;
         }
       }
-    }
-
-    if (present.code === 0) {
       stepReport("images", `${imgProgressText} already present.`, fraction,
-        `present: ${image}`);
+        `present: ${chosen.ref} ${describeBuild(chosen.build)}`);
       continue;
     }
+    for (const other of found) {
+      logLine(`not used: ${other.ref} is ${describeBuild(other.build)}, the app is ${describeBuild(build)}`);
+    }
 
-    // 3. Download image with real-time throughput metrics
+    // 2. Download image with real-time throughput metrics
     stepReport("images", `Downloading ${imgProgressText}…`, fraction, `pulling ${image}`);
     const downloadStartTime = Date.now();
     let lastBytes = 0;
@@ -639,7 +678,11 @@ async function ensureImages(): Promise<boolean> {
     } });
 
     if (pulled.code !== 0) {
-      report({ step: "images", failed: true, detail: `Could not download ${image}.`,
+      const detail = found.length
+        ? "The studio images on this PC are from another build and the right ones could not be downloaded. " +
+          "If you build them yourself, run: python scripts/preload_desktop_images.py --build"
+        : `Could not download ${image}.`;
+      report({ step: "images", failed: true, detail,
         log: pulled.output.trim().split("\n").slice(-3).join(" | ") });
       return false;
     }
@@ -656,13 +699,77 @@ function gatewayReadyzUrl(): string {
   return `${gatewayBaseUrl(parseEnvText(fs.readFileSync(envPath, "utf-8")))}/readyz`;
 }
 
-async function isBackendReady(): Promise<boolean> {
+/** The gateway's answer when it is ready, or null. */
+async function gatewayAnswer(): Promise<unknown> {
   try {
     const response = await fetch(gatewayReadyzUrl());
-    return response.ok;
+    if (!response.ok) return null;
+    return (await response.json().catch(() => null)) ?? {};
   } catch {
-    return false;
+    return null;
   }
+}
+
+async function isBackendReady(): Promise<boolean> {
+  return (await gatewayAnswer()) !== null;
+}
+
+/** Whether the running services are working on a production. */
+async function currentWork(): Promise<StudioWork> {
+  try {
+    const backend = readBackendEnv(userDataEnvPath(), secretCipher);
+    const response = await fetch(`${gatewayBaseUrl(backend)}/v1/operations/agents`, {
+      headers: { "X-API-Key": backend.INTERNAL_SERVICE_API_KEY ?? "" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    return response.ok ? studioWork(await response.json()) : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
+ * Whether to replace running services from another build now. Replacing them stops the
+ * work in progress, so the person decides unless the studio is known to be idle.
+ */
+async function mayReplaceServices(): Promise<boolean> {
+  const work = await currentWork();
+  if (work === "idle") return true;
+  logLine(`the running services are from another build; work in progress: ${work}`);
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    title: "Update the studio's services",
+    message: work === "busy"
+      ? "The studio is working on a production, and its services need an update."
+      : "The studio's services need an update. The app could not tell whether a production is running.",
+    detail:
+      "Updating restarts the services and stops work in progress. Finished shots and all your data are kept.\n\n" +
+      "If you choose Later, the older services keep running and some things may not work. " +
+      "To update, use Start studio in the tray menu, or restart the app.",
+    buttons: ["Later", "Update now"],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  return response === 1;
+}
+
+/** After a start: says so when the services still are not this build. Never tries again. */
+async function warnIfStillDifferent(): Promise<void> {
+  const answer = await gatewayAnswer();
+  if (answer === null) return;
+  const build = appBuild();
+  const running = gatewayBuild(answer);
+  if (!shouldReplaceStack(build, running)) return;
+  const what = `services are ${describeBuild(running)}, the app is ${describeBuild(build)}`;
+  logLine(`WARNING: after the start the ${what}`);
+  if (localImagesForced(process.env)) return;
+  void dialog.showMessageBox({
+    type: "warning",
+    title: "The services do not match the app",
+    message: "The studio started, but its services are from another build than the app.",
+    detail: `The ${what}. Some things may not work. Install the app and its images from the same build.`,
+  });
 }
 
 async function startFactoryStack(): Promise<boolean> {
@@ -691,9 +798,15 @@ async function startFactoryStack(): Promise<boolean> {
 
 /** Brings the backend up, showing the status window while it does. */
 async function ensureBackendReady(options: { interactive: boolean }): Promise<boolean> {
-  if (await isBackendReady()) {
-    tray?.setHealth("running");
-    return true;
+  const answer = await gatewayAnswer();
+  if (answer !== null) {
+    const running = gatewayBuild(answer);
+    const replace = app.isPackaged && shouldReplaceStack(appBuild(), running);
+    if (!replace || !(await mayReplaceServices())) {
+      tray?.setHealth("running");
+      return true;
+    }
+    logLine(`replacing services ${describeBuild(running)} with ${describeBuild(appBuild())}`);
   }
   if (!app.isPackaged) {
     // A developer checkout runs its own stack (make up); the packaged images
@@ -715,6 +828,7 @@ async function ensureBackendReady(options: { interactive: boolean }): Promise<bo
     if (!(await ensureBackendConfigured())) return false;
     if (!(await ensureImages())) return false;
     if (!(await startFactoryStack())) return false;
+    await warnIfStillDifferent();
     tray?.setHealth("running");
     return true;
   } finally {

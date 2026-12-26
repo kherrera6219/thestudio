@@ -19,6 +19,10 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-6.02 | 2.8 | 2026-12-26 | AGENTS.md | One version source; images for the desktop app |
+| TS-0.10 | 2.17 | 2026-12-26 | CHANGELOG.md | Version 2.4.0: app and services stay in step |
+| TS-1.07 | 2.3 | 2026-12-26 | docs/setup/06-windows-desktop-build-and-install.md | Local images carry version and commit; upgrade steps build them |
+| TS-1.11 | 2.4 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | Services of another build are replaced; versions and builds |
 | TS-6.02 | 2.7 | 2026-12-25 | AGENTS.md | Code clean-up: modules split, theFactory leftovers removed |
 | TS-0.10 | 2.16 | 2026-12-25 | CHANGELOG.md | Code clean-up: modules split, theFactory leftovers removed |
 | TS-2.01 | 2.8 | 2026-12-25 | docs/ARCHITECTURE.md | Code clean-up: modules split, theFactory leftovers removed |

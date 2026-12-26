@@ -74,6 +74,9 @@ jobs:
           fi
         working-directory: apps/mission-control
 
+      - name: Check that the version is the same everywhere
+        run: python scripts/sync_version.py --check
+
       - name: Validate schemas
         run: |
           python scripts/validate_schemas.py

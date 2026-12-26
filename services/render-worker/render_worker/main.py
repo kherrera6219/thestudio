@@ -41,11 +41,13 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from shared_runtime.version import VERSION
+
 from . import c2pa_sign, color, measure, timeline
 
 LOGGER = logging.getLogger(__name__)
 
-app = FastAPI(title="theStudio render worker", version="1.0.0")
+app = FastAPI(title="theStudio render worker", version=VERSION)
 
 
 def _int_env(name: str, default: int) -> int:

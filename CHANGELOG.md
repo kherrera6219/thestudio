@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.16
-Last updated: 2026-12-25
+Document version: 2.17
+Last updated: 2026-12-26
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Version 2.4.0: the app and its services stay in step (2026-12-26)
+
+- **After an app update, the old services no longer keep running.** The app compares its version and git commit with the running services and replaces them when they differ. If a production is running, or it can't tell, it asks first. Your data is kept.
+- **Old local images can't pose as a new release.** Images now carry their version and commit, and the app uses only those of its own build. `STUDIO_USE_LOCAL_IMAGES=1` turns this check off for developers.
+- **If you build the images yourself, use `python scripts/preload_desktop_images.py --build`** (or `make desktop-images`), and build the installer from the same commit. Images built before this version are not used.
+- One version number everywhere: `pyproject.toml` is the source, `scripts/sync_version.py` copies it, and CI and the release check it.
+- The gateway's `GET /readyz` and `GET /health` answers include `version` and `build`.
 
 ### Code clean-up (2026-12-25)
 

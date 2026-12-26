@@ -13,6 +13,7 @@ WORKDIR /app
 ENV PATH=/opt/venv/bin:$PATH
 COPY --from=builder /opt/venv /opt/venv
 COPY services/render-worker /app
+COPY shared_runtime/version.py /app/shared_runtime/version.py
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
     && apt-get upgrade -y --no-install-recommends ca-certificates liblzma5 \
@@ -24,4 +25,10 @@ RUN apt-get update \
 USER appuser
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8090/readyz')" || exit 1
+# Last, so a new commit does not rebuild the layers above.
+ARG APP_VERSION=unknown
+ARG APP_COMMIT=unknown
+ENV APP_COMMIT=${APP_COMMIT}
+LABEL org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${APP_COMMIT}"
 CMD ["uvicorn", "render_worker.main:app", "--host", "0.0.0.0", "--port", "8090"]

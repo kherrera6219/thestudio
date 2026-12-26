@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { getGatewayHealth } from "../lib/api-client";
 import { electronGetAppVersion, isElectron } from "../lib/electron-bridge";
 
-const DEFAULT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "2.2.0";
+const DEFAULT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "unknown";
 
 export function ShellFooter() {
   const [appVersion, setAppVersion] = useState<string>(DEFAULT_VERSION);

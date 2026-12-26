@@ -9,6 +9,8 @@ from typing import Any
 import httpx
 from fastapi import FastAPI
 
+from shared_runtime.version import build_info
+
 from . import settings
 
 LOGGER = logging.getLogger(__name__)
@@ -58,6 +60,7 @@ def health_payload(dependency_status: dict[str, bool]) -> dict[str, Any]:
     return {
         "ok": True,
         "service": "api-gateway",
+        **build_info(),
         "orchestrator_url": settings.ORCHESTRATOR_URL,
         "orchestrator_healthy": dependency_status["orchestrator_healthy"],
         "redis_url": redact_url_credentials(settings.REDIS_URL),

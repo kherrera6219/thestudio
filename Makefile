@@ -9,6 +9,12 @@ force-stop:
 .PHONY: check-env up down down-wipe validate lint test test-ui test-ui-e2e test-fast test-live-extended eval-ai audit promotion-gate release-evidence-verify qualification-summary dora-metrics compose-validate sweep openapi predeploy backup backup-verify dr dr-ps1 perf reliability oidc-matrix monitor-up monitor-down monitor-down-wipe agent-keys tls-certs prune-audit
 # validate: full pre-merge gate — lint + schema check + pytest + UI lint/test
 
+# Images record the commit they are built from (deploy/docker-compose.yaml, x-build-args).
+ifndef APP_COMMIT
+APP_COMMIT := $(shell git rev-parse HEAD)
+endif
+export APP_COMMIT
+
 up: check-env tls-certs
 	docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build
 
@@ -34,6 +40,14 @@ down-wipe:
 	@echo "WARNING: removing ALL named volumes — production database, knowledge stores, and the operator vault."
 	docker compose --env-file .env -f deploy/docker-compose.yaml down -v
 
+# Builds this checkout's images under the names the installed desktop app runs.
+.PHONY: desktop-images version-check
+desktop-images:
+	python scripts/preload_desktop_images.py --build
+
+version-check:
+	python scripts/sync_version.py --check
+
 monitor-up:
 	docker compose -f deploy/docker-compose.monitoring.yaml up -d
 
@@ -47,6 +61,7 @@ validate:
 	ruff check services shared_runtime tests scripts
 	ruff format --check services shared_runtime tests scripts
 	mypy
+	python scripts/sync_version.py --check
 	python scripts/validate_documentation.py
 	python scripts/export_openapi.py --check
 	python scripts/validate_schemas.py

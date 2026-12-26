@@ -862,7 +862,7 @@ export default function SettingsPage() {
             <p className="mono-id">
               {inElectron
                 ? (appVersion ?? "…")
-                : (process.env.NEXT_PUBLIC_APP_VERSION ?? "2.2.0")}
+                : (process.env.NEXT_PUBLIC_APP_VERSION ?? "unknown")}
             </p>
           </div>
         </div>
