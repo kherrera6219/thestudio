@@ -131,6 +131,7 @@ money or ships an unlabelled video.
 | OpenAPI drift | `python scripts/export_openapi.py --check` |
 | Breaking API changes | `python scripts/check_api_breaks.py --base origin/main` ([how to make one on purpose](api/README.md#changing-the-api-without-breaking-programs)) |
 | Error code list | `python scripts/generate_error_codes.py --check` |
+| Settings: defined once, documented, no expired switch | `pytest tests/shared_runtime/test_settings_catalog.py`; rewrite the tables with `python scripts/generate_settings_docs.py` |
 | Documentation | `python scripts/validate_documentation.py` (metadata headers, links, migration guide, public docstrings, diagram drift against the 38-role roster) |
 | Full pre-merge gate | `make validate` |
 

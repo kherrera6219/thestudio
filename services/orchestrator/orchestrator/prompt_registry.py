@@ -14,10 +14,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from shared_runtime import config
 
 LOGGER = logging.getLogger(__name__)
 PROMPT_ASSETS_DIR = Path(__file__).resolve().parent / "prompt_assets"
@@ -116,12 +117,7 @@ def load_prompt_assets(directory: Path | None = None) -> int:
         return 0
 
     manifest = _load_integrity_manifest(target)
-    strict = os.getenv("PROMPT_INTEGRITY_ENFORCED", "false").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }
+    strict = config.flag("PROMPT_INTEGRITY_ENFORCED")
 
     loaded = 0
     for path in sorted(target.glob("*.json")):

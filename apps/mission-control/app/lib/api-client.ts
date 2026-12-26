@@ -1,4 +1,5 @@
 import { keyFor, settle, stillRunning } from "./action-keys";
+import type { SettingProblem } from "./settings-check";
 import { plainName } from "./producer";
 import type {
   GatewayHealth,
@@ -464,6 +465,23 @@ export type MediaCleanupChoice = ApiSchemas["MediaCleanupChoice"];
 export type StudioUpkeep = ApiSchemas["Upkeep"];
 
 export type MediaCleanupPreview = ApiSchemas["MediaCleanupPreview"];
+
+export type SettingsCheck = ApiSchemas["SettingsReport"];
+
+/** The services' settings that are not used as they were written, and the console's own. */
+export async function getSettingsCheck(): Promise<SettingsCheck> {
+  const [check, own] = await Promise.all([
+    fetchJson<SettingsCheck>(missionApiUrl("/v1/operations/settings")),
+    fetchJson<{ problems: SettingProblem[] }>("/api/settings", { method: "GET" }),
+  ]);
+  const problems = check.problems.map((problem) => ({ ...problem, services: [...problem.services] }));
+  for (const { name, value, problem, used } of own.problems) {
+    const known = problems.find((found) => found.name === name);
+    if (known) known.services.push("console");
+    else problems.push({ name, value, problem, used, services: ["console"] });
+  }
+  return { ...check, problems };
+}
 
 export async function getUpkeep(): Promise<StudioUpkeep> {
   return fetchJson<StudioUpkeep>(missionApiUrl("/v1/maintenance/upkeep"));

@@ -31,6 +31,19 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Fixed: `Idempotency-Key` was accepted and ignored.
 - Fixed: two Producer messages at the same moment could lose one of them.
 
+### Settings that say what is wrong with them (2026-12-26)
+
+- **Every setting is defined once**, with its default, range and meaning, and the reference is made from that. All services, the console and the desktop app read their settings through it.
+- **A value that can't be used is told**: name, value (never a secret's) and what is used instead, in the logs and in the new **Settings → Settings check**. A misspelled `STUDIO_…` name gets a "did you mean". Staging and production don't start with such a value; from the next release development doesn't either (`STUDIO_STRICT_SETTINGS`). The desktop app always starts.
+- **Four environments: `development`, `desktop`, `staging`, `production`**, and every service hears which one it is in. Staging and production refuse weak login settings, missing or well-known secrets and sample mode. The installed app is `desktop`, also after an update.
+- **An update brings the installed settings file up to date**: new settings are added, retired ones go, passwords and your own changes stay, and the old files are kept beside it.
+- **Temporary switches have an owner and an end date**; the tests fail when one is overdue.
+- Fixed: several settings in `.env.example` had no effect in Docker, because Compose did not pass them on, among them `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS`, `GEMINI_GROUNDING_ENABLED` and `PROMPT_GUARD_BLOCK_ENABLED`.
+- Fixed: `on` or `yes` counted as off for some settings.
+- Fixed: the staging overlay did not tell the services that they were in staging, and left the console unlocked.
+- Fixed: the desktop app's own console ignored `STUDIO_MAX_REQUEST_BYTES`.
+- Removed settings that nothing reads, among them `GEMINI_THINKING_BUDGET` and the `*_PORT` names without `HOST`.
+
 ### Find, export and delete productions; where your data goes (2026-12-26)
 
 - **Search and filter all productions**, and load them page by page. Home, Productions, Screening, the search box and the activity log only knew the newest 50; Home counted those as all. Lists send short entries.

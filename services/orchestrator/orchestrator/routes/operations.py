@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 from collections import defaultdict
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
@@ -10,6 +9,9 @@ from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
+
+from shared_runtime import config
+from shared_runtime.settings_report import SettingsReport, report
 
 from .. import storage, storage_jobs, storage_paging, storage_productions
 from ..agent_integrations import build_agent_integration_record, build_agent_integrations_snapshot
@@ -42,7 +44,7 @@ router = APIRouter()
 # an operator's "Acknowledge"/"Mark Resolved" survive a refresh without
 # permanently silencing a still-broken condition forever.
 ALERT_ACK_REDIS_PREFIX = "alert:ack"
-ALERT_ACK_TTL_SECONDS = int(os.getenv("ALERT_ACK_TTL_SECONDS", "86400"))
+ALERT_ACK_TTL_SECONDS = config.integer("ALERT_ACK_TTL_SECONDS")
 
 # Every alert_id _build_operational_alerts can ever emit — fetched up front so
 # an ack made while a condition is transiently absent (e.g. acknowledging a
@@ -487,6 +489,12 @@ async def get_operations_agent_integrations(
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
     return build_agent_integrations_snapshot()
+
+
+@router.get("/internal/operations/settings")
+async def get_operations_settings(_: AuthContext = INTERNAL_AUTH_DEP) -> SettingsReport:
+    """The environment, settings that can't be used, and the temporary switches."""
+    return report("orchestrator")
 
 
 @router.get("/internal/operations/events")

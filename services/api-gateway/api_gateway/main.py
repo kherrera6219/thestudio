@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from shared_runtime import config
 from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.logging_config import configure_logging
@@ -28,6 +29,7 @@ except ModuleNotFoundError:
     RedisConnectionError = type(None)  # type: ignore[assignment,misc]  # never matched
 
 configure_logging("api-gateway")
+config.check_at_start("api-gateway")
 LOGGER = logging.getLogger(__name__)
 LOGGER.info(
     "api-gateway auth mode active: %s (environment=%s)", settings.AUTH_MODE, settings.ENVIRONMENT

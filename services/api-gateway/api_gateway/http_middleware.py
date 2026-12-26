@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import compile_path
 
-from shared_runtime import api_error_answers, api_errors
+from shared_runtime import api_error_answers, api_errors, environments
 from shared_runtime.logging_config import audit_log
 
 from . import auth, caller, gateway_metrics, rate_limit, settings
@@ -119,7 +119,7 @@ async def security_hardening_headers(request: Request, call_next):
     response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
 
     # Strict Transport Security (HSTS) if not on plain HTTP dev
-    if settings.ENVIRONMENT != "development":
+    if environments.is_strict(settings.ENVIRONMENT):
         response.headers["Strict-Transport-Security"] = (
             "max-age=31536000; includeSubDomains; preload"
         )

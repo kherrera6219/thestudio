@@ -29,6 +29,9 @@ sed -E \
   echo "INTERNAL_SERVICE_API_KEY=ci-internal-service-key"
   echo "ORCHESTRATOR_ADMIN_API_KEY=ci-admin-key"
   echo "AUTH_MODE=api_key"
+  # A setting a service can't use stops it here, so .env.example and the compose files
+  # stay in step with shared_runtime/settings_catalog.py.
+  echo "STUDIO_STRICT_SETTINGS=on"
   # protocol-bus-mcp is not part of these stacks; keep the optional consumer
   # off so it never adds startup work in CI.
   echo "PROTOCOL_BUS_CONSUMER_ENABLED=false"

@@ -149,3 +149,9 @@ Shared by the Python services: `agent_auth.py` and `agent_keys.py` (per-role ser
 `crypto_keystore.py` and `crypto_signing.py` (signing keys), `errors.py` (`FactoryError`
 and severities), `logging_config.py`, `pii_guard.py`, `prompt_guard.py`, `protocol.py`,
 `atomic_io.py` and `trace_context.py` (carries trace ids inside bus messages).
+
+Settings: `settings_catalog.py` defines every one, `config.py` reads and checks them,
+`environments.py` names the four places the studio runs, `flags.py` lists the temporary switches
+and `settings_report.py` makes what Settings shows. See
+[SETTINGS_REFERENCE.md](SETTINGS_REFERENCE.md), whose tables
+`scripts/generate_settings_docs.py` writes.

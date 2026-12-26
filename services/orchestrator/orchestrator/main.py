@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -13,10 +12,10 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from shared_runtime import api_answers, api_error_answers
+from shared_runtime import api_answers, api_error_answers, config
 from shared_runtime.api_error_answers import ApiProblem
 from shared_runtime.api_models import internal_operation
-from shared_runtime.body_limit import BodyLimitMiddleware, bytes_setting
+from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import audit_log, configure_logging
@@ -57,6 +56,7 @@ from .storage_spend import SpendRefused
 from .tracing import configure_tracing, current_trace_id
 
 configure_logging("orchestrator")
+config.check_at_start("orchestrator")
 LOGGER = logging.getLogger(__name__)
 
 SETTINGS = load_settings()
@@ -178,7 +178,7 @@ def _probe_jaeger() -> bool:
 
 
 async def probe_jaeger_ready() -> bool | None:
-    if os.getenv("OTEL_TRACING_ENABLED", "true").lower() not in {"1", "true", "yes", "on"}:
+    if not config.flag("OTEL_TRACING_ENABLED"):
         return None
     return bool(
         await _run_bounded_probe("jaeger", _probe_jaeger, timeout_seconds=0.5, default=False)
@@ -369,7 +369,7 @@ app.add_middleware(
     larger=(
         (
             r"/internal/productions/[^/]+/shot-plan",
-            bytes_setting("STUDIO_MAX_SHOT_PLAN_BYTES", 8 * 1024 * 1024),
+            config.integer("STUDIO_MAX_SHOT_PLAN_BYTES"),
         ),
     ),
 )

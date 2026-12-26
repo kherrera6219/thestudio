@@ -16,11 +16,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 from collections.abc import Callable, Collection
 from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime, timedelta
 from typing import Any
+
+from shared_runtime import config
 
 from . import storage_audit, storage_jobs, studio_render, work_pools
 from . import storage_productions as sp
@@ -32,7 +33,7 @@ POLICY_ENV = rules.POLICY_ENV
 
 
 def policy() -> rules.StoragePolicy:
-    return rules.load_policy(os.getenv(POLICY_ENV, ""))
+    return rules.load_policy(config.text(POLICY_ENV))
 
 
 def check_size(kind: str, size: int) -> None:

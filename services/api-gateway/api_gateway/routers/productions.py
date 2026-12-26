@@ -7,7 +7,6 @@ routes with the internal service key; the browser never sees that key.
 
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -16,6 +15,7 @@ from fastapi import APIRouter, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from shared_runtime import config
 from shared_runtime.api_answers import CheckedRoute
 
 from .. import auth, caller, proxy, settings
@@ -76,7 +76,7 @@ class BenchmarkBody(VaultBody):
 
 
 # Model-backed steps can take minutes.
-_SLOW_S = float(os.getenv("GATEWAY_STUDIO_TIMEOUT_SECONDS", "600") or 600)
+_SLOW_S = config.number("GATEWAY_STUDIO_TIMEOUT_SECONDS")
 
 
 class ActReviewBody(BaseModel):
@@ -551,7 +551,7 @@ async def _stream(
         **caller.headers(),
         **(headers or {}),
     }
-    timeout = max(5.0, float(os.getenv("GATEWAY_MEDIA_TIMEOUT_SECONDS", "120") or 120))
+    timeout = config.number("GATEWAY_MEDIA_TIMEOUT_SECONDS")
     client = proxy.create_internal_client(timeout=timeout)
     try:
         upstream = await client.send(

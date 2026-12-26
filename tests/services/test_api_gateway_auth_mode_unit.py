@@ -335,6 +335,7 @@ def test_validate_startup_auth_config_rejects_disabled_oidc_operator_routes_in_p
     monkeypatch.setattr(gateway_settings, "CORS_ALLOW_ORIGINS", "https://app.example")
     monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", False)
     monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "https://issuer.example")
+    monkeypatch.setattr(gateway_settings, "OIDC_AUDIENCE", "thestudio")
     monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", False)
 
     for mode in ("hybrid", "oidc"):

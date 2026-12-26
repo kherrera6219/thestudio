@@ -17,13 +17,14 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import sys
 from datetime import UTC, datetime
 from typing import Any
 
 from shared_runtime.pii_guard import redact_pii
+
+from . import config
 
 _STANDARD_ATTRS = frozenset(
     {
@@ -241,8 +242,8 @@ def configure_logging(service_name: str) -> None:
     Safe to call multiple times; subsequent calls replace the root handler.
     """
 
-    log_format = os.getenv("LOG_FORMAT", "plain").strip().lower()
-    log_level = os.getenv("LOG_LEVEL", "INFO").strip().upper()
+    log_format = config.choice("LOG_FORMAT")
+    log_level = config.choice("LOG_LEVEL")
 
     handler = logging.StreamHandler(sys.stdout)
     if log_format == "json":

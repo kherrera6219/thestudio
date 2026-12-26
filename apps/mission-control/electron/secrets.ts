@@ -38,7 +38,7 @@ function protectedValues(values: Record<string, string>): Record<string, string>
 }
 
 /** The decrypted values; {} when there is no file, null when it cannot be decrypted. */
-function readSecrets(envPath: string, cipher: SecretCipher): Record<string, string> | null {
+export function readSecrets(envPath: string, cipher: SecretCipher): Record<string, string> | null {
   const file = secretsPath(envPath);
   if (!fs.existsSync(file)) return {};
   try {
@@ -55,7 +55,7 @@ export function keysAreReadable(envPath: string, cipher: SecretCipher): boolean 
   return cipher.isAvailable() && readSecrets(envPath, cipher) !== null;
 }
 
-function writeSecrets(envPath: string, values: Record<string, string>, cipher: SecretCipher): void {
+export function writeSecrets(envPath: string, values: Record<string, string>, cipher: SecretCipher): void {
   const file = secretsPath(envPath);
   const partial = `${file}.partial`;
   fs.writeFileSync(partial, cipher.encrypt(JSON.stringify(values)), { mode: 0o600 });

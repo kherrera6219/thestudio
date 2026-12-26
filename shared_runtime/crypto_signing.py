@@ -35,6 +35,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
 
+from . import config
+
 ALGORITHM = "ECDSA-P256-SHA256"
 
 LOGGER = logging.getLogger(__name__)
@@ -151,7 +153,7 @@ def verify_payload(payload: Any, signature_record: dict[str, Any]) -> bool:
 
 
 def _keystore_path() -> str:
-    explicit = os.getenv("ARTIFACT_SIGNING_KEY_PATH", "").strip()
+    explicit = config.text("ARTIFACT_SIGNING_KEY_PATH")
     if explicit:
         return explicit
     if sys.platform != "win32":

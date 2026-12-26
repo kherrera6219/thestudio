@@ -762,8 +762,19 @@ async def _operations(api: _Api) -> None:
             emit_stream_event=True,
         )
     ops = "GET /v1/operations"
-    for part in ("agent-events", "agent-integrations", "agents", "alerts", "events", "summary"):
+    for part in (
+        "agent-events",
+        "agent-integrations",
+        "agents",
+        "alerts",
+        "events",
+        "summary",
+    ):
         await api(f"{ops}/{part}", "running")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("STUDIO_COMPARE_TAKES", "sometimes")  # not a choice it has
+        patch.setenv("STUDIO_COMPARE_TAKE", "all")  # not a setting
+        await api(f"{ops}/settings", "two problems")
     await api(f"{ops}/events", "limit out of range", status=422, params={"limit": 0})
     state = "POST /v1/operations/alerts/{alert_id}/state"
     waiting = "productions-waiting-on-you"

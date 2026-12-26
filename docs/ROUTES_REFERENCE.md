@@ -65,6 +65,7 @@ reason and `Retry-After`.
 | `GET` | `/v1/operations/alerts` | Alerts: productions that need a person and system health. |
 | `POST` | `/v1/operations/alerts/{alert_id}/state` | Persist an operator's acknowledge/resolve action on a synthetic alert. |
 | `GET` | `/v1/operations/events` | Studio events, newest first; `cursor` (the last answer's `next_cursor`) gets older ones. |
+| `GET` | `/v1/operations/settings` | Settings that are not used as they were written, and the temporary switches. |
 | `GET` | `/v1/operations/summary` | Counts and health for Home. |
 | `GET` | `/v1/productions` | List productions, newest first: `status` (one or several with commas), `q` (title or idea), `trash`, `summary` (short entries for a list), `limit` and `cursor` (the last answer's `next_cursor`). `total` counts all that match. |
 | `POST` | `/v1/productions` | Create a production (title, tier, optional brief and runtime). |
@@ -144,6 +145,7 @@ whole chain through `/produce`.
 | `GET` | `/internal/operations/alerts` | `operations.py` | internal | Alerts: productions that need a person and system health. |
 | `POST` | `/internal/operations/alerts/{alert_id}/state` | `operations.py` | mutation | Persist an operator's acknowledge/resolve action on a synthetic alert. |
 | `GET` | `/internal/operations/events` | `operations.py` | internal | Recent studio events for the console feed. |
+| `GET` | `/internal/operations/settings` | `operations.py` | internal | Settings that are not used as they were written, and the temporary switches. |
 | `GET` | `/internal/operations/summary` | `operations.py` | internal | Counts and health for Home. |
 | `GET` | `/internal/productions` | `productions/records.py` | internal | List productions (`status`, `q`, `trash`, `summary`, `limit`, `cursor`; `total` counts all that match). |
 | `POST` | `/internal/productions` | `productions/records.py` | mutation | Create a production (title, tier, optional brief and runtime). |

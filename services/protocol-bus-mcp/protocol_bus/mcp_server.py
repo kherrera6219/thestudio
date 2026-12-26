@@ -5,7 +5,6 @@ import hmac
 import inspect
 import json
 import logging
-import os
 import re
 import secrets
 import time
@@ -19,7 +18,7 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from shared_runtime import known_secrets
+from shared_runtime import config, environments, known_secrets
 from shared_runtime import protocol as protocol_guard
 from shared_runtime.agent_auth import verify_agent_message
 from shared_runtime.body_limit import BodyLimitMiddleware
@@ -29,24 +28,25 @@ from shared_runtime.version import VERSION
 from .tracing import configure_tracing
 
 configure_logging("protocol-bus-mcp")
+config.check_at_start("protocol-bus-mcp")
 
 try:
     import redis.asyncio as redis
 except ModuleNotFoundError:
     redis = None  # type: ignore[assignment]  # optional import
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
-MCP_PORT = int(os.getenv("MCP_PORT", "8090"))
-MAX_STREAM_LEN = int(os.getenv("MAX_STREAM_LEN", "20000"))
-MAX_MESSAGE_BYTES = int(os.getenv("MAX_MESSAGE_BYTES", "1048576"))
-ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
-_MCP_API_KEY_RAW = os.getenv("MCP_API_KEY", "").strip()
+REDIS_URL = config.text("REDIS_URL")
+MCP_PORT = config.integer("MCP_PORT")
+MAX_STREAM_LEN = config.integer("MAX_STREAM_LEN")
+MAX_MESSAGE_BYTES = config.integer("MAX_MESSAGE_BYTES")
+ENVIRONMENT = environments.current()
+_MCP_API_KEY_RAW = config.text("MCP_API_KEY")
 if not _MCP_API_KEY_RAW:
-    if ENVIRONMENT == "production":
+    if environments.is_strict(ENVIRONMENT):
         raise RuntimeError(
-            "MCP_API_KEY must be explicitly set in production. "
+            f"MCP_API_KEY must be explicitly set in {ENVIRONMENT}. "
             "Generate a stable value with: openssl rand -hex 32. "
-            "Auto-generation is not permitted in production because the key "
+            "Auto-generation is not permitted there because the key "
             "changes on every container restart, silently breaking all clients."
         )
     # Development: auto-generate but log loudly so operators notice.
@@ -59,19 +59,14 @@ MCP_API_KEY = _MCP_API_KEY_RAW if _MCP_API_KEY_RAW else secrets.token_hex(32)
 known_secrets.refuse_known(
     ENVIRONMENT, {"MCP_API_KEY": MCP_API_KEY, "REDIS_URL": known_secrets.url_password(REDIS_URL)}
 )
-MAX_RECIPIENTS = int(os.getenv("MAX_RECIPIENTS", "32"))
+MAX_RECIPIENTS = config.integer("MAX_RECIPIENTS")
 
 # Per-agent HMAC message signing (opt-in, backward compatible). When enabled, the
 # X-Agent-Signature header is verified against a per-agent secret resolved from
 # AGENT_HMAC_SECRET_{SHORT_CODE} env vars (SHORT_CODE = agent id minus the AGENT-
 # prefix, dashes → underscores; e.g. AGENT-31-PYTHON → AGENT_HMAC_SECRET_31_PYTHON).
-AGENT_HMAC_SIGNING_ENABLED = os.getenv("AGENT_HMAC_SIGNING_ENABLED", "false").strip().lower() in (
-    "1",
-    "true",
-    "yes",
-    "on",
-)
-AGENT_HMAC_MAX_AGE_SECONDS = int(os.getenv("AGENT_HMAC_MAX_AGE_SECONDS", "60"))
+AGENT_HMAC_SIGNING_ENABLED = config.flag("AGENT_HMAC_SIGNING_ENABLED")
+AGENT_HMAC_MAX_AGE_SECONDS = config.integer("AGENT_HMAC_MAX_AGE_SECONDS")
 
 
 def _agent_hmac_secret(agent_id: str) -> str | None:
@@ -83,7 +78,7 @@ def _agent_hmac_secret(agent_id: str) -> str | None:
     if short_code.startswith("AGENT-"):
         short_code = short_code[len("AGENT-") :]
     env_name = f"AGENT_HMAC_SECRET_{short_code.replace('-', '_')}"
-    secret = os.getenv(env_name, "").strip()
+    secret = config.role_secret(env_name)
     return secret or None
 
 
@@ -124,12 +119,13 @@ MESSAGES_REPLAYED = Counter(
     ("protocol",),
 )
 # 2026 best practice: backpressure threshold — 503 when queue exceeds limit
-BACKPRESSURE_QUEUE_LIMIT = int(os.getenv("MCP_BACKPRESSURE_LIMIT", "10000"))
+BACKPRESSURE_QUEUE_LIMIT = config.integer("MCP_BACKPRESSURE_LIMIT")
 
 
 def _message_dedup_ttl_seconds() -> int:
-    raw = os.getenv("MCP_DEDUP_TTL_SECONDS") or os.getenv("MESSAGE_DEDUP_TTL_SECONDS") or "300"
-    return int(raw)
+    return config.integer(
+        "MCP_DEDUP_TTL_SECONDS", default=config.integer("MESSAGE_DEDUP_TTL_SECONDS")
+    )
 
 
 # Message deduplication TTL — correlation_id seen within this window = duplicate.
@@ -141,10 +137,10 @@ MESSAGE_DEDUP_TTL_SECONDS = _message_dedup_ttl_seconds()
 # are both reachable when MESSAGE_DEDUP_TTL_SECONDS > MCP_REPLAY_TTL_SECONDS.
 REPLAY_TTL_SECONDS = min(
     MESSAGE_DEDUP_TTL_SECONDS,
-    max(1, int(os.getenv("MCP_REPLAY_TTL_SECONDS", "300"))),
+    config.integer("MCP_REPLAY_TTL_SECONDS"),
 )
 # Message TTL — streams older than this age (seconds) are pruned (via XTRIM approximate)
-MESSAGE_TTL_SECONDS = int(os.getenv("MCP_MESSAGE_TTL_SECONDS", "3600"))
+MESSAGE_TTL_SECONDS = config.integer("MCP_MESSAGE_TTL_SECONDS")
 
 
 def _require_mcp_api_key(x_api_key: str | None) -> None:

@@ -2,10 +2,11 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { KNOWN_PASSWORDS, isKnownPassword } from "../app/lib/settings-check";
 import { generateEnvFile, upsertEnvValues } from "./env-generator";
 import { parseEnvText } from "./factory-stack";
 import { composeSecrets, protectSecrets, readBackendEnv, type SecretCipher } from "./secrets";
-import { KNOWN_PASSWORDS, isKnownPassword, replaceKnownPasswords } from "./service-passwords";
+import { replaceKnownPasswords } from "./service-passwords";
 
 const ROOT = path.join(__dirname, "..", "..", "..");
 const TEMPLATE = path.join(ROOT, ".env.example");

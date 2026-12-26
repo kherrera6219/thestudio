@@ -21,13 +21,12 @@ from __future__ import annotations
 
 import json
 import math
-import os
 from collections.abc import Iterator, Mapping
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from shared_runtime import audit_chain
+from shared_runtime import audit_chain, config
 from shared_runtime.audit_identity import SYSTEM, Actor
 from shared_runtime.logging_config import audit_log
 
@@ -78,7 +77,7 @@ def acting_as() -> str:
 
 def _secret() -> str:
     for name in SEAL_SECRETS:
-        value = os.getenv(name, "").strip()
+        value = config.text(name, default="")
         if value and not value.startswith("CHANGE_ME"):
             return value
     return _NO_SECRET
@@ -247,7 +246,7 @@ def record(
 
 def note_spend_settings(settings: Settings) -> None:
     """At startup: an entry when the settings that decide on spending are not what they were."""
-    now = {name: value for name in SPEND_SETTINGS if (value := os.getenv(name, "").strip())}
+    now = {name: value for name in SPEND_SETTINGS if (value := config.text(name, default=""))}
     now = _clean(now)
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))

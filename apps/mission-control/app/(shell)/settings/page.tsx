@@ -13,6 +13,7 @@ import { AppearancePanel } from "./appearance-panel";
 import { BackupPanel } from "./backup-panel";
 import { DataCarePanel } from "./data-care-panel";
 import { MediaCleanupPanel } from "./media-cleanup-panel";
+import { SettingsCheckPanel } from "./settings-check-panel";
 import { StudioProvidersPanel } from "./studio-providers-panel";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
@@ -867,6 +868,8 @@ export default function SettingsPage() {
       <MediaCleanupPanel title="Finished films" />
 
       <DataCarePanel title="Your data" />
+
+      <SettingsCheckPanel title="Settings check" />
 
       {/* SECTION 5 — Maintenance */}
       <Panel title="Maintenance">

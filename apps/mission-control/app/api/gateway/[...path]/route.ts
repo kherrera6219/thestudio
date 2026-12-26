@@ -1,14 +1,14 @@
+import { text } from "../../../lib/server/config";
 import { gatewayFetch, gaveUpWaiting } from "../../../lib/server/gateway-fetch";
 import { readLimitedBody } from "../../../lib/server/limited-body";
 import { requireOperatorRequestSession } from "../../../lib/server/operator-session";
 import { getMissionVaultContext, getVaultSecret } from "../../../lib/server/vault";
 
-const DEFAULT_GATEWAY_BASE = "http://127.0.0.1:8200";
-const gatewayBase = (process.env.MISSION_API_BASE_URL ?? DEFAULT_GATEWAY_BASE).trim();
+const gatewayBase = text("MISSION_API_BASE_URL");
 
 // Server-side internal service key — used for /internal/* routes that require
 // orchestrator-level auth rather than a user-facing operator key.
-const INTERNAL_SERVICE_API_KEY = (process.env.INTERNAL_SERVICE_API_KEY ?? "").trim();
+const INTERNAL_SERVICE_API_KEY = text("INTERNAL_SERVICE_API_KEY");
 
 type RouteContext = {
   params: Promise<{ path?: string[] }>;
@@ -93,7 +93,7 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
     // /internal/* routes are orchestrator-internal and require INTERNAL_SERVICE_API_KEY.
     const isInternalRoute = Array.isArray(path) && path[0] === "internal";
     const isAdminRoute = Array.isArray(path) && path[0] === "v1" && path[1] === "maintenance";
-    const adminApiKey = (process.env.ORCHESTRATOR_ADMIN_API_KEY ?? "").trim();
+    const adminApiKey = text("ORCHESTRATOR_ADMIN_API_KEY");
     const operatorKey = await getVaultSecret("OPERATOR-API-KEY");
 
     if (isAdminRoute && adminApiKey) {
@@ -182,11 +182,11 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
     if (
       injectedStaleableOperatorKey &&
       upstream.status === 401 &&
-      (INTERNAL_SERVICE_API_KEY || (process.env.ORCHESTRATOR_ADMIN_API_KEY ?? "").trim())
+      (INTERNAL_SERVICE_API_KEY || text("ORCHESTRATOR_ADMIN_API_KEY"))
     ) {
       const retryHeaders = new Headers(headers);
       const isAdminRoute = Array.isArray(path) && path[0] === "v1" && path[1] === "maintenance";
-      const adminApiKey = (process.env.ORCHESTRATOR_ADMIN_API_KEY ?? "").trim();
+      const adminApiKey = text("ORCHESTRATOR_ADMIN_API_KEY");
       const fallbackKey =
         isAdminRoute && adminApiKey ? adminApiKey : INTERNAL_SERVICE_API_KEY;
       if (fallbackKey) {

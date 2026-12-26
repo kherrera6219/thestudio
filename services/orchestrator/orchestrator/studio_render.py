@@ -15,13 +15,14 @@ import functools
 import hashlib
 import json
 import logging
-import os
 import tempfile
 import time
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
+
+from shared_runtime import config, flags
 
 from . import job_stop, sample_mode, storage_audit, studio_files, work_pools
 from . import storage_productions as sp
@@ -194,14 +195,14 @@ def _raise_for(response: Any) -> None:
 
 def default_client() -> HttpRenderClient:
     """The configured render worker, or RenderUnavailable."""
-    url = (os.getenv(RENDER_URL_ENV) or "").strip()
+    url = config.text(RENDER_URL_ENV)
     if not url:
         raise RenderUnavailable(f"{RENDER_URL_ENV} is not set; start the render-worker service")
-    return HttpRenderClient(url, api_key=(os.getenv(RENDER_KEY_ENV) or "").strip())
+    return HttpRenderClient(url, api_key=config.text(RENDER_KEY_ENV))
 
 
 def color_match_on() -> bool:
-    return os.getenv(COLOR_MATCH_ENV, "").strip().lower() not in {"0", "false", "no", "off"}
+    return flags.is_on(COLOR_MATCH_ENV)
 
 
 _key_of = studio_files.key_of

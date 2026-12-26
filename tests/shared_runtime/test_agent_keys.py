@@ -93,7 +93,7 @@ def test_production_service_auth_config_rejects_shared_mode() -> None:
 
 
 def test_production_service_auth_config_rejects_placeholder_fallback() -> None:
-    with pytest.raises(RuntimeError, match="non-placeholder SERVICE_API_KEY"):
+    with pytest.raises(RuntimeError, match="non-placeholder INTERNAL_SERVICE_API_KEY"):
         enforce_production_service_auth_config(
             environment="production",
             service_api_key="worker-key",

@@ -258,6 +258,9 @@ services:
       STUDIO_MEDIA_PROVIDER: ${STUDIO_MEDIA_PROVIDER:-gemini}
       # Tests only: lets a film made in the free sample mode be approved.
       STUDIO_ALLOW_SAMPLE_APPROVAL: ${STUDIO_ALLOW_SAMPLE_APPROVAL:-}
+      # Decisions of a person: what may go on when no model can review it.
+      STUDIO_ALLOW_PHRASE_ONLY_PROMPTS: ${STUDIO_ALLOW_PHRASE_ONLY_PROMPTS:-}
+      STUDIO_ALLOW_UNREVIEWED_QC: ${STUDIO_ALLOW_UNREVIEWED_QC:-}
       STUDIO_MONTHLY_CAP_USD: ${STUDIO_MONTHLY_CAP_USD:-}
       STUDIO_SHUTDOWN_GRACE_SECONDS: ${STUDIO_SHUTDOWN_GRACE_SECONDS:-45}
       STUDIO_JOB_LEASE_SECONDS: ${STUDIO_JOB_LEASE_SECONDS:-60}
@@ -306,6 +309,8 @@ services:
       # owner, also used for backups, restores and the limited account's rights.
       MIGRATION_POSTGRES_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-CHANGE_ME_local_dev_postgres_password_32chars}@postgres:5432/${POSTGRES_DB:-ulr}?sslmode=verify-full&sslrootcert=/run/postgres-certs/ca.crt
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-90}
       INTAKE_STREAM: missions.intake
       STATE_STREAM: missions.state
@@ -318,11 +323,17 @@ services:
       ORCHESTRATOR_API_KEYS: ${ORCHESTRATOR_API_KEYS:-}
       STUDIO_MAX_REQUEST_BYTES: ${STUDIO_MAX_REQUEST_BYTES:-2097152}
       STUDIO_MAX_SHOT_PLAN_BYTES: ${STUDIO_MAX_SHOT_PLAN_BYTES:-8388608}
-      ORCHESTRATOR_PORT: 8001
+      AGENT_SERVICE_KEY_MODE: ${AGENT_SERVICE_KEY_MODE:-shared}
       PROTOCOL_BUS_URL: ${PROTOCOL_BUS_URL:-http://protocol-bus-mcp:8090}
       PROTOCOL_BUS_API_KEY: ${PROTOCOL_BUS_API_KEY:-${MCP_API_KEY:-}}
       PROTOCOL_BUS_CONSUMER_ENABLED: ${PROTOCOL_BUS_CONSUMER_ENABLED:-true}
       LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      LLM_RETRY_BASE_SECONDS: ${LLM_RETRY_BASE_SECONDS:-1.0}
+      LLM_RETRY_BUDGET_SECONDS: ${LLM_RETRY_BUDGET_SECONDS:-120}
+      PROMPT_GUARD_BLOCK_ENABLED: ${PROMPT_GUARD_BLOCK_ENABLED:-true}
+      PROMPT_GUARD_BLOCK_LEVEL: ${PROMPT_GUARD_BLOCK_LEVEL:-high}
+      LLM_SAFETY_BLOCK_ENABLED: ${LLM_SAFETY_BLOCK_ENABLED:-false}
+      PROVIDER_PREFLIGHT_REQUIRED: ${PROVIDER_PREFLIGHT_REQUIRED:-false}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.1-terrea}
@@ -337,7 +348,7 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-tiered}
 
       GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-180}
-      GEMINI_THINKING_BUDGET: ${GEMINI_THINKING_BUDGET:--1}
+      GEMINI_GROUNDING_ENABLED: ${GEMINI_GROUNDING_ENABLED:-true}
       GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-high}
       OTEL_TRACING_ENABLED: ${OTEL_TRACING_ENABLED:-true}
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://jaeger:4318/v1/traces}
@@ -409,6 +420,8 @@ services:
       dockerfile: services/render-worker/Dockerfile
       args: *build-args
     environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
       STUDIO_MAX_REQUEST_BYTES: ${STUDIO_MAX_REQUEST_BYTES:-2097152}
       RENDER_TIMEOUT_SECONDS: ${RENDER_TIMEOUT_SECONDS:-1800}
@@ -465,7 +478,6 @@ services:
       ORCHESTRATOR_URL: http://orchestrator:8001
       REDIS_URL: rediss://:${REDIS_PASSWORD:-CHANGE_ME_local_dev_redis_password_32chars}@redis:6380/0?ssl_cert_reqs=required&ssl_ca_certs=/run/redis-certs/ca.crt
       INTAKE_STREAM: missions.intake
-      MAX_STREAM_LEN: 20000
       API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-120}
       # Read-only methods get their own budget so dashboard polling cannot
       # starve mission creation. Writes keep the tighter limit above.
@@ -478,11 +490,15 @@ services:
       ORCHESTRATOR_READONLY_API_KEY: ${ORCHESTRATOR_READONLY_API_KEY:-}
       ORCHESTRATOR_API_KEYS: ${ORCHESTRATOR_API_KEYS:-}
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
       OIDC_SHARED_SECRET: ${OIDC_SHARED_SECRET:-}
       OIDC_REQUIRED_ROLE: ${OIDC_REQUIRED_ROLE:-mutate}
+      OIDC_OPERATOR_ROLE: ${OIDC_OPERATOR_ROLE:-observe}
+      OIDC_ENFORCE_OPERATOR_ROUTES: ${OIDC_ENFORCE_OPERATOR_ROUTES:-true}
       OIDC_ROLE_CLAIMS: ${OIDC_ROLE_CLAIMS:-roles,role,permissions}
       OIDC_SCOPE_CLAIMS: ${OIDC_SCOPE_CLAIMS:-scope,scp}
       OIDC_ALLOWED_ALGORITHMS: ${OIDC_ALLOWED_ALGORITHMS:-RS256,HS256}
@@ -498,7 +514,9 @@ services:
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:${MISSION_CONTROL_HOST_PORT:-3200},http://127.0.0.1:${MISSION_CONTROL_HOST_PORT:-3200},http://localhost:3000,http://127.0.0.1:3000}
       # The largest request body taken; more is refused with 413 (shared_runtime/body_limit.py).
       STUDIO_MAX_REQUEST_BYTES: ${STUDIO_MAX_REQUEST_BYTES:-2097152}
-      API_GATEWAY_PORT: 8000
+      # Waits for steps that ask a model, and for media.
+      GATEWAY_STUDIO_TIMEOUT_SECONDS: ${GATEWAY_STUDIO_TIMEOUT_SECONDS:-600}
+      GATEWAY_MEDIA_TIMEOUT_SECONDS: ${GATEWAY_MEDIA_TIMEOUT_SECONDS:-120}
       OTEL_TRACING_ENABLED: ${OTEL_TRACING_ENABLED:-true}
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://jaeger:4318/v1/traces}
       OTEL_SAMPLING_RATIO: ${OTEL_SAMPLING_RATIO:-0.1}
@@ -545,6 +563,8 @@ services:
       MAX_MESSAGE_BYTES: 1048576
       MCP_API_KEY: ${MCP_API_KEY:-}
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes: *redis-client-certs
     depends_on:
       redis:
@@ -579,7 +599,9 @@ services:
       args: *build-args
     environment:
       API_GATEWAY_URL: http://api-gateway:8000
-      DASHBOARD_PORT: 8080
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
       api-gateway:
         condition: service_healthy
@@ -605,6 +627,8 @@ services:
       context: ../apps/mission-control
       args: *build-args
     environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      STUDIO_STRICT_SETTINGS: ${STUDIO_STRICT_SETTINGS:-}
       NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_GATEWAY_HOST_PORT:-8200}
       MISSION_API_BASE_URL: http://api-gateway:8000
       INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY:-}

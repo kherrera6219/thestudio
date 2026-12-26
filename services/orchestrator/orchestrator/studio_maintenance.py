@@ -16,13 +16,14 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
-import os
 import threading
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Final
+
+from shared_runtime import config
 
 from . import (
     idempotency,
@@ -36,7 +37,6 @@ from . import (
     studio_storage,
     work_pools,
 )
-from .job_fence import seconds
 from .studio import storage_policy
 
 LOGGER = logging.getLogger(__name__)
@@ -133,11 +133,11 @@ _TASKS: Final[tuple[Task, ...]] = (
 
 
 def start_delay_s() -> float:
-    return seconds("STUDIO_UPKEEP_DELAY_SECONDS", 180, 0)
+    return config.number("STUDIO_UPKEEP_DELAY_SECONDS")
 
 
 def is_on() -> bool:
-    return os.getenv("STUDIO_UPKEEP", "").strip().lower() not in {"0", "off", "false", "no"}
+    return config.flag("STUDIO_UPKEEP")
 
 
 # ---------------------------------------------------------------------------

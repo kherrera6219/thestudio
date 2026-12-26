@@ -1,0 +1,32 @@
+{
+  "about": "What a value is told to be, or null when it is fine. Both checkers must agree: tests/shared_runtime/test_config.py and apps/mission-control/app/lib/settings-check.test.ts.",
+  "values": [
+    ["ENVIRONMENT", "live", "ENVIRONMENT is \"live\": it must be one of development, desktop, staging, production. Counted as production, the strictest."],
+    ["ENVIRONMENT", "Prod", null],
+    ["OPERATOR_SESSION_BYPASS", "maybe", "OPERATOR_SESSION_BYPASS is \"maybe\": it must be on or off. The default is used (off)."],
+    ["OPERATOR_SESSION_BYPASS", " YES ", null],
+    ["MISSION_CONTROL_SESSION_SECURE", "x", "MISSION_CONTROL_SESSION_SECURE is \"x\": it must be on or off. The default is used (not set)."],
+    ["STUDIO_COMPARE_TAKES", "ALL", null],
+    ["STUDIO_COMPARE_TAKES", "sometimes", "STUDIO_COMPARE_TAKES is \"sometimes\": it must be one of off, sample, all. The default is used (off)."],
+    ["STUDIO_MAX_REQUEST_BYTES", "0", "STUDIO_MAX_REQUEST_BYTES is \"0\": it must be 1 or more. The default is used (2097152)."],
+    ["STUDIO_MAX_REQUEST_BYTES", "1_000", "STUDIO_MAX_REQUEST_BYTES is \"1_000\": it must be a whole number. The default is used (2097152)."],
+    ["VAULT_SLOT_TTL_DAYS", "0.5", "VAULT_SLOT_TTL_DAYS is \"0.5\": it must be 1 or more. 1 is used."],
+    ["OTEL_SAMPLING_RATIO", "10", "OTEL_SAMPLING_RATIO is \"10\": it must be from 0 to 1. 1 is used."],
+    ["OTEL_SAMPLING_RATIO", ".5e0", null],
+    ["OTEL_SAMPLING_RATIO", "1e999", "OTEL_SAMPLING_RATIO is \"1e999\": it must be a number. The default is used (0.1)."],
+    ["STUDIO_RATES_JSON", "[1]", "STUDIO_RATES_JSON is \"[1]\": it must be a JSON object. The default is used (not set)."],
+    ["STUDIO_RATES_JSON", "{\"voice\": 1}", null],
+    ["STUDIO_MONTHLY_CAP_USD", "$1,500.50", null],
+    ["STUDIO_MONTHLY_CAP_USD", "lots", "STUDIO_MONTHLY_CAP_USD is \"lots\": it must be an amount in USD, like 200. Nothing is generated until it is fixed."],
+    ["API_GATEWAY_URL", "ftp://me:hush@host", "API_GATEWAY_URL is \"ftp://me:***@host\": it must be an address that starts with http:// or https://. The default is used (http://api-gateway:8000)."],
+    ["INTERNAL_SERVICE_API_KEY", "anything", null]
+  ],
+  "names": [
+    ["STUDIO_MONTLY_CAP_USD", "STUDIO_MONTLY_CAP_USD: theStudio has no setting of this name. Did you mean STUDIO_MONTHLY_CAP_USD?"],
+    ["STUDIO_SOMETHING_ELSE_ENTIRELY", "STUDIO_SOMETHING_ELSE_ENTIRELY: theStudio has no setting of this name. It has no effect."],
+    ["STUDIO_MODE", "STUDIO_MODE: nothing reads it since 2.5.0. Remove it."],
+    ["STUDIO_01_PRODUCER_SERVICE_API_KEY", null],
+    ["STUDIO_JOB_LEASE_SECONDS", null],
+    ["OTHER_PROGRAM", null]
+  ]
+}

@@ -15,6 +15,8 @@ import { desktopTlsMounts } from "./tls-certs";
 import { runCommand, type RunOptions, type RunResult } from "./run-command";
 import { composeSecrets, protectSecrets, readBackendEnv, type SecretCipher } from "./secrets";
 import { replaceKnownPasswords } from "./service-passwords";
+import { upgradeSettings } from "./settings-upgrade";
+import { sentence, settingProblems } from "../app/lib/settings-check";
 import { clearPlaybackCopies, exportSource, playbackCopy, saveExport, saveVideo, videoSource } from "./video-files";
 import { generateEnvFile, releaseModelDefaults, upsertEnvValues, type LlmProviderKeys } from "./env-generator";
 import {
@@ -557,6 +559,10 @@ async function ensureBackendConfigured(): Promise<string | null> {
     stepReport("configure", "Generated a private configuration with fresh secrets.", 0.5);
   }
 
+  // First, so that the copies an upgrade keeps hold no readable keys.
+  protectBackendKeys(envPath, templatePath);
+  if (fs.existsSync(templatePath)) upgradeBackendSettings(envPath, templatePath);
+
   const tlsMounts = desktopTlsMounts(app.getPath("userData"));
   // Delivered production output lives with the user's data, not in the install
   // folder: the uninstaller removes that folder (taking the output with it),
@@ -589,8 +595,30 @@ async function ensureBackendConfigured(): Promise<string | null> {
     if (renewed.length) logLine(`new random passwords for: ${renewed.join(", ")}`);
   }
   protectBackendKeys(envPath, templatePath);
+  for (const problem of settingProblems(readBackendEnv(envPath, secretCipher))) logLine(`setting ${sentence(problem)}`);
   stepReport("configure", "Configuration ready.", 1);
   return envPath;
+}
+
+/** Brings the settings file of an older version up to date. The studio starts either way. */
+function upgradeBackendSettings(envPath: string, templatePath: string): void {
+  try {
+    const { added, removed, environment } = upgradeSettings({
+      envPath, templatePath, cipher: secretCipher, version: app.getVersion(),
+    });
+    if (added.length) logLine(`new settings with their default: ${added.join(", ")}`);
+    if (removed.length) logLine(`settings nothing reads any more, taken out: ${removed.join(", ")}`);
+    if (environment) logLine("ENVIRONMENT is now desktop");
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    logLine(`could not bring the settings file up to date: ${reason}`);
+    void dialog.showMessageBox({
+      type: "warning",
+      title: "The settings file was not updated",
+      message: "theStudio could not add this version's new settings to its settings file. It starts with the file as it was.",
+      detail: `Your films, keys and settings are not changed. The app tries again at its next start.\n\nFile: ${envPath}\nReason: ${reason}`,
+    });
+  }
 }
 
 /** Encrypts the keys in backend.env with the Windows account. The studio starts either way. */

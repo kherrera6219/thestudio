@@ -47,7 +47,7 @@ GATEWAY: dict[str, str] = {
     "public": f"{DOCS} GET /   GET /health   GET /readyz   GET /metrics",
     "read": f"""
         GET /v1/operations/summary   GET /v1/operations/agents   GET /v1/operations/events
-        GET /v1/operations/agent-events   GET /v1/operations/agent-integrations
+        GET /v1/operations/agent-events   GET /v1/operations/agent-integrations   GET /v1/operations/settings
         GET /v1/operations/alerts   GET /v1/stream/state
         GET /v1/productions   GET {P}   GET {P}/masters   GET {P}/masters/{{asset_id}}/provenance
         GET {P}/assets   GET {P}/assets/{{asset_id}}/content   GET {P}/changes   GET {P}/produce
@@ -81,7 +81,7 @@ ORCHESTRATOR: dict[str, str] = {
     "internal": f"""
         GET /internal/broker/provider-health   POST /internal/agents/heartbeat
         GET /internal/prompt-registry   GET /internal/operations/summary
-        GET /internal/operations/agents   GET /internal/operations/agent-integrations
+        GET /internal/operations/agents   GET /internal/operations/agent-integrations   GET /internal/operations/settings
         GET /internal/operations/events   GET /internal/operations/agent-events
         GET /internal/operations/alerts
         GET /internal/productions   GET {Q}   GET {Q}/assets   GET {Q}/shots/{{shot_id}}/takes

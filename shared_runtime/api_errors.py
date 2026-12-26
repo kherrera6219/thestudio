@@ -25,7 +25,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from shared_runtime.audit_identity import clean_request_id
+from .audit_identity import clean_request_id
 
 
 @dataclass(frozen=True)

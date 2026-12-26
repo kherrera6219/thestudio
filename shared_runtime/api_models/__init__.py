@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Final
 
+from ..settings_report import SettingsReport
 from . import operations as ops
 from . import productions as prod
 from . import studio
@@ -80,6 +81,7 @@ ANSWERS: Final[dict[str, Any]] = {
     "GET /v1/operations/agent-integrations": ops.CrewIntegrations,
     "GET /v1/operations/events": list[ops.ActivityEvent],
     "GET /v1/operations/agent-events": list[ops.CrewEvent],
+    "GET /v1/operations/settings": SettingsReport,
     "GET /v1/operations/alerts": list[ops.Alert],
     "POST /v1/operations/alerts/{alert_id}/state": ops.AlertState,
     # Maintenance

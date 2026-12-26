@@ -244,7 +244,15 @@ PR 10e.
 - Request bodies are limited to 2 MB (`shared_runtime/body_limit.py`); a route that needs more
   names its own limit.
 - Start from `.env.example`; never commit secrets or real API keys.
-- Outside development the services refuse default passwords (`shared_runtime/known_secrets.py`).
+- Every setting is defined once, in `shared_runtime/settings_catalog.py`, and read with
+  `shared_runtime/config.py` (the console: `app/lib/server/config.ts`); `os.getenv` or `process.env`
+  elsewhere fails the tests. After a change run `python scripts/generate_settings_docs.py`, and pass
+  the setting on in `deploy/docker-compose.yaml` when it should count in Docker. A setting that goes
+  moves to `RETIRED` there; the desktop app then takes it out of installed files.
+- A temporary on/off switch goes into `shared_runtime/flags.py` with an owner and an end date.
+- Ask `shared_runtime/environments.py` where the code runs; never compare `ENVIRONMENT` yourself.
+- In staging and production the services refuse default passwords (`shared_runtime/known_secrets.py`);
+  in the desktop app, which must never lock the person out, they warn.
   Add a new password setting there, to `.env.example` as `CHANGE_ME_…`, and to `SECRET_FAMILY_BY_VAR`
   (`electron/env-generator.ts`) when it is in more than one setting. The database follows its
   settings at each start (`deploy/postgres/owner-password.sh`).

@@ -27,6 +27,8 @@ ENV = {
     "INTERNAL_SERVICE_API_KEY": GOOD,
     "RATE_LIMIT_HMAC_KEY": GOOD,
     "MCP_API_KEY": GOOD,
+    "RENDER_WORKER_API_KEY": GOOD,
+    "APPROVAL_HMAC_SECRET": GOOD,
     "ORCHESTRATOR_API_KEYS": f"{GOOD}=mutate,read",
 }
 MODULES = {
@@ -83,7 +85,7 @@ def test_staging_counts_as_outside_development() -> None:
     for environment in ("production", "staging", "Prod "):
         with pytest.raises(RuntimeError, match="A_KEY"):
             known_secrets.refuse_known(environment, {"A_KEY": "changeme", "B_KEY": GOOD})
-    for environment in ("development", "", "local", "TEST"):
+    for environment in ("development", "", "local", "TEST", "desktop"):
         known_secrets.refuse_known(environment, {"A_KEY": "changeme"})
 
 

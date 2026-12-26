@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import re
 from typing import Any
 from urllib.parse import urlparse
@@ -11,7 +10,7 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import HTTPException, Response
 
-from shared_runtime import api_errors
+from shared_runtime import api_errors, config
 from shared_runtime.api_error_answers import ApiProblem
 
 from . import caller, settings
@@ -165,7 +164,7 @@ def _is_internal_object_store_url(location: str) -> bool:
     target_host = parsed.hostname.lower()
     target_port = parsed.port or (443 if parsed.scheme == "https" else 80)
 
-    configured = (os.getenv("OBJECT_STORAGE_ENDPOINT") or "").strip()
+    configured = config.text("OBJECT_STORAGE_ENDPOINT", default="")
     if configured:
         cfg_parsed = urlparse(configured)
         cfg_host = (cfg_parsed.hostname or "").lower()
@@ -178,7 +177,7 @@ def _is_internal_object_store_url(location: str) -> bool:
 
 async def get_internal(path: str, *, params: dict[str, Any] | None = None) -> Any:
     internal_key = require_internal_service_api_key()
-    proxy_timeout = max(1.0, float(os.getenv("GATEWAY_INTERNAL_TIMEOUT_SECONDS", "10.0") or 10.0))
+    proxy_timeout = config.number("GATEWAY_INTERNAL_TIMEOUT_SECONDS")
     try:
         async with create_internal_client(timeout=proxy_timeout) as client:
             response = await client.get(

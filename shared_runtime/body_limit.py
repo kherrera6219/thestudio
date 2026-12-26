@@ -1,6 +1,6 @@
 """Refuse a request whose body is too large, before anything reads it into memory.
 
-Pure ASGI middleware on the standard library only, so that every service can use it. A declared
+Pure ASGI middleware without other packages, so that every service can use it. A declared
 ``Content-Length`` over the limit is refused at once. Otherwise the bytes are counted as they
 pass, so a chunked request, or one that lies about its length, is cut off at the limit. Nothing
 is kept: what fits goes straight on to the service.
@@ -11,12 +11,12 @@ Most requests are small JSON. A path that takes more names its own limit in ``la
 from __future__ import annotations
 
 import asyncio
-import os
 import re
 from collections.abc import Awaitable, Callable, MutableMapping, Sequence
 from typing import Any
 
-from shared_runtime import api_errors
+from . import api_errors, config
+from .settings_catalog import SETTINGS
 
 type Scope = MutableMapping[str, Any]
 type Message = MutableMapping[str, Any]
@@ -24,7 +24,7 @@ type Receive = Callable[[], Awaitable[Message]]
 type Send = Callable[[Message], Awaitable[None]]
 type App = Callable[[Scope, Receive, Send], Awaitable[None]]
 
-DEFAULT_MAX_REQUEST_BYTES = 2 * 1024 * 1024
+DEFAULT_MAX_REQUEST_BYTES = int(SETTINGS["STUDIO_MAX_REQUEST_BYTES"].default)
 # How much of a refused body, and for how long, is still read and thrown away. A client that is
 # cut off while it sends sees a broken connection instead of the answer.
 DRAIN_BYTES = 32 * 1024 * 1024
@@ -35,18 +35,9 @@ class BodyTooLarge(Exception):
     """The body went over the limit while it was being read."""
 
 
-def bytes_setting(name: str, default: int) -> int:
-    """A size from the environment; the default when it is missing, not a number or not above 0."""
-    try:
-        value = int(os.getenv(name, "") or default)
-    except ValueError:
-        return default
-    return value if value > 0 else default
-
-
 def max_request_bytes() -> int:
     """What a request may hold unless its path says otherwise (``STUDIO_MAX_REQUEST_BYTES``)."""
-    return bytes_setting("STUDIO_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES)
+    return config.integer("STUDIO_MAX_REQUEST_BYTES")
 
 
 def shown_size(size: int) -> str:

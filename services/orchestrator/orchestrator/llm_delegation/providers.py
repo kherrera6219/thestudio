@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import logging
-import os
 import time
 from typing import Any, cast
 
+from shared_runtime import config
 from shared_runtime.pii_guard import redact_pii
 from shared_runtime.prompt_guard import check_prompt
 
@@ -182,7 +182,7 @@ def _fallback_route(recommendation: dict[str, Any], provider: str, model: str) -
         return "", ""
     # A provider pinned with LLM_PROVIDER is the only one set up on purpose. Another one
     # would fail too, and its failures would open the breaker for everyone.
-    pinned = os.getenv("LLM_PROVIDER", "").strip().lower()
+    pinned = config.choice("LLM_PROVIDER")
     if pinned not in {"", "auto", fallback_provider}:
         return "", ""
     return fallback_provider, fallback_model

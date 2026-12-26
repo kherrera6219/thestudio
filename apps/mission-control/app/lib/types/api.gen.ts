@@ -406,6 +406,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operations/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Operations Settings
+         * @description The environment, settings that can't be used, and the temporary switches.
+         */
+        get: operations["get_operations_settings_v1_operations_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operations/summary": {
         parameters: {
             query?: never;
@@ -3754,6 +3774,54 @@ export interface components {
             status: string;
         };
         /**
+         * SettingsProblem
+         * @description A setting that is not used as it was written.
+         */
+        SettingsProblem: {
+            /** Name */
+            name: string;
+            /** Problem */
+            problem: string;
+            /** Services */
+            services: string[];
+            /** Used */
+            used: string;
+            /** Value */
+            value: string | null;
+        };
+        /**
+         * SettingsReport
+         * @description The state of the settings.
+         */
+        SettingsReport: {
+            /** Environment */
+            environment: string;
+            /** Problems */
+            problems: components["schemas"]["SettingsProblem"][];
+            /** Strict */
+            strict: boolean;
+            /** Switches */
+            switches: components["schemas"]["SettingsSwitch"][];
+        };
+        /**
+         * SettingsSwitch
+         * @description One temporary switch.
+         */
+        SettingsSwitch: {
+            /** Default */
+            default: boolean;
+            /** Ends */
+            ends: string;
+            /** Name */
+            name: string;
+            /** On */
+            on: boolean;
+            /** Owner */
+            owner: string;
+            /** Purpose */
+            purpose: string;
+        };
+        /**
          * ShootDecision
          * @description Something that waits for a person: a rejected or missing picture, or a refused shot.
          */
@@ -5525,6 +5593,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityEvent"][];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_operations_settings_v1_operations_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsReport"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */

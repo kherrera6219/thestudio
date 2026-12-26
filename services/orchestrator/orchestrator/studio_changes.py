@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import asyncio
 import functools
-import os
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
+
+from shared_runtime import config
 
 from . import (
     storage_audit,
@@ -128,7 +129,7 @@ class _Pricer:
         self.registry = registry
         self.brief = brief
         self.mode = studio_takes.comparison_mode(production)
-        self.routes = routing.parse_routes(os.getenv(studio_takes.ROUTES_ENV, ""))
+        self.routes = routing.parse_routes(config.text(studio_takes.ROUTES_ENV))
         self.first = {str(s["shots"][0]["id"]) for s in plan if s.get("shots")}
         self.kinds = set(registry.configured_kinds())
 

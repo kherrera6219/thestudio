@@ -22,11 +22,12 @@ The base URL, model and output format are configurable
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from typing import Final
 
 import httpx
+
+from shared_runtime import config
 
 from ..media_providers import (
     MediaKind,
@@ -39,9 +40,6 @@ from ..media_providers import (
 from .ordering import error_for, send_order
 
 PROVIDER: Final[str] = "elevenlabs"
-DEFAULT_BASE_URL: Final[str] = "https://api.elevenlabs.io/v1"
-DEFAULT_SFX_MODEL: Final[str] = "eleven_text_to_sound_v3"
-DEFAULT_FORMAT: Final[str] = "mp3_44100_128"
 MIN_SECONDS: Final[float] = 0.5
 MAX_SECONDS: Final[float] = 30.0
 DEFAULT_PROMPT_INFLUENCE: Final[float] = 0.4
@@ -61,15 +59,15 @@ ClientFactory = Callable[[], httpx.AsyncClient]
 
 
 def base_url() -> str:
-    return (os.getenv("STUDIO_ELEVENLABS_BASE_URL", "").strip() or DEFAULT_BASE_URL).rstrip("/")
+    return config.text("STUDIO_ELEVENLABS_BASE_URL").rstrip("/")
 
 
 def sfx_model() -> str:
-    return os.getenv("STUDIO_ELEVENLABS_SFX_MODEL", "").strip() or DEFAULT_SFX_MODEL
+    return config.text("STUDIO_ELEVENLABS_SFX_MODEL")
 
 
 def output_format() -> str:
-    return os.getenv("STUDIO_ELEVENLABS_SFX_FORMAT", "").strip() or DEFAULT_FORMAT
+    return config.text("STUDIO_ELEVENLABS_SFX_FORMAT")
 
 
 def effect_seconds(seconds: float | None) -> float:

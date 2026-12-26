@@ -19,10 +19,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Final, cast
+
+from shared_runtime import config
 
 from . import sample_mode, studio_intake
 from .studio import rights
@@ -117,25 +118,22 @@ async def with_vault[T](vault: dict[str, str] | None, coro_fn: Callable[[], Awai
 
 def provider_name() -> str:
     """The media provider chosen in settings (``STUDIO_MEDIA_PROVIDER``)."""
-    value = os.getenv(PROVIDER_ENV, "gemini").strip().lower() or "gemini"
-    return value if value in SUPPORTED_PROVIDERS else "gemini"
+    return config.choice(PROVIDER_ENV)
 
 
 def gemini_key(vault: dict[str, str] | None) -> str:
     """The Gemini key for this request: the vault first, then the environment."""
-    return str((vault or {}).get("gemini_api_key") or os.getenv("GEMINI_API_KEY", "")).strip()
+    return str((vault or {}).get("gemini_api_key") or config.text("GEMINI_API_KEY")).strip()
 
 
 def xai_key(vault: dict[str, str] | None) -> str:
     """The xAI key for this request: the vault first, then the environment."""
-    return str((vault or {}).get("xai_api_key") or os.getenv("XAI_API_KEY", "")).strip()
+    return str((vault or {}).get("xai_api_key") or config.text("XAI_API_KEY")).strip()
 
 
 def elevenlabs_key(vault: dict[str, str] | None) -> str:
     """The ElevenLabs key for this request: the vault first, then the environment."""
-    return str(
-        (vault or {}).get("elevenlabs_api_key") or os.getenv("ELEVENLABS_API_KEY", "")
-    ).strip()
+    return str((vault or {}).get("elevenlabs_api_key") or config.text("ELEVENLABS_API_KEY")).strip()
 
 
 async def _sample_clip(clip: dict[str, Any]) -> bytes:
@@ -196,7 +194,7 @@ def providers_snapshot() -> dict[str, Any]:
     from .studio.providers.gemini import DEFAULT_MODELS, model_for, model_warnings
 
     name = provider_name()
-    xai_ready = name == "gemini" and bool(os.getenv("XAI_API_KEY", "").strip())
+    xai_ready = name == "gemini" and bool(config.text("XAI_API_KEY"))
     rates = studio_intake.studio_rates()
     stand_in = SampleProvider.model if name == sample_mode.SAMPLE else "placeholder"
     models = (
@@ -209,7 +207,7 @@ def providers_snapshot() -> dict[str, Any]:
         "models": models,
         "model_warnings": model_warnings() if name == "gemini" else [],
         "unconfigured_kinds": [k.value for k in MediaKind if k.value not in models],
-        "key_in_environment": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        "key_in_environment": bool(config.text("GEMINI_API_KEY")),
         "video_providers": (
             [
                 {"provider": "gemini", "model": model_for(MediaKind.VIDEO), "default": True},
@@ -229,14 +227,14 @@ def providers_snapshot() -> dict[str, Any]:
                 "provider": "elevenlabs",
                 "model": elevenlabs.sfx_model(),
                 "needs": "an ElevenLabs key in the vault (elevenlabs_api_key) or ELEVENLABS_API_KEY",
-                "key_in_environment": bool(os.getenv("ELEVENLABS_API_KEY", "").strip()),
+                "key_in_environment": bool(config.text("ELEVENLABS_API_KEY")),
                 "terms": PROVIDER_TERMS["elevenlabs"],
             }
             if name == "gemini"
             else None
         ),
-        "video_routes": routing.parse_routes(os.getenv("STUDIO_VIDEO_ROUTES", "")),
-        "compare_takes": routing.compare_mode(os.getenv("STUDIO_COMPARE_TAKES", "")),
+        "video_routes": routing.parse_routes(config.text("STUDIO_VIDEO_ROUTES")),
+        "compare_takes": routing.compare_mode(config.choice("STUDIO_COMPARE_TAKES")),
         "rates": {
             "video_per_second": rates.video_per_second,
             "xai_video_per_second": rates.xai_video_per_second,
@@ -278,7 +276,7 @@ def phrase_only_allowed() -> bool:
     """
     if provider_name() in FREE_PROVIDERS:
         return True
-    return os.getenv(PHRASE_ONLY_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+    return config.flag(PHRASE_ONLY_ENV)
 
 
 def _blocks(review: rights.RightsReview) -> bool:

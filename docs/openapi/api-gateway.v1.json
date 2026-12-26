@@ -7587,6 +7587,124 @@
         "title": "ServiceName",
         "type": "object"
       },
+      "SettingsProblem": {
+        "description": "A setting that is not used as it was written.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Services",
+            "type": "array"
+          },
+          "used": {
+            "title": "Used",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "services",
+          "name",
+          "value",
+          "problem",
+          "used"
+        ],
+        "title": "SettingsProblem",
+        "type": "object"
+      },
+      "SettingsReport": {
+        "description": "The state of the settings.",
+        "properties": {
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "strict": {
+            "title": "Strict",
+            "type": "boolean"
+          },
+          "switches": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsSwitch"
+            },
+            "title": "Switches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "environment",
+          "strict",
+          "problems",
+          "switches"
+        ],
+        "title": "SettingsReport",
+        "type": "object"
+      },
+      "SettingsSwitch": {
+        "description": "One temporary switch.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "boolean"
+          },
+          "ends": {
+            "title": "Ends",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "on",
+          "default",
+          "purpose",
+          "owner",
+          "ends"
+        ],
+        "title": "SettingsSwitch",
+        "type": "object"
+      },
       "ShootDecision": {
         "description": "Something that waits for a person: a rejected or missing picture, or a refused shot.",
         "properties": {
@@ -11323,6 +11441,107 @@
           }
         ],
         "summary": "Get Operations Events",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/v1/operations/settings": {
+      "get": {
+        "description": "The environment, settings that can't be used, and the temporary switches.",
+        "operationId": "get_operations_settings_v1_operations_settings_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Missing or invalid X-API-Key header."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "API key lacks the required role for this operation."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get Operations Settings",
         "tags": [
           "operations"
         ]

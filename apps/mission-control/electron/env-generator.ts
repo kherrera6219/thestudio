@@ -171,9 +171,12 @@ export function upsertEnvValues(envPath: string, values: Record<string, string>)
   });
   while (updated.length && updated[updated.length - 1] === "") updated.pop();
   for (const key of pending) updated.push(`${key}=${values[key]}`);
-  // Never half a file: it holds the only readable copy of the database's password.
+  writeEnvFile(envPath, updated.join(newline) + newline);
+}
+
+/** Never half a file: it holds the only readable copy of the database's password. */
+export function writeEnvFile(envPath: string, text: string): void {
   const partial = `${envPath}.partial`;
-  const text = updated.join(newline) + newline;
   fs.writeFileSync(partial, text, { mode: 0o600, flush: true });
   try {
     fs.renameSync(partial, envPath);

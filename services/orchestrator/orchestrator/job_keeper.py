@@ -24,8 +24,10 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any, Final
 
+from shared_runtime import config
+
 from . import job_stop, storage_jobs
-from .job_fence import Job, current_job, seconds
+from .job_fence import Job, current_job
 from .spend_settling import finish
 from .studio import activity
 
@@ -42,15 +44,15 @@ STOP_POLL_S: Final[float] = 2.0
 
 
 def heartbeat_s() -> float:
-    return seconds("STUDIO_JOB_HEARTBEAT_SECONDS", 10, 0.1)
+    return config.number("STUDIO_JOB_HEARTBEAT_SECONDS")
 
 
 def sweep_s() -> float:
-    return seconds("STUDIO_JOB_SWEEP_SECONDS", 15, 0.1)
+    return config.number("STUDIO_JOB_SWEEP_SECONDS")
 
 
 def grace_s() -> float:
-    return seconds("STUDIO_SHUTDOWN_GRACE_SECONDS", 45, 0)
+    return config.number("STUDIO_SHUTDOWN_GRACE_SECONDS")
 
 
 def _running_loop() -> asyncio.AbstractEventLoop | None:

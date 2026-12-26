@@ -17,10 +17,11 @@ import asyncio
 import base64
 import functools
 import logging
-import os
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+
+from shared_runtime import config
 
 from . import (
     job_stop,
@@ -61,7 +62,7 @@ def unreviewed_allowed() -> bool:
 
     if studio_generation.provider_name() in studio_generation.FREE_PROVIDERS:
         return True
-    return os.getenv(UNREVIEWED_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+    return config.flag(UNREVIEWED_ENV)
 
 
 def _clips_by_shot(

@@ -13,31 +13,12 @@
  */
 import fs from "fs";
 
+import { isKnownPassword } from "../app/lib/settings-check";
 import { SECRET_FAMILY_BY_VAR, randomSecret, upsertEnvValues } from "./env-generator";
 import { parseEnvText } from "./factory-stack";
 import { isProtectedKey, keysAreReadable, readBackendEnv, type SecretCipher } from "./secrets";
 
 const PLACEHOLDER = /CHANGE_?ME[A-Za-z0-9_+]*/i;
-
-/** The same list as shared_runtime/known_secrets.py; a test compares them. */
-export const KNOWN_PASSWORDS: readonly string[] = [
-  "admin",
-  "changeme",
-  "minioadmin",
-  "minioadmin123",
-  "password",
-  "postgres",
-  "ratelimit-default",
-  "redis",
-  "secret",
-  "ci-internal-service-key",
-  "ci-admin-key",
-];
-
-export function isKnownPassword(value: string): boolean {
-  const text = value.trim();
-  return /^(change[_-]?(me|in)|ci_dev_)/i.test(text) || KNOWN_PASSWORDS.includes(text.toLowerCase());
-}
 
 /** It encrypts the saved AI keys: with another value they could not be opened. */
 const KEEP = new Set(["MISSION_CONTROL_ADMIN_KEY"]);

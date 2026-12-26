@@ -47,6 +47,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from shared_runtime import config, environments, known_secrets
 from shared_runtime.body_limit import BodyLimitMiddleware, max_request_bytes
 from shared_runtime.version import VERSION
 
@@ -54,25 +55,33 @@ from . import c2pa_sign, color, measure, sample_clip, timeline, work
 
 LOGGER = logging.getLogger(__name__)
 
+config.check_at_start("render-worker")
+config.refuse(
+    [
+        *([] if config.text("RENDER_WORKER_API_KEY") else ["RENDER_WORKER_API_KEY is not set"]),
+        *(
+            ["RENDER_SAMPLE_CLIPS makes test patterns, for sample mode only"]
+            if config.flag("RENDER_SAMPLE_CLIPS")
+            else []
+        ),
+    ]
+)
+known_secrets.refuse_known(
+    environments.current(), {"RENDER_WORKER_API_KEY": config.text("RENDER_WORKER_API_KEY")}
+)
+
 app = FastAPI(title="theStudio render worker", version=VERSION)
-
-
-def _int_env(name: str, default: int) -> int:
-    try:
-        return max(1, int(os.getenv(name, "") or default))
-    except ValueError:
-        return default
 
 
 def limits() -> dict[str, int]:
     """Configured limits (env overridable)."""
     return {
-        "max_input_bytes": _int_env("RENDER_MAX_INPUT_BYTES", 1_500_000_000),
-        "max_output_bytes": _int_env("RENDER_MAX_OUTPUT_BYTES", 2_000_000_000),
-        "timeout_s": _int_env("RENDER_TIMEOUT_SECONDS", 1800),
-        "threads": _int_env("RENDER_THREADS", 2),
+        "max_input_bytes": config.integer("RENDER_MAX_INPUT_BYTES"),
+        "max_output_bytes": config.integer("RENDER_MAX_OUTPUT_BYTES"),
+        "timeout_s": config.integer("RENDER_TIMEOUT_SECONDS"),
+        "threads": config.integer("RENDER_THREADS"),
         # Renders that may wait while one runs.
-        "queue": _int_env("RENDER_QUEUE", 4),
+        "queue": config.integer("RENDER_QUEUE"),
     }
 
 
@@ -115,7 +124,7 @@ class SampleClipRequest(BaseModel):
 
 
 def _check_key(x_api_key: str | None) -> None:
-    expected = (os.getenv("RENDER_WORKER_API_KEY") or "").strip()
+    expected = config.text("RENDER_WORKER_API_KEY")
     if expected and not hmac.compare_digest(expected, (x_api_key or "").strip()):
         raise HTTPException(status_code=401, detail="render worker key required")
 
@@ -449,15 +458,15 @@ class JobRenderRequest(BaseModel):
 def job_limits() -> dict[str, int]:
     """Staged-job limits (env overridable)."""
     return {
-        "max_file_bytes": _int_env("RENDER_MAX_INPUT_BYTES", 1_500_000_000),
-        "max_job_bytes": _int_env("RENDER_MAX_JOB_BYTES", 40_000_000_000),
-        "max_job_output_bytes": _int_env("RENDER_MAX_JOB_OUTPUT_BYTES", 20_000_000_000),
-        "ttl_s": _int_env("RENDER_JOB_TTL_SECONDS", 6 * 3600),
+        "max_file_bytes": config.integer("RENDER_MAX_INPUT_BYTES"),
+        "max_job_bytes": config.integer("RENDER_MAX_JOB_BYTES"),
+        "max_job_output_bytes": config.integer("RENDER_MAX_JOB_OUTPUT_BYTES"),
+        "ttl_s": config.integer("RENDER_JOB_TTL_SECONDS"),
     }
 
 
 def jobs_root() -> Path:
-    root = Path(os.getenv("RENDER_JOBS_DIR") or (Path(tempfile.gettempdir()) / "render-jobs"))
+    root = Path(config.text("RENDER_JOBS_DIR") or (Path(tempfile.gettempdir()) / "render-jobs"))
     root.mkdir(parents=True, exist_ok=True)
     return root
 
@@ -680,7 +689,7 @@ def _keyframes(payload: KeyframeRequest) -> dict[str, Any]:
 
 
 def sample_clips_on() -> bool:
-    return os.getenv("RENDER_SAMPLE_CLIPS", "").strip().lower() in {"1", "true", "yes", "on"}
+    return config.flag("RENDER_SAMPLE_CLIPS")
 
 
 @app.post("/sample-clip")

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { NextResponse, type NextRequest } from "next/server";
 
+import { text } from "./app/lib/server/config";
 import { contentSecurityPolicy } from "./app/lib/server/content-security-policy";
 import { getDesktopAuthToken, isOperatorSessionBypassed } from "./app/lib/server/operator-session";
 import { evaluateRequest, parseAllowedHosts } from "./app/lib/server/request-origin-guard";
@@ -23,7 +24,7 @@ export function proxy(request: NextRequest) {
     },
     {
       bypassActive: isOperatorSessionBypassed() || getDesktopAuthToken().length > 0,
-      allowedHosts: parseAllowedHosts(process.env.MISSION_CONTROL_ALLOWED_HOSTS),
+      allowedHosts: parseAllowedHosts(text("MISSION_CONTROL_ALLOWED_HOSTS")),
     },
   );
   if (!decision.ok) {

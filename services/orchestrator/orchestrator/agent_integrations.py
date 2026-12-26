@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
-import os
 from collections import Counter
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
+
+from shared_runtime import config
 
 from .agent_personas import build_agent_persona_profile
 from .agent_registry import AgentDefinition, active_roster
@@ -324,18 +325,18 @@ def _environment_route(agent_id: str, vault: Mapping[str, Any]) -> dict[str, Any
 
     Without ``LLM_PROVIDER``, OpenAI is used only when it is the one provider with a key.
     """
-    provider = os.getenv("LLM_PROVIDER", "").strip().lower()
+    provider = config.choice("LLM_PROVIDER")
     if provider not in {"openai", "gemini"}:
-        has_openai = vault.get("openai_api_key") or os.getenv("OPENAI_API_KEY", "").strip()
-        has_gemini = vault.get("gemini_api_key") or os.getenv("GEMINI_API_KEY", "").strip()
+        has_openai = vault.get("openai_api_key") or config.text("OPENAI_API_KEY")
+        has_gemini = vault.get("gemini_api_key") or config.text("GEMINI_API_KEY")
         provider = "openai" if has_openai and not has_gemini else "gemini"
     if provider == "openai":
         route = _profile_route(_AGENT_LLM_PROFILE_MAP.get(agent_id, "openai_exec"))
-        if openai_model := os.getenv("OPENAI_MODEL", "").strip():
+        if openai_model := config.text("OPENAI_MODEL"):
             route["model"] = openai_model
     else:
         route = _profile_route(_GEMINI_AGENT_PROFILE_MAP.get(agent_id, "gemini_neon_build"))
-        gemini_model = os.getenv("GEMINI_MODEL", "").strip()
+        gemini_model = config.text("GEMINI_MODEL")
         if gemini_model.lower() not in _GEMINI_TIERED_SENTINELS:
             route["model"] = gemini_model
     return route

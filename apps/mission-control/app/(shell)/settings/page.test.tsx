@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DialogProvider } from "../../components/dialog-provider";
 import type { BackupMirrorStatus } from "../../lib/electron-bridge";
-import type { MediaCleanupPreview, StudioBackup, StudioBackups, StudioProviders, StudioUpkeep, UpkeepTask } from "../../lib/api-client";
+import type { MediaCleanupPreview, SettingsCheck, StudioBackup, StudioBackups, StudioProviders, StudioUpkeep, UpkeepTask } from "../../lib/api-client";
 import { AT } from "../../lib/test/fixtures";
 import { later, refuse, serve, unreachable } from "../../lib/test/gateway";
 import { DataCarePanel } from "./data-care-panel";
@@ -70,6 +70,14 @@ const upkeep = (over: Partial<StudioUpkeep> = {}): StudioUpkeep => ({
   ...over,
 });
 
+const check = (over: Partial<SettingsCheck> = {}): SettingsCheck => ({
+  environment: "desktop",
+  strict: false,
+  problems: [],
+  switches: [{ name: "STUDIO_COLOR_MATCH", on: false, default: true, purpose: "Evens out colors.", owner: "render", ends: "2027-06-30" }],
+  ...over,
+});
+
 function settings(routes: Parameters<typeof serve>[0] = {}) {
   const server = serve({
     "GET /api/vault": { slots: [], problem: null },
@@ -78,6 +86,8 @@ function settings(routes: Parameters<typeof serve>[0] = {}) {
     "GET /v1/studio/spend": () => refuse(500, null),
     "GET /v1/maintenance/backups": backups(),
     "GET /v1/maintenance/upkeep": upkeep(),
+    "GET /v1/operations/settings": check(),
+    "GET /api/settings": { problems: [] },
     ...routes,
   });
   render(
@@ -735,5 +745,48 @@ describe("Your data", () => {
     const here = screen.getByRole("list", { name: "Stored on this PC" });
     expect(here).toHaveTextContent("Move to trash");
     expect(here).toHaveTextContent("does not bring back those you deleted for good");
+  });
+});
+
+describe("settings check", () => {
+  const found = async () => {
+    await screen.findByRole("list", { name: "Temporary switches" });
+    return panel("Settings check");
+  };
+
+  it("says when every setting is used as written, and shows the switches", async () => {
+    settings();
+    const shown = await found();
+    expect(shown.getByText("Every setting is used as it is written.")).toBeVisible();
+    expect(shown.getByText(/This is the desktop app on this PC\. It starts also with a value it can't use\./)).toBeVisible();
+    expect(shown.getByRole("heading", { name: "STUDIO_COLOR_MATCH: off" })).toBeVisible();
+    expect(shown.getByText("Normally on. Goes away after 2027-06-30.")).toBeVisible();
+  });
+
+  it("names each setting that is not, with what is used and who found it", async () => {
+    const bytes = { name: "STUDIO_MAX_REQUEST_BYTES", value: "0", problem: "it must be 1 or more", used: "the default is used (2097152)" };
+    settings({
+      "GET /v1/operations/settings": check({
+        environment: "development",
+        problems: [{ ...bytes, services: ["orchestrator", "api-gateway"] }],
+      }),
+      "GET /api/settings": {
+        problems: [
+          { ...bytes, stops: true },
+          { name: "STUDIO_TYPO", value: null, problem: "theStudio has no setting of this name", used: "it has no effect", stops: false },
+        ],
+      },
+    });
+    const items = within((await found()).getByRole("list", { name: "Settings that need a look" })).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('STUDIO_MAX_REQUEST_BYTES is "0": it must be 1 or more. The default is used (2097152).');
+    expect(items[0]).toHaveTextContent("Found by: orchestrator, api-gateway, console");
+    expect(items[1]).toHaveTextContent("STUDIO_TYPO: theStudio has no setting of this name. It has no effect.");
+    expect(screen.getByText(/From the next release a service does not start/)).toBeVisible();
+  });
+
+  it("says why it could not check", async () => {
+    settings({ "GET /v1/operations/settings": () => refuse(500, "The gateway is restarting") });
+    expect(await screen.findByText("The gateway is restarting")).toBeVisible();
   });
 });

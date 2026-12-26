@@ -17,9 +17,10 @@ from __future__ import annotations
 
 import logging
 import math
-import os
 from datetime import UTC, datetime
 from typing import Any, Final
+
+from shared_runtime import config
 
 from . import idempotency, job_stop, sample_mode
 from .job_fence import check_held
@@ -57,7 +58,7 @@ def monthly_cap() -> float | None:
     ``$1,500`` reads as 1500. A value that is not an amount counts as a cap of zero:
     a typing mistake must stop spending, never remove the limit.
     """
-    raw = os.getenv(MONTHLY_CAP_ENV, "").strip()
+    raw = config.text(MONTHLY_CAP_ENV)
     if not raw:
         return None
     try:
