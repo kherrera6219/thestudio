@@ -70,12 +70,52 @@ def test_load_policy_and_size_limits() -> None:
     )
     assert custom.retention_days == 0 and "nope" not in custom.limits_bytes
     assert custom.to_dict()["limits_mb"]["image"] == 1
-    assert rules.load_policy("not json").retention_days == 14
-    assert rules.load_policy("[1]").retention_days == 14
+    assert len(custom.problems) == 2 and default.problems == ()
     rules.check_size(custom, "image", rules.MB)
     rules.check_size(custom, "unknown", 10**12)
     with pytest.raises(rules.AssetTooLarge, match="over the 1 MB limit"):
         rules.check_size(custom, "image", rules.MB + 1)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("not json", ["is not valid JSON", '"retention_days": 14']),
+        ("[1]", ["is [1]", "must be an object"]),
+        ('{"retention_day": 90}', ['"retention_day"', "limits_mb, retention_days"]),
+        ('{"retention_days": -1}', ["retention_days is -1", "0 to 36500"]),
+        ('{"retention_days": "90"}', ['retention_days is "90"', "whole number"]),
+        ('{"retention_days": 0.5}', ["retention_days is 0.5", "whole number"]),
+        ('{"retention_days": true}', ["retention_days is true"]),
+        ('{"retention_days": null}', ["retention_days is null"]),
+        ('{"retention_days": NaN}', ["retention_days is NaN"]),
+        ('{"retention_days": 999999999}', ["retention_days is 999999999"]),
+        ('{"limits_mb": 5}', ["limits_mb is 5", "must be an object"]),
+        ('{"limits_mb": {"vidoe": 9}}', ['unknown kind "vidoe"', "image, video, voice"]),
+        ('{"limits_mb": {"video": -3}}', ["limits_mb.video is -3", "above 0"]),
+        ('{"limits_mb": {"video": 1e308}}', ["limits_mb.video is 1e+308"]),
+        ('{"limits_mb": {"video": "big"}}', ['limits_mb.video is "big"', "above 0"]),
+    ],
+)
+def test_load_policy_names_each_mistake(raw, expected) -> None:
+    policy = rules.load_policy(raw)
+    assert len(policy.problems) == 1 and policy.retention_days == 14
+    assert policy.limits_bytes == rules.StoragePolicy().limits_bytes
+    for part in (rules.POLICY_ENV, *expected):
+        assert part in policy.problems[0]
+    with pytest.raises(rules.PolicyInvalid, match="nothing was deleted"):
+        rules.require_valid(policy)
+
+
+def test_load_policy_accepts_good_settings() -> None:
+    good = rules.load_policy('{"limits_mb": {"video": 1.5}, "retention_days": 90.0}')
+    assert good.problems == () and good.retention_days == 90
+    assert good.to_dict()["problems"] == []
+    rules.require_valid(good)
+    assert rules.load_policy(" ").problems == ()
+    assert len(rules.load_policy('{"retention_days": -1, "limits_mb": {"x": 1}}').problems) == 2
+    long = rules.load_policy('{"retention_days": "%s"}' % ("9" * 500)).problems[0]
+    assert "..." in long and len(long) < 250
 
 
 def test_unused_assets_keeps_what_the_cut_needs() -> None:
@@ -297,6 +337,40 @@ def test_run_cleanup_previews_then_purges(db, storage, monkeypatch) -> None:
     )
     with pytest.raises(LookupError):
         asyncio.run(studio_storage.run_cleanup(None, "missing"))
+
+
+def test_cleanup_deletes_nothing_while_the_settings_have_a_mistake(
+    client, db, storage, monkeypatch
+) -> None:
+    pid = _locked(db)
+    deleted: list[str] = []
+    monkeypatch.setattr(object_store, "delete_object", lambda settings, key: deleted.append(key))
+    for name in ("loser", "newest"):
+        sp.record_asset(
+            None,
+            pid,
+            kind="video",
+            uri=f"s3://studio/p/{name}",
+            role="clip",
+            shot_plan_id="s1",
+        )
+    sp.update_production(None, pid, status="cancelled")
+    before = sp.list_assets(None, pid)
+    monkeypatch.setenv(studio_storage.POLICY_ENV, '{"retention_day": 90}')
+    path = f"/internal/productions/{pid}/cleanup"
+    preview = client.post(path, json={}).json()
+    assert preview["purge_count"] == 1 and '"retention_day"' in preview["policy"]["problems"][0]
+    refused = client.post(path, json={"dry_run": False})
+    assert refused.status_code == 409
+    assert "nothing was deleted" in refused.json()["detail"]
+    assert '"retention_day"' in refused.json()["detail"]
+    assert deleted == [] and sp.list_assets(None, pid) == before
+    shown = client.get("/internal/studio/providers").json()["storage_policy"]
+    assert shown["problems"] == preview["policy"]["problems"]
+    # Corrected, the same cleanup runs: the refusal also gave the production back.
+    monkeypatch.setenv(studio_storage.POLICY_ENV, '{"retention_days": 90}')
+    done = client.post(path, json={"dry_run": False})
+    assert done.status_code == 200 and deleted == ["p/loser"]
 
 
 # ---------------------------------------------------------------------------

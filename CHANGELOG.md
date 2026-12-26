@@ -14,6 +14,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 ### Closing the gates (2026-12-26)
 
 - **A production can only be delivered by approving its cut.** The internal edit route accepted `delivered` and any metadata, so it could skip the approval checks or rewrite reviews, holds and approvals. It now answers 409 for those, for `in_review`, and for masters or checked files added by hand.
+- **A mistake in `STUDIO_STORAGE_POLICY_JSON` stops media cleanup.** A typo used to fall back to the 14-day default without a word, and the cleanup then deleted. Settings and the preview now name each mistake and what is allowed.
 
 ### Code clean-up (2026-12-25)
 

@@ -19,6 +19,9 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.09 | 2.10 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Mistakes in the storage settings stop media cleanup |
+| TS-1.10 | 2.4 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Mistakes in the storage settings stop media cleanup |
+| TS-3.04 | 2.7 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Mistakes in the storage settings stop media cleanup |
 | TS-4.02 | 2.4 | 2026-12-26 | docs/STORAGE_LAYER.md | Delivery and stored decisions refused outside the approval steps |
 | TS-7.02 | 2.2 | 2026-12-26 | docs/SECURITY_COMPLIANCE_MODULE.md | Delivery and stored decisions refused outside the approval steps |
 | TS-3.03 | 2.7 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Delivery and stored decisions refused outside the approval steps |

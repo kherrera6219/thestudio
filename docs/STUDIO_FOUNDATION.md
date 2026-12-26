@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.9
-Last updated: 2026-12-25
+Document version: 2.10
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -410,6 +410,7 @@ PR 12 lands in two slices. 12a makes the episode itself:
 
 - **Size limits.** Each media kind has a size limit (image 25 MB, video 512 MB, master
   4 GB and so on), checked before a file is stored. `STUDIO_STORAGE_POLICY_JSON` changes them.
+  A mistake in it is shown in Settings and stops cleanups, so a typo cannot delete media.
 - **Cleanup.** Losing takes, superseded masters, captions, voice lines, music beds and
   thumbnails wait out a retention window (14 days) while a production is live, then a
   cleanup may delete them; a delivered or cancelled production can be cleaned at once.

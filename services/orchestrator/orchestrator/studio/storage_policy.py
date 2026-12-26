@@ -21,6 +21,7 @@ frame), so a file is deleted only when no kept asset uses it. Pure: deletion is
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -39,6 +40,9 @@ DEFAULT_LIMITS_MB: Final[dict[str, int]] = {
     "master": 4096,
 }
 DEFAULT_RETENTION_DAYS: Final[int] = 14
+MAX_RETENTION_DAYS: Final[int] = 36_500
+POLICY_ENV: Final[str] = "STUDIO_STORAGE_POLICY_JSON"
+POLICY_KEYS: Final[tuple[str, ...]] = ("limits_mb", "retention_days")
 FINISHED_STATUSES: Final[frozenset[str]] = frozenset({"delivered", "cancelled"})
 ALWAYS_KEPT_ROLES: Final[frozenset[str]] = frozenset({*REFERENCE_ROLES, "storyboard"})
 PURGED_PREFIX: Final[str] = "purged://"
@@ -49,36 +53,106 @@ class AssetTooLarge(RuntimeError):
     """A generated or rendered file is over the policy's size limit for its kind."""
 
 
+class PolicyInvalid(RuntimeError):
+    """The storage settings have a mistake, so nothing may be deleted under them."""
+
+
 @dataclass(frozen=True, slots=True)
 class StoragePolicy:
+    """The limits and retention in force, and what is wrong with the settings, if anything.
+
+    A setting that cannot be used keeps its default here, so size checks and the cleanup
+    preview still work; deleting is refused while there are ``problems``.
+    """
+
     limits_bytes: dict[str, int] = field(
         default_factory=lambda: {k: v * MB for k, v in DEFAULT_LIMITS_MB.items()}
     )
     retention_days: int = DEFAULT_RETENTION_DAYS
+    problems: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "limits_mb": {k: round(v / MB, 2) for k, v in sorted(self.limits_bytes.items())},
             "retention_days": self.retention_days,
+            "problems": list(self.problems),
         }
 
 
-def load_policy(raw: str | None) -> StoragePolicy:
-    """The policy, with ``{"limits_mb": {...}, "retention_days": n}`` overrides. Bad values are ignored."""
+def _shown(value: Any) -> str:
+    text = json.dumps(value, ensure_ascii=False)
+    return text if len(text) <= 80 else f"{text[:77]}..."
+
+
+def _finite(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
     try:
-        data = json.loads(raw) if raw and raw.strip() else {}
-    except json.JSONDecodeError:
-        data = {}
-    data = data if isinstance(data, dict) else {}
+        return math.isfinite(value)
+    except OverflowError:  # an integer too large for a float
+        return False
+
+
+def load_policy(raw: str | None) -> StoragePolicy:
+    """The policy, with ``{"limits_mb": {...}, "retention_days": n}`` overrides.
+
+    Every value that cannot be used is named in ``problems``, with what is allowed.
+    """
     limits = {k: v * MB for k, v in DEFAULT_LIMITS_MB.items()}
-    overrides = data.get("limits_mb")
-    if isinstance(overrides, dict):
-        for kind, value in overrides.items():
-            if kind in limits and isinstance(value, int | float) and value > 0:
-                limits[kind] = int(value * MB)
-    days = data.get("retention_days")
-    retention = int(days) if isinstance(days, int | float) and days >= 0 else DEFAULT_RETENTION_DAYS
-    return StoragePolicy(limits_bytes=limits, retention_days=retention)
+    if not raw or not raw.strip():
+        return StoragePolicy(limits_bytes=limits)
+    example = '{"limits_mb": {"video": 512}, "retention_days": 14}'
+    try:
+        data = json.loads(raw)
+    except (ValueError, RecursionError) as exc:
+        problem = f"{POLICY_ENV} is not valid JSON ({exc}); write it like {example}"
+        return StoragePolicy(limits_bytes=limits, problems=(problem,))
+    if not isinstance(data, dict):
+        problem = f"{POLICY_ENV} is {_shown(data)}; it must be an object like {example}"
+        return StoragePolicy(limits_bytes=limits, problems=(problem,))
+
+    problems = [
+        f"{POLICY_ENV} has an unknown setting {_shown(key)}; allowed: {', '.join(POLICY_KEYS)}"
+        for key in data
+        if key not in POLICY_KEYS
+    ]
+    overrides = data.get("limits_mb", {})
+    if not isinstance(overrides, dict):
+        problems.append(
+            f"{POLICY_ENV} limits_mb is {_shown(overrides)}; "
+            "it must be an object of sizes in MB per kind"
+        )
+        overrides = {}
+    for kind, value in overrides.items():
+        if kind not in limits:
+            problems.append(
+                f"{POLICY_ENV} limits_mb has an unknown kind {_shown(kind)}; "
+                f"allowed: {', '.join(DEFAULT_LIMITS_MB)}"
+            )
+        elif not _finite(value) or value <= 0 or not _finite(value * MB):
+            problems.append(
+                f"{POLICY_ENV} limits_mb.{kind} is {_shown(value)}; "
+                "it must be a number of MB above 0"
+            )
+        else:
+            limits[kind] = int(value * MB)
+    days = data.get("retention_days", DEFAULT_RETENTION_DAYS)
+    if not _finite(days) or days != int(days) or not 0 <= days <= MAX_RETENTION_DAYS:
+        problems.append(
+            f"{POLICY_ENV} retention_days is {_shown(days)}; "
+            f"it must be a whole number of days from 0 to {MAX_RETENTION_DAYS}"
+        )
+        days = DEFAULT_RETENTION_DAYS
+    return StoragePolicy(limits_bytes=limits, retention_days=int(days), problems=tuple(problems))
+
+
+def require_valid(policy: StoragePolicy) -> None:
+    """Raise ``PolicyInvalid`` when the settings have a mistake."""
+    if policy.problems:
+        raise PolicyInvalid(
+            "nothing was deleted, because the storage settings have a mistake: "
+            + "; ".join(policy.problems)
+        )
 
 
 def check_size(policy: StoragePolicy, kind: str, size: int) -> None:

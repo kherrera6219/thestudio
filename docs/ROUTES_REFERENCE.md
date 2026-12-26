@@ -61,7 +61,7 @@ unless noted.
 | `POST` | `/v1/productions/{production_id}/changes` | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
 | `GET` | `/v1/productions/{production_id}/status-sheet` | The status sheet the crew reads before each job: decided, done, open, next. |
 | `GET` | `/v1/productions/{production_id}/creative-record` | What a person decided about this film, in order, with dates and their own words. |
-| `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
+| `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. 409, with the reason, while `STUDIO_STORAGE_POLICY_JSON` has a mistake. |
 | `POST` | `/v1/productions/{production_id}/lock-brief` | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
 | `GET` | `/v1/productions/{production_id}/masters` | Rendered masters, newest first, with their technical check and the review history. |
 | `GET` | `/v1/productions/{production_id}/masters/{asset_id}/provenance` | A master's provenance manifest: ingredients, digests, AI label and disclosure step. |
@@ -74,7 +74,7 @@ unless noted.
 | `GET` | `/v1/stream/state` | Server-sent events: heartbeats and studio events from the Redis state stream. |
 | `GET` | `/v1/studio/benchmark` | Recent benchmark runs, newest first. |
 | `POST` | `/v1/studio/benchmark` | Write and score the fixed test briefs, store the run, compare with the last one. |
-| `GET` | `/v1/studio/providers` | The configured media provider, its models, prices and commercial-use terms. |
+| `GET` | `/v1/studio/providers` | The configured media provider, its models, prices, commercial-use terms and the media storage policy with any mistakes in it. |
 | `GET` | `/v1/studio/references` | Search earlier character and location references by name and description. |
 | `GET` | `/v1/studio/spend` | This month's settled and reserved generation spend against the monthly cap. |
 
@@ -148,7 +148,7 @@ whole chain through `/produce`.
 | `GET` | `/internal/prompt-registry` | `internal.py` | internal | Return all registered versioned prompt assets. |
 | `GET` | `/internal/studio/benchmark` | `productions/library.py` | internal | Recent benchmark runs, newest first. |
 | `POST` | `/internal/studio/benchmark` | `productions/library.py` | mutation | Write and score the fixed test briefs, store the run, compare with the last one. |
-| `GET` | `/internal/studio/providers` | `productions/generation.py` | internal | The configured media provider, its models, prices and commercial-use terms. |
+| `GET` | `/internal/studio/providers` | `productions/generation.py` | internal | The configured media provider, its models, prices, commercial-use terms and the media storage policy with any mistakes in it. |
 | `GET` | `/internal/studio/references` | `productions/library.py` | internal | Search earlier character and location references by name and description. |
 | `GET` | `/internal/studio/spend` | `productions/filming.py` | internal | This month's settled and reserved generation spend against the monthly cap. |
 | `GET` | `/livez` | `main.py` | open | Liveness probe — returns 200 as soon as the process can serve a request. |
