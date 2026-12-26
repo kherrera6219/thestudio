@@ -358,12 +358,49 @@ jobs:
             sbom.cdx.json
           if-no-files-found: error
 
+  # Runs on every event, pull requests included, with the orchestrator's own packages and
+  # nothing else, so a missing package shows here and not first in the release trust job.
+  # That job signs with this workflow's identity, so it takes the file and installs nothing.
+  model-inventory:
+    name: Agent Model Inventory
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: services/orchestrator/requirements.txt
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r services/orchestrator/requirements.txt
+
+      - name: Export agent model inventory
+        run: |
+          python scripts/export_agent_model_inventory.py \
+            --output-file reports/agent-model-inventory.json
+
+      - name: Upload agent model inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-model-inventory
+          path: reports/agent-model-inventory.json
+          if-no-files-found: error
+
   release-trust:
     name: Release Trust and Promotion Gate
     needs:
       - lint-test
       - docker-build
       - sbom
+      - model-inventory
     if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
@@ -385,6 +422,10 @@ jobs:
           fi
           if [ "${{ needs.sbom.result }}" != "success" ]; then
             echo "::error::SBOM gate result: ${{ needs.sbom.result }}"
+            failed=1
+          fi
+          if [ "${{ needs.model-inventory.result }}" != "success" ]; then
+            echo "::error::Agent Model Inventory gate result: ${{ needs.model-inventory.result }}"
             failed=1
           fi
           exit "$failed"
@@ -525,10 +566,12 @@ jobs:
             --certificate-identity-regexp "${COSIGN_IDENTITY_RE}" \
             reports/input-artifacts/sbom/sbom.spdx.json > reports/cosign/sbom.verify.txt
 
-      - name: Export agent model inventory
-        run: |
-          python scripts/export_agent_model_inventory.py \
-            --output-file reports/agent-model-inventory.json
+      - name: Download agent model inventory
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent-model-inventory
+          path: reports
+        timeout-minutes: 5
 
       - name: Download the evidence of this release's qualification run
         if: startsWith(github.ref, 'refs/tags/v')

@@ -19,6 +19,8 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-6.05 | 2.2 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Model inventory checked on pull requests; nightly spend cap race |
+| TS-6.10 | 2.3 | 2026-12-26 | docs/RELEASE_TRUST_PROMOTION_GATE.md | Model inventory checked on pull requests; nightly spend cap race |
 | TS-0.09 | 2.10 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Mistakes in the storage settings stop media cleanup |
 | TS-1.10 | 2.4 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Mistakes in the storage settings stop media cleanup |
 | TS-3.04 | 2.7 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Mistakes in the storage settings stop media cleanup |
