@@ -53,13 +53,15 @@ def initialize_app_state(app: FastAPI) -> None:
             app.state.protocol_error = None
         except ProtocolValidationError as exc:
             app.state.protocol_ready = False
-            app.state.protocol_error = str(exc)
+            app.state.protocol_error = type(exc).__name__
+            LOGGER.error("the message rules can't be used: %s", exc)
         except Exception as exc:  # pragma: no cover - deployment misconfiguration
             # A malformed/unreadable schema or topics file must not crash the
             # process at import or startup — degrade to not-ready and let the
             # self-heal loop retry so the orchestrator can still serve /health.
             app.state.protocol_ready = False
-            app.state.protocol_error = f"{type(exc).__name__}: {exc}"
+            # /health shows this; what went wrong and where stays in the log.
+            app.state.protocol_error = type(exc).__name__
             LOGGER.error("failed to load envelope validator at startup: %s", exc)
 
 
