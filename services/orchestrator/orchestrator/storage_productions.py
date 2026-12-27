@@ -894,7 +894,8 @@ def record_asset(
 def _not_in_trash(table: str) -> str:
     """For reads by a production's id that do not read the production itself."""
     return (
-        f"NOT EXISTS (SELECT 1 FROM productions gone WHERE gone.production_id = "
+        # The table is a name written in this code, never one from a request.
+        f"NOT EXISTS (SELECT 1 FROM productions gone WHERE gone.production_id = "  # nosec B608
         f"{table}.production_id AND gone.deleted_at IS NOT NULL)"
     )
 
