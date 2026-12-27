@@ -50,6 +50,13 @@ def test_the_real_world_corruption_is_rejected(env_dir, capsys) -> None:
     assert "inline-comment" in out
 
 
+def test_a_value_is_never_printed(env_dir, capsys) -> None:
+    _write(env_dir, "ENVIRONMENT=production\nSOME_API_KEYS=very-private-1#very-private-2\n")
+    assert check_env.check_env() == 1
+    out = capsys.readouterr().out
+    assert "SOME_API_KEYS contains '#'" in out and "very-private" not in out
+
+
 def test_a_clean_env_passes(env_dir) -> None:
     _write(
         env_dir,

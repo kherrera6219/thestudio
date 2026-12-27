@@ -36,6 +36,7 @@ def _script(name: str) -> Any:
 
 pins = _script("check_image_pins")
 zap = _script("prepare_zap_scan")
+zap_findings = _script("show_zap_findings")
 
 
 def _workflow(name: str) -> dict[str, Any]:
@@ -185,3 +186,30 @@ def test_the_scan_gets_the_whole_api_without_the_endless_stream() -> None:
     assert {p["name"]: p["example"] for p in production if p["in"] == "path"} == {
         "production_id": "prod-1"
     }
+
+
+def test_the_log_of_the_scan_names_the_findings_and_where_they_are() -> None:
+    def alert(risk: int, name: str) -> dict[str, object]:
+        place = {"method": "GET", "uri": "http://localhost:8200/v1/x", "attack": "' OR 1=1"}
+        return {
+            "riskcode": str(risk),
+            "riskdesc": ["Info", "Low", "Medium", "High"][risk],
+            "alert": name,
+            "count": "1",
+            "instances": [place],
+        }
+
+    report = {"site": [{"alerts": [alert(1, "small"), alert(2, "medium"), alert(3, "worst")]}]}
+    text = zap_findings.lines(report)
+    assert [line for line in text if line[0] != " "] == [
+        "High: worst (1 places)",
+        "Medium: medium (1 places)",
+    ]
+    assert "GET http://localhost:8200/v1/x" in text[1] and "OR 1=1" in text[1]
+    assert zap_findings.lines({"site": []}) == ["nothing of medium or high risk"]
+
+
+def test_the_scan_sends_its_key_only_to_this_machine() -> None:
+    for url in ("http://localhost.example.com/", "https://example.com/", "file:///etc/passwd"):
+        with pytest.raises(SystemExit, match="only for a studio on this machine"):
+            zap._call(url, "key")

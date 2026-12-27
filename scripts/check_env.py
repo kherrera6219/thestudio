@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from shared_runtime import known_secrets
 
 # Passwords between the services. The compose file has a public default for each.
-_SERVICE_PASSWORDS = (
+_SERVICE_SETTINGS = (
     "REDIS_PASSWORD",
     "POSTGRES_PASSWORD",
     "POSTGRES_APP_PASSWORD",
@@ -85,11 +85,9 @@ def _inline_comment_errors(path: Path, text: str) -> list[str]:
     for lineno, key, value in _assignments(text):
         if "#" not in value or key.endswith(_HASH_ALLOWED_SUFFIXES):
             continue
-        preview = value[:70] + ("..." if len(value) > 70 else "")
         errors.append(
             f"{path.name}:{lineno}: {key} contains '#' in its value — .env has no "
             f"inline-comment support, so the comment becomes part of the value.\n"
-            f"      got: {key}={preview}\n"
             f"      fix: move the comment to its own line above."
         )
     return errors
@@ -116,15 +114,16 @@ def _legacy_auth_mode_warnings(path: Path, text: str) -> list[str]:
     return []
 
 
-def _missing_passwords(text: str) -> list[str]:
+def _unset_names(text: str) -> list[str]:
+    """The names, never the values: what this script finds goes to the screen and to logs."""
     values = {key: value for _, key, value in _assignments(text)}
-    return [n for n in _SERVICE_PASSWORDS if not values.get(n) and not os.environ.get(n)]
+    return [n for n in _SERVICE_SETTINGS if not values.get(n) and not os.environ.get(n)]
 
 
-def _known_passwords(path: Path, text: str) -> tuple[list[str], list[str]]:
+def _weak_settings(path: Path, text: str) -> tuple[list[str], list[str]]:
     """Missing or well-known passwords: errors outside development, warnings in it."""
     values = {key: value.strip().strip("\"'") for _, key, value in _assignments(text)}
-    names = [f"{name} is not set" for name in _missing_passwords(text)]
+    names = [f"{name} is not set" for name in _unset_names(text)]
     names += [
         f"{key} is a well-known password"
         for key, value in values.items()
@@ -138,7 +137,7 @@ def _known_passwords(path: Path, text: str) -> tuple[list[str], list[str]]:
 def _fill_missing(path: Path) -> list[str]:
     """Give each missing service password a random value in the file; return their names."""
     text = path.read_text(encoding="utf-8", errors="surrogateescape")
-    names = _missing_passwords(text)
+    names = _unset_names(text)
     if not names:
         return []
     # An empty setting may stay where it is: the last one in the file counts.
@@ -186,7 +185,7 @@ def check_env(*, fill: bool = False) -> int:
         errors.extend(_inline_comment_errors(path, text))
         errors.extend(_single_token_errors(path, text))
         warnings.extend(_legacy_auth_mode_warnings(path, text))
-        known_errors, known_warnings = _known_passwords(path, text)
+        known_errors, known_warnings = _weak_settings(path, text)
         errors.extend(known_errors)
         warnings.extend(known_warnings)
 

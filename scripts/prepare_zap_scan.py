@@ -17,20 +17,22 @@ import os
 import urllib.request
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 ENDLESS = {"/v1/stream/state"}
 EXAMPLES = {"asset_id": "asset-1", "alert_id": "alert-1", "act": 1}
 
 
 def _call(url: str, key: str, body: dict[str, Any] | None = None) -> Any:
-    if not url.startswith(("http://localhost", "http://127.0.0.1")):
+    address = urlsplit(url)
+    if address.scheme != "http" or address.hostname not in {"localhost", "127.0.0.1"}:
         raise SystemExit("This scan is only for a studio on this machine.")
     request = urllib.request.Request(  # http to this machine, checked above
         url,
         data=json.dumps(body).encode() if body is not None else None,
         headers={"X-API-Key": key, "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=30) as answer:
+    with urllib.request.urlopen(request, timeout=30) as answer:  # nosec B310
         return json.load(answer)
 
 

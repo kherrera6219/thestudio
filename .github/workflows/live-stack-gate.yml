@@ -281,6 +281,10 @@ jobs:
             -e ZAP_AUTH_HEADER_SITE=localhost \
             "${ZAP_IMAGE}" zap.sh -cmd -autorun /zap/wrk/api-scan.yaml
 
+      - name: Show the findings
+        if: always() && hashFiles('reports/zap/zap-report.json') != ''
+        run: python3 scripts/show_zap_findings.py reports/zap/zap-report.json
+
       - name: Upload the scan reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
