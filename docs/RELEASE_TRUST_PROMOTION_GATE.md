@@ -1,8 +1,8 @@
 # Release Trust and Promotion Gate
 
 Document number: TS-6.10  
-Document version: 2.3  
-Last updated: 2026-12-26  
+Document version: 2.4  
+Last updated: 2026-12-27  
 Status: Canonical  
 Audience: Maintainers, release owners, and auditors
 
@@ -49,7 +49,13 @@ Define and enforce signed release-trust controls so theStudio promotions fail cl
    - `scripts/verify_release_evidence.py`
    - `.github/workflows/qualification.yml` (weekly qualification: schema validation, operator route auth matrix, qualification and DORA summaries)
 
-theFactory also fed mission-artifact and dedicated-agent canary evidence into this gate. Those scripts were removed with the software pipeline; theStudio has no production-level release evidence yet (a benchmark run of the test briefs, `studio_benchmark.py`, is the closest equivalent and is not wired into the gate).
+Each release carries `release-evidence-<version>.json`, written by `scripts/release_evidence.py` just
+before publishing: for each control, the checks of that very run with links to their logs, and the
+fingerprints of the installer and of every image. The release stops when one of these checks is
+missing or did not pass. GitHub attests the file, so `gh attestation verify` shows where it was made.
+What no machine can show is listed in it, and in [OUTSIDE_PROOF.md](OUTSIDE_PROOF.md).
+
+Film quality is not part of the gate (a benchmark run of the test briefs, `studio_benchmark.py`, is the closest equivalent and is not wired into the gate).
 
 ## Evidence Artifacts
 

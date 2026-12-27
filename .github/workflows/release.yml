@@ -329,6 +329,7 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+      actions: read
     # Configure the `production` environment in repo Settings → Environments with required
     # reviewers, so that this waits for approval once the installer has been tested.
     # See docs/OPERATIONS_RUNBOOK.md → "Release Environments & Approvals".
@@ -377,10 +378,23 @@ jobs:
           node scripts/update_feed.mjs notice "${VERSION}"
           "release/theStudio-Console-Setup-${VERSION}.exe" release/update.json
 
+      # Which check of this run shows which control. Stops here when one is missing.
+      - name: Write the evidence of this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.staging-validation.outputs.version }}
+        run: >
+          python scripts/release_evidence.py "${GITHUB_REF_NAME}"
+          --repository "${GITHUB_REPOSITORY}" --run "${GITHUB_RUN_ID}" --commit "${GITHUB_SHA}"
+          --manifest deploy/image-manifest.json --files release
+          --out "release/release-evidence-${VERSION}.json"
+
       - name: Attest where the installer was built
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: release/*.exe
+          subject-path: |
+            release/*.exe
+            release/release-evidence-*.json
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0

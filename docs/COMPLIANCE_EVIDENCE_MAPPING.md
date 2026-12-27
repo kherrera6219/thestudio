@@ -1,8 +1,8 @@
 # Compliance Evidence Mapping
 
 Document number: TS-7.05  
-Document version: 2.2  
-Last updated: 2026-12-26
+Document version: 2.3  
+Last updated: 2026-12-27  
 Status: Canonical  
 Audience: Maintainers, auditors, and compliance reviewers
 
@@ -20,6 +20,8 @@ This mapping links theStudio's controls to machine-checkable and document eviden
 | Development Quality | SOC2 CC1 / CMMC RM | Maintain test/coverage quality gates | `Makefile`, `pyproject.toml`, `tests/**`, `scripts/check_coverage_thresholds.py` |
 
 Evidence artifact generation:
+- **Each release:** `release-evidence-<version>.json` names the checks that passed for each control in that run, with their logs, and the fingerprints of every file (`scripts/release_evidence.py`). A control without proof stops the release
+- What needs a person: [OUTSIDE_PROOF.md](OUTSIDE_PROOF.md)
 - Production control status: `python scripts/production_review_audit.py --json`
 - Reliability evidence: `make reliability` writes `docs/evidence/reliability_qualification_baseline_*.json`; the speed test keeps its report with every CI run
 - CI attestation artifacts: `reports/promotion-decision*.json`

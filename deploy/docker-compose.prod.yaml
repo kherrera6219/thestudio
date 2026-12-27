@@ -1,5 +1,8 @@
 # docker-compose.prod.yaml — production overrides
 #
+# NOT SUPPORTED for several people yet: the console can't sign in with accounts, and everyone who
+# gets in sees every film (docs/OUTSIDE_PROOF.md, part 6). It is tested as a configuration only.
+#
 # Applied on top of docker-compose.yaml:
 #   docker compose -f docker-compose.yaml -f docker-compose.prod.yaml up -d
 #

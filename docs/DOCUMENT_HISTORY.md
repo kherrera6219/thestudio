@@ -20,6 +20,10 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-6.10 | 2.4 | 2026-12-27 | docs/RELEASE_TRUST_PROMOTION_GATE.md | Phase 9: evidence with every release |
+| TS-7.09 | 1.0 | 2026-12-27 | docs/OUTSIDE_PROOF.md | Phase 9: evidence with every release, and what needs people |
+| TS-7.05 | 2.3 | 2026-12-27 | docs/COMPLIANCE_EVIDENCE_MAPPING.md | Phase 9: evidence with every release, and what needs people |
+| TS-5.04 | 2.6 | 2026-12-27 | docs/COMPOSE_ENVIRONMENT_PROFILES.md | Phase 9: evidence with every release, and what needs people |
 | TS-6.02 | 2.16 | 2026-12-26 | AGENTS.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Console: complexity limit and plain names; Phase 8: shared connections, less database work, V030, optional services |
 | TS-2.01 | 2.17 | 2026-12-26 | docs/ARCHITECTURE.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Phase 8: shared connections, less database work, V030, optional services |
 | TS-4.01 | 2.13 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Phase 8: shared connections, less database work, V030, optional services |

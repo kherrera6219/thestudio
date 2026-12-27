@@ -1,8 +1,8 @@
 # Compose Environment Profiles
 
 Document number: TS-5.04
-Document version: 2.5
-Last updated: 2026-12-26
+Document version: 2.6
+Last updated: 2026-12-27
 Status: Canonical
 Audience: Operators, maintainers, and release engineers
 
@@ -19,7 +19,7 @@ production.
 | `deploy/docker-compose.ports.yaml` | Opens the ports of the internal services on `127.0.0.1`, for development, scripts and CI. The base file opens the console (3200) and the gateway (8200) only |
 | `deploy/docker-compose.dev.yaml` | Dev overlay |
 | `deploy/docker-compose.staging.yaml` | Staging overlay |
-| `deploy/docker-compose.prod.yaml` | Production overlay |
+| `deploy/docker-compose.prod.yaml` | Production overlay. **Not supported for several people yet** ([why](OUTSIDE_PROOF.md#6-before-other-people-use-one-studio)) |
 | `deploy/docker-compose.installer.yaml` | Used by the Windows desktop app: pulls prebuilt `thestudio-*` images instead of building; run as project `thestudio-app` |
 | `deploy/docker-compose.monitoring.yaml` | Prometheus, Grafana, Loki, Alertmanager; joins the app network |
 
