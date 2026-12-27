@@ -174,6 +174,7 @@ def test_the_security_scan_asks_everything_costs_nothing_and_fails_on_high_findi
     jobs = {entry["type"]: entry for entry in plan["jobs"]}
     assert jobs["exitStatus"]["parameters"]["errorLevel"] == "High"
     assert {"openapi", "activeScan", "report"} <= set(jobs)
+    assert jobs["activeScan"]["parameters"]["threadPerHost"] == 1
     assert plan["env"]["parameters"]["failOnError"] is True
 
 

@@ -39,7 +39,9 @@ jobs:
       policy: API
       maxScanDurationInMins: 40
       maxRuleDurationInMins: 5
-      threadPerHost: 4
+      # One request at a time. A film does one job at a time, so with more, some answers say
+      # "busy", and the scan takes that difference for a successful SQL injection.
+      threadPerHost: 1
 
   - type: passiveScan-wait
     parameters:
