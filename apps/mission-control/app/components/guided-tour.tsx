@@ -145,23 +145,18 @@ export function GuidedTour() {
 
   // Check localStorage + listen for manual open.
   useEffect(() => {
-    if (!localStorage.getItem(TOUR_KEY)) {
-      // Slight delay so the shell layout has fully rendered.
-      const id = window.setTimeout(() => {
-        setStepIndex(0);
-        setVisible(true);
-        measureTarget(0);
-      }, 800);
-      return () => window.clearTimeout(id);
-    }
-
     function onOpen() {
       setStepIndex(0);
       setVisible(true);
       measureTarget(0);
     }
+    // Slight delay on a first visit, so the shell layout has fully rendered.
+    const id = localStorage.getItem(TOUR_KEY) ? undefined : window.setTimeout(onOpen, 800);
     document.addEventListener("guided-tour-open", onOpen);
-    return () => document.removeEventListener("guided-tour-open", onOpen);
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener("guided-tour-open", onOpen);
+    };
   }, [measureTarget]);
 
   // Re-measure whenever step changes.
@@ -171,6 +166,19 @@ export function GuidedTour() {
     const id = requestAnimationFrame(() => measureTarget(stepIndex));
     return () => cancelAnimationFrame(id);
   }, [stepIndex, visible, measureTarget]);
+
+  // Restore focus to whatever was focused before the tour opened, once it closes.
+  // Runs before the effect below moves the focus to the card.
+  useEffect(() => {
+    if (!visible) {
+      return undefined;
+    }
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      previouslyFocused?.focus();
+    };
+  }, [visible]);
 
   // Card has tabIndex={-1} plus an onKeyDown handler for Escape/Arrow/Enter,
   // but tabIndex={-1} elements are never auto-focused by the browser — without
@@ -183,18 +191,6 @@ export function GuidedTour() {
       cardRef.current?.focus();
     }
   }, [visible, stepIndex]);
-
-  // Restore focus to whatever was focused before the tour opened, once it closes.
-  useEffect(() => {
-    if (!visible) {
-      return undefined;
-    }
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    return () => {
-      previouslyFocused?.focus();
-    };
-  }, [visible]);
 
   function dismiss() {
     localStorage.setItem(TOUR_KEY, "1");
@@ -215,7 +211,8 @@ export function GuidedTour() {
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Escape") dismiss();
-    if (e.key === "ArrowRight" || e.key === "Enter") next();
+    // Enter on a button already presses that button.
+    if (e.key === "ArrowRight" || (e.key === "Enter" && e.target === e.currentTarget)) next();
     if (e.key === "ArrowLeft") prev();
   }
 

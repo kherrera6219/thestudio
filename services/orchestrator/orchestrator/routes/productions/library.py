@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from ... import (
+    sample_mode,
     storage_benchmark,
     studio_benchmark,
     studio_storage,
@@ -46,6 +47,11 @@ async def run_studio_benchmark(
     """Write and score the fixed test briefs, store the run, compare with the last one."""
     import orchestrator.main as _main
 
+    if sample_mode.active():
+        raise HTTPException(
+            status_code=409,
+            detail="the studio is in sample mode, so there are no writing models to score",
+        )
     await _main._ensure_db_ready(request.app)
     try:
         return await with_vault(

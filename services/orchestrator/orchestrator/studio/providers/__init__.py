@@ -52,4 +52,10 @@ PROVIDER_TERMS: Final[dict[str, dict[str, str]]] = {
         "terms_url": "",
         "checked_on": "2026-12-20",
     },
+    "sample": {
+        "label": "Sample mode (test patterns, no model)",
+        "commercial_use": "Makes labelled test patterns and tones; not for publishing.",
+        "terms_url": "",
+        "checked_on": "2026-12-26",
+    },
 }

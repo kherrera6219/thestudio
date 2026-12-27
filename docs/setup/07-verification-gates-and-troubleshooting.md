@@ -1,8 +1,8 @@
 # Step 07 — Checks and Troubleshooting
 
 Document number: TS-1.08
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and operators
 
@@ -41,7 +41,7 @@ $env:LIVE_ORCHESTRATOR_URL = "http://127.0.0.1:1"
 pytest -n 4 -q
 ```
 
-`make test` adds the coverage gates (80% overall, 80% lines, 70% branches, and the
+`make test` adds the coverage gates (90% overall, 90% lines, 70% branches, and the
 per-module floors in the `Makefile`, which `ci.yml` repeats). The render-worker tests need
 `ffmpeg` on the host; the storage tests need PostgreSQL (the fixture starts one with
 `initdb` when it can, or set `STUDIO_PG_TEST_DSN` in `key=value` form, for example

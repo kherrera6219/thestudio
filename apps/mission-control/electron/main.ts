@@ -94,6 +94,8 @@ let statusWindow: BrowserWindow | null = null;
 let embeddedServerProcess: ChildProcess | null = null;
 let tray: TrayController | null = null;
 let isQuitting = false;
+/** Until the first start is over, the console has no backend settings to run with. */
+let startingUp = true;
 /** Encrypts with the Windows account (DPAPI). Elsewhere the keys stay in backend.env. */
 const secretCipher: SecretCipher = {
   isAvailable: () => process.platform === "win32" && safeStorage.isEncryptionAvailable(),
@@ -875,6 +877,10 @@ function setAutoStart(enabled: boolean): void {
 
 // ── Window creation ─────────────────────────────────────────────────────────
 function showMainWindow(route?: string): void {
+  if (!mainWindow && startingUp) {
+    showStatusWindow();
+    return;
+  }
   if (!mainWindow) {
     void createWindow().then(() => showMainWindow(route));
     return;
@@ -1043,55 +1049,6 @@ async function createWindow(): Promise<void> {
 // ── App lifecycle ───────────────────────────────────────────────────────────
 
 app.whenReady().then(async () => {
-  if (!isE2E) {
-    tray = setupTray({
-      showWindow: (route) => showMainWindow(route),
-      showStatus: () => showStatusWindow(),
-      openLogs,
-      startFactory: () => {
-        void ensureBackendReady({ interactive: true }).then((ok) => {
-          if (ok) hideStatusWindow();
-        });
-      },
-      stopFactory: () => void stopFactory(),
-      isAutoStartEnabled,
-      setAutoStart,
-      quit: () => {
-        isQuitting = true;
-        app.quit();
-      },
-      quitAndStop: () => {
-        void stopFactory().finally(() => {
-          isQuitting = true;
-          app.quit();
-        });
-      },
-    });
-    const backendReady = await ensureBackendReady({ interactive: !startHidden });
-    if (!backendReady && !startHidden) {
-      const { response } = await dialog.showMessageBox({
-        type: "error",
-        title: "theStudio could not start",
-        message: "theStudio's services did not start.",
-        detail: "The status window and the logs folder show what happened. You can retry from the tray.",
-        buttons: ["Open logs folder", "Keep in tray", "Quit"],
-        defaultId: 1,
-        cancelId: 2,
-        noLink: true,
-      });
-      if (response === 0) openLogs();
-      if (response === 2) {
-        isQuitting = true;
-        app.quit();
-        return;
-      }
-    } else {
-      hideStatusWindow();
-    }
-    setInterval(() => void pollHealth(), HEALTH_POLL_MS);
-  }
-  await createWindow();
-
   setupUpdater();
 
   // The console never uses the camera, the microphone or the location.
@@ -1254,6 +1211,58 @@ app.whenReady().then(async () => {
 
   // ── IPC: A9 Offline diagnostics bundle ──────────────────────────────────
   handlePage(IPC_CHANNELS.DIAGNOSTICS_GENERATE, () => generateDiagnostics());
+
+  // ── Startup ─────────────────────────────────────────────────────────────
+  // Last, so that the buttons of the status window already work during a first download.
+  if (!isE2E) {
+    tray = setupTray({
+      showWindow: (route) => showMainWindow(route),
+      showStatus: () => showStatusWindow(),
+      openLogs,
+      startFactory: () => {
+        void ensureBackendReady({ interactive: true }).then((ok) => {
+          if (ok) hideStatusWindow();
+        });
+      },
+      stopFactory: () => void stopFactory(),
+      isAutoStartEnabled,
+      setAutoStart,
+      quit: () => {
+        isQuitting = true;
+        app.quit();
+      },
+      quitAndStop: () => {
+        void stopFactory().finally(() => {
+          isQuitting = true;
+          app.quit();
+        });
+      },
+    });
+    const backendReady = await ensureBackendReady({ interactive: !startHidden });
+    if (!backendReady && !startHidden) {
+      const { response } = await dialog.showMessageBox({
+        type: "error",
+        title: "theStudio could not start",
+        message: "theStudio's services did not start.",
+        detail: "The status window and the logs folder show what happened. You can retry from the tray.",
+        buttons: ["Open logs folder", "Keep in tray", "Quit"],
+        defaultId: 1,
+        cancelId: 2,
+        noLink: true,
+      });
+      if (response === 0) openLogs();
+      if (response === 2) {
+        isQuitting = true;
+        app.quit();
+        return;
+      }
+    } else {
+      hideStatusWindow();
+    }
+    setInterval(() => void pollHealth(), HEALTH_POLL_MS);
+  }
+  startingUp = false;
+  await createWindow();
 });
 
 // macOS: re-open window when dock icon is clicked and no windows are open.

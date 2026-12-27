@@ -1,0 +1,59 @@
+{
+ "operation": "POST /v1/operations/alerts/{alert_id}/state",
+ "cases": {
+  "acknowledged": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "alert_id": "string",
+    "state": "string"
+   }
+  },
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "bad id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "stores away": {
+   "status": 502,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

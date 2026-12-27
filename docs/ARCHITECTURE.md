@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -219,8 +219,8 @@ provider preflight. With `GEMINI_MODEL=gemini-4-tiered`, each role's tier picks 
 flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemini-helium`
 (`agent_integrations.py`). See [LLM_DELEGATION.md](LLM_DELEGATION.md).
 
-Media calls go through the `MediaProvider` registry. `STUDIO_MEDIA_PROVIDER` picks `gemini`
-or `dry-run`; xAI joins as a second video model when its key is present; ElevenLabs makes
+Media calls go through the `MediaProvider` registry. `STUDIO_MEDIA_PROVIDER` picks `gemini`,
+`dry-run` or `sample` (free test patterns and scripted text answers, `sample_mode.py`); xAI joins as a second video model when its key is present; ElevenLabs makes
 effects when its key is present.
 
 ## Data plane

@@ -122,6 +122,35 @@ describe("vault route", () => {
     );
   });
 
+  it("DELETE removes a slot, and says what is wrong when it cannot", async () => {
+    deleteVaultSlot.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error("disk path /secret"));
+    const { DELETE } = await import("./route");
+    const slot = { slot_id: "OPENAI-API-KEY" };
+
+    const removed = await DELETE(request("DELETE", slot));
+    expect(await removed.json()).toEqual({ removed: true });
+    expect(deleteVaultSlot).toHaveBeenCalledWith("OPENAI-API-KEY");
+
+    const failed = await DELETE(request("DELETE", slot));
+    expect(failed.status).toBe(400);
+    expect(await failed.json()).toEqual({ detail: "Unable to delete vault record." });
+    expect((await DELETE(request("DELETE", {}))).status).toBe(400);
+  });
+
+  it("tells the page why a key could not be saved or changed", async () => {
+    upsertVaultSlot.mockRejectedValue(new Error("The key looks wrong."));
+    updateVaultSlotMetadata.mockRejectedValue(new Error("There is no saved key."));
+    const { POST, PATCH } = await import("./route");
+    const key = { slot_id: "OPENAI-API-KEY", provider: "openai", secret: "x" };
+
+    const saved = await POST(request("POST", key));
+    expect(saved.status).toBe(400);
+    expect(await saved.json()).toEqual({ detail: "The key looks wrong." });
+    const changed = await PATCH(request("PATCH", key));
+    expect(changed.status).toBe(400);
+    expect(await changed.json()).toEqual({ detail: "There is no saved key." });
+  });
+
   it("rejects GET/POST/PATCH/DELETE requests without vault authorization", async () => {
     // Regression: isAuthorizedVaultRequest existed but was never wired into
     // these route handlers -- any unauthenticated caller could list,

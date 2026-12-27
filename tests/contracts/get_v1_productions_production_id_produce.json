@@ -1,0 +1,489 @@
+{
+ "operation": "GET /v1/productions/{production_id}/produce",
+ "cases": {
+  "a shot escalated": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "notes_waiting": "boolean",
+    "pipeline": {
+     "finished_at": "string",
+     "qc": {
+      "averages": {
+       "brief_match": "number",
+       "continuity": "number",
+       "safety": "number",
+       "visual_quality": "number"
+      },
+      "counts": {
+       "escalate": "number",
+       "pass": "number",
+       "redo": "number",
+       "unreviewed": "number"
+      },
+      "decisions": [
+       {
+        "issues": [],
+        "reason": "string",
+        "shot_id": "string"
+       }
+      ],
+      "redos": {},
+      "status": "string"
+     },
+     "shoot": {
+      "decisions": [],
+      "references_made": "number",
+      "shots_generated": "number",
+      "status": "string",
+      "stop_reason": "string"
+     },
+     "status": "string"
+    },
+    "production_id": "string",
+    "qc": {
+     "averages": {
+      "brief_match": "number",
+      "continuity": "number",
+      "safety": "number",
+      "visual_quality": "number"
+     },
+     "counts": {
+      "escalate": "number",
+      "pass": "number",
+      "redo": "number",
+      "unreviewed": "number"
+     },
+     "decisions": [
+      {
+       "issues": [],
+       "reason": "string",
+       "shot_id": "string"
+      }
+     ],
+     "redo_shoots": [],
+     "redos": {},
+     "reviewed_at": "string",
+     "reviews": [
+      {
+       "fix": "string",
+       "issues": [],
+       "model": "string",
+       "overall": "number",
+       "scores": {
+        "brief_match": "number",
+        "continuity": "number",
+        "safety": "number",
+        "visual_quality": "number"
+       },
+       "shot_id": "string",
+       "verdict": "string"
+      }
+     ],
+     "shots": "number",
+     "status": "string"
+    },
+    "render": {},
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "finished": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "notes_waiting": "boolean",
+    "pipeline": {
+     "final_review": {
+      "reason": "null",
+      "status": "string"
+     },
+     "finished_at": "string",
+     "narration": {
+      "lines_existing": "number",
+      "lines_made": "number",
+      "long_lines": [],
+      "problems": [],
+      "status": "string",
+      "voice": "string"
+     },
+     "qc": {
+      "averages": {
+       "brief_match": "number",
+       "continuity": "number",
+       "safety": "number",
+       "visual_quality": "number"
+      },
+      "counts": {
+       "escalate": "number",
+       "pass": "number",
+       "redo": "number",
+       "unreviewed": "number"
+      },
+      "decisions": [],
+      "redos": {},
+      "status": "string"
+     },
+     "render": {
+      "duration_s": "number",
+      "masters": [
+       {
+        "aspect_ratio": "string",
+        "asset_id": "string",
+        "duration_s": "number",
+        "integrated_lufs": "number",
+        "issues": [],
+        "passed": "boolean",
+        "platform": "string",
+        "role": "string"
+       }
+      ],
+      "status": "string"
+     },
+     "shoot": {
+      "decisions": [],
+      "references_made": "number",
+      "shots_generated": "number",
+      "status": "string",
+      "stop_reason": "string"
+     },
+     "sound": {
+      "effects_existing": "number",
+      "effects_made": "number",
+      "problems": [],
+      "score": "string",
+      "skipped": []
+     },
+     "status": "string"
+    },
+    "production_id": "string",
+    "qc": {
+     "averages": {
+      "brief_match": "number",
+      "continuity": "number",
+      "safety": "number",
+      "visual_quality": "number"
+     },
+     "counts": {
+      "escalate": "number",
+      "pass": "number",
+      "redo": "number",
+      "unreviewed": "number"
+     },
+     "decisions": [],
+     "redo_shoots": [],
+     "redos": {},
+     "reviewed_at": "string",
+     "reviews": [
+      {
+       "fix": "string",
+       "issues": [
+        "string"
+       ],
+       "model": "string",
+       "overall": "number",
+       "scores": {
+        "brief_match": "number",
+        "continuity": "number",
+        "safety": "number",
+        "visual_quality": "number"
+       },
+       "shot_id": "string",
+       "verdict": "string"
+      }
+     ],
+     "shots": "number",
+     "status": "string"
+    },
+    "render": {
+     "duration_s": "number",
+     "gaps": [],
+     "masters": [
+      {
+       "aspect_ratio": "string",
+       "asset_id": "string",
+       "duration_s": "number",
+       "integrated_lufs": "number",
+       "issues": [],
+       "passed": "boolean",
+       "platform": "string",
+       "role": "string"
+      }
+     ],
+     "rendered_at": "string",
+     "status": "string",
+     "stills": []
+    },
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "finished after changes": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "notes_waiting": "boolean",
+    "pipeline": {
+     "final_review": {
+      "reason": "null",
+      "status": "string"
+     },
+     "finished_at": "string",
+     "narration": {
+      "lines_existing": "number",
+      "lines_made": "number",
+      "long_lines": [],
+      "problems": [],
+      "status": "string",
+      "voice": "string"
+     },
+     "qc": {
+      "averages": {
+       "brief_match": "number",
+       "continuity": "number",
+       "safety": "number",
+       "visual_quality": "number"
+      },
+      "counts": {
+       "escalate": "number",
+       "pass": "number",
+       "redo": "number",
+       "unreviewed": "number"
+      },
+      "decisions": [],
+      "redos": {},
+      "status": "string"
+     },
+     "render": {
+      "duration_s": "number",
+      "masters": [
+       {
+        "aspect_ratio": "string",
+        "asset_id": "string",
+        "duration_s": "number",
+        "integrated_lufs": "number",
+        "issues": [],
+        "passed": "boolean",
+        "platform": "string",
+        "role": "string"
+       }
+      ],
+      "status": "string"
+     },
+     "shoot": {
+      "decisions": [],
+      "references_made": "number",
+      "shots_generated": "number",
+      "status": "string",
+      "stop_reason": "string"
+     },
+     "sound": {
+      "effects_existing": "number",
+      "effects_made": "number",
+      "problems": [],
+      "score": "string",
+      "skipped": []
+     },
+     "status": "string"
+    },
+    "production_id": "string",
+    "qc": {
+     "averages": {
+      "brief_match": "number",
+      "continuity": "number",
+      "safety": "number",
+      "visual_quality": "number"
+     },
+     "counts": {
+      "escalate": "number",
+      "pass": "number",
+      "redo": "number",
+      "unreviewed": "number"
+     },
+     "decisions": [],
+     "redo_shoots": [],
+     "redos": {},
+     "reviewed_at": "string",
+     "reviews": [
+      {
+       "fix": "string",
+       "issues": [
+        "string"
+       ],
+       "model": "string",
+       "overall": "number",
+       "scores": {
+        "brief_match": "number",
+        "continuity": "number",
+        "safety": "number",
+        "visual_quality": "number"
+       },
+       "shot_id": "string",
+       "verdict": "string"
+      }
+     ],
+     "shots": "number",
+     "status": "string"
+    },
+    "render": {
+     "duration_s": "number",
+     "gaps": [],
+     "masters": [
+      {
+       "aspect_ratio": "string",
+       "asset_id": "string",
+       "duration_s": "number",
+       "integrated_lufs": "number",
+       "issues": [],
+       "passed": "boolean",
+       "platform": "string",
+       "role": "string"
+      }
+     ],
+     "rendered_at": "string",
+     "status": "string",
+     "stills": []
+    },
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "not started": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "notes_waiting": "boolean",
+    "pipeline": {},
+    "production_id": "string",
+    "qc": {},
+    "render": {},
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "old draft": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "notes_waiting": "boolean",
+    "pipeline": {},
+    "production_id": "string",
+    "qc": {},
+    "render": {},
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "old production in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "notes_waiting": "boolean",
+    "pipeline": {
+     "status": "string"
+    },
+    "production_id": "string",
+    "qc": {
+     "counts": {
+      "pass": "number"
+     }
+    },
+    "render": {
+     "masters": []
+    },
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "reference rejected": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "notes_waiting": "boolean",
+    "pipeline": {
+     "finished_at": "string",
+     "shoot": {
+      "decisions": [
+       {
+        "art_review": "boolean",
+        "asset_id": "string",
+        "issues": [
+         "string"
+        ],
+        "reason": "string",
+        "reference": "string"
+       }
+      ],
+      "references_made": "number",
+      "shots_generated": "number",
+      "status": "string",
+      "stop_reason": "string"
+     },
+     "status": "string"
+    },
+    "production_id": "string",
+    "qc": {},
+    "render": {},
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "notes_waiting": "boolean",
+    "pipeline": {},
+    "production_id": "string",
+    "qc": {},
+    "render": {},
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "the run failed": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "notes_waiting": "boolean",
+    "pipeline": {
+     "error": "string",
+     "status": "string"
+    },
+    "production_id": "string",
+    "qc": {},
+    "render": {},
+    "running": "boolean",
+    "status": "string"
+   }
+  }
+ }
+}

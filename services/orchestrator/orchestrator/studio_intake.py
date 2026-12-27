@@ -14,7 +14,7 @@ import logging
 import os
 from typing import Any
 
-from . import studio_context, studio_text_spend
+from . import sample_mode, studio_context, studio_text_spend
 from .storage_spend import SpendRefused
 from .studio import activity, rights
 from .studio import producer as prod
@@ -56,7 +56,10 @@ DEFAULT_STUDIO_RATES: dict[str, float] = {
 
 
 def studio_rates() -> Rates:
-    """The rates estimates use: defaults overlaid with ``STUDIO_RATES_JSON``."""
+    """The rates estimates use: defaults overlaid with ``STUDIO_RATES_JSON``. A sample film
+    costs nothing, so in sample mode every price is zero."""
+    if sample_mode.active():
+        return Rates()
     values = dict(DEFAULT_STUDIO_RATES)
     raw = os.getenv("STUDIO_RATES_JSON", "").strip()
     if raw:
@@ -100,7 +103,7 @@ async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any
                     call_context=call_context,
                     agent_id=agent_id,
                 )
-    except SpendRefused:
+    except SpendRefused, sample_mode.MixedModes, sample_mode.SampleScriptMissing:
         raise
     except Exception:
         LOGGER.warning("%s model call failed; using fallback", call_context, exc_info=True)

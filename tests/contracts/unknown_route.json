@@ -1,0 +1,18 @@
+{
+ "cases": {
+  "no such path": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such method": {
+   "status": 405,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

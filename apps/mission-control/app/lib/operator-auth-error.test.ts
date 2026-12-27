@@ -20,6 +20,10 @@ describe("operator-auth-error", () => {
     expect(message).toContain("Restart the app stack");
   });
 
+  it("still knows its own recovery message, so the page can offer Settings", () => {
+    expect(isOperatorAuthError(operatorRecoveryMessage("Operator authentication required"))).toBe(true);
+  });
+
   it("passes through unrelated error messages unchanged", () => {
     expect(operatorRecoveryMessage("mission not found")).toBe("mission not found");
   });

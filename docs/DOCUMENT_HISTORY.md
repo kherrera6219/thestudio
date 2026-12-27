@@ -19,6 +19,24 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.19 | 2026-12-26 | CHANGELOG.md | Nightly sample films on the full stack; the paid smoke |
+| TS-6.05 | 2.4 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Nightly sample films on the full stack; the paid smoke |
+| TS-1.12 | 2.4 | 2026-12-26 | apps/mission-control/README.md | `npm run test:e2e:live` |
+| TS-5.11 | 2.0 | 2026-12-26 | docs/runbooks/paid_smoke_runbook.md | New: how the owner runs the paid smoke |
+| TS-0.10 | 2.18 | 2026-12-26 | CHANGELOG.md | Console page and desktop app tests, and the faults they found; API contract samples, unexpected skips fail CI, coverage floor 90%; Free sample mode, from idea to finished file |
+| TS-6.05 | 2.3 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | What the console tests cover and their coverage limits; API contract samples, unexpected skips fail CI, coverage floor 90%; Free sample mode, from idea to finished file |
+| TS-1.11 | 2.5 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | What the desktop app's tests cover |
+| TS-1.12 | 2.3 | 2026-12-26 | apps/mission-control/README.md | `npm run test:coverage` |
+| TS-1.08 | 2.1 | 2026-12-26 | docs/setup/07-verification-gates-and-troubleshooting.md | Coverage floor 90% |
+| TS-6.01 | 2.1 | 2026-12-26 | CONTRIBUTING.md | API contract samples, unexpected skips fail CI, coverage floor 90% |
+| TS-6.02 | 2.9 | 2026-12-26 | AGENTS.md | API contract samples, unexpected skips fail CI, coverage floor 90%; Free sample mode, from idea to finished file |
+| TS-6.08 | 2.1 | 2026-12-26 | docs/codex/DEFINITION_OF_DONE.md | Coverage floor 90% |
+| TS-2.01 | 2.10 | 2026-12-26 | docs/ARCHITECTURE.md | Free sample mode, from idea to finished file |
+| TS-3.04 | 2.8 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Free sample mode, from idea to finished file |
+| TS-0.09 | 2.11 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Free sample mode, from idea to finished file |
+| TS-5.01 | 2.3 | 2026-12-26 | docs/OPERATIONS_RUNBOOK.md | Free sample mode, from idea to finished file |
+| TS-0.05 | 2.2 | 2026-12-26 | docs/00_PRODUCT_OVERVIEW.md | Free sample mode, from idea to finished file |
+| TS-6.03 | 2.1 | 2026-12-26 | docs/DEVELOPER_GUIDE.md | Free sample mode, from idea to finished file |
 | TS-0.10 | 2.17 | 2026-12-26 | CHANGELOG.md | Safe updates, and spending that outlives restores (V020); Paid jobs and text calls count from the moment they are sent; V021; Delivery and stored decisions refused outside the approval steps; Version 2.4.0: app and services stay in step |
 | TS-4.03 | 2.8 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Safe updates, and spending that outlives restores (V020); V021 |
 | TS-4.02 | 2.4 | 2026-12-26 | docs/STORAGE_LAYER.md | Safe updates, and spending that outlives restores (V020); Paid jobs and text calls count from the moment they are sent; V021; Delivery and stored decisions refused outside the approval steps |

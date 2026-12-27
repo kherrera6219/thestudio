@@ -1,0 +1,547 @@
+{
+ "operation": "GET /v1/productions/{production_id}/assets",
+ "cases": {
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "delivered": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "assets": [
+     {
+      "asset_id": "string",
+      "content_digest": "string",
+      "cost_usd": "number",
+      "created_at": "string",
+      "duration_s": "null|number",
+      "height": "null|number",
+      "kind": "string",
+      "metadata": {
+       "art_review?": {
+        "at": "string",
+        "fix": "string",
+        "issues": [],
+        "model": "string",
+        "scores": {
+         "image_quality": "number",
+         "matches_description": "number",
+         "matches_style": "number"
+        },
+        "verdict": "string"
+       },
+       "aspect_ratio?": "string",
+       "bytes": "number",
+       "captions_asset_id?": "null",
+       "captions_burned?": "boolean",
+       "captions_too_fast?": [],
+       "color_matched_shots?": "number",
+       "cue?": "string",
+       "final_prompt?": "string",
+       "gain_db?": "number",
+       "measurements?": {
+        "chapters": [],
+        "duration_s": "number",
+        "fps": "number",
+        "has_audio": "boolean",
+        "height": "number",
+        "integrated_lufs": "number",
+        "tags": {
+         "ai_generated": "string",
+         "comment": "string",
+         "provenance_sha256": "string",
+         "title": "string"
+        },
+        "true_peak_db": "number",
+        "width": "number"
+       },
+       "platform?": "string",
+       "prompt?": "string",
+       "provenance": {
+        "ai_generated": "boolean",
+        "c2pa?": {
+         "signed": "boolean"
+        },
+        "c2pa_signed?": "boolean",
+        "disclosure?": {
+         "how": "string",
+         "label": "string",
+         "platform": "string"
+        },
+        "embedded_tags?": {
+         "$each": "string"
+        },
+        "generated_at?": "string",
+        "ingredients?": [
+         {
+          "asset_id": "string",
+          "content_digest": "string",
+          "kind": "string",
+          "model": "string",
+          "provider": "string",
+          "role": "string",
+          "shot_id": "null|string",
+          "terms_checked_on": "string",
+          "terms_url": "string"
+         }
+        ],
+        "manifest_sha256?": "string",
+        "manifest_uri?": "string",
+        "model?": "string",
+        "prompt_sha256?": "string",
+        "provider?": "string",
+        "terms_checked_on?": "string",
+        "terms_url?": "string"
+       },
+       "provider_metadata?": {},
+       "refusals?": [],
+       "render_seconds?": "null",
+       "rewritten?": "boolean",
+       "rights_reviews?": [
+        {
+         "checked_by": "string",
+         "clear": "boolean",
+         "digest": "string",
+         "flags": [],
+         "model": "string",
+         "phrase_flags": []
+        }
+       ],
+       "shot_seconds?": [
+        "number"
+       ],
+       "shots?": [
+        "string"
+       ],
+       "stills?": [],
+       "subject?": "string",
+       "superseded?": "boolean",
+       "take_id?": "string",
+       "technical_issues?": [],
+       "terms_url?": "string"
+      },
+      "mime_type": "string",
+      "model": "string",
+      "production_id": "string",
+      "provider": "string",
+      "role": "string",
+      "shot_id": "null|string",
+      "uri": "string",
+      "width": "null|number"
+     }
+    ],
+    "production_id": "string"
+   }
+  },
+  "feature": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "assets": [
+     {
+      "asset_id": "string",
+      "content_digest": "null|string",
+      "cost_usd": "number",
+      "created_at": "string",
+      "duration_s": "number",
+      "height": "null|number",
+      "kind": "string",
+      "metadata": {
+       "act?": {
+        "duration_s": "number",
+        "number": "number",
+        "role": "string",
+        "shot_ids": [
+         "string"
+        ],
+        "start_s": "number",
+        "timestamp": "string",
+        "title": "string"
+       },
+       "aspect_ratio?": "string",
+       "bytes?": "number",
+       "captions_asset_id?": "null",
+       "captions_burned?": "boolean",
+       "captions_too_fast?": [],
+       "chapters?": [
+        {
+         "start_s": "number",
+         "title": "string"
+        }
+       ],
+       "color_matched_shots?": "number",
+       "cutdown?": {
+        "duration_s": "number",
+        "key": "string",
+        "label": "string",
+        "shot_ids": [
+         "string"
+        ]
+       },
+       "measurements?": {
+        "chapters": [
+         {
+          "start_s": "number",
+          "title": "string"
+         }
+        ],
+        "duration_s": "number",
+        "fps": "number",
+        "has_audio": "boolean",
+        "height": "number",
+        "integrated_lufs": "number",
+        "tags": {
+         "ai_generated": "string",
+         "comment": "string",
+         "provenance_sha256": "string",
+         "title": "string"
+        },
+        "true_peak_db": "number",
+        "width": "number"
+       },
+       "platform?": "string",
+       "provenance?": {
+        "ai_generated": "boolean",
+        "c2pa": {
+         "signed": "boolean"
+        },
+        "c2pa_signed": "boolean",
+        "disclosure": {
+         "how": "string",
+         "label": "string",
+         "platform": "string"
+        },
+        "embedded_tags": {
+         "$each": "string"
+        },
+        "ingredients": [
+         {
+          "asset_id": "string",
+          "content_digest": "null",
+          "kind": "string",
+          "model": "string",
+          "provider": "string",
+          "role": "string",
+          "shot_id": "string",
+          "terms_checked_on": "string",
+          "terms_url": "string"
+         }
+        ],
+        "manifest_sha256": "string",
+        "manifest_uri": "string"
+       },
+       "render_seconds?": "null",
+       "shot_seconds?": [
+        "number"
+       ],
+       "shots?": [
+        "string"
+       ],
+       "stills?": [],
+       "technical_issues?": [],
+       "trailer?": {
+        "acts": [
+         "number"
+        ],
+        "duration_s": "number",
+        "key": "string",
+        "label": "string",
+        "shot_ids": [
+         "string"
+        ]
+       }
+      },
+      "mime_type": "string",
+      "model": "string",
+      "production_id": "string",
+      "provider": "string",
+      "role": "string",
+      "shot_id": "null|string",
+      "uri": "string",
+      "width": "null|number"
+     }
+    ],
+    "production_id": "string"
+   }
+  },
+  "in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "assets": [
+     {
+      "asset_id": "string",
+      "content_digest": "string",
+      "cost_usd": "number",
+      "created_at": "string",
+      "duration_s": "null|number",
+      "height": "null|number",
+      "kind": "string",
+      "metadata": {
+       "art_review?": {
+        "at": "string",
+        "fix": "string",
+        "issues": [],
+        "model": "string",
+        "scores": {
+         "image_quality": "number",
+         "matches_description": "number",
+         "matches_style": "number"
+        },
+        "verdict": "string"
+       },
+       "aspect_ratio?": "string",
+       "bytes": "number",
+       "captions_asset_id?": "null",
+       "captions_burned?": "boolean",
+       "captions_too_fast?": [],
+       "color_matched_shots?": "number",
+       "cue?": "string",
+       "final_prompt?": "string",
+       "gain_db?": "number",
+       "measurements?": {
+        "chapters": [],
+        "duration_s": "number",
+        "fps": "number",
+        "has_audio": "boolean",
+        "height": "number",
+        "integrated_lufs": "number",
+        "tags": {
+         "ai_generated": "string",
+         "comment": "string",
+         "provenance_sha256": "string",
+         "title": "string"
+        },
+        "true_peak_db": "number",
+        "width": "number"
+       },
+       "platform?": "string",
+       "prompt?": "string",
+       "provenance": {
+        "ai_generated": "boolean",
+        "c2pa?": {
+         "signed": "boolean"
+        },
+        "c2pa_signed?": "boolean",
+        "disclosure?": {
+         "how": "string",
+         "label": "string",
+         "platform": "string"
+        },
+        "embedded_tags?": {
+         "$each": "string"
+        },
+        "generated_at?": "string",
+        "ingredients?": [
+         {
+          "asset_id": "string",
+          "content_digest": "string",
+          "kind": "string",
+          "model": "string",
+          "provider": "string",
+          "role": "string",
+          "shot_id": "null|string",
+          "terms_checked_on": "string",
+          "terms_url": "string"
+         }
+        ],
+        "manifest_sha256?": "string",
+        "manifest_uri?": "string",
+        "model?": "string",
+        "prompt_sha256?": "string",
+        "provider?": "string",
+        "terms_checked_on?": "string",
+        "terms_url?": "string"
+       },
+       "provider_metadata?": {},
+       "refusals?": [],
+       "render_seconds?": "null",
+       "rewritten?": "boolean",
+       "rights_reviews?": [
+        {
+         "checked_by": "string",
+         "clear": "boolean",
+         "digest": "string",
+         "flags": [],
+         "model": "string",
+         "phrase_flags": []
+        }
+       ],
+       "shot_seconds?": [
+        "number"
+       ],
+       "shots?": [
+        "string"
+       ],
+       "stills?": [],
+       "subject?": "string",
+       "take_id?": "string",
+       "technical_issues?": [],
+       "terms_url?": "string"
+      },
+      "mime_type": "string",
+      "model": "string",
+      "production_id": "string",
+      "provider": "string",
+      "role": "string",
+      "shot_id": "null|string",
+      "uri": "string",
+      "width": "null|number"
+     }
+    ],
+    "production_id": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "assets": [],
+    "production_id": "string"
+   }
+  },
+  "old draft": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "assets": [],
+    "production_id": "string"
+   }
+  },
+  "old production in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "assets": [
+     {
+      "asset_id": "string",
+      "content_digest": "null",
+      "cost_usd": "number",
+      "created_at": "string",
+      "duration_s": "null",
+      "height": "null",
+      "kind": "string",
+      "metadata": {},
+      "mime_type": "null",
+      "model": "null",
+      "production_id": "string",
+      "provider": "null",
+      "role": "string",
+      "shot_id": "null|string",
+      "uri": "string",
+      "width": "null"
+     }
+    ],
+    "production_id": "string"
+   }
+  },
+  "one kind": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "assets": [
+     {
+      "asset_id": "string",
+      "content_digest": "string",
+      "cost_usd": "number",
+      "created_at": "string",
+      "duration_s": "number",
+      "height": "number",
+      "kind": "string",
+      "metadata": {
+       "aspect_ratio": "string",
+       "bytes": "number",
+       "captions_asset_id": "null",
+       "captions_burned": "boolean",
+       "captions_too_fast": [],
+       "color_matched_shots": "number",
+       "measurements": {
+        "chapters": [],
+        "duration_s": "number",
+        "fps": "number",
+        "has_audio": "boolean",
+        "height": "number",
+        "integrated_lufs": "number",
+        "tags": {
+         "ai_generated": "string",
+         "comment": "string",
+         "provenance_sha256": "string",
+         "title": "string"
+        },
+        "true_peak_db": "number",
+        "width": "number"
+       },
+       "platform": "string",
+       "provenance": {
+        "ai_generated": "boolean",
+        "c2pa": {
+         "signed": "boolean"
+        },
+        "c2pa_signed": "boolean",
+        "disclosure": {
+         "how": "string",
+         "label": "string",
+         "platform": "string"
+        },
+        "embedded_tags": {
+         "$each": "string"
+        },
+        "ingredients": [
+         {
+          "asset_id": "string",
+          "content_digest": "string",
+          "kind": "string",
+          "model": "string",
+          "provider": "string",
+          "role": "string",
+          "shot_id": "null|string",
+          "terms_checked_on": "string",
+          "terms_url": "string"
+         }
+        ],
+        "manifest_sha256": "string",
+        "manifest_uri": "string"
+       },
+       "render_seconds": "null",
+       "shot_seconds": [
+        "number"
+       ],
+       "shots": [
+        "string"
+       ],
+       "stills": [],
+       "technical_issues": []
+      },
+      "mime_type": "string",
+      "model": "string",
+      "production_id": "string",
+      "provider": "string",
+      "role": "string",
+      "shot_id": "null",
+      "uri": "string",
+      "width": "number"
+     }
+    ],
+    "production_id": "string"
+   }
+  }
+ }
+}

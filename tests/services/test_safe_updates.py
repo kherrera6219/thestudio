@@ -137,7 +137,13 @@ def test_a_failed_script_leaves_nothing_and_one_backup(studio) -> None:
     (first,) = _names()
     assert first.startswith("studio-before-update-")
     # The lock is free again, or the next start would wait for ever.
-    assert studio.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory'") == []
+    assert (
+        studio.query(
+            "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND database = "
+            "(SELECT oid FROM pg_database WHERE datname = current_database())"
+        )
+        == []
+    )
 
     # The data changed since (the older version was used again): the old copy will not do.
     sp.update_production(None, pid, title="Renamed")

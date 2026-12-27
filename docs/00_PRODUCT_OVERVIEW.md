@@ -1,8 +1,8 @@
 # Product Overview
 
 Document number: TS-0.05
-Document version: 2.1
-Last updated: 2026-12-24
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, evaluators, and new contributors
 
@@ -73,7 +73,7 @@ video and a film master (`studio/platform_specs.py`).
 - Each generation job reserves its cost before it starts and settles it afterwards, so two
   jobs cannot both spend the last dollar.
 - `STUDIO_MEDIA_PROVIDER=dry-run` runs the whole pipeline with placeholder media at no media
-  cost.
+  cost. `sample` makes a finished film of test patterns marked SAMPLE, with no key and no cost.
 
 ## Who it is for
 

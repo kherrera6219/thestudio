@@ -17,7 +17,7 @@ from ...studio import activity, producer, rights
 from ...studio.brief import normalize_brief
 from ...studio.cost import estimate_from_runtime
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
-from ._shared import call, route_id, with_vault
+from ._shared import ONE_MODE_DEP, call, route_id, with_vault
 
 router = APIRouter()
 
@@ -98,7 +98,7 @@ async def get_estimate(
     return {"production_id": pid, **runtime_estimate(production)}
 
 
-@router.post("/internal/productions/{production_id}/producer")
+@router.post("/internal/productions/{production_id}/producer", dependencies=[ONE_MODE_DEP])
 async def producer_message(
     request: Request,
     production_id: str,
@@ -162,7 +162,7 @@ async def producer_message(
     }
 
 
-@router.post("/internal/productions/{production_id}/rights-review")
+@router.post("/internal/productions/{production_id}/rights-review", dependencies=[ONE_MODE_DEP])
 async def rights_review(
     request: Request,
     production_id: str,

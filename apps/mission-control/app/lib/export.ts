@@ -36,12 +36,12 @@ export function downloadText(text: string, filename: string): void {
 /**
  * Download an array of flat objects as a .csv file.
  * Column order matches the keys of the first row.
- * Values are JSON-stringified so embedded commas/quotes survive.
+ * Every value is quoted, with quotes inside it doubled, as spreadsheets expect (RFC 4180).
  */
 export function downloadCsv(rows: Record<string, unknown>[], filename: string): void {
   if (rows.length === 0) return;
   const headers = Object.keys(rows[0]);
-  const escape = (v: unknown) => JSON.stringify(v ?? "");
+  const escape = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
   const lines = [
     headers.join(","),
     ...rows.map((row) => headers.map((h) => escape(row[h])).join(",")),

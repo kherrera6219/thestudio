@@ -1,0 +1,54 @@
+{
+ "operation": "POST /v1/maintenance/restore",
+ "cases": {
+  "a production is busy": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "started": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "error": "null",
+    "kind": "string",
+    "result": "null",
+    "status": "string"
+   }
+  }
+ }
+}

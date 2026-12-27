@@ -1,0 +1,171 @@
+/** Made-up records in the shapes the services answer with. */
+import type { StudioAsset, StudioMaster, StudioProductionDetail, StudioShot } from "../api-client";
+import type { OperationsAgentRecord, OperationsAgentsSnapshot, OperationsSummary } from "../types";
+
+export const AT = "2026-12-20T10:00:00.000Z";
+
+export function production(over: Partial<StudioProductionDetail> = {}): StudioProductionDetail {
+  return {
+    production_id: "prod-1",
+    title: "Paper Boat",
+    status: "draft",
+    tier: "short",
+    target_runtime_s: 75,
+    cost_actual_usd: 0,
+    cost_cap_usd: null,
+    cost_estimate_usd: null,
+    cost_remaining_usd: null,
+    updated_at: AT,
+    brief: { logline: "A paper boat crosses a rainy city.", content_type: "narrative" },
+    metadata: {},
+    scenes: [],
+    ...over,
+  };
+}
+
+export function shot(id: string, over: Partial<StudioShot> = {}): StudioShot {
+  return {
+    id,
+    scene_id: "scene-1",
+    description: `What happens in ${id}`,
+    duration_s: 4,
+    status: "planned",
+    dialogue: "",
+    characters: [],
+    metadata: {},
+    ...over,
+  };
+}
+
+export function asset(id: string, over: Partial<StudioAsset> = {}): StudioAsset {
+  return {
+    asset_id: id,
+    kind: "video",
+    role: "take",
+    shot_id: "S1",
+    uri: `s3://studio/${id}.mp4`,
+    mime_type: "video/mp4",
+    duration_s: 4,
+    provider: "gemini",
+    model: "omni",
+    cost_usd: 1.2,
+    created_at: AT,
+    ...over,
+  };
+}
+
+export function master(
+  id: string,
+  metadata: StudioMaster["metadata"] = {},
+  over: Partial<StudioMaster> = {},
+): StudioMaster {
+  return {
+    asset_id: id,
+    role: "master",
+    duration_s: 12,
+    width: 1080,
+    height: 1920,
+    created_at: AT,
+    metadata: { platform: "tiktok", aspect_ratio: "9:16", revision: 1, ...metadata },
+    ...over,
+  };
+}
+
+export function summary(over: Partial<OperationsSummary> = {}): OperationsSummary {
+  return {
+    generated_at: AT,
+    runtime: {
+      redis_ready: true,
+      db_ready: true,
+      object_storage_ready: true,
+      jaeger_ready: null,
+      protocol_ready: true,
+      consumer_running: true,
+    },
+    production_status_counts: {},
+    waiting_production_ids: [],
+    active_lifecycle_tasks: 0,
+    lane_activity: null,
+    ...over,
+  };
+}
+
+export function health(over: object = {}) {
+  return { ok: true, redis_healthy: true, orchestrator_healthy: true, ...over };
+}
+
+export function agent(id: string, name: string, over: Partial<OperationsAgentRecord> = {}): OperationsAgentRecord {
+  return {
+    index: 1,
+    agent_id: id,
+    short_code: id,
+    name,
+    tier: "lead",
+    pod: "story",
+    role: `${name} role`,
+    category: "creative",
+    specialties: ["Pacing"],
+    state: "IDLE",
+    queue_depth: 0,
+    workload_pct: 0,
+    last_heartbeat_iso: AT,
+    active_production_ids: [],
+    runtime_class: "shared_worker",
+    runs_as: "model",
+    persona_profile: {
+      job_role: { title: `Senior ${name}`, primary_function: "Direct", scope: "The whole film" },
+      education_certifications: ["Film school"],
+      traits_skills: ["Patient"],
+      methods_procedures: ["Reads the brief first"],
+      quality_standards: ["Clear story"],
+      avoid: ["Cliches"],
+      project_guidance: [{ kind: "type", key: "music_video", text: "Cut on the beat" }],
+      tools: ["Editor"],
+      master_instruction: "Serve the story.",
+      protocol: {
+        primary_code: "A",
+        primary_name: "Alpha",
+        primary_purpose: "Directives",
+        message_format: "json",
+        supported_codes: [],
+        supported_names: [],
+      },
+      api_configuration: {
+        api_key_env_var: "",
+        api_slot_id: "",
+        context_window_tokens: 1,
+        cached_content: [],
+        model_routing: { provider: "gemini", model: "gemini-4-carbon" },
+      },
+      standards_alignment: [
+        { standard_id: "s1", framework: "House style", version: "2", role_mapping: "Story", focus_areas: [] },
+      ],
+      evidence_sources: [
+        {
+          source_id: "e1",
+          title: "On directing",
+          organization: "Guild",
+          version: "1",
+          url: "https://example.com/directing",
+          last_verified: AT,
+          applicability: "",
+        },
+      ],
+    },
+    ...over,
+  };
+}
+
+export function crew(agents: OperationsAgentRecord[], over: Partial<OperationsAgentsSnapshot> = {}): OperationsAgentsSnapshot {
+  return {
+    generated_at: AT,
+    total_agents: agents.length,
+    runtime: { redis_ready: true, db_ready: true, protocol_ready: true, consumer_running: true },
+    production_backlog: { status_counts: { delivered: 4 }, active: 2, waiting_on_you: [] },
+    tier_counts: {},
+    pod_counts: { story: 1, camera: 2 },
+    state_counts: {},
+    agents,
+    ...over,
+  };
+}

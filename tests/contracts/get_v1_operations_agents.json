@@ -1,0 +1,290 @@
+{
+ "operation": "GET /v1/operations/agents",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "agents": [
+     {
+      "active_production_ids": [
+       "string"
+      ],
+      "agent_id": "string",
+      "category": "string",
+      "done_by": "null|string",
+      "heartbeat_age_seconds": "null|number",
+      "heartbeat_source": "string",
+      "index": "number",
+      "last_heartbeat_iso": "string",
+      "latency_ms": "null",
+      "live_health_probe": "boolean",
+      "model_tier": "string",
+      "name": "string",
+      "online": "boolean",
+      "online_in_build_pr": "number",
+      "persona_profile": {
+       "api_configuration": {
+        "api_key_env_var": "string",
+        "api_slot_id": "string",
+        "cached_content": [
+         "string"
+        ],
+        "context_window_tokens": "number",
+        "model_routing": {
+         "fallback_model": "string",
+         "fallback_provider": "string",
+         "mode": "string",
+         "model": "string",
+         "provider": "string",
+         "thinking_level": "string"
+        }
+       },
+       "avoid": [
+        "string"
+       ],
+       "education_certifications": [
+        "string"
+       ],
+       "evidence_sources": [],
+       "job_role": {
+        "primary_function": "string",
+        "scope": "string",
+        "title": "string"
+       },
+       "master_instruction": "string",
+       "methods_procedures": [
+        "string"
+       ],
+       "project_guidance": [
+        {
+         "key": "string",
+         "kind": "string",
+         "text": "string"
+        }
+       ],
+       "protocol": {
+        "message_format": "string",
+        "primary_code": "string",
+        "primary_name": "string",
+        "primary_purpose": "string",
+        "supported_codes": [
+         "string"
+        ],
+        "supported_names": [
+         "string"
+        ]
+       },
+       "quality_standards": [
+        "string"
+       ],
+       "standards_alignment": [],
+       "tools": [
+        "string"
+       ],
+       "traits_skills": [
+        "string"
+       ]
+      },
+      "pod": "string",
+      "queue_depth": "number",
+      "role": "string",
+      "rss_bytes": "null",
+      "runs_as": "string",
+      "runtime_class": "string",
+      "short_code": "string",
+      "specialties": [
+       "string"
+      ],
+      "state": "string",
+      "tier": "string",
+      "workload_pct": "number"
+     }
+    ],
+    "generated_at": "string",
+    "pod_counts": {
+     "$each": "number"
+    },
+    "production_backlog": {
+     "active": "number",
+     "status_counts": {
+      "brief_locked": "number",
+      "cancelled": "number",
+      "delivered": "number",
+      "draft": "number",
+      "in_production": "number",
+      "in_review": "number"
+     },
+     "waiting_on_you": [
+      {
+       "production_id": "string",
+       "reason": "string",
+       "since": "string",
+       "title": "string"
+      }
+     ]
+    },
+    "roster": "string",
+    "runtime": {
+     "db_ready": "boolean",
+     "object_storage_ready": "boolean",
+     "protocol_ready": "boolean",
+     "redis_ready": "boolean"
+    },
+    "state_counts": {
+     "$each": "number"
+    },
+    "tier_counts": {
+     "$each": "number"
+    },
+    "total_agents": "number"
+   }
+  },
+  "stores away": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "agents": [
+     {
+      "active_production_ids": [
+       "string"
+      ],
+      "agent_id": "string",
+      "category": "string",
+      "done_by": "null|string",
+      "heartbeat_age_seconds": "null",
+      "heartbeat_source": "string",
+      "index": "number",
+      "last_heartbeat_iso": "string",
+      "latency_ms": "null",
+      "live_health_probe": "boolean",
+      "model_tier": "string",
+      "name": "string",
+      "online": "boolean",
+      "online_in_build_pr": "number",
+      "persona_profile": {
+       "api_configuration": {
+        "api_key_env_var": "string",
+        "api_slot_id": "string",
+        "cached_content": [
+         "string"
+        ],
+        "context_window_tokens": "number",
+        "model_routing": {
+         "fallback_model": "string",
+         "fallback_provider": "string",
+         "mode": "string",
+         "model": "string",
+         "provider": "string",
+         "thinking_level": "string"
+        }
+       },
+       "avoid": [
+        "string"
+       ],
+       "education_certifications": [
+        "string"
+       ],
+       "evidence_sources": [],
+       "job_role": {
+        "primary_function": "string",
+        "scope": "string",
+        "title": "string"
+       },
+       "master_instruction": "string",
+       "methods_procedures": [
+        "string"
+       ],
+       "project_guidance": [
+        {
+         "key": "string",
+         "kind": "string",
+         "text": "string"
+        }
+       ],
+       "protocol": {
+        "message_format": "string",
+        "primary_code": "string",
+        "primary_name": "string",
+        "primary_purpose": "string",
+        "supported_codes": [
+         "string"
+        ],
+        "supported_names": [
+         "string"
+        ]
+       },
+       "quality_standards": [
+        "string"
+       ],
+       "standards_alignment": [],
+       "tools": [
+        "string"
+       ],
+       "traits_skills": [
+        "string"
+       ]
+      },
+      "pod": "string",
+      "queue_depth": "number",
+      "role": "string",
+      "rss_bytes": "null",
+      "runs_as": "string",
+      "runtime_class": "string",
+      "short_code": "string",
+      "specialties": [
+       "string"
+      ],
+      "state": "string",
+      "tier": "string",
+      "workload_pct": "number"
+     }
+    ],
+    "generated_at": "string",
+    "pod_counts": {
+     "$each": "number"
+    },
+    "production_backlog": {
+     "active": "number",
+     "status_counts": {
+      "brief_locked": "number",
+      "cancelled": "number",
+      "delivered": "number",
+      "draft": "number",
+      "in_production": "number",
+      "in_review": "number"
+     },
+     "waiting_on_you": []
+    },
+    "roster": "string",
+    "runtime": {
+     "db_ready": "boolean",
+     "object_storage_ready": "boolean",
+     "protocol_ready": "boolean",
+     "redis_ready": "boolean"
+    },
+    "state_counts": {
+     "$each": "number"
+    },
+    "tier_counts": {
+     "$each": "number"
+    },
+    "total_agents": "number"
+   }
+  }
+ }
+}

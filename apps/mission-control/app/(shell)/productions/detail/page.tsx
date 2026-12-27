@@ -49,7 +49,9 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   const [takes, setTakes] = useState<StudioAsset[]>([]);
   const [sheet, setSheet] = useState<StudioStatusSheet | null>(null);
   const [run, setRun] = useState<StudioRunState | null>(null);
-  const [cap, setCap] = useState("");
+  // Null until there is a cap or the person types one, so that a reload never refills a field
+  // they just emptied.
+  const [cap, setCap] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -68,7 +70,7 @@ function ProductionDetail({ productionId }: { productionId: string }) {
       setTakes((current) => clips ?? current);
       setSheet((current) => status ?? current);
       setLoadError(null);
-      setCap((current) => current || (detail.cost_cap_usd ? String(detail.cost_cap_usd) : ""));
+      setCap((current) => current ?? (detail.cost_cap_usd ? String(detail.cost_cap_usd) : null));
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "Unable to load the production.");
     }
@@ -153,6 +155,12 @@ function ProductionDetail({ productionId }: { productionId: string }) {
       />
       <StageBar status={status} />
 
+      {production.metadata.sample === true && (
+        <SystemMessage tone="warning" title="Sample film">
+          Made of free test patterns to try the studio. It can&apos;t be approved or delivered.
+        </SystemMessage>
+      )}
+
       {actionError && (
         <SystemMessage tone="critical" title="That step did not finish">
           {actionError}
@@ -171,7 +179,7 @@ function ProductionDetail({ productionId }: { productionId: string }) {
           <BriefPanel
             production={production}
             busy={busy}
-            cap={cap}
+            cap={cap ?? ""}
             onCapChange={setCap}
             onRights={() => void act("rights", () => reviewStudioRights(productionId))}
             onLock={(capUsd, note) => void act("lock", () => lockStudioBrief(productionId, capUsd, note))}
@@ -188,7 +196,7 @@ function ProductionDetail({ productionId }: { productionId: string }) {
               notesWaiting={notesWaiting}
               waitingArt={waitingArt}
               missing={missing}
-              cap={cap}
+              cap={cap ?? ""}
               onCapChange={setCap}
               onScript={() => void act("script", () => writeStudioScript(productionId))}
               onApprove={(capUsd) => void act("approve", () => approveStudioEstimate(productionId, capUsd))}

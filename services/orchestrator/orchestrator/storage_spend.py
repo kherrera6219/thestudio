@@ -20,6 +20,7 @@ import os
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from . import sample_mode
 from .settings import Settings
 from .storage_core import get_connection
 from .studio import production_records as pr
@@ -160,10 +161,14 @@ def _reserve(
 
 
 def _check_production_cap(cur: Any, production_id: str, amount: float, *, any_status: bool) -> None:
-    """Raise unless the production exists, may spend now and has ``amount`` left."""
+    """Raise unless the production exists, may spend now and has ``amount`` left.
+
+    Every media job and every text call for a production passes here, so this is also where
+    a sample film is kept from real providers and the other way round.
+    """
     cur.execute(
         """
-            SELECT status, cost_cap_usd, cost_actual_usd FROM productions
+            SELECT status, cost_cap_usd, cost_actual_usd, metadata_json FROM productions
             WHERE production_id = %s FOR UPDATE
             """,
         (production_id,),
@@ -171,6 +176,7 @@ def _check_production_cap(cur: Any, production_id: str, amount: float, *, any_st
     row = cur.fetchone()
     if not row:
         raise LookupError("production not found")
+    sample_mode.check_same_mode(sample_mode.is_sample(row[3]))
     status, cap, actual = row[0], row[1], _num(row[2])
     if not any_status and status not in RESERVABLE_STATUSES:
         raise pr.ProductionError(f"nothing is generated while the production is {status}")

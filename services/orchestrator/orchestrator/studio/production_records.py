@@ -77,6 +77,7 @@ RESERVED_METADATA_KEYS = frozenset(
         "reviews",
         "rights_override",
         "rights_review",
+        "sample",
         "score_wanted",
         "script",
         "shoot",

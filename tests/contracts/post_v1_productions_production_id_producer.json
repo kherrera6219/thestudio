@@ -1,0 +1,210 @@
+{
+ "operation": "POST /v1/productions/{production_id}/producer",
+ "cases": {
+  "answered by a model": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "brief": {
+     "characters": [
+      {
+       "description": "string",
+       "name": "string"
+      }
+     ],
+     "content_type": "string",
+     "locations": [
+      "string"
+     ],
+     "logline": "string",
+     "title": "string",
+     "visual_style": "string"
+    },
+    "brief_issues": [
+     "string"
+    ],
+    "estimate": {
+     "basis": "string",
+     "lines": {
+      "music": "number",
+      "quality_review": "number",
+      "reference_images": "number",
+      "sound_effects": "number",
+      "storyboard": "number",
+      "video": "number",
+      "voice": "number",
+      "writing_and_review": "number"
+     },
+     "planned_shots": "number",
+     "runtime_s": "number",
+     "total_usd": "number"
+    },
+    "production_id": "string",
+    "questions": [
+     {
+      "id": "string",
+      "impact": "string",
+      "options": [
+       "string"
+      ],
+      "question": "string",
+      "recommended_default": "null"
+     }
+    ],
+    "reply": "string",
+    "source": "string"
+   }
+  },
+  "answered with a pick": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "brief": {
+     "characters": [
+      {
+       "description": "string",
+       "name": "string"
+      }
+     ],
+     "content_type": "string",
+     "locations": [
+      "string"
+     ],
+     "logline": "string",
+     "title": "string",
+     "visual_style": "string"
+    },
+    "brief_issues": [
+     "string"
+    ],
+    "estimate": {
+     "basis": "string",
+     "lines": {
+      "music": "number",
+      "quality_review": "number",
+      "reference_images": "number",
+      "sound_effects": "number",
+      "storyboard": "number",
+      "video": "number",
+      "voice": "number",
+      "writing_and_review": "number"
+     },
+     "planned_shots": "number",
+     "runtime_s": "number",
+     "total_usd": "number"
+    },
+    "production_id": "string",
+    "questions": [
+     {
+      "id": "string",
+      "impact": "string",
+      "options": [
+       "string"
+      ],
+      "question": "string",
+      "recommended_default": "null"
+     }
+    ],
+    "reply": "string",
+    "source": "string"
+   }
+  },
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "nothing left to ask": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "brief": {
+     "characters": [
+      {
+       "description": "string",
+       "name": "string"
+      }
+     ],
+     "content_type": "string",
+     "locations": [
+      "string"
+     ],
+     "logline": "string",
+     "target_runtime_s": "number",
+     "tier": "string",
+     "title": "string",
+     "visual_style": "string"
+    },
+    "brief_issues": [],
+    "estimate": {
+     "basis": "string",
+     "lines": {
+      "music": "number",
+      "quality_review": "number",
+      "reference_images": "number",
+      "sound_effects": "number",
+      "storyboard": "number",
+      "video": "number",
+      "voice": "number",
+      "writing_and_review": "number"
+     },
+     "planned_shots": "number",
+     "runtime_s": "number",
+     "total_usd": "number"
+    },
+    "production_id": "string",
+    "questions": [],
+    "reply": "string",
+    "source": "string"
+   }
+  },
+  "refused after the lock": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

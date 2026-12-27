@@ -1,0 +1,174 @@
+{
+ "operation": "GET /v1/studio/providers",
+ "cases": {
+  "dry run": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "compare_takes": "string",
+    "key_in_environment": "boolean",
+    "model_warnings": [],
+    "models": {
+     "image": "string",
+     "music": "string",
+     "sfx": "string",
+     "video": "string",
+     "voice": "string"
+    },
+    "provider": "string",
+    "rates": {
+     "image_per_item": "number",
+     "music_per_item": "number",
+     "music_per_second": "number",
+     "sfx_per_second": "number",
+     "video_per_second": "number",
+     "voice_per_second": "number",
+     "xai_video_720p_per_second": "number",
+     "xai_video_per_second": "number"
+    },
+    "sfx_provider": "null",
+    "storage_policy": {
+     "limits_mb": {
+      "caption": "number",
+      "image": "number",
+      "master": "number",
+      "music": "number",
+      "sfx": "number",
+      "video": "number",
+      "voice": "number"
+     },
+     "problems": [],
+     "retention_days": "number"
+    },
+    "terms": {
+     "checked_on": "string",
+     "commercial_use": "string",
+     "label": "string",
+     "terms_url": "string"
+    },
+    "unconfigured_kinds": [],
+    "video_providers": [
+     {
+      "default": "boolean",
+      "model": "string",
+      "provider": "string"
+     }
+    ],
+    "video_routes": {
+     "animation": "string",
+     "dialogue": "string",
+     "long": "string",
+     "photoreal": "string",
+     "stylized": "string",
+     "vfx": "string"
+    },
+    "video_terms": {}
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "keys missing": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "compare_takes": "string",
+    "key_in_environment": "boolean",
+    "model_warnings": [],
+    "models": {
+     "image": "string",
+     "music": "string",
+     "video": "string",
+     "voice": "string"
+    },
+    "provider": "string",
+    "rates": {
+     "image_per_item": "number",
+     "music_per_item": "number",
+     "music_per_second": "number",
+     "sfx_per_second": "number",
+     "video_per_second": "number",
+     "voice_per_second": "number",
+     "xai_video_720p_per_second": "number",
+     "xai_video_per_second": "number"
+    },
+    "sfx_provider": {
+     "key_in_environment": "boolean",
+     "model": "string",
+     "needs": "string",
+     "provider": "string",
+     "terms": {
+      "checked_on": "string",
+      "commercial_use": "string",
+      "label": "string",
+      "terms_url": "string"
+     }
+    },
+    "storage_policy": {
+     "limits_mb": {
+      "caption": "number",
+      "image": "number",
+      "master": "number",
+      "music": "number",
+      "sfx": "number",
+      "video": "number",
+      "voice": "number"
+     },
+     "problems": [],
+     "retention_days": "number"
+    },
+    "terms": {
+     "checked_on": "string",
+     "commercial_use": "string",
+     "label": "string",
+     "terms_url": "string"
+    },
+    "unconfigured_kinds": [
+     "string"
+    ],
+    "video_providers": [
+     {
+      "default": "boolean",
+      "key_in_environment?": "boolean",
+      "model": "string",
+      "needs?": "string",
+      "provider": "string"
+     }
+    ],
+    "video_routes": {
+     "animation": "string",
+     "dialogue": "string",
+     "long": "string",
+     "photoreal": "string",
+     "stylized": "string",
+     "vfx": "string"
+    },
+    "video_terms": {
+     "gemini": {
+      "checked_on": "string",
+      "commercial_use": "string",
+      "label": "string",
+      "terms_url": "string"
+     },
+     "xai": {
+      "checked_on": "string",
+      "commercial_use": "string",
+      "label": "string",
+      "terms_url": "string"
+     }
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

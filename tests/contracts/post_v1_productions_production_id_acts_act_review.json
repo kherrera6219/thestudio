@@ -1,0 +1,376 @@
+{
+ "operation": "POST /v1/productions/{production_id}/acts/{act}/review",
+ "cases": {
+  "act out of range": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "approved": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "acts": [
+     {
+      "act": "number",
+      "at": "null|string",
+      "decision": "string",
+      "master_asset_id": "string",
+      "notes": "string",
+      "title": "string"
+     }
+    ],
+    "brief": {
+     "characters": [
+      {
+       "description": "string",
+       "name": "string"
+      }
+     ],
+     "content_type": "string",
+     "locations": [
+      "string"
+     ],
+     "logline": "string",
+     "platforms": [
+      "string"
+     ],
+     "synopsis": "string",
+     "target_runtime_s": "number",
+     "tier": "string",
+     "visual_style": "string"
+    },
+    "brief_locked_at": "string",
+    "cost_actual_usd": "number",
+    "cost_cap_usd": "number",
+    "cost_estimate_usd": "number",
+    "cost_remaining_usd": "number",
+    "created_at": "string",
+    "created_by": "string",
+    "metadata": {
+     "act_reviews": [
+      {
+       "act": "number",
+       "at": "string",
+       "decision": "string",
+       "master_asset_id": "string",
+       "notes": "string",
+       "reviewer": "string"
+      }
+     ],
+     "brief_locked_by": "string",
+     "render": {
+      "acts": [
+       {
+        "duration_s": "number",
+        "master": {
+         "act": "number",
+         "aspect_ratio": "string",
+         "asset_id": "string",
+         "duration_s": "number",
+         "integrated_lufs": "number",
+         "issues": [],
+         "passed": "boolean",
+         "platform": "string",
+         "role": "string",
+         "title": "string"
+        },
+        "number": "number",
+        "role": "string",
+        "shot_ids": [
+         "string"
+        ],
+        "start_s": "number",
+        "timestamp": "string",
+        "title": "string"
+       }
+      ],
+      "chapter_issues": [],
+      "chapter_lines": "string",
+      "chapters": [
+       {
+        "duration_s": "number",
+        "shot_ids": [
+         "string"
+        ],
+        "start_s": "number",
+        "timestamp": "string",
+        "title": "string"
+       }
+      ],
+      "cutdowns": [
+       {
+        "aspect_ratio": "string",
+        "asset_id": "string",
+        "duration_s": "number",
+        "integrated_lufs": "number",
+        "issues": [],
+        "label": "string",
+        "passed": "boolean",
+        "platform": "string",
+        "role": "string"
+       }
+      ],
+      "duration_s": "number",
+      "gaps": [],
+      "masters": [
+       {
+        "aspect_ratio": "string",
+        "asset_id": "string",
+        "duration_s": "number",
+        "integrated_lufs": "number",
+        "issues": [],
+        "passed": "boolean",
+        "platform": "string",
+        "role": "string"
+       }
+      ],
+      "rendered_at": "string",
+      "status": "string",
+      "stills": [],
+      "trailer": {
+       "acts": [
+        "number"
+       ],
+       "aspect_ratio": "string",
+       "asset_id": "string",
+       "duration_s": "number",
+       "integrated_lufs": "number",
+       "issues": [],
+       "key": "string",
+       "label": "string",
+       "passed": "boolean",
+       "platform": "string",
+       "role": "string",
+       "shot_ids": [
+        "string"
+       ]
+      }
+     }
+    },
+    "mission_id": "null",
+    "production_id": "string",
+    "project_id": "null",
+    "status": "string",
+    "target_runtime_s": "null",
+    "tier": "string",
+    "title": "string",
+    "updated_at": "string"
+   }
+  },
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such act": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "refused without notes": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "sent back": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "acts": [
+     {
+      "act": "number",
+      "at": "null|string",
+      "decision": "string",
+      "master_asset_id": "string",
+      "notes": "string",
+      "title": "string"
+     }
+    ],
+    "brief": {
+     "characters": [
+      {
+       "description": "string",
+       "name": "string"
+      }
+     ],
+     "content_type": "string",
+     "locations": [
+      "string"
+     ],
+     "logline": "string",
+     "platforms": [
+      "string"
+     ],
+     "synopsis": "string",
+     "target_runtime_s": "number",
+     "tier": "string",
+     "visual_style": "string"
+    },
+    "brief_locked_at": "string",
+    "cost_actual_usd": "number",
+    "cost_cap_usd": "number",
+    "cost_estimate_usd": "number",
+    "cost_remaining_usd": "number",
+    "created_at": "string",
+    "created_by": "string",
+    "metadata": {
+     "act_reviews": [
+      {
+       "act": "number",
+       "at": "string",
+       "decision": "string",
+       "master_asset_id": "string",
+       "notes": "string",
+       "reviewer": "string"
+      }
+     ],
+     "brief_locked_by": "string",
+     "render": {
+      "acts": [
+       {
+        "duration_s": "number",
+        "master": {
+         "act": "number",
+         "aspect_ratio": "string",
+         "asset_id": "string",
+         "duration_s": "number",
+         "integrated_lufs": "number",
+         "issues": [],
+         "passed": "boolean",
+         "platform": "string",
+         "role": "string",
+         "title": "string"
+        },
+        "number": "number",
+        "role": "string",
+        "shot_ids": [
+         "string"
+        ],
+        "start_s": "number",
+        "timestamp": "string",
+        "title": "string"
+       }
+      ],
+      "chapter_issues": [],
+      "chapter_lines": "string",
+      "chapters": [
+       {
+        "duration_s": "number",
+        "shot_ids": [
+         "string"
+        ],
+        "start_s": "number",
+        "timestamp": "string",
+        "title": "string"
+       }
+      ],
+      "cutdowns": [
+       {
+        "aspect_ratio": "string",
+        "asset_id": "string",
+        "duration_s": "number",
+        "integrated_lufs": "number",
+        "issues": [],
+        "label": "string",
+        "passed": "boolean",
+        "platform": "string",
+        "role": "string"
+       }
+      ],
+      "duration_s": "number",
+      "gaps": [],
+      "masters": [
+       {
+        "aspect_ratio": "string",
+        "asset_id": "string",
+        "duration_s": "number",
+        "integrated_lufs": "number",
+        "issues": [],
+        "passed": "boolean",
+        "platform": "string",
+        "role": "string"
+       }
+      ],
+      "rendered_at": "string",
+      "status": "string",
+      "stills": [],
+      "trailer": {
+       "acts": [
+        "number"
+       ],
+       "aspect_ratio": "string",
+       "asset_id": "string",
+       "duration_s": "number",
+       "integrated_lufs": "number",
+       "issues": [],
+       "key": "string",
+       "label": "string",
+       "passed": "boolean",
+       "platform": "string",
+       "role": "string",
+       "shot_ids": [
+        "string"
+       ]
+      }
+     }
+    },
+    "mission_id": "null",
+    "production_id": "string",
+    "project_id": "null",
+    "status": "string",
+    "target_runtime_s": "null",
+    "tier": "string",
+    "title": "string",
+    "updated_at": "string"
+   }
+  }
+ }
+}

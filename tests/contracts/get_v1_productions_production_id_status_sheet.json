@@ -1,0 +1,194 @@
+{
+ "operation": "GET /v1/productions/{production_id}/status-sheet",
+ "cases": {
+  "a shot escalated": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "decided": [
+     "string"
+    ],
+    "done": [
+     "string"
+    ],
+    "next": [
+     "string"
+    ],
+    "open": [
+     {
+      "by": "string",
+      "note": "string"
+     }
+    ],
+    "production_id": "string",
+    "stage": "string",
+    "title": "string"
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "delivered": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "decided": [
+     "string"
+    ],
+    "done": [
+     "string"
+    ],
+    "next": [
+     "string"
+    ],
+    "open": [],
+    "production_id": "string",
+    "stage": "string",
+    "title": "string"
+   }
+  },
+  "feature": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "decided": [
+     "string"
+    ],
+    "done": [],
+    "next": [
+     "string"
+    ],
+    "open": [],
+    "production_id": "string",
+    "stage": "string",
+    "title": "string"
+   }
+  },
+  "in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "decided": [
+     "string"
+    ],
+    "done": [
+     "string"
+    ],
+    "next": [
+     "string"
+    ],
+    "open": [
+     {
+      "by": "string",
+      "note": "string"
+     }
+    ],
+    "production_id": "string",
+    "stage": "string",
+    "title": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "old draft": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "decided": [],
+    "done": [],
+    "next": [
+     "string"
+    ],
+    "open": [],
+    "production_id": "string",
+    "stage": "string",
+    "title": "string"
+   }
+  },
+  "old production in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "decided": [
+     "string"
+    ],
+    "done": [
+     "string"
+    ],
+    "next": [
+     "string"
+    ],
+    "open": [],
+    "production_id": "string",
+    "stage": "string",
+    "title": "string"
+   }
+  },
+  "reference rejected": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "decided": [
+     "string"
+    ],
+    "done": [
+     "string"
+    ],
+    "next": [
+     "string"
+    ],
+    "open": [
+     {
+      "by": "string",
+      "note": "string"
+     }
+    ],
+    "production_id": "string",
+    "stage": "string",
+    "title": "string"
+   }
+  },
+  "the run failed": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "decided": [
+     "string"
+    ],
+    "done": [
+     "string"
+    ],
+    "next": [
+     "string"
+    ],
+    "open": [],
+    "production_id": "string",
+    "stage": "string",
+    "title": "string"
+   }
+  }
+ }
+}

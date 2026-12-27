@@ -1,0 +1,52 @@
+{
+ "operation": "GET /v1/operations/alerts",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": [
+    {
+     "alert_id": "string",
+     "created_at": "string",
+     "production_ids": [
+      "string"
+     ],
+     "recommendation": "string",
+     "severity": "string",
+     "source": "string",
+     "state": "string",
+     "title": "string"
+    }
+   ]
+  },
+  "stores away": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": [
+    {
+     "alert_id": "string",
+     "created_at": "string",
+     "recommendation": "string",
+     "severity": "string",
+     "source": "string",
+     "state": "string",
+     "title": "string"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,108 @@
+{
+ "operation": "POST /v1/productions/{production_id}/produce",
+ "cases": {
+  "a shot escalated": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "reference rejected": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "refused in review": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "refused while notes wait": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "refused while the estimate waits": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "started": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "the run failed": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  }
+ }
+}

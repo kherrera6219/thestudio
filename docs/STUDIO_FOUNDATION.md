@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -190,7 +190,9 @@ API with `store: false`. Model ids are settings (`STUDIO_GEMINI_*_MODEL`). A set
 names a model Google has shut down shows a warning in Settings and is never called.
 Clips are asked for in 1080p; Omni enlarges them to that size itself, and Grok Imagine films
 1080p natively but stops at 720p for shots with reference images. `STUDIO_MEDIA_PROVIDER=dry-run`
-swaps in placeholders with no network and no cost.
+swaps in placeholders with no network and no cost. `sample` makes a finished film for free: test
+patterns and tones marked SAMPLE, and scripted answers for the text roles
+([Sample mode](SETTINGS_REFERENCE.md#sample-mode)).
 
 - **Keys.** `gemini_api_key` in the request's `vault`, else `GEMINI_API_KEY`. Never stored.
   With neither, generation answers 503: routing fails closed.

@@ -1,0 +1,219 @@
+{
+ "operation": "GET /v1/productions/{production_id}/bible",
+ "cases": {
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "delivered": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "audience": "string",
+    "chapters": [],
+    "characters": [
+     {
+      "description": "string",
+      "from_production": "string",
+      "name": "string",
+      "reference_asset_ids": [
+       "string"
+      ],
+      "subject": "string",
+      "voice": "string"
+     }
+    ],
+    "content_rules": [
+     "string"
+    ],
+    "content_type": "string",
+    "locations": [
+     {
+      "from_production": "string",
+      "name": "string",
+      "reference_asset_ids": [
+       "string"
+      ],
+      "subject": "string"
+     }
+    ],
+    "logline": "string",
+    "look": "string",
+    "missing_references": [],
+    "production_id": "string",
+    "series": "string",
+    "synopsis": "string",
+    "title": "string",
+    "tone": "string",
+    "visual_style": "string"
+   }
+  },
+  "feature": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "audience": "string",
+    "chapters": [
+     "string"
+    ],
+    "characters": [
+     {
+      "description": "string",
+      "from_production": "string",
+      "name": "string",
+      "reference_asset_ids": [],
+      "subject": "string",
+      "voice": "string"
+     }
+    ],
+    "content_rules": [
+     "string"
+    ],
+    "content_type": "string",
+    "locations": [
+     {
+      "from_production": "string",
+      "name": "string",
+      "reference_asset_ids": [],
+      "subject": "string"
+     }
+    ],
+    "logline": "string",
+    "look": "string",
+    "missing_references": [
+     "string"
+    ],
+    "production_id": "string",
+    "series": "string",
+    "synopsis": "string",
+    "title": "string",
+    "tone": "string",
+    "visual_style": "string"
+   }
+  },
+  "in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "audience": "string",
+    "chapters": [],
+    "characters": [
+     {
+      "description": "string",
+      "from_production": "string",
+      "name": "string",
+      "reference_asset_ids": [
+       "string"
+      ],
+      "subject": "string",
+      "voice": "string"
+     }
+    ],
+    "content_rules": [
+     "string"
+    ],
+    "content_type": "string",
+    "locations": [
+     {
+      "from_production": "string",
+      "name": "string",
+      "reference_asset_ids": [
+       "string"
+      ],
+      "subject": "string"
+     }
+    ],
+    "logline": "string",
+    "look": "string",
+    "missing_references": [],
+    "production_id": "string",
+    "series": "string",
+    "synopsis": "string",
+    "title": "string",
+    "tone": "string",
+    "visual_style": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "old draft": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "audience": "string",
+    "chapters": [],
+    "characters": [],
+    "content_rules": [
+     "string"
+    ],
+    "content_type": "string",
+    "locations": [],
+    "logline": "string",
+    "look": "string",
+    "missing_references": [],
+    "production_id": "string",
+    "series": "string",
+    "synopsis": "string",
+    "title": "string",
+    "tone": "string",
+    "visual_style": "string"
+   }
+  },
+  "old production in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "audience": "string",
+    "chapters": [],
+    "characters": [
+     {
+      "description": "string",
+      "from_production": "string",
+      "name": "string",
+      "reference_asset_ids": [],
+      "subject": "string",
+      "voice": "string"
+     }
+    ],
+    "content_rules": [
+     "string"
+    ],
+    "content_type": "string",
+    "locations": [],
+    "logline": "string",
+    "look": "string",
+    "missing_references": [
+     "string"
+    ],
+    "production_id": "string",
+    "series": "string",
+    "synopsis": "string",
+    "title": "string",
+    "tone": "string",
+    "visual_style": "string"
+   }
+  }
+ }
+}

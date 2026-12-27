@@ -1,0 +1,29 @@
+{
+ "operation": "GET /readyz",
+ "cases": {
+  "not ready": {
+   "status": 503,
+   "content_type": "application/json",
+   "body": {
+    "detail": {
+     "orchestrator_healthy": "boolean",
+     "ready": "boolean",
+     "redis_healthy": "boolean",
+     "service": "string"
+    }
+   }
+  },
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "build": "string",
+    "orchestrator_healthy": "boolean",
+    "ready": "boolean",
+    "redis_healthy": "boolean",
+    "service": "string",
+    "version": "string"
+   }
+  }
+ }
+}

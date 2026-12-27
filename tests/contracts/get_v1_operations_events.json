@@ -1,0 +1,53 @@
+{
+ "operation": "GET /v1/operations/events",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "limit out of range": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "ctx": {
+       "ge": "number"
+      },
+      "input": "string",
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": [
+    {
+     "event_type": "string",
+     "new_state": "string",
+     "previous_state": "null",
+     "production_id": "string",
+     "run_status": "null|string",
+     "title": "string",
+     "ts": "string"
+    }
+   ]
+  }
+ }
+}

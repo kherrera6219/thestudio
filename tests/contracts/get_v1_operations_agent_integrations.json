@@ -1,0 +1,163 @@
+{
+ "operation": "GET /v1/operations/agent-integrations",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "agents": [
+     {
+      "agent_id": "string",
+      "category": "string",
+      "data_systems": [
+       {
+        "name": "string",
+        "status": "string",
+        "usage": [
+         "string"
+        ]
+       }
+      ],
+      "index": "number",
+      "llm_recommendation": {
+       "fallback_model": "string",
+       "fallback_provider": "string",
+       "mode": "string",
+       "model": "string",
+       "profile": "string",
+       "provider": "string",
+       "rank": "string",
+       "reason": "string",
+       "thinking_level": "string"
+      },
+      "name": "string",
+      "persona_profile": {
+       "api_configuration": {
+        "api_key_env_var": "string",
+        "api_slot_id": "string",
+        "cached_content": [
+         "string"
+        ],
+        "context_window_tokens": "number",
+        "model_routing": {
+         "fallback_model": "string",
+         "fallback_provider": "string",
+         "mode": "string",
+         "model": "string",
+         "provider": "string",
+         "thinking_level": "string"
+        }
+       },
+       "avoid": [
+        "string"
+       ],
+       "education_certifications": [
+        "string"
+       ],
+       "evidence_sources": [],
+       "job_role": {
+        "primary_function": "string",
+        "scope": "string",
+        "title": "string"
+       },
+       "master_instruction": "string",
+       "methods_procedures": [
+        "string"
+       ],
+       "project_guidance": [
+        {
+         "key": "string",
+         "kind": "string",
+         "text": "string"
+        }
+       ],
+       "protocol": {
+        "message_format": "string",
+        "primary_code": "string",
+        "primary_name": "string",
+        "primary_purpose": "string",
+        "supported_codes": [
+         "string"
+        ],
+        "supported_names": [
+         "string"
+        ]
+       },
+       "quality_standards": [
+        "string"
+       ],
+       "standards_alignment": [],
+       "tools": [
+        "string"
+       ],
+       "traits_skills": [
+        "string"
+       ]
+      },
+      "pod": "string",
+      "protocol_bus": {
+       "consume_topics": [
+        "string"
+       ],
+       "publish_topics": [
+        "string"
+       ]
+      },
+      "protocols": [
+       "string"
+      ],
+      "role": "string",
+      "short_code": "string",
+      "specialties": [
+       "string"
+      ],
+      "tier": "string"
+     }
+    ],
+    "data_systems": [
+     "string"
+    ],
+    "feature_flagged_data_plane": [],
+    "generated_at": "string",
+    "implemented_data_plane": [
+     "string"
+    ],
+    "llm_model_counts": {
+     "$each": "number"
+    },
+    "llm_provider_counts": {
+     "$each": "number"
+    },
+    "llm_strategy_version": "string",
+    "persona_profile_extensions": [
+     "string"
+    ],
+    "persona_profile_framework": "string",
+    "persona_profile_sections": [
+     "string"
+    ],
+    "planned_data_plane": [],
+    "protocols": [
+     "string"
+    ],
+    "reserved_data_plane": [],
+    "standards_evidence_last_verified": "string",
+    "total_agents": "number"
+   }
+  }
+ }
+}

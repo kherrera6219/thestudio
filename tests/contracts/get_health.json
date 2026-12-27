@@ -1,0 +1,47 @@
+{
+ "operation": "GET /health",
+ "cases": {
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "auth_mode": "string",
+    "build": "string",
+    "intake_stream": "string",
+    "intake_topic": "string",
+    "oidc_enforce_operator_routes": "boolean",
+    "oidc_operator_role_required": "null",
+    "oidc_role_required": "null",
+    "ok": "boolean",
+    "orchestrator_healthy": "boolean",
+    "orchestrator_url": "string",
+    "redis_healthy": "boolean",
+    "redis_url": "string",
+    "service": "string",
+    "state_stream": "string",
+    "version": "string"
+   }
+  },
+  "stores away": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "auth_mode": "string",
+    "build": "string",
+    "intake_stream": "string",
+    "intake_topic": "string",
+    "oidc_enforce_operator_routes": "boolean",
+    "oidc_operator_role_required": "null",
+    "oidc_role_required": "null",
+    "ok": "boolean",
+    "orchestrator_healthy": "boolean",
+    "orchestrator_url": "string",
+    "redis_healthy": "boolean",
+    "redis_url": "string",
+    "service": "string",
+    "state_stream": "string",
+    "version": "string"
+   }
+  }
+ }
+}

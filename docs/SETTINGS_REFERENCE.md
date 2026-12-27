@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -21,7 +21,8 @@ studio settings in the first section are read where they are used, at call time.
 
 | Env var | Default | What it does | Read by |
 |---|---|---|---|
-| `STUDIO_MEDIA_PROVIDER` | `gemini` | `gemini` or `dry-run` (placeholder media, no network, no cost) | `studio_generation.py` |
+| `STUDIO_MEDIA_PROVIDER` | `gemini` | `gemini`, `dry-run` (placeholder media, no network, no cost) or `sample` (a finished film of test patterns marked SAMPLE, with scripted text roles; no key, no cost; needs `RENDER_SAMPLE_CLIPS=1`). See [Sample mode](#sample-mode) | `studio_generation.py`, `sample_mode.py` |
+| `STUDIO_ALLOW_SAMPLE_APPROVAL` | off | `1` lets a sample film be approved and delivered. For tests only | `sample_mode.py` |
 | `STUDIO_MONTHLY_CAP_USD` | unset (no cap) | Most the studio may spend in a calendar month, across productions, writing and review calls included. A value that is not an amount stops all spending | `storage_spend.py` |
 | `STUDIO_RATES_JSON` | built-in rates | Planning rates for estimates. Keys: `video_per_second` (0.11, at 1080p), `xai_video_per_second` (0.25, at 1080p), `xai_video_720p_per_second` (0.14), `image_per_item` (0.04), `voice_per_second` (0.001), `music_per_item` (0.08), `music_per_second` (0), `sfx_per_item` (0.06), `sfx_per_second` (0.009), `qc_per_second` (0.01), `llm_flat` (1.0), `llm_per_shot` (0.15), `retake_factor` (1.5) | `studio_intake.py` |
 | `STUDIO_VIDEO_ROUTES` | `dialogue`, `photoreal`, `stylized` → gemini; `long`, `vfx`, `animation` → xai | Shot type to video provider, as `type=provider,...`. xAI routes need an xAI key | `studio_shoot.py`, `studio/routing.py` |
@@ -46,12 +47,29 @@ studio settings in the first section are read where they are used, at call time.
 
 Gemini media uses the Gemini key from the request vault, then `GEMINI_API_KEY`.
 
+### Sample mode
+
+`STUDIO_MEDIA_PROVIDER=sample` with `RENDER_SAMPLE_CLIPS=1` on the render worker takes an idea
+all the way to a finished file with picture, sound and captions, without a key and for $0. Every
+text role gives a scripted answer (`studio/sample_script.py`), clips are moving test patterns
+from the render worker, and stills and sounds are made in the orchestrator. The film does not
+show the idea; it proves that the studio works.
+
+- Every clip and still has SAMPLE across the middle, and the production carries
+  `metadata.sample: true`, which only the studio can set.
+- A sample film and a real one never mix: work on a production that was started in the other mode
+  answers 409. Start a new production after switching.
+- A sample film cannot be approved or delivered unless `STUDIO_ALLOW_SAMPLE_APPROVAL=1`, which is
+  for tests.
+- A text role without a scripted answer stops the run with an error.
+
 ## Render worker
 
 | Env var | Default | What it does |
 |---|---|---|
 | `RENDER_TIMEOUT_SECONDS` | 1800 | Longest FFmpeg run |
 | `RENDER_THREADS` | 2 | FFmpeg threads |
+| `RENDER_SAMPLE_CLIPS` | off | `1` turns on `POST /sample-clip`, the test-pattern clips of sample mode. Off, the route answers 404 |
 | `RENDER_MAX_INPUT_BYTES` | 1.5 GB | Largest single input file |
 | `RENDER_MAX_OUTPUT_BYTES` | 2 GB | Largest master from a single-request render |
 | `RENDER_MAX_JOB_BYTES` | 40 GB | Largest total input of a staged job |

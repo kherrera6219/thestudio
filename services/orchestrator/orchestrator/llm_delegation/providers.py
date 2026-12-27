@@ -10,6 +10,7 @@ from typing import Any, cast
 from shared_runtime.pii_guard import redact_pii
 from shared_runtime.prompt_guard import check_prompt
 
+from .. import sample_mode
 from ..llm_safety import check_outbound_prompt, sanitize_outbound_prompt
 from .agents import _system_prompt_for_agent
 from .config import (
@@ -42,6 +43,7 @@ _LOGGABLE_PROVIDERS: dict[str, str] = {
     "ollama": "ollama",
     "vllm": "vllm",
     "local": "local",
+    "sample": "sample",
 }
 
 
@@ -81,6 +83,7 @@ _BACKENDS = {
     "ollama": "_call_ollama",
     "vllm": "_call_ollama",
     "local": "_call_ollama",
+    "sample": "_call_sample",
 }
 
 
@@ -96,6 +99,12 @@ async def _call_provider(
     normalized = provider.strip().lower()
     if normalized not in _BACKENDS:
         raise ValueError(f"Unsupported LLM provider: {provider}")
+    if (normalized == sample_mode.SAMPLE) != sample_mode.active():
+        # Scripted answers never pass for a model's, and sample mode never calls a model.
+        raise sample_mode.MixedModes(
+            f"{normalized} cannot answer while sample mode is "
+            + ("on" if sample_mode.active() else "off")
+        )
     backend = getattr(_pkg(), _BACKENDS[normalized])
     started = time.perf_counter()
     result: dict[str, Any] | None = None

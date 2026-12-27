@@ -1,0 +1,72 @@
+{
+ "operation": "GET /v1/studio/benchmark",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no runs": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "runs": []
+   }
+  },
+  "two runs": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "runs": [
+     {
+      "aggregate": {
+       "average": "number"
+      },
+      "created_at": "string",
+      "label": "string",
+      "models": {
+       "writers": [
+        "string"
+       ]
+      },
+      "results": [
+       {
+        "checks": {
+         "cast": "number",
+         "dialogue_pace": "number",
+         "editor_approved": "number",
+         "first_draft": "number",
+         "hook": "number",
+         "rights_clear": "number",
+         "runtime_fit": "number",
+         "shot_lengths": "number"
+        },
+        "drafts": "number",
+        "editor_model": "string",
+        "key": "string",
+        "notes": [
+         "string"
+        ],
+        "runtime_s": "number",
+        "score": "number",
+        "shots": "number",
+        "source": "string",
+        "writer_model": "string"
+       }
+      ],
+      "run_id": "string"
+     }
+    ]
+   }
+  }
+ }
+}

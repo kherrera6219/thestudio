@@ -6,12 +6,13 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 
-from ... import (
-    studio_generation,
-)
+from ... import sample_mode, studio_generation
+from ... import storage_productions as sp
+from ...auth import AuthContext
 from ...studio import production_records as pr
+from .._deps import MUTATION_AUTH_DEP
 
 
 def route_id(raw: str, label: str) -> str:
@@ -38,3 +39,20 @@ async def call[T](request: Request, fn: Callable[..., T], *args: Any, **kwargs: 
 async def with_vault[T](vault: dict[str, str], coro_fn: Callable[[], Awaitable[T]]) -> T:
     """Make the caller's provider keys visible to this request's model calls only."""
     return await studio_generation.with_vault(vault, coro_fn)
+
+
+async def _one_mode(
+    request: Request, production_id: str, _: AuthContext = MUTATION_AUTH_DEP
+) -> None:
+    production = await call(request, sp.get_production, route_id(production_id, "production_id"))
+    if production is None:
+        return  # the route itself answers 404
+    try:
+        sample_mode.check_same_mode(sample_mode.is_sample(production.get("metadata")))
+    except sample_mode.MixedModes as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+# On every route that asks a model for something: a sample film never gets real work, nor a
+# real production sample work. ``storage_spend`` refuses it too, for each single job.
+ONE_MODE_DEP = Depends(_one_mode)

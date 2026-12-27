@@ -1,8 +1,8 @@
 # Contributing to theStudio
 
 Document number: TS-6.01  
-Document version: 2.0  
-Last updated: 2026-12-21  
+Document version: 2.1  
+Last updated: 2026-12-26  
 Status: Canonical
 
 Thank you for contributing to theStudio, an AI movie studio that turns a brief into a finished, provenance-labelled video. theStudio began as a copy of theFactory and is now a separate project: do not send changes to `kherrera6219/theFactory` from here.
@@ -66,7 +66,7 @@ docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build --wai
 ruff check services shared_runtime tests scripts
 python scripts/validate_documentation.py
 python scripts/export_openapi.py --check
-LIVE_GATEWAY_URL=http://127.0.0.1:1 LIVE_ORCHESTRATOR_URL=http://127.0.0.1:1 pytest --cov=services --cov-fail-under=80
+LIVE_GATEWAY_URL=http://127.0.0.1:1 LIVE_ORCHESTRATOR_URL=http://127.0.0.1:1 pytest --cov=services --cov-fail-under=90
 npm --prefix apps/mission-control run lint && npm --prefix apps/mission-control run test
 ```
 
@@ -139,11 +139,11 @@ BREAKING CHANGE: /api/vault now requires x-vault-admin-key header
 ### PR Checklist
 
 - [ ] All CI checks pass (lint, tests, build, security scan)
-- [ ] Coverage does not regress below line 80%, branch 70%, mixed 80%, or module thresholds
+- [ ] Coverage does not regress below line 90%, branch 70%, mixed 90%, or module thresholds
 - [ ] New environment variables added to `.env.example` with `CHANGE_ME_` placeholders
 - [ ] Any new API endpoints have auth guards and are tested
 - [ ] Secrets removed or replaced with env variable references
-- [ ] Breaking API contract changes documented in PR description
+- [ ] Breaking API contract changes documented in PR description, with `tests/contracts/` rewritten
 - [ ] Relevant docs updated
 - [ ] Gateway route changes regenerated with `npm run gen:api` in `apps/mission-control`
 - [ ] No real people, copyrighted characters or third-party media added to test briefs or fixtures
@@ -158,7 +158,7 @@ The CI pipeline enforces:
 |------|------|-----------|
 | Python lint | `ruff` | Zero errors |
 | TypeScript lint | `npm run lint` (tsc, then ESLint) | Zero errors |
-| Python tests | `pytest` | line ≥80%, branch ≥70%, mixed ≥80% |
+| Python tests | `pytest` | line ≥90%, branch ≥70%, mixed ≥90% |
 | Critical module coverage | `check_coverage_thresholds.py` | Every critical file ≥80% (some protocol files 90–100%) |
 | SAST | `bandit` | Zero high/critical |
 | Dependency audit | `pip-audit`, `npm audit` | Zero high/critical CVEs |

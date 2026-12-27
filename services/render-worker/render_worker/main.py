@@ -43,7 +43,7 @@ from pydantic import BaseModel, Field
 
 from shared_runtime.version import VERSION
 
-from . import c2pa_sign, color, measure, timeline
+from . import c2pa_sign, color, measure, sample_clip, timeline
 
 LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +78,12 @@ class KeyframeRequest(BaseModel):
 class RenderRequest(BaseModel):
     spec: dict[str, Any]
     inputs: dict[str, str] = Field(default_factory=dict, description="name -> base64 bytes")
+
+
+class SampleClipRequest(BaseModel):
+    seed: str = Field(pattern="^[0-9a-f]{64}$", description="decides the clip's color and tone")
+    duration_s: float = Field(ge=sample_clip.MIN_S, le=sample_clip.MAX_S)
+    aspect_ratio: str = Field(default="16:9", max_length=8)
 
 
 def _check_key(x_api_key: str | None) -> None:
@@ -561,4 +567,54 @@ def keyframes(
         "frames": frames,
         "measurements": {**probe, **loud},
         **({"audio_b64": audio_b64, "audio_mime_type": "audio/mpeg"} if audio_b64 else {}),
+    }
+
+
+def sample_clips_on() -> bool:
+    return os.getenv("RENDER_SAMPLE_CLIPS", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@app.post("/sample-clip")
+def make_sample_clip(
+    payload: SampleClipRequest, x_api_key: str | None = Header(default=None)
+) -> dict[str, Any]:
+    """One labelled test-pattern clip with a tone, for the studio's free sample mode."""
+    _check_key(x_api_key)
+    if not sample_clips_on():
+        raise HTTPException(
+            status_code=404,
+            detail="sample clips are off; set RENDER_SAMPLE_CLIPS=1 on the render worker",
+        )
+    _require_tools()
+    cfg = limits()
+    try:
+        width, height = sample_clip.size_for(payload.aspect_ratio)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    with tempfile.TemporaryDirectory(prefix="sample-") as work:
+        label = timeline.Caption(0.0, sample_clip.MAX_S + 1, sample_clip.LABEL)
+        (Path(work) / "label.srt").write_text(timeline.srt((label,)), encoding="utf-8")
+        output = Path(work) / "clip.mp4"
+        done = run_tool(
+            sample_clip.command(
+                seed=payload.seed,
+                duration_s=payload.duration_s,
+                aspect_ratio=payload.aspect_ratio,
+                label_name="label.srt",
+                out=str(output),
+                ffmpeg=str(tools()["ffmpeg"]),
+            ),
+            timeout_s=min(cfg["timeout_s"], 120),
+            max_file_bytes=min(cfg["max_output_bytes"], sample_clip.MAX_BYTES),
+            cwd=work,
+        )
+        if done.returncode != 0 or not output.exists():
+            raise HTTPException(status_code=500, detail=f"ffmpeg failed: {done.stderr[-800:]}")
+        body = output.read_bytes()
+    return {
+        "clip_b64": base64.b64encode(body).decode("ascii"),
+        "mime_type": "video/mp4",
+        "duration_s": payload.duration_s,
+        "width": width,
+        "height": height,
     }

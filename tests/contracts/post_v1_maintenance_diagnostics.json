@@ -1,0 +1,78 @@
+{
+ "operation": "POST /v1/maintenance/diagnostics",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "report": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "created_at": "string",
+    "database": {
+     "latest_migration_version": "string",
+     "migration_count": "number",
+     "pool": {
+      "initialized": "boolean",
+      "max_size": "number",
+      "min_size": "number",
+      "pool_available": "number",
+      "pool_size": "number",
+      "requests_waiting": "number"
+     },
+     "retention_days_default": "number",
+     "table_counts": {
+      "agent_action_events": "number",
+      "knowledge_documents": "number",
+      "knowledge_packs": "number",
+      "knowledge_revisions": "number",
+      "llm_usage_events": "number",
+      "production_assets": "number",
+      "production_scenes": "number",
+      "production_shots": "number",
+      "production_takes": "number",
+      "productions": "number",
+      "studio_benchmark_runs": "number",
+      "studio_spend_reservations": "number"
+     }
+    },
+    "name": "string",
+    "providers": {
+     "generated_at": "string",
+     "providers": {
+      "$each": {
+       "avg_latency_ms": "number",
+       "call_count": "number",
+       "circuit_state": "string",
+       "consecutive_failures": "number",
+       "error_count": "number",
+       "models": {
+        "$each": "number"
+       },
+       "p95_latency_ms": "number",
+       "success_rate": "number"
+      }
+     },
+     "schema_version": "string",
+     "window_seconds": "number"
+    },
+    "python": "string",
+    "settings": {
+     "$each": "string"
+    },
+    "system": "string"
+   }
+  }
+ }
+}

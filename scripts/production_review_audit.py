@@ -55,12 +55,12 @@ def check_coverage_gate() -> AuditResult:
     pyproject_match = re.search(r"fail_under\s*=\s*(\d+)", pyproject_text)
     ci_gate = int(ci_match.group(1)) if ci_match else -1
     pyproject_gate = int(pyproject_match.group(1)) if pyproject_match else -1
-    passed = ci_gate >= 80 and pyproject_gate >= 80
+    passed = ci_gate >= 90 and pyproject_gate >= 90
 
     return _result(
         check_id="TST-001",
         priority="HIGH",
-        description="Coverage gate enforced at >=80% in CI and project config",
+        description="Coverage gate enforced at >=90% in CI and project config",
         passed=passed,
         notes=f"ci={ci_gate}, pyproject={pyproject_gate}",
     )

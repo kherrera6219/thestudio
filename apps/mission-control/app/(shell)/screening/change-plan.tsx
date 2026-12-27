@@ -29,7 +29,8 @@ export function ChangePlan({
 }) {
   const { plan, budget } = changes;
   const [dropped, setDropped] = useState<string[]>([]);
-  const [cap, setCap] = useState("");
+  // Null until the person types, so that an emptied field stays empty.
+  const [cap, setCap] = useState<string | null>(null);
 
   if (planning) {
     return (
@@ -68,7 +69,7 @@ export function ChangePlan({
   const overMonth = budget.monthly_left_usd !== null && total > budget.monthly_left_usd + 0.0001;
   // The smallest cap, in whole cents, that covers the changes.
   const neededCap = Math.ceil(((budget.cost_cap_usd ?? 0) + total - (budget.left_usd ?? 0)) * 100 - 0.001) / 100;
-  const newCap = Number(cap || neededCap);
+  const newCap = Number(cap ?? neededCap);
   const capCovers = Number.isFinite(newCap) && newCap >= neededCap;
 
   return (
@@ -150,7 +151,7 @@ export function ChangePlan({
             type="number"
             min={neededCap}
             step="0.01"
-            value={cap || String(neededCap)}
+            value={cap ?? String(neededCap)}
             disabled={disabled}
             onChange={(event) => setCap(event.target.value)}
           />

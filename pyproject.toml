@@ -57,7 +57,7 @@ source = ["services", "shared_runtime"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
-fail_under = 80
+fail_under = 90
 
 [tool.mypy]
 # Run from the repo root with `mypy` (CI does). Each service is its own

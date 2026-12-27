@@ -53,10 +53,10 @@ UNREADABLE = (studio_render.RenderFailed, studio_render.MissingMedia)
 
 
 def unreviewed_allowed() -> bool:
-    """Whether a shot QC could not review may pass (always in a dry run)."""
+    """Whether a shot QC could not review may pass (always in a dry run or a sample film)."""
     from . import studio_generation
 
-    if studio_generation.provider_name() == "dry-run":
+    if studio_generation.provider_name() in studio_generation.FREE_PROVIDERS:
         return True
     return os.getenv(UNREVIEWED_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
 

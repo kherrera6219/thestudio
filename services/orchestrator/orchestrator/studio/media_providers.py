@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Final, Protocol, runtime_checkable
 
+from . import sample_media
+
 
 class MediaKind(StrEnum):
     IMAGE = "image"
@@ -199,6 +201,56 @@ class DryRunProvider:
             duration_s=request.duration_s,
             cost_usd=self.estimate_cost(request),
             metadata={"dry_run": True},
+        )
+
+
+class SampleProvider:
+    """Free, finished media without a model: labelled test patterns and tones.
+
+    Unlike a dry run, the results are real files that the studio stores, reviews and
+    renders. ``make_clip`` asks the render worker for a clip, because only the worker has
+    FFmpeg; it is sent a digest of the prompt, never the prompt.
+    """
+
+    name = "sample"
+    model = "test-pattern"
+    kinds = frozenset(MediaKind)
+    MAX_CLIP_S: Final[float] = 15.0
+
+    def __init__(self, make_clip: Callable[[dict[str, Any]], Awaitable[bytes]]) -> None:
+        self._make_clip = make_clip
+
+    def estimate_cost(self, request: MediaRequest) -> float:
+        return 0.0
+
+    async def generate(self, request: MediaRequest) -> MediaResult:
+        seed = sample_media.seed_for(
+            request.kind, request.prompt, request.style, request.seed, request.duration_s
+        )
+        shape = request.aspect_ratio or "16:9"
+        if shape not in sample_media.FRAME_SIZES:
+            raise ProviderNotCharged(f"sample media has no {shape} shape")
+        await order_sending(self.name)
+        duration: float | None = None
+        if request.kind is MediaKind.VIDEO:
+            duration = round(min(self.MAX_CLIP_S, max(1.0, request.duration_s or 5.0)), 3)
+            clip = {"seed": seed, "duration_s": duration, "aspect_ratio": shape}
+            content, mime = await self._make_clip(clip), "video/mp4"
+        elif request.kind is MediaKind.IMAGE:
+            content, mime = sample_media.png(seed, shape), "image/png"
+        else:
+            duration = round(max(0.5, request.duration_s or 5.0), 3)
+            content, mime = sample_media.wav(seed, request.kind.value, duration), "audio/wav"
+        return MediaResult(
+            kind=request.kind,
+            provider=self.name,
+            model=self.model,
+            asset_uri="",
+            duration_s=duration,
+            cost_usd=self.estimate_cost(request),
+            metadata={"sample": True},
+            content=content,
+            mime_type=mime,
         )
 
 

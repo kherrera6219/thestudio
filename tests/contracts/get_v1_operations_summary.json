@@ -1,0 +1,121 @@
+{
+ "operation": "GET /v1/operations/summary",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "database_diagnostics": {
+     "latest_migration_version": "string",
+     "migration_count": "number",
+     "pool": {
+      "initialized": "boolean",
+      "max_size": "number",
+      "min_size": "number",
+      "pool_available": "number",
+      "pool_size": "number",
+      "requests_waiting": "number"
+     },
+     "retention_days_default": "number",
+     "table_counts": {
+      "agent_action_events": "number",
+      "knowledge_documents": "number",
+      "knowledge_packs": "number",
+      "knowledge_revisions": "number",
+      "llm_usage_events": "number",
+      "production_assets": "number",
+      "production_scenes": "number",
+      "production_shots": "number",
+      "production_takes": "number",
+      "productions": "number",
+      "studio_benchmark_runs": "number",
+      "studio_spend_reservations": "number"
+     }
+    },
+    "generated_at": "string",
+    "lane_activity": {
+     "generated_at": "string",
+     "lanes": {
+      "$each": {
+       "dlq_depth": "number",
+       "dlq_writes_total": "number",
+       "messages_deduplicated_total": "number",
+       "messages_queued_total": "number",
+       "messages_replayed_total": "number"
+      }
+     },
+     "redis_ready": "boolean"
+    },
+    "production_status_counts": {
+     "brief_locked": "number",
+     "cancelled": "number",
+     "delivered": "number",
+     "draft": "number",
+     "in_production": "number",
+     "in_review": "number"
+    },
+    "runtime": {
+     "db_ready": "boolean",
+     "jaeger_ready": "boolean",
+     "object_storage_ready": "boolean",
+     "protocol_ready": "boolean",
+     "redis_ready": "boolean"
+    },
+    "waiting_production_ids": [
+     "string"
+    ]
+   }
+  },
+  "stores away": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "database_diagnostics": "null",
+    "generated_at": "string",
+    "lane_activity": {
+     "generated_at": "string",
+     "lanes": {
+      "$each": {
+       "dlq_depth": "number",
+       "dlq_writes_total": "number",
+       "messages_deduplicated_total": "number",
+       "messages_queued_total": "number",
+       "messages_replayed_total": "number"
+      }
+     },
+     "redis_ready": "boolean"
+    },
+    "production_status_counts": {
+     "brief_locked": "number",
+     "cancelled": "number",
+     "delivered": "number",
+     "draft": "number",
+     "in_production": "number",
+     "in_review": "number"
+    },
+    "runtime": {
+     "db_ready": "boolean",
+     "jaeger_ready": "null",
+     "object_storage_ready": "boolean",
+     "protocol_ready": "boolean",
+     "redis_ready": "boolean"
+    },
+    "waiting_production_ids": []
+   }
+  }
+ }
+}

@@ -1,8 +1,8 @@
 # Definition of Done — theStudio
 
 Document number: TS-6.08
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical  
 Audience: Developers, reviewers, and maintainers
 
@@ -12,7 +12,7 @@ A change is done only when every applicable item below is satisfied for the modi
 
 ## 1. Tests
 
-- [ ] `make test` passes with no failures and no coverage regressions (line ≥80%, branch ≥70%, mixed ≥80%)
+- [ ] `make test` passes with no failures and no coverage regressions (line ≥90%, branch ≥70%, mixed ≥90%)
 - [ ] `make test-ui` passes (TypeScript lint + Vitest)
 - [ ] `make test-ui-e2e` passes (Playwright), or the waiver is recorded below
 - [ ] `make validate` passes when the change touches docs, schemas, APIs, runtime, or release-sensitive paths

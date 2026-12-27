@@ -38,7 +38,7 @@
 
 ## PR checklist
 - [ ] CI checks pass (lint, test, build, security scans)
-- [ ] Coverage does not regress below 80% overall
+- [ ] Coverage does not regress below 90% overall
 - [ ] New env variables added to `.env.example` with `CHANGE_ME_` placeholders
 - [ ] Breaking API contract changes documented in this description
 - [ ] Relevant docs updated (`CONTRIBUTING.md`, `SECURITY.md`, `README.md`)

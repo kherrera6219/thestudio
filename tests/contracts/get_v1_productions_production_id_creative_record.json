@@ -1,0 +1,112 @@
+{
+ "operation": "GET /v1/productions/{production_id}/creative-record",
+ "cases": {
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "delivered": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [
+     {
+      "at": "string",
+      "what": "string",
+      "words": "string"
+     }
+    ],
+    "left_out_shots": [],
+    "production_id": "string",
+    "text": "string",
+    "title": "string"
+   }
+  },
+  "feature": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [
+     {
+      "at": "string",
+      "what": "string",
+      "words": "string"
+     }
+    ],
+    "left_out_shots": [],
+    "production_id": "string",
+    "text": "string",
+    "title": "string"
+   }
+  },
+  "in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [
+     {
+      "at": "string",
+      "what": "string",
+      "words": "string"
+     }
+    ],
+    "left_out_shots": [],
+    "production_id": "string",
+    "text": "string",
+    "title": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "old draft": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [],
+    "left_out_shots": [],
+    "production_id": "string",
+    "text": "string",
+    "title": "string"
+   }
+  },
+  "old production in review": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "entries": [
+     {
+      "at": "string",
+      "what": "string",
+      "words": "string"
+     }
+    ],
+    "left_out_shots": [],
+    "production_id": "string",
+    "text": "string",
+    "title": "string"
+   }
+  }
+ }
+}

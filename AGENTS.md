@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -95,7 +95,10 @@ PR 10e.
   (`studio/activity.py`): wrap new production steps in `activity.step(...)` or
   `activity.working(...)`. Alerts and `/v1/operations/events` use `studio/workload.py`. Prometheus exports `studio_production_*` metrics; the
   alert rules are in `deploy/monitoring/prometheus/rules/`.
-- **Media providers:** `STUDIO_MEDIA_PROVIDER=dry-run` produces placeholders; the Gemini
+- **Media providers:** `STUDIO_MEDIA_PROVIDER=dry-run` produces placeholders. `sample` makes a
+  finished film of test patterns for free (`sample_mode.py`): a new model call needs an answer
+  in `studio/sample_script.py`, a new route that asks a model needs `ONE_MODE_DEP`, and
+  `tests/services/test_idea_to_master.py` runs the whole path. The Gemini
   adapters (Omni, Nano Banana, Gemini TTS, Lyria) need a key. xAI Grok Imagine is a second video
   model when an xAI key is present (vault `xai_api_key` or `XAI_API_KEY`).
   `studio/routing.py` routes shots by type (`STUDIO_VIDEO_ROUTES`), and
@@ -157,8 +160,10 @@ PR 10e.
 
 - `make up` / `make down`: start or stop the local stack (`make tls-certs` first).
 - `make lint`: Ruff on `services`, `tests` and `scripts`.
-- `make test`: pytest with coverage gates (line ≥ 80%, branch ≥ 70%, mixed ≥ 80%, module
+- `make test`: pytest with coverage gates (line ≥ 90%, branch ≥ 70%, mixed ≥ 90%, module
   floors in the Makefile and `ci.yml`, kept in step).
+- `UPDATE_API_CONTRACT=1 python -m pytest tests/services/test_api_contract.py`: rewrite the
+  stored API answers in `tests/contracts/` after adding or changing a gateway route.
 - `make test-ui`: console TypeScript checks and Vitest.
 - `make desktop-images`: build this checkout's images for the installed desktop app.
 - `make audit`: production checklist audit.

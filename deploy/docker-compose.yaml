@@ -250,6 +250,8 @@ services:
       # theStudio: estimate rates override and the media provider.
       STUDIO_RATES_JSON: ${STUDIO_RATES_JSON:-}
       STUDIO_MEDIA_PROVIDER: ${STUDIO_MEDIA_PROVIDER:-gemini}
+      # Tests only: lets a film made in the free sample mode be approved.
+      STUDIO_ALLOW_SAMPLE_APPROVAL: ${STUDIO_ALLOW_SAMPLE_APPROVAL:-}
       STUDIO_MONTHLY_CAP_USD: ${STUDIO_MONTHLY_CAP_USD:-}
       STUDIO_RENDER_URL: ${STUDIO_RENDER_URL:-http://render-worker:8090}
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
@@ -385,6 +387,8 @@ services:
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
       RENDER_TIMEOUT_SECONDS: ${RENDER_TIMEOUT_SECONDS:-1800}
       RENDER_THREADS: ${RENDER_THREADS:-2}
+      # Test-pattern clips for STUDIO_MEDIA_PROVIDER=sample.
+      RENDER_SAMPLE_CLIPS: ${RENDER_SAMPLE_CLIPS:-}
       RENDER_MAX_INPUT_BYTES: ${RENDER_MAX_INPUT_BYTES:-1500000000}
       RENDER_MAX_OUTPUT_BYTES: ${RENDER_MAX_OUTPUT_BYTES:-2000000000}
       # Staged jobs for long films: inputs and masters live on disk, not in memory.

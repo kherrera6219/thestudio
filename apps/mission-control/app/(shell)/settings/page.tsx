@@ -143,6 +143,7 @@ export default function SettingsPage() {
   const [slotLoading, setSlotLoading] = useState(false);
   const [slotMessage, setSlotMessage] = useState<string | null>(null);
   const [slotError, setSlotError] = useState<string | null>(null);
+  const [vaultLoadError, setVaultLoadError] = useState<string | null>(null);
   const [slotSearch, setSlotSearch] = useState("");
   const [orchestratorOffline, setOrchestratorOffline] = useState(false);
   // FIX #4: Slide-in edit panel visibility — opens when a row is clicked
@@ -162,7 +163,7 @@ export default function SettingsPage() {
   }, []);
 
   async function loadVaultAndAgents() {
-    setSlotError(null);
+    setVaultLoadError(null);
 
     const vaultRequest = fetchJson<VaultListResponse>("/api/vault", { method: "GET" })
       .then((vaultPayload) => {
@@ -172,7 +173,7 @@ export default function SettingsPage() {
       })
       .catch((reason: unknown) => {
         setVaultLoaded(true);
-        setSlotError(reason instanceof Error ? reason.message : "Unable to load vault metadata.");
+        setVaultLoadError(reason instanceof Error ? reason.message : "Unable to load vault metadata.");
       });
 
     const integrationsRequest = getOperationsAgentIntegrations()
@@ -394,7 +395,7 @@ export default function SettingsPage() {
       const reason = requestError instanceof Error ? requestError.message : "Unable to save slot.";
       if (targets.length > 1) {
         if (saved > 0) {
-          await loadVaultAndAgents(); // clears the message, so it comes first
+          await loadVaultAndAgents();
         }
         setSlotError(`Saved the key to ${saved} of ${targets.length} role slots, then stopped: ${reason} Save again to finish.`);
       } else {
@@ -492,6 +493,7 @@ export default function SettingsPage() {
     setSlotMessage(null);
     setSlotError(null);
     setSlotSecretInput("");
+    setApplyToAllAgents(false);
     setEditPanelOpen(true);
     // Scroll edit panel into view on next tick
     setTimeout(() => {
@@ -547,9 +549,9 @@ export default function SettingsPage() {
           </button>
         }
       >
-        {slotError && !orchestratorOffline && (
+        {vaultLoadError && !orchestratorOffline && (
           <SystemMessage tone="critical" title="Vault metadata could not be loaded">
-            {slotError}
+            {vaultLoadError}
           </SystemMessage>
         )}
         {vaultProblem && (
@@ -709,20 +711,6 @@ export default function SettingsPage() {
                 <p className="help-text" style={{ marginTop: "8px" }}>
                   {selectedModelOption.provider} / {selectedModelOption.endpoint} / effort {selectedModelOption.effort}
                 </p>
-              )}
-              {selectedSlotCanChooseModel && selectedModel === "gemini-4-argon" && (
-                <div className="warning-box" role="alert" style={{ marginTop: "10px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "0.82rem" }}>
-                    Global override <code>gemini-4-argon</code> disables Gemini 4 Tiered routing (8 Carbon / 17 Neon / 13 Helium).
-                  </span>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => setSelectedModel(modelOptionFor("gemini-4-tiered").model)}
-                  >
-                    Switch to Gemini 4 Tiered
-                  </button>
-                </div>
               )}
               <label htmlFor="vault-secret" style={{ display: "block", marginTop: "12px" }}>
                 New secret
