@@ -55,7 +55,7 @@ def list_keys(extra_keys: str) -> list[str]:
     return [entry.split("=", 1)[0].strip() for entry in extra_keys.split(";") if entry.strip()]
 
 
-def refuse_known(environment: str, secrets: Mapping[str, str | list[str]]) -> None:
+def refuse_known(environment: str, settings: Mapping[str, str | list[str]]) -> None:
     """Stop the service in staging and production when a setting holds a known password.
 
     The desktop app is only told about it: a refusal would lock the person out, and the app
@@ -65,7 +65,7 @@ def refuse_known(environment: str, secrets: Mapping[str, str | list[str]]) -> No
         return
     known = sorted(
         name
-        for name, value in secrets.items()
+        for name, value in settings.items()
         if any(is_known(item) for item in ([value] if isinstance(value, str) else value))
     )
     if known and not environments.is_strict(environment):
