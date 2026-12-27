@@ -30,9 +30,7 @@ _OWN: Final = re.compile(
     r"\$\{FACTORY_IMAGE_REGISTRY:-(?P<registry>[^}]+)\}/thestudio-(?P<name>[a-z0-9-]+):"
     r"\$\{FACTORY_IMAGE_TAG:-latest\}"
 )
-_PINNED: Final = re.compile(
-    r"(?P<image>[^\s:@]+(?:/[^\s:@]+)*):[^\s:@]+@(?P<digest>sha256:[0-9a-f]{64})"
-)
+_PINNED: Final = re.compile(r"(?P<image>[^\s:@]+):[^\s:@]+@(?P<digest>sha256:[0-9a-f]{64})")
 _DIGEST: Final = re.compile(r"sha256:[0-9a-f]{64}")
 
 
