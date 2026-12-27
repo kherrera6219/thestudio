@@ -16,6 +16,7 @@ def _base_env(monkeypatch) -> None:
     # environment.
     monkeypatch.setenv("ORCHESTRATOR_ADMIN_API_KEY", "admin-key-with-entropy-1234")
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY", "a-real-production-access-key")
+    monkeypatch.setenv("POSTGRES_URL", "postgresql://studio_app:its-own-value@postgres:5432/ulr")
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_KEY", "a-real-production-secret")
 
 

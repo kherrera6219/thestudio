@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -13,7 +13,7 @@ The orchestrator modules outside the studio layer and storage. The studio layer 
 
 ## `migrations.py` and `migrations/`
 
-Plain SQL migrations, `V001_…sql` to `V023_…sql`, applied in version order at startup by
+Plain SQL migrations, `V001_…sql` to `V025_…sql`, applied in version order at startup by
 `apply_migrations(settings, connect=…)` (called from `storage_core.ensure_db_schema`):
 
 1. Connect straight to PostgreSQL (`MIGRATION_POSTGRES_URL`), not through PgBouncer.
@@ -33,7 +33,10 @@ To add one: create the next `V0NN_description.sql`. Never edit an applied file.
 `Settings.api_key_roles`. It reads `X-API-Key` (401 if missing or unknown, compared in
 constant time), checks the roles (403 if none match) and returns an `AuthContext`.
 `routes/_deps.py` exports `READ_AUTH_DEP` (`read`), `MUTATION_AUTH_DEP` (`mutate`, `admin`,
-`worker`) and `INTERNAL_AUTH_DEP` (`internal`). Rate limiting is done at the gateway.
+`worker`) and `INTERNAL_AUTH_DEP` (`internal`). It also sets whose request it is
+(`storage_audit.current_actor`): the key itself, or the caller that the gateway names in
+`x-studio-actor` and `x-studio-key-id`. Those headers count only next to the internal service
+key. Names and fingerprints of keys: `shared_runtime/audit_identity.py`. Rate limiting is done at the gateway.
 
 ## `agent_registry.py`, `agent_personas.py`, `agent_integrations.py`
 

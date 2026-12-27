@@ -1,3 +1,4 @@
+import type { Decision } from "./decisions";
 import { plainName } from "./producer";
 import type {
   GatewayHealth,
@@ -366,6 +367,36 @@ export async function pruneAuditTables(retentionDays?: number): Promise<PruneAud
 /** The studio's settings and state for support, without secrets. */
 export async function createDiagnosticReport(): Promise<{ name: string }> {
   return fetchJson(missionApiUrl("/v1/maintenance/diagnostics"), { method: "POST" });
+}
+
+/** Whether the log of decisions is whole and unchanged. */
+export type DecisionCheck = {
+  state: "verified" | "not_verified" | "empty";
+  entries: number;
+  /** The short name of the key that signs exports: the same on every export of this studio. */
+  seal_id: string;
+  problems: string[];
+  notes: string[];
+};
+
+export async function listDecisions(
+  given: { productionId?: string; before?: number } = {},
+): Promise<{ entries: Decision[]; next_before: number | null }> {
+  const query = new URLSearchParams({ limit: "20" });
+  if (given.productionId) query.set("production_id", given.productionId);
+  if (given.before) query.set("before", String(given.before));
+  return fetchJson(missionApiUrl(`/v1/audit?${query.toString()}`));
+}
+
+export async function checkDecisions(): Promise<DecisionCheck> {
+  return fetchJson(missionApiUrl("/v1/audit/verify"), { timeoutMs: 60_000 });
+}
+
+/** The signed log, byte for byte: a changed byte breaks its signature. */
+export async function exportDecisions(): Promise<Blob> {
+  const response = await fetch(missionApiUrl("/v1/audit/export"), { cache: "no-store" });
+  if (!response.ok) throw new ApiError((await parseError(response)).message, response.status);
+  return response.blob();
 }
 
 export type StudioBackup = {

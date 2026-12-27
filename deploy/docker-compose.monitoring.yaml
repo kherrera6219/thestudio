@@ -1,6 +1,6 @@
 services:
   prometheus:
-    image: prom/prometheus:v2.53.1
+    image: prom/prometheus:v2.53.1@sha256:f20d3127bf2876f4a1df76246fca576b41ddf1125ed1c546fbd8b16ea55117e6
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -18,7 +18,7 @@ services:
       - hgr-app
 
   alertmanager:
-    image: prom/alertmanager:v0.35.1
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
     # Alertmanager does not expand environment variables in its config, so the
     # pager URL is written to the file that alertmanager.yml names in url_file.
     entrypoint:
@@ -40,7 +40,7 @@ services:
       - hgr-monitoring
 
   grafana:
-    image: grafana/grafana:11.1.0
+    image: grafana/grafana:11.1.0@sha256:079600c9517b678c10cda6006b4487d3174512fd4c6cface37df7822756ed7a5
     environment:
       # Credentials must be supplied via the environment / .env — never default to admin/admin.
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
@@ -59,17 +59,18 @@ services:
       - hgr-monitoring
 
   loki:
-    image: grafana/loki:3.1.1
+    image: grafana/loki:3.1.1@sha256:e689cc634841c937de4d7ea6157f17e29cf257d6a320f1c293ab18d46cfea986
     command: -config.file=/etc/loki/loki-config.yml
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
     ports:
-      - "3101:3100"
+      # Bind to loopback only: Loki has no auth, and the logs name every production.
+      - "127.0.0.1:3101:3100"
     networks:
       - hgr-monitoring
 
   monitoring-docker-proxy:
-    image: tecnativa/docker-socket-proxy:v0.5.0
+    image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
     environment:
       CONTAINERS: "1"
       INFO: "1"
@@ -83,7 +84,7 @@ services:
       - hgr-monitoring
 
   promtail:
-    image: grafana/promtail:3.1.1
+    image: grafana/promtail:3.1.1@sha256:48fba41d9f08c6a56a85b078529dc8550a1809d3e7a9674982e9e9bfbdc854c1
     command: -config.file=/etc/promtail/promtail-config.yml
     environment:
       DOCKER_HOST: tcp://monitoring-docker-proxy:2375

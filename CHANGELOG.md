@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.20
+Document version: 2.21
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,44 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Smaller target: limits, fewer secrets, fewer open ports, checked images (2026-12-26)
+
+- **Requests over 2 MB are refused** with a 413 and a plain message, before they are read into memory, in the gateway, orchestrator, protocol bus, render worker and the console's proxy (`STUDIO_MAX_REQUEST_BYTES`). The orchestrator's shot-plan route takes 8 MB (`STUDIO_MAX_SHOT_PLAN_BYTES`): a 10-hour film's plan is about 3.4 MB.
+- **The gateway no longer gets the AI provider keys.** It never used them. Every container now has a reviewed list of the secrets it may hold.
+- **Only the console (3200) and the gateway (8200) are open** in the installed app and in production. `make up` still opens the databases and internal services, through the new `deploy/docker-compose.ports.yaml`.
+- **Every image is pinned** to an exact version and digest, PostgreSQL still on 16. A check in CI refuses an unpinned one.
+- **Image scans block** a build and a release on a HIGH or CRITICAL finding that has a fix, now for the console too. CodeQL scans the code, and an OWASP ZAP scan attacks the running API every night.
+- **Every route is tested with every kind of key.** A new route fails until someone writes down who may use it.
+- Fixed: a role's own service key could start a backup or a restore, read diagnostics and delete audit rows in the orchestrator. The first three now take the gateway's key or an admin, the last an admin only.
+- Fixed: the log store of the optional monitoring stack (Loki) was open to the whole network.
+- Fixed: text with a character that can't be saved (a zero byte, half of a surrogate pair) answered 500; it is now a 400 that says so.
+- Fixed: the setup guide's script gave the operator key and the internal key one value, which made the orchestrator refuse the gateway.
+- Removed the unused settings `APPROVAL_TTL_SECONDS` and `ORCHESTRATOR_INTERNAL_BASE_URL`.
+
+### No default passwords, and a limited database account (2026-12-26)
+
+- **The running studio can no longer change its own history.** It works in the database as a limited account, `studio_app`: no changes to the schema, no changing or deleting of audit rows, no deleting of spending. Only migrations, backup, restore and audit retention use the owner's account, and PgBouncer no longer knows that one. An installed studio gets the account by itself at the first start of this version; its data stays as it is.
+- **The services do not start with a default or well-known password outside development**, and say which settings to change.
+- **An existing database takes over a new password.** The one in the settings is put into the database each time its container starts. Before, changing `POSTGRES_PASSWORD`, or reinstalling the app without its settings, locked the studio out of its data. A stop half way is harmless.
+- **Desktop app: a password that a later version added is now made for older installations too.** They used the public default for it. The settings file is written in one step, so a power cut can't leave half of it.
+- `make up` and `start_app.bat` add missing service passwords to `.env`. `rotate_secrets.sh` also changes the object store's and render worker's, and says to make the containers again: a restart keeps the old values.
+- Fixed: retention's database function could be called by anyone in the database, for any number of days, and could be made to look at a caller's own tables.
+- Fixed: the production overlay left the gateway in development mode.
+
+### Who approved what, in a log that shows tampering (2026-12-26)
+
+- **Activity log → Who approved what** lists every decision in plain words with the key it was made with: brief locked and its cap, cap raised, work started, stopped or carried on, rights review overruled, changes agreed, film approved or sent back, clean-ups, backups, restores, changed keys and changed spending settings. It can be filtered by production.
+- **It proves which key was used, not which person.** On one PC everyone who can open the console uses the same console key.
+- **The log only grows** (table `studio_audit`, migration V025). Each entry carries the hash of the one before it, the database refuses changes, and the end is sealed with a secret that is not in the database. The page checks this each time and says **Verified** or what is wrong, also when the newest entries were cut off.
+- **A decision without its entry does not happen**: both are saved together. A provider key is changed only after the change was noted, so the services must run to save one.
+- **Export signed log** saves a file that `scripts/verify_audit_export.py` checks on any computer. One changed character fails.
+- **Restoring a backup does not erase the log.** It goes on, with an entry that says what was restored. Entries of a backup from another PC are added, whole.
+- **Names sent with a request no longer count.** Fields such as `reviewer` and `locked_by` are still accepted and ignored; the key is recorded instead of "operator". The gateway tells the orchestrator whose request it is, and drops such headers when a client sends them.
+- Fixed: a request log line said only "audit", and nothing at all with `LOG_LEVEL=WARNING`. Every request, also a refused one, now has one line with its time, id, route, status, duration, key and a keyed hash of the address, in both formats and at every level. Requests refused by the rate limit were missing from the log and the metrics. `AUDIT_LOG_ENABLED`, which nothing read, is gone.
+- Fixed: `delivered` could be stored without the approving review's own call. Metrics no longer use unknown paths as labels.
+- `APPROVAL_HMAC_SECRET`, which was unused, now seals the log. It goes to the orchestrator and no longer to the console. The installer already made it; nothing to set up.
+- New: `GET /v1/audit`, `/v1/audit/verify`, `/v1/audit/export` and `POST /v1/audit/key-changes`.
 
 ### A Stop button, and renders that can be stopped (2026-12-26)
 

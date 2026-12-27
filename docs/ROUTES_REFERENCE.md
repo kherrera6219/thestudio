@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -20,7 +20,12 @@ schemas are in those files. How to call the API: [API_INTEGRATION_GUIDE.md](API_
 | Gateway `/v1/maintenance/*` | Admin key |
 | Orchestrator `internal` | `INTERNAL_SERVICE_API_KEY` (from the gateway, the console or another service) |
 | Orchestrator `mutation` | A key with the `mutate` role in `ORCHESTRATOR_API_KEYS` |
+| Orchestrator `maintenance` | `INTERNAL_SERVICE_API_KEY` (the gateway asks for an admin first) or the admin key. The per-role keys don't pass |
+| Orchestrator `admin` | The admin key |
 | Health and metrics | Open |
+
+Every route is asked with every kind of key in `tests/security/test_route_access.py`; a new
+route needs a line in its table. Requests over 2 MB get a 413.
 
 Studio `POST` bodies that call models accept a `vault` object with provider keys for that
 request only (`gemini_api_key`, `xai_api_key`, `elevenlabs_api_key`, ...). They are never stored.
@@ -39,6 +44,10 @@ reason and `Retry-After`.
 | `GET` | `/health` | Gateway health. |
 | `GET` | `/metrics` | Prometheus metrics. |
 | `GET` | `/readyz` | Gateway readiness: the orchestrator, its database and Redis answer. |
+| `GET` | `/v1/audit` | The activity log, newest first: `production_id`, `action`, `limit` (200 at most) and `before` (the last answer's `next_before`). |
+| `GET` | `/v1/audit/export` | The whole log as a signed file; `scripts/verify_audit_export.py` checks it. |
+| `POST` | `/v1/audit/key-changes` | The console calls this before it changes a saved key, and again after (mutate role). Never send the key. |
+| `GET` | `/v1/audit/verify` | Whether the log is whole and unchanged: `verified`, `not_verified` with the problems, or `empty`. |
 | `GET` | `/v1/maintenance/backups` | List the backups and the last backup or restore (admin key). |
 | `POST` | `/v1/maintenance/backup` | Start a backup of the database and all media (admin key). |
 | `POST` | `/v1/maintenance/restore` | Start restoring a backup by name (admin key). |
@@ -99,11 +108,15 @@ whole chain through `/produce`.
 |---|---|---|---|---|
 | `GET` | `/health` | `main.py` | open | Full health report: each data store, heartbeats, provider preflight. |
 | `POST` | `/internal/agents/heartbeat` | `internal.py` | internal | Record a role heartbeat. |
+| `GET` | `/internal/audit` | `audit.py` | internal | The activity log, newest first. |
+| `GET` | `/internal/audit/export` | `audit.py` | internal | The whole log as a signed file. |
+| `POST` | `/internal/audit/key-changes` | `audit.py` | mutation | Note a change to a saved key, before and after it. |
+| `GET` | `/internal/audit/verify` | `audit.py` | internal | Whether the log is whole and unchanged. |
 | `GET` | `/internal/broker/provider-health` | `internal.py` | internal | Text model provider health and circuit state. |
-| `GET` | `/internal/maintenance/backups` | `internal.py` | internal | List the backups and the last job. |
-| `POST` | `/internal/maintenance/backup` | `internal.py` | internal | Start a backup of the database and all media. |
-| `POST` | `/internal/maintenance/restore` | `internal.py` | internal | Start restoring a backup. |
-| `POST` | `/internal/maintenance/diagnostics` | `internal.py` | internal | A support report without secrets. |
+| `GET` | `/internal/maintenance/backups` | `internal.py` | maintenance | List the backups and the last job. |
+| `POST` | `/internal/maintenance/backup` | `internal.py` | maintenance | Start a backup of the database and all media. |
+| `POST` | `/internal/maintenance/restore` | `internal.py` | maintenance | Start restoring a backup. |
+| `POST` | `/internal/maintenance/diagnostics` | `internal.py` | maintenance | A support report without secrets. |
 | `GET` | `/internal/operations/agent-events` | `operations.py` | internal | Recent agent action events. |
 | `GET` | `/internal/operations/agent-integrations` | `operations.py` | internal | Each role's model routing, provider and model counts. |
 | `GET` | `/internal/operations/agents` | `operations.py` | internal | The 38 roles with state, workload, model tier and heartbeat. |
@@ -159,7 +172,14 @@ whole chain through `/produce`.
 | `GET` | `/livez` | `main.py` | open | Liveness probe — returns 200 as soon as the process can serve a request. |
 | `GET` | `/metrics` | `main.py` | open | Prometheus metrics. |
 | `GET` | `/readyz` | `main.py` | open | Strict readiness: database, Redis and protocol state. |
-| `POST` | `/v1/maintenance/prune-audit` | `operations.py` | mutation | Delete audit rows older than the retention window. |
+| `POST` | `/v1/maintenance/prune-audit` | `operations.py` | admin | Delete audit rows older than the retention window. |
+
+## Who asked
+
+The body fields `created_by`, `locked_by`, `approved_by`, `reviewer` and `requested_by` are
+accepted and ignored. Records and the activity log name the key of the request instead, such as
+`console key 1a2b3c4d5e6f`. An `X-Request-Id` of plain characters is kept and shown in the logs
+and in the entry.
 
 ## Errors
 

@@ -1,0 +1,35 @@
+# docker-compose.ports.yaml: opens the ports of the internal services for development.
+#
+#   docker compose -f docker-compose.yaml -f docker-compose.ports.yaml up -d
+#
+# `make up`, start_app.bat and the CI jobs that look inside the stack use it. The installed
+# app and production do not: there, only the console and the API gateway can be reached
+# (docker-compose.yaml). Everything stays on 127.0.0.1 unless a *_HOST_BIND says otherwise.
+
+services:
+  redis:
+    ports:
+      - "${REDIS_HOST_BIND:-127.0.0.1}:${REDIS_HOST_PORT:-6480}:6380"
+  postgres:
+    ports:
+      - "${POSTGRES_HOST_BIND:-127.0.0.1}:${POSTGRES_HOST_PORT:-5533}:5432"
+  pgbouncer:
+    ports:
+      - "127.0.0.1:${PGBOUNCER_HOST_PORT:-5534}:${PGBOUNCER_PORT:-5432}"
+  object-store:
+    ports:
+      - "${OBJECT_STORE_HOST_BIND:-127.0.0.1}:${OBJECT_STORE_HOST_PORT:-9100}:9000"
+  jaeger:
+    ports:
+      - "${JAEGER_UI_HOST_BIND:-127.0.0.1}:${JAEGER_UI_HOST_PORT:-16786}:16686"
+      - "${OTLP_GRPC_HOST_BIND:-127.0.0.1}:${OTLP_GRPC_HOST_PORT:-4417}:4317"
+      - "${OTLP_HTTP_HOST_BIND:-127.0.0.1}:${OTLP_HTTP_HOST_PORT:-4418}:4318"
+  orchestrator:
+    ports:
+      - "${ORCHESTRATOR_HOST_BIND:-127.0.0.1}:${ORCHESTRATOR_HOST_PORT:-8201}:8001"
+  protocol-bus-mcp:
+    ports:
+      - "${MCP_HOST_BIND:-127.0.0.1}:${MCP_HOST_PORT:-8202}:8090"
+  dashboard:
+    ports:
+      - "${DASHBOARD_HOST_BIND:-127.0.0.1}:${DASHBOARD_HOST_PORT:-8280}:8080"

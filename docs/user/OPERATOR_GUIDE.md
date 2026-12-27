@@ -1,7 +1,7 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, reviewers, and technical users
@@ -132,7 +132,27 @@ together stops at once and costs nothing to cut again.
 - **Diagnostics:** **Settings → Maintenance** builds a diagnostics bundle. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
   [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md).
 
+## Who approved what
+
+**Activity log** begins with every decision, newest first: "Brief locked with a $6.00 cap, by the
+console key". Choose a production to see only its own.
+
+- **It proves which key was used, not which person used it.** Everyone who opens the console on
+  this PC uses the same console key.
+- **Verified** means that every entry is as it was written and none is missing. **Not verified**
+  says which entry was changed or is gone. Something other than the studio did that; keep an
+  export and see [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md#activity-log).
+- **Export signed log** saves the whole log. `python scripts/verify_audit_export.py <file> --seal
+  <seal>` checks it on any computer that has the studio's source and Python. The seal is on the
+  page; write it down somewhere else.
+- The log starts with this version. Decisions made before it are not in it.
+- Entries cannot be deleted, and restoring a backup does not remove them.
+- Restarting with other spending settings (`.env`) is listed too, by the studio itself.
+
 ## Keys
+
+- A key is saved, changed or deleted only when the studio can note it in the activity log, so its
+  services must be running. The key itself is never in the log.
 
 - Keys live in the console vault, encrypted on disk with `MISSION_CONTROL_ADMIN_KEY`. Each
   request carries them only for its own model calls; they are never stored with a

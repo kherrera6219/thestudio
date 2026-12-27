@@ -50,6 +50,13 @@ def test_the_real_world_corruption_is_rejected(env_dir, capsys) -> None:
     assert "inline-comment" in out
 
 
+def test_a_value_is_never_printed(env_dir, capsys) -> None:
+    _write(env_dir, "ENVIRONMENT=production\nSOME_API_KEYS=very-private-1#very-private-2\n")
+    assert check_env.check_env() == 1
+    out = capsys.readouterr().out
+    assert "SOME_API_KEYS contains '#'" in out and "very-private" not in out
+
+
 def test_a_clean_env_passes(env_dir) -> None:
     _write(
         env_dir,
@@ -119,6 +126,34 @@ def test_missing_env_warns_but_does_not_fail(tmp_path, monkeypatch, capsys) -> N
     monkeypatch.setattr(check_env, "_env_files", lambda _root: [])
     assert check_env.check_env() == 0
     assert "WARNING" in capsys.readouterr().out
+
+
+def test_fill_gives_missing_passwords_a_random_value_once(env_dir, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("REDIS_PASSWORD", "from the shell")
+    _write(env_dir, "POSTGRES_PASSWORD=kept\nRENDER_WORKER_API_KEY=")
+    assert check_env.check_env(fill=True) == 0
+    text = (env_dir / ".env").read_text(encoding="utf-8")
+    values = {key: value for _, key, value in check_env._assignments(text)}
+    assert values["POSTGRES_PASSWORD"] == "kept" and "REDIS_PASSWORD" not in values
+    new = [values[n] for n in ("POSTGRES_APP_PASSWORD", "RENDER_WORKER_API_KEY")]
+    assert len(set(new)) == 2 and all(len(value) == 64 for value in new)
+    # The names are shown, the values are not.
+    out = capsys.readouterr().out
+    assert "POSTGRES_APP_PASSWORD" in out and not any(value in out for value in new)
+    assert check_env.check_env(fill=True) == 0
+    assert (env_dir / ".env").read_text(encoding="utf-8") == text
+
+
+def test_known_passwords_are_an_error_outside_development(env_dir, capsys) -> None:
+    body = "POSTGRES_PASSWORD=postgres\n"
+    _write(env_dir, body)
+    assert check_env.check_env() == 0
+    assert "WARNING" in capsys.readouterr().out
+    _write(env_dir, f"ENVIRONMENT=production\n{body}")
+    assert check_env.check_env() == 1
+    out = capsys.readouterr().out
+    assert "POSTGRES_PASSWORD is a well-known password" in out
+    assert "REDIS_PASSWORD is not set" in out
 
 
 def test_the_repository_env_example_is_itself_valid() -> None:

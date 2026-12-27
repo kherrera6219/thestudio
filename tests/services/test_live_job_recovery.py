@@ -71,7 +71,7 @@ class Live:
             ),
             "OTEL_SDK_DISABLED": "true",
             "OTEL_TRACING_ENABLED": "false",
-            "POSTGRES_URL": self.dsn,
+            "POSTGRES_URL": f"{self.dsn} application_name=live_{self.port}",
             "MIGRATION_POSTGRES_URL": self.dsn,
             "REDIS_URL": "redis://127.0.0.1:1/0",
             "PROTOCOL_BUS_CONSUMER_ENABLED": "false",
@@ -120,6 +120,12 @@ class Live:
         if self.process is not None:
             self.process.send_signal(signal.SIGKILL)
             self.process.wait(10)
+            # The database still finishes what was sent to it. Until those sessions are gone, a
+            # count can miss the last thing that was saved.
+            self.until(lambda: not self.sessions(), "the killed studio is still connected")
+
+    def sessions(self) -> int:
+        return self.count("pg_stat_activity", f"application_name = 'live_{self.port}'")
 
     def ask(self, method: str, step: str = "", code: int = 200, **body: Any) -> Any:
         path = f"/internal/productions/{self.pid}{'/' if step else ''}{step}"

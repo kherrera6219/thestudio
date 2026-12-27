@@ -4,6 +4,7 @@ const listVaultSlots = vi.fn();
 const upsertVaultSlot = vi.fn();
 const updateVaultSlotMetadata = vi.fn();
 const deleteVaultSlot = vi.fn();
+const gatewayFetch = vi.fn();
 
 vi.mock("../../lib/server/vault", () => ({
   listVaultSlots,
@@ -12,6 +13,8 @@ vi.mock("../../lib/server/vault", () => ({
   deleteVaultSlot,
   vaultProblem: async () => null,
 }));
+
+vi.mock("../../lib/server/gateway-fetch", () => ({ gatewayFetch }));
 
 const ORIGINAL_BYPASS = process.env.MISSION_CONTROL_BYPASS_AUTH;
 const ORIGINAL_SESSION_SECRET = process.env.MISSION_CONTROL_SESSION_SECRET;
@@ -25,12 +28,19 @@ function request(method: string, body?: unknown): Request {
   });
 }
 
+/** The notes the activity log got, in order. */
+const notes = () =>
+  gatewayFetch.mock.calls.map(([, init]) => JSON.parse(new TextDecoder().decode(init.body)) as Record<string, string>);
+
 describe("vault route", () => {
   beforeEach(() => {
+    listVaultSlots.mockResolvedValue([]);
+    gatewayFetch.mockImplementation(async () => new Response("{}", { status: 201 }));
     process.env.MISSION_CONTROL_BYPASS_AUTH = "true";
   });
 
   afterEach(() => {
+    gatewayFetch.mockReset();
     listVaultSlots.mockReset();
     upsertVaultSlot.mockReset();
     updateVaultSlotMetadata.mockReset();
@@ -123,6 +133,7 @@ describe("vault route", () => {
   });
 
   it("DELETE removes a slot, and says what is wrong when it cannot", async () => {
+    listVaultSlots.mockResolvedValue([{ slot_id: "OPENAI-API-KEY", provider: "openai" }]);
     deleteVaultSlot.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error("disk path /secret"));
     const { DELETE } = await import("./route");
     const slot = { slot_id: "OPENAI-API-KEY" };
@@ -149,6 +160,62 @@ describe("vault route", () => {
     const changed = await PATCH(request("PATCH", key));
     expect(changed.status).toBe(400);
     expect(await changed.json()).toEqual({ detail: "There is no saved key." });
+  });
+
+  it("notes every change before it is made and after, without the key", async () => {
+    const { POST, PATCH, DELETE } = await import("./route");
+    const key = { slot_id: "XAI-API-KEY", provider: "xai", secret: "the-real-key" };
+    const steps: string[] = [];
+    gatewayFetch.mockImplementation(async (_url: string, init: { body: ArrayBuffer }) => {
+      steps.push((JSON.parse(new TextDecoder().decode(init.body)) as { stage: string }).stage);
+      return new Response("{}", { status: 201 });
+    });
+    upsertVaultSlot.mockImplementation(async () => steps.push("saved"));
+
+    await POST(request("POST", key));
+    expect(steps).toEqual(["started", "saved", "finished"]);
+    listVaultSlots.mockResolvedValue([{ slot_id: "XAI-API-KEY", provider: "xai" }]);
+    await POST(request("POST", key));
+    await PATCH(request("PATCH", key));
+    deleteVaultSlot.mockRejectedValue(new Error("no"));
+    await DELETE(request("DELETE", key));
+    expect(notes().map(({ change, stage }) => `${change} ${stage}`)).toEqual([
+      "add started",
+      "add finished",
+      "replace started",
+      "replace finished",
+      "choose_model started",
+      "choose_model finished",
+      "delete started",
+      "delete failed",
+    ]);
+    expect(JSON.stringify(notes())).not.toContain("the-real-key");
+    expect(gatewayFetch.mock.calls[0][0]).toMatch(/\/v1\/audit\/key-changes$/);
+  });
+
+  it("changes nothing when the change cannot be noted", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    listVaultSlots.mockResolvedValue([{ slot_id: "XAI-API-KEY", provider: "xai" }]);
+    const { POST, PATCH, DELETE } = await import("./route");
+    const key = { slot_id: "XAI-API-KEY", provider: "xai", secret: "the-real-key" };
+    for (const down of [async () => new Response("{}", { status: 502 }), async () => Promise.reject(new Error("refused"))]) {
+      gatewayFetch.mockImplementation(down);
+      for (const answer of [
+        await POST(request("POST", key)),
+        await PATCH(request("PATCH", key)),
+        await DELETE(request("DELETE", key)),
+      ]) {
+        expect(answer.status).toBe(400);
+        expect(((await answer.json()) as { detail: string }).detail).toMatch(/^Nothing was changed\./);
+      }
+    }
+    expect(upsertVaultSlot).not.toHaveBeenCalled();
+    expect(updateVaultSlotMetadata).not.toHaveBeenCalled();
+    expect(deleteVaultSlot).not.toHaveBeenCalled();
+
+    // Once a change is made it stays, also when its end cannot be noted.
+    gatewayFetch.mockResolvedValueOnce(new Response("{}", { status: 201 }));
+    expect((await POST(request("POST", key))).status).toBe(200);
   });
 
   it("rejects GET/POST/PATCH/DELETE requests without vault authorization", async () => {

@@ -1,7 +1,7 @@
 # Observability Stack
 
 Document number: TS-5.03
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
@@ -18,7 +18,7 @@ in the code or in `deploy/monitoring/`; the full metric list with source modules
 | Grafana | 3001 | Dashboards. Credentials come from `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`; there is no admin/admin default |
 | Alertmanager | 9093 | Routes alerts to the pager webhook |
 | Loki and Promtail | 3101 | Container logs |
-| Jaeger | 16786 | Traces (part of the main stack, not the monitoring overlay) |
+| Jaeger | 16786 | Traces (part of the main stack, not the monitoring overlay; the port needs `docker-compose.ports.yaml`, which `make up` adds) |
 
 ```bash
 make monitor-up                 # docker compose -f deploy/docker-compose.monitoring.yaml up -d
@@ -113,7 +113,15 @@ Promtail ships container logs to Loki; query them in Grafana under **Explore →
 {container="orchestrator"} |= "<production_id>"
 {container="render-worker"} |= "ERROR"
 {container="api-gateway"} |= "HTTP 5"
+{container="api-gateway"} |= "AUDIT request" |= "status=403"
 ```
+
+The gateway writes one `AUDIT request` line for every request, whatever `LOG_LEVEL` says:
+`request_id`, `method`, `route` (the pattern, such as `/v1/productions/{production_id}`),
+`status`, `duration_ms`, `actor`, `key_id`, `role`, `client` and `trace_id`. With
+`LOG_FORMAT=json` it is an object with `"audit": true`. `client` is a keyed hash: the same address
+gives the same value, and the address cannot be read from it. The orchestrator writes `AUDIT
+activity log` with the number and hash of each entry of the activity log.
 
 The desktop app also writes its own log to `%APPDATA%\theStudio Console\Logs\factory.log`.
 

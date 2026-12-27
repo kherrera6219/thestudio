@@ -18,7 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 sys.path.insert(0, str(ROOT / "tests" / "services"))
 
+import test_activity_log as activity
+from test_activity_log import fresh  # noqa: F401
 from test_studio_productions import _make, db, pg_dsn  # noqa: F401
+
+from shared_runtime import audit_chain
 
 backup = importlib.import_module("orchestrator.studio_backup")
 object_store = importlib.import_module("orchestrator.object_store")
@@ -175,7 +179,7 @@ def test_the_console_is_shown_the_folder_on_the_pc(monkeypatch) -> None:
 def test_backups_run_in_the_background_one_at_a_time(db, monkeypatch) -> None:
     app = FastAPI()
     app.include_router(internal.router)
-    app.dependency_overrides[deps.INTERNAL_AUTH_DEP.dependency] = lambda: None
+    app.dependency_overrides[deps.MAINTENANCE_AUTH_DEP.dependency] = lambda: None
     app.state.settings = SETTINGS
     pid = _make(db)["production_id"]
     shoot = storage_jobs.claim(None, pid, "shoot", owner="another process")
@@ -237,3 +241,68 @@ def test_list_objects_reads_every_page(monkeypatch) -> None:
     monkeypatch.setattr(object_store, "_s3_client", lambda _s: client)
     settings = SimpleNamespace(object_storage_bucket="studio")
     assert object_store.list_objects(settings) == [("a", 1), ("b", 2)]
+
+
+# ---------------------------------------------------------------------------
+# The activity log
+# ---------------------------------------------------------------------------
+
+
+def test_a_restore_keeps_what_was_logged_since(fresh, studio, db) -> None:
+    pid = _make(db)["production_id"]
+    sp.lock_production_brief(None, pid, cost_estimate_usd=5, cost_cap_usd=9)
+    made = backup.create_backup(SETTINGS)
+    activity._wait_for_a_cap(fresh, pid)
+    sp.approve_estimate(None, pid, cost_cap_usd=99)
+    backup.restore_backup(SETTINGS, made["name"])
+
+    assert sp.get_production(None, pid)["cost_cap_usd"] == 9
+    assert activity._actions() == ["log_started", "brief_locked", "cap_approved", "restored"]
+    last = activity._entries()[-1]["detail"]
+    assert last["backup"] == made["name"] and last["carried_over"] == 0
+    found = activity.log.verify(None)
+    assert found["state"] == "verified" and not found["notes"], found
+
+
+def test_a_restore_after_a_loss_brings_the_old_log_along(fresh, studio, db, pg_dsn) -> None:
+    pid = _make(db)["production_id"]
+    sp.lock_production_brief(None, pid, cost_estimate_usd=5, cost_cap_usd=9)
+    old = activity._entries()
+    made = backup.create_backup(SETTINGS)
+    activity._empty(pg_dsn)  # a new PC, or a lost database
+    activity.log.record(None, "spend_settings")
+    for _again in range(2):
+        backup.restore_backup(SETTINGS, made["name"])
+        carried = [
+            e["detail"]["entry"] for e in activity._entries() if e["action"] == "carried_over"
+        ]
+        assert carried == old  # whole, and once
+        assert audit_chain.check_chain(carried).problems == []
+    assert [e["detail"]["entry"]["action"] for e in activity._entries(pid)] == ["brief_locked"]
+    assert activity.log.verify(None)["state"] == "verified"
+
+
+def test_a_backup_from_before_the_log_still_restores(fresh, studio, db) -> None:
+    _make(db, title="From before")
+    made = backup.create_backup(SETTINGS)
+    path = studio.folder / made["name"] / "manifest.json"
+    manifest = json.loads(path.read_text())
+    tables = manifest["database"]["tables"]
+    manifest["database"]["tables"] = [t for t in tables if t["table"] not in activity.log.TABLES]
+    path.write_text(json.dumps(manifest))
+    for table in activity.log.TABLES:
+        (studio.folder / made["name"] / "database" / f"{table}.copy").unlink()
+    activity._write(1)
+    backup.restore_backup(SETTINGS, made["name"])
+    assert activity._actions() == ["log_started", "note_added", "restored"]
+    assert activity.log.verify(None)["state"] == "verified"
+
+
+def test_a_changed_log_in_a_backup_is_not_mixed_in(fresh, studio, db, pg_dsn) -> None:
+    activity._write(2)
+    activity._as_owner(fresh, "UPDATE studio_audit SET actor = 'x' WHERE seq = 2")
+    made = backup.create_backup(SETTINGS)
+    activity._empty(pg_dsn)
+    backup.restore_backup(SETTINGS, made["name"])
+    assert activity._actions() == ["log_started", "restored"]
+    assert activity._entries()[-1]["detail"]["log_problem"] == "entry 2 was changed"

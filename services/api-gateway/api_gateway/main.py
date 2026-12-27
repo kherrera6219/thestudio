@@ -7,11 +7,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
 
 from . import auth, health, http_middleware, openapi_schema, settings
-from .routers import maintenance, stream
+from .routers import audit, maintenance, stream
 from .routers.operations import build_operations_router
 from .routers.productions import build_productions_router
 from .routers.system import build_system_router
@@ -69,6 +70,8 @@ app = FastAPI(
     openapi_tags=openapi_schema.TAGS,
 )
 configure_tracing(app, service_name="api-gateway")
+# First, so it runs last: a refusal is counted, logged and gets the headers like any answer.
+app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.configured_cors_origins(),
@@ -91,3 +94,4 @@ app.include_router(stream.router)
 app.include_router(build_operations_router())
 app.include_router(build_productions_router())
 app.include_router(maintenance.router)
+app.include_router(audit.router)

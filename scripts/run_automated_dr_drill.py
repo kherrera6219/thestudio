@@ -143,8 +143,10 @@ def main():
         time.sleep(3)
     else:
         # Bring it up
-        print("Executing: docker compose -f deploy/docker-compose.yaml up -d")
-        run_cmd(["docker", "compose", "-f", "deploy/docker-compose.yaml", "up", "-d"])
+        # With the development ports: the readiness check below asks the orchestrator too.
+        files = ["-f", "deploy/docker-compose.yaml", "-f", "deploy/docker-compose.ports.yaml"]
+        print(f"Executing: docker compose {' '.join(files)} up -d")
+        run_cmd(["docker", "compose", *files, "up", "-d"])
 
         # Wait a bit for postgres container to start accepting connections before running restore
         print("Waiting for Postgres port to open...")

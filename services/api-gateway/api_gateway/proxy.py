@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import HTTPException, Response
 
-from . import settings
+from . import caller, settings
 from .middleware import (
     INTERNAL_MTLS_CA_CERT,
     INTERNAL_MTLS_CLIENT_CERT,
@@ -68,7 +68,7 @@ async def post_internal(
                 f"{settings.ORCHESTRATOR_URL}{path}",
                 json=json_body,
                 params=params,
-                headers={"x-api-key": internal_key},
+                headers={"x-api-key": internal_key, **caller.headers()},
             )
     except httpx.ReadTimeout as exc:
         # The step was accepted and goes on in the orchestrator.
@@ -160,7 +160,7 @@ async def get_internal(path: str, *, params: dict[str, Any] | None = None) -> An
             response = await client.get(
                 f"{settings.ORCHESTRATOR_URL}{path}",
                 params=params,
-                headers={"x-api-key": internal_key},
+                headers={"x-api-key": internal_key, **caller.headers()},
             )
     except httpx.RequestError as exc:
         LOGGER.warning("orchestrator internal query failed for %s: %s", path, exc)

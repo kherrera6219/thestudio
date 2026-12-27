@@ -132,7 +132,31 @@ jobs:
           echo "version=${GITHUB_REF_NAME#v}" >> "${GITHUB_OUTPUT}"
           echo "commit=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
 
-      - name: Build and push ${{ matrix.service }}
+      # Built here first and scanned, so that nothing with a known, fixable hole is published.
+      # The push below reuses these layers.
+      - name: Build ${{ matrix.service }}
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: false
+          load: true
+          build-args: |
+            APP_VERSION=${{ steps.app.outputs.version }}
+            APP_COMMIT=${{ steps.app.outputs.commit }}
+          tags: thestudio/${{ matrix.service }}:release
+
+      - name: Refuse high and critical findings that have a fix
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: thestudio/${{ matrix.service }}:release
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+
+      - name: Push ${{ matrix.service }}
         id: build
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
         with:

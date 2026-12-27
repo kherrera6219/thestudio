@@ -11,8 +11,10 @@ from fastapi import Depends
 
 # Lazy re-export so other modules can do: from .routes._deps import INTERNAL_AUTH_DEP
 # The actual callables come from ..main to ensure object identity with test overrides.
-from ..main import INTERNAL_AUTH, MUTATION_AUTH, READ_AUTH
+from ..main import ADMIN_AUTH, INTERNAL_AUTH, MAINTENANCE_AUTH, MUTATION_AUTH, READ_AUTH
 
 MUTATION_AUTH_DEP: Any = Depends(MUTATION_AUTH)
 INTERNAL_AUTH_DEP: Any = Depends(INTERNAL_AUTH)
 READ_AUTH_DEP: Any = Depends(READ_AUTH)
+MAINTENANCE_AUTH_DEP: Any = Depends(MAINTENANCE_AUTH)
+ADMIN_AUTH_DEP: Any = Depends(ADMIN_AUTH)

@@ -1,7 +1,7 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
@@ -97,12 +97,16 @@ Guarded by tests:
   is published by the release (`test_release_publishes_every_image_the_installed_app_pulls`).
 - Keeping data keeps the key to it: `backend.env` holds the passwords for the kept
   volumes and `backend.secrets` the vault key, so the default uninstall keeps both.
+- Every start gives a missing or default service password a random value
+  (`electron/service-passwords.ts`), so an older install also gets the password for the studio's
+  limited database account. An existing database takes over its password when its container
+  starts (`deploy/postgres/owner-password.sh`), so stopping half way is harmless.
 - No API key is stored as plain text on Windows. `electron/secrets.ts` moves AI provider
   keys, the admin and vault keys, signing secrets and tokens from `backend.env` to
   `backend.secrets`, which only the same Windows account on the same PC can open, and hands
   them to Docker through the environment. Older installs are moved over at the next start.
-  Database, Redis and object store passwords stay in `backend.env`: they are fixed inside
-  the kept volumes and open only ports on this PC. If Windows can't open `backend.secrets`,
+  Database, Redis and object store passwords stay in `backend.env`: Docker and the
+  uninstaller need them there, and they open only ports on this PC. If Windows can't open `backend.secrets`,
   it is kept as `backend.secrets.locked-<time>` and keys must be entered again.
 - Every `docker` question has a time limit, so a stuck Docker shows an error, not an endless wait.
 - The desktop functions answer only the console's own page, and pages can't use the camera,

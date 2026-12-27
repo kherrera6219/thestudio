@@ -1,8 +1,8 @@
 # Step 04 — Launch and Verify the Stack
 
 Document number: TS-1.05
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
 
@@ -14,7 +14,7 @@ studio roles are routed to models, and shows how to stop it without losing data.
 ## 1. Start
 
 ```powershell
-docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build --wait
+docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build --wait
 ```
 
 or `make up` (runs `check_env.py` and `make tls-certs` first). The Compose project is named
@@ -22,7 +22,9 @@ or `make up` (runs `check_env.py` and `make tls-certs` first). The Compose proje
 
 ## 2. What runs and where
 
-Every host port binds to `127.0.0.1` by default.
+Every host port binds to `127.0.0.1` by default. The console and the gateway are always open;
+the others come from `deploy/docker-compose.ports.yaml` in the command above. The installed app
+leaves it out.
 
 | Service | Host address | Purpose | Health |
 |---|---|---|---|

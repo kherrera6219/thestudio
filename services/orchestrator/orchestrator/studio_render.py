@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
-from . import job_stop, sample_mode, work_pools
+from . import job_stop, sample_mode, storage_audit, work_pools
 from . import storage_productions as sp
 from .http_outcomes import asked_wait_seconds
 from .studio import activity, art, edit, episode, feature, provenance, routing
@@ -690,8 +690,11 @@ async def run_render(
     return report
 
 
-def _require_publishable(settings: Any, production_id: str) -> None:
-    """Approval needs the newest master of every platform to carry its provenance and AI label."""
+def _require_publishable(settings: Any, production_id: str) -> dict[str, Any]:
+    """Approval needs the newest master of every platform to carry its provenance and AI label.
+
+    Gives the fingerprint of each one, for the activity log.
+    """
     newest: dict[str, dict[str, Any]] = {}
     for master in sp.list_assets(settings, production_id, kind="master", limit=None):
         current = newest.get(master.get("role") or "")
@@ -705,6 +708,7 @@ def _require_publishable(settings: Any, production_id: str) -> None:
             raise ProductionError(
                 f"the {role} master is not ready to publish: {'; '.join(problems)}"
             )
+    return {role: master.get("content_digest") for role, master in newest.items()}
 
 
 def record_review(
@@ -713,7 +717,6 @@ def record_review(
     *,
     decision: str,
     notes: str = "",
-    reviewer: str = "operator",
     master_asset_id: str | None = None,
 ) -> dict[str, Any]:
     """Approve the cut (delivered) or send it back with notes (in_production)."""
@@ -724,9 +727,10 @@ def record_review(
         target = edit.review_decision(production["status"], decision)
     except ValueError as exc:
         raise ProductionError(str(exc)) from exc
+    masters: dict[str, Any] = {}
     if decision == "approve":
         sample_mode.check_delivery(production.get("metadata"))
-        _require_publishable(settings, production_id)
+        masters = _require_publishable(settings, production_id)
         _require_acts_approved(settings, production)
     clean_notes = str(notes or "").strip()[:4000]
     if decision == "changes" and not clean_notes:
@@ -734,14 +738,29 @@ def record_review(
     entry = {
         "decision": decision,
         "notes": clean_notes,
-        "reviewer": str(reviewer or "operator")[:120],
+        "reviewer": storage_audit.acting_as(),
         "master_asset_id": master_asset_id,
         "at": datetime.now(UTC).isoformat(),
     }
     history = list((production.get("metadata") or {}).get("reviews") or [])
     history.append(entry)
+    approved = decision == "approve"
+    spent, cap = production.get("cost_actual_usd"), production.get("cost_cap_usd")
+    said = (
+        {"spent_usd": spent, "cap_usd": cap, "masters": masters}
+        if approved
+        else {"notes": clean_notes}
+    )
     return sp.update_production(
-        settings, production_id, status=target, metadata={"reviews": history[-50:]}
+        settings,
+        production_id,
+        status=target,
+        metadata={"reviews": history[-50:]},
+        decision=sp.Decision(
+            sp.FILM_APPROVED if approved else "changes_requested",
+            production["status"],
+            {**said, "master_asset_id": master_asset_id},
+        ),
     )
 
 
@@ -774,7 +793,6 @@ def record_act_review(
     *,
     decision: str,
     notes: str = "",
-    reviewer: str = "operator",
 ) -> dict[str, Any]:
     """Screen one act: approve its newest master, or send the film back with notes on it.
 
@@ -800,7 +818,7 @@ def record_act_review(
         "act": act,
         "decision": decision,
         "notes": clean_notes,
-        "reviewer": str(reviewer or "operator")[:120],
+        "reviewer": storage_audit.acting_as(),
         "master_asset_id": state[act]["master_asset_id"],
         "at": datetime.now(UTC).isoformat(),
     }
@@ -811,5 +829,10 @@ def record_act_review(
         production_id,
         status=target if decision == "changes" else None,
         metadata={"act_reviews": history[-200:]},
+        decision=sp.Decision(
+            "act_changes_requested" if decision == "changes" else "act_approved",
+            production["status"],
+            {k: entry[k] for k in ("act", "notes", "master_asset_id")},
+        ),
     )
     return {**updated, "acts": act_screenings(settings, updated)}

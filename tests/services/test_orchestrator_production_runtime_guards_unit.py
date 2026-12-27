@@ -22,6 +22,7 @@ def _base_env(monkeypatch) -> None:
     # whatever OBJECT_STORAGE_* happen to already be
     # set to in the ambient environment this test runs in.
     monkeypatch.setenv("ORCHESTRATOR_ADMIN_API_KEY", "admin-key-with-entropy-1234")
+    monkeypatch.setenv("POSTGRES_URL", "postgresql://studio_app:its-own-value@postgres:5432/ulr")
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY", "a-real-production-access-key")
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_KEY", "a-real-production-secret")
 
@@ -43,7 +44,7 @@ def test_default_minio_access_key_in_production_raises(monkeypatch) -> None:
     try:
         load_settings()
     except RuntimeError as exc:
-        assert "default object-storage credentials" in str(exc)
+        assert "default" in str(exc)
     else:
         raise AssertionError("expected RuntimeError for default MinIO access key in production")
 
@@ -56,7 +57,7 @@ def test_default_minio_secret_key_in_production_raises(monkeypatch) -> None:
     try:
         load_settings()
     except RuntimeError as exc:
-        assert "default object-storage credentials" in str(exc)
+        assert "default" in str(exc)
     else:
         raise AssertionError("expected RuntimeError for default MinIO secret key in production")
 
@@ -77,7 +78,7 @@ def test_current_object_store_dev_credentials_in_production_raise(monkeypatch) -
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY", "factory-object-store")
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_KEY", "a-real-production-secret")
-    with pytest.raises(RuntimeError, match="default object-storage credentials"):
+    with pytest.raises(RuntimeError, match="default"):
         load_settings()
 
 
@@ -86,5 +87,5 @@ def test_change_me_object_store_secret_in_production_raises(monkeypatch) -> None
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY", "a-real-production-access-key")
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_KEY", "CHANGE_ME_rotate_before_deploy")
-    with pytest.raises(RuntimeError, match="default object-storage credentials"):
+    with pytest.raises(RuntimeError, match="default"):
         load_settings()

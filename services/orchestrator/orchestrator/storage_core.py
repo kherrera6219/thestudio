@@ -27,7 +27,7 @@ try:
 except ModuleNotFoundError:
     ConnectionPool = None  # type: ignore[assignment,misc]
 
-from . import migrations
+from . import database_access, migrations
 from .settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -52,9 +52,18 @@ CONNECT_OPTIONS: Final[dict[str, int]] = {
 
 # What a storage call raises when the database, or the pool in front of it, fails it.
 DatabaseFailure: type[Exception] = ConnectionError if psycopg is None else psycopg.OperationalError
+# Text PostgreSQL refuses to keep: a zero byte, or half of a surrogate pair.
+UnstorableText: type[Exception] = ValueError if psycopg is None else psycopg.DataError
 # SQLSTATE classes and codes that pass: connection trouble, a lost race between two
 # transactions, a server that is stopping or starting, and too many connections.
 _PASSING_STATES: Final[tuple[str, ...]] = ("08", "40", "57P", "53300")
+
+
+def is_unstorable_text(exc: Exception) -> bool:
+    """Whether the caller's text has a character that can't be saved, and nothing else is wrong."""
+    if isinstance(exc, UnicodeEncodeError):
+        return True
+    return getattr(exc, "sqlstate", None) == "22P05" or "cannot contain NUL" in str(exc)
 
 
 def is_passing_failure(exc: Exception) -> bool:
@@ -101,13 +110,13 @@ def open_connection(url: str) -> Any:
 
 
 def db_connect(settings: Settings) -> Any:
-    """Open a single, direct connection (no pool).
+    """Open a single, direct connection (no pool) as the database's owner.
 
-    Used for schema migrations, which take a session-level advisory lock and so
-    require a stable session. Connects via ``migration_postgres_url`` (Postgres
-    directly) rather than ``postgres_url`` (PgBouncer): in transaction-pool mode
-    the bouncer reassigns the backend and runs DISCARD ALL between statements,
-    silently releasing the advisory lock mid-migration. Storage operations use
+    Used for backups, restores, audit retention and schema migrations. The last take a
+    session-level advisory lock and so require a stable session. Connects via
+    ``migration_postgres_url`` (Postgres directly) rather than ``postgres_url`` (PgBouncer):
+    in transaction-pool mode the bouncer reassigns the backend and runs DISCARD ALL between
+    statements, silently releasing the advisory lock mid-migration. Storage operations use
     the pool via ``get_connection``.
     """
     return open_connection(settings.migration_postgres_url)
@@ -180,9 +189,21 @@ def get_connection() -> Iterator[Any]:
         yield conn
 
 
+@contextmanager
+def owner_transaction(settings: Settings) -> Iterator[Any]:
+    """Like ``get_connection``, for the few things that the studio's own account may not do."""
+    if not database_access.is_limited(settings):
+        with get_connection() as conn:
+            yield conn
+        return
+    with db_connect(settings) as conn, conn.transaction():
+        yield conn
+
+
 def ensure_db_schema(settings: Settings) -> None:
-    """Apply schema migrations."""
+    """Apply schema migrations, then set what the studio's own account may do."""
     migrations.apply_migrations(settings, connect=db_connect)
+    database_access.apply(settings, connect=db_connect)
 
 
 def _to_iso(value: Any) -> str:
@@ -215,6 +236,7 @@ _DIAGNOSTIC_TABLES: tuple[str, ...] = (
     "production_takes",
     "production_assets",
     "studio_spend_reservations",
+    "studio_audit",
     "studio_benchmark_runs",
     "knowledge_packs",
     "knowledge_revisions",

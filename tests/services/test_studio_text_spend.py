@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import httpx
+import psycopg
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -124,7 +125,7 @@ def test_a_refused_call_answers_409_with_the_reason(client, db, monkeypatch) -> 
     assert out.status_code == 409 and "monthly cap" in out.json()["detail"]
 
 
-def test_the_benchmark_counts_toward_the_month_alone(client, db, monkeypatch) -> None:
+def test_the_benchmark_counts_toward_the_month_alone(client, db, pg_dsn, monkeypatch) -> None:
     _answers(monkeypatch)
     _call(studio=True)
     ((production_id, status, *_rest),) = _rows(db)
@@ -132,7 +133,7 @@ def test_the_benchmark_counts_toward_the_month_alone(client, db, monkeypatch) ->
     assert spend.spend_summary(None)["settled_usd"] == pytest.approx(0.044)
     # An interrupted one closes without a production to charge.
     spend.reserve_text(None, None, 0.2, purpose="studio test")
-    with spend.get_connection() as conn, conn.cursor() as cur:
+    with psycopg.connect(pg_dsn) as conn, conn.cursor() as cur:
         cur.execute("UPDATE studio_spend_reservations SET created_at = NOW() - INTERVAL '2 hours'")
     assert spend.settle_interrupted(None) == 1
     monkeypatch.setenv(spend.MONTHLY_CAP_ENV, "0.01")

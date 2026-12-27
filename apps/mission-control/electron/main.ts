@@ -13,6 +13,7 @@ import { desktopC2paMount } from "./c2pa-certs";
 import { desktopTlsMounts } from "./tls-certs";
 import { runCommand, type RunOptions, type RunResult } from "./run-command";
 import { composeSecrets, protectSecrets, readBackendEnv, type SecretCipher } from "./secrets";
+import { replaceKnownPasswords } from "./service-passwords";
 import { clearPlaybackCopies, playbackCopy, saveVideo, videoSource } from "./video-files";
 import { generateEnvFile, releaseModelDefaults, upsertEnvValues, type LlmProviderKeys } from "./env-generator";
 import {
@@ -578,6 +579,11 @@ async function ensureBackendConfigured(): Promise<string | null> {
     // Model defaults ship with the release; refresh them like the image tag.
     ...(fs.existsSync(templatePath) ? releaseModelDefaults(templatePath) : {}),
   });
+  // An older version's file has no password for what came later, or still a public default.
+  if (fs.existsSync(templatePath)) {
+    const renewed = replaceKnownPasswords(envPath, templatePath, secretCipher);
+    if (renewed.length) logLine(`new random passwords for: ${renewed.join(", ")}`);
+  }
   protectBackendKeys(envPath, templatePath);
   stepReport("configure", "Configuration ready.", 1);
   return envPath;

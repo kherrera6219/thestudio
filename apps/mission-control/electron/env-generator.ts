@@ -27,14 +27,20 @@ function randomHex(bytes: number): string {
  */
 const SECRET_BYTES = 32;
 
+export function randomSecret(): string {
+  return randomHex(SECRET_BYTES);
+}
+
 // Maps an env var name to a secretFamily id. Vars sharing a family get the
 // exact same generated value (required for connection strings that embed a
 // password also set as its own separate var); vars with a unique family id
 // (even ones sharing template placeholder text) get an independent value.
-const SECRET_FAMILY_BY_VAR: Record<string, string> = {
+export const SECRET_FAMILY_BY_VAR: Record<string, string> = {
   REDIS_URL: "redis_password",
   REDIS_PASSWORD: "redis_password",
-  POSTGRES_URL: "postgres_password",
+  // The running studio's limited account; the owner's password is a different one.
+  POSTGRES_URL: "postgres_app_password",
+  POSTGRES_APP_PASSWORD: "postgres_app_password",
   POSTGRES_PASSWORD: "postgres_password",
   MIGRATION_POSTGRES_URL: "postgres_password",
   GRAFANA_ADMIN_PASSWORD: "grafana_admin_password",
@@ -165,7 +171,17 @@ export function upsertEnvValues(envPath: string, values: Record<string, string>)
   });
   while (updated.length && updated[updated.length - 1] === "") updated.pop();
   for (const key of pending) updated.push(`${key}=${values[key]}`);
-  fs.writeFileSync(envPath, updated.join(newline) + newline, { mode: 0o600 });
+  // Never half a file: it holds the only readable copy of the database's password.
+  const partial = `${envPath}.partial`;
+  const text = updated.join(newline) + newline;
+  fs.writeFileSync(partial, text, { mode: 0o600, flush: true });
+  try {
+    fs.renameSync(partial, envPath);
+  } catch {
+    // Windows refuses while another program, such as a virus scanner, reads the file.
+    fs.writeFileSync(envPath, text, { mode: 0o600, flush: true });
+    fs.rmSync(partial, { force: true });
+  }
 }
 
 /** Model-selection keys that ship with each release. */

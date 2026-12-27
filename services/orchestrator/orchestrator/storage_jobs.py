@@ -21,7 +21,9 @@ from typing import Any, Final
 
 import psycopg
 
-from . import storage_spend
+from shared_runtime.audit_identity import SYSTEM
+
+from . import storage_audit, storage_spend
 from .job_fence import Job, lease_s
 from .settings import Settings
 from .storage_core import _json_to_dict, _json_to_list, _to_iso, get_connection
@@ -108,11 +110,57 @@ def claim(
                 ),
             )
             token = int(cur.fetchone()[0])
+            _log_start(cur, production_id, kind)
     except psycopg.errors.ForeignKeyViolation as exc:
         raise LookupError("production not found") from exc
     except psycopg.errors.LockNotAvailable as exc:
         raise JobBusy(_RESTORING) from exc
     return Job(job_id=job_id, token=token, kind=kind, production_id=production_id)
+
+
+# Jobs that spend money. A change plan is logged when it is agreed to (``storage_changes``).
+_SPENDING_KINDS: Final[tuple[str, ...]] = ("pipeline", "shoot", "qc", "script", "storyboard")
+
+
+def _log_start(cur: Any, production_id: str | None, kind: str) -> None:
+    """The activity log's entry for a job a person started, before any of it happens."""
+    if production_id is None:
+        storage_audit.append(cur, f"{kind}_started")
+        return
+    if kind not in _SPENDING_KINDS:
+        return
+    cur.execute(
+        "SELECT title, status, cost_estimate_usd, cost_cap_usd, cost_actual_usd "
+        "FROM productions WHERE production_id = %s",
+        (production_id,),
+    )
+    title, status, estimate, cap, spent = cur.fetchone()
+    storage_audit.append(
+        cur,
+        "work_started",
+        production_id=production_id,
+        detail={
+            "title": title,
+            "work": kind,
+            "carry_on": status == "in_production",
+            "estimate_usd": None if estimate is None else float(estimate),
+            "cap_usd": None if cap is None else float(cap),
+            "spent_usd": float(spent or 0),
+        },
+    )
+
+
+def _log_end(
+    cur: Any, kind: str, status: str, error: str | None, result: dict[str, Any] | None
+) -> None:
+    """How a backup or a restore ended. A restore that worked has said so (``restored``)."""
+    if kind == RESTORE and status == "finished":
+        return
+    made = result or {}
+    detail: dict[str, Any] = {key: made[key] for key in ("name", "bytes") if key in made}
+    if error:
+        detail["error"] = error[:300]
+    storage_audit.append(cur, f"{kind}_{status}", detail=detail)
 
 
 def _check_free(cur: Any, production_id: str | None, kind: str) -> None:
@@ -200,6 +248,8 @@ def finish(
         if row is None:
             return False
         _close(cur, row, status, error)
+        if job.production_id is None:
+            _log_end(cur, job.kind, status, error, result)
         if result is not None:
             cur.execute(
                 "UPDATE studio_jobs SET result_json = %s::jsonb WHERE job_id = %s",
@@ -220,7 +270,6 @@ def request_stop(
     production_id: str,
     *,
     now: bool = False,
-    by: str = "operator",
     step: str = "",
 ) -> dict[str, Any] | None:
     """Ask the running job of a production to stop. ``None`` when nothing is running.
@@ -255,13 +304,23 @@ def request_stop(
                     step = COALESCE(NULLIF(%s, ''), step)
                 WHERE job_id = %s
                 """,
-                (pr.clean_text(by, 160) or "operator", now, waiting, step, job_id),
+                (storage_audit.acting_as(), now, waiting, step, job_id),
             )
         cur.execute(
             f"SELECT {_COLUMNS} FROM studio_jobs WHERE job_id = %s",  # nosec B608
             (job_id,),
         )
-        return _row(cur.fetchone())
+        job = _row(cur.fetchone())
+        if not was_asked or (now and not was_now):
+            cur.execute("SELECT title FROM productions WHERE production_id = %s", (production_id,))
+            detail = {"title": cur.fetchone()[0], "work": job["kind"], "step": job["step"]}
+            storage_audit.append(
+                cur,
+                "work_stopped",
+                production_id=production_id,
+                detail={**detail, "at_once": job["stop_now"], "open_orders": waiting},
+            )
+        return job
 
 
 def stops_asked(settings: Settings, job_ids: list[str]) -> dict[str, bool]:
@@ -315,6 +374,10 @@ def _recover(cur: Any) -> list[dict[str, Any]]:
     rows = cur.fetchall()
     for row in rows:
         _close(cur, row[:3], "interrupted", GONE)
+    for row in rows:
+        if row[1] is None:  # a backup or a restore; nobody's request ended it
+            detail = {"error": GONE}
+            storage_audit.append(cur, f"{row[3]}_interrupted", detail=detail, actor=SYSTEM)
     return [{"job_id": row[0], "production_id": row[1], "kind": row[3]} for row in rows]
 
 

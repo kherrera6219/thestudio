@@ -19,6 +19,8 @@ from test_studio_productions import client, db, pg_dsn  # noqa: F401
 from test_studio_render import storage  # noqa: F401
 from test_studio_shoot import _locked, _Provider, _registry
 
+from shared_runtime.audit_identity import Actor
+
 fence = importlib.import_module("orchestrator.job_fence")
 stop = importlib.import_module("orchestrator.job_stop")
 job_keeper = importlib.import_module("orchestrator.job_keeper")
@@ -29,6 +31,7 @@ media = importlib.import_module("orchestrator.studio.media_providers")
 engine = importlib.import_module("orchestrator.studio_shoot")
 script = importlib.import_module("orchestrator.studio.sample_script")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_audit = importlib.import_module("orchestrator.storage_audit")
 spend = importlib.import_module("orchestrator.storage_spend")
 takes = importlib.import_module("orchestrator.studio_takes")
 transport = importlib.import_module("orchestrator.llm_delegation.transport")
@@ -192,7 +195,7 @@ def test_one_film_stopped_in_every_phase(studio, provider) -> None:
             assert state["status"] == "in_production" and state["running_job"] is None
             assert state["interrupted_run"] is None
             stopped = state["stopped_run"]
-            assert (stopped["step"], stopped["by"], stopped["now"]) == (step, "operator", False)
+            assert (stopped["step"], stopped["by"], stopped["now"]) == (step, "the studio", False)
             assert stopped["open_orders"] == out and stopped["at"]
             assert (await desk.ask("GET", "produce"))["pipeline"]["status"] == "stopped"
             assert jobs.run_states(None) == {pid: "stopped"}
@@ -377,9 +380,11 @@ def test_the_database_refuses_paid_work_after_a_stop(held) -> None:
     waiting = spend.reserve(None, pid, 1)["reservation_id"]
     sent = spend.reserve(None, pid, 2)["reservation_id"]
     assert spend.mark_submitted(None, sent, "gemini")
-    asked = jobs.request_stop(None, pid, by="Kim")
+    kim = storage_audit.current_actor.set(Actor("console key", "aaaaaaaaaaaa"))
+    asked = jobs.request_stop(None, pid)
+    storage_audit.current_actor.reset(kim)
     assert asked["stop_open_orders"] == jobs.open_orders(None, job.job_id) == 1
-    assert (asked["stop_requested_by"], asked["stop_now"]) == ("Kim", False)
+    assert (asked["stop_requested_by"], asked["stop_now"]) == ("console key aaaaaaaaaaaa", False)
     assert not signal.asked  # this process has not heard of it yet
     for paid in (
         lambda: spend.reserve(None, pid, 1),
@@ -391,8 +396,8 @@ def test_the_database_refuses_paid_work_after_a_stop(held) -> None:
             paid()
         assert signal.asked
     assert jobs.stops_asked(None, [job.job_id, "other"]) == {job.job_id: False}
-    again = jobs.request_stop(None, pid, now=True, by="Lee")
-    assert again["stop_now"] and again["stop_requested_by"] == "Kim"
+    again = jobs.request_stop(None, pid, now=True)
+    assert again["stop_now"] and again["stop_requested_by"] == "console key aaaaaaaaaaaa"
     assert jobs.request_stop(None, pid) == again  # "now" is not taken back
     assert jobs.stops_asked(None, [job.job_id]) == {job.job_id: True}
     # What was sent can still be stored and settled.

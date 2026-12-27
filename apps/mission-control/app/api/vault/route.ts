@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { isAuthorizedVaultRequest } from "./auth";
+import { logged, NOT_LOGGED } from "../../lib/server/key-log";
 import { parseJsonObject, readTrimmedString } from "../../lib/server/request-validation";
 import {
   deleteVaultSlot,
@@ -14,6 +15,11 @@ export const runtime = "nodejs";
 
 function unauthorizedVaultResponse(): NextResponse {
   return NextResponse.json({ detail: "Vault authentication required." }, { status: 401 });
+}
+
+/** The slot as it is now: whether a key is added or replaced, and what is deleted. */
+async function savedSlot(slotId: string) {
+  return (await listVaultSlots()).find((slot) => slot.slot_id === slotId.toUpperCase());
 }
 
 export async function GET(request: Request) {
@@ -42,7 +48,10 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const saved = await upsertVaultSlot(slotId, provider, secret, model);
+    const change = (await savedSlot(slotId)) ? "replace" : "add";
+    const saved = await logged({ slot_id: slotId, provider, model, change }, () =>
+      upsertVaultSlot(slotId, provider, secret, model),
+    );
     return NextResponse.json({ slot: saved });
   } catch (error) {
     return NextResponse.json(
@@ -70,7 +79,9 @@ export async function PATCH(request: Request) {
         { status: 400 },
       );
     }
-    const saved = await updateVaultSlotMetadata(slotId, provider, model);
+    const saved = await logged({ slot_id: slotId, provider, model, change: "choose_model" }, () =>
+      updateVaultSlotMetadata(slotId, provider, model),
+    );
     return NextResponse.json({ slot: saved });
   } catch (error) {
     return NextResponse.json(
@@ -93,9 +104,18 @@ export async function DELETE(request: Request) {
     if (!slotId) {
       return NextResponse.json({ detail: "slot_id is required." }, { status: 400 });
     }
-    const removed = await deleteVaultSlot(slotId);
+    const slot = await savedSlot(slotId);
+    if (!slot) {
+      return NextResponse.json({ removed: false });
+    }
+    const removed = await logged(
+      { slot_id: slotId, provider: slot.provider, model: slot.model ?? "", change: "delete" },
+      () => deleteVaultSlot(slotId),
+    );
     return NextResponse.json({ removed });
-  } catch {
-    return NextResponse.json({ detail: "Unable to delete vault record." }, { status: 400 });
+  } catch (error) {
+    const detail =
+      error instanceof Error && error.message === NOT_LOGGED ? NOT_LOGGED : "Unable to delete vault record.";
+    return NextResponse.json({ detail }, { status: 400 });
   }
 }

@@ -1,8 +1,8 @@
 # Architecture Diagrams
 
 Document number: TS-2.03
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, operators, and maintainers
 
@@ -72,7 +72,8 @@ flowchart TB
 
 ## Containers
 
-The services in the `thestudio` Compose project and their networks.
+The services in the `thestudio` Compose project and their networks. The installed app opens only
+3200 and 8200; the other host ports come from `docker-compose.ports.yaml` (`make up`).
 
 ```mermaid
 flowchart LR

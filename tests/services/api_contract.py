@@ -24,6 +24,7 @@ MISSING = "no such production"
 # Objects whose field names are ids, names or settings: the end of the path to them.
 MAPS = (
     "comparison.briefs",
+    "entries[].detail",
     "embedded_tags",
     "lane_activity.lanes",
     "llm_model_counts",

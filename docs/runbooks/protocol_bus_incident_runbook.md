@@ -1,8 +1,8 @@
 # Incident Runbook — Protocol Bus
 
 Document number: TS-5.08
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical  
 Audience: Operators, developers, maintainers, and auditors
 
@@ -17,6 +17,9 @@ Note: the bus only accepts sender and recipient ids shaped like `AGENT-NN-NAME`
 rejected, which is why the orchestrator still subscribes as `AGENT-03-BROKER`.
 
 ---
+
+> The orchestrator's and the protocol bus's host ports are open after `make up`. In the installed
+> app they are closed: add `-f deploy/docker-compose.ports.yaml` to the `up` command first.
 
 ## Alert Summary
 

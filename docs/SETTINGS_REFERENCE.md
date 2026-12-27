@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -107,7 +107,9 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 | `AUTH_MODE` | `api_key` | `api_key`, `hybrid` or `oidc` |
 | `OIDC_ISSUER_URL`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`, `OIDC_REQUIRED_ROLE`, `OIDC_OPERATOR_ROLE`, `OIDC_ENFORCE_OPERATOR_ROUTES` | empty | OIDC validation and roles |
 | `API_RATE_LIMIT_PER_MINUTE`, `API_READ_RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_WINDOW_SECONDS` | 120, 600, 60 | Rate limits |
-| `RATE_LIMIT_HMAC_KEY` | required | Key for hashing rate-limit identities |
+| `STUDIO_MAX_REQUEST_BYTES` | 2097152 | The largest request, in bytes. Used by the gateway, the orchestrator, the render worker and the console's proxy; more gets a 413 |
+| `STUDIO_MAX_SHOT_PLAN_BYTES` | 8388608 | The same for `PUT /internal/productions/{id}/shot-plan` in the orchestrator: a 10-hour film's shot plan is about 3.4 MB |
+| `RATE_LIMIT_HMAC_KEY` | required | Key for hashing rate-limit identities and the client address in the request log |
 | `CORS_ALLOW_ORIGINS` | console origin | Allowed browser origins |
 | `GATEWAY_STUDIO_TIMEOUT_SECONDS` | 600 | Wait for model-backed studio steps |
 | `GATEWAY_MEDIA_TIMEOUT_SECONDS` | 120 | Wait for asset content |
@@ -134,8 +136,8 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 | Field | Env var | Default | Description |
 |---|---|---|---|
 | `redis_url` | `REDIS_URL` | `redis://redis:6379/0` | Redis (TLS URL in `.env.example`) |
-| `postgres_url` | `POSTGRES_URL` | `postgresql://postgres:postgres@postgres:5432/ulr` | PostgreSQL, usually through PgBouncer |
-| `migration_postgres_url_override` | `MIGRATION_POSTGRES_URL` | empty | Direct PostgreSQL URL for migrations (they need a session advisory lock, which PgBouncer transaction pooling drops) |
+| `postgres_url` | `POSTGRES_URL` | `postgresql://postgres:postgres@postgres:5432/ulr` | PostgreSQL, usually through PgBouncer. The studio's limited account; compose makes it from `POSTGRES_APP_USER` (`studio_app`) and `POSTGRES_APP_PASSWORD` |
+| `migration_postgres_url_override` | `MIGRATION_POSTGRES_URL` | empty | Direct PostgreSQL URL of the database's owner, for migrations (they need a session advisory lock, which PgBouncer transaction pooling drops), backups, restores, audit retention and the limited account's rights. Empty: one account does everything, with a warning |
 | `db_pool_min_size`, `db_pool_max_size` | `DB_POOL_MIN_SIZE`, `DB_POOL_MAX_SIZE` | 2, 10 | Connection pool |
 | `environment` | `ENVIRONMENT` | `development` | `production` turns on the startup guardrails below |
 
@@ -180,6 +182,7 @@ Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 
 | Field | Env var | Default | Description |
 |---|---|---|---|
+| (read by `storage_audit.py`) | `APPROVAL_HMAC_SECRET` | made by the installer | Seals and signs the activity log. Keep it: after a change, older entries can no longer be proven complete. Not set: `INTERNAL_SERVICE_API_KEY` is used |
 | `audit_retention_days` | `AUDIT_RETENTION_DAYS` | 90 | Retention for audit tables (`make prune-audit`) |
 
 `AUTO_TRANSITION_ENABLED`, `TRANSITION_STEP_SECONDS`, `INTAKE_STREAM` and
@@ -192,14 +195,15 @@ pipeline was removed.
 |---|---|
 | `ENVIRONMENT=production` and no API key configured | `load_settings()` raises; the orchestrator does not start |
 | `ENVIRONMENT=production` and `AGENT_SERVICE_KEY_MODE=shared` | A warning is logged |
-| `ENVIRONMENT=production` with the default object-store credentials | `load_settings()` raises |
+| `ENVIRONMENT=production` with the default object-store access key | `load_settings()` raises |
+| Any `ENVIRONMENT` but `development`, `dev`, `local` or `test`, with a default or well-known password or key | The orchestrator, gateway and protocol bus do not start and name the settings (`shared_runtime/known_secrets.py`) |
 
 ## Observability
 
 | Env var | What it does |
 |---|---|
 | `OTEL_TRACING_ENABLED`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_SAMPLING_RATIO` | Tracing to Jaeger; see [TRACING.md](TRACING.md) |
-| `LOG_LEVEL`, `LOG_FORMAT` | Logging |
+| `LOG_LEVEL`, `LOG_FORMAT` | Logging. The request log and the activity log's own lines are written at every level |
 | `PAGER_WEBHOOK_URL`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` | Monitoring stack |
 
 ## Less common settings

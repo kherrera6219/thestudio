@@ -42,7 +42,7 @@ jobs:
             services/*/requirements.txt
 
       - name: Install FFmpeg (studio render worker tests)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg pgbouncer
 
       - name: Install deps
         run: |
@@ -83,6 +83,9 @@ jobs:
 
       - name: Production Audit (Checklist Baseline)
         run: python scripts/production_review_audit.py
+
+      - name: Check that every image is pinned
+        run: python scripts/check_image_pins.py
 
       - name: Validate documentation and public docstrings
         run: python scripts/validate_documentation.py
@@ -236,12 +239,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service:
-          - api-gateway
-          - orchestrator
-          - dashboard
-          - render-worker
-          - protocol-bus-mcp
+        include:
+          - service: api-gateway
+          - service: orchestrator
+          - service: dashboard
+          - service: render-worker
+          - service: protocol-bus-mcp
+          - service: mission-control
+            context: apps/mission-control
+            dockerfile: apps/mission-control/Dockerfile
     env:
       IMAGE_TAG: thestudio/${{ matrix.service }}:ci
     steps:
@@ -256,12 +262,13 @@ jobs:
       - name: Build ${{ matrix.service }}
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
         with:
-          context: .
-          file: services/${{ matrix.service }}/Dockerfile
+          context: ${{ matrix.context || '.' }}
+          file: ${{ matrix.dockerfile || format('services/{0}/Dockerfile', matrix.service) }}
           push: false
           load: true
           tags: ${{ env.IMAGE_TAG }}
 
+      # Twice: once for the Security tab, whatever it finds, then once to block on it.
       - name: Scan container image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -269,10 +276,9 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
+          limit-severities-for-sarif: true
           ignore-unfixed: true
-          # exit-code 0: upload findings to Security tab but don't block the build.
-          # Real CVEs will appear in GitHub Security → Code scanning alerts.
-          # Change to "1" once a baseline suppression file (.trivyignore) is in place.
+          trivyignores: .trivyignore
           exit-code: "0"
 
       # Code scanning (SARIF upload) requires GitHub Advanced Security, which is
@@ -286,6 +292,18 @@ jobs:
         with:
           sarif_file: trivy-results.sarif
           category: trivy-image-${{ matrix.service }}
+
+      # What to do about a finding: .trivyignore.
+      - name: Refuse high and critical findings that have a fix
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE_TAG }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+          skip-setup-trivy: true
 
   electron-e2e:
     name: Electron E2E Smoke

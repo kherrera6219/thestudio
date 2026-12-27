@@ -8,7 +8,9 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from . import settings
+from shared_runtime import audit_identity as identity
+
+from . import caller, settings
 from .middleware import OIDC_REQUIRED_TENANT, OIDC_STRICT_CLAIMS, validate_strict_oidc_claims
 
 try:
@@ -61,6 +63,34 @@ def _match_gateway_api_key(candidate: str) -> set[str] | None:
     return matched
 
 
+def _key_name(api_key: str) -> str:
+    """What the logs call a configured key. The console uses the internal service key."""
+    for name, configured in (
+        (identity.ADMIN, settings.ORCHESTRATOR_ADMIN_API_KEY),
+        (identity.CONSOLE, settings.INTERNAL_SERVICE_API_KEY.strip()),
+        (identity.READ_ONLY, settings.ORCHESTRATOR_READONLY_API_KEY),
+    ):
+        if configured and hmac.compare_digest(api_key.encode(), configured.encode()):
+            return name
+    return identity.EXTRA
+
+
+def note_api_key(x_api_key: str) -> set[str] | None:
+    """Match a key and remember whose request this is. None for an unknown key."""
+    roles = _match_gateway_api_key(x_api_key)
+    if roles is not None:
+        actor = identity.Actor(_key_name(x_api_key), identity.key_id(x_api_key))
+        caller.note(actor, roles)
+    return roles
+
+
+def _note_signed_in(claims: dict[str, Any], role: str) -> None:
+    """The person as the identity provider names them, as a fingerprint."""
+    who = f"{claims.get('iss', '')}|{claims.get('sub', '')}"
+    roles = {role} if claim_includes_required_role(claims, role) else set()
+    caller.note(identity.Actor(identity.SIGNED_IN, identity.key_id(who)), roles)
+
+
 def _require_api_key_role(x_api_key: str | None, required_role: str) -> None:
     """Validate ``X-API-Key`` against configured gateway keys for api_key mode.
 
@@ -69,7 +99,7 @@ def _require_api_key_role(x_api_key: str | None, required_role: str) -> None:
     """
     if not x_api_key:
         raise HTTPException(status_code=401, detail="x-api-key header is required")
-    roles = _match_gateway_api_key(x_api_key)
+    roles = note_api_key(x_api_key)
     if roles is None:
         raise HTTPException(status_code=401, detail="invalid api key")
     if required_role and required_role not in roles:
@@ -174,6 +204,12 @@ def decode_oidc_token(token: str) -> dict[str, Any]:
     return decoded
 
 
+def _note_unchecked(x_api_key: str | None) -> None:
+    """Nobody is asked for a key here; name the one that came along, if it is known."""
+    if not (x_api_key and note_api_key(x_api_key)):
+        caller.note(identity.Actor(identity.NO_CHECK), set())
+
+
 def require_operator_access(
     *,
     x_api_key: str | None,
@@ -183,6 +219,7 @@ def require_operator_access(
     enforce_oidc_regardless_of_operator_flag: bool = False,
 ) -> None:
     if settings.GATEWAY_ADMIN_BYPASS:
+        _note_unchecked(x_api_key)
         return
 
     mode = settings.AUTH_MODE
@@ -194,6 +231,7 @@ def require_operator_access(
         return
 
     if not enforce_oidc_regardless_of_operator_flag and not settings.OIDC_ENFORCE_OPERATOR_ROUTES:
+        _note_unchecked(x_api_key)
         return
 
     bearer_token = extract_bearer_token(authorization)
@@ -202,6 +240,7 @@ def require_operator_access(
     if mode == "hybrid":
         if bearer_token:
             claims = decode_oidc_token(bearer_token)
+            _note_signed_in(claims, oidc_role)
             if not claim_includes_required_role(claims, oidc_role):
                 raise HTTPException(
                     status_code=403,
@@ -220,6 +259,7 @@ def require_operator_access(
         if not bearer_token:
             raise HTTPException(status_code=401, detail="authorization bearer token is required")
         claims = decode_oidc_token(bearer_token)
+        _note_signed_in(claims, oidc_role)
         if not claim_includes_required_role(claims, oidc_role):
             raise HTTPException(status_code=403, detail="insufficient oidc role for operator route")
         return

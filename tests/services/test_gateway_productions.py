@@ -58,7 +58,7 @@ def test_read_and_review_routes(api) -> None:
     assert calls[-1] == (
         "POST",
         "/internal/productions/prod-1/review",
-        {"decision": "approve", "notes": "", "master_asset_id": None, "reviewer": "operator"},
+        {"decision": "approve", "notes": "", "master_asset_id": None},
     )
     assert client.post("/v1/productions/prod-1/review", json={"decision": "x"}).status_code == 422
 
@@ -134,7 +134,7 @@ def test_console_production_steps(api) -> None:
     assert calls[-1] == (
         "POST",
         "/internal/productions/p1/lock-brief",
-        {"cost_cap_usd": 20.0, "locked_by": "operator"},
+        {"cost_cap_usd": 20.0},
     )
     client.post(
         "/v1/productions/p1/lock-brief",
@@ -150,7 +150,7 @@ def test_console_production_steps(api) -> None:
     assert calls[-1] == (
         "POST",
         "/internal/productions/p1/approve-estimate",
-        {"cost_cap_usd": 25.0, "approved_by": "operator"},
+        {"cost_cap_usd": 25.0},
     )
     assert (
         client.post("/v1/productions/p1/approve-estimate", json={"cost_cap_usd": 0}).status_code
@@ -197,7 +197,7 @@ def test_console_read_routes(api) -> None:
     assert calls[-1] == (
         "POST",
         "/internal/productions/p1/acts/2/review",
-        {"decision": "approve", "notes": "", "reviewer": "operator"},
+        {"decision": "approve", "notes": ""},
     )
     assert (
         client.post("/v1/productions/p1/acts/0/review", json={"decision": "approve"}).status_code
@@ -325,3 +325,15 @@ def test_errors_keep_their_details_and_a_slow_step_is_not_an_outage(monkeypatch)
     assert slow.status_code == 504 and "still working" in slow.json()["detail"]
     down = client.post("/v1/productions/p1/producer", json={"message": "hi"})
     assert down.status_code == 502
+
+
+def test_half_a_surrogate_pair_is_refused_and_not_a_crash(monkeypatch) -> None:
+    monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")
+    monkeypatch.setattr(gateway_settings, "INTERNAL_SERVICE_API_KEY", "internal-key")
+    answer = TestClient(gateway.app, raise_server_exceptions=False).post(
+        "/v1/productions",
+        content='{"title": "a\\ud800"}',
+        headers={"x-api-key": "internal-key", "content-type": "application/json"},
+    )
+    assert answer.status_code == 400
+    assert "can't be saved" in answer.json()["detail"]

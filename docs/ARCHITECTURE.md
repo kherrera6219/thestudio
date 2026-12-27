@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.12
+Document version: 2.13
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -65,9 +65,11 @@ Protocol bus MCP (:8202) ◄─► Redis streams
 | `object-store` (SeaweedFS) | 9100 → 9000 | `hgr-network` |
 | `jaeger` | 16786 → 16686, 4417/4418 → OTLP | `hgr-network` |
 
-All host ports bind to `127.0.0.1` by default. `hgr-network` has no fixed Docker name, so
+All host ports bind to `127.0.0.1` by default. Only the console and the gateway are open in
+the base file, and so in the installed app and production; the other ports above come from
+`docker-compose.ports.yaml`, which `make up` adds for development. `hgr-network` has no fixed Docker name, so
 Compose names it per project (`thestudio_hgr-network`, `thestudio-app_hgr-network`) and a
-studio stack never shares a network, or service names like `postgres`, with theFactory. Overlays: `docker-compose.dev.yaml`,
+studio stack never shares a network, or service names like `postgres`, with theFactory. Overlays: `docker-compose.ports.yaml`, `docker-compose.dev.yaml`,
 `docker-compose.staging.yaml`, `docker-compose.prod.yaml`, `docker-compose.installer.yaml`
 (the desktop app's published images, project `thestudio-app`) and
 `docker-compose.monitoring.yaml` (Prometheus, Alertmanager, Grafana, Loki, Promtail). See
@@ -88,7 +90,7 @@ up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V023`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V025`), publishes the film
 playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Four
 background tasks run for its life: the runtime self-heal loop, the job keeper
@@ -120,7 +122,7 @@ A small read-only status page on 8280.
 ### Console (`apps/mission-control`)
 
 Next.js 16 app router. Screens: Home, Productions (and the production detail page),
-Screening, Agents, Protocol Bus, Alerts, Databases, Audit Log and Settings. The console
+Screening, Agents, Protocol Bus, Alerts, Databases, Activity log and Settings. The console
 proxies gateway calls through `app/api/gateway/[...path]`, keeps provider keys in an
 encrypted local vault (`app/api/vault`, AES-256-GCM with `MISSION_CONTROL_ADMIN_KEY`) and
 adds them to each studio request. `proxy.ts` checks the host header (DNS rebinding) and
@@ -229,7 +231,7 @@ effects when its key is present.
 
 | Store | Holds |
 |---|---|
-| PostgreSQL 16 (`ulr`, through PgBouncer) | Productions, scenes, shots, takes, assets, spend reservations, benchmark runs, film playbooks, agent heartbeats and action events, the LLM cost ledger, audit tables |
+| PostgreSQL 16 (`ulr`, through PgBouncer) | Productions, scenes, shots, takes, assets, spend reservations, the activity log (who approved what, chained and sealed), benchmark runs, film playbooks, agent heartbeats and action events, the LLM cost ledger, audit tables |
 | Object store (SeaweedFS, S3 API) | Media: references, takes, voice, music, effects, captions, masters, thumbnails |
 | Redis 8 (TLS) | The state stream for live updates, protocol bus streams, task locks |
 
@@ -240,7 +242,7 @@ Schema migrations are plain SQL files applied in order at startup
 (`orchestrator/migrations.py`). V015 adds the production tables, V016 spend reservations,
 V017 benchmark runs, V018 the film playbooks, V019 text spending without a production,
 V020 spend records that outlive their production, V021 when a paid job was sent, V022 the
-running jobs and V023 the requests to stop them.
+running jobs, V023 the requests to stop them and V025 the activity log.
 Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 

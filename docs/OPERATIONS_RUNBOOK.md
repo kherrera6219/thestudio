@@ -1,7 +1,7 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
@@ -23,6 +23,10 @@ curl http://localhost:8280/health     # dashboard
 curl http://localhost:8200/readyz
 curl http://localhost:8201/readyz
 ```
+
+Only 8200 and 3200 are open in the installed app and after `make up-closed`. `make up` also
+opens the others (`-f deploy/docker-compose.ports.yaml`), which the commands in this runbook
+need; without it, run them inside a container with `docker compose exec`.
 
 Host ports bind to `127.0.0.1` over plain HTTP; TLS is used between the services and the
 data stores. Open the console at `http://localhost:3200`. The orchestrator's `/health`
@@ -115,8 +119,9 @@ docker compose -f deploy/docker-compose.yaml config | grep "redis-cli --tls --ca
 
 The orchestrator talks to PostgreSQL through the `pgbouncer` sidecar in transaction
 pooling mode. PgBouncer holds the `verify-full` TLS connection to Postgres; the
-orchestrator to PgBouncer hop stays on the internal network. Migrations connect to
-Postgres directly (`MIGRATION_POSTGRES_URL`).
+orchestrator to PgBouncer hop stays on the internal network. PgBouncer only lets the studio's
+limited account (`POSTGRES_APP_USER`) through. The owner (`POSTGRES_USER`) connects to Postgres
+directly (`MIGRATION_POSTGRES_URL`), for migrations, backups, restores and audit retention.
 
 ```bash
 docker compose -f deploy/docker-compose.yaml config | grep "@pgbouncer:"
@@ -127,6 +132,21 @@ python scripts/generate_postgres_tls_certs.py --force   # regenerate local certs
 
 Transaction pooling rules: no session `SET`, no `LISTEN`/`NOTIFY`, no server-side prepared
 statements. Every psycopg connection sets `prepare_threshold=None`; keep it that way.
+
+## Changing the passwords of the services
+
+Change them in `.env` (or `bash scripts/rotate_secrets.sh`), then make the containers again with
+`make up`. `docker compose restart` keeps the old values.
+
+- **Database owner** (`POSTGRES_PASSWORD`): each start of the `postgres` container first puts the
+  password from the settings into the existing database (`deploy/postgres/owner-password.sh`,
+  a server without network for about a second). The old password is not needed, and a stop at any
+  moment is harmless, because the next start does it again.
+- **Studio account** (`POSTGRES_APP_PASSWORD`): the orchestrator sets it at startup.
+- **Redis, object store and service keys**: read from the settings at each start.
+
+If the log of `postgres` says that the password was not matched, look at the lines above it: the
+data folder could not be opened. The studio shows the database as away until that is fixed.
 
 ## The database or Redis is away
 
@@ -142,13 +162,33 @@ again every 2 seconds (`SERVER_LOGIN_RETRY`) and refuses a query that waited 10 
 
 If it lasts, look at `docker compose ... ps` and the logs of `postgres`, `pgbouncer` and `redis`.
 
+## Activity log
+
+`studio_audit` holds who approved what. It is never pruned. **Activity log → Who approved what**
+checks it on every visit. If it says **Not verified**:
+
+1. Export the log and keep the file, also when it does not verify.
+2. Find out who can reach PostgreSQL with the owner's password. The studio itself has no way to
+   change an entry, but a database command, `scripts/restore_postgres.ps1` or a restored volume can.
+3. Compare with the container log. Every entry's number and hash is there:
+   `docker compose -f deploy/docker-compose.yaml logs orchestrator | grep "activity log"`.
+   The first number whose hash differs is where the change starts.
+
+The log goes on after that, and keeps saying what was wrong. "The seal was made with another
+secret" means that `APPROVAL_HMAC_SECRET` changed: the next entry seals the log again.
+
+Check an export with `python scripts/verify_audit_export.py <file> --seal <seal on the page>`.
+
+Not listed one by one: single model calls under a cap that was approved, such as the Producer
+chat. The spend record has those. The log proves which key was used, not which person; on one PC
+everyone at the console uses the same key.
+
 ## Audit tables and retention
 
 `llm_usage_events`, `agent_action_events` and the other audit tables are append-only.
-Migration V009 revokes `DELETE` from the app role where it can; if the role lacks the
-privilege, boot continues and a DBA must run the `REVOKE`s as owner. Retention runs through
-the `SECURITY DEFINER` function `prune_audit_tables(retention_days)` (default
-`AUDIT_RETENTION_DAYS`, 90):
+The studio's own account can add rows to them and nothing more
+([STORAGE_LAYER.md](STORAGE_LAYER.md#database_accesspy)). Retention runs as the database's owner
+through `prune_audit_tables(retention_days)` (default `AUDIT_RETENTION_DAYS`, 90):
 
 ```bash
 make prune-audit                 # RETENTION_DAYS=30 make prune-audit to override

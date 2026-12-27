@@ -1,8 +1,8 @@
 # Security Policy
 
 Document number: TS-7.01
-Document version: 2.2
-Last updated: 2026-12-24
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 
 theStudio (AI movie studio). Applies to `kherrera6219/thestudio`.
@@ -49,6 +49,9 @@ Content, rights and spend controls specific to theStudio are listed in
 - API Gateway and orchestrator endpoints require an `x-api-key` header (roles `read`,
   `mutate`, `admin`, `internal`). Supported auth modes: `api_key`, `hybrid` (OIDC with API
   key fallback) and `oidc`.
+- Backups, restores and diagnostics need the admin key at the gateway; at the orchestrator the
+  per-role keys can't reach them, and only the admin key deletes audit rows.
+- Requests over 2 MB are refused with a `413` before they are read into memory.
 - Sensitive console server routes require a signed `HttpOnly` operator session from
   `/api/session/unlock`.
 - The local profile runs the console unlocked (`OPERATOR_SESSION_BYPASS=true`).
@@ -75,11 +78,16 @@ Content, rights and spend controls specific to theStudio are listed in
 - `.env` files, TLS keys and C2PA signing keys are gitignored. `.env.example` contains only
   placeholders.
 
+- Outside development the services refuse to start with a default or well-known password. The
+  desktop app replaces them by itself, also in older installations.
+
 ### Container Security
 
 - Service containers run as the non-root user `appuser` (uid 10001) with
   `no-new-privileges:true` and `cap_drop: [ALL]`.
-- Images are `python:3.14-slim-trixie` and `node:26-alpine3.24`, pinned by digest.
+- Every third-party image, in Dockerfiles and compose files, is pinned to an exact version and
+  digest (`scripts/check_image_pins.py`).
+- Each container gets only the secrets it reads; the AI provider keys go to the orchestrator only.
 - The render worker (FFmpeg) sits only on the internal `render-net` network, needs its own
   key and limits input size.
 
@@ -90,7 +98,9 @@ Content, rights and spend controls specific to theStudio are listed in
 | SAST | Bandit | Python services and scripts |
 | Dependency CVEs | pip-audit | Python requirements files |
 | Dependency CVEs | npm audit | Console (Node) |
-| Container CVEs | Trivy | Filesystem scan |
+| Container CVEs | Trivy | Repository and all six images; a HIGH or CRITICAL finding with a fix blocks the build and the release |
+| Code scanning | CodeQL | Python and JavaScript/TypeScript |
+| Running API | OWASP ZAP | Every gateway route, nightly; high findings fail |
 | Secret detection | Gitleaks | Full git history |
 | SBOM | Syft/anchore | Full repository |
 
@@ -100,13 +110,17 @@ Release promotion also depends on signed provenance and policy evaluation; see
 ### Network Security
 
 - TLS on Redis and PostgreSQL connections.
-- Host ports bind to `127.0.0.1` only. CORS is limited to `CORS_ALLOW_ORIGINS` (default
+- The console (3200) and the gateway (8200) are the only open ports; `docker-compose.ports.yaml`
+  opens the internal services for development. Host ports bind to `127.0.0.1` only. CORS is limited to `CORS_ALLOW_ORIGINS` (default
   `http://localhost:3200`).
 - Services share the Compose project network; the render worker is reachable only from the
   orchestrator on `render-net`.
 
 ### Data Security
 
+- The running studio uses a database account that cannot change the schema, change or delete
+  audit rows, or delete spending. The orchestrator also holds the owner's address (migrations,
+  backup, restore), so this limits a flawed query, not a taken-over orchestrator.
 - Generated media and masters live in the S3-compatible object store with configurable
   retention (`OBJECT_STORAGE_RETENTION_DAYS`).
 - Database and object-store encryption at rest is the operator's responsibility

@@ -184,7 +184,15 @@ def test_prune_audit_tables_maps_results_and_passes_retention(monkeypatch) -> No
     )
     used = _patch_db(monkeypatch, [cursor])
 
+    noted: list[tuple[str, Any]] = []
+    monkeypatch.setattr(
+        storage_agents.storage_audit,
+        "append",
+        lambda _cur, action, detail: noted.append((action, detail)),
+    )
     results = storage.prune_audit_tables(_settings(), retention_days=30)
+    kept = {"mission_state_events": 5, "agent_action_events": 2, "llm_usage_events": 7}
+    assert noted == [("history_pruned", {"older_than_days": 30, "tables": kept})]
 
     assert results == [
         {"table_name": "mission_state_events", "rows_deleted": 5},

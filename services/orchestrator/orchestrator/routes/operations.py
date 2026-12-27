@@ -24,7 +24,7 @@ from ..heartbeat_service import (
 from ..models import AlertStateUpdate
 from ..protocol_bus_producer import fetch_lane_activity
 from ..studio import activity, workload
-from ._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
+from ._deps import ADMIN_AUTH_DEP, INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 
 LOGGER = logging.getLogger(__name__)
 
@@ -574,12 +574,12 @@ async def update_operations_alert_state(
 async def prune_audit(
     request: Request,
     retention_days: int | None = Query(default=None, ge=1, le=3650),
-    _: AuthContext = MUTATION_AUTH_DEP,
+    _: AuthContext = ADMIN_AUTH_DEP,
 ) -> dict[str, Any]:
     """Delete audit rows older than the retention window.
 
-    Invokes the SECURITY DEFINER ``prune_audit_tables()`` SQL function so it keeps
-    working after DELETE is revoked from the application role (immutable audit).
+    Runs the ``prune_audit_tables()`` SQL function as the database's owner; the studio's
+    own account may not delete audit rows.
     ``retention_days`` overrides the configured AUDIT_RETENTION_DAYS for this run.
     """
     import orchestrator.main as _main

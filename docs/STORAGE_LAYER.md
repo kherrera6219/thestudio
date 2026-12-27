@@ -1,7 +1,7 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -15,10 +15,12 @@ digests.
 | Module | Holds |
 |---|---|
 | `storage_core.py` | Connections, the pool, schema migration, JSON and time helpers, database diagnostics |
+| `database_access.py` | The studio's limited database account: makes it and sets its rights at every start |
 | `storage_productions.py` | Productions, scenes, shots, takes and assets; brief lock, script outcome, estimate approval, purges |
 | `storage_changes.py` | Writes the changes a client agreed to after a screening, in one transaction |
 | `storage_spend.py` | Spend reservations for media and text calls, the monthly cap, settlement and the spend summary |
 | `storage_jobs.py` | Which work is running: claims, leases, stop requests and closing the jobs of a process that is gone |
+| `storage_audit.py` | The activity log: one entry per decision, the check of the whole log, the signed export |
 | `storage_benchmark.py` | Writing benchmark runs |
 | `storage_agents.py` | Role heartbeats, agent action events and audit-table pruning |
 | `storage.py` | Re-exports `storage_core` and the heartbeat functions for older imports |
@@ -41,8 +43,33 @@ up the threads the database calls need.
   orchestrators cannot migrate at once. Each script and its version row are one transaction.
   Existing data is backed up first, and data from a newer version is refused. Add a migration as the next `V0NN_name.sql`; never
   edit an applied one.
+- **Owner:** `db_connect` and `owner_transaction` use the database's owner
+  (`MIGRATION_POSTGRES_URL`): for migrations, backups, restores and audit retention only.
 - **Helpers:** `factory_json_dumps` (JSON with datetimes and decimals), `_json_to_dict`,
   `_json_to_list`, `_to_iso`. `get_database_diagnostics` feeds the Databases page.
+
+## `database_access.py`
+
+The pool works as a limited account (`studio_app`). After the migrations, on every start,
+`apply` runs as the owner in one transaction. It makes the account if it is missing (also in a
+database from an older version), gives it the password from `POSTGRES_URL`, and sets its rights:
+
+| Tables | The studio may |
+|---|---|
+| All others, also those of later versions | Read, add, change and delete rows |
+| Audit tables (`APPEND_ONLY`: `agent_action_events`, `llm_usage_events`, `studio_audit` and others) | Read and add rows |
+| `studio_spend_reservations` | Read and add rows, and change what is known later (status, actual cost). Not the amount, month, production or job, and never delete |
+| Tables whose deleted rows would take audit rows along (`missions`) | Everything but delete |
+| `schema_migrations` | Read |
+
+There is no DDL, no `TRUNCATE`, no temporary table and no way to become the owner: memberships,
+role attributes and ownership that the account should not have are removed, and functions with
+the owner's rights (`prune_audit_tables`) are the owner's to call and have a fixed search path.
+If something still gives it more, the studio does not start and says what.
+
+With one account in both addresses, as in a simple developer setup, everything works as before
+and one warning is logged. The orchestrator process itself knows both addresses, so this protects
+against a flawed query, not against someone who controls that process.
 
 ## Tables
 
@@ -55,6 +82,8 @@ up the threads the database calls need.
 | `production_assets` | V015 | `asset_id`, `shot_id`, `kind` (image, video, voice, music, sfx, caption, master), `role`, `uri`, `content_digest`, `mime_type`, `duration_s`, `width`, `height`, `provider`, `model`, `cost_usd`, `metadata_json` |
 | `studio_spend_reservations` | V016, V019, V020, V021, V022 | `reservation_id`, `production_id` (empty for work outside a production, and once the production is deleted), `production_ref` and `production_title` (who it was for, set by triggers), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at`, `submitted_at` (sent to the provider; empty for text calls), `provider`, `provider_job_id`, `job_id` (the job that made it), `submission_tracked` (an empty `submitted_at` proves that nothing was sent) |
 | `studio_jobs` | V022, V023 | `job_id`, `production_id` (empty for a backup or restore), `kind`, `status` (`running`, `finished`, `failed`, `interrupted`, `stopped`), `owner`, `token`, `lease_until`, `stop_requested_at`, `stop_now`, `stop_requested_by`, `stop_open_orders` (what was out at a provider when it was stopped), `step`, `roles_json`, `request_json` (never keys), `result_json`, `error`, `started_at`, `finished_at`. Unique indexes allow one running job per production and one running backup or restore |
+| `studio_audit` | V025 | `seq`, `at`, `actor` and `key_id` (which key, never a person), `action`, `production_id` (no foreign key: the log outlives the production), `detail`, `prev_hash`, `hash`. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` |
+| `studio_audit_head` | V025 | One row: `seq` and `hash` of the newest entry, `seal_id` and `seal`. It only moves forward |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |
@@ -111,7 +140,27 @@ up the threads the database calls need.
   reservation of that job can follow: `reserve` and `mark_submitted` raise
   `job_stop.StopRequested`. `stops_asked` finds the requests that another process recorded.
 - `keep_maintenance` and `after_restore` leave no running job after a restore.
-- Locks are always taken in this order: jobs, spend, rows.
+- Locks are always taken in this order: jobs, spend, rows, activity log.
+
+## `storage_audit.py`
+
+- `append` adds an entry inside the caller's transaction, so a decision and its entry are saved
+  together or not at all. An advisory lock puts entries in one line; call it last. `record` is
+  the same in a transaction of its own, for work outside the database.
+- Each `hash` covers the entry and `prev_hash`. The newest hash is sealed (HMAC) with a key
+  derived from `APPROVAL_HMAC_SECRET`, or from `INTERNAL_SERVICE_API_KEY` when that is not set.
+  The secret is never in the database. New entries continue from the sealed end, so entries cut
+  off the end leave a gap for good.
+- `verify` walks the whole log. `export` gives JSON lines with an Ed25519 signature
+  (`shared_runtime/audit_chain.py`); `scripts/verify_audit_export.py` checks the file.
+- A changed secret adds a `seal_renewed` entry and the log goes on.
+- A restore leaves both tables alone and adds `restored`. Entries of a backup that this log does
+  not know are added whole, as `carried_over`.
+- What it cannot show: a change by someone who has the secret too, or the whole table put back
+  together with its old seal. Every entry's number and hash is also written to the container
+  log; compare those, or an export kept elsewhere.
+- The app's database role needs `SELECT, INSERT` on `studio_audit` and `SELECT, INSERT, UPDATE`
+  on `studio_audit_head`.
 
 ## `storage_agents.py`
 
@@ -124,7 +173,7 @@ up the threads the database calls need.
 - Keep every spend change and every status move inside a row-locked transaction.
 - Never store provider keys in any column, including `metadata_json`.
 - New tables get a new migration file and tests in `tests/services/`. Storage tests run on
-  a real PostgreSQL (the fixture starts one with `initdb`, or set `STUDIO_PG_TEST_DSN`).
+  a real PostgreSQL as the limited account (the fixture starts one with `initdb`, or set `STUDIO_PG_TEST_DSN`).
 
 ## Related
 

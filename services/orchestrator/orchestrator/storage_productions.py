@@ -9,12 +9,13 @@ A production holds its brief and cost approval, an ordered shot plan
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
 from psycopg import sql
 
-from . import sample_mode
+from . import sample_mode, storage_audit
 from .orchestrator_metrics import record_production_transition
 from .settings import Settings
 from .storage_core import _json_to_dict, _json_to_list, _to_iso, get_connection
@@ -74,7 +75,6 @@ def create_production(
     project_id: str | None = None,
     mission_id: str | None = None,
     target_runtime_s: float | None = None,
-    created_by: str = "operator",
     metadata: dict[str, Any] | None = None,
     production_id: str | None = None,
 ) -> dict[str, Any]:
@@ -105,7 +105,7 @@ def create_production(
                 target_runtime_s,
                 json.dumps(brief if isinstance(brief, dict) else {}),
                 json.dumps(metadata if isinstance(metadata, dict) else {}),
-                pr.clean_text(created_by, 160) or "operator",
+                storage_audit.acting_as(),
             ),
         )
         row = cur.fetchone()
@@ -176,6 +176,28 @@ def _lock_production_row(cur: Any, production_id: str) -> dict[str, Any]:
     return row_to_production(row)
 
 
+FILM_APPROVED = "film_approved"
+
+
+@dataclass(frozen=True)
+class Decision:
+    """A person's decision on a production, for the activity log."""
+
+    action: str
+    # The status the production had when they decided; None when it does not matter.
+    made_in: str | None
+    detail: dict[str, Any]
+
+
+def _log(cur: Any, production: dict[str, Any], action: str, detail: dict[str, Any]) -> None:
+    storage_audit.append(
+        cur,
+        action,
+        production_id=production["production_id"],
+        detail={"title": production["title"], **detail},
+    )
+
+
 def update_production(
     settings: Settings,
     production_id: str,
@@ -187,22 +209,31 @@ def update_production(
     tier: str | None = None,
     target_runtime_s: float | None = None,
     metadata: dict[str, Any] | None = None,
+    decision: Decision | None = None,
 ) -> dict[str, Any]:
     """Edit a production. Status moves follow ``PRODUCTION_TRANSITIONS``.
 
     Locking the brief goes through ``lock_production_brief``; a brief can only be
-    edited while the production is a draft. ``delivered`` needs the approving review in
-    the same call (``studio_render.record_review``). Raises ``LookupError`` when missing.
+    edited while the production is a draft. ``delivered`` needs the approving review and its
+    ``decision`` in the same call (``studio_render.record_review``). A ``decision`` is a
+    person's: it goes into the activity log together with the change, and is refused when the
+    production has moved on since it was looked at. Raises ``LookupError`` when missing.
     """
     with get_connection() as conn:
         with conn.cursor() as cur:
             current = _lock_production_row(cur, production_id)
+            if decision is not None and decision.made_in not in {None, current["status"]}:
+                raise pr.ProductionError(
+                    f"the production is {current['status']} by now; look at it again first"
+                )
             if status is not None:
                 if status == "brief_locked" and current["status"] != "brief_locked":
                     raise pr.ProductionError("lock the brief with the lock endpoint")
                 pr.check_transition(current["status"], status)
                 if status == "delivered":
                     pr.check_delivery(metadata)
+                    if decision is None or decision.action != FILM_APPROVED:
+                        raise pr.ProductionError(pr.STEP_OWNED_STATUSES["delivered"])
                     sample_mode.check_delivery(current["metadata"])
                 if status == "in_production" and (current.get("metadata") or {}).get("cost_hold"):
                     raise pr.ProductionError(
@@ -246,6 +277,8 @@ def update_production(
                 ),
             )
             row = cur.fetchone()
+            if decision is not None:
+                _log(cur, current, decision.action, decision.detail)
     if status is not None:
         record_production_transition(from_status=current["status"], to_status=status)
     return row_to_production(row)
@@ -257,7 +290,6 @@ def lock_production_brief(
     *,
     cost_estimate_usd: float,
     cost_cap_usd: float,
-    locked_by: str = "operator",
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The Producer's lock: brief plus approved estimate and spend cap, together."""
@@ -292,13 +324,17 @@ def lock_production_brief(
                 json.dumps(
                     {
                         **(metadata if isinstance(metadata, dict) else {}),
-                        "brief_locked_by": pr.clean_text(locked_by, 160) or "operator",
+                        "brief_locked_by": storage_audit.acting_as(),
                     }
                 ),
                 production_id,
             ),
         )
         row = cur.fetchone()
+        override = (metadata or {}).get("rights_override")
+        if isinstance(override, dict):
+            _log(cur, current, "rights_overridden", {"note": override.get("note")})
+        _log(cur, current, "brief_locked", {"cap_usd": cap, "estimate_usd": estimate})
     record_production_transition(from_status=current["status"], to_status="brief_locked")
     return row_to_production(row)
 
@@ -352,7 +388,6 @@ def approve_estimate(
     production_id: str,
     *,
     cost_cap_usd: float,
-    approved_by: str = "operator",
 ) -> dict[str, Any]:
     """Approve a higher cap: for a shot list that costs more, or a shoot that hit the cap.
 
@@ -380,7 +415,7 @@ def approve_estimate(
             "estimate_usd": needed,
             "previous_cap_usd": previous,
             "cost_cap_usd": cap,
-            "approved_by": pr.clean_text(approved_by, 160) or "operator",
+            "approved_by": storage_audit.acting_as(),
         }
         cur.execute(
             _q(
@@ -397,6 +432,12 @@ def approve_estimate(
             (cap, json.dumps({"estimate_approval": approval}), production_id),
         )
         row = cur.fetchone()
+        _log(
+            cur,
+            current,
+            "cap_approved",
+            {"cap_usd": cap, "previous_cap_usd": previous, "estimate_usd": needed},
+        )
     return row_to_production(row)
 
 

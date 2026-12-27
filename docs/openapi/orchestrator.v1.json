@@ -15,7 +15,7 @@
             "type": "string"
           },
           "reviewer": {
-            "default": "operator",
+            "default": "",
             "maxLength": 120,
             "title": "Reviewer",
             "type": "string"
@@ -334,7 +334,7 @@
             "title": "Cost Estimate Usd"
           },
           "locked_by": {
-            "default": "operator",
+            "default": "",
             "maxLength": 160,
             "title": "Locked By",
             "type": "string"
@@ -392,7 +392,7 @@
       "EstimateApproval": {
         "properties": {
           "approved_by": {
-            "default": "operator",
+            "default": "",
             "maxLength": 160,
             "title": "Approved By",
             "type": "string"
@@ -515,6 +515,58 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "KeyChange": {
+        "description": "A change to a saved provider key. The key itself is never sent here.",
+        "properties": {
+          "change": {
+            "enum": [
+              "add",
+              "replace",
+              "delete",
+              "choose_model"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9._-]*$",
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "default": "",
+            "maxLength": 40,
+            "pattern": "^[A-Za-z0-9._-]*$",
+            "title": "Provider",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "title": "Slot Id",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "started",
+              "finished",
+              "failed"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_id",
+          "change",
+          "stage"
+        ],
+        "title": "KeyChange",
         "type": "object"
       },
       "ProduceRequest": {
@@ -794,7 +846,7 @@
             "type": "string"
           },
           "reviewer": {
-            "default": "operator",
+            "default": "",
             "maxLength": 120,
             "title": "Reviewer",
             "type": "string"
@@ -899,7 +951,7 @@
             "type": "boolean"
           },
           "requested_by": {
-            "default": "operator",
+            "default": "",
             "maxLength": 160,
             "title": "Requested By",
             "type": "string"
@@ -1184,6 +1236,271 @@
           }
         },
         "summary": "Upsert Agent Heartbeat"
+      }
+    },
+    "/internal/audit": {
+      "get": {
+        "description": "Entries, newest first; give ``next_before`` back as ``before`` for the next page.",
+        "operationId": "list_audit_entries_internal_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "production_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Production Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Audit Entries Internal Audit Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Audit Entries"
+      }
+    },
+    "/internal/audit/export": {
+      "get": {
+        "description": "The whole log as a signed file, for ``scripts/verify_audit_export.py``.",
+        "operationId": "export_audit_log_internal_audit_export_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Audit Log"
+      }
+    },
+    "/internal/audit/key-changes": {
+      "post": {
+        "description": "The console calls this before it changes a saved key, and again after.",
+        "operationId": "note_key_change_internal_audit_key_changes_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Note Key Change Internal Audit Key Changes Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Note Key Change"
+      }
+    },
+    "/internal/audit/verify": {
+      "get": {
+        "description": "Whether the log is whole and unchanged, from the first entry to the last.",
+        "operationId": "verify_audit_log_internal_audit_verify_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Verify Audit Log Internal Audit Verify Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Audit Log"
       }
     },
     "/internal/broker/provider-health": {
@@ -4846,7 +5163,7 @@
     },
     "/v1/maintenance/prune-audit": {
       "post": {
-        "description": "Delete audit rows older than the retention window.\n\nInvokes the SECURITY DEFINER ``prune_audit_tables()`` SQL function so it keeps\nworking after DELETE is revoked from the application role (immutable audit).\n``retention_days`` overrides the configured AUDIT_RETENTION_DAYS for this run.",
+        "description": "Delete audit rows older than the retention window.\n\nRuns the ``prune_audit_tables()`` SQL function as the database's owner; the studio's\nown account may not delete audit rows.\n``retention_days`` overrides the configured AUDIT_RETENTION_DAYS for this run.",
         "operationId": "prune_audit_v1_maintenance_prune_audit_post",
         "parameters": [
           {

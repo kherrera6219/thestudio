@@ -8,9 +8,16 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from . import storage_audit
 from .models import AgentActionEventRecord
 from .settings import Settings
-from .storage_core import _json_to_dict, _json_to_list, _to_iso, get_connection
+from .storage_core import (
+    _json_to_dict,
+    _json_to_list,
+    _to_iso,
+    get_connection,
+    owner_transaction,
+)
 
 
 def upsert_agent_heartbeat(
@@ -534,13 +541,18 @@ def prune_audit_tables(
 ) -> list[dict[str, Any]]:
     """Delete audit rows older than the retention window via prune_audit_tables().
 
-    Calls the SECURITY DEFINER SQL function (migration V008) so retention keeps
-    working even after V009 revokes DELETE on the audit tables from the app role.
+    Runs as the database's owner: the studio's own account may neither delete audit rows
+    nor call the function (``database_access.py``).
     Returns one ``{"table_name", "rows_deleted"}`` entry per audit table.
     """
     days = retention_days if retention_days is not None else settings.audit_retention_days
     days = max(1, int(days))
-    with get_connection() as conn, conn.cursor() as cur:
+    with owner_transaction(settings) as conn, conn.cursor() as cur:
         cur.execute("SELECT table_name, rows_deleted FROM prune_audit_tables(%s)", (days,))
         rows = cur.fetchall()
+        removed = {str(row[0]): int(row[1]) for row in rows if row[1]}
+        if removed:
+            storage_audit.append(
+                cur, "history_pruned", detail={"older_than_days": days, "tables": removed}
+            )
     return [{"table_name": str(row[0]), "rows_deleted": int(row[1])} for row in rows]

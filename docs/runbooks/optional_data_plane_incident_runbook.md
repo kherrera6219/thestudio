@@ -1,8 +1,8 @@
 # Incident Runbook: Object Storage
 
 Document number: TS-5.07
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
@@ -14,6 +14,9 @@ filming, rendering and screening answer 503. Nothing already saved is lost.
 | `ObjectStorageAdapterNotReady` | Switched on but not ready for 5 minutes |
 | `ObjectStorageOperationErrorRateHigh` | More than 5% of calls fail for 10 minutes |
 | `ObjectStorageOperationLatencyP95High` | The slowest 5% of calls take over 1.5 s for 10 minutes |
+
+> The orchestrator's and the protocol bus's host ports are open after `make up`. In the installed
+> app they are closed: add `-f deploy/docker-compose.ports.yaml` to the `up` command first.
 
 ## 1. Look
 

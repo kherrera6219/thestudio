@@ -1,8 +1,8 @@
 # Object store: MinIO → SeaweedFS
 
 Document number: TS-5.05
-Document version: 2.1
-Last updated: 2026-12-24
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Implemented (compose default); local data migration is an operator step
 Audience: Maintainers and operators
 
@@ -90,9 +90,9 @@ objects are copied over S3 by `scripts/migrate_object_store.py`, which:
 Steps (do not run while a production is running):
 
 1. Leave the running `deploy-minio-1` container up; it still serves the old data
-   on `127.0.0.1:9100`.
+   on `127.0.0.1:9100` (add `-f deploy/docker-compose.ports.yaml`, which opens the port).
 2. Start the new store beside it on another host port:
-   `OBJECT_STORE_HOST_PORT=9010 docker compose --env-file .env -f deploy/docker-compose.yaml up -d object-store`
+   `OBJECT_STORE_HOST_PORT=9010 docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d object-store`
 3. Dry run, then execute:
 
    ```

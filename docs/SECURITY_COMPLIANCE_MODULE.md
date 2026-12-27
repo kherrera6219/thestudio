@@ -1,7 +1,7 @@
 # Security and Compliance Controls
 
 Document number: TS-7.02
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, security reviewers, and auditors
@@ -24,7 +24,7 @@ This document lists the controls that gate a production instead.
 | Creative QC | `studio_qc.py`, `studio/qc.py` | Scores takes against the brief and asks for redos. Fails closed unless `STUDIO_ALLOW_UNREVIEWED_QC`; dry runs are exempt |
 | Technical QC | `studio/platform_specs.check_master` | Resolution, frame rate, duration, loudness and captions per platform |
 | Provenance | `studio/provenance.py`, render worker | Manifest, embedded `ai_generated` tag, and C2PA signing when a signer is configured (`deploy/c2pa/`) |
-| Approval gate | `studio_render.record_review` | A master is delivered only after a person approves it in screening; a feature needs every act approved. The general edit route (`PATCH /internal/productions/{id}`) refuses delivery and every stored decision (`RESERVED_METADATA_KEYS`), and storage refuses `delivered` without the approving review |
+| Approval gate | `studio_render.record_review` | A master is delivered only after a person approves it in screening; a feature needs every act approved. The general edit route (`PATCH /internal/productions/{id}`) refuses delivery and every stored decision (`RESERVED_METADATA_KEYS`), and storage refuses `delivered` without the approving review and its log entry |
 
 ## Money controls
 
@@ -43,10 +43,15 @@ This document lists the controls that gate a production instead.
 | PII redaction, secret scan and prompt-injection screen on text calls | [LLM_SAFETY_AND_DOCUMENT_PARSER.md](LLM_SAFETY_AND_DOCUMENT_PARSER.md) |
 | Render worker on an internal-only network with its own key and input size limit | `deploy/docker-compose.yaml` (`render-net`), `services/render-worker/` |
 | Non-root containers, `cap_drop: [ALL]`, `no-new-privileges` | [COMPOSE_ENVIRONMENT_PROFILES.md](COMPOSE_ENVIRONMENT_PROFILES.md) |
+| Activity log: one entry per decision, saved with it; hash chain, sealed end, signed export. Proves the key, not the person | `storage_audit.py`, [STORAGE_LAYER.md](STORAGE_LAYER.md#storage_auditpy) |
+| A log line for every request, also refused ones: route, status, key fingerprint, keyed hash of the address; no body, key or query value | `api_gateway/http_middleware.py`, [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.md#logs) |
 | Append-only audit tables with retention | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md#audit-tables-and-retention) |
 
 ## Known gaps
 
+- The activity log names keys. On one PC the console has one key, so it cannot tell two people
+  apart. Someone with both the database owner's password and `APPROVAL_HMAC_SECRET` can rewrite
+  the log; only the container logs or an export kept elsewhere show that.
 - The production audit's security checks (`make audit`) cover configuration and CI, not
   the content controls above; those rely on unit tests and their coverage floors.
 - The local C2PA certificate is valid but not trusted by viewers; published masters need a

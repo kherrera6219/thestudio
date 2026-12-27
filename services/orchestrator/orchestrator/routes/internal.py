@@ -14,7 +14,7 @@ from ..llm_delegation import get_provider_health_summary
 from ..models import (
     AgentHeartbeatUpsert,
 )
-from ._deps import INTERNAL_AUTH_DEP
+from ._deps import INTERNAL_AUTH_DEP, MAINTENANCE_AUTH_DEP
 
 LOGGER = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ async def get_prompt_registry() -> Any:
 @router.post("/internal/maintenance/diagnostics")
 async def create_diagnostics(
     request: Request,
-    _: AuthContext = INTERNAL_AUTH_DEP,
+    _: AuthContext = MAINTENANCE_AUTH_DEP,
 ) -> dict[str, Any]:
     """A report for support, without secrets. The console saves it as a file."""
     from ..system_maintenance import diagnostic_report
@@ -117,7 +117,7 @@ async def _maintenance_job(app: Any) -> dict[str, Any] | None:
 
 
 @router.get("/internal/maintenance/backups")
-async def list_backups(request: Request, _: AuthContext = INTERNAL_AUTH_DEP) -> dict[str, Any]:
+async def list_backups(request: Request, _: AuthContext = MAINTENANCE_AUTH_DEP) -> dict[str, Any]:
     """The backups on this PC, and the backup or restore that ran last."""
     return {
         "folder": studio_backup.shown_folder(),
@@ -127,7 +127,7 @@ async def list_backups(request: Request, _: AuthContext = INTERNAL_AUTH_DEP) -> 
 
 
 @router.post("/internal/maintenance/backup", status_code=202)
-async def trigger_backup(request: Request, _: AuthContext = INTERNAL_AUTH_DEP) -> dict[str, Any]:
+async def trigger_backup(request: Request, _: AuthContext = MAINTENANCE_AUTH_DEP) -> dict[str, Any]:
     """Start copying the database and all media to the backup folder."""
     app = request.app
     return await _start_maintenance(
@@ -137,7 +137,7 @@ async def trigger_backup(request: Request, _: AuthContext = INTERNAL_AUTH_DEP) -
 
 @router.post("/internal/maintenance/restore", status_code=202)
 async def trigger_restore(
-    request: Request, payload: RestoreRequest, _: AuthContext = INTERNAL_AUTH_DEP
+    request: Request, payload: RestoreRequest, _: AuthContext = MAINTENANCE_AUTH_DEP
 ) -> dict[str, Any]:
     """Start bringing the studio back to a backup. Nothing else may be running."""
     app = request.app

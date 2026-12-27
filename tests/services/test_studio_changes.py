@@ -457,3 +457,23 @@ def test_guards(client, db, studio, monkeypatch) -> None:
     )
     assert client.post(f"{url}/changes", json={}).status_code == 503
     assert json.dumps(sp.get_production(None, studio.pid)["metadata"])  # still plain data
+
+
+_SQL_IN_TEXT = ("John Doe' AND '1'='1' -- ", "John Doe' AND '1'='2' -- ", 'x" OR "1"="1" -- ')
+
+
+def test_sql_in_a_note_is_only_text(client, studio) -> None:
+    """The API scan sends such pairs: were they run, their answers would differ."""
+    url = f"/internal/productions/{studio.pid}"
+
+    def answers(body) -> set[tuple[int, str]]:
+        replies = [client.post(f"{url}/changes", json=body(text)) for text in _SQL_IN_TEXT]
+        return {(reply.status_code, reply.text) for reply in replies}
+
+    assert len(answers(lambda text: {"notes": text})) == 1
+    assert len(answers(lambda text: {"notes": "x", "vault": {text: "x"}})) == 1
+    _send_back(client, studio.pid)
+    for text in _SQL_IN_TEXT:
+        _plan(client, studio.pid, notes=text)
+    kept = [note["notes"] for note in client.get(f"{url}/changes").json()["open_notes"]]
+    assert kept[-3:] == [text.strip() for text in _SQL_IN_TEXT]

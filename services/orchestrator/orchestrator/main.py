@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from shared_runtime.body_limit import BodyLimitMiddleware, bytes_setting
 from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
@@ -42,7 +43,12 @@ from .orchestrator_metrics import REQUEST_COUNTER, REQUEST_LATENCY
 from .protocol import EnvelopeValidator, ProtocolValidationError
 from .runtime import ensure_runtime_ready, redis_answers, runtime_self_heal_loop
 from .settings import load_settings
-from .storage_core import DatabaseFailure, is_passing_failure
+from .storage_core import (
+    DatabaseFailure,
+    UnstorableText,
+    is_passing_failure,
+    is_unstorable_text,
+)
 from .storage_spend import SpendRefused
 from .tracing import configure_tracing, current_trace_id
 
@@ -59,6 +65,11 @@ INTERNAL_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
 READ_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
     SETTINGS, {"read", "mutate", "admin", "worker", "internal"}
 )
+# Backups, restores and diagnostics: the gateway, which asked for an administrator, or one.
+MAINTENANCE_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(
+    SETTINGS, {"maintenance", "admin"}
+)
+ADMIN_AUTH: Callable[..., Awaitable[AuthContext]] = require_roles(SETTINGS, {"admin"})
 MUTATION_AUTH_DEP: Any = Depends(MUTATION_AUTH)
 INTERNAL_AUTH_DEP: Any = Depends(INTERNAL_AUTH)
 READ_AUTH_DEP: Any = Depends(READ_AUTH)
@@ -112,6 +123,7 @@ def _initialize_app_state(app: FastAPI) -> None:
             LOGGER.error("failed to load envelope validator at startup: %s", exc)
 
 
+UNSTORABLE_TEXT = "The text has a character that can't be saved. Remove it and try again."
 DATABASE_AWAY = "The studio's database is not answering. Try again shortly."
 DATABASE_AWAY_WHILE_SAVING = (
     "The studio's database stopped answering, so this may not have been saved. "
@@ -339,6 +351,18 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="theStudio Orchestrator", version=VERSION, lifespan=lifespan)
 configure_tracing(app, service_name="orchestrator")
+# A shot plan is the one large request. The longest film the studio takes (10 hours in 8-second
+# shots) is about 3.4 MB; a plan with the most shots allowed (5,000), richly described, 5.3 MB.
+# Added first, so it runs last: a refusal shows in the metrics like any answer.
+app.add_middleware(
+    BodyLimitMiddleware,
+    larger=(
+        (
+            r"/internal/productions/[^/]+/shot-plan",
+            bytes_setting("STUDIO_MAX_SHOT_PLAN_BYTES", 8 * 1024 * 1024),
+        ),
+    ),
+)
 _initialize_app_state(app)
 
 
@@ -385,6 +409,15 @@ async def _database_failure_handler(request: Request, exc: Exception) -> JSONRes
         content={"detail": DATABASE_AWAY if reading else DATABASE_AWAY_WHILE_SAVING},
         headers={"Retry-After": DATABASE_RETRY_AFTER},
     )
+
+
+@app.exception_handler(UnicodeEncodeError)
+@app.exception_handler(UnstorableText)
+async def _unstorable_text_handler(_request: Request, exc: Exception) -> JSONResponse:
+    """The caller's text has a character that can't be saved: their mistake, not a failure."""
+    if not is_unstorable_text(exc):
+        raise exc
+    return JSONResponse(status_code=400, content={"detail": UNSTORABLE_TEXT})
 
 
 def _request_correlation_id(request) -> str:
@@ -572,10 +605,12 @@ async def metrics() -> Response:
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
+from .routes.audit import router as audit_router  # noqa: E402
 from .routes.internal import router as internal_router  # noqa: E402
 from .routes.operations import router as operations_router  # noqa: E402
 from .routes.productions import router as productions_router  # noqa: E402
 
+app.include_router(audit_router)
 app.include_router(internal_router)
 app.include_router(operations_router)
 app.include_router(productions_router)

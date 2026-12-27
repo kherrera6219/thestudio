@@ -19,8 +19,10 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from shared_runtime import known_secrets
 from shared_runtime import protocol as protocol_guard
 from shared_runtime.agent_auth import verify_agent_message
+from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
 
@@ -54,6 +56,9 @@ if not _MCP_API_KEY_RAW:
         "in .env (see .env.example) to avoid breaking clients on restart."
     )
 MCP_API_KEY = _MCP_API_KEY_RAW if _MCP_API_KEY_RAW else secrets.token_hex(32)
+known_secrets.refuse_known(
+    ENVIRONMENT, {"MCP_API_KEY": MCP_API_KEY, "REDIS_URL": known_secrets.url_password(REDIS_URL)}
+)
 MAX_RECIPIENTS = int(os.getenv("MAX_RECIPIENTS", "32"))
 
 # Per-agent HMAC message signing (opt-in, backward compatible). When enabled, the
@@ -436,6 +441,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="theStudio Protocol Bus MCP", version=VERSION, lifespan=lifespan)
 configure_tracing(app, service_name="protocol-bus-mcp")
+# Cut off at the limit while it arrives; _parse_message checks what is left.
+app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_MESSAGE_BYTES)
 
 
 @app.middleware("http")

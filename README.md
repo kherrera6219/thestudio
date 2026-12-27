@@ -1,7 +1,7 @@
 <!--
 Document number: TS-0.01
-Document version: 3.2
-Last updated: 2026-12-25
+Document version: 3.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Everyone
 -->
@@ -222,8 +222,9 @@ S3-compatible object storage.
 | `services/dashboard` | Small status dashboard |
 | `apps/mission-control` | The console (Next.js), also packaged as the Windows desktop app |
 
-The console is on port 3200, the API gateway on 8200, the orchestrator on 8201 and the protocol
-bus on 8202.
+The console is on port 3200 and the API gateway on 8200, on this machine only. `make up` also
+opens the services behind them for development (orchestrator 8201, protocol bus 8202, databases);
+the installed app does not (`deploy/docker-compose.ports.yaml`).
 
 </details>
 

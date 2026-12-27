@@ -6,18 +6,16 @@ import socket
 from dataclasses import dataclass
 from pathlib import Path
 
+from shared_runtime import known_secrets
 from shared_runtime.agent_keys import configured_agent_service_key_map
 
 from .agent_registry import active_roster
 
 TRUTHY_VALUES = {"1", "true", "yes", "on"}
 _AGENT_REGISTRY_IDS = {agent.agent_id for agent in active_roster()}
-# Local-development object-storage credentials, current and pre-2026-09-27
-# (MinIO). Production refuses every one of them.
+# The object store's access key is a name, not a secret, but production still wants its own:
+# the current default and the one from before 2026-09-27 (MinIO) are refused.
 _DEFAULT_OBJECT_STORAGE_ACCESS_KEYS = frozenset({"factory-object-store", "minioadmin"})
-_DEFAULT_OBJECT_STORAGE_SECRET_KEYS = frozenset(
-    {"CHANGE_ME_local_dev_object_store_secret", "minioadmin123"}
-)
 
 
 @dataclass(frozen=True)
@@ -61,10 +59,11 @@ class Settings:
     event_driven_control_plane_enabled: bool = False
     db_pool_min_size: int = 2
     db_pool_max_size: int = 10
-    # Direct-to-Postgres URL used only for schema migrations, which take a
-    # session-level advisory lock and so cannot run through PgBouncer's
-    # transaction pooling. Empty falls back to ``postgres_url`` (see the
-    # ``migration_postgres_url`` property) so non-pooled setups are unaffected.
+    # The database owner's address, straight to Postgres: for migrations (their
+    # session-level advisory lock does not survive PgBouncer's transaction
+    # pooling), backups, restores, audit retention and the rights of the limited
+    # account in ``postgres_url`` (database_access.py). Empty falls back to
+    # ``postgres_url``, and the studio then works as that one account.
     migration_postgres_url_override: str = ""
     audit_retention_days: int = 90
     environment: str = "development"
@@ -85,7 +84,15 @@ class Settings:
         if self.admin_api_key:
             mapping[self.admin_api_key] = {"admin", "mutate", "internal", "read"}
         if self.internal_service_api_key:
-            mapping[self.internal_service_api_key] = {"worker", "mutate", "internal", "read"}
+            # The gateway's own key. It has asked for an administrator before it passes on a
+            # backup or a restore; the per-role keys below never get "maintenance".
+            mapping[self.internal_service_api_key] = {
+                "worker",
+                "mutate",
+                "internal",
+                "read",
+                "maintenance",
+            }
         if self.readonly_api_key:
             mapping[self.readonly_api_key] = {"read"}
 
@@ -159,25 +166,40 @@ def load_settings() -> Settings:
 
     object_storage_access_key = os.getenv("OBJECT_STORAGE_ACCESS_KEY", "")
     object_storage_secret_key = os.getenv("OBJECT_STORAGE_SECRET_KEY", "")
-    if is_production and (
-        object_storage_access_key in _DEFAULT_OBJECT_STORAGE_ACCESS_KEYS
-        or object_storage_secret_key in _DEFAULT_OBJECT_STORAGE_SECRET_KEYS
-        or object_storage_secret_key.startswith("CHANGE_ME")
-    ):
+    if is_production and object_storage_access_key in _DEFAULT_OBJECT_STORAGE_ACCESS_KEYS:
         raise RuntimeError(
             "ENVIRONMENT=production must not use the default object-storage "
             "credentials — set OBJECT_STORAGE_ACCESS_KEY and "
             "OBJECT_STORAGE_SECRET_KEY to real production credentials."
         )
+    redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
+    postgres_url = os.getenv("POSTGRES_URL", "postgresql://postgres:postgres@postgres:5432/ulr")
+    owner_url = os.getenv("MIGRATION_POSTGRES_URL", "").strip()
+    known_secrets.refuse_known(
+        environment,
+        {
+            "REDIS_URL": known_secrets.url_password(redis_url),
+            "POSTGRES_URL": known_secrets.url_password(postgres_url),
+            "MIGRATION_POSTGRES_URL": known_secrets.url_password(owner_url),
+            "OBJECT_STORAGE_SECRET_KEY": object_storage_secret_key,
+            "ORCHESTRATOR_ADMIN_API_KEY": admin_key,
+            "ORCHESTRATOR_READONLY_API_KEY": readonly_key,
+            "INTERNAL_SERVICE_API_KEY": internal_key,
+            "ORCHESTRATOR_API_KEYS": known_secrets.list_keys(extra_keys),
+            "RENDER_WORKER_API_KEY": os.getenv("RENDER_WORKER_API_KEY", ""),
+            "PROTOCOL_BUS_API_KEY": os.getenv("PROTOCOL_BUS_API_KEY", ""),
+            "MCP_API_KEY": os.getenv("MCP_API_KEY", ""),
+        },
+    )
 
     return Settings(
-        redis_url=os.getenv("REDIS_URL", "redis://redis:6379/0"),
-        postgres_url=os.getenv("POSTGRES_URL", "postgresql://postgres:postgres@postgres:5432/ulr"),
+        redis_url=redis_url,
+        postgres_url=postgres_url,
         # Migrations take a session-level advisory lock and must run on a stable
         # session. PgBouncer transaction pooling reassigns the backend (and runs
         # DISCARD ALL) between statements, silently dropping that lock — so point
         # migrations directly at Postgres. Empty falls back to postgres_url.
-        migration_postgres_url_override=os.getenv("MIGRATION_POSTGRES_URL", "").strip(),
+        migration_postgres_url_override=owner_url,
         db_pool_min_size=max(0, int(os.getenv("DB_POOL_MIN_SIZE", "2"))),
         db_pool_max_size=max(1, int(os.getenv("DB_POOL_MAX_SIZE", "10"))),
         audit_retention_days=max(1, int(os.getenv("AUDIT_RETENTION_DAYS", "90"))),

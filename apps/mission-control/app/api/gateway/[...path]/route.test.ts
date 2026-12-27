@@ -61,6 +61,44 @@ describe("gateway proxy route", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("refuses a body over the limit without calling the backend, with or without a length", async () => {
+    vi.stubEnv("STUDIO_MAX_REQUEST_BYTES", "1000");
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 100;
+        controller.enqueue(new Uint8Array(100));
+      },
+    });
+    const url = "http://localhost/api/gateway/v1/productions";
+    const requests = [
+      new Request(url, { method: "POST", body: "{}", headers: { "content-length": "1001" } }),
+      new Request(url, { method: "POST", body: endless, duplex: "half" } as RequestInit),
+    ];
+    fetchMock.mockClear();
+    for (const request of requests) {
+      const response = await POST(request, context(["v1", "productions"]));
+      expect(response.status).toBe(413);
+      await expect(response.json()).resolves.toEqual({
+        detail: "This request is too large. The most accepted here is 1000 bytes.",
+      });
+    }
+    expect(sent).toBeLessThan(2000);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("takes 2 MB unless the setting says otherwise", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ ok: true }));
+    const url = "http://localhost/api/gateway/v1/productions";
+    const send = (size: number) =>
+      POST(new Request(url, { method: "POST", body: "x".repeat(size) }), context(["v1", "productions"]));
+    expect((await send(2 * 1024 * 1024)).status).toBe(200);
+    const forwarded = fetchMock.mock.lastCall?.[1]?.body as ArrayBuffer;
+    expect(forwarded.byteLength).toBe(2 * 1024 * 1024);
+    expect((await send(2 * 1024 * 1024 + 1)).status).toBe(413);
+  });
+
   it("forwards a successful upstream response with its status", async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ ok: true }), {

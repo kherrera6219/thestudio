@@ -185,6 +185,10 @@ def _ended(
     }
 
 
+# What the activity log calls a move that a person makes with a plain edit.
+_MOVES = {"draft": "brief_reopened", "cancelled": "production_cancelled"}
+
+
 @router.patch("/internal/productions/{production_id}")
 async def patch_production(
     request: Request,
@@ -198,10 +202,17 @@ async def patch_production(
     _refuse(pr.check_edit_metadata, payload.metadata)
     brief = None
     issues: list[str] | None = None
-    if payload.brief is not None:
+    decision = None
+    current: dict[str, Any] | None = None
+    if payload.brief is not None or payload.status is not None:
         current = await call(request, sp.get_production, pid)
         if current is None:
             raise HTTPException(status_code=404, detail="production not found")
+        if payload.status not in {None, current["status"]}:
+            action = _MOVES.get(str(payload.status), "production_moved")
+            moved = {"from": current["status"], "to": payload.status}
+            decision = sp.Decision(action, current["status"], moved)
+    if payload.brief is not None and current is not None:
         brief, issues = brief_review(
             payload.brief, payload.title or current["title"], current["tier"]
         )
@@ -216,6 +227,7 @@ async def patch_production(
         tier=brief["tier"] if brief else None,
         target_runtime_s=payload.target_runtime_s,
         metadata=payload.metadata,
+        decision=decision,
     )
     return updated if issues is None else {**updated, "brief_issues": issues}
 

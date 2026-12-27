@@ -7,8 +7,8 @@
  * decrypt only for the same person on the same PC. Docker gets the values through the
  * environment of the `docker compose` call.
  *
- * The service passwords stay readable on purpose: they are fixed inside the data volumes,
- * so losing them would lock the productions away, and they only open ports on this PC.
+ * The service passwords stay readable on purpose: docker compose and the uninstaller need
+ * them in this file, and they only open ports on this PC.
  */
 import fs from "fs";
 import path from "path";
@@ -47,6 +47,12 @@ function readSecrets(envPath: string, cipher: SecretCipher): Record<string, stri
   } catch {
     return null;
   }
+}
+
+/** Whether the encrypted keys, if there are any, can be opened now. */
+export function keysAreReadable(envPath: string, cipher: SecretCipher): boolean {
+  if (!fs.existsSync(secretsPath(envPath))) return true;
+  return cipher.isAvailable() && readSecrets(envPath, cipher) !== null;
 }
 
 function writeSecrets(envPath: string, values: Record<string, string>, cipher: SecretCipher): void {

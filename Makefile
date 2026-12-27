@@ -1,7 +1,7 @@
 
 .PHONY: check-env force-stop
 check-env:
-	@python scripts/check_env.py
+	@python scripts/check_env.py --fill
 
 force-stop:
 	@python scripts/force_stop.py
@@ -15,8 +15,17 @@ APP_COMMIT := $(shell git rev-parse HEAD)
 endif
 export APP_COMMIT
 
+# With the ports of the internal services open on 127.0.0.1, for development. `up-closed` runs
+# what the installed app runs: only the console and the API gateway can be reached.
 up: check-env tls-certs
+	docker compose --env-file .env -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build
+
+.PHONY: up-closed image-pins
+up-closed: check-env tls-certs
 	docker compose --env-file .env -f deploy/docker-compose.yaml up -d --build
+
+image-pins:
+	python scripts/check_image_pins.py
 
 # ---------------------------------------------------------------------------
 # Teardown targets.
@@ -62,6 +71,7 @@ validate:
 	ruff format --check services shared_runtime tests scripts
 	mypy
 	python scripts/sync_version.py --check
+	python scripts/check_image_pins.py
 	python scripts/validate_documentation.py
 	python scripts/export_openapi.py --check
 	python scripts/validate_schemas.py
@@ -167,6 +177,7 @@ tls-certs:
 
 compose-validate:
 	docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.dev.yaml config
+	docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml config
 	docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.staging.yaml config
 	docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.prod.yaml config
 	docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.installer.yaml config

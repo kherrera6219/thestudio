@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.11
+Document version: 2.12
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -74,6 +74,11 @@ PR 10e.
 - **Storage:** `storage_productions.py`, `storage_jobs.py`, `storage_spend.py`, `storage_changes.py`, `storage_benchmark.py`, `storage_knowledge.py`,
   `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
   agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.
+- **Two database accounts:** the pool (`POSTGRES_URL`) works as `studio_app`, which reads and
+  writes rows and nothing else. The owner (`MIGRATION_POSTGRES_URL`, `storage_core.db_connect`
+  or `owner_transaction`) is only for migrations, backup, restore and audit retention.
+  `database_access.py` makes the account and sets its rights at every start: new tables are
+  covered by themselves, but add an audit table's name to `APPEND_ONLY` there.
 - **Outages:** `runtime.py` and `database_probe.py` keep `app.state.db_ready` and `redis_ready`
   true to what answers now. Let `storage_core.DatabaseFailure` leave a route: `main.py` turns it
   into a 503. Never repeat a write. Container health checks use liveness, never `/readyz`.
@@ -84,7 +89,13 @@ PR 10e.
   A person's stop (V023, `job_stop.py`) reaches every phase: call `job_stop.check()` before new
   work, wait with `job_stop.pause`, use `job_stop.all_done` instead of `asyncio.gather`, and
   never catch `BaseException` without raising it again. A stop never cancels a sent order.
-  Never put keys in `request_json`. Lock order: jobs, spend, rows.
+  Never put keys in `request_json`. Lock order: jobs, spend, rows, and the activity log last.
+- **Activity log:** every decision about money, films, keys or backups adds one entry with
+  `storage_audit.append` in the decision's own transaction, as its last statement (V025). A
+  status move by a person passes a `Decision` to `update_production`. Work outside the
+  database writes an entry before it and one after. Take who acted from
+  `storage_audit.acting_as()`, never from the request body, and never put keys in an entry. A
+  new action needs its words in `apps/mission-control/app/lib/decisions.ts`.
 - **Threads:** `asyncio.to_thread` is for database calls; use `work_pools.media` for media
   files and `work_pools.maintenance` for work of minutes.
 - **Roster:** the 38 studio roles in `studio/roster.py` are the only roster
@@ -194,7 +205,17 @@ PR 10e.
 
 ## 9. Security and configuration
 
+- A new gateway or orchestrator route needs a line in `tests/security/test_route_access.py`; a new
+  open port or a secret for a container needs one in `tests/services/test_compose_network_security.py`.
+  Give a service only the secrets it reads; provider keys go to the orchestrator only.
+- Pin images to an exact version and digest; PostgreSQL stays on 16.x (`make image-pins`).
+- Request bodies are limited to 2 MB (`shared_runtime/body_limit.py`); a route that needs more
+  names its own limit.
 - Start from `.env.example`; never commit secrets or real API keys.
+- Outside development the services refuse default passwords (`shared_runtime/known_secrets.py`).
+  Add a new password setting there, to `.env.example` as `CHANGE_ME_…`, and to `SECRET_FAMILY_BY_VAR`
+  (`electron/env-generator.ts`) when it is in more than one setting. The database follows its
+  settings at each start (`deploy/postgres/owner-password.sh`).
 - PostgreSQL and Redis TLS keys come from `make tls-certs` and are never committed.
 - Local key handling goes through the console vault (`/api/vault`, `/api/vault/test`).
 - Do not commit generated artifacts (`coverage.xml`, `tsconfig.tsbuildinfo`).

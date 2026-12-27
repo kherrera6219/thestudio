@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from ... import (
     sample_mode,
+    storage_audit,
     storage_benchmark,
     studio_benchmark,
     studio_storage,
@@ -54,6 +55,8 @@ async def run_studio_benchmark(
             detail="the studio is in sample mode, so there are no writing models to score",
         )
     await _main._ensure_db_ready(request.app)
+    asked = {"label": payload.label, "briefs": payload.keys or "all"}
+    await call(request, storage_audit.record, "benchmark_started", detail=asked)
     try:
         return await with_vault(
             payload.vault,

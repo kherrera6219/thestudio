@@ -51,7 +51,7 @@ jobs:
 
       - name: Start live Compose stack
         run: |
-          docker compose -f deploy/docker-compose.yaml up -d --build \
+          docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build \
             redis postgres object-store protocol-bus-mcp render-worker \
             orchestrator api-gateway
 
@@ -91,7 +91,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -179,7 +179,7 @@ jobs:
 
       - name: Start live Compose stack
         run: |
-          docker compose -f deploy/docker-compose.yaml up -d --build \
+          docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build \
             redis postgres object-store render-worker orchestrator api-gateway
 
       - name: Wait for stack readiness
@@ -226,6 +226,79 @@ jobs:
             apps/mission-control/playwright-report/
           if-no-files-found: warn
           retention-days: 5
+
+      - name: Tear down live stack
+        if: always()
+        run: docker compose -f deploy/docker-compose.yaml down -v || true
+
+  # OWASP ZAP attacks every route of the gateway with an administrator's key. No AI key is given
+  # to this job, so the scan can't spend money; the stack is thrown away afterwards.
+  api-security-scan:
+    name: API Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Generate dev TLS certs and an env without AI keys
+        run: |
+          sh scripts/generate_dev_tls_certs.sh
+          sh scripts/write_ci_env.sh
+          {
+            echo "STUDIO_MEDIA_PROVIDER=sample"
+            # The scan sends thousands of requests; 429s would hide what is behind them.
+            echo "API_RATE_LIMIT_PER_MINUTE=0"
+            echo "API_READ_RATE_LIMIT_PER_MINUTE=0"
+          } >> .env
+          cp .env deploy/.env
+          # Compose mounts this folder for backups; the service runs as its own user.
+          mkdir -p output && chmod 777 output
+
+      - name: Start live Compose stack
+        run: |
+          docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build \
+            redis postgres object-store render-worker orchestrator api-gateway
+
+      - name: Wait for stack readiness
+        run: sh scripts/wait_for_stack_ready.sh
+
+      - name: Scan the API
+        run: |
+          ORCHESTRATOR_ADMIN_API_KEY="$(sed -n 's/^ORCHESTRATOR_ADMIN_API_KEY=//p' .env | tail -n 1)"
+          export ORCHESTRATOR_ADMIN_API_KEY
+          python3 scripts/prepare_zap_scan.py --out reports/zap/openapi.json
+          cp .github/zap/api-scan.yaml reports/zap/
+          # ZAP writes its reports there as its own user.
+          chmod -R a+rwX reports/zap
+          docker run --rm --network host -v "${PWD}/reports/zap:/zap/wrk:rw" \
+            -e ZAP_AUTH_HEADER=X-API-Key \
+            -e ZAP_AUTH_HEADER_VALUE="${ORCHESTRATOR_ADMIN_API_KEY}" \
+            -e ZAP_AUTH_HEADER_SITE=localhost \
+            "${ZAP_IMAGE}" zap.sh -cmd -autorun /zap/wrk/api-scan.yaml
+
+      - name: Show the findings
+        if: always() && hashFiles('reports/zap/zap-report.json') != ''
+        run: python3 scripts/show_zap_findings.py reports/zap/zap-report.json
+
+      - name: Upload the scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-api-scan
+          path: reports/zap/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Dump logs on failure
+        if: failure()
+        run: |
+          docker compose -f deploy/docker-compose.yaml ps || true
+          docker compose -f deploy/docker-compose.yaml logs --tail=200 orchestrator api-gateway || true
 
       - name: Tear down live stack
         if: always()

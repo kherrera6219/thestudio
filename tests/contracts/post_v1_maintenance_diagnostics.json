@@ -43,6 +43,7 @@
       "production_shots": "number",
       "production_takes": "number",
       "productions": "number",
+      "studio_audit": "number",
       "studio_benchmark_runs": "number",
       "studio_spend_reservations": "number"
      }

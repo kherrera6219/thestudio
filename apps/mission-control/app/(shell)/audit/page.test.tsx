@@ -29,6 +29,8 @@ function show(over: Parameters<typeof serve>[0] = {}) {
     "GET /v1/productions": { productions: [production({ title: 'The "Red" Boat', status: "in_review" })] },
     "GET /v1/operations/alerts": [alert("high"), alert("medium"), alert("low")],
     "GET /v1/operations/events": [event({ run_status: "shoot_stopped" })],
+    "GET /v1/audit": { entries: [], next_before: null },
+    "GET /v1/audit/verify": { state: "empty", entries: 0, seal_id: "1a2b", problems: [], notes: [] },
     ...over,
   });
   render(<AuditPage />);

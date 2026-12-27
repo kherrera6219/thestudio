@@ -17,7 +17,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from . import storage, storage_knowledge
+from . import storage, storage_audit, storage_knowledge
 from .database_probe import DatabaseProbe
 from .migrations import MigrationRefused
 from .orchestrator_metrics import DEPENDENCY_READY
@@ -42,6 +42,15 @@ def _publish_playbooks(settings: Settings) -> None:
             LOGGER.info("published film playbooks %s", pack.revision_id)
     except Exception:
         LOGGER.exception("the film playbooks were not published; agents work without the guides")
+
+
+def _note_spend_settings(settings: Settings) -> None:
+    """Log the spending settings if they changed. The studio runs without this entry: the
+    person changed a file on the PC, and there is no request to refuse."""
+    try:
+        storage_audit.note_spend_settings(settings)
+    except Exception:
+        LOGGER.exception("the activity log did not note the spending settings")
 
 
 async def redis_answers(client: Any) -> bool:
@@ -77,6 +86,7 @@ async def _ask_database(app: FastAPI) -> None:
     if not getattr(app.state, "playbooks_offered", False):
         app.state.playbooks_offered = True  # once per process, whatever comes of it
         await asyncio.to_thread(_publish_playbooks, settings)
+        await asyncio.to_thread(_note_spend_settings, settings)
 
 
 async def _check_database(app: FastAPI) -> None:

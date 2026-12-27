@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
+import functools
 import hashlib
+import hmac
 import logging
+import re
 import time
 import uuid
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
+from starlette.routing import compile_path
 
-from . import gateway_metrics, rate_limit, settings
+from shared_runtime.audit_identity import clean_request_id
+from shared_runtime.logging_config import audit_log
+
+from . import auth, caller, gateway_metrics, rate_limit, settings
 from .tracing import current_trace_id
 
 try:
@@ -20,53 +28,89 @@ except ModuleNotFoundError:
     RedisConnectionError = type(None)  # type: ignore[assignment,misc]  # never matched
 
 LOGGER = logging.getLogger(__name__)
+UNSTORABLE_TEXT = "The text has a character that can't be saved. Remove it and try again."
+
+
+UNMATCHED = "(no such route)"
 
 
 def _request_correlation_id(request: Request) -> str:
-    header = (
-        request.headers.get("x-request-id") or request.headers.get("x-correlation-id") or ""
-    ).strip()
-    if header:
-        return header[:128]
-    return uuid.uuid4().hex
+    """The caller's own request id when it is a plain token, else a new one."""
+    return (
+        clean_request_id(request.headers.get("x-request-id"))
+        or clean_request_id(request.headers.get("x-correlation-id"))
+        or uuid.uuid4().hex
+    )
+
+
+@functools.lru_cache(maxsize=4)
+def _described_paths(app: FastAPI) -> list[tuple[re.Pattern[str], str]]:
+    return [(compile_path(path)[0], path) for path in app.openapi()["paths"]]
+
+
+def _route_template(request: Request) -> str:
+    """The route's pattern, never the path itself: an unknown path can hold anything."""
+    route = request.scope.get("route")
+    if route is None:
+        # Refused before it was routed, for example by the rate limit.
+        for pattern, template in _described_paths(request.app):
+            if pattern.match(request.url.path):
+                return template
+    return getattr(route, "path", None) or UNMATCHED
+
+
+def _client_pseudonym(request: Request) -> str:
+    """The same address gives the same value, and without the key it cannot be found by trying
+    every address, as a plain hash could."""
+    key = settings.RATE_LIMIT_HMAC_KEY
+    if key == b"ratelimit-default" and settings.INTERNAL_SERVICE_API_KEY:
+        key = settings.INTERNAL_SERVICE_API_KEY.encode()  # that default is well known
+    message = f"audit-client|{rate_limit.client_address(request)}".encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()[:16]
 
 
 async def request_metrics_and_audit(request: Request, call_next):
-    """Combined metrics + structured audit log middleware.
+    """Count every request and write one audit line for it, also when it is refused.
 
-    2026 best practice (OWASP API Security): log every request with
-    method, path, status, duration, trace-id, and sanitised identity.
-    No secrets or request bodies are logged.
+    The line holds no body, no key and no query value. ``duration_ms`` runs until the answer
+    starts, so a long download or stream does not hold it back.
     """
     started = time.perf_counter()
     method = request.method
     status_code = "500"
     trace_id = current_trace_id()
+    correlation_id = _request_correlation_id(request)
+    request.state.correlation_id = correlation_id
+    who = caller.begin(correlation_id)
     try:
         response = await call_next(request)
         status_code = str(response.status_code)
         return response
+    except asyncio.CancelledError:
+        status_code = "499"  # the caller went away before there was an answer
+        raise
     finally:
         elapsed_ms = (time.perf_counter() - started) * 1000
-        route = request.scope.get("route")
-        path = route.path if route is not None else request.url.path
+        path = _route_template(request)
         gateway_metrics.REQUEST_COUNTER.labels(
             method=method, path=path, status_code=status_code
         ).inc()
         gateway_metrics.REQUEST_LATENCY.labels(method=method, path=path).observe(elapsed_ms / 1000)
-        # Structured audit log — no secrets, no bodies
-        _client_ip = request.client.host if request.client else "unknown"
-        LOGGER.info(
-            "audit",
-            extra={
-                "audit": True,
-                "method": method,
-                "path": path,
-                "status": status_code,
-                "duration_ms": round(elapsed_ms, 2),
-                "trace_id": trace_id or "",
-                "client_ip_hash": hashlib.sha256(_client_ip.encode()).hexdigest()[:16],
-            },
+        if who["actor"] is None and (key := request.headers.get("x-api-key")):
+            auth.note_api_key(key)  # refused before the key was looked at
+        actor = who["actor"]
+        audit_log(
+            "request",
+            request_id=correlation_id,
+            method=method,
+            route=path,
+            status=int(status_code),
+            duration_ms=round(elapsed_ms, 2),
+            actor=actor.name if actor else "unknown",
+            key_id=actor.key_id if actor else "",
+            role=who["role"],
+            client=_client_pseudonym(request),
+            trace_id=trace_id or "",
         )
 
 
@@ -141,8 +185,9 @@ async def security_and_rate_limit(request: Request, call_next):
     response: Response
     rate_limit_headers: dict[str, str] = {}
     path = request.url.path
-    correlation_id = _request_correlation_id(request)
-    request.state.correlation_id = correlation_id
+    correlation_id = getattr(request.state, "correlation_id", "") or _request_correlation_id(
+        request
+    )
     is_probe = path in {"/health", "/readyz", "/metrics"}
     is_stream = path == "/v1/stream/state"
 
@@ -202,9 +247,16 @@ async def security_and_rate_limit(request: Request, call_next):
     return response
 
 
+async def unstorable_text_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    """The caller's text can't be passed on (half of a surrogate pair)."""
+    return JSONResponse(status_code=400, content={"detail": UNSTORABLE_TEXT})
+
+
 def install(app: FastAPI) -> None:
     """The last one added runs first."""
-    app.middleware("http")(request_metrics_and_audit)
     app.middleware("http")(security_hardening_headers)
     app.middleware("http")(security_and_rate_limit)
+    # Keep this one last: it has to see what the others refuse.
+    app.middleware("http")(request_metrics_and_audit)
     app.exception_handler(HTTPException)(auth_failure_metrics_handler)
+    app.exception_handler(UnicodeEncodeError)(unstorable_text_handler)

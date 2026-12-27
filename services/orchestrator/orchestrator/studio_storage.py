@@ -18,8 +18,8 @@ import os
 from datetime import UTC, datetime
 from typing import Any
 
+from . import storage_audit, studio_render, work_pools
 from . import storage_productions as sp
-from . import studio_render, work_pools
 from .studio import storage_policy as rules
 
 LOGGER = logging.getLogger(__name__)
@@ -81,6 +81,15 @@ async def run_cleanup(
     }
     if dry_run:
         return report
+    about = {"title": production["title"], "files": len(plan.purge)}
+    await asyncio.to_thread(
+        lambda: storage_audit.record(
+            settings,
+            "cleanup_started",
+            production_id=production_id,
+            detail={**about, "bytes": report["purge_bytes"]},
+        )
+    )
     purged: list[str] = []
     errors: list[dict[str, str]] = []
     for item in plan.purge:
@@ -112,6 +121,11 @@ async def run_cleanup(
                     for k in ("purged", "errors", "cleaned_at", "purge_bytes", "kept", "waiting")
                 }
             },
+            decision=sp.Decision(
+                "cleanup_finished",
+                None,
+                {"deleted": len(purged), "failed": len(errors)},
+            ),
         )
     )
     return report

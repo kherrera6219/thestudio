@@ -1,8 +1,8 @@
 # OpenTelemetry Tracing
 
 Document number: TS-4.11
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, Operators
 
@@ -121,7 +121,7 @@ def score_take(take: dict) -> float:
 In the default `docker compose up` environment, Jaeger runs at:
 
 - **Trace collector (OTLP HTTP):** `http://jaeger:4318` (in-network) / `http://localhost:4418` (host)
-- **Jaeger UI:** `http://localhost:16786`
+- **Jaeger UI:** `http://localhost:16786` (host ports need `docker-compose.ports.yaml`, which `make up` adds)
 
 Set `OTEL_SAMPLING_RATIO=1.0` locally to ensure all traces appear in the UI during development.
 

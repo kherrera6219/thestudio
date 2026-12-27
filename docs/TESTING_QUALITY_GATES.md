@@ -1,7 +1,7 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
@@ -50,6 +50,8 @@ Storage tests need PostgreSQL 16. Run as a non-root user and the fixture starts 
 (`host=... port=... user=postgres dbname=postgres`). Render tests need `ffmpeg` on `PATH`.
 `tests/services/test_live_job_recovery.py` kills and stops a real orchestrator during a sample shoot,
 starts it again and finishes the film (about 40 s).
+`test_activity_log.py` changes, removes and cuts off entries as the database's owner could, and
+counts one entry for each decision of a whole film. `test_request_log.py` reads the gateway's log.
 `test_stop_button.py` stops a film in every phase and compares the ledger with the bill of a
 fake provider; `test_render_cancel.py` looks for the FFmpeg processes themselves. `tests/services/test_idea_to_master.py` takes an idea to a finished film in sample mode; in CI it
 fails, and does not skip, when PostgreSQL or FFmpeg is missing.
@@ -134,8 +136,15 @@ money or ships an unlabelled video.
 
 `.github/workflows/security.yml` runs pip-audit, Bandit, a copyleft licence scan, Trivy on
 the filesystem, gitleaks over full history, a check that `.env.example` has no real
-secrets, and `npm audit` plus a licence scan for the console. CI's Docker build job also
-scans each image with Trivy.
+secrets, and `npm audit` plus a licence scan for the console. CI's Docker build job and the
+release scan each of the six images with Trivy: a HIGH or CRITICAL finding that has a fix fails
+the job. An exception goes in `.trivyignore` with a reason and an end date at most 90 days away.
+`scripts/check_image_pins.py` refuses a third-party image without an exact version and digest.
+
+`tests/security/test_route_access.py` asks every gateway and orchestrator route with every kind
+of key and compares the answers with a reviewed table. The live stack gate runs an OWASP ZAP
+scan of the whole gateway API with an admin key, on a stack without AI keys; a high finding
+fails it, and the report is kept for 14 days (plan: `.github/zap/api-scan.yaml`).
 
 ## Production audit
 
@@ -172,9 +181,10 @@ the threshold, recovery within 60 s. Evidence goes to
 
 | Workflow | Jobs |
 |---|---|
-| `ci.yml` | Lint and test (API type sync, schemas, production audit, docs validation, ruff, console lint, Vitest, build, Lighthouse budget, Playwright, pytest with coverage), Docker build and Trivy per service, Electron smoke, PowerShell script tests on Windows, SBOM, agent model inventory, release trust gate. Performance smoke runs on pushes to `main` and on demand |
+| `ci.yml` | Lint and test (API type sync, schemas, production audit, docs validation, ruff, console lint, Vitest, build, Lighthouse budget, Playwright, pytest with coverage), Docker build and blocking Trivy scan per image, Electron smoke, PowerShell script tests on Windows, SBOM, agent model inventory, release trust gate. Performance smoke runs on pushes to `main` and on demand |
+| `codeql.yml` | CodeQL for Python and JavaScript/TypeScript on pull requests, `main` and weekly. GitHub's own default setup for CodeQL must be off |
 | `security.yml` | Python and Node dependency audit, SAST, licences, Trivy, gitleaks |
-| `live-stack-gate.yml` | Starts the stack and runs the live production flow test; the live sample film, in a job of its own; and the spend cap race tests with 10,000 reservations per cap (`STUDIO_SPEND_RACE_ROUNDS=1250`; the ordinary run does 100 rounds); every night, on demand, or called by release |
+| `live-stack-gate.yml` | Starts the stack and runs the live production flow test; the live sample film, in a job of its own; the OWASP ZAP scan of the API, also in its own job; and the spend cap race tests with 10,000 reservations per cap (`STUDIO_SPEND_RACE_ROUNDS=1250`; the ordinary run does 100 rounds); every night, on demand, or called by release |
 | `paid-smoke.yml` | One paid 15-second film. Only by hand, with a typed confirmation, in the `paid-smoke` environment |
 | `qualification.yml` | Weekly: stack readiness, operator route auth matrix, qualification and DORA summaries |
 | `release.yml` | On signed `v*` tags: runs `ci.yml`, `security.yml` and the live gate, then publishes and signs `thestudio-*` images and the Windows installer behind the `staging` and `production` environments |
