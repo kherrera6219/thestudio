@@ -218,7 +218,8 @@ describe("what stays and what goes", () => {
     write(pooled(others, "unknown"), "unknown");
     const kept = contents(others);
 
-    for (let day = 0; day < 100; day += 1) backup(day, [`clip ${day}`, "always"]);
+    // Three months, with a backup every day only at the end: each one is really written and read.
+    for (let day = 0; day < 100; day += day < 90 ? 3 : 1) backup(day, [`clip ${day}`, "always"]);
     now = START + 100 * DAY;
     const second = await chosen();
     expect((await second.status()).copies).toBe(7 + 8 + 1);
@@ -232,7 +233,8 @@ describe("what stays and what goes", () => {
     now += 30 * DAY;
     await second.copyNow();
     expect((await second.status()).copies).toBe(7 + 8 + 1);
-  });
+    // Windows checks every new file for viruses.
+  }, 20_000);
 
   it("deletes no media while a backup there can't be read", async () => {
     for (let day = 0; day < 100; day += 20) backup(day, [`clip ${day}`]);
