@@ -117,14 +117,9 @@ class Film:
         return bool(self.get("produce")["running"])
 
     def carry_on(self) -> None:
-        """Press Carry on, unless the studio already went on by itself."""
-        if self.running() or self.get()["status"] == "in_review":
-            return
-        try:
-            self.post("produce")
-        except HTTPError as exc:
-            if exc.code != 409 or not (self.running() or self.get()["status"] == "in_review"):
-                raise
+        """Press Carry on. A killed studio's run counts as running until its lease ends."""
+        _wait("the end of the broken run", lambda: not self.running(), 180, 1.0)
+        self.post("produce")
 
     def finish(self) -> dict[str, Any]:
         """Wait for the cut and give the master."""

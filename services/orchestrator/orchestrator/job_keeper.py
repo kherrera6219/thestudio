@@ -77,6 +77,8 @@ class Held:
         self.reason = ""
         self.stopping = job_stop.StopSignal()
         self.lost = False
+        # Its end is being written: that its row is closed is our own doing.
+        self.ending = False
 
     def stop(self, now: bool = False) -> None:
         """A person pressed Stop: start nothing new. ``now``: do not wait for sent orders."""
@@ -152,6 +154,7 @@ class JobKeeper:
         result: dict[str, Any] | None = None,
     ) -> None:
         """Let go of a job. Never raises for a database that is away: it is written later."""
+        held.ending = True
         try:
             if not held.lost:
                 await self._write_end(held.job, status, error, result)
@@ -249,6 +252,8 @@ class JobKeeper:
     async def renew_all(self, *, everything: bool = False) -> None:
         active = activity.snapshot(linger_s=0)
         for held in list(self.held.values()):
+            if held.ending:
+                continue
             pid = held.job.production_id or ""
             step = activity.doing(pid)
             due = everything or time.monotonic() - held.renewed >= heartbeat_s()
@@ -263,7 +268,7 @@ class JobKeeper:
                 step=step,
                 roles=sorted(code for code, pids in active.items() if pid and pid in pids),
             )
-            if held.job.job_id not in self.held:
+            if held.ending or held.job.job_id not in self.held:
                 continue  # it ended meanwhile
             if not ours:
                 LOGGER.error("job %s was closed by another process; ending it", held.job.job_id)

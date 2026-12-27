@@ -376,6 +376,47 @@ async def _forever() -> None:
     await asyncio.sleep(3600)
 
 
+@pytest.mark.parametrize("asked_first", [False, True])
+def test_a_job_that_is_ending_is_not_taken_for_a_lost_one(
+    db, quick, monkeypatch, asked_first
+) -> None:
+    """Its row is closed while the loop renews the leases: that is its own doing."""
+    pid = _locked(db)
+    closed, renewing = threading.Event(), threading.Event()
+    finish, renew = jobs.finish, jobs.renew
+
+    def slow_finish(*args, **kwargs):
+        if asked_first:
+            assert renewing.wait(5)
+        done = finish(*args, **kwargs)
+        closed.set()
+        time.sleep(0.3)
+        return done
+
+    def late_renew(*args, **kwargs):
+        renewing.set()
+        assert closed.wait(5)
+        return renew(*args, **kwargs)
+
+    async def test() -> None:
+        keeper = job_keeper.JobKeeper(lambda: None)
+        held = await keeper.claim(pid, "shoot")
+        monkeypatch.setattr(jobs, "finish", slow_finish)
+        if asked_first:
+            monkeypatch.setattr(jobs, "renew", late_renew)
+        task = _work(keeper, held, lambda: asyncio.sleep(0))
+        if not asked_first:
+            await asyncio.to_thread(closed.wait, 5)
+        await keeper.renew_all(everything=True)
+        await task
+        assert not held.lost
+
+    asyncio.run(test())
+    with db() as conn, conn.cursor() as cur:
+        cur.execute("SELECT status FROM studio_jobs")
+        assert cur.fetchall() == [("finished",)]
+
+
 def test_a_database_that_is_away_does_not_end_a_run(db, quick, monkeypatch) -> None:
     pid = _locked(db)
 
