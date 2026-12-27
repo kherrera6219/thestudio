@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from typing import Any
@@ -16,33 +17,51 @@ from . import settings
 LOGGER = logging.getLogger(__name__)
 
 
-async def dependency_status(app: FastAPI) -> dict[str, bool]:
-    redis_client = getattr(app.state, "redis", None)
-    orchestrator_healthy = False
+REDIS_ANSWER_SECONDS = 2.0
+
+
+async def _orchestrator_state() -> dict[str, bool]:
+    """What the orchestrator last saw. It asks Redis and the database every two seconds."""
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
-            # Probe orchestrator liveness (/livez), not /health: /health issues
-            # live readiness probes to optional backends and can be slow under
-            # cold-start contention, which would make this gateway's own health
-            # inherit that latency. /livez returns 200 as soon as the process can
-            # serve. Deep readiness remains available via the orchestrator /readyz.
+            # /livez, not /health or /readyz: those wait for probes of object storage and
+            # tracing, and this service's own health would inherit the delay. The
+            # orchestrator's /readyz has the full list.
             response = await client.get(f"{settings.ORCHESTRATOR_URL}/livez")
-            orchestrator_healthy = response.status_code == 200
-    except httpx.RequestError as exc:
+        if response.status_code == 200:
+            seen = response.json()
+            return {
+                "orchestrator": True,
+                "database": seen.get("db_ready") is True,
+                "redis": seen.get("redis_ready") is True,
+            }
+    except (httpx.RequestError, ValueError) as exc:
         LOGGER.warning("orchestrator liveness check failed: %s", exc)
-        orchestrator_healthy = False
+    return {"orchestrator": False, "database": False, "redis": False}
 
-    redis_healthy = False
-    if redis_client is not None:
-        try:
-            redis_healthy = bool(await redis_client.ping())
-            app.state.redis_ready = redis_healthy
-        except Exception as exc:
-            LOGGER.warning("redis ping failed: %s", exc)
-            redis_healthy = False
-            app.state.redis_ready = False
 
-    return {"orchestrator_healthy": orchestrator_healthy, "redis_healthy": redis_healthy}
+async def _redis_answers(app: FastAPI) -> bool:
+    redis_client = getattr(app.state, "redis", None)
+    if redis_client is None:
+        return False
+    try:
+        healthy = bool(await asyncio.wait_for(redis_client.ping(), REDIS_ANSWER_SECONDS))
+    except Exception as exc:
+        LOGGER.warning("redis ping failed: %s", type(exc).__name__)
+        healthy = False
+    app.state.redis_ready = healthy
+    return healthy
+
+
+async def dependency_status(app: FastAPI) -> dict[str, bool]:
+    """Whether the orchestrator, its database and Redis (from both services) answer now."""
+    seen, redis_healthy = await asyncio.gather(_orchestrator_state(), _redis_answers(app))
+    return {
+        "orchestrator_healthy": seen["orchestrator"],
+        "database_healthy": seen["database"],
+        # While the orchestrator is away, only this service's own ping counts.
+        "redis_healthy": redis_healthy and (seen["redis"] or not seen["orchestrator"]),
+    }
 
 
 _URL_CREDENTIAL_RE = re.compile(r"(?P<prefix>[a-zA-Z][a-zA-Z0-9+.\-]*://[^:@/]*):[^@/]*@")

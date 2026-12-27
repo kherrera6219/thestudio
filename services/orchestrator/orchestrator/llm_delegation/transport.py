@@ -10,13 +10,16 @@ import contextlib
 import contextvars
 import importlib
 import logging
+import random
 import re
+import time
 from collections.abc import Iterator
 from typing import Any, cast
 
 import httpx
 
-from ..http_outcomes import NEVER_SENT
+from .. import job_stop
+from ..http_outcomes import NEVER_SENT, asked_wait_seconds
 from .config import (
     _RETRYABLE_HTTP_ERRORS,
     current_agent_id,
@@ -25,6 +28,7 @@ from .config import (
 )
 
 LOGGER = logging.getLogger(__name__)
+_monotonic = time.monotonic  # the tests put their own clock here
 
 
 def _pkg() -> Any:
@@ -39,15 +43,48 @@ def _pkg() -> Any:
     return importlib.import_module(__package__)
 
 
-def _retry_delay_for_response(response: httpx.Response, default_delay: float) -> float:
-    retry_after = response.headers.get("Retry-After")
-    if retry_after is None:
-        return default_delay
-    try:
-        parsed_delay = float(retry_after)
-    except ValueError:
-        return default_delay
-    return max(default_delay, parsed_delay)
+class _Retries:
+    """When to try a failed call again, and when to stop.
+
+    The pauses are random up to a limit that doubles each time (full jitter), so that calls
+    which failed together do not come back together. A provider that names a time is never
+    asked before it. Nothing starts after the budget has run out.
+    """
+
+    def __init__(self, call_context: str) -> None:
+        self._call = call_context
+        self._attempts: int = _pkg()._LLM_MAX_RETRIES
+        self._budget: float = _pkg()._LLM_RETRY_BUDGET_SECONDS
+        self._limit: float = _pkg()._LLM_RETRY_BASE_SECONDS
+        self._started = _monotonic()
+        self.attempt = 1
+
+    async def again(self, problem: str, asked: float | None = None) -> bool:
+        """Wait for the next attempt. False: this was the last one, and the log says why."""
+        failed = f"{self._call} attempt {self.attempt}/{self._attempts} failed ({problem})"
+        if self.attempt >= self._attempts:
+            LOGGER.warning("%s; giving up", failed)
+            return False
+        pause = (asked or 0.0) + random.uniform(0.0, self._limit)  # nosec B311 - spreads load
+        left = self._budget - (_monotonic() - self._started)
+        if asked is not None and asked > left:
+            LOGGER.error(
+                "%s: the provider asks to wait %.0f s, longer than the %.0f s left for retries; "
+                "not trying again",
+                failed,
+                asked,
+                max(0.0, left),
+            )
+            return False
+        if left <= 0:
+            LOGGER.warning("%s; the %.0f s for retries are used up", failed, self._budget)
+            return False
+        pause = min(pause, left)
+        LOGGER.warning("%s; trying again in %.1f s", failed, pause)
+        await job_stop.pause(pause)
+        self._limit *= 2
+        self.attempt += 1
+        return True
 
 
 async def _send_rho_traffic_control(
@@ -174,55 +211,20 @@ async def _post_with_retry(
     call_context: str,
     params: dict[str, str] | None = None,
 ) -> httpx.Response | None:
-    """POST *url* with exponential-backoff retry on transient failures.
+    """POST *url*, trying again after failures that may pass (see ``_Retries``).
 
-    Returns the response on success (any status code), or ``None`` after all
-    retry attempts are exhausted.  The caller is responsible for checking the
-    status code and treating non-2xx as an error.
+    Nothing is sent once the job was asked to stop: that raises ``job_stop.StopRequested``.
+    Returns the last response, whatever its status, or ``None`` when no answer came. The
+    caller checks the status code and treats non-2xx as an error.
     """
     pkg = _pkg()
-    max_retries = pkg._LLM_MAX_RETRIES
-    delay = pkg._LLM_RETRY_BASE_SECONDS
-    for attempt in range(1, max_retries + 1):
+    retries = _Retries(call_context)
+    while True:
+        job_stop.check()  # also before another provider is asked instead
         try:
             response = await _post_once(
                 url, json_payload=json_payload, headers=headers, timeout=timeout, params=params
             )
-            if response.status_code == 429 and (quota_reason := _hard_quota_reason(response)):
-                # The account is out of money: no retry can succeed.
-                LOGGER.warning(
-                    "%s refused: provider account quota exhausted (%s); not retrying",
-                    call_context,
-                    quota_reason,
-                )
-                _LAST_QUOTA_EXHAUSTED.set(quota_reason)
-                return response
-            # Retry on 429 and 5xx responses only.
-            if response.status_code == 429 or response.status_code >= 500:
-                if response.status_code == 429:
-                    await _send_rho_traffic_control(
-                        rate_limit_action="retry_backoff",
-                        agent_target=current_agent_id.get() or "unknown",
-                        metadata={
-                            "call_context": call_context,
-                            "status_code": response.status_code,
-                            "attempt": attempt,
-                        },
-                    )
-                if attempt < max_retries:
-                    retry_delay = _retry_delay_for_response(response, delay)
-                    LOGGER.warning(
-                        "%s attempt %d/%d returned %s — retrying in %.1fs",
-                        call_context,
-                        attempt,
-                        max_retries,
-                        response.status_code,
-                        retry_delay,
-                    )
-                    await pkg.asyncio.sleep(retry_delay)
-                    delay *= 2
-                    continue
-            return response
         except _RETRYABLE_HTTP_ERRORS as exc:
             # str() of an httpx timeout is empty, which logged "network error ()"
             # and hid that every attempt was a timeout. Always name the type.
@@ -240,22 +242,34 @@ async def _post_with_retry(
                     error_label,
                 )
                 return None
-            if attempt < max_retries:
-                LOGGER.warning(
-                    "%s attempt %d/%d network error (%s) — retrying in %.1fs",
-                    call_context,
-                    attempt,
-                    max_retries,
-                    error_label,
-                    delay,
-                )
-                await pkg.asyncio.sleep(delay)
-                delay *= 2
-            else:
-                LOGGER.warning(
-                    "%s all %d attempts failed: %s", call_context, max_retries, error_label
-                )
-    return None
+            if await retries.again(f"network error: {error_label}"):
+                continue
+            return None
+        if response.status_code == 429 and (quota_reason := _hard_quota_reason(response)):
+            # The account is out of money: no retry can succeed.
+            LOGGER.warning(
+                "%s refused: provider account quota exhausted (%s); not retrying",
+                call_context,
+                quota_reason,
+            )
+            _LAST_QUOTA_EXHAUSTED.set(quota_reason)
+            return response
+        # Retry on 429 and 5xx responses only.
+        if response.status_code != 429 and response.status_code < 500:
+            return response
+        if response.status_code == 429:
+            await _send_rho_traffic_control(
+                rate_limit_action="retry_backoff",
+                agent_target=current_agent_id.get() or "unknown",
+                metadata={
+                    "call_context": call_context,
+                    "status_code": response.status_code,
+                    "attempt": retries.attempt,
+                },
+            )
+        asked = asked_wait_seconds(response)
+        if not await retries.again(f"status {response.status_code}", asked):
+            return response
 
 
 async def post_for_json(

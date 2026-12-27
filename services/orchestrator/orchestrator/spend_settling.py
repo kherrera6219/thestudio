@@ -13,7 +13,8 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from . import storage_spend
+from . import storage_jobs, storage_spend
+from .job_fence import JobLost, current_job
 
 LOGGER = logging.getLogger(__name__)
 
@@ -41,10 +42,24 @@ async def finish[T](func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
 
 
 async def hold(settings: Any, reserve: Callable[[], dict[str, Any]]) -> dict[str, Any]:
-    """Make a reservation; one made just as the task is cancelled is released again."""
+    """Make a reservation; one made just as the task is cancelled is released again.
+
+    A job whose lease ran out (the PC was asleep, the database was away) is renewed first,
+    if nobody has closed it. Otherwise ``JobLost``: this process may not spend any more.
+    """
     held: list[dict[str, Any]] = []
-    try:
+
+    async def make() -> None:
         await finish(lambda: held.append(reserve()))
+
+    try:
+        try:
+            await make()
+        except JobLost:
+            job = current_job.get()
+            if job is None or not await finish(storage_jobs.renew, settings, job):
+                raise
+            await make()
     except asyncio.CancelledError:
         for reservation in held:
             await finish(storage_spend.release, settings, reservation["reservation_id"])

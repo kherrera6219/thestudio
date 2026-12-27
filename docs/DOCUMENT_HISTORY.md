@@ -19,10 +19,42 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
-| TS-0.10 | 2.19 | 2026-12-26 | CHANGELOG.md | Nightly sample films on the full stack; the paid smoke |
-| TS-6.05 | 2.4 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Nightly sample films on the full stack; the paid smoke |
+| TS-1.10 | 2.6 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-1.09 | 2.4 | 2026-12-26 | docs/user/GETTING_STARTED.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-6.05 | 2.5 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-4.03 | 2.10 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-0.09 | 2.13 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-4.02 | 2.6 | 2026-12-26 | docs/STORAGE_LAYER.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-3.04 | 2.10 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-3.03 | 2.9 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-4.01 | 2.8 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-3.05 | 2.3 | 2026-12-26 | docs/ERROR_CODES.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-5.02 | 2.3 | 2026-12-26 | docs/DEPLOYMENT_DR_PLAYBOOK.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-2.01 | 2.12 | 2026-12-26 | docs/ARCHITECTURE.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-6.02 | 2.11 | 2026-12-26 | AGENTS.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-0.10 | 2.20 | 2026-12-26 | CHANGELOG.md | Stop button (V023), one render at a time, renders that can be cancelled |
+| TS-0.10 | 2.19 | 2026-12-26 | CHANGELOG.md | Nightly sample films on the full stack; the paid smoke; Truthful readiness and recovery after an outage; retries that wait; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-6.05 | 2.4 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Nightly sample films on the full stack; the paid smoke; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
 | TS-1.12 | 2.4 | 2026-12-26 | apps/mission-control/README.md | `npm run test:e2e:live` |
 | TS-5.11 | 2.0 | 2026-12-26 | docs/runbooks/paid_smoke_runbook.md | New: how the owner runs the paid smoke |
+| TS-4.01 | 2.7 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Readiness follows Redis and the database, checked every 2 s; 503 with `Retry-After`; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-4.02 | 2.5 | 2026-12-26 | docs/STORAGE_LAYER.md | Checked pool connections, short waits, recovery after an outage; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-4.04 | 2.4 | 2026-12-26 | docs/LLM_DELEGATION.md | Random pauses, `Retry-After` in both forms, a time budget for retries |
+| TS-3.04 | 2.9 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | `LLM_RETRY_BUDGET_SECONDS`; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-5.03 | 2.4 | 2026-12-26 | docs/OBSERVABILITY_STACK.md | `StudioDependencyDown`; health checks left out of the 5xx alerts |
+| TS-5.01 | 2.4 | 2026-12-26 | docs/OPERATIONS_RUNBOOK.md | What an outage of the database or Redis looks like |
+| TS-1.11 | 2.6 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | The tray's *Studio reconnecting…*; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-3.03 | 2.8 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Gateway readiness includes the database; 503 and `Retry-After` passed on; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-0.09 | 2.12 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | A failed shot waits before its next try; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-6.02 | 2.10 | 2026-12-26 | AGENTS.md | `database_probe.py`; 503 for database failures; Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-2.01 | 2.11 | 2026-12-26 | docs/ARCHITECTURE.md | Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-4.03 | 2.9 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-2.02 | 2.4 | 2026-12-26 | docs/ARCHITECTURE_DATA_FLOWS.md | Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-4.08 | 2.2 | 2026-12-26 | docs/AGENT_SCALING_AND_HEARTBEAT.md | Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-3.05 | 2.2 | 2026-12-26 | docs/ERROR_CODES.md | Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-5.02 | 2.2 | 2026-12-26 | docs/DEPLOYMENT_DR_PLAYBOOK.md | Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-5.06 | 2.1 | 2026-12-26 | docs/runbooks/dr_validation_runbook.md | Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
+| TS-1.10 | 2.5 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Jobs kept in the database (V022), recovery of interrupted runs, graceful shutdown |
 | TS-0.10 | 2.18 | 2026-12-26 | CHANGELOG.md | Console page and desktop app tests, and the faults they found; API contract samples, unexpected skips fail CI, coverage floor 90%; Free sample mode, from idea to finished file |
 | TS-6.05 | 2.3 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | What the console tests cover and their coverage limits; API contract samples, unexpected skips fail CI, coverage floor 90%; Free sample mode, from idea to finished file |
 | TS-1.11 | 2.5 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | What the desktop app's tests cover |

@@ -54,7 +54,7 @@ export function buildTrayTemplate(
     },
     {
       label: "Stop studio",
-      enabled: !busy && running,
+      enabled: !busy && (running || health === "recovering"),
       click: () => actions.stopFactory(),
     },
     { label: "Open logs folder", click: () => actions.openLogs() },

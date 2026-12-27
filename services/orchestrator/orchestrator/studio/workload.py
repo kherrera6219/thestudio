@@ -40,12 +40,19 @@ def run_status(production: Mapping[str, Any]) -> str:
     return str(pipeline.get("status") or "")
 
 
-def waiting_reason(production: Mapping[str, Any]) -> str | None:
-    """Why a production waits on the operator: ``decision``, ``screening`` or None."""
+def waiting_reason(production: Mapping[str, Any], run: str = "") -> str | None:
+    """Why a production waits on the operator: ``decision``, ``screening`` or None.
+
+    ``run`` is the status of its newest run (``storage_jobs.run_states``): while one is
+    running nothing waits, and one that was interrupted or stopped waits for a person to
+    carry on.
+    """
     status = production_status(production)
-    if status not in ACTIVE_STATUSES:
+    if status not in ACTIVE_STATUSES or run == "running":
         return None
-    if status == "in_production" and run_status(production) in _WAITING_RUN_STATUSES:
+    if status == "in_production" and (
+        run in {"interrupted", "stopped"} or run_status(production) in _WAITING_RUN_STATUSES
+    ):
         return "decision"
     if status == "in_review":
         return "screening"
@@ -69,15 +76,31 @@ def work_by_role(
     return work
 
 
-def backlog(productions: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
-    """Counts by status, plus the productions that wait on the operator and why."""
+def with_jobs(
+    active: Mapping[str, Iterable[str]], jobs: Iterable[Mapping[str, Any]]
+) -> dict[str, set[str]]:
+    """``active`` plus the roles that other processes report on their running jobs."""
+    found = {code: set(ids) for code, ids in active.items()}
+    for job in jobs:
+        for code in job.get("roles") or []:
+            found.setdefault(str(code), set()).add(str(job.get("production_id") or ""))
+    return found
+
+
+def backlog(
+    productions: Iterable[Mapping[str, Any]], runs: Mapping[str, str] | None = None
+) -> dict[str, Any]:
+    """Counts by status, plus the productions that wait on the operator and why.
+
+    ``runs`` is ``storage_jobs.run_states``.
+    """
     counts = dict.fromkeys((*ACTIVE_STATUSES, "delivered", "cancelled"), 0)
     waiting: list[dict[str, str]] = []
     for production in productions:
         status = production_status(production)
         if status in counts:
             counts[status] += 1
-        reason = waiting_reason(production)
+        reason = waiting_reason(production, (runs or {}).get(production_id(production), ""))
         if reason is not None:
             waiting.append(
                 {

@@ -89,6 +89,8 @@ async def post_internal(
             status_code=response.status_code,
             detail=detail or "orchestrator rejected request",
         )
+    if response.status_code == 503:
+        raise passed_on_503(response)
     if response.status_code >= 400:
         try:
             payload = response.json()
@@ -101,6 +103,21 @@ async def post_internal(
             detail=detail or "orchestrator internal write failed",
         )
     return response.json()
+
+
+def passed_on_503(response: httpx.Response) -> HTTPException:
+    """The orchestrator cannot serve this right now: its reason, and when to try again."""
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    detail = payload.get("detail") if isinstance(payload, dict) else None
+    wait = (getattr(response, "headers", None) or {}).get("retry-after")
+    return HTTPException(
+        status_code=503,
+        detail=detail or "orchestrator unavailable",
+        headers={"Retry-After": str(wait)} if wait else None,
+    )
 
 
 def validate_path_identifier(value: str, label: str = "identifier") -> str:
@@ -162,6 +179,8 @@ async def get_internal(path: str, *, params: dict[str, Any] | None = None) -> An
             status_code=response.status_code,
             detail=detail or "orchestrator rejected request",
         )
+    if response.status_code == 503:
+        raise passed_on_503(response)
     if response.status_code >= 500:
         raise HTTPException(status_code=502, detail="orchestrator internal query failed")
     resp_headers = getattr(response, "headers", None) or {}

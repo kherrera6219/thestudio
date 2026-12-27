@@ -1,7 +1,7 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
@@ -127,6 +127,20 @@ python scripts/generate_postgres_tls_certs.py --force   # regenerate local certs
 
 Transaction pooling rules: no session `SET`, no `LISTEN`/`NOTIFY`, no server-side prepared
 statements. Every psycopg connection sets `prepare_threshold=None`; keep it that way.
+
+## The database or Redis is away
+
+`/readyz` of the gateway and of the orchestrator turns to **503** within about 5 seconds and
+back to **200** within a few seconds of the return; nothing needs a restart. `redis_ready`
+and `db_ready` (orchestrator) or `redis_healthy` and `database_healthy` (gateway) say which one
+it is. `/livez` and `/health` stay at 200, and the containers' health checks use those, so
+Docker leaves the services alone. The tray shows *Studio reconnecting…*.
+
+Requests that need the database answer 503 with `Retry-After: 5`. A change that was cut off
+half way may or may not be saved: look before you send it again. PgBouncer tries PostgreSQL
+again every 2 seconds (`SERVER_LOGIN_RETRY`) and refuses a query that waited 10 seconds for it.
+
+If it lasts, look at `docker compose ... ps` and the logs of `postgres`, `pgbouncer` and `redis`.
 
 ## Audit tables and retention
 

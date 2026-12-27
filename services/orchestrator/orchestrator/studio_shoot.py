@@ -12,8 +12,8 @@ import asyncio
 import functools
 from typing import Any
 
+from . import job_stop, storage_spend, studio_generation, studio_references, studio_takes
 from . import storage_productions as sp
-from . import storage_spend, studio_generation, studio_references, studio_takes
 from .studio import activity
 from .studio import shoot as plan
 from .studio.media_providers import MediaProviderRegistry
@@ -21,7 +21,7 @@ from .studio.media_providers import MediaProviderRegistry
 SHOOTABLE_STATUSES = frozenset({"brief_locked", "in_production"})
 
 
-@activity.step("DP")
+@activity.step("DP", doing="filming the shots")
 async def run_shoot(
     settings: Any,
     production_id: str,
@@ -36,6 +36,8 @@ async def run_shoot(
 ) -> dict[str, Any]:
     """Run the shoot to the end, to the cap, or to a decision. Returns the report.
 
+    When a person stops it, the report is kept and ``StopRequested`` goes on to the run.
+
     ``redo_references`` names references (``character:pip``) to make again first.
     ``film_without`` names references a person chose to film without. The choice is kept
     on the production, so Creative QC's redos follow it, until the reference is redone.
@@ -45,21 +47,25 @@ async def run_shoot(
     production, shot_plan = await _open_shoot(settings, production_id, retry_rejected)
     registry = registry or studio_generation.registry_for(vault)
     report = plan.ShootReport()
-    references = await studio_references.gather_references(
-        settings,
-        registry,
-        production,
-        vault,
-        shot_plan,
-        report,
-        max_attempts=max_attempts,
-        redo=redo_references,
-        film_without=film_without,
-    )
+    references: dict[str, dict[str, Any]] = {}
+    try:
+        references = await studio_references.gather_references(
+            settings,
+            registry,
+            production,
+            vault,
+            shot_plan,
+            report,
+            max_attempts=max_attempts,
+            redo=redo_references,
+            film_without=film_without,
+        )
+    except job_stop.StopRequested:
+        report.stopped = True
     # A reference that is missing, or that the Art Reviewer rejected twice, holds every
     # shot: video is the main cost.
     held = any(d.get("art_review") or d.get("missing") for d in report.decisions)
-    if not (report.stop_reason or held):
+    if not (report.stop_reason or held or report.stopped):
         takes = studio_takes.TakeRunner(
             settings,
             registry,
@@ -73,10 +79,15 @@ async def run_shoot(
         )
         await takes.film(plan.shots_to_generate(shot_plan))
     remaining = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
-    report.status = plan.final_status(report, len(plan.shots_to_generate(remaining)))
+    pending = len(plan.shots_to_generate(remaining))
+    # A stop that came after the last clip has nothing left to stop here.
+    report.stopped = report.stopped or (job_stop.asked() and pending > 0)
+    report.status = plan.final_status(report, pending)
     await asyncio.to_thread(
         lambda: sp.update_production(settings, production_id, metadata={"shoot": report.to_dict()})
     )
+    if report.stopped:
+        raise job_stop.StopRequested
     return report.to_dict()
 
 

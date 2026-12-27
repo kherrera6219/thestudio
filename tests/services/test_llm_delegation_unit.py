@@ -497,12 +497,6 @@ def test_provider_calls_reject_error_status(monkeypatch) -> None:
     assert asyncio.run(llm_delegation._call_gemini("gemini", "prompt", call_context="ctx")) is None
 
 
-def test_retry_delay_for_response_uses_default_on_invalid_header() -> None:
-    request = httpx.Request("POST", "https://example.test")
-    response = httpx.Response(429, request=request, headers={"Retry-After": "invalid"})
-    assert llm_delegation._retry_delay_for_response(response, 1.5) == 1.5
-
-
 def test_resolve_agent_and_recommendation_default_to_the_director() -> None:
     agent = llm_delegation._resolve_agent("missing-agent")
     recommendation = llm_delegation._agent_recommendation("missing-agent")

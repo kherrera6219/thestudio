@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -19,7 +20,7 @@ from ...studio import art, creative_record, status_sheet, storage_policy
 from ...studio import bible as story_bible
 from ...studio.direction import directed_brief
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
-from ._jobs import claim, release_claim
+from ._jobs import holding
 from ._shared import call, route_id, with_vault
 
 router = APIRouter()
@@ -93,21 +94,18 @@ async def cleanup_production_media(
 
     pid = route_id(production_id, "production_id")
     await _main._ensure_db_ready(request.app)
-    if not payload.dry_run:
-        claim(request.app, pid, "cleanup")
+    hold = nullcontext() if payload.dry_run else holding(request.app, pid, "cleanup")
     try:
-        return await studio_storage.run_cleanup(
-            request.app.state.settings, pid, dry_run=payload.dry_run
-        )
+        async with hold:
+            return await studio_storage.run_cleanup(
+                request.app.state.settings, pid, dry_run=payload.dry_run
+            )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="production not found") from exc
     except storage_policy.PolicyInvalid as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    finally:
-        if not payload.dry_run:
-            release_claim(request.app, pid, "cleanup")
 
 
 @router.get("/internal/productions/{production_id}/bible")

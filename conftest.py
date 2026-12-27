@@ -113,3 +113,11 @@ def _no_leftover_studio_activity() -> None:
     activity = sys.modules.get("orchestrator.studio.activity")
     if activity is not None:
         activity.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_pause_between_takes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A failed clip is tried again at once here; the tests of the pause set their own."""
+    for name in ("orchestrator.studio_takes", "services.orchestrator.orchestrator.studio_takes"):
+        if (takes := sys.modules.get(name)) is not None:
+            monkeypatch.setattr(takes, "RETRY_PAUSE_S", 0.0)

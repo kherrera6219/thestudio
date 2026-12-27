@@ -168,6 +168,12 @@ services:
       MIN_POOL_SIZE: 5
       RESERVE_POOL_SIZE: 5
       RESERVE_POOL_TIMEOUT: 5
+      # After Postgres was away, try it again every 2 s, and look its name up again as
+      # often (both 15 s by default), so the studio is back within seconds. A query that
+      # gets no server is refused after 10 s (120 by default) instead of holding a thread.
+      SERVER_LOGIN_RETRY: 2
+      DNS_NXDOMAIN_TTL: 2
+      QUERY_WAIT_TIMEOUT: 10
       AUTH_TYPE: scram-sha-256
       # PgBouncer -> Postgres uses verify-full TLS against the same CA the
       # orchestrator used for its previous direct connection, so the bouncer hop
@@ -244,6 +250,9 @@ services:
       context: ..
       dockerfile: services/orchestrator/Dockerfile
       args: *build-args
+    # A shoot that is running gets STUDIO_SHUTDOWN_GRACE_SECONDS (45 s) to end, then a few
+    # seconds to record what was spent. Raise both together.
+    stop_grace_period: 60s
     environment:
       <<: *studio-role-service-keys
       REDIS_URL: rediss://:${REDIS_PASSWORD:-CHANGE_ME_local_dev_redis_password_32chars}@redis:6380/0?ssl_cert_reqs=required&ssl_ca_certs=/run/redis-certs/ca.crt
@@ -253,6 +262,10 @@ services:
       # Tests only: lets a film made in the free sample mode be approved.
       STUDIO_ALLOW_SAMPLE_APPROVAL: ${STUDIO_ALLOW_SAMPLE_APPROVAL:-}
       STUDIO_MONTHLY_CAP_USD: ${STUDIO_MONTHLY_CAP_USD:-}
+      STUDIO_SHUTDOWN_GRACE_SECONDS: ${STUDIO_SHUTDOWN_GRACE_SECONDS:-45}
+      STUDIO_JOB_LEASE_SECONDS: ${STUDIO_JOB_LEASE_SECONDS:-60}
+      STUDIO_JOB_HEARTBEAT_SECONDS: ${STUDIO_JOB_HEARTBEAT_SECONDS:-10}
+      STUDIO_JOB_SWEEP_SECONDS: ${STUDIO_JOB_SWEEP_SECONDS:-15}
       STUDIO_RENDER_URL: ${STUDIO_RENDER_URL:-http://render-worker:8090}
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
       STUDIO_GEMINI_IMAGE_MODEL: ${STUDIO_GEMINI_IMAGE_MODEL:-}
@@ -337,6 +350,12 @@ services:
         condition: service_healthy
       pgbouncer:
         condition: service_healthy
+      # Not needed to start. Compose stops a service before what it depends on, so these two
+      # stay up while running work ends.
+      object-store:
+        condition: service_started
+      render-worker:
+        condition: service_started
     healthcheck:
       # Liveness, not readiness: probe /livez, which returns 200 as soon as the
       # process can serve and performs NO blocking probes. /health additionally
@@ -387,6 +406,8 @@ services:
       RENDER_WORKER_API_KEY: ${RENDER_WORKER_API_KEY:-CHANGE_ME_local_dev_render_worker_key_32chars}
       RENDER_TIMEOUT_SECONDS: ${RENDER_TIMEOUT_SECONDS:-1800}
       RENDER_THREADS: ${RENDER_THREADS:-2}
+      # Renders that may wait while one is running.
+      RENDER_QUEUE: ${RENDER_QUEUE:-4}
       # Test-pattern clips for STUDIO_MEDIA_PROVIDER=sample.
       RENDER_SAMPLE_CLIPS: ${RENDER_SAMPLE_CLIPS:-}
       RENDER_MAX_INPUT_BYTES: ${RENDER_MAX_INPUT_BYTES:-1500000000}
@@ -580,7 +601,8 @@ services:
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz', timeout=2).read()",
+          # Liveness: /readyz follows the gateway, the database and Redis.
+          "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2).read()",
         ]
       interval: 10s
       timeout: 3s

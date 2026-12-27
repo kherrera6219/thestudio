@@ -1,7 +1,7 @@
 # theStudio — Error Codes
 
 Document number: TS-3.05
-Document version: 2.1
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, operators, and support
@@ -21,9 +21,12 @@ no studio code raises yet.
 | 409 | `ProductionError` on a step that the production's status doesn't allow (for example a script before the brief locks, a shoot before an over-cap estimate is approved) | text | Do the earlier step first |
 | 409 | `SpendRefused` | `{"status": "over_cap", "scope": "production" \| "monthly", "message": …}` | Raise the production's cap or `STUDIO_MONTHLY_CAP_USD` |
 | 409 | `GenerationBlocked` (rights check refused the prompt) | `{"status": "rights_blocked", "rights_review": …}` | Change the shot so it names no real person, character, brand or lyric |
+| 409 | `/stop` while nothing runs on the production | text | Nothing to do |
+| 409 | A person stopped the step while its request was open (`job_stop.StopRequested`), such as writing the script | "stopped, as you asked; …" | Start it again when you are ready |
 | 422 | `GenerationEscalated` (provider refused the prompt and its rewrite) | `{"status": "escalated", "refusals": […], "prompts": […]}` | Rewrite the shot yourself or drop it |
 | 502 | `ProviderError` from a media provider, `RenderFailed` from the render worker | text | Check the provider or render worker log; run the step again |
 | 503 | `StorageUnavailable` (object store), `RenderUnavailable` (render worker down), or no provider key | text | Check `/health`, start the missing service or add the key in the vault |
+| 503 | The orchestrator is shutting down | text | Start the step again when it is back |
 
 Running `/produce` again after a 502 or 503 is safe: finished shots and passes are
 skipped. It may cost money again: a paid call is free only when it was never sent or the
@@ -35,7 +38,8 @@ Any other failure after sending counts at its estimate, or at its price when tha
 
 The render worker (internal only) answers 401 without its key, 413 when inputs exceed
 `RENDER_MAX_INPUT_BYTES`, 422 for a bad timeline (`SpecError`), missing or non-media
-inputs, and 503 when FFmpeg is missing. The orchestrator turns these into `RenderFailed`
+inputs, 409 for a render that was cancelled, 503 when FFmpeg is missing, and 503 with
+`Retry-After` when too many renders wait (the orchestrator asks again). The orchestrator turns these into `RenderFailed`
 or `RenderUnavailable`.
 
 ## Structured error codes

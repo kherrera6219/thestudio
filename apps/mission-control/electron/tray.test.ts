@@ -44,6 +44,10 @@ describe("tray menu", () => {
     const stopped = buildTrayTemplate("stopped", null, false, actions());
     expect(item(stopped, "Start studio").enabled).toBe(true);
     expect(item(stopped, "Stop studio").enabled).toBe(false);
+    const recovering = buildTrayTemplate("recovering", null, false, actions());
+    expect(recovering[0].label).toBe("Studio reconnecting…");
+    expect(item(recovering, "Start studio").enabled).toBe(true);
+    expect(item(recovering, "Stop studio").enabled).toBe(true);
   });
 
   it("disables lifecycle actions while one is in progress", () => {

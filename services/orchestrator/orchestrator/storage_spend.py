@@ -1,4 +1,4 @@
-"""storage_spend.py — theStudio spend reservations (V016, V019, V021, build-out PR 6).
+"""storage_spend.py — theStudio spend reservations (V016, V019, V021, V022, build-out PR 6).
 
 A generation job reserves its expected cost before it calls a provider and
 settles with the actual cost after (``storage_productions.record_asset`` with a
@@ -8,7 +8,8 @@ provider certainly billed nothing; a job sent and lost settles at its estimate.
 reservations count against both the production's cap and the studio-wide
 monthly cap (``STUDIO_MONTHLY_CAP_USD``), so jobs running in parallel cannot
 overspend either. Text calls (writing, review, the Producer chat) reserve and
-settle the same way (``reserve_text``, ``settle_text``). Reservations are serialized with one transaction-scoped
+settle the same way (``reserve_text``, ``settle_text``). Work done by a job
+(``storage_jobs``) reserves only while the job is held and nobody pressed Stop. Reservations are serialized with one transaction-scoped
 advisory lock, which is cheap at the studio's job rate.
 """
 
@@ -20,7 +21,8 @@ import os
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from . import sample_mode
+from . import job_stop, sample_mode
+from .job_fence import check_held
 from .settings import Settings
 from .storage_core import get_connection
 from .studio import production_records as pr
@@ -64,6 +66,11 @@ def monthly_cap() -> float | None:
         return value
     LOGGER.warning("%s is not an amount in USD; nothing is generated until it is", MONTHLY_CAP_ENV)
     return 0.0
+
+
+def lock_spend(cur: Any) -> None:
+    """Hold the spend record until the caller's transaction ends."""
+    cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
 
 
 def _num(value: Any) -> float:
@@ -125,7 +132,8 @@ def _reserve(
     month_cap = cap_usd if cap_usd is not None else monthly_cap()
     period = current_period()
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
+        lock_spend(cur)
+        job = check_held(cur)
         if production_id is not None:
             _check_production_cap(cur, production_id, amount, any_status=any_status)
         if month_cap is not None:
@@ -140,8 +148,9 @@ def _reserve(
         cur.execute(
             """
                 INSERT INTO studio_spend_reservations
-                    (reservation_id, production_id, purpose, amount_usd, period)
-                VALUES (%s, %s, %s, %s, %s)
+                    (reservation_id, production_id, purpose, amount_usd, period, job_id,
+                     submission_tracked)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """,
             (
                 reservation_id,
@@ -149,6 +158,9 @@ def _reserve(
                 pr.clean_text(purpose, 60) or "generation",
                 amount,
                 period,
+                job.job_id if job else None,
+                # Text calls (``any_status``) do not record when they are sent.
+                not any_status,
             ),
         )
     return {
@@ -227,7 +239,10 @@ def settle_text(settings: Settings, reservation_id: str, actual_usd: float) -> b
 
 
 def mark_submitted(settings: Settings, reservation_id: str, provider: str) -> bool:
-    """Record that a paid job is about to be sent. Returns False if the reservation is closed.
+    """Record that a paid job is about to be sent.
+
+    Returns False, and nothing may be sent, if the reservation is closed or its job is no
+    longer held. Raises ``job_stop.StopRequested`` if a person asked the job to stop.
 
     A second order on the same reservation (a rewritten prompt) replaces the first, which
     has ended by then.
@@ -238,10 +253,30 @@ def mark_submitted(settings: Settings, reservation_id: str, provider: str) -> bo
                 UPDATE studio_spend_reservations
                 SET submitted_at = clock_timestamp(), provider = %s, provider_job_id = NULL
                 WHERE reservation_id = %s AND status = 'reserved'
+                  AND (job_id IS NULL OR EXISTS (
+                      SELECT 1 FROM studio_jobs j
+                      WHERE j.job_id = studio_spend_reservations.job_id
+                        AND j.status = 'running' AND j.lease_until > clock_timestamp()
+                        AND j.stop_requested_at IS NULL
+                      FOR SHARE  -- a stop is either seen here, or comes after the order
+                  ))
                 """,
             (pr.clean_text(provider, 60), reservation_id),
         )
-        return bool(cur.rowcount == 1)
+        if cur.rowcount == 1:
+            return True
+        cur.execute(
+            """
+                SELECT 1 FROM studio_jobs j
+                JOIN studio_spend_reservations r ON r.job_id = j.job_id
+                WHERE r.reservation_id = %s AND r.status = 'reserved'
+                  AND j.status = 'running' AND j.stop_requested_at IS NOT NULL
+                """,
+            (reservation_id,),
+        )
+        if cur.fetchone() is not None:
+            raise job_stop.refuse()
+        return False
 
 
 def save_provider_job(settings: Settings, reservation_id: str, provider_job_id: str) -> bool:
@@ -323,9 +358,52 @@ def settle_without_asset(
         return True
 
 
-# A job holds its reservation for at most this long: the longest provider poll
-# (about ten minutes) plus storing and recording, with room to spare.
+# Work without a job (the Producer chat, a single generation) holds its reservation for at
+# most this long: the longest provider poll (about ten minutes) plus storing and recording,
+# with room to spare. A job's reservations close with the job, not by age.
 INTERRUPTED_AFTER_S: Final[int] = 30 * 60
+
+# Whether the provider billed lost work is unknown, so it settles at the reserved amount and
+# the caps stay on the safe side. Only a reservation that proves nothing was sent is free.
+_CLOSE_LOST: Final[str] = """
+    UPDATE studio_spend_reservations r
+    SET status = CASE WHEN submission_tracked AND submitted_at IS NULL
+                      THEN 'released' ELSE 'settled' END,
+        actual_usd = CASE WHEN submission_tracked AND submitted_at IS NULL
+                          THEN 0 ELSE amount_usd END,
+        settled_at = NOW(),
+        purpose = LEFT(purpose || CASE WHEN submission_tracked AND submitted_at IS NULL
+                                       THEN ' (interrupted; never sent)'
+                                       ELSE ' (interrupted; counted as reserved)' END, 200)
+    WHERE status = 'reserved' AND {which}
+    RETURNING production_id, actual_usd
+"""
+
+
+def _close_lost(cur: Any, which: str, params: tuple[Any, ...]) -> int:
+    """Close open reservations and charge their productions. Needs the spend lock."""
+    cur.execute(_CLOSE_LOST.format(which=which), params)
+    closed = cur.fetchall()
+    charged: dict[str, float] = {}
+    for pid, amount in closed:
+        if pid is not None:  # studio work outside a production: the monthly total has it
+            charged[pid] = charged.get(pid, 0.0) + _num(amount)
+    for pid, amount in charged.items():
+        if amount > 0:
+            cur.execute(
+                """
+                    UPDATE productions
+                    SET cost_actual_usd = cost_actual_usd + %s, updated_at = NOW()
+                    WHERE production_id = %s
+                    """,
+                (amount, pid),
+            )
+    return len(closed)
+
+
+def close_reservations(cur: Any, job_id: str) -> int:
+    """Close what a job that ended or died left open (``storage_jobs``)."""
+    return _close_lost(cur, "job_id = %s", (job_id,))
 
 
 def settle_interrupted(
@@ -334,56 +412,41 @@ def settle_interrupted(
     production_id: str | None = None,
     older_than_s: int = INTERRUPTED_AFTER_S,
 ) -> int:
-    """Close reservations left open by a job that died (restart, crash).
+    """Close reservations left open by work that died (restart, crash).
 
-    Nothing settles or releases those reservations, so they would count
-    against both caps forever. Whether the provider billed the lost job is
-    unknown, so each one settles at its reserved amount: the caps stay on the
-    safe side and the spend record says why. Takes still marked running from
-    the same time are marked failed. Returns how many reservations closed.
+    Nothing settles or releases those reservations, so they would count against both caps
+    forever. A running job's reservations are left alone however old they are: they close
+    with the job. Takes still marked running from the same time are marked failed. Returns
+    how many reservations closed.
     """
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK_KEY,))
-        cur.execute(
-            """
-                UPDATE studio_spend_reservations
-                SET status = 'settled', actual_usd = amount_usd, settled_at = NOW(),
-                    purpose = LEFT(purpose || ' (interrupted; counted as reserved)', 200)
-                WHERE status = 'reserved'
-                  AND created_at < NOW() - make_interval(secs => %s)
-                  AND (%s::text IS NULL OR production_id = %s)
-                RETURNING production_id, amount_usd
-                """,
+        lock_spend(cur)
+        closed = _close_lost(
+            cur,
+            """created_at < NOW() - make_interval(secs => %s)
+               AND (%s::text IS NULL OR production_id = %s)
+               AND NOT EXISTS (
+                   SELECT 1 FROM studio_jobs j WHERE j.job_id = r.job_id AND j.status = 'running'
+               )""",
             (older_than_s, production_id, production_id),
         )
-        closed = cur.fetchall()
-        charged: dict[str, float] = {}
-        for pid, amount in closed:
-            if pid is None:
-                continue  # studio work outside a production: the monthly total has it
-            charged[pid] = charged.get(pid, 0.0) + _num(amount)
-        for pid, amount in charged.items():
-            if amount > 0:
-                cur.execute(
-                    """
-                        UPDATE productions
-                        SET cost_actual_usd = cost_actual_usd + %s, updated_at = NOW()
-                        WHERE production_id = %s
-                        """,
-                    (amount, pid),
-                )
         cur.execute(
             """
-                UPDATE production_takes
+                UPDATE production_takes t
                 SET status = 'failed', updated_at = NOW(),
                     review_notes = COALESCE(review_notes || ' ', '') || '(interrupted)'
                 WHERE status = 'running'
                   AND updated_at < NOW() - make_interval(secs => %s)
                   AND (%s::text IS NULL OR production_id = %s)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM studio_jobs j
+                      WHERE j.production_id = t.production_id AND j.status = 'running'
+                        AND t.created_at >= j.started_at
+                  )
                 """,
             (older_than_s, production_id, production_id),
         )
-    return len(closed)
+    return closed
 
 
 def spend_summary(settings: Settings, period: str | None = None) -> dict[str, Any]:

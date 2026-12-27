@@ -13,10 +13,18 @@ import dataclasses
 import functools
 import logging
 import os
+import random
 from typing import Any, Final, Literal
 
+from . import (
+    job_stop,
+    storage_spend,
+    studio_generation,
+    studio_jobs,
+    studio_references,
+    work_pools,
+)
 from . import storage_productions as sp
-from . import storage_spend, studio_generation, studio_jobs, studio_references
 from .studio import routing
 from .studio import shoot as plan
 from .studio.direction import directed_brief
@@ -33,6 +41,11 @@ LOGGER = logging.getLogger(__name__)
 
 ROUTES_ENV: Final[str] = "STUDIO_VIDEO_ROUTES"
 COMPARE_ENV: Final[str] = "STUDIO_COMPARE_TAKES"
+
+# Between two attempts at a shot: a random pause up to this long, on top of the time the
+# provider asks for. If it asks for more than the maximum, the shot stops trying it.
+RETRY_PAUSE_S: Final[float] = 4.0
+MAX_ASKED_WAIT_S: Final[float] = 120.0
 
 # How one model's attempts at a shot ended. "stop" ends the whole shoot.
 Outcome = Literal["ok", "failed", "decision", "stop"]
@@ -75,6 +88,16 @@ class _Shot:
     route: routing.ShotRoute
     media: MediaRequest
     references: list[dict[str, Any]]
+    retry_after_s: float | None = None  # what the provider asked for when it last failed
+
+
+async def stopped_within(stop: asyncio.Event, seconds: float) -> bool:
+    """Wait, but no longer than until ``stop`` is set. True: it was."""
+    try:
+        await asyncio.wait_for(stop.wait(), timeout=seconds)
+    except TimeoutError:
+        return False
+    return True
 
 
 class TakeRunner:
@@ -112,8 +135,21 @@ class TakeRunner:
         }
 
     async def film(self, shots: list[dict[str, Any]]) -> None:
-        """Film every shot. An error in one stops the rest from starting; running clips finish."""
-        await asyncio.gather(*(self._guarded(shot) for shot in shots))
+        """Film every shot. An error in one stops the rest from starting; running clips finish.
+
+        A person's Stop does the same.
+        """
+        signal = job_stop.current_stop.get()
+        watch = asyncio.create_task(self._stop_with(signal)) if signal else None
+        try:
+            await job_stop.all_done(*(self._guarded(shot) for shot in shots))
+        finally:
+            if watch is not None:
+                watch.cancel()
+
+    async def _stop_with(self, signal: job_stop.StopSignal) -> None:
+        await signal.wait()
+        self._stop.set()
 
     async def _guarded(self, shot: dict[str, Any]) -> None:
         """An unexpected error ends one shot and stops the shoot.
@@ -179,7 +215,7 @@ class TakeRunner:
             ),
         )
         refs = plan.shot_references(raw, self._references)
-        loaded = await asyncio.to_thread(studio_references.loaded_references, self._settings, refs)
+        loaded = await work_pools.media(studio_references.loaded_references, self._settings, refs)
         if lost := studio_references.unloaded(refs, loaded):
             # Filming now would pay for a clip without the look it was planned with.
             self._stop.set()
@@ -211,7 +247,19 @@ class TakeRunner:
             outcome = await self._one_take(shot, provider, attempt, alternate=alternate)
             if outcome is not None:
                 return outcome
+            if attempt < self._max_attempts and not await self._pause(shot, provider, attempt):
+                break
         return "failed"
+
+    async def _pause(self, shot: _Shot, provider: str, attempt: int) -> bool:
+        """Wait before the next attempt. False: do not make one."""
+        asked = shot.retry_after_s or 0.0
+        if asked > MAX_ASKED_WAIT_S:
+            note = f"{provider} asks to wait {asked:.0f} s before another try, so it was not tried"
+            self._note_failure(shot, provider, attempt, note)
+            return False
+        pause = asked + random.uniform(0.0, RETRY_PAUSE_S)  # nosec B311 - only spreads load
+        return not await stopped_within(self._stop, pause)
 
     async def _one_take(
         self, shot: _Shot, provider: str, attempt: int, *, alternate: bool
@@ -230,6 +278,10 @@ class TakeRunner:
                 metadata={"take_id": take["take_id"]},
                 owner=STUDIO_ROSTER_BY_ID[shot.route.specialist_id].short_code,
             )
+        except job_stop.StopRequested:
+            await self._fail_take(take, "stopped before it was sent")
+            self._stop.set()
+            return "stop"
         except storage_spend.SpendRefused as exc:
             await self._fail_take(take, f"stopped at cap: {exc}")
             self._report.stop_reason = str(exc)
@@ -249,6 +301,7 @@ class TakeRunner:
         except (ProviderError, studio_jobs.StorageUnavailable) as exc:
             await self._fail_take(take, str(exc)[:500])
             self._note_failure(shot, provider, attempt, str(exc))
+            shot.retry_after_s = getattr(exc, "retry_after_s", None)
             return self._after_loss(shot, provider, exc, alternate=alternate)
         except Exception as exc:
             await self._fail_take(take, type(exc).__name__)

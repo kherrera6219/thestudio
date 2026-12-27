@@ -201,7 +201,8 @@ export function overallProgress(step: StartupStepId, fraction = 0): number {
   return Math.round(start + (end - start) * bounded);
 }
 
-export type FactoryHealth = "running" | "starting" | "stopped" | "unreachable";
+/** "recovering": the services run, but the database or Redis does not answer right now. */
+export type FactoryHealth = "running" | "starting" | "recovering" | "stopped" | "unreachable";
 
 /** Tray wording for a health state. */
 export function healthLabel(health: FactoryHealth): string {
@@ -210,6 +211,8 @@ export function healthLabel(health: FactoryHealth): string {
       return "Studio running";
     case "starting":
       return "Studio starting…";
+    case "recovering":
+      return "Studio reconnecting…";
     case "stopped":
       return "Studio stopped";
     default:

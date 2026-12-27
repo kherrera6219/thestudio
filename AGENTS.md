@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.9
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -37,7 +37,8 @@ Status: Canonical
 - **Keys.** Provider keys arrive per request in `vault`, are visible only to that request's
   model calls, and are never stored (not in `metadata_json`, not in Redis streams).
 - **Rendering.** `services/render-worker` runs FFmpeg on `render-net` (no route out). Media
-  rendering goes through it and nowhere else; never run FFmpeg in the orchestrator.
+  rendering goes through it and nowhere else; never run FFmpeg in the orchestrator. In the
+  worker, start tools through `render_worker/work.py`, so that a cancelled render ends them.
 - **Provenance.** Every master carries the provenance manifest and the embedded
   `ai_generated` tag (`studio/provenance.py`); delivery needs the approval gate. The render
   worker signs masters with C2PA Content Credentials when `deploy/c2pa` holds a signer
@@ -70,9 +71,22 @@ PR 10e.
   review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py` (with `studio_references.py`, `studio_takes.py`, `studio_jobs.py`), `studio_generation.py`, `studio_qc.py`,
   `studio_narration.py`, `studio_sound.py`, `studio_render.py`, `studio_package.py`,
   `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions/`.
-- **Storage:** `storage_productions.py`, `storage_spend.py`, `storage_changes.py`, `storage_benchmark.py`, `storage_knowledge.py`,
+- **Storage:** `storage_productions.py`, `storage_jobs.py`, `storage_spend.py`, `storage_changes.py`, `storage_benchmark.py`, `storage_knowledge.py`,
   `storage_agents.py` (heartbeats), on `storage_core.py`. `storage.py` re-exports core and
   agent heartbeats only. Production status moves follow `PRODUCTION_TRANSITIONS`.
+- **Outages:** `runtime.py` and `database_probe.py` keep `app.state.db_ready` and `redis_ready`
+  true to what answers now. Let `storage_core.DatabaseFailure` leave a route: `main.py` turns it
+  into a 503. Never repeat a write. Container health checks use liveness, never `/readyz`.
+- **Jobs:** all work on a production runs as a row in `studio_jobs` (V022), held by a lease
+  (`storage_jobs.py`, `job_keeper.py`). A route that changes a production or spends goes
+  through `claim`, `holding` or `start_run` in `routes/productions/_jobs.py`; never keep "is it
+  running" in memory. `storage_spend.reserve` refuses when the job was lost (`job_fence.py`).
+  A person's stop (V023, `job_stop.py`) reaches every phase: call `job_stop.check()` before new
+  work, wait with `job_stop.pause`, use `job_stop.all_done` instead of `asyncio.gather`, and
+  never catch `BaseException` without raising it again. A stop never cancels a sent order.
+  Never put keys in `request_json`. Lock order: jobs, spend, rows.
+- **Threads:** `asyncio.to_thread` is for database calls; use `work_pools.media` for media
+  files and `work_pools.maintenance` for work of minutes.
 - **Roster:** the 38 studio roles in `studio/roster.py` are the only roster
   (`agent_registry.active_roster()`, `find_agent()`). Each has a model tier
   (`STUDIO_MODEL_TIER`) and the build PR it comes online in (`ONLINE_IN_BUILD_PR`,

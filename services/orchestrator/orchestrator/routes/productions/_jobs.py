@@ -1,95 +1,137 @@
-"""Background jobs: one at a time per production, with failures kept on the production."""
+"""Background jobs: one at a time per production, with failures kept on the production.
+
+``storage_jobs`` holds who is working on what; ``job_keeper`` keeps this process's leases.
+"""
 
 from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any, cast
 
 from fastapi import HTTPException, Request
 
-from ... import storage_productions as sp
 from ... import (
+    job_keeper,
+    job_stop,
+    storage_jobs,
     studio_generation,
     studio_render,
 )
+from ... import storage_productions as sp
 from ...studio import changes
 from ...studio import production_records as pr
+from ._shared import call
 
 LOGGER = logging.getLogger(__name__)
 
 
-def busy_productions(app: Any) -> dict[str, str]:
-    """Which job holds each production right now (one at a time per production)."""
-    busy = getattr(app.state, "studio_busy", None)
-    if busy is None:
-        busy = {}
-        app.state.studio_busy = busy
-    return busy
+def refuse_when_closing(app: Any) -> None:
+    """Answer 503 for new work once the studio is shutting down."""
+    try:
+        job_keeper.keeper(app).refuse_when_closing()
+    except job_keeper.ShuttingDown as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-def claim(app: Any, pid: str, job: str) -> None:
+async def claim(
+    app: Any, pid: str, kind: str, request: dict[str, Any] | None = None
+) -> job_keeper.Held:
     """Hold the production for one job, or answer 409 if another job holds it.
 
-    Shoots, QC, production runs, renders, storyboards and media cleanup all
-    claim the same hold, so two of them can never generate (and pay for) the
-    same shots at once.
+    Shoots, QC, production runs, renders, storyboards and media cleanup all claim the same
+    hold, so two of them can never generate (and pay for) the same shots at once, not even
+    from two orchestrators on one database. ``request`` is kept with the job: never put keys
+    in it. 503 while the studio shuts down.
     """
-    maintenance = getattr(app.state, "maintenance_job", None)
-    if maintenance and maintenance["kind"] == "restore" and maintenance["status"] == "running":
-        raise HTTPException(status_code=409, detail="a backup is being restored; wait for it")
-    busy = busy_productions(app)
-    holder = busy.get(pid)
-    if holder is not None:
+    refuse_when_closing(app)
+    try:
+        return await job_keeper.keeper(app).claim(pid, kind, request)
+    except storage_jobs.JobBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+
+
+def working(app: Any, held: job_keeper.Held) -> AbstractAsyncContextManager[job_keeper.Held]:
+    """Do a claimed job inside this request; the hold ends with the block."""
+    return job_keeper.keeper(app).working(held, failure_message)
+
+
+@asynccontextmanager
+async def holding(app: Any, pid: str, kind: str) -> AsyncIterator[job_keeper.Held]:
+    """Claim the production, and hold it while the block runs. 409 when a person stops it."""
+    try:
+        async with working(app, await claim(app, pid, kind)) as held:
+            yield held
+    except job_stop.StopRequested:
         raise HTTPException(
-            status_code=409,
-            detail=f"the studio is already working on this production ({holder})",
-        )
-    busy[pid] = job
+            status_code=409, detail="stopped, as you asked; start it again when you are ready"
+        ) from None
 
 
-def release_claim(app: Any, pid: str, job: str) -> None:
-    busy = busy_productions(app)
-    if busy.get(pid) == job:
-        busy.pop(pid, None)
+async def running_kind(request: Request, pid: str) -> str | None:
+    """Which job holds the production right now, in this process or another."""
+    job = await call(request, storage_jobs.running_job, pid)
+    return job["kind"] if job else None
 
 
-def _claim_task(app: Any, pid: str, job: str, task: asyncio.Task[Any]) -> None:
-    """Keep the hold until a background job's task ends."""
-    task.add_done_callback(lambda _done: release_claim(app, pid, job))
-
-
-def _failure_message(exc: Exception) -> str:
+def failure_message(exc: Exception) -> str:
     """What the console says about a run that broke off.
 
     The studio's own errors are written for people. Any other error's text can be a bare
     key, or a connection string, so only its type is shown; the log has the rest.
     """
+    if isinstance(exc, _Reported):
+        return str(exc)
+    if isinstance(exc, HTTPException) and isinstance(exc.detail, str):
+        return exc.detail[:500]
     ours = type(exc).__module__.startswith("orchestrator.")
     if (ours or type(exc) in {LookupError, RuntimeError, ValueError}) and str(exc).strip():
         return str(exc)[:500]
     return f"an unexpected error ended the run ({type(exc).__name__}); the service log has details"
 
 
+class _Reported(Exception):
+    """A run broke off and the production says so."""
+
+    def __init__(self, failure: dict[str, Any]) -> None:
+        super().__init__(failure["error"])
+        self.failure = failure
+
+
 def in_background(
-    app: Any, pid: str, name: str, run: Callable[[], Any]
+    app: Any, held: job_keeper.Held, name: str, run: Callable[[], Any]
 ) -> asyncio.Task[dict[str, Any]]:
     """Run a claimed job; a failure is logged and kept on the production as ``metadata[name]``."""
+    pid = str(held.job.production_id)
 
-    async def _guarded() -> dict[str, Any]:
+    async def _logged() -> dict[str, Any]:
+        """The report is written while the job still runs, so nobody reads an older one."""
         try:
             return cast("dict[str, Any]", await run())
         except Exception as exc:
             LOGGER.exception("%s for %s failed", name, pid)
-            failure = {"status": "failed", "error": _failure_message(exc)}
+            failure = {"status": "failed", "error": failure_message(exc)}
             await asyncio.to_thread(
                 lambda: sp.update_production(app.state.settings, pid, metadata={name: failure})
             )
-            return failure
+            raise _Reported(failure) from exc
+
+    async def _guarded() -> dict[str, Any]:
+        try:
+            async with working(app, held):
+                return await _logged()
+        except _Reported as exc:
+            return exc.failure
+        except job_stop.StopRequested:
+            return {"status": "stopped"}
 
     task = asyncio.create_task(_guarded(), name=f"studio-{name}-{pid}")
-    _claim_task(app, pid, name, task)
+    # From here on a shutdown ends this task, not the request that started it.
+    held.task = task
     return task
 
 
@@ -102,27 +144,15 @@ def settle_notes_first(production: dict[str, Any]) -> None:
         )
 
 
-def shoot_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
-    tasks = getattr(app.state, "studio_shoots", None)
+def run_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
+    """The newest background task per production in this process (a task needs a reference).
+
+    Whether something runs is answered by ``storage_jobs``, never by this.
+    """
+    tasks = getattr(app.state, "studio_tasks", None)
     if tasks is None:
         tasks = {}
-        app.state.studio_shoots = tasks
-    return tasks
-
-
-def render_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
-    tasks = getattr(app.state, "studio_renders", None)
-    if tasks is None:
-        tasks = {}
-        app.state.studio_renders = tasks
-    return tasks
-
-
-def pipeline_tasks(app: Any) -> dict[str, asyncio.Task[Any]]:
-    tasks = getattr(app.state, "studio_pipelines", None)
-    if tasks is None:
-        tasks = {}
-        app.state.studio_pipelines = tasks
+        app.state.studio_tasks = tasks
     return tasks
 
 
@@ -136,13 +166,20 @@ def media_clients(vault: dict[str, str]) -> tuple[Any, Any]:
 
 
 async def start_run(
-    request: Request, pid: str, wait: bool, name: str, run: Callable[[], Any]
+    request: Request,
+    held: job_keeper.Held,
+    wait: bool,
+    name: str,
+    run: Callable[[], Any],
 ) -> dict[str, Any]:
-    tasks = pipeline_tasks(request.app)
-    claim(request.app, pid, name)
+    """Run a claimed job: to its end when ``wait``, otherwise in the background."""
+    pid = str(held.job.production_id)
     if wait:
         try:
-            report = await run()
+            async with working(request.app, held):
+                report = await run()
+        except job_stop.StopRequested:
+            report = {"status": "stopped"}
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
         except pr.ProductionError as exc:
@@ -151,8 +188,6 @@ async def start_run(
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except studio_render.RenderFailed as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
-        finally:
-            release_claim(request.app, pid, name)
         return {"production_id": pid, "running": False, **report}
-    tasks[pid] = in_background(request.app, pid, name, run)
+    run_tasks(request.app)[pid] = in_background(request.app, held, name, run)
     return {"production_id": pid, "running": True, "status": "started"}

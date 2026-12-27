@@ -38,6 +38,10 @@ import { CostPanel, CreativeRecordPanel, RunPanel, StatusSheetPanel } from "./si
 import { StageBar } from "./stage-bar";
 
 const RUN_POLL_MS = 5_000;
+// Somebody is waiting for it to stop.
+const STOP_POLL_MS = 1_500;
+// How the server answers a request whose work a person stopped.
+const STOPPED_ANSWER = "stopped, as you asked";
 
 function errorText(error: unknown, fallback: string): string {
   return operatorRecoveryMessage(error instanceof Error ? error.message : fallback);
@@ -54,6 +58,8 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   const [cap, setCap] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // The script was being written when Stop was pressed.
+  const [stopNote, setStopNote] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -79,7 +85,9 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   useLoadData(reload, { key: productionId });
 
   const status = production?.status ?? "";
-  const watching = status === "in_production" || run?.running === true;
+  const job = production?.running_job ?? null;
+  const watching = status === "in_production" || run?.running === true || job !== null;
+  const stopping = Boolean(job?.stop_requested_at);
 
   useEffect(() => {
     if (!watching) {
@@ -100,21 +108,28 @@ function ProductionDetail({ productionId }: { productionId: string }) {
       }
     };
     void tick();
-    const timer = window.setInterval(() => void tick(), RUN_POLL_MS);
+    const timer = window.setInterval(() => void tick(), stopping ? STOP_POLL_MS : RUN_POLL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [productionId, watching, reload]);
+  }, [productionId, watching, stopping, reload]);
 
   async function act(label: string, work: () => Promise<unknown>) {
     setBusy(label);
     setActionError(null);
+    setStopNote(false);
     try {
       await work();
       await reload();
     } catch (error) {
-      setActionError(errorText(error, "That step failed."));
+      const problem = errorText(error, "That step failed.");
+      if (problem.includes(STOPPED_ANSWER)) {
+        setStopNote(true);
+        await reload();
+      } else {
+        setActionError(problem);
+      }
     } finally {
       setBusy(null);
     }
@@ -138,8 +153,12 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   const creative = production.metadata.direction as StudioCreativePlan | undefined;
   const notesWaiting = status === "in_production" && run?.notes_waiting === true;
   const waiting = status === "in_production" && !running && !notesWaiting;
-  const waitingArt = waiting ? artDecisions(production.metadata.pipeline) : [];
-  const missing = waiting ? missingReferences(production.metadata.pipeline) : [];
+  // The studio went away in the middle of the last run, so what earlier runs reported is old.
+  const interrupted = waiting ? (production.interrupted_run ?? null) : null;
+  const stoppedRun = waiting ? (production.stopped_run ?? null) : null;
+  const deciding = waiting && !interrupted && !stoppedRun;
+  const waitingArt = deciding ? artDecisions(production.metadata.pipeline) : [];
+  const missing = deciding ? missingReferences(production.metadata.pipeline) : [];
 
   const produce = (redoReferences: string[] = [], filmWithout: string[] = []) =>
     act("produce", async () => {
@@ -165,6 +184,12 @@ function ProductionDetail({ productionId }: { productionId: string }) {
         <SystemMessage tone="critical" title="That step did not finish">
           {actionError}
           <OperatorAuthErrorAction error={actionError} />
+        </SystemMessage>
+      )}
+
+      {stopNote && (
+        <SystemMessage tone="info" title="Stopped">
+          The unfinished script was not kept. Write it again when you are ready.
         </SystemMessage>
       )}
 
@@ -194,6 +219,8 @@ function ProductionDetail({ productionId }: { productionId: string }) {
               running={running}
               stopped={run !== null && !running}
               notesWaiting={notesWaiting}
+              interrupted={interrupted}
+              stoppedRun={stoppedRun}
               waitingArt={waitingArt}
               missing={missing}
               cap={cap ?? ""}
@@ -201,6 +228,7 @@ function ProductionDetail({ productionId }: { productionId: string }) {
               onScript={() => void act("script", () => writeStudioScript(productionId))}
               onApprove={(capUsd) => void act("approve", () => approveStudioEstimate(productionId, capUsd))}
               onProduce={(redo, without) => void produce(redo, without)}
+              onStop={reload}
             />
             <ShotBoard
               productionId={productionId}

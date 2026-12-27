@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.8
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -13,7 +13,7 @@ The orchestrator modules outside the studio layer and storage. The studio layer 
 
 ## `migrations.py` and `migrations/`
 
-Plain SQL migrations, `V001_…sql` to `V021_…sql`, applied in version order at startup by
+Plain SQL migrations, `V001_…sql` to `V023_…sql`, applied in version order at startup by
 `apply_migrations(settings, connect=…)` (called from `storage_core.ensure_db_schema`):
 
 1. Connect straight to PostgreSQL (`MIGRATION_POSTGRES_URL`), not through PgBouncer.
@@ -43,6 +43,19 @@ constant time), checks the roles (403 if none match) and returns an `AuthContext
   and the profile on the Agents page, which adds the role's `studio/project_guidance.py` lines.
 - `agent_integrations.py`: the snapshot behind `/v1/operations/agent-integrations`: each
   role's text model (by tier), provider and model counts, protocol lanes and persona.
+
+## `job_keeper.py`, `job_fence.py`, `job_stop.py`, `work_pools.py`
+
+- `job_keeper.py`: `JobKeeper` claims, renews and ends the jobs of this process, closes those of
+  a process that is gone, and lets running work end on SIGTERM. See
+  [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md#lifespan).
+- `job_fence.py`: `current_job`, the job the running code belongs to, and the check that it is
+  still held.
+- `job_stop.py`: what a person's stop means to the running code. `check()` goes before anything
+  new starts, `pause()` replaces a long `asyncio.sleep`, `unless_stopped()` wraps work that a
+  stop cancels at once, and `all_done()` replaces `asyncio.gather`, so nothing runs on alone.
+  `StopRequested` is a `BaseException`: `except Exception` cannot mistake it for a failure.
+- `work_pools.py`: the threads for database calls, media files and maintenance.
 
 ## `heartbeat_service.py`
 

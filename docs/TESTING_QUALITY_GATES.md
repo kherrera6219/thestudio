@@ -1,7 +1,7 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
@@ -48,13 +48,16 @@ npm run gen:api       # after changing gateway routes; CI fails if the types dri
 Storage tests need PostgreSQL 16. Run as a non-root user and the fixture starts one with
 `initdb`; otherwise set `STUDIO_PG_TEST_DSN` in `key=value` form
 (`host=... port=... user=postgres dbname=postgres`). Render tests need `ffmpeg` on `PATH`.
-`tests/services/test_idea_to_master.py` takes an idea to a finished film in sample mode; in CI it
+`tests/services/test_live_job_recovery.py` kills and stops a real orchestrator during a sample shoot,
+starts it again and finishes the film (about 40 s).
+`test_stop_button.py` stops a film in every phase and compares the ledger with the bill of a
+fake provider; `test_render_cancel.py` looks for the FFmpeg processes themselves. `tests/services/test_idea_to_master.py` takes an idea to a finished film in sample mode; in CI it
 fails, and does not skip, when PostgreSQL or FFmpeg is missing.
 
 ## Live sample film
 
 Every night `live-stack-gate.yml` starts the containers in sample mode, without any AI key, and
-makes three films. To run the same tests, put these in `.env` and start the stack:
+makes four films. To run the same tests, put these in `.env` and start the stack:
 `STUDIO_MEDIA_PROVIDER=sample`, `RENDER_SAMPLE_CLIPS=1`, `STUDIO_ALLOW_SAMPLE_APPROVAL=1`.
 
 ```bash
@@ -66,6 +69,7 @@ INTERNAL_SERVICE_API_KEY=<the stack's key> npm run test:e2e:live   # nothing is 
 
 - One test kills and restarts the orchestrator during the shoot, then carries on as a user
   would. Every picture and clip made before must still be there and not be made again.
+  Another presses Stop and then carries on.
   `LIVE_ORCHESTRATOR_RESTART_COMMAND` replaces the default `docker compose ... restart -t 0`.
 - On a stack that is not in sample mode the tests stop before the first call that costs money.
 - The workflow keeps the films and the Playwright report for 5 days.

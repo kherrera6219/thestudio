@@ -1,7 +1,7 @@
 # LLM Delegation Layer
 
 Document number: TS-4.04
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, Architects
@@ -68,7 +68,11 @@ Provider keys come from the console vault for the call when present
 3. **Circuit breaker.** If the primary provider's circuit is open, go straight to the
    fallback provider.
 4. **Call and retry.** `_post_with_retry` retries 429, 5xx and connection errors up to
-   `LLM_MAX_RETRIES` (3) with backoff, honouring `Retry-After`. Read timeouts are not
+   `LLM_MAX_RETRIES` (3) times. The pauses are random, up to a limit that starts at
+   `LLM_RETRY_BASE_SECONDS` and doubles. A wait the provider names (`Retry-After` as seconds
+   or a date, or Google's `RetryInfo`) is always kept; if it is longer than what is left of
+   `LLM_RETRY_BUDGET_SECONDS` (120), the call stops at once and the log says how long the
+   provider asked for. Read timeouts are not
    retried. On 429 it also sends a Protocol Rho traffic-control message that
    the orchestrator logs. A reply cut off at the output limit is not a provider failure and
    does not count toward opening the circuit.

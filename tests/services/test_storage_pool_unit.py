@@ -136,7 +136,9 @@ def test_init_connection_pool_passes_configured_sizes(monkeypatch):
     assert captured["min_size"] == 3
     assert captured["max_size"] == 7
     assert captured["max_waiting"] == 20
-    assert captured["timeout"] == 30
+    assert captured["timeout"] == 5
+    assert captured["reconnect_timeout"] == 5
+    assert captured["check"] is storage_core.check_answers
 
 
 def test_init_connection_pool_is_idempotent(monkeypatch):

@@ -29,7 +29,7 @@ from typing import Any, Final
 
 from shared_runtime.atomic_io import atomic_write_json
 
-from . import object_store
+from . import object_store, storage_jobs
 from .settings import Settings
 from .storage_core import db_connect
 
@@ -145,7 +145,7 @@ def _check_fits(cur: Any, database: dict[str, Any]) -> dict[str, list[str]]:
             raise BackupError(
                 f"this backup does not fit this version of theStudio (table {item['table']})"
             )
-    if "production_ref" not in known.get(_SPEND, []):
+    if "job_id" not in known.get(_SPEND, []) or "studio_jobs" not in known:
         raise BackupError("theStudio has not finished updating its data; restore after that")
     return known
 
@@ -242,6 +242,7 @@ def _load_database(settings: Settings, folder: Path, database: dict[str, Any]) -
         # Nothing may be spent between setting the spend record aside and emptying it.
         cur.execute(f"LOCK TABLE {_columns(list(known))} IN ACCESS EXCLUSIVE MODE")
         _keep_spend(cur, known[_SPEND])
+        storage_jobs.keep_maintenance(cur)
         cur.execute(f"TRUNCATE {_columns(list(known))}")
         for item in database["tables"]:
             statement = (
@@ -251,6 +252,7 @@ def _load_database(settings: Settings, folder: Path, database: dict[str, Any]) -
                 for block in _blocks(folder / f"{item['table']}.copy"):
                     copy.write(block)
         _merge_spend(cur, known[_SPEND])
+        storage_jobs.after_restore(cur)
         _move_counters(cur, known)
 
 

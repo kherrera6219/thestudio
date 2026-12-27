@@ -17,13 +17,15 @@ import json
 import logging
 import os
 import tempfile
+import time
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
-from . import sample_mode
+from . import job_stop, sample_mode, work_pools
 from . import storage_productions as sp
+from .http_outcomes import asked_wait_seconds
 from .studio import activity, art, edit, episode, feature, provenance, routing
 from .studio import shoot as shoot_rules
 from .studio.brief import normalize_brief
@@ -36,6 +38,12 @@ RENDER_URL_ENV = "STUDIO_RENDER_URL"
 RENDER_KEY_ENV = "RENDER_WORKER_API_KEY"
 # The Colorist evens out color drift between shots of one place; set to 0 to turn it off.
 COLOR_MATCH_ENV = "STUDIO_COLOR_MATCH"
+
+
+# How long a film waits while others are rendered. A long film takes up to half an hour.
+MAX_TURN_WAIT_S = 4 * 3600.0
+# The worker kills FFmpeg and clears the files within five seconds.
+DELETE_TIMEOUT_S = 10.0
 
 
 class RenderUnavailable(RuntimeError):
@@ -94,7 +102,8 @@ class HttpRenderClient:
 
         Neither side holds the whole film: inputs go one file at a time (``load``
         reads one asset), and the master streams to ``out_path``. The job is
-        removed afterwards, whatever happened.
+        removed afterwards, whatever happened. While another film has the worker, this
+        one asks again.
         """
         import httpx
 
@@ -108,16 +117,17 @@ class HttpRenderClient:
                 job = f"{self.base_url}/jobs/{opened.json()['job_id']}"
                 try:
                     for name, uri in sources.items():
-                        data = await asyncio.to_thread(load, uri)
+                        data = await work_pools.media(load, uri)
                         sent = await client.put(
                             f"{job}/inputs/{name}", content=data, headers=headers
                         )
                         _raise_for(sent)
-                    rendered = await client.post(
-                        f"{job}/render", json={"spec": spec}, headers=headers
+                    answer_s = float(opened.json().get("render_answer_s") or self.timeout_s)
+                    result = await _in_turn(
+                        lambda: client.post(
+                            f"{job}/render", json={"spec": spec}, headers=headers, timeout=answer_s
+                        )
                     )
-                    _raise_for(rendered)
-                    result = rendered.json()
                     digest = hashlib.sha256()
                     async with client.stream("GET", f"{job}/master", headers=headers) as response:
                         if response.status_code >= 400:
@@ -129,10 +139,11 @@ class HttpRenderClient:
                                 digest.update(chunk)
                     if result.get("sha256") and result["sha256"] != digest.hexdigest():
                         raise RenderFailed("the downloaded master does not match the rendered one")
-                    return cast("dict[str, Any]", result)
+                    return result
                 finally:
+                    # Cancelled (a stop, a shutdown), this also ends the worker's FFmpeg.
                     try:
-                        await client.delete(job, headers=headers)
+                        await client.delete(job, headers=headers, timeout=DELETE_TIMEOUT_S)
                     except httpx.HTTPError:  # pragma: no cover - the worker sweeps old jobs
                         LOGGER.warning("could not remove render job %s", job)
         except httpx.HTTPError as exc:
@@ -153,6 +164,18 @@ class HttpRenderClient:
             raise RenderUnavailable(f"render worker unreachable: {exc}") from exc
         _raise_for(response)
         return cast("dict[str, Any]", response.json())
+
+
+async def _in_turn(ask: Callable[[], Awaitable[Any]]) -> dict[str, Any]:
+    """Ask for a render until it is this one's turn."""
+    until = time.monotonic() + MAX_TURN_WAIT_S
+    while True:
+        answer = await ask()
+        wait = asked_wait_seconds(answer) if answer.status_code == 503 else None
+        if wait is None or time.monotonic() + wait > until:
+            _raise_for(answer)
+            return cast("dict[str, Any]", answer.json())
+        await asyncio.sleep(wait)
 
 
 def _raise_for(response: Any) -> None:
@@ -317,10 +340,10 @@ async def _render_to_file(
     cache = cache if cache is not None else {}
     for name, uri in sources.items():
         if name not in cache:
-            data = await asyncio.to_thread(load_bytes, settings, uri)
+            data = await work_pools.media(load_bytes, settings, uri)
             cache[name] = base64.b64encode(data).decode("ascii")
     result = await client.render({"spec": spec, "inputs": {n: cache[n] for n in sources}})
-    await asyncio.to_thread(Path(path).write_bytes, base64.b64decode(result["master_b64"]))
+    await work_pools.media(Path(path).write_bytes, base64.b64decode(result["master_b64"]))
     return result
 
 
@@ -333,7 +356,7 @@ async def _store_manifest(
 ) -> dict[str, Any]:
     """Store the provenance manifest; return what the master's record says about it."""
     body = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
-    saved = await asyncio.to_thread(
+    saved = await work_pools.media(
         _put, settings, production_id, "provenance", body, "application/json", "json"
     )
     return {
@@ -354,7 +377,7 @@ async def _store_captions(
     """Store the captions as a file of their own; return its asset id."""
     if not captions:
         return None
-    saved = await asyncio.to_thread(
+    saved = await work_pools.media(
         _put,
         settings,
         production_id,
@@ -397,6 +420,7 @@ async def _render_master(
 ) -> dict[str, Any]:
     """Render, measure, label and store one master; return its summary."""
     production_id = production["production_id"]
+    job_stop.check()
     cues = edit.caption_cues(cut)
     spec = edit.render_spec(
         cut, platform, cues=cues, music=music, voice=voice, color_match=color_match_on()
@@ -414,8 +438,11 @@ async def _render_master(
     sources = {n: uri for n, uri in inputs.items() if n in names}
     with tempfile.TemporaryDirectory(prefix="studio-master-") as scratch:
         master_path = str(Path(scratch) / "master.mp4")
-        result = await _render_to_file(settings, client, spec, sources, cache, master_path)
-        stored = await asyncio.to_thread(
+        # A render costs nothing, so a stop does not wait for it.
+        result = await job_stop.unless_stopped(
+            _render_to_file(settings, client, spec, sources, cache, master_path)
+        )
+        stored = await work_pools.media(
             _put_file, settings, production_id, "master", master_path, "video/mp4", "mp4"
         )
     measurements = dict(result.get("measurements") or {})
@@ -560,6 +587,7 @@ async def _render_trailer(
     "RENDER_WRANGLER",
     "TECHNICAL_QC",
     "PACKAGER",
+    doing="cutting the film together",
 )
 async def run_render(
     settings: Any,

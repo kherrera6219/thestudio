@@ -343,6 +343,8 @@ def test_agent_heartbeat_loop_iteration(monkeypatch) -> None:
         ],
     )
 
+    monkeypatch.setattr(orchestrator_heartbeat.storage_jobs, "running_jobs", lambda _s: [])
+
     upsert_calls = []
 
     async def _mock_upsert(_app, payload, emit_stream_event):

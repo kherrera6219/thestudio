@@ -1,8 +1,8 @@
 # Role Heartbeats and Workload
 
 Document number: TS-4.08
-Document version: 2.1
-Last updated: 2026-12-23
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, Operators
 
@@ -36,7 +36,8 @@ A role is busy only while one of its steps runs. Every model call made as a role
 production step (generation jobs, narration, sound, edit, render, checks), is wrapped in
 `studio/activity.py`, which keeps the running steps in memory with their production id. A
 finished step still counts for 12 seconds so short calls are not missed between two
-heartbeats. The record is empty after a restart, like the work itself.
+heartbeats. Each process also writes the step and roles of its jobs to `studio_jobs` when it
+renews them (every 10 seconds), so work in another process shows too.
 
 `studio/roster.runs_as()` says how each role's job gets done, and the Agents page shows it:
 

@@ -75,7 +75,12 @@ class ProviderError(RuntimeError):
 
     Raised after an order went out, it leaves open whether the provider bills it, so the
     order counts at its estimate. Raise ``ProviderNotCharged`` when it certainly does not.
+    ``retry_after_s`` is how long the provider asks to be left alone, when it says so.
     """
+
+    def __init__(self, message: str, *, retry_after_s: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_s = retry_after_s
 
 
 class ProviderNotCharged(ProviderError):

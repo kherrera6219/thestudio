@@ -249,10 +249,10 @@ class GeminiMediaProvider:
             raise ProviderRefusal(text)
         if response.status_code == 404:
             raise error_for(
-                404,
+                response,
                 f"Google does not offer {self.model} (404). Check {MODEL_ENV[self.kind]}: {text}",
             )
-        raise error_for(response.status_code, f"Gemini answered {response.status_code}: {text}")
+        raise error_for(response, f"Gemini answered {response.status_code}: {text}")
 
     async def _interact(
         self, client: httpx.AsyncClient, request: MediaRequest, body: dict[str, Any]

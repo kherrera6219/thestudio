@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { DialogProvider } from "../../components/dialog-provider";
 import type { StudioChange, StudioChanges, StudioMaster, StudioMasters } from "../../lib/api-client";
 import { AT, master, production, shot } from "../../lib/test/fixtures";
 import { later, refuse, serve } from "../../lib/test/gateway";
@@ -56,7 +57,7 @@ function room(status: string, cuts: StudioMasters, routes: Parameters<typeof ser
     [`GET ${PATH}/changes`]: changes({ status }),
     ...routes,
   });
-  render(<ScreeningPage />);
+  render(<ScreeningPage />, { wrapper: DialogProvider });
   return server;
 }
 
@@ -340,6 +341,28 @@ describe("changes from the notes", () => {
     await act(() => vi.advanceTimersByTimeAsync(5_000));
     expect(await button("Approve")).toBeEnabled();
     expect(document.querySelector("video")).toHaveAttribute("src", expect.stringContaining("/m2/"));
+  });
+
+  it("stops the studio while it works on the changes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const job = { kind: "changes", step: "filming the shots", started_at: AT };
+    const server = room("in_production", sentBack, {
+      [`GET ${PATH}/changes`]: changes({ busy: "changes" }),
+      [`POST ${PATH}/stop`]: { ...job, stop_requested_at: AT, stop_now: false, waiting_for: 1 },
+    });
+    await user.click(await screen.findByRole("button", { name: "Paper Boat" }));
+    await user.click(await button("Stop"));
+    server.set(`GET ${PATH}`, production({ running_job: { ...job, stop_requested_at: AT, waiting_for: 2 } }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop" }));
+    expect(await button("Stop now")).toBeVisible();
+    expect(await screen.findByText(/Waiting for 2 jobs/)).toBeVisible();
+    server.set(`GET ${PATH}`, production({ running_job: { ...job, stop_requested_at: AT, waiting_for: 1 } }));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.getByText(/Waiting for one job/)).toBeVisible();
+    server.set(`GET ${PATH}/changes`, changes({ status: "in_production" }));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByText("The studio is working on it")).not.toBeInTheDocument();
   });
 
   it("points to the production when it is not finished", async () => {

@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.8
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -41,6 +41,10 @@ studio settings in the first section are read where they are used, at call time.
 | `ELEVENLABS_API_KEY` | empty | ElevenLabs key when no vault key is sent | `studio/providers/elevenlabs.py` |
 | `STUDIO_ELEVENLABS_SFX_MODEL` | `eleven_text_to_sound_v3` | Sound-effects model | same |
 | `STUDIO_ELEVENLABS_SFX_FORMAT`, `STUDIO_ELEVENLABS_BASE_URL` | provider defaults | Output format and endpoint | same |
+| `STUDIO_SHUTDOWN_GRACE_SECONDS` | 45 | How long running work may go on after the orchestrator is told to stop. Keep it 15 s under Compose's `stop_grace_period` (60 s) | `job_keeper.py` |
+| `STUDIO_JOB_LEASE_SECONDS` | 60 | How long a job counts as running without a sign of life from its process | `job_fence.py` |
+| `STUDIO_JOB_HEARTBEAT_SECONDS` | 10 | How often a process renews its jobs. Keep it well under the lease | `job_keeper.py` |
+| `STUDIO_JOB_SWEEP_SECONDS` | 15 | How often jobs of a process that is gone are closed | `job_keeper.py` |
 | `STUDIO_RENDER_URL` | set by Compose to `http://render-worker:8090` | Render worker address | `studio_render.py` |
 | `RENDER_WORKER_API_KEY` | placeholder in `.env.example` | Shared key between the orchestrator and the render worker | both |
 | `STUDIO_LIVE_MEDIA_TESTS` | unset | `1` runs the live provider tests (costs money) | tests |
@@ -67,7 +71,8 @@ show the idea; it proves that the studio works.
 
 | Env var | Default | What it does |
 |---|---|---|
-| `RENDER_TIMEOUT_SECONDS` | 1800 | Longest FFmpeg run |
+| `RENDER_TIMEOUT_SECONDS` | 1800 | Longest render, all its FFmpeg runs together. The orchestrator waits as long as the worker says |
+| `RENDER_QUEUE` | 4 | How many renders may wait while one is running. Further ones are told to ask again, and the orchestrator does so for up to 4 hours |
 | `RENDER_THREADS` | 2 | FFmpeg threads |
 | `RENDER_SAMPLE_CLIPS` | off | `1` turns on `POST /sample-clip`, the test-pattern clips of sample mode. Off, the route answers 404 |
 | `RENDER_MAX_INPUT_BYTES` | 1.5 GB | Largest single input file |
@@ -90,7 +95,8 @@ show the idea; it proves that the studio works.
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_TIMEOUT_SECONDS` | empty, `gpt-6.1-terrea`, 180 | OpenAI |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | empty, `claude-opus-5-5` | Anthropic |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama |
-| `LLM_MAX_RETRIES`, `LLM_RETRY_BASE_SECONDS` | see `.env.example` | Retries with backoff |
+| `LLM_MAX_RETRIES`, `LLM_RETRY_BASE_SECONDS` | see `.env.example` | Retries with random, growing pauses |
+| `LLM_RETRY_BUDGET_SECONDS` | 120 | No retry starts later than this after the first try |
 
 Details: [LLM_DELEGATION.md](LLM_DELEGATION.md).
 

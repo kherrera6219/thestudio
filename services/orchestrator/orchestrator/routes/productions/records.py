@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from ... import sample_mode
+from ... import sample_mode, storage_jobs
 from ... import storage_productions as sp
 from ...auth import AuthContext
 from ...studio import production_records as pr
@@ -139,7 +139,50 @@ async def get_production(
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
     scenes = await call(request, sp.get_shot_plan, pid)
-    return {**production, "scenes": scenes}
+    running, broken = await call(request, storage_jobs.production_jobs, pid)
+    return {
+        **production,
+        "scenes": scenes,
+        "running_job": running and await _running(request, running),
+        "interrupted_run": None if running else _ended(production, broken, "interrupted"),
+        "stopped_run": None if running else _ended(production, broken, "stopped"),
+    }
+
+
+async def _running(request: Request, job: dict[str, Any]) -> dict[str, Any]:
+    """What is running, and how a stop that was asked for stands."""
+    asked = job["stop_requested_at"]
+    return {
+        **{k: job[k] for k in ("kind", "step", "started_at", "stop_requested_at", "stop_now")},
+        "waiting_for": await call(request, storage_jobs.open_orders, job["job_id"]) if asked else 0,
+    }
+
+
+def _ended(
+    production: dict[str, Any], job: dict[str, Any] | None, how: str
+) -> dict[str, Any] | None:
+    """The last run when it was interrupted or stopped, while a person can carry on with it."""
+    if job is None or job["status"] != how:
+        return None
+    if production["status"] not in {"brief_locked", "in_production", "in_review"}:
+        return None
+    where = f" while {job['step']}" if job["step"] else ""
+    ended = {"kind": job["kind"], "step": job["step"], "at": job["finished_at"]}
+    if how == "interrupted":
+        return {
+            **ended,
+            "reason": job["error"],
+            "message": f"The last run was interrupted{where}: {job['error']}.",
+        }
+    return {
+        **ended,
+        "by": job["stop_requested_by"],
+        "requested_at": job["stop_requested_at"],
+        "now": job["stop_now"],
+        # Sent orders at that moment: kept, or lost and counted when it was stopped at once.
+        "open_orders": job["stop_open_orders"] or 0,
+        "message": f"The last run was stopped{where}. Carry on makes only what is missing.",
+    }
 
 
 @router.patch("/internal/productions/{production_id}")

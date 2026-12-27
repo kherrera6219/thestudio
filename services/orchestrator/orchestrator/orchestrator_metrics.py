@@ -25,6 +25,12 @@ REQUEST_LATENCY = _get_metric("orchestrator_http_request_duration_seconds") or H
     ("method", "path"),
 )
 
+DEPENDENCY_READY = _get_metric("orchestrator_dependency_ready") or Gauge(
+    "orchestrator_dependency_ready",
+    "Whether Redis and the database answered the last check (1) or not (0)",
+    ("dependency",),  # database | redis
+)
+
 LLM_FALLBACK_TOTAL = _get_metric("llm_fallback_total") or Counter(
     "llm_fallback_total",
     "Count of silent LLM fallbacks",

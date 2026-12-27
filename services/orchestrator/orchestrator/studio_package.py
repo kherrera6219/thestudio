@@ -14,8 +14,15 @@ import functools
 import logging
 from typing import Any
 
+from . import (
+    job_stop,
+    storage_spend,
+    studio_generation,
+    studio_jobs,
+    studio_references,
+    work_pools,
+)
 from . import storage_productions as sp
-from . import storage_spend, studio_generation, studio_jobs, studio_references
 from .studio import episode
 from .studio import shoot as plan_rules
 from .studio.direction import directed_brief
@@ -79,6 +86,7 @@ async def make_thumbnail(
     force: bool = False,
 ) -> dict[str, Any]:
     """Make (or keep) the production's thumbnail and say where it came from."""
+    job_stop.check()
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     if production is None:
         raise LookupError("production not found")
@@ -93,7 +101,7 @@ async def make_thumbnail(
     refs = plan_rules.shot_references(
         dict(shot or {}), studio_references.existing_references(assets)
     )
-    images = await asyncio.to_thread(studio_references.reference_images, settings, refs)
+    images = await work_pools.media(studio_references.reference_images, settings, refs)
     media = MediaRequest(
         kind=MediaKind.IMAGE,
         prompt=episode.thumbnail_prompt(brief, shot),

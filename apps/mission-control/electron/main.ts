@@ -701,19 +701,27 @@ function gatewayReadyzUrl(): string {
   return `${gatewayBaseUrl(parseEnvText(fs.readFileSync(envPath, "utf-8")))}/readyz`;
 }
 
-/** The gateway's answer when it is ready, or null. */
-async function gatewayAnswer(): Promise<unknown> {
+/** What the gateway says: ready, up but waiting for something it needs, or nothing. */
+async function gatewayState(): Promise<{ state: "ready" | "waiting" | "silent"; answer: unknown }> {
   try {
     const response = await fetch(gatewayReadyzUrl());
-    if (!response.ok) return null;
-    return (await response.json().catch(() => null)) ?? {};
+    const answer: unknown = (await response.json().catch(() => null)) ?? {};
+    if (response.ok) return { state: "ready", answer };
+    if (response.status === 503) return { state: "waiting", answer: (answer as { detail?: unknown }).detail };
   } catch {
-    return null;
+    // Nothing answers.
   }
+  return { state: "silent", answer: null };
+}
+
+/** The gateway's answer when it is ready, or null. */
+async function gatewayAnswer(): Promise<unknown> {
+  const { state, answer } = await gatewayState();
+  return state === "ready" ? answer : null;
 }
 
 async function isBackendReady(): Promise<boolean> {
-  return (await gatewayAnswer()) !== null;
+  return (await gatewayState()).state === "ready";
 }
 
 /** Whether the running services are working on a production. */
@@ -800,15 +808,17 @@ async function startFactoryStack(): Promise<boolean> {
 
 /** Brings the backend up, showing the status window while it does. */
 async function ensureBackendReady(options: { interactive: boolean }): Promise<boolean> {
-  const answer = await gatewayAnswer();
-  if (answer !== null) {
+  const { state, answer } = await gatewayState();
+  if (state !== "silent") {
     const running = gatewayBuild(answer);
     const replace = app.isPackaged && shouldReplaceStack(appBuild(), running);
-    if (!replace || !(await mayReplaceServices())) {
-      tray?.setHealth("running");
+    // Services that wait for their database are started again, which brings it back. From
+    // another build, that would replace them, so the person is asked here too.
+    if ((state === "ready" && !replace) || (replace && !(await mayReplaceServices()))) {
+      tray?.setHealth(state === "ready" ? "running" : "recovering");
       return true;
     }
-    logLine(`replacing services ${describeBuild(running)} with ${describeBuild(appBuild())}`);
+    if (replace) logLine(`replacing services ${describeBuild(running)} with ${describeBuild(appBuild())}`);
   }
   if (!app.isPackaged) {
     // A developer checkout runs its own stack (make up); the packaged images
@@ -850,8 +860,9 @@ async function stopFactory(): Promise<void> {
 
 async function pollHealth(): Promise<void> {
   if (!tray) return;
-  if (await isBackendReady()) {
-    tray.setHealth("running");
+  const { state: gateway } = await gatewayState();
+  if (gateway !== "silent") {
+    tray.setHealth(gateway === "ready" ? "running" : "recovering");
     return;
   }
   const state = await dockerState();

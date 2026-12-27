@@ -1,0 +1,69 @@
+"""The real orchestrator for tests that kill it: ``uvicorn live_orchestrator:app``.
+
+Only two things are not real: object storage is a folder (``LIVE_MEDIA_DIR``), which like a
+real store outlives the process, and the render worker answers inside this process. With
+``LIVE_SLOW_JOB_S`` each generation job takes at least that long, so a test can stop the
+process in the middle of one. A clip is priced at $1, so lost work shows in the spending.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib
+import os
+from pathlib import Path
+from urllib.parse import quote
+
+import httpx
+
+object_store = importlib.import_module("orchestrator.object_store")
+studio_render = importlib.import_module("orchestrator.studio_render")
+media_providers = importlib.import_module("orchestrator.studio.media_providers")
+worker = importlib.import_module("render_worker.main")
+
+FOLDER = Path(os.environ["LIVE_MEDIA_DIR"])
+
+
+def _path(key: str) -> Path:
+    return FOLDER / quote(key, safe="")
+
+
+def _put(_settings, key, body, content_type="", metadata=None):
+    _path(key).write_bytes(body)
+    return {"bucket": "studio", "key": key, "etag": "e", "url": "u"}
+
+
+def _get(_settings, key):
+    return _path(key).read_bytes() if _path(key).exists() else None
+
+
+def _open(_settings, key, byte_range=None):
+    body = _get(_settings, key)
+    return None if body is None else object_store.OpenObject(iter([body]), len(body), None)
+
+
+object_store.put_object = _put
+object_store.get_object = _get
+object_store.open_object = _open
+studio_render.default_client = lambda: studio_render.HttpRenderClient(
+    "http://render", api_key="worker-key", transport=httpx.ASGITransport(app=worker.app)
+)
+
+_generate = media_providers.SampleProvider.generate
+
+
+async def _slowly(self, request):
+    """The order is out and its answer takes a while, like a real provider's."""
+    result = await _generate(self, request)
+    await asyncio.sleep(float(os.getenv("LIVE_SLOW_JOB_S", "0")))
+    return result
+
+
+def _priced(_self, request) -> float:
+    return 1.0 if request.kind is media_providers.MediaKind.VIDEO else 0.0
+
+
+media_providers.SampleProvider.generate = _slowly
+media_providers.SampleProvider.estimate_cost = _priced
+
+app = importlib.import_module("orchestrator.main").app

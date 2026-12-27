@@ -27,6 +27,8 @@ export type Options = {
   hidden?: boolean;
   /** The answer of /readyz; null while the services are down. */
   gateway?: () => unknown;
+  /** The services run, but their database is away: /readyz answers 503. */
+  waiting?: () => boolean;
   /** The answer of /v1/operations/agents. */
   agents?: unknown;
   docker?: (args: string[]) => Partial<RunResult> | undefined;
@@ -238,6 +240,7 @@ export async function launch(options: Options = {}) {
     if (url.endsWith("/readyz")) {
       const answer = options.gateway ? options.gateway() : started ? SAME_BUILD : null;
       if (answer === null) throw new Error("connection refused");
+      if (options.waiting?.()) return Response.json({ detail: { ready: false, ...(answer as object) } }, { status: 503 });
       return Response.json(answer);
     }
     if (url.endsWith("/v1/operations/agents")) {

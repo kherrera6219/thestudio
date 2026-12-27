@@ -24,8 +24,9 @@ RUN apt-get update \
     && useradd --system --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app
 USER appuser
+# Liveness, not /readyz: a database or Redis outage must not mark this container unhealthy.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')" || exit 1
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
 # Last, so a new commit does not rebuild the layers above.
 ARG APP_VERSION=unknown
 ARG APP_COMMIT=unknown

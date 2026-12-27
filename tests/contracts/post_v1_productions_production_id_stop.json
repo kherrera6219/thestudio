@@ -1,0 +1,88 @@
+{
+ "operation": "POST /v1/productions/{production_id}/stop",
+ "cases": {
+  "asked to stop": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "kind": "string",
+    "production_id": "string",
+    "requested_by": "string",
+    "started_at": "string",
+    "status": "string",
+    "step": "string",
+    "stop_now": "boolean",
+    "stop_requested_at": "string",
+    "waiting_for": "number"
+   }
+  },
+  "asked to stop now": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "kind": "string",
+    "production_id": "string",
+    "requested_by": "string",
+    "started_at": "string",
+    "status": "string",
+    "step": "string",
+    "stop_now": "boolean",
+    "stop_requested_at": "string",
+    "waiting_for": "number"
+   }
+  },
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "refused when nothing runs": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  }
+ }
+}

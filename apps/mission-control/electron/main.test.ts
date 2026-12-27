@@ -399,6 +399,14 @@ describe("services from another build", () => {
     expect(shell.dockerCalls).toEqual([]);
   });
 
+  it("also asks while their database is away", async () => {
+    const shell = await installed({ gateway: () => old, waiting: () => true, answer: () => 0 });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(shell.dialogs).toHaveLength(1);
+    expect(shell.dockerCalls).toEqual([]);
+    expect(shell.trayState.health).toBe("recovering");
+  });
+
   it("warns when an update did not change them", async () => {
     const shell = await installed({ gateway: () => old, answer: () => 1 });
     await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
@@ -484,6 +492,17 @@ describe("the tray", () => {
     await vi.advanceTimersByTimeAsync(15_000);
     await vi.waitFor(() => expect(shell.trayState.health).toBe("unreachable"));
     up = true;
+    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.waitFor(() => expect(shell.trayState.health).toBe("running"));
+  });
+
+  it("does not call the studio stopped while its database is away", async () => {
+    let waiting = false;
+    const shell = await open({ gateway: () => SAME_BUILD, waiting: () => waiting });
+    waiting = true;
+    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.waitFor(() => expect(shell.trayState.health).toBe("recovering"));
+    waiting = false;
     await vi.advanceTimersByTimeAsync(15_000);
     await vi.waitFor(() => expect(shell.trayState.health).toBe("running"));
   });

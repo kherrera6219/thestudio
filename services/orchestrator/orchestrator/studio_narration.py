@@ -12,8 +12,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from . import job_stop, studio_generation
 from . import storage_productions as sp
-from . import studio_generation
 from .studio import activity, narration
 from .studio.brief import normalize_brief
 from .studio.media_providers import MediaKind, MediaProviderRegistry, MediaRequest
@@ -34,7 +34,7 @@ def _have_lines(assets: list[dict[str, Any]]) -> set[str]:
     }
 
 
-@activity.step("POST_SUPERVISOR")
+@activity.step("POST_SUPERVISOR", doing="recording the narration")
 async def run_narration(
     settings: Any,
     production_id: str,
@@ -43,6 +43,7 @@ async def run_narration(
     registry: MediaProviderRegistry | None = None,
 ) -> dict[str, Any]:
     """Generate the missing narrator lines. Returns the narration report."""
+    job_stop.check()
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     if production is None:
         raise LookupError("production not found")
@@ -93,7 +94,7 @@ async def run_narration(
                         metadata={"cue": "narration", "text": job.text, "voice": job.voice},
                     )
 
-            results = await asyncio.gather(*(line(j) for j in jobs))
+            results = await job_stop.all_done(*(line(j) for j in jobs))
             for job, (asset, problem) in zip(jobs, results, strict=True):
                 if asset is None:
                     report["problems"].append(problem)

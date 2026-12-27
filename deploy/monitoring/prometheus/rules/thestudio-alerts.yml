@@ -28,10 +28,22 @@ groups:
           summary: Protocol Bus MCP is down
           description: Prometheus cannot scrape protocol-bus-mcp for 2 minutes.
 
+      - alert: StudioDependencyDown
+        expr: min by (dependency) (orchestrator_dependency_ready) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: The studio's {{ $labels.dependency }} is not answering
+          description: The orchestrator has had no answer from {{ $labels.dependency }} for 2 minutes. Requests are refused until it is back.
+          runbook: docs/OPERATIONS_RUNBOOK.md
+
+  # Health checks are left out below: while a dependency is away they answer 503 all the
+  # time, and StudioDependencyDown says so already.
   - name: thestudio-api-errors
     rules:
       - alert: ApiGateway5xxRateHigh
-        expr: sum(rate(api_gateway_http_requests_total{status_code=~"5.."}[5m])) > 0.1
+        expr: sum(rate(api_gateway_http_requests_total{status_code=~"5..",path!~"/health|/livez|/readyz|/metrics"}[5m])) > 0.1
         for: 10m
         labels:
           severity: high
@@ -40,7 +52,7 @@ groups:
           description: 5xx rate is above 0.1 req/s for 10 minutes.
 
       - alert: Orchestrator5xxRateHigh
-        expr: sum(rate(orchestrator_http_requests_total{status_code=~"5.."}[5m])) > 0.1
+        expr: sum(rate(orchestrator_http_requests_total{status_code=~"5..",path!~"/health|/livez|/readyz|/metrics"}[5m])) > 0.1
         for: 10m
         labels:
           severity: high
@@ -51,7 +63,7 @@ groups:
   - name: thestudio-slo-burn
     rules:
       - alert: ApiGatewayErrorBudgetBurnFast
-        expr: (sum(rate(api_gateway_http_requests_total{status_code=~"5.."}[5m])) / clamp_min(sum(rate(api_gateway_http_requests_total[5m])), 0.001)) > 0.0144
+        expr: (sum(rate(api_gateway_http_requests_total{status_code=~"5..",path!~"/health|/livez|/readyz|/metrics"}[5m])) / clamp_min(sum(rate(api_gateway_http_requests_total{path!~"/health|/livez|/readyz|/metrics"}[5m])), 0.001)) > 0.0144
         for: 5m
         labels:
           severity: critical
@@ -61,7 +73,7 @@ groups:
           runbook: docs/OPERATIONS_RUNBOOK.md
 
       - alert: ApiGatewayErrorBudgetBurnSlow
-        expr: (sum(rate(api_gateway_http_requests_total{status_code=~"5.."}[1h])) / clamp_min(sum(rate(api_gateway_http_requests_total[1h])), 0.001)) > 0.006
+        expr: (sum(rate(api_gateway_http_requests_total{status_code=~"5..",path!~"/health|/livez|/readyz|/metrics"}[1h])) / clamp_min(sum(rate(api_gateway_http_requests_total{path!~"/health|/livez|/readyz|/metrics"}[1h])), 0.001)) > 0.006
         for: 30m
         labels:
           severity: high
@@ -71,7 +83,7 @@ groups:
           runbook: docs/OPERATIONS_RUNBOOK.md
 
       - alert: OrchestratorErrorBudgetBurnFast
-        expr: (sum(rate(orchestrator_http_requests_total{status_code=~"5.."}[5m])) / clamp_min(sum(rate(orchestrator_http_requests_total[5m])), 0.001)) > 0.0144
+        expr: (sum(rate(orchestrator_http_requests_total{status_code=~"5..",path!~"/health|/livez|/readyz|/metrics"}[5m])) / clamp_min(sum(rate(orchestrator_http_requests_total{path!~"/health|/livez|/readyz|/metrics"}[5m])), 0.001)) > 0.0144
         for: 5m
         labels:
           severity: critical
@@ -81,7 +93,7 @@ groups:
           runbook: docs/OPERATIONS_RUNBOOK.md
 
       - alert: OrchestratorErrorBudgetBurnSlow
-        expr: (sum(rate(orchestrator_http_requests_total{status_code=~"5.."}[1h])) / clamp_min(sum(rate(orchestrator_http_requests_total[1h])), 0.001)) > 0.006
+        expr: (sum(rate(orchestrator_http_requests_total{status_code=~"5..",path!~"/health|/livez|/readyz|/metrics"}[1h])) / clamp_min(sum(rate(orchestrator_http_requests_total{path!~"/health|/livez|/readyz|/metrics"}[1h])), 0.001)) > 0.006
         for: 30m
         labels:
           severity: high

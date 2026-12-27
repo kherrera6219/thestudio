@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.7
+Document version: 2.9
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -30,12 +30,15 @@ request only (`gemini_api_key`, `xai_api_key`, `elevenlabs_api_key`, ...). They 
 Public routes. Each forwards to the orchestrator route with the same path under `/internal`
 unless noted.
 
+A 503 from the orchestrator (a store is away, no render worker, no key) is passed on with its
+reason and `Retry-After`.
+
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/` | Service index. |
 | `GET` | `/health` | Gateway health. |
 | `GET` | `/metrics` | Prometheus metrics. |
-| `GET` | `/readyz` | Gateway readiness, including the orchestrator and Redis. |
+| `GET` | `/readyz` | Gateway readiness: the orchestrator, its database and Redis answer. |
 | `GET` | `/v1/maintenance/backups` | List the backups and the last backup or restore (admin key). |
 | `POST` | `/v1/maintenance/backup` | Start a backup of the database and all media (admin key). |
 | `POST` | `/v1/maintenance/restore` | Start restoring a backup by name (admin key). |
@@ -49,7 +52,7 @@ unless noted.
 | `GET` | `/v1/operations/summary` | Counts and health for Home. |
 | `GET` | `/v1/productions` | List productions (filter by status; paged). |
 | `POST` | `/v1/productions` | Create a production (title, tier, optional brief and runtime). |
-| `GET` | `/v1/productions/{production_id}` | One production with brief, estimate, cap, spend and status. |
+| `GET` | `/v1/productions/{production_id}` | One production with brief, estimate, cap, spend and status; `running_job` (what is running, its step, and whether it was asked to stop), `interrupted_run` (when, where and why the last run broke off) and `stopped_run` (when, where and by whom it was stopped, and how many sent jobs were out). |
 | `GET` | `/v1/productions/{production_id}/acts` | Each act's newest master, the decision on it, and the trailer. |
 | `POST` | `/v1/productions/{production_id}/acts/{act}/review` | Screen one act: approve it, or send the film back with notes on that act. |
 | `POST` | `/v1/productions/{production_id}/apply-changes` | Make the agreed changes, inside the approved cap, and run the studio to a new cut. |
@@ -60,6 +63,7 @@ unless noted.
 | `GET` | `/v1/productions/{production_id}/changes` | The notes still open, the plan that waits for an answer and what is left to spend. |
 | `POST` | `/v1/productions/{production_id}/changes` | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
 | `GET` | `/v1/productions/{production_id}/status-sheet` | The status sheet the crew reads before each job: decided, done, open, next. |
+| `POST` | `/v1/productions/{production_id}/stop` | Start nothing new; what was already sent is still kept. ``now: true`` gives up on that too: it is lost and counts at its estimate. 409 when nothing runs. |
 | `GET` | `/v1/productions/{production_id}/creative-record` | What a person decided about this film, in order, with dates and their own words. |
 | `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. 409, with the reason, while `STUDIO_STORAGE_POLICY_JSON` has a mistake. |
 | `POST` | `/v1/productions/{production_id}/lock-brief` | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
@@ -121,6 +125,7 @@ whole chain through `/produce`.
 | `GET` | `/internal/productions/{production_id}/bible` | `productions/library.py` | internal | The production's story and style bible, with each subject's reference images. |
 | `GET` | `/internal/productions/{production_id}/changes` | `productions/screening.py` | internal | The notes still open, the plan that waits for an answer and what is left to spend. |
 | `POST` | `/internal/productions/{production_id}/changes` | `productions/screening.py` | mutation | Turn the open screening notes into a priced plan. Nothing is changed or generated yet. |
+| `POST` | `/internal/productions/{production_id}/stop` | `productions/filming.py` | mutation | Stop what runs on a production: nothing new starts, and what was sent is still kept. ``now: true`` ends the waiting too. 409 when nothing runs. |
 | `GET` | `/internal/productions/{production_id}/status-sheet` | `productions/library.py` | internal | The status sheet the crew reads before each job: decided, done, open, next. |
 | `GET` | `/internal/productions/{production_id}/creative-record` | `productions/library.py` | internal | What a person decided about this film, in order, with dates and their own words. |
 | `POST` | `/internal/productions/{production_id}/cleanup` | `productions/library.py` | mutation | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
@@ -160,4 +165,5 @@ whole chain through `/produce`.
 
 Studio routes answer `404` for an unknown production, `409` when a step is refused by the
 production's state (brief not lockable, cap reached, a step already running) with a `detail`
-that says why, and `422` for invalid bodies. Codes and shapes: [ERROR_CODES.md](ERROR_CODES.md).
+that says why, and `422` for invalid bodies. While the orchestrator shuts down, a route that
+starts work answers `503`. Codes and shapes: [ERROR_CODES.md](ERROR_CODES.md).

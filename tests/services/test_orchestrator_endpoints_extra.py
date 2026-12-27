@@ -271,9 +271,9 @@ def test_alert_acknowledge_and_resolve_survive_refresh(monkeypatch) -> None:
     _patch_productions(monkeypatch, _productions())
 
     fake_redis = _MemoryAlertAckRedis()
-    app.state.redis = fake_redis
-    app.state.protocol_ready = True
-    app.state.consumer_task = _RunningTask()
+    monkeypatch.setitem(app.state._state, "redis", fake_redis)
+    monkeypatch.setitem(app.state._state, "protocol_ready", True)
+    monkeypatch.setitem(app.state._state, "consumer_task", _RunningTask())
 
     def _alert(payload: list[dict], alert_id: str) -> dict:
         return next(item for item in payload if item["alert_id"] == alert_id)
@@ -309,10 +309,6 @@ def test_alert_acknowledge_and_resolve_survive_refresh(monkeypatch) -> None:
     assert third.status_code == 200
     assert _alert(third.json(), alert_id)["state"] == "resolved"
 
-    app.state.redis = None
-    app.state.protocol_ready = False
-    app.state.consumer_task = None
-
 
 def test_alert_state_update_rejects_invalid_state(monkeypatch) -> None:
     monkeypatch.setattr(orchestrator_main, "_ensure_db_ready", _db_ready)
@@ -321,7 +317,7 @@ def test_alert_state_update_rejects_invalid_state(monkeypatch) -> None:
         return True, True
 
     monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
-    app.state.redis = _MemoryAlertAckRedis()
+    monkeypatch.setitem(app.state._state, "redis", _MemoryAlertAckRedis())
 
     client = TestClient(app)
     response = client.post(
@@ -330,8 +326,6 @@ def test_alert_state_update_rejects_invalid_state(monkeypatch) -> None:
         headers={"x-api-key": "worker-key"},
     )
     assert response.status_code == 422
-
-    app.state.redis = None
 
 
 class _FakeRepoIndexConnection:

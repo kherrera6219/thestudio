@@ -148,9 +148,7 @@ class ElevenLabsSfxProvider:
                 word in text.lower() for word in _REFUSAL_WORDS
             ):
                 raise ProviderRefusal(text)
-            raise error_for(
-                response.status_code, f"ElevenLabs answered {response.status_code}: {text}"
-            )
+            raise error_for(response, f"ElevenLabs answered {response.status_code}: {text}")
         await order_accepted(response.headers.get("request-id"))
         if not response.content:
             raise ProviderError("ElevenLabs returned no audio")

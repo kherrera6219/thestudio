@@ -2,7 +2,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { asset, production, shot } from "../../../lib/test/fixtures";
+import { DialogProvider } from "../../../components/dialog-provider";
+import { AT, asset, production, shot } from "../../../lib/test/fixtures";
 import { later, refuse, serve } from "../../../lib/test/gateway";
 import { address, push } from "../../../lib/test/navigation";
 import type { StudioProductionDetail } from "../../../lib/api-client";
@@ -18,7 +19,7 @@ function open(over: Partial<StudioProductionDetail>, routes: Parameters<typeof s
     [`GET ${PATH}/status-sheet`]: () => refuse(404, "none"),
     ...routes,
   });
-  render(<ProductionDetailPage />);
+  render(<ProductionDetailPage />, { wrapper: DialogProvider });
   return server;
 }
 
@@ -212,6 +213,30 @@ describe("after the brief is locked", () => {
     expect(await producer()).toHaveTextContent("The script is in: 2 shots, about $9.00 against your $20.00 cap");
   });
 
+  it("stops the writing when asked, and does not call that a failure", async () => {
+    const writing = later<unknown>();
+    const job = { kind: "script", step: "writing the script", started_at: AT };
+    const server = open(
+      { status: "brief_locked", cost_cap_usd: 20 },
+      {
+        [`POST ${PATH}/script`]: () => writing.promise,
+        [`POST ${PATH}/stop`]: { ...job, stop_requested_at: AT, stop_now: false, waiting_for: 0 },
+      },
+    );
+    await userEvent.click(await button("Write script and storyboard"));
+    await userEvent.click(await button("Stop"));
+    const dialog = screen.getByRole("dialog", { name: "Stop writing?" });
+    expect(dialog).toHaveTextContent("The unfinished script is not kept");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Stop" }));
+    expect(await screen.findByText(/Stopping…/)).toBeVisible();
+    expect(server.sent(`POST ${PATH}/stop`)).toEqual([{ now: false }]);
+    writing.answer(refuse(409, "stopped, as you asked; start it again when you are ready"));
+    expect(await screen.findByText(/The unfinished script was not kept/)).toBeVisible();
+    expect(screen.queryByText(/That step did not finish/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop now" })).not.toBeInTheDocument();
+    expect(await button("Write script and storyboard")).toBeEnabled();
+  });
+
   it("starts the shoot", async () => {
     const server = open(
       { status: "brief_locked", cost_cap_usd: 20, scenes },
@@ -293,6 +318,110 @@ describe("while it is in production", () => {
     await waitFor(() => expect(server.sent(`POST ${PATH}/produce`)).toEqual([{}]));
     expect(screen.getByText(/Close to the cap/)).toBeVisible();
     expect(screen.getByRole("progressbar", { name: "Share of the cap spent" })).toHaveValue(95);
+  });
+
+  it("says when the last run was interrupted, and carries on", async () => {
+    const interrupted_run = {
+      kind: "pipeline",
+      step: "filming the shots",
+      at: "2026-12-26T08:00:00Z",
+      reason: "theStudio was shut down",
+      message: "The last run was interrupted while filming the shots: theStudio was shut down.",
+    };
+    // What an earlier run waited for no longer matters.
+    const old = decisions({ reference: "location:Harbour", missing: true, reason: "no model answered" });
+    const server = open({ ...shooting(old), interrupted_run }, stopped);
+    const note = await screen.findByText(/It broke off while filming the shots/);
+    expect(note).toHaveTextContent(/theStudio was shut down\). Nothing is lost; press Carry on/);
+    expect(screen.getByText("The last run was interrupted")).toBeVisible();
+    expect(screen.getByText(/we pick up from there/)).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Missing references" })).not.toBeInTheDocument();
+    await userEvent.click(await button("Carry on"));
+    await waitFor(() => expect(server.sent(`POST ${PATH}/produce`)).toEqual([{}]));
+    expect(screen.queryByText("The last run was interrupted")).not.toBeInTheDocument();
+  });
+
+  const job = { kind: "pipeline", step: "filming the shots", started_at: AT };
+  const stopAsked = { ...job, stop_requested_at: AT, stop_now: false, waiting_for: 2 };
+  const stoppedRun = {
+    kind: "pipeline",
+    step: "filming the shots",
+    at: AT,
+    by: "operator",
+    now: false,
+    open_orders: 2,
+    message: "",
+  };
+  const agree = async (name: string) =>
+    userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name }));
+
+  it("stops after the clips that were sent, and carries on later", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const server = open(shooting({}, { running_job: job }), {
+      ...stopped,
+      [`GET ${PATH}/produce`]: run({ running: true }),
+      [`POST ${PATH}/stop`]: stopAsked,
+    });
+    const stop = await button("Stop");
+    await user.click(stop);
+    const dialog = screen.getByRole("dialog", { name: "Stop after the current clips?" });
+    expect(dialog).toHaveTextContent("Finished clips are kept. Clips already sent may still be charged.");
+    await user.click(within(dialog).getByRole("button", { name: "Keep going" }));
+    expect(server.sent(`POST ${PATH}/stop`)).toEqual([]);
+
+    server.set(`GET ${PATH}`, production(shooting({}, { running_job: stopAsked })));
+    await user.click(stop);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop" }));
+    const waiting = await screen.findByText(/Waiting for 2 jobs that were already sent/);
+    expect(waiting).toHaveAttribute("aria-live", "polite");
+    expect(server.sent(`POST ${PATH}/stop`)).toEqual([{ now: false }]);
+    // The same button, so the keyboard focus stays on it.
+    expect(await button("Stop now")).toHaveFocus();
+    expect(screen.getByText(/Nothing new is started/)).toBeVisible();
+
+    server.set(`GET ${PATH}/produce`, run());
+    server.set(`GET ${PATH}`, production(shooting({}, { stopped_run: stoppedRun })));
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(await screen.findByText("Carry on makes only what is missing.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Stop/ })).not.toBeInTheDocument();
+    await user.click(await button("Carry on"));
+    await waitFor(() => expect(server.sent(`POST ${PATH}/produce`)).toEqual([{}]));
+  });
+
+  it("gives up on the clips that were sent only after a second yes", async () => {
+    const server = open(shooting({}, { running_job: stopAsked }), {
+      [`GET ${PATH}/produce`]: run({ running: true }),
+      [`POST ${PATH}/stop`]: { ...stopAsked, stop_now: true },
+    });
+    await userEvent.click(await button("Stop now"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("It is lost, and it counts at its estimated price");
+    await agree("Stop now");
+    expect(await screen.findByText("Stopping now…")).toBeVisible();
+    expect(server.sent(`POST ${PATH}/stop`)).toEqual([{ now: true }]);
+    expect(screen.queryByRole("button", { name: /^Stop/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [1, "One job already sent was given up"],
+    [2, "2 jobs already sent were given up"],
+  ])("says what stopping at once lost (%i)", async (open_orders, words) => {
+    open(shooting({}, { stopped_run: { ...stoppedRun, now: true, open_orders } }), stopped);
+    expect(await screen.findByText(new RegExp(words))).toBeVisible();
+  });
+
+  it("says why it could not be stopped, but not when it had just ended", async () => {
+    const server = open(shooting({}, { running_job: job }), {
+      [`GET ${PATH}/produce`]: run({ running: true }),
+      [`POST ${PATH}/stop`]: () => refuse(502, "The studio did not answer"),
+    });
+    await userEvent.click(await button("Stop"));
+    await agree("Stop");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The studio did not answer");
+    server.set(`POST ${PATH}/stop`, () => refuse(409, "nothing is running for this production"));
+    await userEvent.click(await button("Stop"));
+    await agree("Stop");
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
   it("follows the run until the cut is ready", async () => {

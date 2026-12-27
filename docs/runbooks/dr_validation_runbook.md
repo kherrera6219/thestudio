@@ -1,8 +1,8 @@
 # Disaster Recovery Validation Runbook
 
 Document number: TS-5.06
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Platform Engineering, maintainers, and on-call responders
 
@@ -76,8 +76,10 @@ production is created, total time 15 minutes or less.
 ## Drill 4 — Orchestrator restart during a production
 
 1. Start a dry-run production and call `/produce`.
-2. While it is shooting: `docker compose ... restart orchestrator`.
-3. When the orchestrator is healthy, call `/produce` again.
+2. While it is shooting: `docker compose ... kill orchestrator`, then `docker compose ... up -d`.
+3. Within 90 seconds the production page says that the last run was interrupted. Then call `/produce` again.
+
+Repeat with `restart` instead of `kill`: running work gets 45 seconds, then the same message.
 
 Pass: the production is not lost or corrupted, the second run skips finished shots and
 passes, spend holds are released or kept correctly (check the cost meter), and the

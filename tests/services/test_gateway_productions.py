@@ -68,7 +68,7 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
     answers = {
         "a1": httpx.Response(200, content=b"....ftyp", headers={"content-type": "video/mp4"}),
         "a2": httpx.Response(404, json={"detail": "asset not found"}),
-        "a3": httpx.Response(503, json={"detail": "down"}),
+        "a3": httpx.Response(503, json={"detail": "down"}, headers={"Retry-After": "5"}),
         "a5": httpx.Response(206, content=b"ft", headers={"content-range": "bytes 4-5/8"}),
         "a6": httpx.Response(416, headers={"content-range": "bytes */8"}),
     }
@@ -100,7 +100,9 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
     gone = client.get("/v1/productions/p1/assets/a2/content")
     assert gone.headers["cache-control"] == "no-store"
     assert client.get("/v1/productions/p1/assets/a2/content").status_code == 404
-    assert client.get("/v1/productions/p1/assets/a3/content").status_code == 502
+    away = client.get("/v1/productions/p1/assets/a3/content")
+    assert away.status_code == 503 and away.json() == {"detail": "down"}
+    assert away.headers["retry-after"] == "5"
     assert client.get("/v1/productions/p1/assets/a4/content").status_code == 502
 
 
@@ -164,6 +166,9 @@ def test_console_production_steps(api) -> None:
     client.post("/v1/productions/p1/produce", json={"redo_references": ["character:pip"]})
     assert calls[-1][2]["redo_references"] == ["character:pip"]
     assert client.post("/v1/productions/bad.id/produce", json={}).status_code == 400
+    for body, now in (({}, False), ({"now": True}, True)):
+        assert client.post("/v1/productions/p1/stop", json=body).status_code == 200
+        assert calls[-1] == ("POST", "/internal/productions/p1/stop", {"now": now})
 
 
 def test_console_read_routes(api) -> None:
@@ -251,6 +256,12 @@ def test_least_privilege_and_rate_limit(monkeypatch) -> None:
                 "/v1/productions", json={"title": "x"}, headers={"x-api-key": "mutate-key"}
             ).status_code
             == 201
+        )
+        assert (
+            client.post(
+                "/v1/productions/p1/stop", json={}, headers={"x-api-key": "read-key"}
+            ).status_code
+            == 403
         )
         assert (
             client.post("/v1/maintenance/backup", headers={"x-api-key": "mutate-key"}).status_code

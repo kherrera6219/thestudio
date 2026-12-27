@@ -152,7 +152,7 @@ def test_a_failed_background_shoot_is_recorded(client, db, storage, monkeypatch)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
             started = await api.post(f"/internal/productions/{pid}/shoot", json={})
             assert started.status_code == 202
-            await client.app.state.studio_shoots[pid]
+            await client.app.state.studio_tasks[pid]
             return (await api.get(f"/internal/productions/{pid}/shoot")).json()
 
     status = asyncio.run(shoot_and_wait())
@@ -162,8 +162,8 @@ def test_a_failed_background_shoot_is_recorded(client, db, storage, monkeypatch)
 
 def test_the_script_waits_for_a_running_job(client, db, monkeypatch) -> None:
     pid = _locked(db)
-    routes = importlib.import_module("orchestrator.routes.productions._jobs")
-    routes.claim(client.app, pid, "shoot")
+    storage_jobs = importlib.import_module("orchestrator.storage_jobs")
+    storage_jobs.claim(None, pid, "shoot", owner="another process")
     held = client.post(f"/internal/productions/{pid}/script", json={})
     assert held.status_code == 409 and "shoot" in held.text
 

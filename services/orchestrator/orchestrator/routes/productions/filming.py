@@ -7,25 +7,23 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from ... import storage_productions as sp
 from ... import (
+    job_keeper,
+    storage_jobs,
     storage_spend,
     studio_generation,
     studio_qc,
     studio_shoot,
 )
+from ... import storage_productions as sp
 from ...auth import AuthContext
-from ...studio import changes
-from ...studio import production_records as pr
+from ...studio import activity, changes
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 from ._jobs import (
     claim,
-    in_background,
     media_clients,
-    pipeline_tasks,
-    release_claim,
+    running_kind,
     settle_notes_first,
-    shoot_tasks,
     start_run,
 )
 from ._shared import ONE_MODE_DEP, call, route_id, with_vault
@@ -56,6 +54,11 @@ class ShootRequest(BaseModel):
     vault: dict[str, str] = Field(default_factory=dict)
 
 
+def asked_for(payload: BaseModel) -> dict[str, Any]:
+    """What a run was asked to do, to keep with its job. The keys stay out."""
+    return payload.model_dump(exclude={"vault", "wait"}, exclude_defaults=True)
+
+
 @router.post(
     "/internal/productions/{production_id}/shoot", status_code=202, dependencies=[ONE_MODE_DEP]
 )
@@ -71,13 +74,12 @@ async def start_shoot(
     if production["status"] == "in_review":
         raise HTTPException(status_code=409, detail="the production is in review")
     settle_notes_first(production)
-    tasks = shoot_tasks(request.app)
     try:
         studio_generation.registry_for(payload.vault)
     except LookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     settings = request.app.state.settings
-    claim(request.app, pid, "shoot")
+    held = await claim(request.app, pid, "shoot", asked_for(payload))
 
     async def _run() -> dict[str, Any]:
         return await studio_shoot.run_shoot(
@@ -90,19 +92,7 @@ async def start_shoot(
             retry_rejected=True,
         )
 
-    if payload.wait:
-        try:
-            report = await _run()
-        except LookupError as exc:
-            raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
-        except pr.ProductionError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        finally:
-            release_claim(request.app, pid, "shoot")
-        return {"production_id": pid, "running": False, **report}
-
-    tasks[pid] = in_background(request.app, pid, "shoot", _run)
-    return {"production_id": pid, "running": True, "status": "started"}
+    return await start_run(request, held, payload.wait, "shoot", _run)
 
 
 @router.get("/internal/productions/{production_id}/shoot")
@@ -115,8 +105,7 @@ async def get_shoot(
     pid = route_id(production_id, "production_id")
     # Looked up before the report, so a shoot that ends meanwhile is never shown as
     # finished with the report it had before.
-    task = shoot_tasks(request.app).get(pid)
-    running = bool(task is not None and not task.done())
+    running = await running_kind(request, pid) == "shoot"
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
@@ -161,7 +150,7 @@ async def start_qc(
     settings = request.app.state.settings
     return await start_run(
         request,
-        pid,
+        await claim(request.app, pid, "qc"),
         payload.wait,
         "qc",
         lambda: with_vault(
@@ -192,7 +181,7 @@ async def start_production_run(
     settings = request.app.state.settings
     return await start_run(
         request,
-        pid,
+        await claim(request.app, pid, "pipeline", asked_for(payload)),
         payload.wait,
         "pipeline",
         lambda: with_vault(
@@ -210,6 +199,54 @@ async def start_production_run(
     )
 
 
+class StopRequest(BaseModel):
+    # Do not wait for clips that were already sent either: they are lost, and count at their
+    # estimate.
+    now: bool = False
+    requested_by: str = Field(default="operator", max_length=160)
+
+
+@router.post("/internal/productions/{production_id}/stop")
+async def stop_job(
+    request: Request,
+    production_id: str,
+    payload: StopRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Stop what runs on a production: nothing new starts, and what was sent is still kept.
+
+    Asking again changes nothing; ``now`` after a plain stop ends the waiting too. 409 when
+    nothing runs.
+    """
+    pid = route_id(production_id, "production_id")
+    job = await call(
+        request,
+        storage_jobs.request_stop,
+        pid,
+        now=payload.now,
+        by=payload.requested_by,
+        step=activity.doing(pid),
+    )
+    if job is None:
+        if await call(request, sp.get_production, pid) is None:
+            raise HTTPException(status_code=404, detail="production not found")
+        raise HTTPException(status_code=409, detail="nothing is running on this production")
+    # At once when it runs here; another process looks every two seconds.
+    if held := job_keeper.keeper(request.app).held.get(job["job_id"]):
+        held.stop(job["stop_now"])
+    return {
+        "production_id": pid,
+        "status": "stopping",
+        "kind": job["kind"],
+        "step": job["step"],
+        "started_at": job["started_at"],
+        "stop_requested_at": job["stop_requested_at"],
+        "stop_now": job["stop_now"],
+        "requested_by": job["stop_requested_by"],
+        "waiting_for": job["stop_open_orders"],
+    }
+
+
 @router.get("/internal/productions/{production_id}/produce")
 async def get_production_run(
     request: Request,
@@ -218,8 +255,8 @@ async def get_production_run(
 ) -> dict[str, Any]:
     """Where the studio's run stands: the last pipeline, QC and render reports."""
     pid = route_id(production_id, "production_id")
-    task = pipeline_tasks(request.app).get(pid)  # before the report, as in get_shoot
-    running = bool(task is not None and not task.done())
+    # Before the report, as in get_shoot.
+    running = await running_kind(request, pid) in {"pipeline", "qc"}
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")

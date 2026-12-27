@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import storage_productions as sp
-from . import studio_render
+from . import studio_render, work_pools
 from .studio import storage_policy as rules
 
 LOGGER = logging.getLogger(__name__)
@@ -88,7 +88,7 @@ async def run_cleanup(
         try:
             if item["delete_object"]:
                 key = studio_render._key_of(uri)
-                await asyncio.to_thread(object_store.delete_object, settings, key)
+                await work_pools.media(object_store.delete_object, settings, key)
             await asyncio.to_thread(
                 sp.mark_asset_purged,
                 settings,

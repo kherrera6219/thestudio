@@ -1,7 +1,7 @@
 # Deployment, Backup & Disaster Recovery Playbook
 
 Document number: TS-5.02
-Document version: 2.1
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical  
 Audience: Operators, maintainers, incident responders, and release owners
@@ -314,8 +314,9 @@ docker compose -f deploy/docker-compose.yaml logs orchestrator --tail 200
 docker compose -f deploy/docker-compose.yaml restart orchestrator
 ```
 
-Productions that were running pick up again when you call `/produce` once more; finished
-shots and passes are skipped.
+Within about 75 seconds the runs that broke off are marked interrupted and their money is
+closed. They pick up again when you press **Carry on** (or call `/produce`); finished shots and
+passes are skipped. Nothing paid starts by itself.
 
 ### Render Worker Failure
 
@@ -323,6 +324,9 @@ shots and passes are skipped.
 docker compose -f deploy/docker-compose.yaml logs render-worker --tail 200
 docker compose -f deploy/docker-compose.yaml restart render-worker
 ```
+
+A restart ends the render that is running; **Carry on** renders it again. Films are rendered one at
+a time, so a second one waits.
 
 Common causes: out of memory on a long film (`RENDER_MEM_LIMIT`, default 3 GB; inputs over
 `RENDER_MAX_INPUT_BYTES`, default 1.5 GB, go through staged jobs), a full `render-jobs` volume, or a missing C2PA signer when

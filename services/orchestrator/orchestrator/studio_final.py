@@ -8,8 +8,9 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from . import job_stop, storage_spend, studio_intake, studio_render, work_pools
 from . import storage_productions as sp
-from . import storage_spend, studio_intake, studio_render
+from .spend_settling import finish
 from .studio import activity, edit
 from .studio import final_review as rules
 from .studio.direction import directed_brief
@@ -20,7 +21,7 @@ MIX_REVIEWER_AGENT_ID = "STUDIO-22-MIX-REVIEWER"
 DIRECTOR_AGENT_ID = "STUDIO-02-DIRECTOR"
 
 
-@activity.step()
+@activity.step(doing="screening the cut")
 async def review_cut(
     settings: Any,
     production_id: str,
@@ -40,6 +41,13 @@ async def review_cut(
     }
     try:
         await _review(settings, production_id, master_asset_id, client, report)
+    except job_stop.StopRequested, asyncio.CancelledError:
+        if job_stop.asked():
+            report["reason"] = "the run was stopped before the review was done"
+            await finish(
+                sp.update_production, settings, production_id, metadata={"final_review": report}
+            )
+        raise
     except storage_spend.SpendRefused as exc:
         report["reason"] = f"stopped at cap: {exc}"
     except Exception as exc:
@@ -70,7 +78,7 @@ async def _review(
     if int(metadata.get("bytes") or 0) > rules.MAX_MASTER_BYTES:
         report["reason"] = "the master is too large to review in one piece"
         return
-    data = await asyncio.to_thread(studio_render.load_bytes, settings, str(master["uri"]))
+    data = await work_pools.media(studio_render.load_bytes, settings, str(master["uri"]))
     sampled = await client.keyframes(
         {
             "name": edit.input_name(master_asset_id, str(master["uri"])),

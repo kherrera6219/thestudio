@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
@@ -125,8 +126,60 @@ def test_dependency_status_covers_http_and_redis_failure_paths(monkeypatch) -> N
 
     result = asyncio.run(gateway_health.dependency_status(api_gateway_main.app))
 
-    assert result == {"orchestrator_healthy": False, "redis_healthy": False}
+    assert result == {
+        "orchestrator_healthy": False,
+        "database_healthy": False,
+        "redis_healthy": False,
+    }
     assert api_gateway_main.app.state.redis_ready is False
+
+
+def test_dependency_status_passes_on_what_the_orchestrator_sees(monkeypatch) -> None:
+    async def ping() -> bool:
+        return True
+
+    seen = {"db_ready": True, "redis_ready": True}
+
+    def answer(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=seen)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        gateway_health.httpx,
+        "AsyncClient",
+        lambda **_kwargs: real(transport=httpx.MockTransport(answer)),
+    )
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis", SimpleNamespace(ping=ping))
+    monkeypatch.setitem(api_gateway_main.app.state._state, "redis_ready", False)
+
+    def unhealthy() -> list[str]:
+        status = asyncio.run(gateway_health.dependency_status(api_gateway_main.app))
+        return [name for name, healthy in status.items() if not healthy]
+
+    assert unhealthy() == []
+    seen["db_ready"] = False
+    assert unhealthy() == ["database_healthy"]
+    seen.update(db_ready=True, redis_ready=False)
+    assert unhealthy() == ["redis_healthy"]
+
+
+@pytest.mark.parametrize("send", ["get_internal", "post_internal"])
+def test_a_503_keeps_its_reason_and_its_retry_after(monkeypatch, send) -> None:
+    def passed_on(answer: httpx.Response) -> HTTPException:
+        monkeypatch.setattr(
+            gateway_proxy,
+            "create_internal_client",
+            lambda timeout: httpx.AsyncClient(transport=httpx.MockTransport(lambda _r: answer)),
+        )
+        with pytest.raises(HTTPException) as caught:
+            asyncio.run(getattr(gateway_proxy, send)("/internal/x"))
+        return caught.value
+
+    monkeypatch.setattr(gateway_proxy, "require_internal_service_api_key", lambda: "internal")
+    away = passed_on(httpx.Response(503, json={"detail": "away"}, headers={"Retry-After": "5"}))
+    assert (away.status_code, away.detail, away.headers) == (503, "away", {"Retry-After": "5"})
+    bare = passed_on(httpx.Response(503, text="bad gateway"))
+    assert (bare.status_code, bare.detail, bare.headers) == (503, "orchestrator unavailable", None)
 
 
 def test_client_identifier_prefers_api_key_then_forwarded_for_then_unknown(monkeypatch) -> None:

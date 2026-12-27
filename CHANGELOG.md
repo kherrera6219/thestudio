@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.19
+Document version: 2.20
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -11,10 +11,45 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### A Stop button, and renders that can be stopped (2026-12-26)
+
+- **Stop on the production's page** (and in Screening while changes are made) ends a run in any phase. Nothing new starts, clips that were already sent are waited for and kept, and **Carry on** makes only what is missing.
+- **Stop now** does not wait. The clips already sent are lost and count at their estimated price; the page says so before and after.
+- It works for the script, the storyboard and changes too, and for a run held by another process, which looks every 2 seconds (migration V023). New route `POST /v1/productions/{id}/stop`; a production now also shows `stopped_run`.
+- **One render at a time.** Others wait their turn (`RENDER_QUEUE`, 4) and used to compete for the same memory. FFmpeg now ends, and its files are removed, when a render is stopped, when the studio closes or when the connection drops; before, it kept running.
+- `RENDER_TIMEOUT_SECONDS` is now the limit for a whole render, and the orchestrator waits that long; it used to give up after a fixed 1,900 seconds.
+- Fixed: when one of several parallel calls failed, the others went on, and could be charged, after the run had ended.
+- Fixed: a character or location picture that was still waiting for its review or its redo when a run broke off was used as if it had passed.
+
 ### A film every night on the full stack, and a bounded paid test (2026-12-26)
 
 - **Every night CI makes whole films on the real containers, for free.** One goes from idea to delivery through the gateway. One survives a crash of the orchestrator in the middle of the shoot: everything already made is kept and nothing is made twice. One is made, watched and approved in the real console, with nothing mocked.
 - **A paid smoke test is ready, and has not been run.** `paid-smoke.yml` makes one real 15-second film for $6 at most. Only a person can start it, by typing a confirmation. It refuses before the first paid call when the estimate is above the cap, never makes a failed film again, and always writes a spend report. Steps for the owner: `docs/runbooks/paid_smoke_runbook.md`.
+
+### The studio notices an outage and recovers by itself (2026-12-26)
+
+- **`/readyz` tells the truth.** Once ready, it said so for good, even with the database or Redis stopped. Both are now asked every 2 seconds, and the gateway's `/readyz` includes the database. In tests it changed to 503 within 4 seconds and back within 4 seconds of the return.
+- **Requests get a clear answer during an outage**: 503 with `Retry-After` and "try again shortly", at once instead of an error after 30 seconds. The gateway passes on a 503 with its reason; it used to become a 502.
+- **The first requests after an outage work.** Database connections are checked before use, dead ones are replaced, and PgBouncer tries again every 2 seconds instead of 15.
+- **Nothing is written twice.** A change that was cut off says that it may not have been saved.
+- **The tray says *Studio reconnecting…*** instead of *Studio stopped* while the database is away, and the app asks before it replaces waiting services from another build.
+- The gateway's and the dashboard's own image health checks no longer depend on the database or Redis.
+- New alert `StudioDependencyDown`; health checks no longer count in the 5xx alerts.
+
+### Retries wait as long as the provider asks (2026-12-26)
+
+- **A shot that failed waits before it is filmed again**: a short random pause, plus the time the provider asks for. If that is over two minutes, the shot goes to another model or is left for later.
+- **Model calls pause for a random time** between tries, understand `Retry-After` as seconds or as a date (and Google's own form), and stop at once, saying so in the log, when the provider asks for more than the 2 minutes for retries (`LLM_RETRY_BUDGET_SECONDS`).
+
+### A run survives a restart (2026-12-26)
+
+- **Running work is recorded in the database** (table `studio_jobs`, migration V022), no longer in the memory of one process. One job per production, and one backup or restore for the whole studio, holds across processes too.
+- **An interrupted run is found and closed by itself**, within about 75 seconds of a crash and at once after a normal stop. The production page says **The last run was interrupted**, during which step and why, and **Carry on** films only what is missing. Paid work never restarts by itself.
+- **Money of an interrupted run is closed right away.** A media order that was never sent is released; one that was sent, or may have been, counts at its reserved amount. A long job's reservations are no longer closed because of their age while it runs.
+- **A process that lost its job cannot start new paid work.** A short database outage does not stop a healthy shoot.
+- **Stopping the studio is orderly.** New work is refused, running work gets 45 seconds to end (`STUDIO_SHUTDOWN_GRACE_SECONDS`), and then it is stopped and recorded as interrupted.
+- After a restore no job from the backup counts as running.
+- Large files and backups have their own worker threads, so a long copy no longer holds up the pages.
 
 ### The console's pages and the desktop app are tested (2026-12-26)
 

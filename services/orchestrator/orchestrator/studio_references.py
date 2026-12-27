@@ -12,7 +12,7 @@ import functools
 import logging
 from typing import Any
 
-from . import object_store, storage_spend, studio_art, studio_generation, studio_jobs
+from . import job_stop, object_store, storage_spend, studio_art, studio_generation, studio_jobs
 from . import storage_productions as sp
 from .studio import activity, art, bible
 from .studio import shoot as plan
@@ -147,6 +147,39 @@ def unloaded(
     ]
 
 
+async def _reference_picture(
+    settings: Any,
+    registry: MediaProviderRegistry,
+    production_id: str,
+    vault: dict[str, str],
+    job: plan.ReferenceJob,
+    prompt: str,
+    rejected: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Generate one picture. ``rejected`` is the version it replaces: if the redo can't be
+    made, that one stays, for a person to judge."""
+    try:
+        return await studio_jobs.run_job(
+            settings,
+            registry,
+            production_id,
+            MediaRequest(kind=MediaKind.IMAGE, prompt=prompt, aspect_ratio="16:9"),
+            vault,
+            role=job.role,
+            metadata={"subject": job.subject},
+        )
+    except job_stop.StopRequested, asyncio.CancelledError:
+        if rejected is not None:
+            review = {**rejected["metadata"]["art_review"], art.REDO: True}
+            await studio_art.mark(settings, production_id, rejected, review)
+        raise
+    except Exception:
+        if rejected is None:
+            raise
+        LOGGER.warning("could not remake reference %s", job.subject, exc_info=True)
+        return rejected
+
+
 async def _make_reference(
     settings: Any,
     registry: MediaProviderRegistry,
@@ -155,34 +188,32 @@ async def _make_reference(
     job: plan.ReferenceJob,
     brief: Any,
     report: plan.ShootReport,
+    begun: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Generate one reference and have the Art Reviewer pass it, with one redo.
 
     A second rejection becomes a decision: the reference is kept, but no video is
-    generated until a person continues with it or asks for a new one.
+    generated until a person continues with it or asks for a new one. ``begun`` is a
+    picture whose review or redo was stopped (``art.unfinished``): it is not made again.
     """
     prompt = job.prompt
     rejected: dict[str, Any] | None = None
-    for attempt in range(2):
-        try:
-            asset = await studio_jobs.run_job(
-                settings,
-                registry,
-                production_id,
-                MediaRequest(kind=MediaKind.IMAGE, prompt=prompt, aspect_ratio="16:9"),
-                vault,
-                role=job.role,
-                metadata={"subject": job.subject},
+    attempts = [0, 1]
+    if begun is not None and (review := begun["metadata"]["art_review"]).pop(art.REDO, False):
+        await studio_art.mark(settings, production_id, begun, review)
+        rejected, begun, attempts = begun, None, [1]
+        prompt = art.redo_prompt(job, review)
+    for attempt in attempts:
+        if begun is not None:
+            asset, begun = begun, None
+        else:
+            asset = await _reference_picture(
+                settings, registry, production_id, vault, job, prompt, rejected
             )
-        except Exception:
-            if rejected is None:
-                raise
-            # The redo could not be made. The rejected version stays, for a person to judge.
-            LOGGER.warning("could not remake reference %s", job.subject, exc_info=True)
-            asset = rejected
-            break
-        report.references_made += 1
-        report.spent_usd += float(asset.get("cost_usd") or 0)
+            if asset is rejected:
+                break
+            report.references_made += 1
+            report.spent_usd += float(asset.get("cost_usd") or 0)
         if rejected is not None:
             await studio_art.mark(
                 settings,
@@ -190,12 +221,16 @@ async def _make_reference(
                 rejected,
                 {**rejected["metadata"]["art_review"], "verdict": art.REPLACED},
             )
-        review = await studio_generation.with_vault(
-            vault,
-            functools.partial(
-                studio_art.review_reference, settings, production_id, job, asset, brief
-            ),
-        )
+        try:
+            review = await studio_generation.with_vault(
+                vault,
+                functools.partial(
+                    studio_art.review_reference, settings, production_id, job, asset, brief
+                ),
+            )
+        except job_stop.StopRequested, asyncio.CancelledError:
+            await studio_art.mark(settings, production_id, asset, {"verdict": art.PENDING})
+            raise
         if review["verdict"] != art.REJECT:
             return asset
         rejected = asset
@@ -237,13 +272,14 @@ async def _reference_or_none(
     brief: Any,
     report: plan.ShootReport,
     max_attempts: int,
+    begun: dict[str, Any] | None,
 ) -> dict[str, Any] | None:
     """Make one reference, trying again after a provider error, or leave a decision."""
     reason = ""
     for attempt in range(1, max_attempts + 1):
         try:
             return await _make_reference(
-                settings, registry, production_id, vault, job, brief, report
+                settings, registry, production_id, vault, job, brief, report, begun
             )
         except (studio_generation.GenerationBlocked, studio_generation.GenerationEscalated) as exc:
             reason = str(exc)
@@ -328,6 +364,9 @@ async def gather_references(
         if subject not in without
     }
     wanted = [job for job in plan.reference_jobs(brief, shot_plan) if job.subject not in without]
+    begun = {
+        name: references.pop(name) for name in [*references] if art.unfinished(references[name])
+    }
     jobs = [job for job in wanted if job.subject not in references]
     report.references_existing += len(wanted) - len(jobs)
     earlier = (
@@ -336,7 +375,7 @@ async def gather_references(
     remade = {*(redo or []), *((production.get("metadata") or {}).get("look_changes") or {})}
     for job in jobs:
         # A reference the user asked to make again is never replaced by an older copy.
-        candidates = [] if job.subject in remade else earlier
+        candidates = [] if job.subject in remade or job.subject in begun else earlier
         with activity.working("ARCHIVIST" if candidates else ""):
             reused = await asyncio.to_thread(
                 _reuse_reference, settings, production_id, brief, job, candidates
@@ -347,7 +386,15 @@ async def gather_references(
             continue
         try:
             asset = await _reference_or_none(
-                settings, registry, production_id, vault, job, brief, report, max_attempts
+                settings,
+                registry,
+                production_id,
+                vault,
+                job,
+                brief,
+                report,
+                max_attempts,
+                begun.get(job.subject),
             )
         except storage_spend.SpendRefused as exc:
             report.stop_reason = str(exc)

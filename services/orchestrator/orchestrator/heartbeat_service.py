@@ -24,7 +24,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from . import storage, storage_productions
+from . import storage, storage_jobs, storage_productions
 from .agent_registry import AgentDefinition, active_roster
 from .models import AgentHeartbeatUpsert
 from .orchestrator_metrics import set_active_productions
@@ -259,13 +259,14 @@ PRODUCTION_SCAN_LIMIT = 200
 def _build_non_pod_heartbeat_payloads(
     *,
     runtime: dict[str, bool],
+    jobs: list[dict[str, Any]] | None = None,
 ) -> list[AgentHeartbeatUpsert]:
     """Synthesized heartbeats for every role, with the productions it is working on.
 
     Roles report their own work (``studio.activity``), so a role is busy only while one
-    of its steps is running.
+    of its steps is running. ``jobs`` are the running jobs, whichever process runs them.
     """
-    work = workload.work_by_role(activity.snapshot())
+    work = workload.work_by_role(workload.with_jobs(activity.snapshot(), jobs or []))
 
     payloads: list[AgentHeartbeatUpsert] = []
     for agent in _roster():
@@ -335,7 +336,8 @@ async def agent_heartbeat_loop(app: FastAPI) -> None:
                 "db_ready": bool(getattr(app.state, "db_ready", False)),
                 "protocol_ready": bool(getattr(app.state, "protocol_ready", False)),
             }
-            payloads = _build_non_pod_heartbeat_payloads(runtime=runtime)
+            jobs = await asyncio.to_thread(storage_jobs.running_jobs, app.state.settings)
+            payloads = _build_non_pod_heartbeat_payloads(runtime=runtime, jobs=jobs)
             for payload in payloads:
                 await _upsert_agent_heartbeat(app, payload, emit_stream_event=True)
         except asyncio.CancelledError:

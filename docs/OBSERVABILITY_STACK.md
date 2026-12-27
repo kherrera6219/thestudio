@@ -1,8 +1,8 @@
 # Observability Stack
 
 Document number: TS-5.03
-Document version: 2.3
-Last updated: 2026-12-25
+Document version: 2.4
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
 
@@ -68,6 +68,7 @@ console's cost meter.
 | `api_gateway_live_stream_connections_total`, `_events_total`, `_errors_total` | api-gateway SSE |
 | `factory_auth_failures_total{reason,route_prefix}` | api-gateway |
 | `orchestrator_http_requests_total`, `orchestrator_http_request_duration_seconds` | orchestrator |
+| `orchestrator_dependency_ready{dependency}` (`database`, `redis`; 1 or 0) | orchestrator |
 | `protocol_bus_mcp_http_requests_total`, `protocol_bus_mcp_messages_queued_total`, `_deduplicated_total`, `_replayed_total`, `protocol_bus_mcp_dlq_writes_total` | protocol-bus-mcp |
 
 ### Data plane (`orchestrator:/metrics`)
@@ -83,6 +84,7 @@ All rules are in `deploy/monitoring/prometheus/rules/thestudio-alerts.yml`.
 | Alert | Severity | Condition | Runbook |
 |---|---|---|---|
 | `ApiGatewayDown`, `OrchestratorDown` | critical | Scrape target down | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
+| `StudioDependencyDown` | critical | The orchestrator got no answer from the database or Redis for 2 minutes (`orchestrator_dependency_ready`) | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md#the-database-or-redis-is-away) |
 | `ProtocolBusMcpDown` | critical | Scrape target down | [protocol_bus_incident_runbook.md](runbooks/protocol_bus_incident_runbook.md) |
 | `ApiGateway5xxRateHigh`, `Orchestrator5xxRateHigh` | high | 5xx rate elevated | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
 | `ApiGatewayErrorBudgetBurnFast` / `Slow`, `OrchestratorErrorBudgetBurnFast` / `Slow` | critical / high | Error budget burning | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) |
@@ -91,6 +93,9 @@ All rules are in `deploy/monitoring/prometheus/rules/thestudio-alerts.yml`.
 | `ObjectStorageAdapterNotReady` | high | Not ready for 5 minutes | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
 | `ObjectStorageOperationErrorRateHigh` | high | Error rate over 5% | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
 | `ObjectStorageOperationLatencyP95High` | warning | p95 over 1.5 s | [optional_data_plane_incident_runbook.md](runbooks/optional_data_plane_incident_runbook.md) |
+
+The 5xx and error budget alerts leave out the health checks (`/health`, `/livez`, `/readyz`,
+`/metrics`), which answer 503 for as long as a store is away.
 
 ## Tracing
 

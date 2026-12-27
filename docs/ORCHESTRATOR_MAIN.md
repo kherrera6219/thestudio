@@ -1,7 +1,7 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.6
+Document version: 2.8
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -17,45 +17,80 @@ the route modules and the `studio_*` services; see [ARCHITECTURE.md](ARCHITECTUR
 | Field | Set by | Meaning |
 |---|---|---|
 | `settings` | import | The frozen `Settings` from `load_settings()` |
-| `redis`, `redis_ready` | `runtime.ensure_runtime_ready` | Async Redis client and whether it answered `PING` |
-| `db_ready` | `ensure_runtime_ready` | Schema applied and PostgreSQL reachable |
+| `redis`, `redis_ready` | `runtime.refresh_runtime` | Async Redis client and whether it answered the last `PING` (2 s limit) |
+| `schema_ready` | `refresh_runtime` | Migrations applied; once per process |
+| `db_ready` | `refresh_runtime` | Schema applied and PostgreSQL answered the last check |
+| `db_probe` | `refresh_runtime` | `database_probe.DatabaseProbe`: the check's own connection and thread |
 | `startup_lock` | `_initialize_app_state` | Serializes readiness work |
 | `protocol_ready`, `protocol_error`, `envelope_validator` | protocol setup | Event envelope schema and topics loaded |
 | `provider_preflight` | lifespan | Result of the text model provider probe |
+| `job_keeper` | first use | The `JobKeeper`: the jobs this process holds |
+| `studio_tasks` | `_jobs.run_tasks` | The running background runs, so they are not garbage collected |
 | `self_heal_task`, `agent_heartbeat_task`, `protocol_bus_consumer_task`, `protocol_bus_consumer` | lifespan | Background tasks |
 
 ## Lifespan
 
 Startup, in order:
 
-1. Default thread pool of 20 workers (storage calls run in threads).
+1. Default thread pool of 20 workers for storage calls (`work_pools.py`; media files and backups
+   have their own pools).
 2. `_initialize_app_state(app)`.
 3. `storage.init_connection_pool(settings)` (failure is logged; readiness stays false).
-4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V021`, publish the film playbooks
+4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V023`, publish the film playbooks
    (a failure is logged and startup goes on).
 5. `run_provider_preflight(settings)`.
 6. `load_prompt_assets()` into the prompt registry (theStudio ships no asset files).
-7. Start the self-heal loop, the heartbeat loop and the protocol bus consumer.
+7. Start the self-heal loop, the job keeper, the heartbeat loop and the protocol bus consumer.
 
-Shutdown cancels the three tasks, closes Redis and closes the connection pool. Every startup
+Shutdown, on SIGTERM:
+
+1. New work is refused with 503; pages and reads still answer.
+2. Running jobs get `STUDIO_SHUTDOWN_GRACE_SECONDS` (45) to end, then they are cancelled, up to
+   6 more seconds, and recorded as `interrupted` ("theStudio was shut down"). Money already
+   sent out counts as for a crash.
+3. uvicorn gets the signal and closes requests (3 seconds, `--timeout-graceful-shutdown`).
+4. The background tasks end, then Redis and, last, the connection pool are closed.
+
+All of it fits in the 60 seconds of `stop_grace_period`. A second SIGTERM ends the grace time;
+Ctrl-C has none. A backup's thread cannot be stopped: it ends with the process.
+
+Every startup
 step fails open: a missing dependency leaves readiness false and the self-heal loop retries.
 
 ## Background tasks
 
 | Task | Where | What it does |
 |---|---|---|
-| `runtime_self_heal_loop` | `runtime.py` | Every 2 s, retries Redis and the schema so a late dependency is picked up without a restart |
+| `runtime_self_heal_loop` | `runtime.py` | Every 2 s, asks Redis and the database whether they answer and sets `redis_ready` and `db_ready` to match; applies the schema when it has not been. After an outage it replaces the pooled connections before it reports ready |
 | `agent_heartbeat_loop` | `heartbeat_service.py` | Every `AGENT_HEARTBEAT_INTERVAL_SECONDS`, reads the productions, works out each role's state and work from `studio/workload.py`, writes heartbeats to PostgreSQL and the Redis state stream |
+| `JobKeeper.run` | `job_keeper.py` | Every 10 s renews the leases (60 s) of the jobs held here; at startup and every 15 s closes jobs whose lease ran out; every 2 s looks whether another process was asked to stop a job held here |
 | `protocol_bus_consumer_loop` | `main.py` | Tails the `rho` lane (traffic control: backs off text model concurrency on provider `429` bursts) and restarts on failure |
 
+Requests read the two flags with `ensure_runtime_ready` and never wait for a check. A route
+that needs the database answers **503** with `Retry-After: 5` while it is away
+(`_ensure_db_ready`), and so does a request that loses it half way (the handler for
+`storage_core.DatabaseFailure`). Nothing is repeated on the server: a write that was cut off
+says that it may not have been saved.
+
 Studio runs (`/produce`, `/shoot`, `/render`, storyboard) are started per request as
-background tasks inside the route module, guarded by one task lock per production.
+background tasks inside the route module. Each one holds the production's job in
+`studio_jobs`, so a second start answers 409, in another process as well.
+
+`POST /internal/productions/{id}/stop` ends such a job in order (`job_stop.py`). Once it has
+answered, no new spend is reserved. What was sent to a provider before is waited for and kept,
+and the job ends as `stopped`. With `now: true` the waiting ends too: what was sent is lost and
+counts at its estimate. A render is cancelled at once either way, because it can be made again
+for free.
+
+While the database is away, a running job goes on with what it has, but starts no paid work
+once its lease has run out. When the database is back it takes the lease up again, unless
+another process has closed the job; then the work here is cancelled.
 
 ## Endpoints in `main.py`
 
 | Route | Purpose |
 |---|---|
-| `GET /livez` | Liveness: 200 once the process serves requests; no blocking probes |
+| `GET /livez` | Liveness: 200 once the process serves requests; no blocking probes. The containers' health checks use it, so an outage of a store never makes Docker replace or hold back a service |
 | `GET /readyz` | Strict readiness: Redis, database and protocol, plus the object store when enabled, plus a text provider when `PROVIDER_PREFLIGHT_REQUIRED=true`. 503 with the failing parts otherwise |
 | `GET /health` | Full report: each store, object-lock capability, Jaeger, heartbeat task, provider preflight, `agents_total` (38) and heartbeat coverage |
 | `GET /metrics` | Prometheus metrics, including `studio_production_*` |

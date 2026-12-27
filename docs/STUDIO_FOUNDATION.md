@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.11
+Document version: 2.13
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -226,7 +226,7 @@ lands with the studio console (PR 9). Live adapter tests run only with
    shot of a subject is anchored to the same look.
 3. Shoots each planned shot as a video clip, up to `max_parallel` at a time (default 3),
    with the shot's references attached. Each attempt is a take; a provider error retries
-   once, a refused prompt goes through the rewrite path and then becomes a decision.
+   once, after a short random pause or the wait the provider asks for (up to two minutes), a refused prompt goes through the rewrite path and then becomes a decision.
 4. Writes the report to `metadata.shoot`: `complete`, `stopped_at_cap`, `needs_decision`
    or `partial`.
 
@@ -236,7 +236,9 @@ against `STUDIO_MONTHLY_CAP_USD` across every production in the calendar month (
 refused reservation stops the shoot before the provider is called; the finished asset
 settles the reservation at the actual cost. A failed job releases it only when nothing was
 sent or the provider certainly billed nothing; one that was sent and then lost or cancelled
-settles at its estimate (V021 records when it was sent). Text calls (the
+settles at its estimate (V021 records when it was sent). A run that dies is closed the same
+way within about 75 seconds (V022, `storage_jobs.py`); its lost clips are filmed again when a
+person carries on, also those an xAI order was already open for. Text calls (the
 Producer chat, writing, Legal, QC) reserve and settle the same way from the tokens the
 provider reports, or at the estimate when the answer to a sent call is lost
 (`studio_text_spend.py`), also while the brief is a draft; the benchmark
@@ -249,7 +251,9 @@ counts toward the monthly cap alone.
 network with no route out, as a non-root user on a read-only file system with a capped
 `/tmp`. FFmpeg and ffprobe may open local files only (`-protocol_whitelist file`), every
 process has a wall-clock timeout plus CPU and file-size limits, and input names are checked
-against a strict pattern. The orchestrator posts the spec and the input files; the worker
+against a strict pattern. One render runs at a time and a few wait (`RENDER_QUEUE`). FFmpeg
+runs in its own process group, which is killed, and its files removed, when the render is
+stopped or the caller goes away (`render_worker/work.py`). The orchestrator posts the spec and the input files; the worker
 returns the master, its SRT captions and its measurements.
 
 - **The cut** (`studio/edit.py`): one clip per shot in plan order. A selected take wins,
@@ -286,7 +290,9 @@ returns the master, its SRT captions and its measurements.
   `unreviewed` and does not block.
 - **The production run:** `POST /internal/productions/{id}/produce` takes a locked brief
   through shoot, QC with redos and render, and stops at `in_review` or when it needs a
-  decision; `GET` on the same path reports where it stands. `POST .../qc` runs QC alone.
+  decision; `GET` on the same path reports where it stands. `POST .../stop` starts nothing new,
+  waits for what was sent and keeps it; `/produce` then makes only what is missing. A picture
+  that waited for its review or its redo when the run stopped is picked up there. `POST .../qc` runs QC alone.
 - **Benchmark** (`studio/benchmark.py`, `studio_benchmark.py`, V017): five fixed test
   briefs (narrative, explainer, ad, music video, faceless) are written, reviewed by Legal
   and scored from 0 to 100 on runtime fit, shot lengths, hook, dialogue pace, cast, editor
