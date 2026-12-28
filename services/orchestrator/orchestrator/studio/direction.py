@@ -165,7 +165,8 @@ def build_designer_prompt(brief: ProductionBrief, plan: Mapping[str, Any] | None
             '"characters": {name: "fixed face, build, hair and costume"}, '
             '"locations": {name: "fixed look"}, "avoid": [str]}. '
             "Use only the brief's character and location names, and keep each value under 25 "
-            "words. No markdown.",
+            "words. What sets one character apart, such as a number on a shirt, belongs in that "
+            "character's line, not in avoid. No markdown.",
         ]
     )
 
@@ -178,7 +179,7 @@ def parse_designer(raw: Any) -> dict[str, Any] | None:
         return None
     guide["characters"] = _named(raw.get("characters"))
     guide["locations"] = _named(raw.get("locations"))
-    guide["avoid"] = clean_texts(raw.get("avoid"), 5, 80)
+    guide["avoid"] = clean_texts(raw.get("avoid"), 5, 240)
     return guide
 
 
@@ -188,7 +189,14 @@ def look_text(guide: Mapping[str, Any] | None) -> str:
         return ""
     parts = [f"{key}: {guide[key]}" for key in GUIDE_LINES if guide.get(key)]
     if guide.get("avoid"):
-        parts.append("avoid: " + ", ".join(guide["avoid"]))
+        # Whole rules only: "no numbers other than 12 and" once put the wrong number on a shirt.
+        room = MAX_LOOK_CHARS - len("; ".join(parts)) - len("; avoid: ")
+        kept: list[str] = []
+        for rule in guide["avoid"]:
+            if len(", ".join([*kept, rule])) <= room:
+                kept.append(rule)
+        if kept:
+            parts.append("avoid: " + ", ".join(kept))
     return "; ".join(parts)[:MAX_LOOK_CHARS]
 
 

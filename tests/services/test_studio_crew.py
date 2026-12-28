@@ -304,6 +304,18 @@ def test_two_rejections_hold_every_shot_until_a_person_decides(db, storage, monk
     redone = _shoot(pid, provider, redo_references=[decision["reference"]])
     assert redone["status"] == "complete" and redone["references_made"] == 1
     assert len(_references(pid)) == images + 1
+    # It starts from the picture that was turned down, and is told what was wrong with it.
+    order = next(r for r in provider.requests[::-1] if r.kind.value == "image")
+    assert "None of these faults may come back: six fingers." in order.prompt
+    assert len(order.options["reference_images"]) == 1
+
+
+def test_a_rule_of_the_style_guide_is_never_cut_in_half() -> None:
+    rule = "blurry motion, extra limbs, or garbled numbers on any helmet or jersey other than 12 and 88"
+    guide = direction.parse_designer({"palette": "teal", "avoid": [rule]})
+    assert direction.look_text(guide).endswith(rule)
+    crowded = {"palette": "x" * 1400, "avoid": [rule, "neon"]}
+    assert direction.look_text(crowded).endswith("avoid: neon")
 
 
 def test_continuing_accepts_the_held_reference(db, storage, monkeypatch) -> None:

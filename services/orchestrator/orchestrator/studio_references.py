@@ -394,8 +394,13 @@ async def _retire_references(
     production_id: str,
     assets: list[dict[str, Any]],
     subjects: set[str],
+    changing: frozenset[str] = frozenset(),
 ) -> None:
-    """Set aside the current references of ``subjects`` so new ones are made."""
+    """Set aside the current references of ``subjects`` so new ones are made.
+
+    One of ``changing`` that the Art Reviewer turned down stays until its redo, which starts
+    from it and is told its faults (``_make_reference``).
+    """
     for asset in assets:
         meta = asset.get("metadata") or {}
         if (
@@ -403,8 +408,12 @@ async def _retire_references(
             and meta.get("subject") in subjects
             and not art.is_replaced(asset)
         ):
-            review = {**(meta.get("art_review") or {}), "verdict": art.REPLACED}
-            await studio_art.mark(settings, production_id, asset, review)
+            review = meta.get("art_review") or {}
+            if meta["subject"] in changing and review.get("verdict") == art.REJECT:
+                patch: dict[str, Any] = {art.REDO: True}
+            else:
+                patch = {"verdict": art.REPLACED}
+            await studio_art.mark(settings, production_id, asset, {**review, **patch})
 
 
 async def _use_pictures(
@@ -459,8 +468,10 @@ async def gather_references(
     )
     if use:
         await _use_pictures(settings, production_id, assets, set(use))
+    look_changes = {*((production.get("metadata") or {}).get("look_changes") or {})}
     if redo:
-        await _retire_references(settings, production_id, assets, set(redo))
+        changing = frozenset(set(redo) - look_changes)
+        await _retire_references(settings, production_id, assets, set(redo), changing)
     without = await _filmed_without(settings, production, film_without, redo)
     references = {
         subject: asset
@@ -480,7 +491,7 @@ async def gather_references(
     earlier = (
         await asyncio.to_thread(_series_references, settings, brief, production_id) if jobs else []
     )
-    remade = {*(redo or []), *((production.get("metadata") or {}).get("look_changes") or {})}
+    remade = {*(redo or []), *look_changes}
     to_make: list[plan.ReferenceJob] = []
     for job in jobs:
         # A reference the user asked to make again is never replaced by an older copy.
