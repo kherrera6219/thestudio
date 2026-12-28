@@ -8,7 +8,7 @@ export type Reason = {
 };
 
 const METHODS: Record<string, string> = {
-  change: "The clip there is gets changed; the rest of it stays.",
+  change: "This clip is changed, and the rest of it stays as it is.",
   refilm: "The shot is filmed new.",
 };
 

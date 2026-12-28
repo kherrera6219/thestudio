@@ -5,6 +5,7 @@
  * talk to the Producer, lock the brief with a cap, write the script, start the
  * run, and see the shot board, cost meter and asset library.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -205,6 +206,8 @@ test("the client reads why clips failed and says what happens with each one", as
     ...{ shot_id: id, description: "Two ants meet", reason: "review", issues: ["the left ant is brown."] },
     ...{ ...order, note: "", has_clip: true, usd: 0.71, ...over },
   });
+  const filmed = { id: "sc001-sh001", scene_id: "sc001", description: "Two ants meet", duration_s: 4, status: "rejected" };
+  const scene = { id: "sc001", title: "Arena", shots: [{ ...filmed, dialogue: "", characters: [], metadata: {} }] };
   const plan = {
     ...{ production_id: PID, total_usd: 2.6, reviews_usd: 0.5, finishing_usd: 0.68, left_usd: 3, draft: null },
     ...{ monthly_left_usd: null, suggested_cap_usd: null, summary: "The ants change color between shots." },
@@ -213,7 +216,7 @@ test("the client reads why clips failed and says what happens with each one", as
     shots: [shot("sc001-sh001"), shot("sc002-sh001", { reason: "new", issues: [], why: "", keep: "", fix: "", has_clip: false })],
   };
   await answerStudio(page, {
-    [`GET /v1/productions/${PID}`]: { ...baseProduction("in_production"), cost_cap_usd: 12 },
+    [`GET /v1/productions/${PID}`]: { ...baseProduction("in_production"), cost_cap_usd: 12, scenes: [scene] },
     [`GET /v1/productions/${PID}/produce`]: NOT_RUNNING,
     [`GET /v1/productions/${PID}/assets`]: { assets: [] },
     [`POST /v1/productions/${PID}/fix-plan`]: plan,
@@ -231,6 +234,8 @@ test("the client reads why clips failed and says what happens with each one", as
   const first = page.getByRole("list", { name: "Shots to film" }).getByRole("listitem").first();
   await expect(first).toContainText(order.why);
   await expect(first).toContainText(order.fix);
+  const { violations } = await new AxeBuilder({ page }).include(".producer-update").analyze();
+  expect(violations.map((violation) => violation.id)).toEqual([]);
   await page.getByLabel("Your notes for shot sc001-sh001").fill("no brown at all");
   await first.getByRole("button", { name: "Change this clip" }).click();
   await page.getByLabel("Your notes for the whole film").fill("More rain");
