@@ -134,7 +134,7 @@ def test_review_prompt_and_feedback_prompt() -> None:
     with_fix = shoot_plan.shot_prompt(
         {**shot, "metadata": {"qc_feedback": "show the star"}}, _brief()
     )
-    assert with_fix.endswith("Fix from review: show the star")
+    assert with_fix.count("Fix from review: show the star") == 1
 
 
 def test_benchmark_scoring() -> None:

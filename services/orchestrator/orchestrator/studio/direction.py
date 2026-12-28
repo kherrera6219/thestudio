@@ -30,7 +30,8 @@ MAX_BEATS: Final[int] = 12
 MAX_ITEMS: Final[int] = 8
 MAX_FACTS: Final[int] = 12
 # The look rides on every image and video prompt, so it stays short.
-MAX_LOOK_CHARS: Final[int] = 700
+# The first real guide took about 1,100 characters; at 700 most of what to avoid was lost.
+MAX_LOOK_CHARS: Final[int] = 1500
 GUIDE_LINES: Final[tuple[str, ...]] = ("palette", "lighting", "camera", "texture")
 VERDICTS: Final[frozenset[str]] = frozenset({"supported", "wrong", "unsure"})
 

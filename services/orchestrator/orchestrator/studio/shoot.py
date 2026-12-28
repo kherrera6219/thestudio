@@ -141,7 +141,6 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
         parts.append("Characters: " + "; ".join(cast))
     if shot.get("location"):
         parts.append(f"Location: {shot['location']}")
-    parts.append(f"Look: {style_bible(brief)}")
     if shot.get("dialogue"):
         parts.append(f'Dialogue: "{shot["dialogue"]}"')
         # The video model speaks the line, so each clip is told how its cast sounds.
@@ -156,11 +155,16 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
         # The narrator is added in post; the clip itself carries no speech.
         parts.append("No one speaks on screen; ambient sound only")
     # One score runs under the whole film; music inside the clips would change at every cut.
-    parts.append("Sound: only what is heard in the scene. No music, no singing")
+    # The tone below can ask for music ("dramatic music"); that wish is for the score.
+    parts.append(
+        "Sound: only what is heard in the scene. No music and no singing, whatever the tone says"
+    )
     feedback = str((shot.get("metadata") or {}).get("qc_feedback") or "").strip()
     if feedback:
         # Creative QC sent the last take back (build-out PR 8): say what to fix.
         parts.append(f"Fix from review: {feedback}")
+    # Last, because it is the longest: a cut at the limit takes the end of the style guide.
+    parts.append(f"Look: {style_bible(brief)}")
     return ". ".join(p for p in parts if p)[:4000]
 
 

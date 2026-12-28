@@ -24,6 +24,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 ### One piece of music for the whole film (2026-12-28)
 
 - **Clips are ordered with natural sound and without music.** Google's video model put its own music into each clip of the first real film. The edit keeps the sound of the clips and lays the film's score over it, so the music would have changed at every cut and clashed with the score.
+- The style guide's list of what to avoid was cut off in the orders for clips and pictures. It now goes along whole, and never pushes out the reviewer's fix.
 
 ### The quality check names a safety problem before it stops a clip (2026-12-28)
 

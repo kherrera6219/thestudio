@@ -381,6 +381,15 @@ def test_a_film_that_was_cut_keeps_its_clips() -> None:
     assert shoot_plan.wrong_shape(plan, [clip, {"kind": "master"}], "9:16") == []
 
 
+def test_a_long_style_guide_does_not_push_out_the_fix_and_the_sound() -> None:
+    brief = _brief()
+    brief.tone, brief.look = "dramatic music", "x" * 5000
+    shot = {"description": "Pip sails", "metadata": {"qc_feedback": "make the hull black"}}
+    prompt = shoot_plan.shot_prompt(shot, brief)
+    assert len(prompt) == 4000 and "make the hull black" in prompt
+    assert "No music" in prompt and prompt.index("No music") < prompt.index("dramatic music")
+
+
 def _clips_ordered(provider) -> int:
     return len([r for r in provider.requests if r.kind is mp.MediaKind.VIDEO])
 
