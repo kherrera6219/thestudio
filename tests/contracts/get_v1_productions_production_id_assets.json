@@ -103,7 +103,9 @@
         "terms_checked_on?": "string",
         "terms_url?": "string"
        },
-       "provider_metadata?": {},
+       "provider_metadata?": {
+        "aspect_ratio": "null|string"
+       },
        "refusals?": [],
        "render_seconds?": "null",
        "rewritten?": "boolean",
@@ -367,7 +369,9 @@
         "terms_checked_on?": "string",
         "terms_url?": "string"
        },
-       "provider_metadata?": {},
+       "provider_metadata?": {
+        "aspect_ratio": "null|string"
+       },
        "refusals?": [],
        "render_seconds?": "null",
        "rewritten?": "boolean",

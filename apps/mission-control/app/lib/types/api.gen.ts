@@ -3435,6 +3435,8 @@ export interface components {
             model?: string | null;
             /** Overall */
             overall?: number | null;
+            /** Safety Issues */
+            safety_issues?: string[];
             /** Scores */
             scores?: {
                 [key: string]: number | null;

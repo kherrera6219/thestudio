@@ -285,7 +285,8 @@ returns the master, its SRT captions and its measurements.
   keyframes per clip (`POST /keyframes`), and the Creative QC role reviews them with the
   brief, the shot and up to three character and location references inline. It scores
   brief match, continuity, visual quality and safety from 0 to 10. A shot passes at 6 or
-  more everywhere and 8 or more on safety. A failed shot is regenerated once with the
+  more everywhere and 8 or more on safety, or 6 or more when the reviewer names no safety
+  problem. A failed shot is regenerated once with the
   reviewer's fix in its prompt (`metadata.qc_feedback`); a shot that fails again, or any
   safety problem, becomes a decision for a person. Scores and notes land on the take and
   the shot; the report is `metadata.qc`. If the model is unavailable the shot is marked

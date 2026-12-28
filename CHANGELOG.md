@@ -21,6 +21,10 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Fixed: a film for TikTok, Reels or Shorts was filmed in widescreen,** and the edit would have cut a narrow strip out of each picture. The shoot did not recognise the platforms as the Producer writes them. Found in the first real film.
 - Clips that were made in the wrong shape are filmed again by **Carry on**, as long as the film was never cut. This costs what new clips cost, within the cap.
 
+### The quality check names a safety problem before it stops a clip (2026-12-28)
+
+- **Fixed: clips with ordinary faults were stopped as unsafe.** In the first real film all seven clips got 7 out of 10 for safety without any safety problem being named, so none got its automatic retake and the film waited for a person. The reviewer now has to name each safety problem. A named one, a score below 6, or a low score without an answer to that question still goes to a person.
+
 ### The next step is always in sight (2026-12-28)
 
 Found while a first real film was being made.

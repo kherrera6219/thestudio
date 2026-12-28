@@ -6541,6 +6541,13 @@
             ],
             "title": "Overall"
           },
+          "safety_issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Safety Issues",
+            "type": "array"
+          },
           "scores": {
             "additionalProperties": {
               "anyOf": [

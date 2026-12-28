@@ -89,6 +89,26 @@ def test_parse_and_decide() -> None:
     assert qc.summarize([])["averages"] == {}
 
 
+@pytest.mark.parametrize(
+    ("answer", "verdict"),
+    [
+        # What the first real film got: a 7 for bent spears, and no safety problem.
+        ({"safety": 7, "named": [], "says": "redo"}, "redo"),
+        ({"safety": 7, "named": [], "says": "pass"}, "pass"),
+        ({"safety": 7, "named": ["a readable brand name"], "says": "redo"}, "escalate"),
+        ({"safety": 9, "named": ["a readable brand name"], "says": "pass"}, "escalate"),
+        ({"safety": 4, "named": [], "says": "redo"}, "escalate"),
+        ({"safety": 7, "named": None, "says": "redo"}, "escalate"),
+    ],
+)
+def test_a_clip_goes_to_a_person_for_a_safety_problem_that_has_a_name(answer, verdict) -> None:
+    raw = {"scores": {**GOOD, "safety": answer["safety"]}, "issues": ["bent spear"]}
+    raw |= {"safety_issues": answer["named"], "verdict": answer["says"]}
+    review = qc.parse_review("s1", raw)
+    assert review.verdict == verdict
+    assert review.issues == [*(answer["named"] or []), "bent spear"]
+
+
 def test_review_prompt_and_feedback_prompt() -> None:
     shot = {
         "id": "s1",
