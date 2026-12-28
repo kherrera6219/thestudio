@@ -26,6 +26,7 @@ references = importlib.import_module("orchestrator.studio_references")
 take_runner = importlib.import_module("orchestrator.studio_takes")
 gen = importlib.import_module("orchestrator.studio_generation")
 llm = importlib.import_module("orchestrator.llm_delegation")
+edit = importlib.import_module("orchestrator.studio.edit")
 object_store = importlib.import_module("orchestrator.object_store")
 
 from test_studio_productions import GOOD_BRIEF, client, db, pg_dsn  # noqa: F401
@@ -247,6 +248,7 @@ class _Provider:
             "",
             request.duration_s,
             self.cost,
+            metadata={"aspect_ratio": request.aspect_ratio},
             content=b"bytes-" + request.prompt[:8].encode(),
             mime_type=mime,
         )
@@ -334,6 +336,49 @@ def test_shoot_stops_in_references_at_the_cap(db, storage, legal_clear) -> None:
     pid = _locked(db, cap=1.0)
     report = _shoot(pid, _Provider(cost=0.5))
     assert report["status"] == "stopped_at_cap" and report["shots_generated"] == 0
+
+
+@pytest.mark.parametrize(
+    ("platforms", "aspect"),
+    [
+        (["TikTok", "Instagram Reels", "YouTube Shorts"], "9:16"),  # as the Producer stores them
+        (["YouTube", "TikTok"], "9:16"),
+        (["youtube_shorts"], "9:16"),
+        (["YouTube", "Facebook video"], "16:9"),
+        (["Film master"], "16:9"),
+    ],
+)
+def test_the_shape_of_the_clips_is_one_the_render_needs(platforms, aspect) -> None:
+    production = {"title": "Paper Boat", "brief": {**BRIEF, "platforms": platforms}}
+    assert shoot_plan.aspect_ratio(production) == aspect
+    assert aspect in {spec.aspect_ratio for spec in edit.masters_for(platforms)}
+    assert not [i for i in brief_mod.normalize_brief(production["brief"])[1] if "platform" in i]
+
+
+def test_clips_of_the_wrong_shape_are_filmed_again_before_the_first_cut(
+    db, storage, legal_clear, monkeypatch
+) -> None:
+    pid = _locked(db)
+    with monkeypatch.context() as before:
+        before.setattr(shoot_plan, "aspect_ratio", lambda _production: "16:9")
+        assert _shoot(pid, _Provider())["shots_generated"] == 4
+    provider = _Provider()
+    report = _shoot(pid, provider)
+    assert report["status"] == "complete" and report["shots_generated"] == 4
+    assert [r.aspect_ratio for r in provider.requests] == ["9:16"] * 4  # and no new references
+    assert _shoot(pid, provider)["shots_generated"] == 0 and _clips_ordered(provider) == 4
+
+
+def test_a_film_that_was_cut_keeps_its_clips() -> None:
+    plan = [{"shots": [{"id": "s0", "status": "generated"}]}]
+    clip = {
+        "kind": "video",
+        "role": "clip",
+        "shot_id": "s0",
+        "metadata": {"provider_metadata": {"aspect_ratio": "16:9"}},
+    }
+    assert len(shoot_plan.wrong_shape(plan, [clip], "9:16")) == 1
+    assert shoot_plan.wrong_shape(plan, [clip, {"kind": "master"}], "9:16") == []
 
 
 def _clips_ordered(provider) -> int:

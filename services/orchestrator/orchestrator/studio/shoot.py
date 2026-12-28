@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from .brief import ProductionBrief
+from .brief import ProductionBrief, normalize_brief
 from .script import style_bible
 from .shots import slug
 
@@ -179,10 +179,44 @@ def shot_references(
 
 
 def aspect_ratio(production: Mapping[str, Any]) -> str:
-    """Vertical when any of the brief's platforms is."""
-    platforms = (production.get("brief") or {}).get("platforms") or []
-    vertical = {"tiktok", "youtube_shorts", "instagram_reels", "facebook_reels"}
-    return "9:16" if any(p in vertical for p in platforms) else "16:9"
+    """Vertical when any of the brief's platforms is.
+
+    The stored brief holds the platforms as the Producer wrote them ("TikTok"), so they are
+    read through ``normalize_brief``, as the render does.
+    """
+    asked = production.get("brief") or {}
+    brief = normalize_brief({"title": production.get("title"), **asked})[0]
+    return "9:16" if "9:16" in brief.aspect_ratios else "16:9"
+
+
+def wrong_shape(
+    plan: list[dict[str, Any]], assets: list[dict[str, Any]], aspect: str
+) -> list[dict[str, Any]]:
+    """Filmed shots whose clip is not ``aspect``, as long as the film was never cut.
+
+    A cut film keeps its clips: a person has seen it, and new clips cost money.
+    """
+    if any(asset.get("kind") == "master" for asset in assets):
+        return []
+    newest: dict[str, dict[str, Any]] = {}
+    for asset in assets:
+        if asset.get("kind") == "video" and asset.get("role") == "clip" and asset.get("shot_id"):
+            known = newest.get(asset["shot_id"])
+            if known is None or str(asset.get("created_at")) > str(known.get("created_at")):
+                newest[asset["shot_id"]] = asset
+
+    def shape(shot: Mapping[str, Any]) -> str:
+        meta = newest.get(str(shot.get("id")), {}).get("metadata") or {}
+        return str((meta.get("provider_metadata") or {}).get("aspect_ratio") or aspect)
+
+    return [
+        shot
+        for scene in plan
+        for shot in scene.get("shots") or []
+        if shot.get("status") in {"generated", "approved"}
+        and not left_out(shot)
+        and shape(shot) != aspect
+    ]
 
 
 def left_out(shot: Mapping[str, Any]) -> bool:
