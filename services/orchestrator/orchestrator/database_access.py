@@ -40,8 +40,9 @@ APPEND_ONLY: Final[tuple[str, ...]] = (
     "mission_state_events",
     "studio_audit",
 )
-# The sealed end of the activity log: it moves on, and never goes away.
-KEPT_ROWS: Final[tuple[str, ...]] = ("studio_audit_head",)
+# Rows that change and never go away: the sealed end of the activity log, and what is left of
+# deleted productions (a restored backup must not bring those back).
+KEPT_ROWS: Final[tuple[str, ...]] = ("studio_audit_head", "studio_deleted_productions")
 # Only the owner writes these.
 READ_ONLY: Final[tuple[str, ...]] = ("schema_migrations",)
 # Money: rows stay, and what was reserved, when and for whom stays as it was written.

@@ -39,6 +39,7 @@
    "content_type": "application/json",
    "body": [
     {
+     "cursor": "string",
      "event_type": "string",
      "new_state": "string",
      "previous_state": "null",

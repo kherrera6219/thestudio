@@ -17,6 +17,16 @@ export function formatDateTime(value: string): string {
   return parsed.toLocaleString();
 }
 
+/** How long ago something was, in one unit: `3 hours ago`. */
+export function formatAge(value: string, now: number): string {
+  const minutes = Math.floor((now - new Date(value).getTime()) / 60_000);
+  if (Number.isNaN(minutes)) return "at an unknown time";
+  if (minutes < 1) return "just now";
+  const [count, unit] =
+    minutes < 60 ? [minutes, "minute"] : minutes < 48 * 60 ? [Math.floor(minutes / 60), "hour"] : [Math.floor(minutes / 1440), "day"];
+  return `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+}
+
 /** A file size in the largest unit that keeps it readable, e.g. `1.4 GB`. */
 export function formatFileSize(bytes: number): string {
   const units = ["bytes", "KB", "MB", "GB", "TB"];

@@ -39,6 +39,11 @@ export const IPC_CHANNELS = {
   // Videos: save one to disk, or open it in the PC's own video app
   VIDEO_SAVE: "video:save",
   VIDEO_OPEN: "video:open",
+  // A whole production, saved as one zip file
+  EXPORT_SAVE: "production:export",
+
+  // The second copy of the backups on another drive or in a synced folder
+  BACKUP_SECOND_COPY: "backup:second-copy",
 
   // Misc
   APP_PLATFORM: "app:platform",
@@ -47,11 +52,40 @@ export const IPC_CHANNELS = {
   DIAGNOSTICS_GENERATE: "diagnostics:generate",
 } as const;
 
+/** A production the desktop app fetches as one zip; `name` is the file name without extension. */
+export type ExportRequest = { productionId: string; name: string };
 /** A video the desktop app fetches itself; `name` is the file name without extension. */
 export type VideoFileRequest = { productionId: string; assetId: string; name: string };
 
 /** `cancelled` when the person closed the save window; `error` is ready to show. */
 export type VideoFileResult = { path?: string; cancelled?: boolean; error?: string };
+
+/**
+ * What a page may ask about the second copy. `choose` opens a window in which the person picks
+ * the folder; a page never names one. `copy` and `bring_back` go on after the answer.
+ */
+export const SECOND_COPY_ACTIONS = ["status", "choose", "copy", "bring_back", "forget", "decline"] as const;
+export type SecondCopyAction = (typeof SECOND_COPY_ACTIONS)[number];
+
+export type BackupMirrorStatus = {
+  folder: string | null;
+  /** `away`: the drive or folder is not there right now. */
+  state: "none" | "away" | "copying" | "bringing_back" | "failed" | "ok";
+  /** When everything on this PC was last seen to be there too. */
+  lastOkAt: string | null;
+  /** When the newest backup with a second copy was made. */
+  newestAt: string | null;
+  error: string | null;
+  /** Days without a good second copy, from the seventh on; 0 before that. */
+  overdueDays: number;
+  /** The person wants no second copy and no reminders. */
+  declined: boolean;
+  copies: number;
+  /** Copies of backups that this PC does not have (any more). */
+  onlyThere: number;
+  broughtBack: number | null;
+  progress: number | null;
+};
 
 // ── Type declaration for contextBridge API ──────────────────────────────────
 // `electron/preload.ts` exposes exactly this shape via contextBridge.
@@ -90,6 +124,10 @@ declare global {
       // Videos
       saveVideo(request: VideoFileRequest): Promise<VideoFileResult>;
       openVideo(request: VideoFileRequest): Promise<VideoFileResult>;
+      saveExport(request: ExportRequest): Promise<VideoFileResult>;
+
+      // The second copy of the backups
+      secondCopy(action: SecondCopyAction): Promise<BackupMirrorStatus>;
 
       // Misc
       getPlatform(): Promise<"darwin" | "win32" | "linux">;
@@ -219,6 +257,14 @@ export async function electronOpenVideo(request: VideoFileRequest): Promise<Vide
   return window.electronAPI.openVideo(request);
 }
 
+// ── The second copy of the backups ──────────────────────────────────────────
+
+/** Ask about, or change, the second copy of the backups. Null in the browser, which has none. */
+export async function electronSecondCopy(action: SecondCopyAction): Promise<BackupMirrorStatus | null> {
+  if (!isElectron() || !window.electronAPI) return null;
+  return window.electronAPI.secondCopy(action);
+}
+
 // ── A9: Offline diagnostics ───────────────────────────────────────────────────
 
 /**
@@ -228,4 +274,10 @@ export async function electronOpenVideo(request: VideoFileRequest): Promise<Vide
 export async function electronGenerateDiagnostics(): Promise<string | null> {
   if (!isElectron() || !window.electronAPI) return null;
   return window.electronAPI.generateDiagnostics();
+}
+
+/** Save a production as one zip file with the desktop's save window. Null in the browser. */
+export async function electronSaveExport(request: ExportRequest): Promise<VideoFileResult | null> {
+  if (!isElectron() || !window.electronAPI) return null;
+  return window.electronAPI.saveExport(request);
 }

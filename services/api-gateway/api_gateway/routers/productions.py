@@ -98,15 +98,24 @@ def build_productions_router() -> APIRouter:
 
     @router.get("/v1/productions")
     async def list_productions(
-        status: str | None = Query(default=None, max_length=32),
+        status: str | None = Query(default=None, max_length=100),
+        q: str = Query(default="", max_length=200),
+        trash: bool = Query(default=False),
+        summary: bool = Query(default=False),
+        cursor: str | None = Query(default=None, max_length=400),
         limit: int = Query(default=50, ge=1, le=200),
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
+        """A page, newest activity first; ``next_cursor`` given back as ``cursor`` is the next."""
         auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
         params: dict[str, Any] = {"limit": limit}
-        if status:
-            params["status"] = status
+        for key, value in (("status", status), ("q", q), ("cursor", cursor)):
+            if value:
+                params[key] = value
+        for key, on in (("trash", trash), ("summary", summary)):
+            if on:
+                params[key] = "true"
         return await proxy.get_internal("/internal/productions", params=params)
 
     @router.get("/v1/productions/{production_id}")
@@ -117,6 +126,58 @@ def build_productions_router() -> APIRouter:
     ) -> Any:
         auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
         return await proxy.get_internal(f"/internal/productions/{_safe(production_id)}")
+
+    @router.delete("/v1/productions/{production_id}")
+    async def trash_production(
+        production_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        """Into the trash; ``restore`` takes it out again until its days are over."""
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/trash", {})
+
+    @router.post("/v1/productions/{production_id}/restore")
+    async def restore_production(
+        production_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/restore", {})
+
+    @router.post("/v1/productions/{production_id}/delete-for-good")
+    async def delete_production_for_good(
+        production_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Any:
+        """Only for one that is in the trash. This cannot be undone."""
+        _mutate(x_api_key, authorization)
+        return await _post(f"/internal/productions/{_safe(production_id)}/delete-for-good", {})
+
+    @router.get("/v1/productions/{production_id}/export")
+    async def export_production(
+        production_id: str,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> Response:
+        """The film with its script, records and costs as one zip, made while it is sent."""
+        _read(x_api_key, authorization)
+        upstream, body = await _stream(
+            f"/internal/productions/{_safe(production_id)}/export",
+            missing="production not found",
+            failed="the export could not be made",
+        )
+        return StreamingResponse(
+            body,
+            media_type="application/zip",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Disposition": upstream.headers.get("content-disposition", "attachment"),
+            },
+        )
 
     @router.get("/v1/productions/{production_id}/masters")
     async def get_masters(
@@ -149,38 +210,12 @@ def build_productions_router() -> APIRouter:
     ) -> Response:
         auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
         path = f"/internal/productions/{_safe(production_id)}/assets/{_safe(asset_id)}/content"
-        internal_key = proxy.require_internal_service_api_key()
-        timeout = max(5.0, float(os.getenv("GATEWAY_MEDIA_TIMEOUT_SECONDS", "120") or 120))
-        asked = {"x-api-key": internal_key, **({"Range": byte_range} if byte_range else {})}
-        client = proxy.create_internal_client(timeout=timeout)
-        try:
-            upstream = await client.send(
-                client.build_request("GET", f"{settings.ORCHESTRATOR_URL}{path}", headers=asked),
-                stream=True,
-            )
-        except httpx.RequestError as exc:
-            await client.aclose()
-            raise HTTPException(status_code=502, detail="orchestrator unavailable") from exc
-
-        async def body() -> AsyncIterator[bytes]:
-            # Passed on as it arrives: a long film never sits in this service's memory.
-            try:
-                async for chunk in upstream.aiter_bytes():
-                    yield chunk
-            finally:
-                await upstream.aclose()
-                await client.aclose()
-
-        if upstream.status_code >= 400 and upstream.status_code != 416:
-            if upstream.status_code == 503:
-                await upstream.aread()
-            await upstream.aclose()
-            await client.aclose()
-            if upstream.status_code == 503:
-                raise proxy.passed_on_503(upstream)
-            if upstream.status_code == 404:
-                raise HTTPException(status_code=404, detail="asset not found")
-            raise HTTPException(status_code=502, detail="asset could not be loaded")
+        upstream, body = await _stream(
+            path,
+            {"Range": byte_range} if byte_range else {},
+            missing="asset not found",
+            failed="asset could not be loaded",
+        )
         headers = {
             "Accept-Ranges": "bytes",
             "Cache-Control": "private, max-age=300",
@@ -190,7 +225,7 @@ def build_productions_router() -> APIRouter:
             if value := upstream.headers.get(name):
                 headers[name] = value
         return StreamingResponse(
-            body(),
+            body,
             status_code=upstream.status_code,
             media_type=upstream.headers.get("content-type", "application/octet-stream"),
             headers=headers,
@@ -362,11 +397,12 @@ def build_productions_router() -> APIRouter:
         production_id: str,
         kind: str | None = Query(default=None, max_length=20),
         limit: int | None = Query(default=None, ge=1, le=1000),
+        cursor: str | None = Query(default=None, max_length=400),
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> Any:
         _read(x_api_key, authorization)
-        given = {"kind": kind, "limit": limit}
+        given = {"kind": kind, "limit": limit, "cursor": cursor}
         params = {key: value for key, value in given.items() if value} or None
         return await proxy.get_internal(
             f"/internal/productions/{_safe(production_id)}/assets", params=params
@@ -490,6 +526,60 @@ def build_productions_router() -> APIRouter:
         return await proxy.get_internal("/internal/studio/references", params=params)
 
     return router
+
+
+async def _stream(
+    path: str, headers: dict[str, str] | None = None, *, missing: str, failed: str
+) -> tuple[httpx.Response, AsyncIterator[bytes]]:
+    """Ask the orchestrator for a file. It is passed on as it arrives, never held in memory.
+
+    ``missing`` and ``failed`` are what the caller reads when there is none.
+    """
+    asked = {"x-api-key": proxy.require_internal_service_api_key(), **(headers or {})}
+    timeout = max(5.0, float(os.getenv("GATEWAY_MEDIA_TIMEOUT_SECONDS", "120") or 120))
+    client = proxy.create_internal_client(timeout=timeout)
+    try:
+        upstream = await client.send(
+            client.build_request("GET", f"{settings.ORCHESTRATOR_URL}{path}", headers=asked),
+            stream=True,
+        )
+    except httpx.RequestError as exc:
+        await client.aclose()
+        raise HTTPException(status_code=502, detail="orchestrator unavailable") from exc
+
+    status = upstream.status_code
+    if status >= 400 and status != 416:
+        try:
+            if status in (409, 410, 503):
+                await upstream.aread()
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+        if status == 503:
+            raise proxy.passed_on_503(upstream)
+        if status == 404:
+            raise HTTPException(status_code=404, detail=missing)
+        if status in (409, 410):
+            raise HTTPException(status_code=status, detail=_reason(upstream) or failed)
+        raise HTTPException(status_code=502, detail=failed)
+
+    async def body() -> AsyncIterator[bytes]:
+        try:
+            async for chunk in upstream.aiter_bytes():
+                yield chunk
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+
+    return upstream, body()
+
+
+def _reason(response: httpx.Response) -> str:
+    try:
+        payload = response.json()
+    except ValueError:
+        return ""
+    return str(payload.get("detail") or "") if isinstance(payload, dict) else ""
 
 
 def _safe(value: str) -> str:

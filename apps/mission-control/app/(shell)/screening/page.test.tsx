@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DialogProvider } from "../../components/dialog-provider";
 import type { StudioChange, StudioChanges, StudioMaster, StudioMasters } from "../../lib/api-client";
-import { AT, master, production, shot } from "../../lib/test/fixtures";
+import { AT, master, production, productionList, shot } from "../../lib/test/fixtures";
 import { later, refuse, serve } from "../../lib/test/gateway";
 import ScreeningPage from "./page";
 
@@ -45,9 +45,7 @@ function plan(items: StudioChange[], over: object = {}) {
 
 function room(status: string, cuts: StudioMasters, routes: Parameters<typeof serve>[0] = {}) {
   const server = serve({
-    "GET /v1/productions": ({ query }: { query: URLSearchParams }) => ({
-      productions: query.get("status") === status ? [production({ status })] : [],
-    }),
+    "GET /v1/productions": productionList([production({ status })]),
     [`GET ${PATH}`]: production({
       status,
       scenes: [{ id: "scene-1", title: "One", shots: [shot("S1"), shot("S2", { duration_s: 6 })] }],
@@ -75,6 +73,23 @@ describe("the list", () => {
     render(<ScreeningPage />);
     expect(screen.getByText("Loading productions...")).toBeVisible();
     expect(await screen.findByText("Nothing to screen yet")).toBeVisible();
+  });
+
+  it("finds any of many productions, and keeps playing the one that was picked", async () => {
+    const films = Array.from({ length: 120 }, (_, n) =>
+      production({ production_id: `p${n}`, title: `Film ${n}`, status: n === 0 ? "in_review" : "delivered" }),
+    );
+    room("in_review", masters([]), {
+      "GET /v1/productions": productionList(films),
+      "GET /v1/productions/p0/masters": masters([], { production_id: "p0" }),
+    });
+    expect(await screen.findByText("Showing 50 of 120")).toBeVisible();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search productions" }), "film 119");
+    expect(await screen.findByText("1 production")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Film 119" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("No cut rendered yet")).toBeVisible();
+    await userEvent.type(screen.getByRole("searchbox"), " none");
+    expect(await screen.findByText("No production matches")).toBeVisible();
   });
 
   it("shows why it could not be loaded", async () => {

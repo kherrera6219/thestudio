@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 2.11
+Document version: 2.12
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -31,6 +31,7 @@ studio settings in the first section are read where they are used, at call time.
 | `STUDIO_ALLOW_UNREVIEWED_QC` | `0` | `1` lets shots Creative QC could not review pass | `studio_qc.py` |
 | `STUDIO_BACKUP_DIR` | `/app/output/backups` | Where backups are written inside the orchestrator container. It must be writable: an update of existing data does not start without its backup | `studio_backup.py` |
 | `STUDIO_STORAGE_POLICY_JSON` | limits in MB: image 25, video 512, voice 100, music 200, sfx 50, caption 5, master 4096; `retention_days` 14 | Media size limits and how long unused media is kept before a cleanup may delete it. A value that cannot be used (bad JSON, unknown name or kind, a limit not above 0, days that are not a whole number from 0 to 36500) keeps its default, is shown in Settings, and stops every cleanup until it is fixed | `studio/storage_policy.py` |
+| `STUDIO_TRASH_DAYS` | 30 | Days a deleted production stays in the trash before it and its files are removed for good (1 to 3650). A value that cannot be used removes nothing by itself; Delete for good still works | `studio_deletion.py` |
 | `STUDIO_GEMINI_IMAGE_MODEL` | `gemini-nano-banana-2.1` | Image model | `studio/providers/gemini.py` |
 | `STUDIO_GEMINI_VIDEO_MODEL` | `gemini-omni-1.2-flash` | Video model | same |
 | `STUDIO_GEMINI_VOICE_MODEL` | `gemini-3.8-flash-tts` | Voice model | same |
@@ -45,6 +46,8 @@ studio settings in the first section are read where they are used, at call time.
 | `STUDIO_JOB_LEASE_SECONDS` | 60 | How long a job counts as running without a sign of life from its process | `job_fence.py` |
 | `STUDIO_JOB_HEARTBEAT_SECONDS` | 10 | How often a process renews its jobs. Keep it well under the lease | `job_keeper.py` |
 | `STUDIO_JOB_SWEEP_SECONDS` | 15 | How often jobs of a process that is gone are closed | `job_keeper.py` |
+| `STUDIO_UPKEEP` | `on` | `off` stops the scheduled upkeep: the daily backup, the weekly restore test, the pruning of old records, the emptying of the trash and the clean-up of finished films. All of it can still be started by hand | `studio_maintenance.py` |
+| `STUDIO_UPKEEP_DELAY_SECONDS` | 180 | How long after a start the upkeep begins, so that a missed day is made up without slowing the start down | `studio_maintenance.py` |
 | `STUDIO_RENDER_URL` | set by Compose to `http://render-worker:8090` | Render worker address | `studio_render.py` |
 | `RENDER_WORKER_API_KEY` | placeholder in `.env.example` | Shared key between the orchestrator and the render worker | both |
 | `STUDIO_LIVE_MEDIA_TESTS` | unset | `1` runs the live provider tests (costs money) | tests |

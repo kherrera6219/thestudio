@@ -36,13 +36,17 @@ def build_operations_router() -> APIRouter:
     @router.get("/v1/operations/events")
     async def get_operations_events(
         limit: int = Query(default=200, ge=1, le=1000),
+        cursor: str | None = Query(default=None, max_length=400),
         x_api_key: str | None = Header(default=None),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> list[dict[str, Any]]:
         auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
         return cast(
             "list[dict[str, Any]]",
-            await proxy.get_internal("/internal/operations/events", params={"limit": limit}),
+            await proxy.get_internal(
+                "/internal/operations/events",
+                params={"limit": limit, **({"cursor": cursor} if cursor else {})},
+            ),
         )
 
     @router.get("/v1/operations/agent-events")

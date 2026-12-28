@@ -211,6 +211,20 @@ describe("files and folders", () => {
     expect(shell.log()).toContain("save video failed");
   });
 
+  it("asks where to save an export, and shows the studio's reason when there is none", async () => {
+    const shell = await open();
+    const request = { productionId: "prod-1", name: "Paper Boat" };
+    expect(await shell.invoke(IPC_CHANNELS.EXPORT_SAVE, request)).toEqual({ cancelled: true });
+    expect(shell.dialog.showSaveDialog.mock.calls[0][1]).toMatchObject({
+      defaultPath: path.join(shell.paths.documents, "Paper Boat.zip"),
+    });
+    // What answers here sends a video, which is no export.
+    const file = path.join(shell.paths.documents, "boat.zip");
+    shell.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: file });
+    expect(await shell.invoke(IPC_CHANNELS.EXPORT_SAVE, request)).toHaveProperty("error");
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
   it("plays a copy of a video in the PC's own player", async () => {
     const shell = await open();
     const request = { productionId: "prod-1", assetId: "m1", name: "Paper Boat" };
@@ -220,6 +234,31 @@ describe("files and folders", () => {
     expect(await shell.invoke(IPC_CHANNELS.VIDEO_OPEN, request)).toEqual({
       error: "Windows could not open the video: no app for .mp4",
     });
+  });
+
+  it("makes the second copy where the person chose, and lets a page name no folder", async () => {
+    const shell = await installed();
+    await vi.waitFor(() => expect(shell.consoleWindow()).toBeDefined());
+    const ask = (action: unknown) => shell.invoke(IPC_CHANNELS.BACKUP_SECOND_COPY, action);
+    expect(await ask("status")).toMatchObject({ state: "none", folder: null });
+    for (const action of ["constructor", "", { choose: "C:\\" }]) await expect(ask(action)).rejects.toThrow("unknown request");
+    shell.dialog.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
+    expect(await ask("choose")).toMatchObject({ state: "none" });
+
+    const drive = path.join(shell.paths.documents, "drive");
+    fs.mkdirSync(drive);
+    shell.dialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [drive] });
+    expect(await ask("choose")).toMatchObject({ folder: path.join(drive, "theStudio backups") });
+    await vi.waitFor(async () => expect(await ask("status")).toMatchObject({ state: "ok", copies: 0 }));
+
+    // The drive is away for a good week: the minute check says so, once.
+    fs.rmSync(drive, { recursive: true });
+    const later = Date.now() + 9 * 86_400_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => later);
+    await vi.advanceTimersByTimeAsync(180_000);
+    await vi.waitFor(() => expect(shell.notices.map((notice) => notice.title)).toEqual(["Your backups have no recent second copy"]));
+    clock.mockRestore();
+    expect(await ask("forget")).toMatchObject({ state: "none", declined: true });
   });
 
   it("passes the choice in a file window back to the page", async () => {

@@ -380,6 +380,13 @@ def verify(settings: Settings) -> dict[str, Any]:
     return found
 
 
+def verify_in(conn: Any) -> dict[str, Any]:
+    """Like ``verify``, for the log in another database: a restore that is only a test."""
+    with conn.transaction(), conn.cursor() as cur:
+        _snapshot(cur)
+        return _check(cur)
+
+
 def export(settings: Settings) -> bytes:
     """The whole log as a signed file (``scripts/verify_audit_export.py`` checks it)."""
     with get_connection() as conn, conn.cursor() as cur:

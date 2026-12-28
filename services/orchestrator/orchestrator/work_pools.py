@@ -2,8 +2,8 @@
 
 One pool for everything let a backup, or a few large downloads, take every thread while
 heartbeats and spend records waited. ``asyncio.to_thread`` uses the database pool (the
-loop's default); work that moves files or runs for minutes says so by calling ``media`` or
-``maintenance``.
+loop's default); work that moves files or runs for minutes says so by calling ``media``,
+``maintenance`` or ``upkeep``.
 """
 
 from __future__ import annotations
@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import functools
+import os
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Final
@@ -24,6 +26,15 @@ _MEDIA: Final = ThreadPoolExecutor(MEDIA_THREADS, thread_name_prefix="studio-med
 _MAINTENANCE: Final = ThreadPoolExecutor(
     MAINTENANCE_THREADS, thread_name_prefix="studio-maintenance"
 )
+
+
+def _step_aside() -> None:
+    """On Linux each thread has its own priority: let everything else go first."""
+    if hasattr(os, "setpriority"):
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)
+
+
+_UPKEEP: Final = ThreadPoolExecutor(1, thread_name_prefix="studio-upkeep", initializer=_step_aside)
 
 
 def install(loop: asyncio.AbstractEventLoop) -> None:
@@ -47,3 +58,8 @@ async def media[T](func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
 async def maintenance[T](func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     """Run a backup, a restore, or work on the backup folder."""
     return await _run(_MAINTENANCE, func, *args, **kwargs)
+
+
+async def upkeep[T](func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+    """Run scheduled upkeep: one piece at a time, at a low priority."""
+    return await _run(_UPKEEP, func, *args, **kwargs)

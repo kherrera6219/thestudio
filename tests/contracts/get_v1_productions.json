@@ -6,6 +6,7 @@
    "content_type": "application/json",
    "body": {
     "count": "number",
+    "next_cursor": "null",
     "productions": [
      {
       "brief": {
@@ -626,7 +627,23 @@
       "title": "string",
       "updated_at": "string"
      }
-    ]
+    ],
+    "status_counts": {
+     "brief_locked": "number",
+     "cancelled": "number",
+     "delivered": "number",
+     "draft": "number",
+     "in_production": "number",
+     "in_review": "number"
+    },
+    "total": "number"
+   }
+  },
+  "bad cursor": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
    }
   },
   "database away": {
@@ -677,7 +694,17 @@
    "content_type": "application/json",
    "body": {
     "count": "number",
-    "productions": []
+    "next_cursor": "null",
+    "productions": [],
+    "status_counts": {
+     "brief_locked": "number",
+     "cancelled": "number",
+     "delivered": "number",
+     "draft": "number",
+     "in_production": "number",
+     "in_review": "number"
+    },
+    "total": "number"
    }
   },
   "one status": {
@@ -685,6 +712,7 @@
    "content_type": "application/json",
    "body": {
     "count": "number",
+    "next_cursor": "null",
     "productions": [
      {
       "brief": {
@@ -736,7 +764,16 @@
       "title": "string",
       "updated_at": "string"
      }
-    ]
+    ],
+    "status_counts": {
+     "brief_locked": "number",
+     "cancelled": "number",
+     "delivered": "number",
+     "draft": "number",
+     "in_production": "number",
+     "in_review": "number"
+    },
+    "total": "number"
    }
   },
   "orchestrator away": {
@@ -744,6 +781,75 @@
    "content_type": "application/json",
    "body": {
     "detail": "string"
+   }
+  },
+  "short entries": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "count": "number",
+    "next_cursor": "string",
+    "productions": [
+     {
+      "cost_actual_usd": "number",
+      "cost_cap_usd": "null|number",
+      "created_at": "string",
+      "production_id": "string",
+      "run_status": "null",
+      "sample": "boolean",
+      "status": "string",
+      "target_runtime_s": "null|number",
+      "tier": "string",
+      "title": "string",
+      "updated_at": "string"
+     }
+    ],
+    "status_counts": {
+     "brief_locked": "number",
+     "cancelled": "number",
+     "delivered": "number",
+     "draft": "number",
+     "in_production": "number",
+     "in_review": "number"
+    },
+    "total": "number"
+   }
+  },
+  "the trash": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "count": "number",
+    "next_cursor": "null",
+    "productions": [
+     {
+      "cost_actual_usd": "number",
+      "cost_cap_usd": "number",
+      "created_at": "string",
+      "days_left": "number",
+      "deleted_at": "string",
+      "deleted_by": "string",
+      "production_id": "string",
+      "removed_after": "string",
+      "run_status": "string",
+      "sample": "boolean",
+      "status": "string",
+      "target_runtime_s": "number",
+      "tier": "string",
+      "title": "string",
+      "updated_at": "string"
+     }
+    ],
+    "status_counts": {
+     "brief_locked": "number",
+     "cancelled": "number",
+     "delivered": "number",
+     "draft": "number",
+     "in_production": "number",
+     "in_review": "number"
+    },
+    "total": "number",
+    "trash_days": "number"
    }
   },
   "too many requests": {

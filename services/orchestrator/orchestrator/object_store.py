@@ -9,7 +9,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import quote
 
 from .data_plane_metrics import (
@@ -620,15 +620,39 @@ def open_object(
         )
 
 
-def list_objects(settings: Settings) -> list[tuple[str, int]]:
-    """The key and size of every stored object."""
+class Stored(NamedTuple):
+    """One stored object. ``etag`` changes when its contents do; it is empty if unknown."""
+
+    key: str
+    size: int
+    etag: str
+
+
+def list_stored(settings: Settings) -> list[Stored]:
+    """Every stored object."""
+    ensure_bucket(settings)
+    pages = _s3_client(settings).get_paginator("list_objects_v2")
+    return [
+        Stored(str(item["Key"]), int(item["Size"]), str(item.get("ETag") or "").strip('"'))
+        for page in pages.paginate(Bucket=settings.object_storage_bucket)
+        for item in page.get("Contents") or []
+    ]
+
+
+def list_prefix(settings: Settings, prefix: str) -> list[tuple[str, int]]:
+    """The key and size of every object whose key starts with ``prefix``."""
     ensure_bucket(settings)
     pages = _s3_client(settings).get_paginator("list_objects_v2")
     return [
         (str(item["Key"]), int(item["Size"]))
-        for page in pages.paginate(Bucket=settings.object_storage_bucket)
+        for page in pages.paginate(Bucket=settings.object_storage_bucket, Prefix=prefix)
         for item in page.get("Contents") or []
     ]
+
+
+def list_objects(settings: Settings) -> list[tuple[str, int]]:
+    """The key and size of every stored object."""
+    return [(item.key, item.size) for item in list_stored(settings)]
 
 
 def delete_object(settings: Settings, key: str) -> bool:

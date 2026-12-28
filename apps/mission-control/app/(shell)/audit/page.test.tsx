@@ -82,6 +82,27 @@ describe("Activity log", () => {
     expect(screen.getByText("Page 1 of 2")).toBeVisible();
   });
 
+  it("goes on to older entries at the end", async () => {
+    const at = (n: number) => new Date(Date.UTC(2026, 11, 22, 0, -n)).toISOString();
+    show({
+      "GET /v1/productions": { productions: [] },
+      "GET /v1/operations/alerts": [],
+      "GET /v1/operations/events": ({ query }) =>
+        query.get("cursor") === "next"
+          ? [event({ production_id: "oldest", title: "The first film", ts: at(200) })]
+          : Array.from({ length: 100 }, (_, n) =>
+              event({ production_id: `p${n}`, title: `Film ${n}`, ts: at(n), cursor: n === 99 ? "next" : "other" }),
+            ),
+    });
+    await entries();
+    expect(screen.queryByRole("button", { name: "Load older entries" })).toBeNull();
+    for (let page = 1; page < 4; page += 1) await userEvent.click(screen.getByRole("button", { name: "Next →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Load older entries" }));
+    expect(await screen.findByText("The first film")).toBeVisible();
+    expect(screen.getByText("Showing 91–101 of 101 entries")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Load older entries" })).toBeNull();
+  });
+
   it("says when a part is missing, and when everything is", async () => {
     const server = show({ "GET /v1/operations/alerts": () => refuse(500, null) });
     expect(screen.getByRole("list", { name: "Loading audit entries" })).toBeVisible();

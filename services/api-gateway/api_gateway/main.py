@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from shared_runtime.body_limit import BodyLimitMiddleware
+from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
 
@@ -72,6 +73,7 @@ app = FastAPI(
 configure_tracing(app, service_name="api-gateway")
 # First, so it runs last: a refusal is counted, logged and gets the headers like any answer.
 app.add_middleware(BodyLimitMiddleware)
+app.add_middleware(CutOffMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.configured_cors_origins(),
@@ -84,6 +86,7 @@ app.openapi = functools.partial(  # type: ignore[method-assign]  # FastAPI's doc
     openapi_schema.build_schema, app
 )
 http_middleware.install(app)
+app.add_middleware(CutOffMiddleware)  # and once more around the others
 app.include_router(
     build_system_router(
         dependency_status_fn=lambda: health.dependency_status(app),

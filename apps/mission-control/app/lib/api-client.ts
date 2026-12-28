@@ -327,10 +327,10 @@ export async function getOperationsAgentIntegrations(): Promise<OperationsAgentI
   return fetchJson<OperationsAgentIntegrationsSnapshot>(missionApiUrl("/v1/operations/agent-integrations"));
 }
 
-export async function listOperationsEvents(limit: number): Promise<ProductionActivityEvent[]> {
-  return fetchJson<ProductionActivityEvent[]>(
-    missionApiUrl(`/v1/operations/events?limit=${limit}`),
-  );
+/** The newest change of each production; the last one's `cursor` asks for older ones. */
+export async function listOperationsEvents(limit: number, cursor?: string): Promise<ProductionActivityEvent[]> {
+  const older = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+  return fetchJson<ProductionActivityEvent[]>(missionApiUrl(`/v1/operations/events?limit=${limit}${older}`));
 }
 
 export async function listOperationsAlerts(limit: number): Promise<OperationsAlertRecord[]> {
@@ -401,20 +401,78 @@ export async function exportDecisions(): Promise<Blob> {
 
 export type StudioBackup = {
   name: string;
+  kind: "scheduled" | "manual" | "before_update" | "before_restore";
   created_at: string;
   with_media: boolean;
   productions: number;
   media_files: number;
   bytes: number;
+  /** What it took on the disk; media that earlier backups have is not stored again. */
+  added_bytes: number;
 };
 
 export type MaintenanceJob = {
-  kind: "backup" | "restore";
+  kind: "backup" | "restore" | "restore_test";
   status: "running" | "finished" | "failed";
   error: string | null;
 };
 
 export type StudioBackups = { folder: string; backups: StudioBackup[]; job: MaintenanceJob | null };
+
+/** One thing the studio does by itself. */
+export type UpkeepTask = {
+  task: "backup" | "restore_test" | "trash" | "history" | "media_cleanup";
+  running: boolean;
+  last_ok_at: string | null;
+  error: string | null;
+  failed_at: string | null;
+  next_run_at: string | null;
+  result: Record<string, unknown> | null;
+};
+
+export type MediaCleanupChoice = { enabled: boolean; days: number };
+
+export type StudioUpkeep = {
+  /** False when STUDIO_UPKEEP switches all of it off. */
+  on: boolean;
+  /** A film is being worked on, so nothing starts now. */
+  waiting: boolean;
+  tasks: UpkeepTask[];
+  media_cleanup: MediaCleanupChoice;
+};
+
+export type MediaCleanupPreview = {
+  days: number;
+  films: {
+    production_id: string;
+    title: string;
+    delivered_at: string;
+    files: { asset_id: string; kind: string; shot_id: string | null; reason: string; bytes: number }[];
+    bytes: number;
+  }[];
+  files: number;
+  bytes: number;
+  problems: string[];
+};
+
+export async function getUpkeep(): Promise<StudioUpkeep> {
+  return fetchJson<StudioUpkeep>(missionApiUrl("/v1/maintenance/upkeep"));
+}
+
+export async function triggerRestoreTest(): Promise<MaintenanceJob> {
+  return fetchJson<MaintenanceJob>(missionApiUrl("/v1/maintenance/restore-test"), { method: "POST" });
+}
+
+export async function previewMediaCleanup(days: number): Promise<MediaCleanupPreview> {
+  return fetchJson<MediaCleanupPreview>(missionApiUrl(`/v1/maintenance/media-cleanup?days=${days}`));
+}
+
+export async function chooseMediaCleanup(choice: MediaCleanupChoice): Promise<MediaCleanupChoice> {
+  return fetchJson<MediaCleanupChoice>(missionApiUrl("/v1/maintenance/media-cleanup"), {
+    method: "POST",
+    body: JSON.stringify(choice),
+  });
+}
 
 export async function listBackups(): Promise<StudioBackups> {
   return fetchJson<StudioBackups>(missionApiUrl("/v1/maintenance/backups"));
@@ -533,12 +591,72 @@ export function chapterTimestamp(seconds: number): string {
   return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${secs}` : `${minutes}:${secs}`;
 }
 
-export async function listStudioProductions(status?: string): Promise<StudioProduction[]> {
-  const query = status ? `?status=${encodeURIComponent(status)}` : "";
-  const payload = await fetchJson<{ productions: StudioProduction[] }>(
-    missionApiUrl(`/v1/productions${query}`),
-  );
-  return payload.productions ?? [];
+/** A production as a list shows it: without its brief and reports. */
+export type StudioProductionEntry = StudioProduction & {
+  /** Only in the trash: when it was deleted, and how long it can still be put back. */
+  deleted_at?: string;
+  removed_after?: string | null;
+  days_left?: number | null;
+};
+
+export type ProductionPage = {
+  productions: StudioProductionEntry[];
+  /** How many match in all, not only on this page. */
+  total: number;
+  /** Every production by its status, whatever the filters are. */
+  status_counts: Record<string, number>;
+  next_cursor: string | null;
+};
+
+export type ProductionFilters = {
+  /** One status, or several with commas. */
+  status?: string;
+  /** Words in the title or the idea. */
+  query?: string;
+  trash?: boolean;
+};
+
+/** One page of short entries, newest activity first. */
+export async function listStudioProductions({
+  status,
+  query,
+  trash,
+  limit = 50,
+  cursor,
+}: ProductionFilters & { limit?: number; cursor?: string | null } = {}): Promise<ProductionPage> {
+  const params = new URLSearchParams({ summary: "true", limit: String(limit) });
+  if (status) params.set("status", status);
+  if (query?.trim()) params.set("q", query.trim());
+  if (trash) params.set("trash", "true");
+  if (cursor) params.set("cursor", cursor);
+  const page = await fetchJson<Partial<ProductionPage>>(missionApiUrl(`/v1/productions?${params.toString()}`));
+  const productions = page.productions ?? [];
+  return {
+    productions,
+    total: page.total ?? productions.length,
+    status_counts: page.status_counts ?? {},
+    next_cursor: page.next_cursor ?? null,
+  };
+}
+
+/** Move a production to the trash. Refused while the studio works on it. */
+export async function trashStudioProduction(productionId: string): Promise<{ days_left: number | null }> {
+  return fetchJson<{ days_left: number | null }>(productionPath(productionId), { method: "DELETE" });
+}
+
+/** Take a production out of the trash, as it was. */
+export async function restoreStudioProduction(productionId: string): Promise<StudioProduction> {
+  return fetchJson<StudioProduction>(productionPath(productionId, "/restore"), { method: "POST" });
+}
+
+/** Remove a production that is in the trash. This cannot be undone. */
+export async function deleteStudioProductionForGood(productionId: string): Promise<void> {
+  await fetchJson(productionPath(productionId, "/delete-for-good"), { method: "POST" });
+}
+
+/** The whole production as one zip file, made while it downloads. */
+export function studioExportUrl(productionId: string): string {
+  return productionPath(productionId, "/export");
 }
 
 export async function getStudioMasters(productionId: string): Promise<StudioMasters> {
@@ -823,17 +941,33 @@ export async function getStudioRunState(productionId: string): Promise<StudioRun
   return fetchJson<StudioRunState>(productionPath(productionId, "/produce"));
 }
 
-export async function listStudioAssets(productionId: string): Promise<StudioAsset[]> {
-  const payload = await fetchJson<{ assets: StudioAsset[] }>(productionPath(productionId, "/assets"));
-  return payload.assets ?? [];
+export type StudioAssetList = { assets: StudioAsset[]; total: number };
+
+async function readAssets(productionId: string, query: string, atMost: number): Promise<StudioAssetList> {
+  const assets: StudioAsset[] = [];
+  let total = 0;
+  let cursor = "";
+  do {
+    const limit = Math.min(1000, atMost - assets.length);
+    const from = cursor && `&cursor=${encodeURIComponent(cursor)}`;
+    const page = await fetchJson<{ assets?: StudioAsset[]; total?: number; next_cursor?: string | null }>(
+      productionPath(productionId, `/assets?limit=${limit}${query}${from}`),
+    );
+    assets.push(...(page.assets ?? []));
+    total = page.total ?? assets.length;
+    cursor = page.next_cursor ?? "";
+  } while (cursor && assets.length < atMost);
+  return { assets, total };
 }
 
-/** Every filmed take, up to the service's limit. A long film has more files than one plain list holds. */
+/** The newest `atMost` files of a production, and how many it has. */
+export function listStudioAssets(productionId: string, atMost = 200): Promise<StudioAssetList> {
+  return readAssets(productionId, "", atMost);
+}
+
+/** Every filmed take. A long film has more of them than one page holds. */
 export async function listStudioTakes(productionId: string): Promise<StudioAsset[]> {
-  const payload = await fetchJson<{ assets: StudioAsset[] }>(
-    productionPath(productionId, "/assets?kind=video&limit=1000"),
-  );
-  return payload.assets ?? [];
+  return (await readAssets(productionId, "&kind=video", Number.MAX_SAFE_INTEGER)).assets;
 }
 
 export async function getStudioSpend(): Promise<StudioSpend> {

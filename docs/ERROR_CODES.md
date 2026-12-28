@@ -1,7 +1,7 @@
 # theStudio — Error Codes
 
 Document number: TS-3.05
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, operators, and support
@@ -18,6 +18,8 @@ no studio code raises yet.
 | 400 | `ProductionError` on create or brief update, bad status filter, bad id | text | Fix the request |
 | 401 / 403 | Gateway auth | text | Use a key with `read` (GET) or `mutate` (POST) |
 | 404 | Unknown production, shot, act or take (`LookupError`) | text | Check the id |
+| 410 | The production is in the trash or was deleted for good | text | In the trash: Productions, Trash, Undo |
+| 409 | Moving a production to the trash while the studio works on it | text | Stop it first |
 | 409 | `ProductionError` on a step that the production's status doesn't allow (for example a script before the brief locks, a shoot before an over-cap estimate is approved) | text | Do the earlier step first |
 | 409 | `SpendRefused` | `{"status": "over_cap", "scope": "production" \| "monthly", "message": …}` | Raise the production's cap or `STUDIO_MONTHLY_CAP_USD` |
 | 409 | `GenerationBlocked` (rights check refused the prompt) | `{"status": "rights_blocked", "rights_review": …}` | Change the shot so it names no real person, character, brand or lyric |

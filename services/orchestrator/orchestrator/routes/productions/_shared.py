@@ -11,6 +11,7 @@ from fastapi import Depends, HTTPException, Request
 from ... import sample_mode, studio_generation
 from ... import storage_productions as sp
 from ...auth import AuthContext
+from ...storage_paging import BadCursor
 from ...studio import production_records as pr
 from .._deps import MUTATION_AUTH_DEP
 
@@ -32,6 +33,8 @@ async def call[T](request: Request, fn: Callable[..., T], *args: Any, **kwargs: 
         return await asyncio.to_thread(fn, app.state.settings, *args, **kwargs)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+    except BadCursor as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except pr.ProductionError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 

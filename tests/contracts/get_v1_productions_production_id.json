@@ -1127,6 +1127,13 @@
     "updated_at": "string"
    }
   },
+  "deleted for good": {
+   "status": 410,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
   "delivered": {
    "status": 200,
    "content_type": "application/json",
@@ -2523,6 +2530,13 @@
     "tier": "string",
     "title": "string",
     "updated_at": "string"
+   }
+  },
+  "in the trash": {
+   "status": 410,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
    }
   },
   "interrupted": {

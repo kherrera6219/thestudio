@@ -1,7 +1,7 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
@@ -194,9 +194,26 @@ through `prune_audit_tables(retention_days)` (default `AUDIT_RETENTION_DAYS`, 90
 make prune-audit                 # RETENTION_DAYS=30 make prune-audit to override
 ```
 
+**Databases → Delete old event records** in the console does the same with the set number of days.
+Neither touches the activity log or the spend record. The studio's own upkeep does the same once a day.
+
+## Trash and deleting for good
+
+A deleted production waits in **Productions → Trash** for `STUDIO_TRASH_DAYS`. Then
+`studio_deletion.purge_expired` removes it. To see what still waits for its files to go:
+
+```sql
+SELECT * FROM studio_deleted_productions WHERE files_done_at IS NULL;
+```
+
+Such a row is normal for a short time, and while a backup runs. If it stays, the object store is
+away or refuses; the orchestrator's log says "could not delete files of". Nothing has to be
+repaired: the next run goes on. Do not delete rows of this table: they keep a restored older
+backup from bringing the production back.
+
 Media retention is separate: see **Housekeeping** in
-[user/OPERATOR_GUIDE.md](user/OPERATOR_GUIDE.md). Cleanup previews by default and is never
-scheduled.
+[user/OPERATOR_GUIDE.md](user/OPERATOR_GUIDE.md). Cleanup previews by default. Only
+finished films can be cleaned up on a timer, and only after a person has switched that on.
 
 ## Restart and recovery
 
@@ -229,8 +246,10 @@ will point at missing files. Keep daily backups for 14 days and weekly for 8 wee
 procedure: [DEPLOYMENT_DR_PLAYBOOK.md](DEPLOYMENT_DR_PLAYBOOK.md) and
 [runbooks/dr_validation_runbook.md](runbooks/dr_validation_runbook.md).
 
-In the console, **Settings → Backups** copies the database and all media to
-`output/backups` and brings a copy back. An update that changes the database first saves it
+The studio itself backs up its database and all media to `output/backups` every day, keeps 7 daily
+and 4 weekly backups, and tests a restore every week. **Settings → Backups** shows how that went
+and brings a backup back; the desktop app also keeps a second copy on another drive. What it did
+and when it tries again is in the table `studio_upkeep` and in the orchestrator's log. An update that changes the database first saves it
 there as `studio-before-update-…`; the update waits when that folder can't be written.
 Restoring never lowers the spend counted this month. **Settings → Maintenance** builds a sanitized
 diagnostics bundle.

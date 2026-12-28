@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.21
+Document version: 2.22
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,28 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Find, export and delete productions; where your data goes (2026-12-26)
+
+- **Search and filter all productions**, and load them page by page. Home, Productions, Screening, the search box and the activity log only knew the newest 50; Home counted those as all. Lists send short entries.
+- **Trash.** A deleted production leaves every list and can be brought back for 30 days (`STUDIO_TRASH_DAYS`), or deleted for good. It cannot be deleted while the studio works on it. Migration V026.
+- **Deleting for good removes its files too**, except those another production uses. The spend record and the activity log stay. A stop half way is harmless, and restoring an older backup does not bring it back.
+- **Export production** saves the films, captions, script, creative record, provenance, costs and log as one zip with checksums, at any size.
+- **Settings → Your data** says what is stored where, what each AI provider gets and how to remove it. The setup wizard shows the short form, and a test compares it with the providers in the code.
+- Fixed: the button to delete old event records asked for a route the gateway did not have.
+- Fixed: a download that broke off in the middle ended as if it were complete.
+- Fixed: counts, alerts and crew activity stopped at 200 productions.
+
+### Backups that make and test themselves (2026-12-26)
+
+- **A backup every day, by itself.** A day missed because the PC was off is made up shortly after the next start, never while a film is being made. Seven daily and four weekly backups are kept; those you make yourself stay until you delete them. Failures are shown in Settings and tried again (V027, `STUDIO_UPKEEP`).
+- **Media is backed up once.** Backups share one pool of media files, so the second backup adds only what is new. Older backups still restore. The first backup after this update copies all media once.
+- **Every week a restore is tested** in a database of its own, and Settings says *Restore tested on …* or what is wrong.
+- **A second copy on another drive** (desktop app): choose a USB drive, a network folder or a synced folder. Each file is checked after copying. After 7 days without one the app says so. On a new PC the backups can be brought back from there, without any key from the old one.
+- **Uninstalling keeps your backups**, even with *Remove my data*, unless you tick a box of its own. Before, *Remove everything* deleted them as well.
+- **Finished films can be cleaned up by themselves**, a chosen number of days after delivery. This is off until you switch it on, and Settings lists exactly what would be deleted.
+- Settings shows the last backup and its age, the last restore test, the second copy and the next run.
+- A backup now stops when the studio is stopped instead of holding up the shutdown, and checks for free space before it begins.
 
 ### Smaller target: limits, fewer secrets, fewer open ports, checked images (2026-12-26)
 

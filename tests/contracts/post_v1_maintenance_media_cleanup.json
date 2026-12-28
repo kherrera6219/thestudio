@@ -1,0 +1,45 @@
+{
+ "operation": "POST /v1/maintenance/media-cleanup",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ]
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "switched on": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "days": "number",
+    "enabled": "boolean"
+   }
+  }
+ }
+}

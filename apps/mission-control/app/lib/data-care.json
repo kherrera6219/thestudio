@@ -1,0 +1,97 @@
+{
+  "checked_on": "2026-12-26",
+  "here": [
+    {
+      "what": "Your productions: ideas, talks with the Producer, scripts, shots, notes and approvals",
+      "where": "The studio's database on this PC",
+      "remove": "Open the production and choose Move to trash. It is removed for good after its time there (30 days unless you changed it), or at once with Delete for good in Productions, Trash"
+    },
+    {
+      "what": "Pictures, clips, voices, music and finished films",
+      "where": "The studio's media store on this PC",
+      "remove": "They go with their production. A picture that another production uses stays until that one is deleted too"
+    },
+    {
+      "what": "What was spent, and who approved what",
+      "where": "The studio's database on this PC",
+      "remove": "Kept when a production is deleted, with its title, so that your books and the monthly cap stay right. It holds no scripts or pictures. It goes when you uninstall theStudio and choose Remove everything"
+    },
+    {
+      "what": "Your provider keys",
+      "where": "An encrypted vault on this PC",
+      "remove": "Settings, API keys: Configure, then Clear"
+    },
+    {
+      "what": "Backups of the studio",
+      "where": "The backup folder on this PC, named in Settings, Backups",
+      "remove": "Delete the backup's folder. A backup still holds productions that you deleted after it was made; restoring it does not bring back those you deleted for good"
+    },
+    {
+      "what": "Copies you saved: exports and videos",
+      "where": "The folder you chose",
+      "remove": "Delete the files yourself; the studio does not know where they are"
+    },
+    {
+      "what": "Technical logs of the services and of the crew's signs of life",
+      "where": "Docker and the studio's database on this PC",
+      "remove": "Databases: Delete old event records. Docker replaces its own logs over time"
+    }
+  ],
+  "providers": [
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "used_for": "Writing and reviews, web research, and by default pictures, video, voices and music",
+      "sent": "Your idea and talks with the Producer, the script, shot descriptions, reference pictures, frames and sound of the film for review, and the words to speak or search for",
+      "keeps": "Google keeps what it gets, and its answers, for 55 days to look for misuse, also when the studio asks it not to store them",
+      "terms_url": "https://ai.google.dev/gemini-api/terms",
+      "hosts": ["generativelanguage.googleapis.com"]
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "used_for": "Writing and reviews, only when you choose it as a language model",
+      "sent": "Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review",
+      "keeps": "As long as its own terms say",
+      "terms_url": "https://openai.com/policies/",
+      "hosts": ["api.openai.com"]
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "used_for": "Writing and reviews, only when you choose it as a language model",
+      "sent": "Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review",
+      "keeps": "As long as its own terms say",
+      "terms_url": "https://www.anthropic.com/legal",
+      "hosts": ["api.anthropic.com"]
+    },
+    {
+      "id": "xai",
+      "name": "xAI (Grok Imagine)",
+      "used_for": "Video, only when you add its key",
+      "sent": "Shot descriptions and reference pictures",
+      "keeps": "As long as its own terms say",
+      "terms_url": "https://x.ai/legal/terms-of-service-enterprise",
+      "hosts": ["api.grok.com"]
+    },
+    {
+      "id": "elevenlabs",
+      "name": "ElevenLabs",
+      "used_for": "Sound effects, only when you add its key",
+      "sent": "Descriptions of the sounds",
+      "keeps": "As long as its own terms say",
+      "terms_url": "https://elevenlabs.io/sound-effects-terms",
+      "hosts": ["api.elevenlabs.io"]
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "used_for": "Writing and reviews, only when you set it up as a language model on your own computer",
+      "sent": "The same as to the other language models, but to the address you set, which is this PC unless you change it",
+      "keeps": "Whatever you set up there",
+      "terms_url": "",
+      "hosts": []
+    }
+  ],
+  "stop": "To stop sending anything to a provider, clear its key in Settings, API keys. What a provider already has can't be taken back from here: ask it, or delete it in your account there. Deleting a production in the studio does not reach the providers."
+}

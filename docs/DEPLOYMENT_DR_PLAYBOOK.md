@@ -1,7 +1,7 @@
 # Deployment, Backup & Disaster Recovery Playbook
 
 Document number: TS-5.02
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical  
 Audience: Operators, maintainers, incident responders, and release owners
@@ -135,6 +135,9 @@ rest of the month by what was spent.
 
 ## Backup Procedures
 
+The studio backs itself up every day; see [From the console](#from-the-console). That is all the
+desktop app needs. The scripts below are for server installs.
+
 ### PostgreSQL Backup
 
 ```powershell
@@ -152,6 +155,9 @@ make backup
 
 ### Backup Retention Policy
 
+Of the SQL dumps made with these scripts (the studio's own backups have
+[their own rule](#from-the-console)):
+
 | Frequency | Retention |
 |-----------|-----------|
 | Daily | 14 days |
@@ -160,9 +166,57 @@ make backup
 
 ### From the console
 
-**Settings → Backups** copies the database and all media to one folder with checksums, and
-can restore it. In the desktop app this is the way to make a backup. The commands around
-this section are for server installs and scheduled backups.
+**Settings → Backups** shows the last backup and its age, the last restore test, the second
+copy and the next run, and can back up, test and restore at once.
+
+- **Every day by itself.** A backup is due 22 hours after the last one. A day missed because the
+  PC was off is made up a few minutes after the next start, once, and never while a film is being
+  made. A failure is shown and tried again after 30 minutes, then ever later, up to 6 hours apart.
+- **Media is stored once.** The backup folder holds one folder per backup (database tables and a
+  manifest) and `media-pool`, where each media file is stored once under its SHA-256. A second
+  backup adds only the new files. A backup made before this version is a folder of its own with
+  its media inside; it still restores, but versions older than this one can't read the new kind.
+- **What is kept.** Of the daily backups the newest of each of 7 days and of each of 4 weeks. A
+  backup you made yourself stays until you delete its folder. The database copies made before an
+  update or a restore stay 30 days, and always the newest three. Media that no backup needs is
+  removed a day later. If a manifest can't be read, no media is removed at all.
+- **Free space is checked first**; a backup that would fill the drive is not begun.
+- **Every week a restore is tested**: the newest backup is loaded into a database made for the
+  test and dropped afterwards, never into the real one. It checks every table file, the row
+  counts, the activity log's chain, the size of every media file, and the checksums of a random
+  sample of 25. A damaged media file is set aside, and the next backup stores it again.
+
+`STUDIO_UPKEEP=off` stops all of this ([SETTINGS_REFERENCE.md](SETTINGS_REFERENCE.md)).
+
+#### The second copy
+
+A backup on the PC's own drive does not survive that drive. In the desktop app choose **Second
+copy → Choose a place**: a USB drive, a network folder or a folder that a cloud service syncs.
+The app makes a folder `theStudio backups` there and, after each backup and whenever the drive is
+back, copies what is new. Each file is written under a temporary name, read back, checked and
+only then renamed. Files already there are read again about once a month. It keeps 7 daily
+and 8 weekly backups, and deletes only what this installation wrote. After 7 days without a
+second copy the app says so.
+
+#### On a new PC, after the old one is lost
+
+A backup holds no passwords or keys and is not encrypted. So it needs **no key or password from
+the old PC** to be restored, and whoever has the drive can see your films: keep it in a safe
+place, or on an encrypted drive (BitLocker).
+
+1. Install theStudio on the new PC and start it once. It makes new passwords by itself.
+2. Plug in the drive. **Settings → Backups → Second copy → Choose a place**, and pick the folder
+   that holds `theStudio backups` (or that folder itself).
+3. Press **Bring … backups to this PC** and wait until it is done.
+4. Press **Restore** at the newest backup.
+5. Enter the provider API keys again in **Settings → API keys**. They are in no backup: keep them
+   in a password manager, or make new ones at the providers.
+
+Without the desktop app, copy the folders inside `theStudio backups` (`studio-…` and `media-pool`)
+to `output/backups` and restore in the console. The activity log starts anew on the new PC, and
+the old entries are added to it.
+
+### What a restore leaves alone
 
 A restore keeps the spending recorded since the backup, so the monthly cap still counts it.
 It does not roll the activity log back either: the log goes on and says what was restored. On a
@@ -241,7 +295,7 @@ curl -H "x-api-key: $ORCHESTRATOR_READONLY_API_KEY" http://localhost:8200/v1/pro
 | Metric | Target | How Achieved |
 |--------|--------|-------------|
 | **RTO** (Recovery Time Objective) | 30 minutes | Pre-built images + scripted restore |
-| **RPO** (Recovery Point Objective) | 24 hours | Daily automated backups |
+| **RPO** (Recovery Point Objective) | 24 hours | Daily backup by the studio itself |
 | **MTTR** (Mean Time to Recovery) | 15 minutes | Automated DR drill script with step-by-step playbook |
 
 ### DR Drill Execution
@@ -290,7 +344,7 @@ approved.
 | 3 | Clone/update repository | `git clone https://github.com/kherrera6219/thestudio && cd thestudio` |
 | 4 | Configure environment | `cp .env.example .env` then edit |
 | 5 | Start stack | `docker compose -f deploy/docker-compose.yaml -f deploy/docker-compose.ports.yaml up -d --build` |
-| 6 | Restore database and media | `scripts/restore_postgres.ps1 -BackupFile <latest>`, then untar the object store backup into its volume |
+| 6 | Restore database and media | `scripts/restore_postgres.ps1 -BackupFile <latest>`, then untar the object store backup into its volume. Or, with the studio's own backups: copy them to `output/backups` and restore in **Settings → Backups** |
 | 7 | Verify health | `curl http://localhost:8200/health` |
 | 8 | Run audit | `make audit` |
 | 9 | Run a dry-run production | See [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md#production-smoke-test-no-spend) |

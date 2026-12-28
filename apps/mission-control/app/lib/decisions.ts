@@ -68,18 +68,39 @@ export function whatHappened({ action, detail }: Decision): string {
       return "Brief opened again";
     case "production_cancelled":
       return "Production cancelled";
+    case "production_trashed":
+      return "Production moved to the trash";
+    case "production_untrashed":
+      return "Production put back from the trash";
+    case "production_deleted":
+      if (detail.came_with_backup) return "Production removed again after a restore";
+      return typeof detail.after_days === "number"
+        ? `Production deleted for good after ${detail.after_days} days in the trash`
+        : "Production deleted for good";
+    case "production_files_deleted":
+      return `${String(detail.files)} files of a deleted production removed`;
     case "production_moved":
       return `Production moved to ${text(detail.to).replaceAll("_", " ")}`;
     case "cleanup_started":
-      return `Clean-up of ${String(detail.files)} files started`;
+      return `${detail.automatic ? "Automatic clean-up" : "Clean-up"} of ${String(detail.files)} files started`;
     case "cleanup_finished":
       return `Clean-up finished: ${String(detail.deleted)} files deleted`;
     case "history_pruned":
-      return `Records older than ${String(detail.older_than_days)} days removed`;
+      return `Event records older than ${String(detail.older_than_days)} days removed`;
     case "backup_started":
       return "Backup started";
     case "backup_finished":
       return "Backup finished";
+    case "restore_test_started":
+      return "Restore test started";
+    case "restore_test_finished":
+      return "Restore test passed";
+    case "restore_test_failed":
+      return "Restore test failed";
+    case "media_cleanup_set":
+      return detail.enabled
+        ? `Automatic clean-up of finished films switched on, after ${String(detail.days)} days`
+        : "Automatic clean-up of finished films switched off";
     case "restore_started":
       return "Restore started";
     case "restored":
@@ -131,6 +152,9 @@ export function moreAbout({ action, detail }: Decision): string {
   if (action === "film_approved") parts.push(`cap ${money(detail.cap_usd)}`);
   if (typeof detail.open_orders === "number" && detail.open_orders > 0) {
     parts.push(`${detail.open_orders} already ordered`);
+  }
+  if (typeof detail.kept === "number" && detail.kept > 0) {
+    parts.push(`${detail.kept} kept, because another production uses them`);
   }
   if (typeof detail.bytes === "number") parts.push(formatFileSize(detail.bytes));
   if (typeof detail.failed === "number" && detail.failed > 0) parts.push(`${detail.failed} could not be deleted`);

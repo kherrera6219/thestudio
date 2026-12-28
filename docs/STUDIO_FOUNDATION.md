@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.14
+Document version: 2.15
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -426,8 +426,9 @@ PR 12 lands in two slices. 12a makes the episode itself:
   thumbnails wait out a retention window (14 days) while a production is live, then a
   cleanup may delete them; a delivered or cancelled production can be cleaned at once.
   References, storyboards, the cut's takes and the newest master of each shape always
-  stay. The cleanup is a preview unless asked otherwise and never runs on a timer, because
-  deleting media cannot be undone. Purged rows stay, with a `purged://` uri.
+  stay. The cleanup is a preview unless asked otherwise, because deleting media cannot be undone.
+  Only films that are finished can be cleaned on a timer, a chosen number of days after
+  delivery, and only after a person has switched that on in Settings. Purged rows stay, with a `purged://` uri.
 - **Bible.** The story and style bible gathers the characters, places, look, tone, chapters
   and content rules with each subject's reference images.
 - **Series.** Episodes that name the same `series` reuse each other's references for a
@@ -498,6 +499,15 @@ Every decision about money, films, keys and backups adds one entry to an activit
 grows (V025, `storage_audit.py`), saved together with the decision. It names the key, not the
 person. **Activity log** in the console lists, checks and exports it; see
 [STORAGE_LAYER.md](STORAGE_LAYER.md#storage_auditpy).
+
+## Lists, trash and export
+
+The console finds and counts all productions, not only the newest 50. Deleting one puts it in
+the trash for `STUDIO_TRASH_DAYS` (30); after that its rows and files go for good, while the
+spend record and the activity log stay. A production can be exported as one zip. What is stored
+where, and what each provider gets, is written once, in
+`apps/mission-control/app/lib/data-care.json`; Settings, the setup wizard and a test read it from
+there. See [STORAGE_LAYER.md](STORAGE_LAYER.md#studio_deletionpy).
 
 ## What carried over unchanged
 

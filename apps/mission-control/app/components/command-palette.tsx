@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { getOperationsAgents, listStudioProductions, type StudioProduction } from "../lib/api-client";
+import { getOperationsAgents, listStudioProductions, type StudioProductionEntry } from "../lib/api-client";
 import { formatDateTime } from "../lib/format";
 import { NAV_GROUPS } from "../lib/navigation";
 import { Icon } from "./icons";
@@ -43,7 +43,7 @@ type PaletteItem = {
  * 6C — Command Palette.
  *
  * - Empty query → navigation links + quick actions.
- * - Query ≥ 2 chars → fuzzy-search productions and crew (pre-loaded).
+ * - Query ≥ 2 chars → search productions (on the server) and crew.
  * - Ctrl+K or custom event "command-palette-open" opens the palette.
  * - Full ARIA listbox pattern; keyboard navigable.
  */
@@ -54,8 +54,11 @@ export function CommandPalette() {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // Pre-loaded search data
-  const [productions, setProductions] = useState<StudioProduction[]>([]);
+  // What the search found, and the crew, loaded once
+  const [found, setFound] = useState<{ words: string; productions: StudioProductionEntry[] }>({
+    words: "",
+    productions: [],
+  });
   const [agents, setAgents] = useState<Array<{ agent_id: string; name: string; state: string; pod: string }>>([]);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -68,9 +71,6 @@ export function CommandPalette() {
       return;
     }
     hasLoadedRef.current = true;
-    void listStudioProductions()
-      .then(setProductions)
-      .catch(() => {});
     void getOperationsAgents()
       .then((snap) =>
         setAgents(
@@ -95,6 +95,19 @@ export function CommandPalette() {
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(id);
   }, [query]);
+
+  // The studio may hold more productions than one list, so the server searches them.
+  useEffect(() => {
+    const words = debouncedQuery.trim();
+    if (words.length < 2) return undefined;
+    let wanted = true;
+    void listStudioProductions({ query: words, limit: MAX_RESULTS_PER_GROUP })
+      .then((page) => wanted && setFound({ words, productions: page.productions }))
+      .catch(() => {});
+    return () => {
+      wanted = false;
+    };
+  }, [debouncedQuery]);
 
   // Global Ctrl+K + custom event listener.
   useEffect(() => {
@@ -189,10 +202,8 @@ export function CommandPalette() {
         item.label.toLowerCase().includes(q) || String(item.sublabel ?? "").toLowerCase().includes(q),
     );
 
-    const productionResults: PaletteItem[] = productions
-      .filter((p) => p.title.toLowerCase().includes(q) || p.production_id.toLowerCase().includes(q))
-      .slice(0, MAX_RESULTS_PER_GROUP)
-      .map((p) => ({
+    const productions = found.words === debouncedQuery.trim() ? found.productions : [];
+    const productionResults: PaletteItem[] = productions.map((p) => ({
         id: `production-${p.production_id}`,
         group: "Productions",
         label: p.title,
@@ -219,7 +230,7 @@ export function CommandPalette() {
       }));
 
     return [...pageResults, ...productionResults, ...agentResults];
-  }, [debouncedQuery, productions, agents, navItems]);
+  }, [debouncedQuery, found, agents, navItems]);
 
   const allItems: PaletteItem[] = useMemo(
     () => (isSearching ? searchItems : [...navItems, ...actionItems]),

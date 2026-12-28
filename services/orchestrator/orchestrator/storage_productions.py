@@ -15,7 +15,7 @@ from typing import Any
 
 from psycopg import sql
 
-from . import sample_mode, storage_audit
+from . import sample_mode, storage_audit, storage_paging, studio_files
 from .orchestrator_metrics import record_production_transition
 from .settings import Settings
 from .storage_core import _json_to_dict, _json_to_list, _to_iso, get_connection
@@ -113,14 +113,90 @@ def create_production(
 
 
 def get_production(settings: Settings, production_id: str) -> dict[str, Any] | None:
-    """Return one production, or ``None`` when it does not exist."""
+    """Return one production, or ``None`` when it does not exist or is in the trash."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            _q("SELECT {cols} FROM productions WHERE production_id = %s", cols=_PRODUCTION_COLUMNS),
+            _q(
+                "SELECT {cols} FROM productions WHERE production_id = %s AND deleted_at IS NULL",
+                cols=_PRODUCTION_COLUMNS,
+            ),
             (production_id,),
         )
         row = cur.fetchone()
     return row_to_production(row) if row else None
+
+
+# What a list needs to show, and what the operations views need to count. The brief, the
+# reports and the conversation stay out: with them a long list is many megabytes.
+_SUMMARY_COLUMNS = """
+    production_id, title, tier, status, target_runtime_s, cost_cap_usd, cost_actual_usd,
+    created_at, updated_at, metadata_json ? 'sample',
+    CASE WHEN jsonb_typeof(metadata_json->'pipeline') = 'object'
+         THEN LEFT(metadata_json->'pipeline'->>'status', 60) END,
+    deleted_at, deleted_by
+"""
+MAX_PAGE = 200
+
+
+@dataclass(frozen=True)
+class Wanted:
+    """Which productions a list is about."""
+
+    # One status, or several with commas between them.
+    status: str | None = None
+    project_id: str | None = None
+    # Words in the title or the logline, or the id.
+    query: str = ""
+    # The trash instead of the studio's productions.
+    trash: bool = False
+
+    def where(self) -> tuple[str, list[Any]]:
+        """The SQL condition and its values."""
+        clauses = ["deleted_at IS NOT NULL" if self.trash else "deleted_at IS NULL"]
+        params: list[Any] = []
+        if self.status:
+            statuses = self.status.split(",")
+            for status in statuses:
+                if status not in pr.PRODUCTION_STATUSES:
+                    raise pr.ProductionError(f"unknown production status: {status}")
+            clauses.append("status = ANY(%s)")
+            params.append(statuses)
+        if self.project_id:
+            clauses.append("project_id = %s")
+            params.append(self.project_id)
+        for word in self.query.split()[:10]:
+            clauses.append(
+                "(title ILIKE %s OR COALESCE(brief_json->>'logline', '') ILIKE %s "
+                "OR production_id = %s)"
+            )
+            params += [storage_paging.like(word), storage_paging.like(word), word]
+        return "WHERE " + " AND ".join(clauses), params
+
+
+def _select_productions(
+    cur: Any, wanted: Wanted, limit: int | None, cursor: str | None, summary: bool
+) -> list[dict[str, Any]]:
+    where, params = wanted.where()
+    order = "deleted_at" if wanted.trash else "updated_at"
+    if cursor:
+        where += f" AND ({order}, production_id) < (%s, %s)"
+        params += storage_paging.decode(cursor)
+    cur.execute(
+        _q(
+            """
+            SELECT {cols} FROM productions
+            {where}
+            ORDER BY {order} DESC, production_id DESC
+            LIMIT %s
+            """,
+            cols=_SUMMARY_COLUMNS if summary else _PRODUCTION_COLUMNS,
+            where=where,
+            order=order,
+        ),
+        (*params, limit),
+    )
+    shape = row_to_summary if summary else row_to_production
+    return [shape(row) for row in cur.fetchall()]
 
 
 def list_productions(
@@ -128,44 +204,73 @@ def list_productions(
     *,
     status: str | None = None,
     project_id: str | None = None,
-    limit: int = 50,
+    limit: int | None = 50,
+    cursor: str | None = None,
+    summary: bool = False,
 ) -> list[dict[str, Any]]:
-    """List productions, newest activity first, optionally by status or project."""
-    limit = max(1, min(int(limit), 200))
-    clauses: list[str] = []
-    params: list[Any] = []
-    if status:
-        if status not in pr.PRODUCTION_STATUSES:
-            raise pr.ProductionError(f"unknown production status: {status}")
-        clauses.append("status = %s")
-        params.append(status)
-    if project_id:
-        clauses.append("project_id = %s")
-        params.append(project_id)
-    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
-    params.append(limit)
+    """Productions, newest activity first, without the trash.
+
+    ``limit=None`` returns all of them; ask for the ``summary`` then.
+    """
+    if limit is not None:
+        limit = max(1, min(int(limit), MAX_PAGE))
+    wanted = Wanted(status=status, project_id=project_id)
+    with get_connection() as conn, conn.cursor() as cur:
+        return _select_productions(cur, wanted, limit, cursor, summary)
+
+
+def page_productions(
+    settings: Settings,
+    wanted: Wanted,
+    *,
+    limit: int = 50,
+    cursor: str | None = None,
+    summary: bool = False,
+) -> dict[str, Any]:
+    """One page, how many there are in all, and where the next page starts.
+
+    ``total`` counts everything that fits what was asked; ``status_counts`` counts every
+    production of the studio, whatever was asked.
+    """
+    limit = max(1, min(int(limit), MAX_PAGE))
+    with get_connection() as conn, conn.cursor() as cur:
+        rows = _select_productions(cur, wanted, limit + 1, cursor, summary)
+        where, params = wanted.where()
+        cur.execute(_q("SELECT COUNT(*) FROM productions {where}", where=where), params)
+        total = int(cur.fetchone()[0])
+        cur.execute(
+            "SELECT status, COUNT(*) FROM productions WHERE deleted_at IS NULL GROUP BY status"
+        )
+        counts = {**dict.fromkeys(pr.PRODUCTION_STATUSES, 0), **dict(cur.fetchall())}
+    page = rows[:limit]
+    at = "deleted_at" if wanted.trash else "updated_at"
+    more = len(rows) > limit
+    return {
+        "productions": page,
+        "total": total,
+        "status_counts": counts,
+        "next_cursor": storage_paging.encode(page[-1][at], page[-1]["production_id"])
+        if more
+        else None,
+    }
+
+
+def production_ids(settings: Settings, *, status: str) -> list[str]:
+    """The id of every production in one status, except those in the trash."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            _q(
-                """
-                SELECT {cols} FROM productions
-                {where}
-                ORDER BY updated_at DESC
-                LIMIT %s
-                """,
-                cols=_PRODUCTION_COLUMNS,
-                where=where,
-            ),
-            tuple(params),
+            "SELECT production_id FROM productions WHERE status = %s AND deleted_at IS NULL "
+            "ORDER BY production_id",
+            (status,),
         )
-        rows = cur.fetchall()
-    return [row_to_production(row) for row in rows]
+        return [str(row[0]) for row in cur.fetchall()]
 
 
 def _lock_production_row(cur: Any, production_id: str) -> dict[str, Any]:
     cur.execute(
         _q(
-            "SELECT {cols} FROM productions WHERE production_id = %s FOR UPDATE",
+            "SELECT {cols} FROM productions WHERE production_id = %s AND deleted_at IS NULL "
+            "FOR UPDATE",
             cols=_PRODUCTION_COLUMNS,
         ),
         (production_id,),
@@ -744,6 +849,7 @@ def record_asset(
         sample_mode.check_asset(sample_mode.is_sample(current["metadata"]), provider)
         if shot_id:
             _shot_in_production(cur, production_id, shot_id)
+        studio_files.check_not_deleted(cur, production_id, safe_uri)
         if reservation_id:
             from .storage_spend import settle_in_transaction
 
@@ -785,6 +891,45 @@ def record_asset(
     return row_to_asset(row)
 
 
+def _not_in_trash(table: str) -> str:
+    """For reads by a production's id that do not read the production itself."""
+    return (
+        # The table is a name written in this code, never one from a request.
+        f"NOT EXISTS (SELECT 1 FROM productions gone WHERE gone.production_id = "  # nosec B608
+        f"{table}.production_id AND gone.deleted_at IS NOT NULL)"
+    )
+
+
+def _asset_filter(production_id: str, kind: str | None) -> tuple[str, list[Any]]:
+    where = f"WHERE production_id = %s AND {_not_in_trash('production_assets')}"
+    if not kind:
+        return where, [production_id]
+    return f"{where} AND kind = %s", [production_id, pr.check_asset_kind(kind)]
+
+
+def _select_assets(
+    cur: Any, production_id: str, kind: str | None, limit: int | None, cursor: str | None
+) -> list[dict[str, Any]]:
+    where, params = _asset_filter(production_id, kind)
+    if cursor:
+        where += " AND (created_at, asset_id) < (%s, %s)"
+        params += storage_paging.decode(cursor)
+    cur.execute(
+        _q(
+            """
+            SELECT {cols} FROM production_assets
+            {where}
+            ORDER BY created_at DESC, asset_id DESC
+            LIMIT %s
+            """,
+            cols=_ASSET_COLUMNS,
+            where=where,
+        ),
+        (*params, limit),
+    )
+    return [row_to_asset(row) for row in cur.fetchall()]
+
+
 def list_assets(
     settings: Settings,
     production_id: str,
@@ -799,28 +944,34 @@ def list_assets(
     """
     if limit is not None:
         limit = max(1, min(int(limit), 5000))
-    params: list[Any] = [production_id]
-    kind_clause = ""
-    if kind:
-        kind_clause = "AND kind = %s"
-        params.append(pr.check_asset_kind(kind))
-    params.append(limit)
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            _q(
-                """
-                SELECT {cols} FROM production_assets
-                WHERE production_id = %s {kind_clause}
-                ORDER BY created_at DESC
-                LIMIT %s
-                """,
-                cols=_ASSET_COLUMNS,
-                kind_clause=kind_clause,
-            ),
-            tuple(params),
-        )
-        rows = cur.fetchall()
-    return [row_to_asset(row) for row in rows]
+        return _select_assets(cur, production_id, kind, limit, None)
+
+
+def page_assets(
+    settings: Settings,
+    production_id: str,
+    *,
+    kind: str | None = None,
+    limit: int = 200,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    """One page of a production's assets, how many there are, and where the next one starts."""
+    limit = max(1, min(int(limit), 1000))
+    with get_connection() as conn, conn.cursor() as cur:
+        rows = _select_assets(cur, production_id, kind, limit + 1, cursor)
+        where, params = _asset_filter(production_id, kind)
+        cur.execute(_q("SELECT COUNT(*) FROM production_assets {where}", where=where), params)
+        total = int(cur.fetchone()[0])
+    page = rows[:limit]
+    more = len(rows) > limit
+    return {
+        "assets": page,
+        "total": total,
+        "next_cursor": storage_paging.encode(page[-1]["created_at"], page[-1]["asset_id"])
+        if more
+        else None,
+    }
 
 
 def get_asset(settings: Settings, production_id: str, asset_id: str) -> dict[str, Any] | None:
@@ -828,8 +979,9 @@ def get_asset(settings: Settings, production_id: str, asset_id: str) -> dict[str
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             _q(
-                "SELECT {cols} FROM production_assets WHERE production_id = %s AND asset_id = %s",
+                "SELECT {cols} FROM production_assets {where} AND asset_id = %s",
                 cols=_ASSET_COLUMNS,
+                where=_asset_filter(production_id, None)[0],
             ),
             (production_id, asset_id),
         )
@@ -906,10 +1058,11 @@ def list_takes(settings: Settings, production_id: str, shot_plan_id: str) -> lis
             _q(
                 """
                 SELECT {cols} FROM production_takes
-                WHERE production_id = %s AND shot_id = %s
+                WHERE production_id = %s AND shot_id = %s AND {seen}
                 ORDER BY take_number
                 """,
                 cols=_TAKE_COLUMNS,
+                seen=_not_in_trash("production_takes"),
             ),
             (production_id, shot_id),
         )
@@ -1001,6 +1154,7 @@ def list_reference_assets(
         SELECT {cols}, p.title, p.brief_json->>'series' FROM production_assets a
         JOIN productions p ON p.production_id = a.production_id
         WHERE a.role IN ('character_ref', 'location_ref') AND a.uri LIKE 's3://%%'
+          AND p.deleted_at IS NULL
           AND COALESCE(a.metadata_json->'art_review'->>'verdict', '') <> 'replaced'
           AND (%s = '' OR lower(p.brief_json->>'series') = lower(%s))
           AND (%s::text IS NULL OR (
@@ -1037,6 +1191,7 @@ def series_style_guide(
             """
                 SELECT metadata_json->'direction'->'style_guide' FROM productions
                 WHERE lower(brief_json->>'series') = lower(%s) AND production_id <> %s
+                  AND deleted_at IS NULL
                   AND jsonb_typeof(metadata_json->'direction'->'style_guide') = 'object'
                   AND (metadata_json ? 'sample') = COALESCE(
                       (SELECT o.metadata_json ? 'sample' FROM productions o
@@ -1062,6 +1217,7 @@ def update_take(
     """Update a take. Selecting one makes it the shot's chosen take and unselects the rest."""
     safe_status = pr.check_take_status(status) if status is not None else None
     with get_connection() as conn, conn.cursor() as cur:
+        _lock_production_row(cur, production_id)
         cur.execute(
             _q(
                 """
@@ -1159,6 +1315,27 @@ def row_to_production(row: Any) -> dict[str, Any]:
         "created_at": _to_iso(row[14]),
         "updated_at": _to_iso(row[15]),
     }
+
+
+def row_to_summary(row: Any) -> dict[str, Any]:
+    """Map a row of ``_SUMMARY_COLUMNS``: a production as a list shows it."""
+    summary = {
+        "production_id": row[0],
+        "title": row[1],
+        "tier": row[2],
+        "status": row[3],
+        "target_runtime_s": _num(row[4]),
+        "cost_cap_usd": _num(row[5]),
+        "cost_actual_usd": _num(row[6]) or 0.0,
+        "created_at": _to_iso(row[7]),
+        "updated_at": _to_iso(row[8]),
+        "sample": bool(row[9]),
+        # How the last production run ended; the operations views read it.
+        "run_status": row[10],
+    }
+    if row[11] is not None:
+        summary |= {"deleted_at": _to_iso(row[11]), "deleted_by": row[12]}
+    return summary
 
 
 def row_to_shot(row: Any) -> dict[str, Any]:

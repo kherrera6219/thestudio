@@ -14,11 +14,12 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from shared_runtime.body_limit import BodyLimitMiddleware, bytes_setting
+from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.errors import ErrorSeverity, FactoryError
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
 
-from . import job_keeper, object_store, storage, work_pools
+from . import job_keeper, object_store, storage, studio_maintenance, work_pools
 from .agent_registry import AgentDefinition, active_roster
 from .auth import AuthContext, require_roles
 
@@ -310,8 +311,13 @@ async def lifespan(app: FastAPI):
     jobs = job_keeper.keeper(app)
     job_task = asyncio.create_task(jobs.run())
     job_keeper.drain_on_sigterm(app)
+    upkeep_task = asyncio.create_task(studio_maintenance.loop(app))
 
     yield
+
+    upkeep_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await upkeep_task
 
     # Running work ends first: it still needs everything below. After SIGTERM this has
     # happened already; Ctrl-C in development gives no grace time.
@@ -363,6 +369,7 @@ app.add_middleware(
         ),
     ),
 )
+app.add_middleware(CutOffMiddleware)
 _initialize_app_state(app)
 
 
@@ -451,6 +458,9 @@ async def _request_metrics(request, call_next):
             trace_id = current_trace_id()
             if trace_id:
                 response.headers["X-Trace-Id"] = trace_id
+
+
+app.add_middleware(CutOffMiddleware)  # once more, around the one above
 
 
 @app.get("/health")

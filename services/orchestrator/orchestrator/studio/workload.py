@@ -30,7 +30,12 @@ def production_status(production: Mapping[str, Any]) -> str:
 
 
 def run_status(production: Mapping[str, Any]) -> str:
-    """The last production run's outcome, or ``""`` when it has not run."""
+    """The last production run's outcome, or ``""`` when it has not run.
+
+    ``production`` is a whole one, or the summary a list holds.
+    """
+    if "run_status" in production:
+        return str(production["run_status"] or "")
     metadata = production.get("metadata")
     if not isinstance(metadata, Mapping):
         return ""

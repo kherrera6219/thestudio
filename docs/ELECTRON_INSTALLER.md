@@ -1,7 +1,7 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.7
+Document version: 2.8
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
@@ -21,7 +21,7 @@ in [setup/06-windows-desktop-build-and-install.md](setup/06-windows-desktop-buil
 | Start with Windows | Off by default. Opt in on the installer's finish page or in the tray menu; it starts hidden in the tray. |
 | Backend images | Public `ghcr.io/kherrera6219/thestudio-*` images, tagged per release and pulled on first launch. |
 | App and services out of step | When the running services are from another version or build than the app, the app replaces them (see below). |
-| Uninstall | Keeps data by default. *Remove everything* is a separate, confirmed choice. |
+| Uninstall | Keeps data by default. *Remove my data* is a separate, confirmed choice, and even that keeps the backups unless their own box is ticked. |
 
 ## What the user sees
 
@@ -61,6 +61,9 @@ theStudio Console*, *New Production*, *Screening*, *Show studio status*, *Start 
 or Redis does not answer right now; *Start studio* starts what is missing. Stopping gives a
 running shoot up to 45 seconds to end; the production page then offers to carry on.
 
+**Exports.** *Export production* asks where to save first and writes the zip straight there, so a
+long film does not need its size twice on the disk. A download that breaks off leaves no file.
+
 **Videos.** *Save video* and *Open in my player* fetch the file through the embedded console
 server (`electron/video-files.ts`). The page can only name a production and an asset, and only
 MP4, MOV and WebM files are written. Copies opened in a player are in
@@ -68,7 +71,10 @@ MP4, MOV and WebM files are written. Copies opened in a player are in
 
 **Uninstall.** Use the desktop or Start-menu uninstall icon, or Settings > Apps. The data page offers *Keep my data (recommended)*, which removes the
 containers and keeps productions, media, settings and the vault for a reinstall, or
-*Remove everything*, which also deletes the volumes and images after a second warning.
+*Remove my data*, which also deletes the volumes, images and settings after a second warning. The
+backups in `output\backups` stay even then, and a reinstall lists them again, unless you tick
+*Delete my backups on this PC too*. A second copy on another drive is never touched. A silent
+uninstall (`/S`) keeps everything.
 
 ## How it works
 

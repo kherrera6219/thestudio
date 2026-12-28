@@ -1,0 +1,30 @@
+{
+ "operation": "GET /v1/maintenance/media-cleanup",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "nothing to delete": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "bytes": "number",
+    "days": "number",
+    "files": "number",
+    "films": [],
+    "problems": []
+   }
+  }
+ }
+}

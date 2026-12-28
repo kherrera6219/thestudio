@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import functools
+import hashlib
 import importlib
 import json
 import os
@@ -297,7 +298,13 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
     for name, stand_in in {
         "object_storage_ready": lambda _s: True,
         "ensure_bucket": lambda _s: None,
-        "list_objects": lambda _s: [(k, len(v)) for k, v in storage.items()],
+        "list_stored": lambda _s: [
+            object_store.Stored(k, len(v), hashlib.md5(v, usedforsecurity=False).hexdigest())
+            for k, v in storage.items()
+        ],
+        "list_prefix": lambda _s, prefix: [
+            (k, len(v)) for k, v in storage.items() if k.startswith(prefix)
+        ],
         "delete_object": lambda _s, key: storage.pop(key, None),
         "put_file": lambda _s, key, path, content_type: storage.update(
             {key: Path(path).read_bytes()}
@@ -328,7 +335,9 @@ def _ask_the_bus(request: Any, timeout: float) -> _BusAnswer:
     return _BusAnswer(asyncio.run(bus.lane_stats(x_api_key=request.get_header("X-api-key"))))
 
 
-def _open_object(storage: dict[str, bytes], _settings: Any, key: str, byte_range=None) -> Any:
+def _open_object(
+    storage: dict[str, bytes], _settings: Any, key: str, byte_range=None, **_: Any
+) -> Any:
     """Object storage as the store answers it, ranges included."""
     if key not in storage:
         return None
@@ -643,6 +652,8 @@ async def _studio_wide(api: _Api) -> None:
     make = "POST /v1/productions"
     await api(make, "with a brief", status=201, json={"title": "Two", "brief": GOOD_BRIEF})
     await api(make, "unknown tier", status=400, json={"title": "Two", "tier": "mega"})
+    await api(listed, "short entries", params={"summary": True, "q": "paper", "limit": 2})
+    await api(listed, "bad cursor", status=400, params={"cursor": "x"})
     refs = "GET /v1/studio/references"
     await api(refs, "newest")
     found = await api(refs, "search", params={"q": "pip", "kind": "character", "limit": 5})
@@ -660,6 +671,30 @@ async def _studio_wide(api: _Api) -> None:
     await api("POST /v1/studio/benchmark", "first run", json={"label": "one"})
     await api("POST /v1/studio/benchmark", "compared with the last", json={"label": "two"})
     await api("GET /v1/studio/benchmark", "two runs")
+
+
+async def _trash(api: _Api, pid: str) -> None:
+    """Export a film, move it to the trash and back, and delete one for good."""
+    on = functools.partial(api, production_id=pid)
+    assert (await on(f"GET {PRODUCTION}/export", "a delivered film")).startswith(b"PK")
+    delete, restore = f"DELETE {PRODUCTION}", f"POST {PRODUCTION}/restore"
+    for_good = f"POST {PRODUCTION}/delete-for-good"
+    await on(for_good, "refused outside the trash", status=409)
+    job = storage_jobs.claim(orchestrator.SETTINGS, pid, "pipeline", owner="another process")
+    await on(delete, "refused at work", status=409)
+    storage_jobs.finish(orchestrator.SETTINGS, job, "finished")
+    await on(delete, "moved to the trash")
+    await on(f"GET {PRODUCTION}", "in the trash", status=410)
+    await on(f"GET {PRODUCTION}/export", "in the trash", status=410)
+    listed = await api("GET /v1/productions", "the trash", params={"trash": True})
+    assert listed["count"] == 1
+    await on(restore, "taken back")
+    extra = sp.create_production(None, title="Not wanted")["production_id"]
+    on = functools.partial(api, production_id=extra)
+    await on(delete, "a draft moved to the trash")
+    await on(for_good, "deleted")
+    await on(f"GET {PRODUCTION}", "deleted for good", status=410)
+    await asyncio.gather(*orchestrator.app.state.deletion_tasks)
 
 
 async def _activity_log(api: _Api, pid: str) -> None:
@@ -787,6 +822,7 @@ async def _live_stream(api: _Api) -> None:
 
 BODIES: dict[str, Any] = {
     "POST /v1/audit/key-changes": {"slot_id": "X", "change": "add", "stage": "started"},
+    "POST /v1/maintenance/media-cleanup": {"enabled": True, "days": 30},
     "POST /v1/maintenance/restore": {"name": "studio-backup-20200101-000000"},
     "POST /v1/operations/alerts/{alert_id}/state": {"state": "resolved"},
     "POST /v1/productions": {"title": "x"},
@@ -799,7 +835,14 @@ BODIES: dict[str, Any] = {
 }
 # The list of an unknown production's files is empty instead of a 404.
 MISSING_IS = {f"GET {PRODUCTION}/assets": 200}
-NO_BODY = {"POST /v1/maintenance/backup", "POST /v1/maintenance/diagnostics"}
+NO_BODY = {
+    "POST /v1/maintenance/backup",
+    "POST /v1/maintenance/diagnostics",
+    "POST /v1/maintenance/prune-audit",
+    f"POST {PRODUCTION}/restore",
+    f"POST {PRODUCTION}/delete-for-good",
+    "POST /v1/maintenance/restore-test",
+}
 
 
 async def _errors(api: _Api) -> None:
@@ -811,7 +854,7 @@ async def _errors(api: _Api) -> None:
         body = {"json": BODIES.get(op, {})} if op.startswith("POST") and op not in NO_BODY else {}
         call = functools.partial(api, op, **ids, **body)
         await call("no key", status=401, key=None, production_id="p1")
-        needs_more = "/maintenance/" in op or op.startswith("POST")
+        needs_more = "/maintenance/" in op or op.startswith(("POST", "DELETE"))
         weak = READ if needs_more else GUEST
         await call("key without the role", status=403, key=weak, production_id="p1")
         if "{production_id}" in op:
@@ -855,14 +898,24 @@ async def _maintenance(api: _Api) -> None:
     state = orchestrator.app.state
     health._record_provider_health(provider="gemini", model="test", latency_ms=12, success=True)
     await api("POST /v1/maintenance/diagnostics", "report")
+    await api("POST /v1/maintenance/prune-audit", "nothing that old", params={"retention_days": 90})
     backups, backup = "GET /v1/maintenance/backups", "POST /v1/maintenance/backup"
     restore = "POST /v1/maintenance/restore"
+    upkeep, cleanup = "GET /v1/maintenance/upkeep", "/v1/maintenance/media-cleanup"
+    await api(upkeep, "nothing ran yet")
+    await api(f"GET {cleanup}", "nothing to delete")
+    await api(f"POST {cleanup}", "switched on", json={"enabled": True, "days": 30})
     await api(backups, "none yet")
     await api(backup, "started", status=202)
     await api(backup, "already running", status=409)
     await state.maintenance_task
     made = await api(backups, "backed up")
     assert made["job"]["status"] == "finished", made
+    await api("POST /v1/maintenance/restore-test", "started", status=202)
+    await state.maintenance_task
+    tested = await api(upkeep, "a tested backup")
+    test = next(t for t in tested["tasks"] if t["task"] == "restore_test")
+    assert test["error"] is None and test["result"]["name"] == made["backups"][0]["name"], test
     await api(restore, "started", status=202, json={"name": made["backups"][0]["name"]})
     await state.maintenance_task
     assert (await api(backups, "restored"))["job"]["status"] == "finished"
@@ -890,6 +943,7 @@ async def _ask_everything(world: Any) -> _Api:
         await _old_data(api)
         await _studio_wide(api)
         await _activity_log(api, pid)
+        await _trash(api, pid)
         await _operations(api)
         await _errors(api)
         await _maintenance(api)

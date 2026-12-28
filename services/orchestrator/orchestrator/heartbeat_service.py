@@ -252,10 +252,6 @@ async def _upsert_agent_heartbeat(
     return record
 
 
-# How many productions the heartbeat loop and the operations views look at.
-PRODUCTION_SCAN_LIMIT = 200
-
-
 def _build_non_pod_heartbeat_payloads(
     *,
     runtime: dict[str, bool],
@@ -328,7 +324,8 @@ async def agent_heartbeat_loop(app: FastAPI) -> None:
             productions = await asyncio.to_thread(
                 storage_productions.list_productions,
                 app.state.settings,
-                limit=PRODUCTION_SCAN_LIMIT,
+                limit=None,
+                summary=True,
             )
             set_active_productions(productions)
             runtime = {

@@ -42,6 +42,8 @@ STUDIO_MIGRATIONS = (
     "V022_studio_jobs.sql",
     "V023_stop_requests.sql",
     "V025_studio_audit.sql",
+    "V026_trash_and_tombstones.sql",
+    "V027_studio_upkeep.sql",
 )
 
 APP_PASSWORD = "a-password-for-tests"
@@ -322,7 +324,7 @@ def db(pg_dsn):
     core = importlib.import_module("orchestrator.storage_core")
     with psycopg.connect(pg_dsn) as conn:
         conn.execute("TRUNCATE productions, studio_benchmark_runs, knowledge_packs CASCADE")
-        conn.execute("TRUNCATE studio_spend_reservations")
+        conn.execute("TRUNCATE studio_spend_reservations, studio_deleted_productions")
     core.close_connection_pool()
     core.init_connection_pool(
         SimpleNamespace(postgres_url=limited(pg_dsn), db_pool_min_size=1, db_pool_max_size=10)

@@ -1,0 +1,77 @@
+{
+ "operation": "GET /v1/maintenance/upkeep",
+ "cases": {
+  "a tested backup": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "media_cleanup": {
+     "days": "number",
+     "enabled": "boolean"
+    },
+    "on": "boolean",
+    "tasks": [
+     {
+      "error": "null",
+      "failed_at": "null",
+      "last_ok_at": "null|string",
+      "next_run_at": "null|string",
+      "result": {
+       "$any": [
+        "null",
+        {
+         "backup_made_at": "string",
+         "media_checked": "number",
+         "media_files": "number",
+         "name": "string",
+         "rows": "number",
+         "tables": "number"
+        }
+       ]
+      },
+      "running": "boolean",
+      "task": "string"
+     }
+    ],
+    "waiting": "boolean"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string"
+   }
+  },
+  "nothing ran yet": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "media_cleanup": {
+     "days": "number",
+     "enabled": "boolean"
+    },
+    "on": "boolean",
+    "tasks": [
+     {
+      "error": "null",
+      "failed_at": "null",
+      "last_ok_at": "null",
+      "next_run_at": "null",
+      "result": "null",
+      "running": "boolean",
+      "task": "string"
+     }
+    ],
+    "waiting": "boolean"
+   }
+  }
+ }
+}

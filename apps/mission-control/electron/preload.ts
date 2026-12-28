@@ -14,7 +14,14 @@
  */
 
 import { contextBridge, ipcRenderer } from "electron";
-import { IPC_CHANNELS, type VideoFileRequest, type VideoFileResult } from "../app/lib/electron-bridge";
+import {
+  IPC_CHANNELS,
+  type BackupMirrorStatus,
+  type SecondCopyAction,
+  type ExportRequest,
+  type VideoFileRequest,
+  type VideoFileResult,
+} from "../app/lib/electron-bridge";
 
 contextBridge.exposeInMainWorld("electronAPI", {
 
@@ -62,6 +69,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   openVideo: (request: VideoFileRequest): Promise<VideoFileResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.VIDEO_OPEN, request),
+
+  saveExport: (request: ExportRequest): Promise<VideoFileResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_SAVE, request),
+
+  // ── The second copy of the backups ────────────────────────────────────
+  secondCopy: (action: SecondCopyAction): Promise<BackupMirrorStatus> =>
+    ipcRenderer.invoke(IPC_CHANNELS.BACKUP_SECOND_COPY, action),
 
   // ── Misc ──────────────────────────────────────────────────────────────
   getPlatform: (): Promise<"darwin" | "win32" | "linux"> =>

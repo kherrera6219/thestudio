@@ -1,43 +1,35 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { OperatorAuthErrorAction } from "../../components/operator-auth-error-action";
 import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
+import { MoreProductions, ProductionFilterBar } from "../../components/production-list-tools";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
-import { listStudioProductions, type StudioProduction } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { productionStatusLabel, productionStatusTone } from "../../lib/studio";
-import { useLoadData } from "../../lib/use-load-data";
+import { useProductions } from "../../lib/use-productions";
 import { ScreeningProduction } from "./screening-production";
 
-const SCREENING_STATUSES = ["in_review", "in_production", "delivered"] as const;
+const SCREENING_STATUSES = ["in_review", "in_production", "delivered"];
+const ALL = SCREENING_STATUSES.join(",");
 
 export default function ScreeningPage() {
-  const [productions, setProductions] = useState<StudioProduction[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState(ALL);
+  const list = useProductions({ query, status });
+  const { productions, loading, error } = list;
+  const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
   const [planningIds, setPlanningIds] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const filtered = Boolean(query.trim()) || status !== ALL;
+  const waiting = productions.find((p) => p.status === "in_review");
 
-  const loadProductions = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const lists = await Promise.all(SCREENING_STATUSES.map((status) => listStudioProductions(status)));
-      const all = lists.flat().sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
-      setProductions(all);
-      setSelectedId((current) => current ?? all.find((p) => p.status === "in_review")?.production_id ?? null);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load productions.");
-      setProductions([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useLoadData(loadProductions);
+  // The first one that waits opens by itself; after that a search must not change what plays.
+  if (!picked && waiting && !filtered) {
+    setPicked({ id: waiting.production_id, title: waiting.title });
+  }
+  const selectedId = picked?.id ?? null;
 
   function setPlanning(productionId: string, planning: boolean) {
     setPlanningIds((ids) => [...ids.filter((id) => id !== productionId), ...(planning ? [productionId] : [])]);
@@ -51,6 +43,14 @@ export default function ScreeningPage() {
       />
 
       <Panel title="Productions">
+        <ProductionFilterBar
+          query={query}
+          onQuery={setQuery}
+          status={status}
+          onStatus={setStatus}
+          statuses={SCREENING_STATUSES}
+          allValue={ALL}
+        />
         {loading && <p className="muted">Loading productions...</p>}
         {error && (
           <SystemMessage tone="critical" title="Productions are unavailable">
@@ -59,8 +59,10 @@ export default function ScreeningPage() {
           </SystemMessage>
         )}
         {!loading && !error && productions.length === 0 && (
-          <EmptyState title="Nothing to screen yet" compact>
-            Productions appear here once they are shooting, in review or delivered.
+          <EmptyState title={filtered ? "No production matches" : "Nothing to screen yet"} compact>
+            {filtered
+              ? "Try other words, or any status."
+              : "Productions appear here once they are shooting, in review or delivered."}
           </EmptyState>
         )}
         <ul className="card-list" aria-label="Productions">
@@ -74,7 +76,7 @@ export default function ScreeningPage() {
                   <button
                     type="button"
                     className="link-button"
-                    onClick={() => setSelectedId(production.production_id)}
+                    onClick={() => setPicked({ id: production.production_id, title: production.title })}
                     aria-pressed={production.production_id === selectedId}
                   >
                     {production.title}
@@ -88,16 +90,22 @@ export default function ScreeningPage() {
             </li>
           ))}
         </ul>
+        <MoreProductions
+          shown={productions.length}
+          total={list.total}
+          busy={list.busy}
+          onMore={() => void list.more()}
+        />
       </Panel>
 
       {selectedId && (
         <ScreeningProduction
           key={selectedId}
           productionId={selectedId}
-          title={productions.find((p) => p.production_id === selectedId)?.title ?? "Video"}
+          title={picked?.title ?? "Video"}
           planning={planningIds.includes(selectedId)}
           onPlanning={(planning) => setPlanning(selectedId, planning)}
-          onStatusChange={loadProductions}
+          onStatusChange={list.reload}
         />
       )}
     </div>

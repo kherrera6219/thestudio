@@ -1,7 +1,7 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -36,11 +36,11 @@ Startup, in order:
    have their own pools).
 2. `_initialize_app_state(app)`.
 3. `storage.init_connection_pool(settings)` (failure is logged; readiness stays false).
-4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V025`, publish the film playbooks
+4. `ensure_runtime_ready(app)`: connect Redis, apply migrations `V001`…`V027`, publish the film playbooks
    and note changed spending settings in the activity log (a failure is logged and startup goes on).
 5. `run_provider_preflight(settings)`.
 6. `load_prompt_assets()` into the prompt registry (theStudio ships no asset files).
-7. Start the self-heal loop, the job keeper, the heartbeat loop and the protocol bus consumer.
+7. Start the self-heal loop, the job keeper, the upkeep (`studio_maintenance.loop`), the heartbeat loop and the protocol bus consumer.
 
 Shutdown, on SIGTERM:
 
@@ -52,7 +52,8 @@ Shutdown, on SIGTERM:
 4. The background tasks end, then Redis and, last, the connection pool are closed.
 
 All of it fits in the 60 seconds of `stop_grace_period`. A second SIGTERM ends the grace time;
-Ctrl-C has none. A backup's thread cannot be stopped: it ends with the process.
+Ctrl-C has none. A backup or restore test ends at its next file; what it had begun is cleared away
+later.
 
 Every startup
 step fails open: a missing dependency leaves readiness false and the self-heal loop retries.
@@ -105,6 +106,10 @@ dependencies (`READ_AUTH_DEP`, `MUTATION_AUTH_DEP`, `INTERNAL_AUTH_DEP`) are in
 The request metrics middleware records count and latency per route template and method,
 and sets `X-Correlation-Id` (from `x-request-id` or `x-correlation-id`, or a new id) and
 `X-Trace-Id` on every response.
+
+`CutOffMiddleware` (`shared_runtime/cut_off.py`, also in the gateway) stands innermost and
+outermost. When an answer breaks off in the middle, it closes the connection. Without it the
+framework ends the answer in the normal way, and half an export looks like a finished download.
 
 ## Errors
 

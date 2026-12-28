@@ -40,19 +40,23 @@ describe("what a page can ask of the desktop app", () => {
     ]);
     expect(await api().saveVideo(video)).toBe(`answer to ${IPC_CHANNELS.VIDEO_SAVE}`);
     await api().openVideo(video);
+    await api().saveExport(video);
     await api().openArtifactDir("C:\\films");
     await api().isMaximized();
     await api().getAppVersion();
     await api().getPlatform();
     await api().generateDiagnostics();
+    await api().secondCopy("copy");
     expect(bridge.ipcRenderer.invoke.mock.calls).toEqual([
       [IPC_CHANNELS.VIDEO_SAVE, video],
       [IPC_CHANNELS.VIDEO_OPEN, video],
+      [IPC_CHANNELS.EXPORT_SAVE, video],
       [IPC_CHANNELS.SHELL_OPEN_ARTIFACT_DIR, "C:\\films"],
       [IPC_CHANNELS.WINDOW_IS_MAXIMIZED],
       [IPC_CHANNELS.UPDATER_GET_VERSION],
       [IPC_CHANNELS.APP_PLATFORM],
       [IPC_CHANNELS.DIAGNOSTICS_GENERATE],
+      [IPC_CHANNELS.BACKUP_SECOND_COPY, "copy"],
     ]);
   });
 

@@ -1230,13 +1230,18 @@ dd {
   border-color: var(--border-strong);
 }
 
-.info-card h3 {
+.info-card h3,
+.info-card h4 {
   margin: 0 0 6px;
   font-size: 0.875rem;
 }
 
 .info-card p {
   margin: 0 0 8px;
+}
+
+.info-card > .card-meta + .inline-actions {
+  margin-top: 10px;
 }
 
 .card-meta {
@@ -1574,6 +1579,18 @@ dd {
   align-items: center;
   gap: 10px;
   margin-bottom: 16px;
+}
+
+.history-filters .table-search {
+  margin-bottom: 0;
+}
+
+.production-filters .table-search {
+  flex: 1 1 240px;
+}
+
+.production-filters select {
+  width: auto;
 }
 
 .history-count {
@@ -2998,6 +3015,45 @@ button:disabled,
 .brief-list dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* Settings, Backups: a badge and a sentence, sometimes with a button under them. */
+.backup-facts {
+  margin-top: 12px;
+}
+
+.backup-facts dd .status-badge {
+  margin-right: 6px;
+}
+
+.backup-facts dd button {
+  display: block;
+  margin-top: 6px;
+}
+
+.second-copy {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.second-copy > * {
+  margin: 0;
+}
+
+.inline-toggle.cleanup-switch {
+  gap: 8px;
+  margin-left: 0;
+}
+
+input.cleanup-days {
+  width: 72px;
+}
+
+.cleanup-list {
+  max-height: 320px;
+  overflow: auto;
 }
 
 .brief-open dd {

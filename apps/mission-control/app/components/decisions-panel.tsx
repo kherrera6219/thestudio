@@ -9,12 +9,12 @@ import {
   listDecisions,
   toDisplayError,
   type DecisionCheck,
-  type StudioProduction,
 } from "../lib/api-client";
 import { byWhom, moreAbout, original, whatHappened, type Decision } from "../lib/decisions";
 import { triggerDownload } from "../lib/export";
 import { formatDateTime } from "../lib/format";
 import { useLoadData } from "../lib/use-load-data";
+import { useProductions } from "../lib/use-productions";
 import { Panel } from "./panel";
 import { EmptyState, StatusBadge, SystemMessage } from "./status";
 
@@ -75,11 +75,19 @@ function DecisionItem({ entry }: { entry: Decision }) {
 }
 
 /** The studio's own log of decisions: which key approved each dollar and each film. */
-export function DecisionsPanel({ productions }: { productions: StudioProduction[] }) {
+export function DecisionsPanel() {
   const [entries, setEntries] = useState<Decision[] | null>(null);
   const [next, setNext] = useState<number | null>(null);
   const [check, setCheck] = useState<DecisionCheck | null>(null);
   const [productionId, setProductionId] = useState("");
+  const [words, setWords] = useState("");
+  const { productions, total } = useProductions({ query: words });
+  const [chosen, setChosen] = useState<{ production_id: string; title: string } | null>(null);
+  // The chosen one stays in the list when a search does not find it.
+  const choices =
+    chosen && !productions.some((film) => film.production_id === chosen.production_id)
+      ? [chosen, ...productions]
+      : productions;
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(true);
   // An answer for a production that is no longer chosen must not replace the newer one.
@@ -152,15 +160,32 @@ export function DecisionsPanel({ productions }: { productions: StudioProduction[
       <div className="history-filters">
         <label>
           Production{" "}
-          <select value={productionId} onChange={(event) => setProductionId(event.target.value)}>
+          <select
+            value={productionId}
+            onChange={(event) => {
+              setProductionId(event.target.value);
+              setChosen(choices.find((film) => film.production_id === event.target.value) ?? null);
+            }}
+          >
             <option value="">All productions and the studio</option>
-            {productions.map((film) => (
+            {choices.map((film) => (
               <option key={film.production_id} value={film.production_id}>
                 {film.title}
               </option>
             ))}
           </select>
         </label>
+        {(total > productions.length || words) && (
+          <input
+            type="search"
+            className="table-search"
+            placeholder={`Find one of ${words ? "them" : total}`}
+            aria-label="Find a production in the list"
+            value={words}
+            maxLength={200}
+            onChange={(event) => setWords(event.target.value)}
+          />
+        )}
       </div>
       {entries?.length === 0 && (
         <EmptyState title="No decisions here yet" compact>

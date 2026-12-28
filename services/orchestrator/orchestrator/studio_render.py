@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
 
-from . import job_stop, sample_mode, storage_audit, work_pools
+from . import job_stop, sample_mode, storage_audit, studio_files, work_pools
 from . import storage_productions as sp
 from .http_outcomes import asked_wait_seconds
 from .studio import activity, art, edit, episode, feature, provenance, routing
@@ -200,8 +200,7 @@ def color_match_on() -> bool:
     return os.getenv(COLOR_MATCH_ENV, "").strip().lower() not in {"0", "false", "no", "off"}
 
 
-def _key_of(uri: str) -> str:
-    return uri.split("/", 3)[3] if uri.startswith("s3://") and uri.count("/") >= 3 else ""
+_key_of = studio_files.key_of
 
 
 def load_bytes(settings: Any, uri: str) -> bytes:
