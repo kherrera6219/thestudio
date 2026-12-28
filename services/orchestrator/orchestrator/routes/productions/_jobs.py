@@ -142,6 +142,7 @@ _STEP_OF: Final[dict[str, frozenset[str]]] = {
     "script": frozenset({"brief_locked"}),
     "storyboard": frozenset({"brief_locked", "in_production"}),
     "notes": frozenset({"in_production"}),
+    "draft": frozenset({"in_production"}),
 }
 
 

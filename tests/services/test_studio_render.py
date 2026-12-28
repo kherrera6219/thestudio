@@ -190,6 +190,23 @@ def test_build_command_graph() -> None:
     assert "FontSize=18" in wide[wide.index("-filter_complex") + 1]
 
 
+def test_clips_are_brought_to_one_level_with_a_fade_at_each_cut() -> None:
+    clips = [{"name": f"{n}.mp4", "duration_s": 2} for n in range(5)]
+    spec = timeline.parse_spec(
+        {"width": 640, "height": 360, "clips": clips},
+        {f"{n}.mp4": {"has_audio": True} for n in range(5)},
+    )
+    even = timeline.level_clips(spec, {0: -20.0, 1: -32.5, 2: -23.0, 3: -60.0})
+    # The middle one sets the level, a far one moves by 6 dB, silence and the unmeasured stay.
+    assert [c.gain_db for c in even.clips] == [-3.0, 6.0, 0.0, 0.0, 0.0]
+    assert timeline.level_clips(spec, {0: -20.0, 3: -60.0}) == spec
+    graph = " ".join(timeline.loudness_pass_command(even, inputs_dir="i"))
+    assert graph.count("afade=t=in:d=0.03,afade=t=out:st=1.970:d=0.03") == 5
+    assert "volume=-3dB" in graph and "volume=6dB" in graph and graph.count("volume=") == 2
+    part = measure.loudness_command("x", in_s=1, duration_s=2.5)
+    assert part[part.index("-ss") : part.index("-i")] == ["-ss", "1.000", "-t", "2.500"]
+
+
 def test_loudness_is_measured_before_the_render() -> None:
     spec = timeline.parse_spec(
         _raw(voice=[{"name": "v.wav", "start_s": 1}]), {"a.mp4": {"has_audio": True}}

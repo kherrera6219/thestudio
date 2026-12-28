@@ -195,8 +195,16 @@ def aspect_ratio(production: Mapping[str, Any]) -> str:
     return "9:16" if "9:16" in brief.aspect_ratios else "16:9"
 
 
+# The clip of a shot in one of these goes into the cut.
+FILMED: Final[frozenset[str]] = frozenset({"generated", "approved"})
+
+
 def wrong_shape(
-    plan: list[dict[str, Any]], assets: list[dict[str, Any]], aspect: str
+    plan: list[dict[str, Any]],
+    assets: list[dict[str, Any]],
+    aspect: str,
+    *,
+    statuses: frozenset[str] = FILMED,
 ) -> list[dict[str, Any]]:
     """Filmed shots whose clip is not ``aspect``, as long as the film was never cut.
 
@@ -219,9 +227,7 @@ def wrong_shape(
         shot
         for scene in plan
         for shot in scene.get("shots") or []
-        if shot.get("status") in {"generated", "approved"}
-        and not left_out(shot)
-        and shape(shot) != aspect
+        if shot.get("status") in statuses and not left_out(shot) and shape(shot) != aspect
     ]
 
 
@@ -238,6 +244,13 @@ def shots_to_generate(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for shot in scene.get("shots") or []
         if shot.get("status") in {"planned", "generating"} and not left_out(shot)
     ]
+
+
+def nothing_filmed(plan: list[dict[str, Any]]) -> bool:
+    """Whether the film has no clip yet that goes into the cut."""
+    return not any(
+        shot.get("status") in FILMED for scene in plan for shot in scene.get("shots") or []
+    )
 
 
 def rejected_shots(plan: list[dict[str, Any]]) -> list[dict[str, Any]]:

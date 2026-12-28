@@ -10,6 +10,7 @@ from .common import RightsFlag, RightsReview, RunStarted
 from .reports import (
     ChangePlan,
     CostHold,
+    Draft,
     EstimateReport,
     OutlinePart,
     PipelineReport,
@@ -199,6 +200,34 @@ class ProductionDetail(Production):
     step_problem: Annotated[
         StepProblem | None, Field(description="Why the last slow step did not get to its end.")
     ]
+
+
+class PlannedShot(TypedDict):
+    """A shot that carrying on films."""
+
+    shot_id: str
+    description: str
+    reason: Annotated[
+        str, Field(description="`review`, `shape`, `refused`, or `new` for one never filmed.")
+    ]
+    issues: list[str]
+    fix: Annotated[str, Field(description="What the new take is told.")]
+    usd: Annotated[float, Field(description="With its sound, rights check and review.")]
+
+
+class FixPlan(TypedDict):
+    production_id: str
+    shots: list[PlannedShot]
+    total_usd: float
+    left_usd: float | None
+    monthly_left_usd: float | None
+    suggested_cap_usd: Annotated[
+        float | None, Field(description="Null when the plan fits under the cap there is.")
+    ]
+    summary: str
+    between_shots: list[str]
+    film_notes: list[str]
+    draft: Draft | None
 
 
 class ProductionEntry(ProductionBase):

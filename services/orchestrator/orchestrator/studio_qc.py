@@ -28,7 +28,9 @@ from . import (
     spend_settling,
     storage_assets,
     storage_shots,
+    storage_spend,
     storage_takes,
+    studio_dailies,
     studio_final,
     studio_media,
     studio_narration,
@@ -52,6 +54,8 @@ LOGGER = logging.getLogger(__name__)
 # A shot no model could review stops the run for a person, unless this is set.
 UNREVIEWED_ENV = "STUDIO_ALLOW_UNREVIEWED_QC"
 REVIEWABLE = frozenset({"generated", "approved"})
+# Reviewers at work at once. Each one holds about five times what its review costs in the end.
+MAX_REVIEWERS = 4
 
 
 def unreviewed_allowed() -> bool:
@@ -124,6 +128,7 @@ class _Findings:
     comparisons: dict[str, dict[str, Any]] = field(default_factory=dict)
     redos: dict[str, int] = field(default_factory=dict)
     shoots: list[dict[str, Any]] = field(default_factory=list)
+    unreadable: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -191,19 +196,46 @@ class _Round:
                 self.settings, self.production_id, shot, self.clips[sid], **review_args
             )
         except studio_shot_review.UNREADABLE as exc:
-            found.decisions.append(
-                await _unreadable_clip(self.settings, self.production_id, sid, exc)
+            found.unreadable[sid] = await _unreadable_clip(
+                self.settings, self.production_id, sid, exc
             )
-            found.final[sid] = rules.ShotReview(sid, issues=[str(exc)[:300]])
             return None
+
+    async def _review_at_once(
+        self, indexes: list[int], found: _Findings
+    ) -> dict[int, rules.ShotReview | None]:
+        """Review these shots side by side.
+
+        Together the reviewers hold more money than they spend. One that finds nothing left
+        under the cap tries again by itself once the others are done.
+        """
+        gate = asyncio.Semaphore(MAX_REVIEWERS)
+        reviews: dict[int, rules.ShotReview | None] = {}
+        refused: list[int] = []
+
+        async def one(index: int) -> None:
+            async with gate:
+                job_stop.check()
+                with activity.for_shot(str(self.shots[index]["id"])):
+                    try:
+                        reviews[index] = await self.review(index, found)
+                    except storage_spend.SpendRefused:
+                        refused.append(index)
+
+        await job_stop.all_done(*(one(index) for index in indexes))
+        for index in sorted(refused):
+            job_stop.check()
+            with activity.for_shot(str(self.shots[index]["id"])):
+                reviews[index] = await self.review(index, found)
+        return reviews
 
     async def review_all(
         self, only: set[str] | None, found: _Findings
     ) -> list[tuple[dict[str, Any], rules.ShotReview]]:
         """Review the shots named in ``only`` (None: every shot); return those to film again."""
-        to_redo: list[tuple[dict[str, Any], rules.ShotReview]] = []
+        job_stop.check()
+        to_review: list[int] = []
         for index, shot in enumerate(self.shots):
-            job_stop.check()
             sid = str(shot["id"])
             if only is not None and sid not in only:
                 continue
@@ -213,8 +245,16 @@ class _Round:
                 # Reviewing the same clip again could only replace a shot nobody asked to change.
                 found.final[sid] = passed
                 continue
-            review = await self.review(index, found)
+            to_review.append(index)
+        reviews = await self._review_at_once(to_review, found)
+        to_redo: list[tuple[dict[str, Any], rules.ShotReview]] = []
+        for index in to_review:
+            shot, review = self.shots[index], reviews[index]
+            sid = str(shot["id"])
             if review is None:
+                unreadable = found.unreadable.pop(sid)
+                found.decisions.append(unreadable)
+                found.final[sid] = rules.ShotReview(sid, issues=unreadable["issues"])
                 continue
             found.final[sid] = review
             if review.verdict == rules.ESCALATE:
@@ -253,6 +293,31 @@ async def _send_back(
         storage_shots.merge_shot_metadata, settings, production_id, shot_id, patch
     )
     await asyncio.to_thread(storage_shots.set_shot_status, settings, production_id, shot_id, status)
+
+
+async def _agree_on_fixes(
+    settings: Any,
+    production_id: str,
+    brief: Any,
+    found: _Findings,
+    to_redo: list[tuple[dict[str, Any], rules.ShotReview]],
+    client: render_client.RenderClient,
+) -> None:
+    """Let the reviewers watch the draft together and put what they agree on into the fixes."""
+    held = [sid for sid, review in found.final.items() if review.verdict == rules.ESCALATE]
+    again = [str(shot["id"]) for shot, _ in to_redo]
+    fixes = await studio_dailies.compare_notes(
+        settings,
+        production_id,
+        brief,
+        [review for review in found.final.values() if review.scores],
+        again + held,
+        client=client,
+    )
+    for sid, fix in fixes.items():
+        found.final[sid].fix = fix
+        if sid in held:
+            await _send_back(settings, production_id, sid, "rejected", found.final[sid])
 
 
 async def _film_again(
@@ -308,6 +373,7 @@ async def run_qc(
     for round_number in range(max_redos + 1):
         this_round = await _Round.load(settings, production_id, brief, client)
         to_redo = await this_round.review_all(pending, found)
+        await _agree_on_fixes(settings, production_id, brief, found, to_redo, client)
         if not to_redo:
             break
         if round_number >= max_redos:
@@ -379,6 +445,9 @@ async def run_production(
                 film_without=film_without,
                 use_pictures=use_pictures,
             )
+        if status != "in_review":
+            # Whatever stopped the run, the person can watch what there is.
+            await studio_dailies.draft_or_none(settings, production_id, client=client)
         return await finish(status)
     except job_stop.StopRequested, asyncio.CancelledError:
         # A shutdown leaves no report: the job's record says that it was interrupted.

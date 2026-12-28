@@ -56,6 +56,7 @@ STEP_KINDS: Final[tuple[str, ...]] = (
     "storyboard",
     "notes",
     "generate",
+    "draft",
 )
 UPKEEP: Final[str] = "upkeep"
 # These write in the activity log themselves: what is deleted, and what is asked for.

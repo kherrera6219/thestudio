@@ -31,8 +31,11 @@ def probe_command(path: str, *, ffprobe: str = "ffprobe") -> list[str]:
     ]
 
 
-def loudness_command(path: str, *, ffmpeg: str = "ffmpeg") -> list[str]:
-    """The FFmpeg argv that prints the EBU R128 summary for ``path``."""
+def loudness_command(
+    path: str, *, ffmpeg: str = "ffmpeg", in_s: float = 0.0, duration_s: float | None = None
+) -> list[str]:
+    """The FFmpeg argv that prints the EBU R128 summary for ``path``, or for a part of it."""
+    part = [] if duration_s is None else ["-ss", f"{in_s:.3f}", "-t", f"{duration_s:.3f}"]
     return [
         ffmpeg,
         "-nostdin",
@@ -40,6 +43,7 @@ def loudness_command(path: str, *, ffmpeg: str = "ffmpeg") -> list[str]:
         "-nostats",
         "-protocol_whitelist",
         "file",
+        *part,
         "-i",
         path,
         "-map",

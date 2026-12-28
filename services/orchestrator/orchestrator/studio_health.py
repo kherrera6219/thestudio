@@ -62,6 +62,7 @@ _KINDS: Final[dict[str, str]] = {
     "storyboard": "storyboard",
     "notes": "reading of your notes",
     "generate": "making of one shot",
+    "draft": "joining of a draft",
     "backup": "backup",
     "restore": "restore of a backup",
     "restore_test": "restore test",

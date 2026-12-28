@@ -51,6 +51,8 @@ ANSWERS: Final[dict[str, Any]] = {
     f"POST {_ONE}/produce": RunStarted,
     f"GET {_ONE}/produce": prod.RunState,
     f"POST {_ONE}/stop": prod.StopAccepted,
+    f"POST {_ONE}/draft": prod.Draft,
+    f"POST {_ONE}/fix-plan": prod.FixPlan,
     f"GET {_ONE}/masters": files.Masters,
     f"GET {_ONE}/masters/{{asset_id}}/provenance": files.MasterProvenance,
     f"POST {_ONE}/review": prod.Production,
@@ -104,6 +106,7 @@ STARTED: Final[frozenset[str]] = frozenset(
         f"POST {_ONE}/rights-review",
         f"POST {_ONE}/script",
         f"POST {_ONE}/changes",
+        f"POST {_ONE}/draft",
         "POST /v1/studio/benchmark",
     }
 )
