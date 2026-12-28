@@ -38,6 +38,8 @@ DEFAULT_ROUTES: Final[dict[str, str]] = {
     "stylized": "gemini",
     "animation": "xai",
 }
+# Who films the shots of a model that has no key. Otherwise the default model does.
+STAND_INS: Final[dict[str, str]] = {"xai": "seedance"}
 ROUTE_KEYS: Final[frozenset[str]] = frozenset(DEFAULT_ROUTES)
 
 COMPARE_OFF: Final[str] = "off"
@@ -132,7 +134,8 @@ def route_shot(
     if wanted in available:
         provider, reason = wanted, f"{kind} shots go to {wanted}"
     else:
-        provider = available[0]
+        stand_in = STAND_INS.get(wanted, "")
+        provider = stand_in if stand_in in available else available[0]
         reason = (
             f"{kind} shots prefer {wanted}, which is not configured; using {provider}"
             if wanted

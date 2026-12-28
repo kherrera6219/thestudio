@@ -24,6 +24,7 @@ const RATE_LABELS: Record<string, string> = {
   music_per_second: "Music, per second",
   xai_video_per_second: "Grok video, per second",
   xai_video_720p_per_second: "Grok video at 720p, per second",
+  seedance_per_million_tokens: "Seedance video, per million tokens",
   sfx_per_second: "Sound effects, per second",
 };
 

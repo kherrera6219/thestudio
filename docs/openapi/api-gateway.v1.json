@@ -674,6 +674,11 @@
             "title": "Gain Db",
             "type": "number"
           },
+          "language": {
+            "description": "Set on a dubbed version.",
+            "title": "Language",
+            "type": "string"
+          },
           "measurements": {
             "$ref": "#/components/schemas/Measurements"
           },
@@ -4374,6 +4379,117 @@
         "title": "LaneSnapshot",
         "type": "object"
       },
+      "LanguageBody": {
+        "properties": {
+          "dub": {
+            "default": false,
+            "title": "Dub",
+            "type": "boolean"
+          },
+          "language": {
+            "pattern": "^[a-z]{2}$",
+            "title": "Language",
+            "type": "string"
+          },
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Vault",
+            "type": "object"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "LanguageBody",
+        "type": "object"
+      },
+      "LanguageMade": {
+        "properties": {
+          "made": {
+            "$ref": "#/components/schemas/LanguageReport"
+          },
+          "production_id": {
+            "title": "Production Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "production_id",
+          "made"
+        ],
+        "title": "LanguageMade",
+        "type": "object"
+      },
+      "LanguageReport": {
+        "description": "The film in one more language.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "in_the_clips": {
+            "description": "Lines that stay as they were filmed.",
+            "title": "In The Clips",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "lines": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TranslatedLine"
+            },
+            "description": "By shot.",
+            "title": "Lines",
+            "type": "object"
+          },
+          "long_lines": {
+            "description": "Shots whose line runs into the next.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Long Lines",
+            "type": "array"
+          },
+          "masters": {
+            "description": "With the narrator dubbed.",
+            "items": {
+              "$ref": "#/components/schemas/RenderedMaster"
+            },
+            "title": "Masters",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "problems": {
+            "items": {},
+            "title": "Problems",
+            "type": "array"
+          },
+          "subtitles_asset_id": {
+            "title": "Subtitles Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "name",
+          "at",
+          "lines",
+          "subtitles_asset_id",
+          "masters",
+          "problems",
+          "long_lines",
+          "in_the_clips"
+        ],
+        "title": "LanguageReport",
+        "type": "object"
+      },
       "LockBody": {
         "properties": {
           "cost_cap_usd": {
@@ -6342,6 +6458,14 @@
           },
           "final_review": {
             "$ref": "#/components/schemas/FinalReview"
+          },
+          "languages": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LanguageReport"
+            },
+            "description": "By its code.",
+            "title": "Languages",
+            "type": "object"
           },
           "look_changes": {
             "additionalProperties": true,
@@ -10309,6 +10433,24 @@
           "length_s"
         ],
         "title": "TimelineTake",
+        "type": "object"
+      },
+      "TranslatedLine": {
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "text"
+        ],
+        "title": "TranslatedLine",
         "type": "object"
       },
       "TrashedProduction": {
@@ -15978,6 +16120,155 @@
           }
         ],
         "summary": "Fix Plan",
+        "tags": [
+          "productions"
+        ]
+      }
+    },
+    "/v1/productions/{production_id}/language": {
+      "post": {
+        "description": "Subtitles in another language and, if asked, the film with its narrator speaking it.",
+        "operationId": "make_language_v1_productions__production_id__language_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "description": "One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "`respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes.",
+            "in": "header",
+            "name": "Prefer",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Missing or invalid X-API-Key header."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "API key lacks the required role for this operation."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Make Language",
         "tags": [
           "productions"
         ]

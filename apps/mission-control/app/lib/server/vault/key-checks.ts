@@ -33,6 +33,11 @@ const KEY_FORMATS: Partial<Record<VaultProvider, { fits: (key: string) => boolea
     yes: "xAI key format looks valid.",
     no: "xAI keys usually start with xai-.",
   },
+  seedance: {
+    fits: (key) => key.length >= 20,
+    yes: "BytePlus key format looks valid.",
+    no: "BytePlus key appears too short.",
+  },
   elevenlabs: {
     fits: (key) => key.startsWith("sk_") && key.length >= 20,
     yes: "ElevenLabs key format looks valid.",

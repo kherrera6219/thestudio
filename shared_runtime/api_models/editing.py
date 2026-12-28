@@ -7,7 +7,7 @@ from typing import Annotated, Any, TypedDict
 from pydantic import Field
 
 from .files import Asset
-from .reports import CostHold, EstimateReport, StoryboardFrame
+from .reports import CostHold, EstimateReport, LanguageReport, StoryboardFrame
 
 
 class ShotEdited(TypedDict):
@@ -79,3 +79,8 @@ class ShotRepaired(TypedDict):
     production_id: str
     shot_id: str
     asset: Asset
+
+
+class LanguageMade(TypedDict):
+    production_id: str
+    made: LanguageReport

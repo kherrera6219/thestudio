@@ -49,6 +49,7 @@ const STUDIO_VAULT_STEPS = new Set([
   "storyboard/generate",
   "own-picture",
   "repair-shot",
+  "language",
   "produce",
   "fix-plan",
   "changes",

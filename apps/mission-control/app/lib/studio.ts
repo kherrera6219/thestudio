@@ -90,12 +90,13 @@ export function masterShots<T extends { id: string; duration_s: number | null }>
 
 /**
  * The cut to screen first: the whole film from the newest render, not a cutdown, act or
- * trailer made after it. With several shapes it is the first one made, which is the one
+ * trailer or dubbed version made after it. With several shapes it is the first one made, which is the one
  * the final review looked at. The list is newest first.
  */
 export function firstCut(masters: StudioMaster[]): StudioMaster | null {
-  const newest = masters[0] ?? null;
-  const whole = masters.filter(
+  const own = masters.filter(({ metadata }) => !metadata.language);
+  const newest = own[0] ?? null;
+  const whole = own.filter(
     ({ metadata }) =>
       metadata.revision === newest?.metadata.revision && !metadata.cutdown && !metadata.act && !metadata.trailer,
   );

@@ -69,6 +69,7 @@ RESERVED_METADATA_KEYS = frozenset(
         "estimate_at_lock",
         "filmed_without",
         "final_review",
+        "languages",
         "look_changes",
         "narration",
         "notes_handled_through",

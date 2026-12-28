@@ -1,6 +1,6 @@
 /** The providers and models a saved key can name, and what older names are read as. */
 
-export type VaultProvider = "openai" | "anthropic" | "gemini" | "xai" | "elevenlabs" | "github" | "operator";
+export type VaultProvider = "openai" | "anthropic" | "gemini" | "xai" | "seedance" | "elevenlabs" | "github" | "operator";
 export type VaultModel =
   | "gpt-6.3-astra"
   | "gpt-6.2-sol"
@@ -84,6 +84,7 @@ const PROVIDERS = new Set<string>([
   "anthropic",
   "gemini",
   "xai",
+  "seedance",
   "elevenlabs",
   "github",
 ] satisfies VaultProvider[]);

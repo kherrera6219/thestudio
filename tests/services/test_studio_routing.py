@@ -419,7 +419,10 @@ def test_snapshot_lists_video_providers_and_routes(monkeypatch) -> None:
     monkeypatch.setenv("STUDIO_COMPARE_TAKES", "sample")
     snap = gen.providers_snapshot()
     names = [p["provider"] for p in snap["video_providers"]]
-    assert names == ["gemini", "xai"] and snap["video_providers"][1]["key_in_environment"] is True
+    assert (
+        names == ["gemini", "xai", "seedance"]
+        and snap["video_providers"][1]["key_in_environment"] is True
+    )
     assert snap["video_routes"]["photoreal"] == "xai" and snap["compare_takes"] == "sample"
     assert snap["rates"]["xai_video_per_second"] > 0
     monkeypatch.setenv("STUDIO_MEDIA_PROVIDER", "dry-run")

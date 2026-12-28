@@ -51,8 +51,8 @@ describe("API keys", () => {
   it("still lets the person set keys for every role when the studio is off", async () => {
     settings({ "GET /v1/operations/agent-integrations": unreachable });
     expect(await screen.findByText("The studio is not running")).toBeVisible();
-    // The roster built into the console: 38 roles, xAI, ElevenLabs and GitHub.
-    expect(within(await keys()).getAllByRole("button", { name: /^Configure/ })).toHaveLength(41);
+    // The roster built into the console: 38 roles, xAI, Seedance, ElevenLabs and GitHub.
+    expect(within(await keys()).getAllByRole("button", { name: /^Configure/ })).toHaveLength(42);
   });
 
   it("does not call the studio offline when it only refuses the request", async () => {

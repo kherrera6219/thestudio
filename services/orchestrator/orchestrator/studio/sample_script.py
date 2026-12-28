@@ -311,6 +311,11 @@ def _named_shot(note: str, shots: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 # Every model call of the studio: what it is for, who makes it and the scripted answer.
+def _translation(prompt: str) -> dict[str, Any]:
+    lines = json.loads(prompt.split("LINES: ", 1)[1].split("\n", 1)[0])
+    return {"lines": [{"id": x["id"], "text": f"[{x['text']}]"} for x in lines]}
+
+
 SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio producer intake": ("STUDIO-01-PRODUCER", _producer),
     "studio rights review": ("STUDIO-30-LEGAL", _legal),
@@ -331,6 +336,7 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio prompt rewrite": ("STUDIO-14-DP", _rewrite),
     "studio art review": ("STUDIO-10-ART-REVIEWER", _art_review),
     "studio own picture review": ("STUDIO-30-LEGAL", _own_picture),
+    "studio translation": ("STUDIO-28-TITLES", _translation),
     "studio creative qc": ("STUDIO-36-CREATIVE-QC", _creative_qc),
     "studio compare notes": ("STUDIO-36-CREATIVE-QC", _compare_notes),
     "studio mix review": ("STUDIO-22-MIX-REVIEWER", _mix_review),

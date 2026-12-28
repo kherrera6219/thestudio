@@ -17,6 +17,7 @@ from . import (
     dailies,
     filming,
     generation,
+    languages,
     library,
     records,
     screening,
@@ -38,6 +39,7 @@ for stage in (
     dailies,
     screening,
     cutting,
+    languages,
     library,
 ):
     router.include_router(stage.router, dependencies=[DELETED_DEP])

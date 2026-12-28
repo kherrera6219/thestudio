@@ -35,6 +35,17 @@ RENDERABLE_STATUSES = frozenset({"in_production", "in_review"})
 
 
 @dataclass(frozen=True, slots=True)
+class CaptionStyle:
+    """How much of a language fits in a row, and how fast people read it."""
+
+    line_chars: int = CAPTION_LINE_CHARS
+    chars_per_s: float = CAPTION_CHARS_PER_S
+
+
+PLAIN_CAPTIONS = CaptionStyle()
+
+
+@dataclass(frozen=True, slots=True)
 class CutItem:
     shot_id: str
     asset_id: str
@@ -138,21 +149,21 @@ def _look_group(scene: dict[str, Any], shot: dict[str, Any]) -> str:
     return f"{slug(str(scene.get('id') or ''))}.{slug(location)}"[:80]
 
 
-def _caption_blocks(text: str) -> list[str]:
+def _caption_blocks(text: str, width: int = CAPTION_LINE_CHARS) -> list[str]:
     """The line as captions of at most two rows, broken after a sentence where it can be."""
-    lines = textwrap.wrap(text, CAPTION_LINE_CHARS) or [text]
+    lines = textwrap.wrap(text, width) or [text]
     if len(lines) <= CAPTION_MAX_LINES:
         return ["\n".join(lines)]
     blocks: list[str] = []
     current = ""
     for sentence in re.split(r"(?<=[.!?…])\s+", text):
         joined = f"{current} {sentence}".strip()
-        if current and len(textwrap.wrap(joined, CAPTION_LINE_CHARS)) > CAPTION_MAX_LINES:
+        if current and len(textwrap.wrap(joined, width)) > CAPTION_MAX_LINES:
             blocks.append(current)
             joined = sentence
         current = joined
     blocks.append(current)
-    rows = [textwrap.wrap(b, CAPTION_LINE_CHARS) for b in blocks]
+    rows = [textwrap.wrap(b, width) for b in blocks]
     return [
         "\n".join(lines[i : i + CAPTION_MAX_LINES])
         for lines in rows
@@ -160,7 +171,7 @@ def _caption_blocks(text: str) -> list[str]:
     ]
 
 
-def caption_cues(cut: Cut) -> list[dict[str, Any]]:
+def caption_cues(cut: Cut, style: CaptionStyle = PLAIN_CAPTIONS) -> list[dict[str, Any]]:
     """Captions for every spoken shot, each on screen long enough to read.
 
     A caption gets time in proportion to its length. A line too long for its own shot
@@ -174,8 +185,8 @@ def caption_cues(cut: Cut) -> list[dict[str, Any]]:
         clock += item.duration_s
     spoken = [n for n, item in enumerate(cut.items) if item.dialogue.strip()]
     for at, n in enumerate(spoken):
-        blocks = _caption_blocks(" ".join(cut.items[n].dialogue.split()))
-        needed = [max(CAPTION_MIN_S, len(b) / CAPTION_CHARS_PER_S) for b in blocks]
+        blocks = _caption_blocks(" ".join(cut.items[n].dialogue.split()), style.line_chars)
+        needed = [max(CAPTION_MIN_S, len(b) / style.chars_per_s) for b in blocks]
         limit = starts[spoken[at + 1]] if at + 1 < len(spoken) else clock
         span = min(max(cut.items[n].duration_s, sum(needed)), limit - starts[n])
         start = starts[n]
@@ -192,12 +203,13 @@ def caption_cues(cut: Cut) -> list[dict[str, Any]]:
     return cues
 
 
-def hard_to_read(cues: list[dict[str, Any]]) -> list[str]:
+def hard_to_read(cues: list[dict[str, Any]], style: CaptionStyle = PLAIN_CAPTIONS) -> list[str]:
     """Captions that go by faster than most people can read."""
+    too_fast = style.chars_per_s * CAPTION_TOO_FAST_CHARS_PER_S / CAPTION_CHARS_PER_S
     return [
         str(c["text"]).replace("\n", " ")
         for c in cues
-        if len(str(c["text"])) > (c["end_s"] - c["start_s"]) * CAPTION_TOO_FAST_CHARS_PER_S
+        if len(str(c["text"])) > (c["end_s"] - c["start_s"]) * too_fast
     ]
 
 
@@ -266,7 +278,9 @@ def render_spec(
     if platform.max_duration_s:
         spec["max_duration_s"] = float(platform.max_duration_s)
     narrated = any(
-        v.get("kind") == "voice" and v.get("role") == "narration" and v.get("shot_id") in starts
+        v.get("kind") == "voice"
+        and v.get("role") in {"narration", "dub"}
+        and v.get("shot_id") in starts
         for v in (voice or [])
     )
     if music:

@@ -537,6 +537,7 @@ describe("Your data", () => {
       "OpenAI",
       "Anthropic",
       "xAI (Grok Imagine)",
+      "BytePlus (Seedance)",
       "ElevenLabs",
       "Ollama",
     ]);

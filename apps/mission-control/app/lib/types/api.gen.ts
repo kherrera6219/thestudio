@@ -818,6 +818,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Language
+         * @description Subtitles in another language and, if asked, the film with its narrator speaking it.
+         */
+        post: operations["make_language_v1_productions__production_id__language_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/lock-brief": {
         parameters: {
             query?: never;
@@ -1503,6 +1523,11 @@ export interface components {
             final_prompt?: string;
             /** Gain Db */
             gain_db?: number;
+            /**
+             * Language
+             * @description Set on a dubbed version.
+             */
+            language?: string;
             measurements?: components["schemas"]["Measurements"];
             /** Platform */
             platform?: string;
@@ -2939,6 +2964,64 @@ export interface components {
             /** Redis Ready */
             redis_ready: boolean;
         };
+        /** LanguageBody */
+        LanguageBody: {
+            /**
+             * Dub
+             * @default false
+             */
+            dub: boolean;
+            /** Language */
+            language: string;
+            /** Vault */
+            vault?: {
+                [key: string]: string;
+            };
+        };
+        /** LanguageMade */
+        LanguageMade: {
+            made: components["schemas"]["LanguageReport"];
+            /** Production Id */
+            production_id: string;
+        };
+        /**
+         * LanguageReport
+         * @description The film in one more language.
+         */
+        LanguageReport: {
+            /** At */
+            at: string;
+            /**
+             * In The Clips
+             * @description Lines that stay as they were filmed.
+             */
+            in_the_clips: number;
+            /** Language */
+            language: string;
+            /**
+             * Lines
+             * @description By shot.
+             */
+            lines: {
+                [key: string]: components["schemas"]["TranslatedLine"];
+            };
+            /**
+             * Long Lines
+             * @description Shots whose line runs into the next.
+             */
+            long_lines: string[];
+            /**
+             * Masters
+             * @description With the narrator dubbed.
+             */
+            masters: components["schemas"]["RenderedMaster"][];
+            /** Name */
+            name: string;
+            /** Problems */
+            problems: unknown[];
+            /** Subtitles Asset Id */
+            subtitles_asset_id: string;
+        };
         /** LockBody */
         LockBody: {
             /** Cost Cap Usd */
@@ -3633,6 +3716,13 @@ export interface components {
             };
             estimate_at_lock?: components["schemas"]["EstimateReport"];
             final_review?: components["schemas"]["FinalReview"];
+            /**
+             * Languages
+             * @description By its code.
+             */
+            languages?: {
+                [key: string]: components["schemas"]["LanguageReport"];
+            };
             /** Look Changes */
             look_changes?: {
                 [key: string]: unknown;
@@ -5164,6 +5254,13 @@ export interface components {
             asset_id: string;
             /** Length S */
             length_s: number;
+        };
+        /** TranslatedLine */
+        TranslatedLine: {
+            /** Source */
+            source: string;
+            /** Text */
+            text: string;
         };
         /** TrashedProduction */
         TrashedProduction: {
@@ -8127,6 +8224,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FixPlan"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    make_language_v1_productions__production_id__language_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageMade"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */

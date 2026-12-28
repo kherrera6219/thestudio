@@ -1,4 +1,5 @@
 /** The films: the list, one production and its run, the screening and the changes. */
+import { languageName } from "../languages";
 import { plainName } from "../producer";
 import type { ApiSchemas } from "../types/api";
 import { fetchJson, missionApiUrl, postJson } from "./request";
@@ -27,7 +28,8 @@ export function studioMasterLabel(master: StudioMaster): string {
   if (master.metadata.cutdown?.label) {
     return `${master.metadata.cutdown.label} ${master.metadata.aspect_ratio ?? ""}`.trim();
   }
-  return `${plainName(master.metadata.platform ?? master.role)} ${master.metadata.aspect_ratio ?? ""}`.trim();
+  const shape = `${plainName(master.metadata.platform ?? master.role)} ${master.metadata.aspect_ratio ?? ""}`.trim();
+  return master.metadata.language ? `${shape} in ${languageName(master.metadata.language)}` : shape;
 }
 
 /** "m:ss" (or "h:mm:ss") for a chapter start. */

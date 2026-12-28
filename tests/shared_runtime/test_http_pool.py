@@ -13,7 +13,13 @@ from services.orchestrator.orchestrator import protocol_bus_producer
 from services.orchestrator.orchestrator.llm_delegation import transport
 from services.orchestrator.orchestrator.render_client import HttpRenderClient
 from services.orchestrator.orchestrator.studio import media_providers as mp
-from services.orchestrator.orchestrator.studio.providers import elevenlabs, gemini, ordering, xai
+from services.orchestrator.orchestrator.studio.providers import (
+    elevenlabs,
+    gemini,
+    ordering,
+    seedance,
+    xai,
+)
 from shared_runtime import http_pool
 
 ANSWER = b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n{}"
@@ -103,12 +109,13 @@ async def _from_gateway(server: Server) -> object:
         _write,
         _from_provider(gemini),
         _from_provider(xai),
+        _from_provider(seedance),
         _from_provider(elevenlabs),
         lambda server: asyncio.to_thread(
             protocol_bus_producer._ask, "GET", server.url, headers={}, timeout=5
         ),
     ],
-    ids=["gateway", "render worker", "writing", "gemini", "xai", "elevenlabs", "bus"],
+    ids=["gateway", "render worker", "writing", "gemini", "xai", "seedance", "elevenlabs", "bus"],
 )
 def test_a_hundred_calls_share_a_few_connections(call) -> None:
     assert _hundred(call).connections <= 5

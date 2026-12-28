@@ -35,6 +35,19 @@ PROVIDER_TERMS: Final[dict[str, dict[str, str]]] = {
         "terms_url": "https://x.ai/legal/terms-of-service-enterprise",
         "checked_on": "2026-12-20",
     },
+    "seedance": {
+        "label": "BytePlus ModelArk (Seedance video)",
+        "commercial_use": (
+            "BytePlus has its own terms for its video models. The studio could not read them "
+            "when this was written, so read them yourself before you publish. Seedance takes no "
+            "reference pictures with real people's faces."
+        ),
+        "terms_url": (
+            "https://docs.byteplus.com/en/docs/ModelArk/"
+            "Specific_Terms_for_the_BytePlus_Video_Generation_Model_Services"
+        ),
+        "checked_on": "2026-12-28",
+    },
     "elevenlabs": {
         "label": "ElevenLabs API (sound effects)",
         "commercial_use": (

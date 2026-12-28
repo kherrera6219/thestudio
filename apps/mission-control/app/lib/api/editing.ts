@@ -1,7 +1,7 @@
 /** What a person changes on a film by hand: single shots, the storyboard and the cut. */
 import type { ApiSchemas } from "../types/api";
 import { fetchJson, postJson } from "./request";
-import { productionPath, startStep, type StudioStepStarted } from "./productions";
+import { getStudioProduction, productionPath, startStep, type StudioStepStarted } from "./productions";
 
 export type StudioFrame = ApiSchemas["StoryboardFrame"];
 
@@ -13,6 +13,27 @@ export type StudioShotEdit = Partial<{
   narration: string;
   duration_s: number;
 }>;
+
+export type StudioLanguage = ApiSchemas["LanguageReport"];
+
+/** Subtitles in another language and, with `dub`, the film with its narrator speaking it. */
+export async function makeStudioLanguage(
+  productionId: string,
+  language: string,
+  dub: boolean,
+): Promise<StudioStepStarted> {
+  return startStep(productionId, "/language", { language, dub });
+}
+
+/** Wait until nothing works on the film any more. Null when the page was left. */
+export async function untilIdle(productionId: string, open: () => boolean) {
+  while (open()) {
+    await new Promise((resolve) => window.setTimeout(resolve, 3_000));
+    const film = await getStudioProduction(productionId).catch(() => null);
+    if (film && !film.running_job) return film;
+  }
+  return null;
+}
 
 // The rights check reads the new words before anything is stored.
 const RIGHTS_CHECK_MS = 180_000;

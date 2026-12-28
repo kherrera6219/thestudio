@@ -8,9 +8,9 @@ import { SystemMessage } from "../../components/status";
 import {
   cutStudioFilmAgain,
   errorWords,
-  getStudioProduction,
   getStudioTimeline,
   repairStudioShot,
+  untilIdle,
   type StudioTimeline,
   type StudioTimelineRow,
 } from "../../lib/api-client";
@@ -19,20 +19,8 @@ import { canMove, filmLength, move, TRANSITIONS, trim, withNewClip } from "../..
 import { RepairForm } from "./repair-form";
 import { TimelinePreview } from "./timeline-preview";
 
-const POLL_MS = 3_000;
 const EDIT_WORDS =
   "Change the order, the lengths and how the shots follow each other. Nothing is filmed again, so a new cut costs nothing.";
-const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
-
-/** Wait until nothing works on the film any more. Null when the page was left. */
-async function untilIdle(productionId: string, open: () => boolean) {
-  while (open()) {
-    await pause(POLL_MS);
-    const film = await getStudioProduction(productionId).catch(() => null);
-    if (film && !film.running_job) return film;
-  }
-  return null;
-}
 
 /** Wait for the new cut; the problem when the film could not be cut. */
 async function untilCut(productionId: string, open: () => boolean): Promise<string | null> {

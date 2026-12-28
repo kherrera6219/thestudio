@@ -17,6 +17,7 @@ const WORK: Record<string, string> = {
   rights: "Rights check",
   picture: "Checking your picture",
   repair: "Changing a clip",
+  language: "Another language",
   notes: "Reading the notes",
   render: "Cutting the film",
   benchmark: "Benchmark",

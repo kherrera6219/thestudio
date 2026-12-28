@@ -105,6 +105,7 @@ class AssetMetadata(TypedDict, total=False):
     cutdown: Annotated[MasterPart, Field(description="Set on a vertical cutdown.")]
     act: Annotated[ActPart, Field(description="Set on the master of one act.")]
     trailer: Annotated[MasterPart, Field(description="Set on the trailer.")]
+    language: Annotated[str, Field(description="Set on a dubbed version.")]
     technical_issues: list[str]
     captions_too_fast: list[str]
     captions_asset_id: str | None

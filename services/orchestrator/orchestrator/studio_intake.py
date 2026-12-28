@@ -40,6 +40,8 @@ DEFAULT_STUDIO_RATES: dict[str, float] = {
     # Grok Imagine Video 1.5; the provider's own bill replaces these after each clip.
     "xai_video_per_second": 0.25,
     "xai_video_720p_per_second": 0.14,
+    # Seedance 2.6 at 720p, as reported on 2026-12-18: about $0.25 for a second.
+    "seedance_per_million_tokens": 11.70,
     "image_per_item": 0.04,
     "voice_per_second": 0.001,
     "music_per_item": 0.08,

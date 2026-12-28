@@ -233,7 +233,9 @@ def unused_assets(
         elif kind == "video" and role == "clip":
             by_shot.setdefault(str(asset.get("shot_id") or ""), []).append(asset)
         elif kind == "voice":
-            by_role.setdefault(("voice", str(asset.get("shot_id") or "")), []).append(asset)
+            language = str((asset.get("metadata") or {}).get("language") or "")
+            line = f"{asset.get('shot_id') or ''} {language}"
+            by_role.setdefault(("voice", line), []).append(asset)
         elif kind in {"master", "caption", "music"} or role in {"thumbnail", DRAFT_ROLE}:
             by_role.setdefault((kind, role), []).append(asset)
         else:

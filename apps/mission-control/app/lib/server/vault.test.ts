@@ -429,6 +429,15 @@ describe("vault backend", () => {
     expect(parsed).not.toHaveProperty("AGENT-01-PM");
   });
 
+  it("forwards the Seedance key", async () => {
+    const vault = await importVaultModule();
+    expect(await vault.getMissionVaultContext()).not.toHaveProperty("seedance_api_key");
+    await vault.upsertVaultSlot(vault.SEEDANCE_VIDEO_SLOT_ID, "seedance", "0b1c2d3e-key-of-byteplus");
+    expect((await vault.getMissionVaultContext()).seedance_api_key).toBe("0b1c2d3e-key-of-byteplus");
+    expect(vault.testSecret("seedance", "0b1c2d3e-key-of-byteplus").valid).toBe(true);
+    expect(vault.testSecret("seedance", "too-short-key").valid).toBe(false);
+  });
+
   it("forwards the xAI video key and checks its format", async () => {
     const vault = await importVaultModule();
     let ctx = await vault.getMissionVaultContext();

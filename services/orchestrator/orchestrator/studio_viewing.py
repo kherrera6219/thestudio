@@ -61,6 +61,8 @@ def _newest_first(assets: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     for asset in assets:
         if not str(asset.get("uri") or "").startswith("s3://"):
             continue
+        if (asset.get("metadata") or {}).get("language"):
+            continue  # the film as it was made, not a dubbed one
         if asset.get("kind") == "master":
             found.setdefault(FILM, asset)
         elif asset.get("role") == DRAFT_ROLE:

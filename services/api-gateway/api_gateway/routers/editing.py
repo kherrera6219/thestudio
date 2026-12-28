@@ -64,6 +64,13 @@ class RepairBody(VaultBody):
     instruction: str = Field(min_length=3, max_length=1000)
 
 
+class LanguageBody(VaultBody):
+    # Its code, such as "es".
+    language: str = Field(pattern="^[a-z]{2}$")
+    # Also have the narrator speak it, in masters of their own.
+    dub: bool = False
+
+
 async def _forward(production_id: str, step: str, body: BaseModel, *, slow: bool = False) -> Any:
     path = f"/internal/productions/{_safe(production_id)}/{step}"
     return await _post(path, body.model_dump(exclude_none=True), slow=slow)
@@ -126,6 +133,18 @@ async def repair_shot(
     """Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays."""
     _mutate(x_api_key, authorization)
     return await _forward(production_id, "repair-shot", body, slow=True)
+
+
+@router.post("/v1/productions/{production_id}/language")
+async def make_language(
+    production_id: str,
+    body: LanguageBody,
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> Any:
+    """Subtitles in another language and, if asked, the film with its narrator speaking it."""
+    _mutate(x_api_key, authorization)
+    return await _forward(production_id, "language", body, slow=True)
 
 
 @router.get("/v1/productions/{production_id}/export/editors")

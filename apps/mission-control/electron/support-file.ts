@@ -110,7 +110,7 @@ function safeSettings(settings: Record<string, string>): Fields {
   return { environment: environmentOf(settings.ENVIRONMENT), settings: used, problems };
 }
 
-const PROVIDERS = ["gemini", "openai", "anthropic", "xai", "elevenlabs", "ollama"];
+const PROVIDERS = ["gemini", "openai", "anthropic", "xai", "seedance", "elevenlabs", "ollama"];
 
 function safeBackend(answer: unknown): Fields {
   const { python, environment, database, providers } = fields(answer);

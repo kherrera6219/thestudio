@@ -5,8 +5,10 @@ import { Panel } from "../../components/panel";
 import { EmptyState, SystemMessage } from "../../components/status";
 import { StepProblem } from "../../components/step-problem";
 import { studioAssetUrl, studioMasterLabel, type StudioMasters } from "../../lib/api-client";
+import { firstCut } from "../../lib/studio";
 import { ChangePlan } from "./change-plan";
 import { CutPlayer } from "./cut-player";
+import { OtherLanguages } from "./other-languages";
 import { ActScreenings, ReviewHistory } from "./review-lists";
 import { StudioNotes } from "./studio-notes";
 import { TimelineEditor } from "./timeline-editor";
@@ -39,7 +41,7 @@ export function ScreeningProduction({
     ) : null;
   }
 
-  const newest = masters.masters[0]?.asset_id;
+  const newest = firstCut(masters.masters)?.asset_id;
   return (
     <>
       <Panel title="Cut">
@@ -79,6 +81,9 @@ export function ScreeningProduction({
       </Panel>
       {newest && (
         <TimelineEditor key={newest} productionId={productionId} title={title} onCut={screening.showNewCut} />
+      )}
+      {newest && (
+        <OtherLanguages key={`languages-${newest}`} productionId={productionId} title={title} onMade={screening.showNewCut} />
       )}
     </>
   );

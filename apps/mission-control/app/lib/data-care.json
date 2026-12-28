@@ -75,6 +75,15 @@
       "hosts": ["api.grok.com"]
     },
     {
+      "id": "seedance",
+      "name": "BytePlus (Seedance)",
+      "used_for": "Video, only when you add its key",
+      "sent": "Shot descriptions and reference pictures",
+      "keeps": "As long as its own terms say",
+      "terms_url": "https://docs.byteplus.com/en/docs/ModelArk/Specific_Terms_for_the_BytePlus_Video_Generation_Model_Services",
+      "hosts": ["ark.ap-southeast.bytepluses.com"]
+    },
+    {
       "id": "elevenlabs",
       "name": "ElevenLabs",
       "used_for": "Sound effects, only when you add its key",

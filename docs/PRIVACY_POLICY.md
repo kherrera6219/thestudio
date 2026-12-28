@@ -49,6 +49,7 @@ theStudio calls the AI providers whose keys the operator adds:
 | OpenAI | Writing and reviews, only when you choose it as a language model | Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review | As long as its own terms say ([terms](https://openai.com/policies/)) |
 | Anthropic | Writing and reviews, only when you choose it as a language model | Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review | As long as its own terms say ([terms](https://www.anthropic.com/legal)) |
 | xAI (Grok Imagine) | Video, only when you add its key | Shot descriptions and reference pictures | As long as its own terms say ([terms](https://x.ai/legal/terms-of-service-enterprise)) |
+| BytePlus (Seedance) | Video, only when you add its key | Shot descriptions and reference pictures | As long as its own terms say ([terms](https://docs.byteplus.com/en/docs/ModelArk/Specific_Terms_for_the_BytePlus_Video_Generation_Model_Services)) |
 | ElevenLabs | Sound effects, only when you add its key | Descriptions of the sounds | As long as its own terms say ([terms](https://elevenlabs.io/sound-effects-terms)) |
 | Ollama | Writing and reviews, only when you set it up as a language model on your own computer | The same as to the other language models, but to the address you set, which is this PC unless you change it | Whatever you set up there |
 

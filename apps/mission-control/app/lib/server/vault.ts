@@ -167,6 +167,8 @@ export type MissionVaultContext = {
   anthropic_api_key: string;
   /** Grok Imagine, the studio's second video model (build-out PR 11). */
   xai_api_key?: string;
+  /** Seedance (BytePlus ModelArk), the third video model. */
+  seedance_api_key?: string;
   /** ElevenLabs, the studio's sound-effects provider. */
   elevenlabs_api_key?: string;
   llm_provider?: "openai" | "anthropic" | "gemini";
@@ -176,6 +178,9 @@ export type MissionVaultContext = {
 
 /** The vault slot for the xAI (Grok Imagine video) key. */
 export const XAI_VIDEO_SLOT_ID = "XAI-API-KEY";
+
+/** The vault slot for the BytePlus (Seedance video) key. */
+export const SEEDANCE_VIDEO_SLOT_ID = "SEEDANCE-API-KEY";
 
 /** The vault slot for the ElevenLabs (sound effects) key. */
 export const ELEVENLABS_SFX_SLOT_ID = "ELEVENLABS-API-KEY";
@@ -202,11 +207,12 @@ export async function getMissionVaultContext(): Promise<MissionVaultContext> {
     return (await getVaultSecret(candidate.slot_id)) || "";
   };
 
-  const [geminiKey, openaiKey, anthropicKey, xaiKey, elevenlabsKey, activeRoute] = await Promise.all([
+  const [geminiKey, openaiKey, anthropicKey, xaiKey, seedanceKey, elevenlabsKey, activeRoute] = await Promise.all([
     resolveProviderKey("gemini"),
     resolveProviderKey("openai"),
     resolveProviderKey("anthropic"),
     getVaultSecret(XAI_VIDEO_SLOT_ID),
+    getVaultSecret(SEEDANCE_VIDEO_SLOT_ID),
     getVaultSecret(ELEVENLABS_SFX_SLOT_ID),
     getActiveLlmRoute(),
   ]);
@@ -228,6 +234,7 @@ export async function getMissionVaultContext(): Promise<MissionVaultContext> {
     openai_api_key: openaiKey,
     anthropic_api_key: anthropicKey,
     ...(xaiKey ? { xai_api_key: xaiKey } : {}),
+    ...(seedanceKey ? { seedance_api_key: seedanceKey } : {}),
     ...(elevenlabsKey ? { elevenlabs_api_key: elevenlabsKey } : {}),
     ...(activeRoute
       ? { llm_provider: activeRoute.provider, llm_model: activeRoute.model }
