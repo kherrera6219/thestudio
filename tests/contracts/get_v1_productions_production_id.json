@@ -314,6 +314,10 @@
        {
         "fix": "string",
         "issues": [],
+        "keep": "string",
+        "leave_out": [],
+        "method": "string",
+        "minor": [],
         "model": "string",
         "overall": "number",
         "safety_issues": [],
@@ -324,7 +328,8 @@
          "visual_quality": "number"
         },
         "shot_id": "string",
-        "verdict": "string"
+        "verdict": "string",
+        "why": "string"
        }
       ],
       "shots": "number",
@@ -379,6 +384,10 @@
           "fix": "string",
           "has_audio": "boolean",
           "issues": [],
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "minor": [],
           "model": "string",
           "overall": "number",
           "safety_issues": [],
@@ -389,9 +398,22 @@
            "visual_quality": "number"
           },
           "shot_id": "string",
-          "verdict": "string"
+          "verdict": "string",
+          "why": "string"
          },
          "qc_feedback": "string",
+         "retake": {
+          "asset_id": "string",
+          "at": "string",
+          "by": "string",
+          "fix": "string",
+          "for": "string",
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "why": "string",
+          "wrong": []
+         },
          "route": {
           "alternate": "string",
           "provider": "string",
@@ -937,6 +959,10 @@
     "interrupted_run": "null",
     "metadata": {
      "brief_locked_by": "string",
+     "client_note": {
+      "at": "string",
+      "text": "string"
+     },
      "direction": {
       "audience": {
        "hook": "string",
@@ -1146,6 +1172,19 @@
         "id": "string",
         "location": "string",
         "metadata": {
+         "client_note?": "string",
+         "retake?": {
+          "asset_id": "string",
+          "at": "string",
+          "by": "string",
+          "fix": "string",
+          "for": "string",
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "why": "string",
+          "wrong": []
+         },
          "revisions?": [
           {
            "at": "string",
@@ -1210,6 +1249,10 @@
     "interrupted_run": "null",
     "metadata": {
      "brief_locked_by": "string",
+     "client_note": {
+      "at": "string",
+      "text": "string"
+     },
      "direction": {
       "audience": {
        "hook": "string",
@@ -1419,6 +1462,19 @@
         "id": "string",
         "location": "string",
         "metadata": {
+         "client_note?": "string",
+         "retake?": {
+          "asset_id": "string",
+          "at": "string",
+          "by": "string",
+          "fix": "string",
+          "for": "string",
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "why": "string",
+          "wrong": []
+         },
          "revisions?": [
           {
            "at": "string",
@@ -1809,6 +1865,10 @@
       "total_usd": "number",
       "waiting": []
      },
+     "client_note": {
+      "at": "string",
+      "text": "string"
+     },
      "direction": {
       "audience": {
        "hook": "string",
@@ -2141,6 +2201,10 @@
         "issues": [
          "string"
         ],
+        "keep": "string",
+        "leave_out": [],
+        "method": "string",
+        "minor": [],
         "model": "string",
         "overall": "number",
         "safety_issues": [],
@@ -2151,7 +2215,8 @@
          "visual_quality": "number"
         },
         "shot_id": "string",
-        "verdict": "string"
+        "verdict": "string",
+        "why": "string"
        }
       ],
       "shots": "number",
@@ -2309,6 +2374,7 @@
         "id": "string",
         "location": "string",
         "metadata": {
+         "client_note?": "string",
          "qc": {
           "asset_id": "string",
           "at": "string",
@@ -2317,6 +2383,10 @@
           "issues": [
            "string"
           ],
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "minor": [],
           "model": "string",
           "overall": "number",
           "safety_issues": [],
@@ -2327,7 +2397,20 @@
            "visual_quality": "number"
           },
           "shot_id": "string",
-          "verdict": "string"
+          "verdict": "string",
+          "why": "string"
+         },
+         "retake?": {
+          "asset_id": "string",
+          "at": "string",
+          "by": "string",
+          "fix": "string",
+          "for": "string",
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "why": "string",
+          "wrong": []
          },
          "revisions?": [
           {
@@ -2819,6 +2902,10 @@
     "interrupted_run": "null",
     "metadata": {
      "brief_locked_by": "string",
+     "client_note": {
+      "at": "string",
+      "text": "string"
+     },
      "direction": {
       "audience": {
        "hook": "string",
@@ -3051,6 +3138,10 @@
         "issues": [
          "string"
         ],
+        "keep": "string",
+        "leave_out": [],
+        "method": "string",
+        "minor": [],
         "model": "string",
         "overall": "number",
         "safety_issues": [],
@@ -3061,7 +3152,8 @@
          "visual_quality": "number"
         },
         "shot_id": "string",
-        "verdict": "string"
+        "verdict": "string",
+        "why": "string"
        }
       ],
       "shots": "number",
@@ -3209,6 +3301,7 @@
         "id": "string",
         "location": "string",
         "metadata": {
+         "client_note?": "string",
          "qc": {
           "asset_id": "string",
           "at": "string",
@@ -3217,6 +3310,10 @@
           "issues": [
            "string"
           ],
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "minor": [],
           "model": "string",
           "overall": "number",
           "safety_issues": [],
@@ -3227,7 +3324,20 @@
            "visual_quality": "number"
           },
           "shot_id": "string",
-          "verdict": "string"
+          "verdict": "string",
+          "why": "string"
+         },
+         "retake?": {
+          "asset_id": "string",
+          "at": "string",
+          "by": "string",
+          "fix": "string",
+          "for": "string",
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "why": "string",
+          "wrong": []
          },
          "revisions?": [
           {
@@ -3321,6 +3431,10 @@
     },
     "metadata": {
      "brief_locked_by": "string",
+     "client_note": {
+      "at": "string",
+      "text": "string"
+     },
      "direction": {
       "audience": {
        "hook": "string",
@@ -3517,6 +3631,19 @@
         "id": "string",
         "location": "string",
         "metadata": {
+         "client_note?": "string",
+         "retake?": {
+          "asset_id": "string",
+          "at": "string",
+          "by": "string",
+          "fix": "string",
+          "for": "string",
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "why": "string",
+          "wrong": []
+         },
          "revisions?": [
           {
            "at": "string",
@@ -3902,6 +4029,10 @@
     "interrupted_run": "null",
     "metadata": {
      "brief_locked_by": "string",
+     "client_note": {
+      "at": "string",
+      "text": "string"
+     },
      "direction": {
       "audience": {
        "hook": "string",
@@ -4098,6 +4229,19 @@
         "id": "string",
         "location": "string",
         "metadata": {
+         "client_note?": "string",
+         "retake?": {
+          "asset_id": "string",
+          "at": "string",
+          "by": "string",
+          "fix": "string",
+          "for": "string",
+          "keep": "string",
+          "leave_out": [],
+          "method": "string",
+          "why": "string",
+          "wrong": []
+         },
          "revisions?": [
           {
            "at": "string",

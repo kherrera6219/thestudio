@@ -34,6 +34,7 @@ from shared_runtime import config, http_pool
 from ..cost import Rates, billed_clip_seconds
 from ..media_providers import (
     EDIT_VIDEO,
+    PREVIOUS_FRAME,
     MediaKind,
     MediaProviderRegistry,
     MediaRequest,
@@ -160,16 +161,52 @@ def _image_parts(images: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def _shown_from(request: MediaRequest) -> list[dict[str, Any]]:
+    """The pictures of a shot. How the shot before it ended shows the place better than the
+    plate made before anything was filmed, so it takes the plate's seat."""
+    images = _reference_images(request)
+    before = request.options.get(PREVIOUS_FRAME)
+    if not isinstance(before, dict):
+        return images
+    kept = [i for i in images if not str(i.get("subject") or "").startswith("location:")]
+    return [*kept[: MAX_REFERENCE_IMAGES - 1], {**before, "subject": PREVIOUS_FRAME}]
+
+
+def _what_it_shows(image: dict[str, Any]) -> str:
+    subject = str(image.get("subject") or "")
+    if subject == PREVIOUS_FRAME:
+        return (
+            "is the last picture of the shot before this one. This shot goes on from there: "
+            "the same light and place, everyone on the same side and of the same size. It is a "
+            "new shot with its own framing, and the characters look as in their own pictures"
+        )
+    kind, _, name = subject.partition(":")
+    name = str(image.get("name") or name)
+    if not name:
+        return "shows a character or place in this shot"
+    about = f" ({image['about']})" if image.get("about") else ""
+    return f"shows only the {kind} {name}{about}"
+
+
 def _with_reference_tags(prompt: str, images: list[dict[str, Any]]) -> str:
-    """The video prompt plus which picture shows whom; Omni counts references from 0."""
+    """The video prompt, with each picture's tag at the name it belongs to and a line on what
+    it shows; Omni counts references from 0."""
     if not images:
         return prompt
     notes = []
     for index, image in enumerate(images):
-        kind, _, name = str(image.get("subject") or "").partition(":")
-        what = f"the {kind} {name}" if name else "a character or place in this shot"
-        notes.append(f"<IMAGE_REF_{index}> shows {what}")
-    return f"{prompt}\n\n{'; '.join(notes)}. Keep them looking the same. Do not show the pictures."
+        tag = f"<IMAGE_REF_{index}>"
+        notes.append(f"{tag} {_what_it_shows(image)}.")
+        if name := str(image.get("name") or ""):
+            named = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)", re.IGNORECASE)
+            prompt = named.sub(rf"\g<0> {tag}", prompt, count=1)
+    cast = [i for i in images if str(i.get("subject") or "").startswith("character:")]
+    if len(cast) > 1:
+        notes.append(
+            "These are different characters: never give one the colors, clothes or marks of "
+            "another."
+        )
+    return f"{prompt}\n\n{' '.join(notes)} Keep them looking the same. Do not show the pictures."
 
 
 def video_seconds(request: MediaRequest) -> int:
@@ -381,7 +418,7 @@ class GeminiMediaProvider:
         aspect = request.aspect_ratio if request.aspect_ratio in VIDEO_ASPECTS else "16:9"
         seconds = video_seconds(request)
         resolution = video_resolution(request)
-        images = _reference_images(request)
+        images = _shown_from(request)
         text = _with_reference_tags(request.prompt, images)
         body: dict[str, Any] = {
             # Google refuses ``delivery: uri`` without it.

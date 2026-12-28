@@ -27,6 +27,8 @@ LOGGER = logging.getLogger(__name__)
 CREATIVE_QC_AGENT_ID = "STUDIO-36-CREATIVE-QC"
 
 MAX_REFERENCE_IMAGES = 3
+# A shot of up to ten seconds; with fewer, a fault between two of them goes unseen.
+KEYFRAMES = 5
 
 # One clip's trouble. A render worker that can't be reached still ends the run.
 UNREADABLE = (render_client.RenderFailed, studio_media.MissingMedia)
@@ -123,18 +125,26 @@ async def review_shot(
     references: dict[str, dict[str, Any]],
     neighbours: list[str],
     client: render_client.RenderClient,
+    before: dict[str, Any] | None = None,
 ) -> rules.ShotReview:
-    """Sample keyframes, ask Creative QC, and record the verdict on the take and the shot."""
+    """Sample keyframes, ask Creative QC, and record the verdict on the take and the shot.
+
+    ``before`` is the last picture of the shot before it in the same place.
+    """
     data = await work_pools.media(studio_media.load_bytes, settings, str(clip["uri"]))
     sampled = await client.keyframes(
         {
             "name": edit.input_name(clip["asset_id"], clip["uri"]),
             "data": base64.b64encode(data).decode("ascii"),
-            "count": 3,
+            "count": KEYFRAMES,
+            "audio": True,
         }
     )
     refs = plan.shot_references(shot, references)[:MAX_REFERENCE_IMAGES]
     loaded = await work_pools.media(studio_references.loaded_references, settings, refs)
+    # Only Gemini takes sound; another model reviews the picture alone.
+    hears = studio_intake._delegation()._agent_recommendation(CREATIVE_QC_AGENT_ID)
+    audio = str(sampled.get("audio_b64") or "") if hears.get("provider") == "gemini" else ""
     prompt = rules.build_review_prompt(
         brief,
         shot,
@@ -148,9 +158,13 @@ async def review_shot(
             for ref, img in loaded
         ],
         neighbours=neighbours,
+        before=before,
+        audio_b64=audio,
     )
     raw, model = await studio_intake._call_json(CREATIVE_QC_AGENT_ID, prompt, "studio creative qc")
     review = rules.parse_review(str(shot["id"]), raw, model=model)
+    sent = [str((ref.get("metadata") or {}).get("subject") or "") for ref, _ in loaded]
+    review.leave_out = [name for name in sent if name and name in review.leave_out]
     sound = sampled.get("measurements") or {}
     take = await _take_for(settings, production_id, str(shot["id"]), str(clip["asset_id"]))
     if take is not None:

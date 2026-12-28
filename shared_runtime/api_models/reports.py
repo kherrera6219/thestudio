@@ -214,7 +214,13 @@ class QcReview(TypedDict, total=False):
     scores: dict[str, float | None]
     issues: list[str]
     safety_issues: list[str]
+    minor: Annotated[list[str], Field(description="Small faults that need no new take.")]
+    why: str
+    keep: str
     fix: str
+    method: str
+    leave_out: list[str]
+    accepted: Annotated[bool, Field(description="The client kept a clip that failed review.")]
     model: str | None
     asset_id: str | None
     has_audio: bool | None
@@ -247,6 +253,13 @@ class Draft(TypedDict, total=False):
     rejected: Annotated[list[str], Field(description="Shots in it whose clip failed review.")]
     stills: Annotated[list[str], Field(description="Shots shown as their storyboard picture.")]
     missing: Annotated[list[str], Field(description="Shots with nothing to show yet.")]
+
+
+class ClientNote(TypedDict):
+    """What the client asked for in every clip."""
+
+    text: str
+    at: str
 
 
 class DailiesReport(TypedDict, total=False):
@@ -521,6 +534,7 @@ class ProductionMetadata(TypedDict, total=False):
     languages: Annotated[dict[str, LanguageReport], Field(description="By its code.")]
     publishing: PublishingReport
     dailies: DailiesReport
+    client_note: ClientNote
     reviews: list[ReviewEntry]
     act_reviews: list[ReviewEntry]
     changes: ChangePlan

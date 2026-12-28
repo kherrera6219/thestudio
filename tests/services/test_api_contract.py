@@ -437,6 +437,14 @@ async def _from_idea_to_master(api: _Api) -> str:
     await on(f"POST {PRODUCTION}/draft", "refused without a clip", status=409)
     plan = await on(f"POST {PRODUCTION}/fix-plan", "nothing filmed yet", json={})
     assert plan["shots"] and plan["draft"] is None
+    note = f"POST {PRODUCTION}/film-note"
+    choose = f"POST {PRODUCTION}/shots/{{shot_id}}/choice"
+    await on(note, "a note for every clip", json={"text": "More rain."})
+    await on(note, "taken away", json={"text": ""})
+    first = plan["shots"][0]["shot_id"]
+    refused = {"choice": "accept"}
+    await on(choose, "refused without a clip", status=409, json=refused, shot_id=first)
+    await on(choose, "filmed anew", json={"choice": "refilm"}, shot_id=first)
     progress = f"GET {PRODUCTION}/produce"
     await on(progress, "not started")
     broken = storage_jobs.claim(orchestrator.SETTINGS, pid, "pipeline", owner="another process")
@@ -957,6 +965,7 @@ BODIES: dict[str, Any] = {
     f"POST {PRODUCTION}/approve-estimate": {"cost_cap_usd": 5},
     f"POST {PRODUCTION}/lock-brief": {"cost_cap_usd": 5},
     f"POST {PRODUCTION}/cast": {"asset_id": "a1"},
+    f"POST {PRODUCTION}/shots/{{shot_id}}/choice": {"choice": "refilm"},
     f"POST {PRODUCTION}/edit-shot": {"shot_id": "s1", "camera": "wide"},
     f"POST {PRODUCTION}/language": {"language": "es"},
     f"POST {PRODUCTION}/own-picture": {
@@ -984,7 +993,7 @@ NO_BODY = {
 
 async def _errors(api: _Api) -> None:
     """The answers every operation has in common: no key, wrong key, bad body, not found."""
-    ids = {"asset_id": "a1", "act": 1, "alert_id": "a1"}
+    ids = {"asset_id": "a1", "shot_id": "s1", "act": 1, "alert_id": "a1"}
     for op in sorted(contract.operations(gateway.app.openapi())):
         if not op.split(" ")[1].startswith("/v1/"):
             continue

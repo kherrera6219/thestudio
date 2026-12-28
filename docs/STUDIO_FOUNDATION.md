@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.19
+Document version: 2.20
 Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -286,11 +286,22 @@ returns the master, its SRT captions and its measurements.
   `video` asset with the role `draft`, never a master). The Mix Reviewer and Creative QC look
   at it as a whole and agree on one fix per failed shot. `studio_fix_plan.py` prices what
   carrying on would film.
+- **New takes** (`studio/retakes.py`, `studio_takes.py`): Creative QC writes an order on the
+  shot (`metadata.retake`: why, what is wrong, what stays, the fix, `change` or `refilm`).
+  `change` sends the clip itself to Omni; when that is refused, or the clip came from such a
+  change already, the shot is filmed again. When three or more clips fail, and more than
+  half, they wait for the client.
+- **Flow** (`studio_frames.py`): shots that follow each other in one place are filmed in
+  order. Omni gets the last picture of the shot before (`previous_frame`) in place of the
+  location picture; Grok and Seedance do not get it.
+- **The client's word** (`studio_clip_choice.py`): a note for the whole film
+  (`metadata.client_note`), and for each clip keep, change, film new or leave out. Refused
+  while a job holds the production.
 - **Watching** (`studio_viewing.py`): an agent whose task holds no pictures may answer
   `{"watch": [...]}` with shot ids, `draft` or `film`; it then gets its task again with frames.
 - **Pilot** (`studio_takes.py`): a film without any clip starts with its first shot alone, and
   its shape is measured before the other shots are ordered.
-- **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker samples three
+- **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker samples five
   keyframes per clip (`POST /keyframes`), and the Creative QC role reviews them with the
   brief, the shot and up to three character and location references inline. It scores
   brief match, continuity, visual quality and safety from 0 to 10. A shot passes at 6 or

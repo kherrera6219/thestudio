@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from . import retakes
 from .brief import ProductionBrief, normalize_brief
 from .script import style_bible
 from .shots import slug
@@ -125,7 +126,9 @@ def reference_jobs(brief: ProductionBrief, plan: list[dict[str, Any]]) -> list[R
                         location,
                         f"Establishing reference plate of {location}"
                         + (f", {place_look}" if place_look else "")
-                        + f", no people. Look: {look}.",
+                        # A picture with the story in it brings its props into every shot here.
+                        + ". The empty place only: no people, no animals, no creatures and "
+                        f"none of the story's objects. Look: {look}.",
                     )
                 )
     return jobs
@@ -164,7 +167,10 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     parts.append(
         "Sound: only what is heard in the scene. No music and no singing, whatever the tone says"
     )
+    parts += [f"The client asks: {note}" for note in retakes.client_notes(shot, brief.client_note)]
     feedback = str((shot.get("metadata") or {}).get("qc_feedback") or "").strip()
+    if keep := str((retakes.current(shot) or {}).get("keep") or "").strip():
+        parts.append(f"Keep from the last take: {keep.rstrip('.')}")
     if feedback:
         # Creative QC sent the last take back (build-out PR 8): say what to fix.
         parts.append(f"Fix from review: {feedback}")
@@ -188,7 +194,12 @@ def _products_in(
 def shot_references(
     shot: dict[str, Any], references: dict[str, dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """The reference assets a shot should be generated against, characters first."""
+    """The reference assets a shot should be generated against, characters first.
+
+    Pictures that a reviewer blamed for a fault of the last take stay out of the next one.
+    """
+    blamed = set((retakes.current(shot) or {}).get("leave_out") or [])
+    references = {subject: a for subject, a in references.items() if subject not in blamed}
     picked: list[dict[str, Any]] = []
     for name in shot.get("characters") or []:
         asset = references.get(f"character:{slug(name)}")

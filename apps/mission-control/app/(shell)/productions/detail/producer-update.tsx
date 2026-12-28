@@ -4,13 +4,11 @@ import Link from "next/link";
 
 import { SystemMessage } from "../../../components/status";
 import { StopRun } from "../../../components/stop-run";
-import {
-  type StudioMissingReference,
-  type StudioProductionDetail,
-} from "../../../lib/api-client";
+import { type StudioMissingReference, type StudioProductionDetail } from "../../../lib/api-client";
 import { formatDateTime } from "../../../lib/format";
 import { producerUpdate } from "../../../lib/producer";
 import { usd } from "../../../lib/studio";
+import { FilmNote } from "./clip-choice";
 import { FixPlan, useFixPlan } from "./fix-plan";
 import { JobProgress } from "./job-progress";
 import { type Produce, referenceName, RejectedReferences } from "./rejected-references";
@@ -41,7 +39,7 @@ export function ProducerUpdate({
   onScript: (notes: string) => void;
   onApprove: (capUsd: number) => void;
   onProduce: Produce;
-  /** Stop was pressed: look at the production again. */
+  /** Stop was pressed or a note was saved: look at the production again. */
   onStop: () => unknown;
 }) {
   const { status } = production;
@@ -62,7 +60,15 @@ export function ProducerUpdate({
         )}
         <LastRun production={production} situation={situation} />
         {status === "in_production" && unchecked.length > 0 && <UncheckedPictures subjects={unchecked} />}
-        <FixPlan {...next} />
+        <FixPlan {...next} disabled={busy !== null} onChange={onStop} />
+        {takesNotes(production, situation, shots) && (
+          <FilmNote
+            productionId={production.production_id}
+            saved={production.metadata.client_note?.text ?? ""}
+            disabled={busy !== null}
+            onChange={onStop}
+          />
+        )}
         {raiseCap && (
           <CapStep
             production={production}
@@ -167,9 +173,13 @@ function canRaiseCap({ status, metadata }: StudioProductionDetail, { stoppedBy }
 }
 
 function canCarryOn({ status }: StudioProductionDetail, { stopped, notesWaiting, waitingArt, missing }: Situation) {
-  return (
-    status === "in_production" && stopped && !notesWaiting && waitingArt.length === 0 && missing.length === 0
-  );
+  return status === "in_production" && stopped && !notesWaiting && waitingArt.length === 0 && missing.length === 0;
+}
+
+/** Wherever the studio waits between the script and the cut. */
+function takesNotes({ status, running_job: job }: StudioProductionDetail, situation: Situation, shots: number) {
+  if (job || shots === 0) return false;
+  return status === "brief_locked" || (status === "in_production" && situation.stopped && !situation.notesWaiting);
 }
 
 function carryOnWords(busy: string | null, refusal: string | null): string {
@@ -200,7 +210,8 @@ function LastRun({
       )}
       {stoppedRun && (
         <SystemMessage tone="info" title="Stopped">
-          Carry on makes only what is missing.{stoppedRun.now ? givenUp(stoppedRun.open_orders) : ""}
+          Carry on makes only what is missing.
+          {stoppedRun.now ? givenUp(stoppedRun.open_orders) : ""}
         </SystemMessage>
       )}
       {refusal && (
@@ -333,9 +344,7 @@ function References({
   onProduce: Produce;
 }) {
   if (waitingArt.length > 0) {
-    return (
-      <RejectedReferences productionId={productionId} waitingArt={waitingArt} busy={busy} onProduce={onProduce} />
-    );
+    return <RejectedReferences productionId={productionId} waitingArt={waitingArt} busy={busy} onProduce={onProduce} />;
   }
   return missing.length > 0 ? <MissingReferences missing={missing} busy={busy} onProduce={onProduce} /> : null;
 }
@@ -374,7 +383,12 @@ function MissingReferences({
           type="button"
           className="secondary-button"
           disabled={busy !== null}
-          onClick={() => onProduce([], missing.map((item) => item.reference))}
+          onClick={() =>
+            onProduce(
+              [],
+              missing.map((item) => item.reference),
+            )
+          }
         >
           Film without {missing.length === 1 ? "it" : "them"}
         </button>

@@ -259,7 +259,7 @@ def test_video_references_are_named_in_the_prompt() -> None:
     body = json.loads(calls[0].content)
     assert body["generation_config"]["video_config"]["task"] == "reference_to_video"
     assert [p["type"] for p in body["input"]] == ["image", "image", "text"]
-    assert "<IMAGE_REF_0> shows the character pip" in body["input"][2]["text"]
+    assert "<IMAGE_REF_0> shows only the character pip." in body["input"][2]["text"]
     assert "<IMAGE_REF_1> shows a character or place" in body["input"][2]["text"]
     assert body["response_format"]["duration"] == "4s"
 

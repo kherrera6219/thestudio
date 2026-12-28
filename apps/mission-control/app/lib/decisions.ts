@@ -58,6 +58,14 @@ function productionDeleted(detail: Detail): string {
 const keyChange = (how: string) => (detail: Detail) =>
   `${KEY_CHANGES[text(detail.change)] ?? "Changing the key"} (${keyName(text(detail.slot))}): ${how}`;
 
+const CHOICES: Record<string, string> = {
+  accept: "clip kept",
+  change: "clip to be changed",
+  refilm: "to be filmed new",
+  leave_out: "left out of the film",
+  put_back: "put back into the film",
+};
+
 /** The sentence of each kind of decision. */
 const WORDS: Record<string, string | ((detail: Detail) => string)> = {
   brief_locked: (detail) => `Brief locked with a ${money(detail.cap_usd)} cap`,
@@ -70,6 +78,8 @@ const WORDS: Record<string, string | ((detail: Detail) => string)> = {
   act_approved: (detail) => `Act ${String(detail.act)} approved`,
   act_changes_requested: (detail) => `Act ${String(detail.act)} sent back for changes`,
   note_added: "Note added for changes",
+  film_note: (detail) => (text(detail.notes) ? "Notes for the whole film saved" : "Notes for the whole film removed"),
+  clip_choice: (detail) => `Shot ${text(detail.shot)}: ${CHOICES[text(detail.choice)] ?? "a choice was made"}`,
   changes_agreed: (detail) => `Changes agreed for ${money(detail.agreed_usd)}`,
   brief_reopened: "Brief opened again",
   production_cancelled: "Production cancelled",
@@ -152,7 +162,9 @@ export function moreAbout(decision: Decision): string {
   const joined = [
     positive(detail.estimate_usd) && `estimate ${usd(detail.estimate_usd)}`,
     ownPart(decision),
-    ...ABOUT.map(([name, words]) => (name === "bytes" ? isNumber : positive)(detail[name]) && words(Number(detail[name]))),
+    ...ABOUT.map(
+      ([name, words]) => (name === "bytes" ? isNumber : positive)(detail[name]) && words(Number(detail[name])),
+    ),
     logProblem && `its own log was not taken over: ${logProblem}`,
     said && (action === "log_started" ? said : `“${said}”`),
     text(detail.error),

@@ -34,7 +34,8 @@ from . import (
     work_pools,
 )
 from . import storage_productions as sp
-from .studio import activity, edit, final_review, provenance
+from .llm_delegation.config import thinking
+from .studio import activity, edit, final_review, provenance, retakes
 from .studio import dailies as rules
 from .studio import qc as qc_rules
 from .studio.brief import normalize_brief
@@ -194,7 +195,7 @@ async def compare_notes(
     failed: list[str],
     *,
     client: render_client.RenderClient,
-) -> dict[str, str]:
+) -> dict[str, retakes.Fix]:
     """Let the reviewers watch the draft together. Returns the agreed fix per failed shot.
 
     The notes only improve the fixes, so nothing here can fail the run.
@@ -209,7 +210,7 @@ async def compare_notes(
         "at": datetime.now(UTC).isoformat(),
         "status": "not_compared",
     }
-    fixes: dict[str, str] = {}
+    fixes: dict[str, retakes.Fix] = {}
     try:
         fixes = await _compare(settings, production_id, brief, reviews, failed, client, report)
     except storage_spend.SpendRefused as exc:
@@ -233,7 +234,7 @@ async def _compare(
     failed: list[str],
     client: render_client.RenderClient,
     report: dict[str, Any],
-) -> dict[str, str]:
+) -> dict[str, retakes.Fix]:
     asset = await asyncio.to_thread(
         storage_assets.get_asset, settings, production_id, report["draft_asset_id"]
     )
@@ -258,25 +259,31 @@ async def _compare(
     frames = list(sampled.get("frames") or [])
     plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     mix = await studio_final.review_mix(
-        brief, plan, metadata.get("measurements") or {}, frames, str(sampled.get("audio_b64") or "")
+        brief,
+        plan,
+        metadata.get("measurements") or {},
+        frames,
+        str(sampled.get("audio_b64") or ""),
+        draft=True,
     )
     report["film_notes"] = mix["notes"] if mix else []
     descriptions = {
         str(s["id"]): str(s.get("description") or "") for scene in plan for s in scene["shots"]
     }
-    raw, model = await studio_intake._call_json(
-        studio_shot_review.CREATIVE_QC_AGENT_ID,
-        rules.build_prompt(
-            brief,
-            reviews,
-            descriptions,
-            failed=failed,
-            order=order,
-            frames=frames,
-            film_notes=report["film_notes"],
-        ),
-        "studio compare notes",
+    prompt = rules.build_prompt(
+        brief,
+        reviews,
+        descriptions,
+        failed=failed,
+        order=order,
+        frames=frames,
+        film_notes=report["film_notes"],
     )
+    # On the first real film the model thought until its answer had no room left, for $0.73.
+    with thinking("low"):
+        raw, model = await studio_intake._call_json(
+            studio_shot_review.CREATIVE_QC_AGENT_ID, prompt, "studio compare notes"
+        )
     notes = rules.parse(raw, failed)
     if notes is None:
         report["reason"] = "no model could compare the notes"

@@ -20,6 +20,9 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.09 | 2.20 | 2026-12-28 | docs/STUDIO_FOUNDATION.md | New takes by order, shots that go on from each other, the client's word on clips |
+| TS-3.03 | 2.17 | 2026-12-28 | docs/ROUTES_REFERENCE.md | Film note and clip choice routes |
+| TS-5.11 | 2.2 | 2026-12-28 | docs/runbooks/paid_smoke_runbook.md | The estimate is about $5.38 |
 | TS-0.09 | 2.19 | 2026-12-28 | docs/STUDIO_FOUNDATION.md | What a person changes by hand, Seedance |
 | TS-3.03 | 2.16 | 2026-12-28 | docs/ROUTES_REFERENCE.md | Routes for editing, own pictures, repair and languages |
 | TS-3.04 | 3.3 | 2026-12-28 | docs/SETTINGS_REFERENCE.md | Settings for Seedance |

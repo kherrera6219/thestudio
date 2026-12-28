@@ -71,10 +71,12 @@ class ProductionBrief:
     # Designer's style guide; never part of the brief the user locks.
     look: str = ""
     location_looks: dict[str, str] = field(default_factory=dict)
+    # What the client asked for while the film was made, for every shot. Derived too.
+    client_note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
-        del data["look"], data["location_looks"]
+        del data["look"], data["location_looks"], data["client_note"]
         return data
 
 

@@ -173,6 +173,8 @@ export type StudioFixPlan = ApiSchemas["FixPlan"];
 
 export type StudioPlannedShot = ApiSchemas["PlannedShot"];
 
+export type StudioClipChoice = "accept" | "change" | "refilm" | "leave_out" | "put_back";
+
 export type StudioSpend = ApiSchemas["Spend"];
 
 export type StudioProviders = ApiSchemas["Providers"];
@@ -265,6 +267,21 @@ export async function makeStudioDraft(productionId: string): Promise<StudioStepS
 /** What carrying on films, why, and what it costs. Nothing is changed or paid. */
 export async function getStudioFixPlan(productionId: string): Promise<StudioFixPlan> {
   return postJson<StudioFixPlan>(productionPath(productionId, "/fix-plan"), {}, 30_000);
+}
+
+/** What the client wants of one clip. Nothing is filmed or paid until the next run. */
+export async function chooseStudioClip(
+  productionId: string,
+  shotId: string,
+  choice: StudioClipChoice,
+  note: string,
+): Promise<ApiSchemas["ClipChoice"]> {
+  return postJson(productionPath(productionId, `/shots/${encodeURIComponent(shotId)}/choice`), { choice, note });
+}
+
+/** A note that everyone who films or checks a clip follows from now on. */
+export async function setStudioFilmNote(productionId: string, text: string): Promise<ApiSchemas["FilmNote"]> {
+  return postJson(productionPath(productionId, "/film-note"), { text });
 }
 
 /** Start nothing new. `now` also gives up on what was already sent. */

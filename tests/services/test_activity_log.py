@@ -366,7 +366,10 @@ def test_one_film_leaves_one_entry_per_decision(world, pg_dsn) -> None:
         "brief_locked",
         *["work_started"] * 3,
         "cap_approved",
-        *["work_started"] * 7,  # the script, the storyboard and the filming
+        *["work_started"] * 5,  # the script and the storyboard
+        *["film_note"] * 2,
+        "clip_choice",
+        *["work_started"] * 2,  # the filming
         *["work_stopped"] * 2,  # after the work under way, and then at once
         "work_started",
         "changes_requested",

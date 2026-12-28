@@ -2,19 +2,35 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ... import render_client, studio_dailies, studio_fix_plan, studio_generation
+from ... import (
+    render_client,
+    studio_clip_choice,
+    studio_dailies,
+    studio_fix_plan,
+    studio_generation,
+)
 from ...auth import AuthContext
 from ...studio import production_records as pr
+from ...studio import retakes
 from .._deps import MUTATION_AUTH_DEP
-from ._jobs import NO_WAIT_DEP, run_step
-from ._shared import ONE_MODE_DEP, route_id
+from ._jobs import NO_WAIT_DEP, run_step, running_kind
+from ._shared import ONE_MODE_DEP, answered, route_id
 
 router = APIRouter()
+
+
+class FilmNoteRequest(BaseModel):
+    text: str = Field(default="", max_length=retakes.MAX_NOTE_CHARS)
+
+
+class ClipChoiceRequest(BaseModel):
+    choice: Literal["accept", "change", "refilm", "leave_out", "put_back"]
+    note: str = Field(default="", max_length=retakes.MAX_NOTE_CHARS)
 
 
 class FixPlanRequest(BaseModel):
@@ -71,3 +87,45 @@ async def get_fix_plan(
         return await studio_fix_plan.fix_plan(request.app.state.settings, pid, registry)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+
+
+async def _not_while_working(request: Request, pid: str) -> None:
+    """A run read the shots when it started, so a choice made now could be lost."""
+    if await running_kind(request, pid):
+        raise HTTPException(
+            status_code=409, detail="the studio is working on this film; stop it or wait first"
+        )
+
+
+@router.post("/internal/productions/{production_id}/film-note")
+async def set_film_note(
+    request: Request,
+    production_id: str,
+    payload: FilmNoteRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Keep the client's note for every clip that is filmed or reviewed from now on."""
+    pid = route_id(production_id, "production_id")
+    await _not_while_working(request, pid)
+    return await answered(
+        studio_clip_choice.set_film_note(request.app.state.settings, pid, payload.text)
+    )
+
+
+@router.post("/internal/productions/{production_id}/shots/{shot_id}/choice")
+async def choose_clip(
+    request: Request,
+    production_id: str,
+    shot_id: str,
+    payload: ClipChoiceRequest,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> dict[str, Any]:
+    """Accept a clip, order a change or a new take, or leave the shot out. Pays nothing."""
+    pid = route_id(production_id, "production_id")
+    sid = route_id(shot_id, "shot_id")
+    await _not_while_working(request, pid)
+    return await answered(
+        studio_clip_choice.choose(
+            request.app.state.settings, pid, sid, payload.choice, payload.note
+        )
+    )

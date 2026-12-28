@@ -35,12 +35,17 @@ EDITOR: Final[str] = "gemini"
 STATUSES: Final[frozenset[str]] = frozenset({"in_production", "in_review"})
 
 
-def _editor(registry: MediaProviderRegistry) -> str:
+def editor_in(registry: MediaProviderRegistry) -> str:
+    """The model that can change a clip; "" without one."""
     names = registry.provider_names(MediaKind.VIDEO)
     if EDITOR in names:
         return EDITOR
-    if names and names[0] in studio_generation.FREE_PROVIDERS:
-        return names[0]
+    return names[0] if names and names[0] in studio_generation.FREE_PROVIDERS else ""
+
+
+def _editor(registry: MediaProviderRegistry) -> str:
+    if name := editor_in(registry):
+        return name
     raise ProductionError("only Google's video model can change a clip, and it is not set up")
 
 

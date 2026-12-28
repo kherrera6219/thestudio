@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.16
+Document version: 2.17
 Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers and integrators
@@ -89,6 +89,7 @@ reason and `Retry-After`.
 | `GET` | `/v1/productions/{production_id}/creative-record` | What a person decided about this film, in order, with dates and their own words. |
 | `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. 409, with the reason, while `STUDIO_STORAGE_POLICY_JSON` has a mistake. |
 | `POST` | `/v1/productions/{production_id}/draft` | Join the clips there are, rejected ones too, into one video to watch. Costs nothing. |
+| `POST` | `/v1/productions/{production_id}/film-note` | Keep the client's note for every clip that is filmed or reviewed from now on. |
 | `POST` | `/v1/productions/{production_id}/fix-plan` | What carrying on films, why, and what it costs. Changes and pays nothing. |
 | `POST` | `/v1/productions/{production_id}/cast` | Use a character or place of an earlier film, with its picture and voice. Free. |
 | `POST` | `/v1/productions/{production_id}/edit-shot` | Change one shot before the filming: Legal reads it and the film is priced again. |
@@ -99,6 +100,7 @@ reason and `Retry-After`.
 | `POST` | `/v1/productions/{production_id}/publishing` | Suggest titles, descriptions and hashtags for a finished film. Nothing is posted. |
 | `POST` | `/v1/productions/{production_id}/repair-shot` | Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays. |
 | `POST` | `/v1/productions/{production_id}/series` | Make the film an episode of a series, or start one. Only while it is a draft. |
+| `POST` | `/v1/productions/{production_id}/shots/{shot_id}/choice` | Accept a clip, order a change or a new take, or leave the shot out. Pays nothing. |
 | `POST` | `/v1/productions/{production_id}/storyboard/generate` | Draw the storyboard, one paid picture for each shot that has none yet. |
 | `GET` | `/v1/productions/{production_id}/timeline` | The shots of the cut in order, with their takes and trims, and the music's level. |
 | `POST` | `/v1/productions/{production_id}/timeline` | Save the timeline and cut the film that way. Nothing is filmed, so it costs nothing. |
@@ -188,6 +190,7 @@ whole chain through `/produce`.
 | `POST` | `/internal/productions/{production_id}/cleanup` | `productions/library.py` | mutation | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
 | `POST` | `/internal/productions/{production_id}/draft` | `productions/dailies.py` | mutation | Join the clips there are, rejected ones too, into one video to watch. Costs nothing. |
 | `GET` | `/internal/productions/{production_id}/estimate` | `productions/briefing.py` | internal | The runtime estimate and, after the script, the shot-list estimate. |
+| `POST` | `/internal/productions/{production_id}/film-note` | `productions/dailies.py` | mutation | Keep the client's note for every clip that is filmed or reviewed from now on. |
 | `POST` | `/internal/productions/{production_id}/fix-plan` | `productions/dailies.py` | mutation | What carrying on films, why, and what it costs. Changes and pays nothing. |
 | `POST` | `/internal/productions/{production_id}/cast` | `productions/casting.py` | mutation | Use a character or place of an earlier film, with its picture and voice. Free. |
 | `POST` | `/internal/productions/{production_id}/edit-shot` | `productions/boards.py` | mutation | Change one shot of the script. Legal reads the new words and the film is priced again. |
@@ -219,6 +222,7 @@ whole chain through `/produce`.
 | `POST` | `/internal/productions/{production_id}/shoot` | `productions/filming.py` | mutation | Generate references, then a clip per shot. Runs in the background unless ``wait``. |
 | `PUT` | `/internal/productions/{production_id}/shot-plan` | `productions/records.py` | mutation | Replace the scenes and shots (only before generation). |
 | `GET` | `/internal/productions/{production_id}/shots/{shot_id}/takes` | `productions/records.py` | internal | Takes of one shot. |
+| `POST` | `/internal/productions/{production_id}/shots/{shot_id}/choice` | `productions/dailies.py` | mutation | Accept a clip, order a change or a new take, or leave the shot out. Pays nothing. |
 | `POST` | `/internal/productions/{production_id}/shots/{shot_id}/takes` | `productions/records.py` | mutation | Record a take (tools and tests). |
 | `POST` | `/internal/productions/{production_id}/storyboard/generate` | `productions/generation.py` | mutation | Generate the planned storyboard frames from the approved script, one image each. |
 | `PATCH` | `/internal/productions/{production_id}/takes/{take_id}` | `productions/records.py` | mutation | Change a take's status (select, reject). |

@@ -158,7 +158,7 @@ _ALL: Final[tuple[tuple[Setting, ...], ...]] = (
             "`seedance_per_million_tokens` (11.70), "
             "`image_per_item` (0.04), `voice_per_second` (0.001), `music_per_item` (0.08), "
             "`music_per_second` (0), `sfx_per_item` (0.06), `sfx_per_second` (0.009), "
-            "`qc_per_second` (0.01), `llm_flat` (1.0), `llm_per_shot` (0.15), "
+            "`qc_per_second` (0.01), `llm_flat` (1.6), `llm_per_shot` (0.15), "
             "`retake_factor` (1.5)",
             ORCHESTRATOR,
             default_note="built-in rates",

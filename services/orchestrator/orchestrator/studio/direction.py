@@ -25,6 +25,7 @@ from typing import Any, Final
 from .brief import Character, ProductionBrief, normalize_brief
 from .platform_specs import PLATFORM_SPECS
 from .project_guidance import guidance
+from .retakes import CLIENT_NOTE
 
 MAX_BEATS: Final[int] = 12
 MAX_ITEMS: Final[int] = 8
@@ -393,6 +394,7 @@ def directed_brief(production: Mapping[str, Any]) -> ProductionBrief:
     )
     metadata = production.get("metadata") or {}
     direction = metadata.get("direction")
+    brief.client_note = str((metadata.get(CLIENT_NOTE) or {}).get("text") or "")
     guide = direction.get("style_guide") if isinstance(direction, dict) else None
     if isinstance(guide, dict):
         looks = {k.strip().lower(): v for k, v in (guide.get("characters") or {}).items()}

@@ -763,6 +763,26 @@ def test_a_cut_off_gemini_answer_is_not_counted_against_google(monkeypatch) -> N
     assert failures == []
 
 
+def test_an_answer_lost_to_thinking_is_asked_once_more_with_less(monkeypatch) -> None:
+    levels: list[str] = []
+
+    async def _post(url, *, json_payload, **_kwargs):
+        levels.append(json_payload["generationConfig"]["thinkingConfig"]["thinkingLevel"])
+        body = {"candidates": [{"finishReason": "MAX_TOKENS"}]}
+        if levels[-1] == "low" and len(levels) == 2:
+            body = {"candidates": [{"content": {"parts": [{"text": '{"ok": 1}'}]}}]}
+        return httpx.Response(200, request=httpx.Request("POST", url), json=body)
+
+    monkeypatch.setattr(llm_delegation, "_post_with_retry", _post)
+    monkeypatch.setattr(llm_delegation, "GEMINI_API_KEY", "test-key")
+    assert asyncio.run(llm_delegation._call_gemini("m", "x", call_context="c")) == {"ok": 1}
+    assert levels == ["high", "low"]
+    # Already at the least, so it is not asked a third time.
+    with delegation_config.thinking("low"):
+        assert asyncio.run(llm_delegation._call_gemini("m", "x", call_context="c")) is None
+    assert levels == ["high", "low", "low"]
+
+
 def test_inline_pictures_reach_each_provider_in_its_own_format(monkeypatch) -> None:
     sent: list[dict[str, Any]] = []
 
