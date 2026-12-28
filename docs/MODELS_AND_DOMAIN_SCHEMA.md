@@ -1,8 +1,8 @@
 # Domain Models Reference
 
 Document number: TS-3.06
-Document version: 2.3
-Last updated: 2026-12-26
+Document version: 2.4
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -83,11 +83,22 @@ reviewer, `specialist`, `support`), `specialties` and `runtime_class`. Plus
 | `ProducerMessage` | `/producer` | `message`, `history` (≤ 40 turns; used only until the production has a saved conversation), `answers` (question id to picked answer, ≤ 20), `vault` |
 | `BriefLockRequest` | `/lock-brief` | `cost_cap_usd`, `cost_estimate_usd`, `locked_by`, `rights_override_note` |
 | `EstimateApproval` | `/approve-estimate` | `cost_cap_usd`, `approved_by` |
-| `ScriptRequest`, `RightsReviewRequest` | `/script`, `/rights-review` | `vault` |
-| `ProduceRequest` | `/produce` | `wait`, `vault` |
-| `ShootRequest` | `/shoot` | `max_parallel` (1–8), `wait`, `vault` |
+| `RightsReviewRequest` | `/rights-review` | `vault` |
+| `ScriptRequest` | `/script` | `notes` (what to change in a rewrite), `vault` |
+| `ProduceRequest` | `/produce` | `wait`, `redo_references`, `film_without`, `use_pictures`, `vault` |
+| `ShootRequest` | `/shoot` | `max_parallel` (1–8), `wait`, `redo_references`, `film_without`, `use_pictures`, `vault` |
 | `GenerateRequest` | `/generate` | `kind`, `prompt`, `duration_s`, `aspect_ratio`, `shot_id`, `role`, `voice`, `resolution`, `vault` |
-| `StoryboardRequest` | `/storyboard/generate` | `limit`, `vault` |
+| `StoryboardRequest` | `/storyboard/generate` | `limit`, `shot_ids`, `redraw`, `vault` |
+| `ShotEdit` | `/edit-shot` | `shot_id` and any of `description`, `camera`, `dialogue`, `narration`, `duration_s`; `vault` |
+| `OwnPictureRequest` | `/own-picture` | `kind` (`character`, `location`, `product`, `style`), `name`, `picture_base64` (4 MB at most), `rights_confirmed`, `vault` |
+| `CastRequest`, `SeriesRequest`, `LookRequest` | `/cast`, `/series`, `/look` | `asset_id` and `name`; `series`; `look_id` |
+| `FixPlanRequest` | `/fix-plan` | `vault` |
+| `FilmNoteRequest` | `/film-note` | `text` (1,000 characters at most) |
+| `ClipChoiceRequest` | `/shots/{shot_id}/choice` | `choice` (`accept`, `change`, `refilm`, `leave_out`, `put_back`), `note` |
+| `TimelineRequest` | `/timeline` | `items` (`shot_id`, `asset_id` of the take, `in_s`, `duration_s`, `enter` = `cut`, `fade` or `black`, `enter_s`; none brings the studio's cut back), `music` (`level_db`, `duck`), `wait` |
+| `RepairRequest` | `/repair-shot` | `shot_id`, `instruction`, `vault` |
+| `LanguageRequest` | `/language` | `language` (two letters), `dub`, `vault` |
+| `PublishingRequest` | `/publishing` | `wish`, `vault` |
 | `RenderRequest` | `/render` | `allow_gaps`, `wait` |
 | `ReviewRequest`, `ActReviewRequest` | `/review`, `/acts/{act}/review` | `decision` (`approve` or `changes`), `notes`, `reviewer`, `master_asset_id` |
 | `ChangePlanRequest` | `/changes` | `notes`, `vault` |

@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.25
-Last updated: 2026-12-26
+Document version: 2.26
+Last updated: 2026-12-28
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,11 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Documentation brought up to date (2026-12-28)
+
+- The README shows the app as it is now: editing the storyboard and the cut, own pictures, other languages, titles and hashtags, what each costs and what is not proven yet. It has new screenshots.
+- The guides, the status page, the to-do list and the diagrams follow the changes since 2026-12-27.
 
 ### New takes that repair the old one, and your word on every clip (2026-12-28)
 

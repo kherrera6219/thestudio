@@ -1,7 +1,7 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.12
+Document version: 2.13
 Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators, reviewers, and technical users
@@ -59,6 +59,26 @@ running jobs, and the share of the cap used. **Home** shows monthly spend agains
 monthly cap. The same figures are at `GET /v1/studio/spend` and
 `GET /v1/productions/{id}`.
 
+## When clips are rejected
+
+A failed clip is repaired by itself, within a limit. A small fault, such as a color, is changed in the
+clip. The shot is filmed new when the action or the framing is wrong, when the clip is longer than 10
+seconds, or when a changed clip fails again. When some still fail, or when three or more and over half
+of the clips fail at once, the run stops and the page shows a plan before anything more is paid:
+
+- which shots **Carry on** makes again, why, what did not work, the fix and what stays
+- the price of each shot and of all together, and a higher cap when the one you set is too low
+
+For each clip in the plan you can write notes and choose **Keep this clip**, **Change this clip**,
+**Film it new** or **Leave it out**. A shot you left out can be put back. **Your notes for the whole
+film** go to everyone who films or checks from then on. None of this pays anything; the next run does.
+
+**Watch the draft** joins all clips there are into one video, the rejected ones too. It is made after
+every run that stops, or when you ask, and costs nothing. A draft can't be approved or delivered.
+
+When a character's or place's picture is turned down twice, both versions stand side by side. Pick
+the one to film with, or have new ones made.
+
 ## Closing the page
 
 You can close the page at any time, also while the Producer is thinking, the rights check runs,
@@ -111,16 +131,18 @@ together stops at once and costs nothing to cut again.
 ## Changing the film yourself
 
 - **Storyboard:** open a shot to change its words, camera or length, or to draw its picture
-  again. Changes are possible until filming starts.
-- **Timeline** (Screening, under the cut): change the order, trim, swap takes, add fades and set
-  the music's level. A new cut costs nothing.
-- **Fix something in this shot** changes one thing in the clip you have, such as the color of a
+  again. Legal reads the new words, and the film is priced again. Changes are possible until filming
+  starts.
+- **Edit the cut** (Screening, under the cut): change the order, trim, swap takes, add fades and set
+  the music's level. A new cut costs nothing. Clips can't be split or put on more than one track.
+- **Fix something in shot…** changes one thing in the clip you have, such as the color of a
   lamp. It costs what filming those seconds costs. Watch the new clip: the crew does not review
   it. The clip before stays under **Take**. Clips over 10 seconds can't be changed.
 - **Look and cast:** use your own pictures of a character, place, product or look, or a character
-  of an earlier film. Only use pictures that are yours and show no real person.
-- **Other languages:** make subtitles, and a version with the narrator dubbed. What characters say
-  inside the clips stays as it was filmed. Dub before you approve the film.
+  of an earlier film. Only use pictures that are yours and show no real person. Legal looks at each
+  picture first; when no model can, it is not added.
+- **Other languages:** make subtitles in one of 15 languages, and a version with the narrator dubbed.
+  What characters say inside the clips stays as it was filmed. Dub before you approve the film.
 - **Export for Premiere and Resolve** gives one zip with the timeline and all files.
 
 ## Publishing the film
@@ -132,9 +154,8 @@ Legal names something in them, leave that out. Nobody can promise views.
 
 ## Episodes and series
 
-- Give the brief a `series` name when you create the production through the API
-  (`POST /v1/productions` with `"brief": {"series": "..."}`). The console and the Producer
-  cannot set it yet. Episodes of the same series share the story and style bible and reuse
+- While the brief is still open, name the series under **Look and cast**, **Make this an episode of a
+  series**. Through the API it is `POST /v1/productions/{id}/series`. Episodes of the same series share the story and style bible and reuse
   character and location references, so faces and sets stay the same across episodes.
 - Episodes get YouTube chapters, a thumbnail and two vertical cutdowns.
 - The bible is at `GET /v1/productions/{id}/bible`; references across productions are

@@ -1,8 +1,8 @@
 # Architecture Diagrams
 
 Document number: TS-2.03
-Document version: 2.3
-Last updated: 2026-12-26
+Document version: 2.4
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers, operators, and maintainers
 
@@ -51,6 +51,7 @@ flowchart TB
         TextLLM["Text models\nGemini, OpenAI, Anthropic"]
         Google["Google media\nOmni, Nano Banana, Gemini TTS, Lyria"]
         XAI["xAI\nGrok Imagine (optional)"]
+        BytePlus["BytePlus\nSeedance (optional)"]
         Eleven["ElevenLabs\nsound effects (optional)"]
     end
 
@@ -66,6 +67,7 @@ flowchart TB
     Orch -->|writing, review, QC| TextLLM
     Orch -->|shots, frames, voice, music| Google
     Orch -->|alternate video model| XAI
+    Orch -->|alternate video model| BytePlus
     Orch -->|effects| Eleven
     Creator -.->|uploads approved masters| Platforms
 ```
@@ -126,10 +128,11 @@ flowchart TB
             Sound["studio_narration, studio_sound"]
             RenderSvc["studio_render\nrender, review, acts"]
             Other["studio_package, studio_storage,\nstudio_benchmark"]
+            ByHand["studio_plan, studio_timeline,\nstudio_repair, studio_own_pictures,\nstudio_translate, studio_publishing\nwhat a person changes or asks for"]
         end
         subgraph Domain["studio/ (pure rules)"]
             Rules["roster, brief, producer, rights, cost,\nscript, shots, shoot, routing, qc,\nedit, episode, feature, bible,\nprovenance, platform_specs, workload"]
-            Providers["providers/\nGemini, xAI, ElevenLabs"]
+            Providers["providers/\nGemini, xAI, BytePlus, ElevenLabs"]
         end
         LLM["llm_delegation\ntext model routing"]
         Storage["storage_productions, storage_spend,\nstorage_benchmark, storage_agents\n(on storage_core)"]
@@ -137,7 +140,8 @@ flowchart TB
         Consumer["protocol_bus_consumer"]
     end
 
-    Routes --> Intake & Writing & QC & RenderSvc & Other
+    Routes --> Intake & Writing & QC & RenderSvc & Other & ByHand
+    ByHand --> Gen
     QC --> Shoot --> Gen --> Providers
     QC --> Sound --> Gen
     QC --> RenderSvc
@@ -223,6 +227,11 @@ sequenceDiagram
     opt estimate over the cap
         User->>Console: Approve estimate
     end
+    opt change shots, own pictures
+        User->>Console: Edit the storyboard
+        Orch->>LLM: Legal reads the change
+        Orch->>DB: shots, new estimate
+    end
     User->>Console: Start filming
     Console->>Gateway: POST /produce
     loop each shot (in waves)
@@ -236,6 +245,10 @@ sequenceDiagram
     Orch->>Render: render masters
     Render-->>Orch: masters with captions, tag, C2PA
     Orch->>DB: in_review
+    opt own cut
+        User->>Console: Edit the timeline
+        Orch->>Render: render the new cut
+    end
     User->>Console: Screening: approve or send back
     Console->>Gateway: POST /review
     Orch->>DB: delivered

@@ -1,8 +1,8 @@
 # theStudio Docs
 
 Document number: TS-0.04
-Document version: 2.3
-Last updated: 2026-12-26
+Document version: 2.4
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
@@ -22,15 +22,15 @@ in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-
 | Run it | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md), [DEPLOYMENT_DR_PLAYBOOK.md](DEPLOYMENT_DR_PLAYBOOK.md), [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.md) |
 | Develop it | [DEVELOPER_ONBOARDING_GUIDE.md](DEVELOPER_ONBOARDING_GUIDE.md), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [TESTING_QUALITY_GATES.md](TESTING_QUALITY_GATES.md) |
 
-## Snapshot (2026-12-21)
+## Snapshot (2026-12-28)
 
-- All 13 build-out PRs and the gap work after them are merged. The studio runs end to end
-  with the `dry-run` media provider; no production has used paid provider calls yet.
+- All 13 build-out PRs and the work after them are merged. The studio runs end to end with free
+  stand-ins (`dry-run`, `sample`). A first real film has clips from paid models; none is finished yet.
 - Services: console (Next.js, also a Windows desktop app), api-gateway, orchestrator,
   render-worker (FFmpeg on an isolated network), protocol-bus-mcp, PostgreSQL
   through PgBouncer, Redis, SeaweedFS; optional: Jaeger, a status page.
 - 38 AI roles: Producer, Director, four departments and a support ring; text models tiered flagship, advanced and economy.
-- Media: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound.
+- Media: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, BytePlus Seedance, ElevenLabs sound.
 - CI runs the production audit (21 checks) and the documentation validator on every PR.
 
 ## Writing docs

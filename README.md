@@ -1,7 +1,7 @@
 <!--
 Document number: TS-0.01
-Document version: 3.4
-Last updated: 2026-12-26
+Document version: 4.0
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Everyone
 -->
@@ -21,20 +21,22 @@ Audience: Everyone
 
 theStudio is an AI movie studio that runs on your own computer. You describe a video in plain
 words to an AI Producer. Together you settle the brief and a spending cap, and then a crew of
-38 studio roles writes, films, checks, scores and edits it. You watch the result and either
-approve it or send it back with notes.
+38 studio roles writes, films, checks, scores and edits it. You watch the result, change what you
+like by hand or with notes, and approve it.
 
 Everything on screen and on the soundtrack is generated: no camera, no actors, no stock footage.
 
 ![The Producer asks what the video should look like and who it is for, beside a brief that fills in as you talk and an estimated price](docs/images/producer.png)
 
-<sub>The screenshots on this page show the real console with sample data.</sub>
+<sub>The screenshots on this page show the real console with sample data. The storyboard pictures in
+them were drawn for this page, not by an AI model.</sub>
 
 > [!IMPORTANT]
-> **Status: built, but not yet proven on a real video.** The whole pipeline is in the code and
-> can be tried with placeholder media. No production has run on live AI models yet, so picture
-> quality and true cost are still unknown. The next step is
-> [the first paid production](docs/setup/05-first-production.md).
+> **Status: built, with a first real film under way.** Paid AI models have written its script and
+> made its pictures and clips. The clips were made twice and did not pass the quality check. The
+> faults they showed in the studio have fixes that no paid clip has tested yet. No film has been finished with paid models yet, so the quality and
+> true cost of a whole film are still unknown.
+> [What is proven and what isn't](docs/IMPLEMENTATION_STATUS.md)
 
 ## Why not just use a video generator?
 
@@ -42,16 +44,18 @@ A video model gives you one clip of a few seconds from one prompt. A finished vi
 script, characters who look the same in every shot, sound, captions and an edit. theStudio does
 that work around the models:
 
-- **It plans before it films.** You see the creative plan, the script and a storyboard frame for
-  every shot before any video is generated.
+- **It plans before it films.** You see the creative plan, the script and a storyboard picture for
+  every shot, and can change each one before any video is paid for.
 - **It keeps things consistent.** Reference images of characters and places go with the shots that
   need them.
-- **It checks its own work.** Creative QC scores every shot against the brief, and a shot that
-  fails is filmed again on its own.
+- **It checks its own work.** Creative QC scores every shot against the brief, then the reviewers
+  watch the shots together as a draft. A clip that fails is changed, or filmed again, on its own.
 - **It stays within your budget.** You set a cap for each production, and the studio stops and
   asks before going over it.
 - **It changes only what you ask for.** Notes on a cut become a priced list of changes. Shots that
   aren't on the list stay as they are.
+- **It leaves you in charge.** Edit shots and the cut yourself, use your own reference pictures, or
+  take the whole film to Premiere Pro or DaVinci Resolve.
 
 ## What you can make
 
@@ -61,11 +65,12 @@ animated look.
 | Size | Length | What you get |
 |---|---|---|
 | **Short** | 15 seconds to 3 minutes | Vertical video for TikTok, YouTube Shorts, and Instagram and Facebook Reels, and a widescreen version if you also pick YouTube or Facebook |
-| **Episode** | 3 to 30 minutes | Widescreen video for YouTube or Facebook with chapters, a thumbnail and two vertical cutdowns. Episodes of a series can share characters and places (set through the API for now) |
+| **Episode** | 3 to 30 minutes | Widescreen video for YouTube or Facebook with chapters, a thumbnail and two vertical cutdowns. Episodes of a series share their look, cast and places |
 | **Feature** | 30 minutes and up | A film in acts, with a master for each act, a trailer and a 3840×2160 film master |
 
 Videos of 65 seconds to 2 minutes are the first target. Music videos get an instrumental score;
-the studio doesn't write or sing lyrics yet.
+the studio doesn't write or sing lyrics yet. A finished film can also get subtitles in 15 languages
+and a version with the narrator dubbed.
 
 ## How it works
 
@@ -83,33 +88,63 @@ flowchart LR
 ```
 
 You decide at three points: the brief, the script and the finished cut. In between, the studio
-works on its own and stops only when it needs an answer.
+works on its own and stops only when it needs an answer. The page always shows the next step, who is
+working on what and about how long it takes.
 
 1. **Brief.** Say what you want to make. The Producer asks about the choices that matter and
-   suggests an answer to each; "You decide the rest" is an answer too. After a rights check, you
-   lock the brief together with its estimate and your spending cap.
+   suggests an answer to each; "You decide the rest" is an answer too. When the story
+   needs more time than you gave it, the Producer offers lengths with their prices. If you like, pick a
+   ready-made look, add your own pictures or bring back a character from an earlier film. After a
+   rights check, you lock the brief together with its estimate and your spending cap.
 2. **Script and storyboard.** The Director sets the vision, the Head Writer writes the script and
-   the shot list, and the Storyboard Artist draws a frame for each shot. Ask for a rewrite, or
-   press **Make it**.
-3. **Filming.** Each shot is generated separately by the video model that suits its look. You can
-   watch each one as soon as it is ready.
-4. **Quality check.** Failed shots are filmed again within a set limit. If one still doesn't pass,
-   the studio asks you.
+   the shot list, and the Storyboard Artist draws a picture for each shot. Ask for a rewrite, change
+   single shots, or press **Start filming**.
+3. **Filming.** One clip is made first to check its shape. Then each shot is generated separately by
+   the video model that suits it. You can watch each one as soon as it is ready.
+4. **Quality check.** A failed clip is changed where that can repair it, or filmed again, within a set
+   limit. If some still don't pass, or most fail at once, the studio stops with a plan: why, what
+   changes and what it costs. For each clip you can add notes and keep it, change it, film it new or
+   leave it out. You can watch a draft of the unfinished film at any time.
 5. **Sound and edit.** Narration, sound effects and an original score are added, then the cut is
    rendered in the shape each platform needs, with captions.
-6. **Screening.** Watch the cut. Approve it, or write notes and choose which of the resulting
-   changes to pay for.
+6. **Screening.** Watch the cut. Approve it, edit it yourself, or write notes and choose which of the
+   resulting changes to pay for.
 7. **Delivery.** Save the finished videos and upload them yourself. Each one is marked as
-   AI-generated, and the console shows which AI label to set on each platform.
+   AI-generated, and the console shows which AI label to set on each platform. The studio suggests
+   titles, descriptions and hashtags; it posts nothing.
 
-**While it films,** the production page shows every shot, the spend and what comes next:
+**Before it films,** every shot is a picture that you can change, and the price follows:
 
-![A production being filmed: four shots are ready to watch, one is being generated, and $7.90 of a $26.00 cap is spent](docs/images/shoot.png)
+![The storyboard: three shots as pictures, each with its description and camera, and buttons to edit it or draw it again for $0.04](docs/images/storyboard.png)
+
+**While it films,** the production page shows who is working on what, the spend and what comes next:
+
+![A production being filmed: about 38% done, the picture and one shot are finished, shot 5 is being filmed, and $7.90 of a $26.00 cap is spent](docs/images/shoot.png)
 
 **After you send a cut back,** your notes become changes with a price, and nothing is filmed until
 you agree:
 
 ![Two changes made from notes: film shot 2 again for about $1.44, and leave out shot 12 at no cost. A request for a real orchestra is listed as not possible](docs/images/changes.png)
+
+**When the film is finished,** ask for titles, a description and hashtags that fit each platform:
+
+![Suggested titles for a film with a reason for each, and a TikTok description with hashtags, all with copy buttons](docs/images/publishing.png)
+
+## What you can change yourself
+
+| You want to | Where | Cost |
+|---|---|---|
+| Change a shot's description, camera, words or length before filming | Storyboard | A few cents for the rights check; the film is priced again |
+| Follow your own picture of a character, place, product or look | Look and cast | A few cents for the rights check |
+| Use a ready-made look, or a character or place of an earlier film | Look and cast | Free |
+| Reorder and trim shots, swap takes, add fades, set the music's level | Screening, **Edit the cut** | Free |
+| Change one thing in a clip, such as the color of a lamp | Screening, **Fix something in shot…** | What filming those seconds costs |
+| Add subtitles, or dub the narrator | Screening, **Other languages** | Usually a few cents |
+| Finish the film in another editor | Screening, **Export for Premiere and Resolve** | Free |
+
+Changing a clip, the third video model, translation, dubbing and the title suggestions have only been
+tested with stand-ins for the AI providers so far. The export has not been opened in Premiere or
+Resolve yet.
 
 ## What it costs
 
@@ -117,12 +152,14 @@ theStudio is free. You pay the AI providers directly, through your own API keys.
 subscriptions such as Gemini Ultra or ChatGPT Pro don't include API use.
 
 - **An estimate comes first.** With the default planning rates, a 75-second video with one
-  character and one location is estimated at about $19, most of it for video. No paid run has
-  tested that figure yet.
+  character and one location is estimated at about $20, most of it for video, and a 15-second one at
+  about $6. No finished film has tested these figures yet.
 - **Two caps limit spending.** One is for each production, and an optional one covers all
   productions in a calendar month. Each job reserves its cost against both before it starts.
 - **Practice is nearly free.** A dry run goes through every step with placeholder pictures and
   sound. Only the writing uses a paid model, for a few cents.
+  [Sample mode](docs/SETTINGS_REFERENCE.md#sample-mode) needs no key at all and makes a film of test
+  patterns.
 
 ## Quick start
 
@@ -142,8 +179,8 @@ make up
 Then:
 
 1. Open the console at [http://localhost:3200](http://localhost:3200).
-2. Put your Gemini key in **Settings**. Keys for xAI (a second video model) and ElevenLabs (sound
-   effects) are optional.
+2. Put your Gemini key in **Settings**. Keys for xAI and BytePlus (more video models) and ElevenLabs
+   (sound effects) are optional.
 3. Follow [the first-production guide](docs/setup/05-first-production.md). It starts with a dry
    run.
 
@@ -155,16 +192,27 @@ is no ready-made download yet; you can
 [build the installer yourself](docs/setup/06-windows-desktop-build-and-install.md). It isn't
 code-signed, so Windows warns you when you open it.
 
+## Your films and your data
+
+- **Backups by themselves.** The studio copies everything once a day and tests a backup every week.
+  The desktop app can keep a second copy on another drive.
+- **Nothing gone by accident.** Deleted productions wait 30 days in the trash, and work that a
+  restart cut short carries on where it stopped.
+- **A Health page** says in plain words what is wrong and what to do.
+- **An activity log** records every decision about money, films and keys.
+- **Your keys** stay encrypted on your computer. **Settings → Your data** lists what each AI provider
+  gets.
+
 ## Content rules
 
 Every production follows three rules:
 
-- Everything is generated. No real footage.
+- Everything is generated. No real footage. Your own pictures only serve as references.
 - No identifiable real people.
 - No copyrighted characters, music, logos or other protected material.
 
-Legal and Clearances, one of the AI roles, checks the brief, the script and every generation
-prompt. It is a safeguard, not legal advice.
+Legal and Clearances, one of the AI roles, checks the brief, the script, your own pictures and every
+generation prompt. It is a safeguard, not legal advice.
 
 ## The crew
 
@@ -189,7 +237,8 @@ The roster is defined in [`studio/roster.py`](services/orchestrator/orchestrator
 </details>
 
 The agents work from film playbooks and how-to guides that come with the studio, and most of them
-read a shared status sheet, so each knows what the others have decided and finished.
+read a shared status sheet, so each knows what the others have decided and finished. An agent that
+needs to see a shot, the draft or the film for its job can ask to watch it.
 
 ## AI models
 
@@ -198,8 +247,8 @@ prompts are sent to the providers you use. These are the models it uses today:
 
 | Job | Default provider | Alternatives |
 |---|---|---|
-| Writing, review, QC | Gemini (tiered by role) | OpenAI, Anthropic Claude, local Ollama or vLLM |
-| Video | Google Gemini Omni | xAI Grok Imagine or ByteDance Seedance, routed by shot type when their key is present |
+| Writing, review, QC, translation | Gemini (tiered by role) | OpenAI, Anthropic Claude, local Ollama or vLLM |
+| Video | Google Gemini Omni | xAI Grok Imagine for long, effects and animation shots when its key is present; ByteDance Seedance takes those shots when there is only a BytePlus key |
 | Frames and references | Google Nano Banana | |
 | Voice and narration | Gemini TTS | |
 | Music | Google Lyria | |

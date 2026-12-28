@@ -1,8 +1,8 @@
 # Current TODO
 
 Document number: TS-0.08
-Document version: 2.9
-Last updated: 2026-12-26
+Document version: 2.10
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
@@ -13,14 +13,17 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## Now
 
-- [ ] Enter the Gemini key (and optionally xAI and ElevenLabs) in the console vault.
-- [ ] Do a dry-run production end to end on the installed desktop app.
-- [ ] Do the first paid production (65 s to 2 min) with a spend cap, and record cost and
-      quality.
+- [ ] Finish the first real film: repair or film again the rejected clips and take it to a master.
+      Record cost and quality.
+- [ ] Do a paid production of 65 s to 2 min with a spend cap.
 
 ## Next
 
-- [ ] Let the console set `brief.series` so episodes can join a series without the API.
+- [ ] Try with paid models what was only tested with stand-ins: changing a clip, subtitles and
+      dubbing, titles and hashtags, Seedance.
+- [ ] Open an export in Premiere Pro and DaVinci Resolve.
+- [ ] Read BytePlus's terms for Seedance before films made with it are published.
+- [ ] Work through [OUTSIDE_PROOF.md](OUTSIDE_PROOF.md): new users, a screen reader, a lawyer.
 - [ ] Rename the last theFactory names. They need a migration, because saved data and
       installed apps use them: `FACTORY_IMAGE_TAG`, `factory.log`, the `factory_*` metric
       names, the `mission-audit-artifacts` bucket name.

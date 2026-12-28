@@ -24,6 +24,11 @@ sequenceDiagram
     opt estimate over the cap
         User->>Console: Approve estimate
     end
+    opt change shots, own pictures
+        User->>Console: Edit the storyboard
+        Orch->>LLM: Legal reads the change
+        Orch->>DB: shots, new estimate
+    end
     User->>Console: Start filming
     Console->>Gateway: POST /produce
     loop each shot (in waves)
@@ -37,6 +42,10 @@ sequenceDiagram
     Orch->>Render: render masters
     Render-->>Orch: masters with captions, tag, C2PA
     Orch->>DB: in_review
+    opt own cut
+        User->>Console: Edit the timeline
+        Orch->>Render: render the new cut
+    end
     User->>Console: Screening: approve or send back
     Console->>Gateway: POST /review
     Orch->>DB: delivered
