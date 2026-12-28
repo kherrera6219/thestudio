@@ -212,6 +212,7 @@ class QcReview(TypedDict, total=False):
     overall: float | None
     scores: dict[str, float | None]
     issues: list[str]
+    safety_issues: list[str]
     fix: str
     model: str | None
     asset_id: str | None

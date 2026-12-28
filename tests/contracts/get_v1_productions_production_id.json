@@ -267,6 +267,7 @@
       "shoot": {
        "decisions": [],
        "references_made": "number",
+       "refusal": "string",
        "shots_generated": "number",
        "status": "string",
        "stop_reason": "string"
@@ -302,6 +303,7 @@
         "issues": [],
         "model": "string",
         "overall": "number",
+        "safety_issues": [],
         "scores": {
          "brief_match": "number",
          "continuity": "number",
@@ -322,6 +324,7 @@
       "references_made": "number",
       "references_redone": "number",
       "references_reused": "number",
+      "refusal": "string",
       "shots_compared": "number",
       "shots_generated": "number",
       "shots_skipped": "number",
@@ -365,6 +368,7 @@
           "issues": [],
           "model": "string",
           "overall": "number",
+          "safety_issues": [],
           "scores": {
            "brief_match": "number",
            "continuity": "number",
@@ -1926,6 +1930,7 @@
       "shoot": {
        "decisions": [],
        "references_made": "number",
+       "refusal": "string",
        "shots_generated": "number",
        "status": "string",
        "stop_reason": "string"
@@ -1992,6 +1997,7 @@
         ],
         "model": "string",
         "overall": "number",
+        "safety_issues": [],
         "scores": {
          "brief_match": "number",
          "continuity": "number",
@@ -2111,6 +2117,7 @@
       "references_made": "number",
       "references_redone": "number",
       "references_reused": "number",
+      "refusal": "string",
       "shots_compared": "number",
       "shots_generated": "number",
       "shots_skipped": "number",
@@ -2164,6 +2171,7 @@
           ],
           "model": "string",
           "overall": "number",
+          "safety_issues": [],
           "scores": {
            "brief_match": "number",
            "continuity": "number",
@@ -2814,6 +2822,7 @@
       "shoot": {
        "decisions": [],
        "references_made": "number",
+       "refusal": "string",
        "shots_generated": "number",
        "status": "string",
        "stop_reason": "string"
@@ -2880,6 +2889,7 @@
         ],
         "model": "string",
         "overall": "number",
+        "safety_issues": [],
         "scores": {
          "brief_match": "number",
          "continuity": "number",
@@ -2990,6 +3000,7 @@
       "references_made": "number",
       "references_redone": "number",
       "references_reused": "number",
+      "refusal": "string",
       "shots_compared": "number",
       "shots_generated": "number",
       "shots_skipped": "number",
@@ -3043,6 +3054,7 @@
           ],
           "model": "string",
           "overall": "number",
+          "safety_issues": [],
           "scores": {
            "brief_match": "number",
            "continuity": "number",
@@ -3586,6 +3598,7 @@
         }
        ],
        "references_made": "number",
+       "refusal": "string",
        "shots_generated": "number",
        "status": "string",
        "stop_reason": "string"
@@ -3615,6 +3628,7 @@
       "references_made": "number",
       "references_redone": "number",
       "references_reused": "number",
+      "refusal": "string",
       "shots_compared": "number",
       "shots_generated": "number",
       "shots_skipped": "number",
@@ -3969,6 +3983,7 @@
       "references_made": "number",
       "references_redone": "number",
       "references_reused": "number",
+      "refusal": "string",
       "shots_compared": "number",
       "shots_generated": "number",
       "shots_skipped": "number",

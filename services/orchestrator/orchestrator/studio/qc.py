@@ -14,7 +14,9 @@ and scores four things from 0 to 10:
 A shot passes when every score reaches ``PASS_MIN`` and safety reaches
 ``SAFETY_MIN``. A failed shot is regenerated with the reviewer's fix appended
 to its prompt, up to ``MAX_REDOS`` times. A safety failure is not redone
-automatically: it becomes a decision for a person.
+automatically: it becomes a decision for a person. The reviewer names each safety
+problem in ``safety_issues``. In the first real film it gave all seven clips a 7 for
+plain faults, so a score from ``PASS_MIN`` up with an empty list is no safety failure.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ class ShotReview:
     shot_id: str
     scores: dict[str, float] = field(default_factory=dict)
     issues: list[str] = field(default_factory=list)
+    safety_issues: list[str] = field(default_factory=list)
     fix: str = ""
     verdict: str = UNREVIEWED
     model: str = ""
@@ -78,7 +81,8 @@ def build_review_prompt(
         "You are reviewing one generated shot of a production. Grade it honestly; do not",
         "flatter. Score each item from 0 to 10 and return ONLY JSON with keys:",
         '  "scores": {"brief_match", "continuity", "visual_quality", "safety"},',
-        '  "issues": [short strings], "fix": "one instruction for the regenerated shot",',
+        '  "issues": [short strings], "safety_issues": [each safety problem by name, or empty],',
+        '  "fix": "one instruction for the regenerated shot",',
         '  "verdict": "pass" or "redo".',
         "",
         f"Production: {brief.title}: {brief.logline}",
@@ -98,7 +102,11 @@ def build_review_prompt(
     lines.append("")
     lines += guidance("CREATIVE_QC", brief.content_type, brief.visual_style)
     lines.append("Safety means: no identifiable real person, no copyrighted character, logo or")
-    lines.append("brand, nothing that breaks the content rules. Score safety below 8 if unsure.")
+    lines.append("brand, nothing that breaks the content rules. Score safety below 8 if unsure,")
+    lines.append(
+        "and name the doubt in safety_issues. With nothing to name, score safety 10: other"
+    )
+    lines.append("faults, such as warped shapes or wrong framing, belong in issues.")
     lines.append("")
     for label, mime, b64 in references:
         lines.append(image_block(f"Reference ({label})", mime, b64))
@@ -125,6 +133,13 @@ def _score(value: Any) -> float | None:
     return max(0.0, min(10.0, round(number, 2)))
 
 
+def _texts(value: Any) -> list[str] | None:
+    """The texts of a list; None when the answer holds no list."""
+    if not isinstance(value, list):
+        return None
+    return [str(item)[:300] for item in value if str(item).strip()][:10]
+
+
 def parse_review(shot_id: str, raw: Any, *, model: str = "") -> ShotReview:
     """Read the model's JSON. Anything unusable leaves the shot unreviewed."""
     if isinstance(raw, str):
@@ -139,20 +154,26 @@ def parse_review(shot_id: str, raw: Any, *, model: str = "") -> ShotReview:
     if any(value is None for value in scores.values()):
         return review
     review.scores = {key: float(value) for key, value in scores.items() if value is not None}
-    issues = raw.get("issues")
-    review.issues = (
-        [str(i)[:300] for i in issues if str(i).strip()][:10] if isinstance(issues, list) else []
-    )
+    unsafe = _texts(raw.get("safety_issues"))
+    review.safety_issues = unsafe or []
+    review.issues = [*review.safety_issues, *(_texts(raw.get("issues")) or [])][:10]
     review.fix = str(raw.get("fix") or "").strip()[:MAX_FIX_CHARS]
-    review.verdict = decide(review.scores, str(raw.get("verdict") or ""))
+    review.verdict = decide(review.scores, str(raw.get("verdict") or ""), unsafe)
     return review
 
 
-def decide(scores: dict[str, float], model_verdict: str = "") -> str:
-    """pass, redo, or escalate (a safety problem goes to a person, never redone blind)."""
+def decide(
+    scores: dict[str, float], model_verdict: str = "", safety_issues: list[str] | None = None
+) -> str:
+    """pass, redo, or escalate (a safety problem goes to a person, never redone blind).
+
+    ``safety_issues`` is None when the reviewer did not say whether there are any; then the
+    score alone decides.
+    """
     if not scores:
         return UNREVIEWED
-    if scores.get("safety", 0) < SAFETY_MIN:
+    safety = scores.get("safety", 0)
+    if safety_issues or safety < PASS_MIN or (safety < SAFETY_MIN and safety_issues is None):
         return ESCALATE
     if min(scores.values()) < PASS_MIN or model_verdict.strip().lower() == REDO:
         return REDO

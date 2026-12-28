@@ -11,6 +11,25 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Updates of an app that has been used (2026-12-28)
+
+- **Fixed: an update of an app that had been used could stop with "exit code 2".** The console's web server kept pages in the program folder, some with paths longer than the 260 characters that the Windows installer can delete, so the old version could not be removed. Found at the first update on a real PC, where no data was lost. The new version keeps these pages in memory, and its installer clears those of the older version first. The uninstaller does the same.
+- The installer check on GitHub's Windows machine now updates and uninstalls an app with such files.
+
+### Vertical films are shot vertically (2026-12-28)
+
+- **Fixed: a film for TikTok, Reels or Shorts was filmed in widescreen,** and the edit would have cut a narrow strip out of each picture. The shoot did not recognise the platforms as the Producer writes them. Found in the first real film.
+- Clips that were made in the wrong shape are filmed again by **Carry on**, as long as the film was never cut. This costs what new clips cost, within the cap.
+
+### One piece of music for the whole film (2026-12-28)
+
+- **Clips are ordered with natural sound and without music.** Google's video model put its own music into each clip of the first real film. The edit keeps the sound of the clips and lays the film's score over it, so the music would have changed at every cut and clashed with the score.
+- The style guide's list of what to avoid was cut off in the orders for clips and pictures. It now goes along whole, and never pushes out the reviewer's fix.
+
+### The quality check names a safety problem before it stops a clip (2026-12-28)
+
+- **Fixed: clips with ordinary faults were stopped as unsafe.** In the first real film all seven clips got 7 out of 10 for safety without any safety problem being named, so none got its automatic retake and the film waited for a person. The reviewer now has to name each safety problem. A named one, a score below 6, or a low score without an answer to that question still goes to a person.
+
 ### The next step is always in sight (2026-12-28)
 
 Found while a first real film was being made.

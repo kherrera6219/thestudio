@@ -49,6 +49,7 @@ _ALIASES: Final[dict[str, str]] = {
     "instagram": "instagram_reels",
     "yt": "youtube",
     "fb": "facebook",
+    "facebook_video": "facebook",
     "film": "film_master",
 }
 

@@ -144,9 +144,8 @@ def test_uninstall_keeps_the_backups_unless_their_own_box_is_ticked() -> None:
 
     # The whole data folder goes only with the box; a silent uninstall never asks, so never gets there.
     whole = 'RMDir /r "$R8"'
-    assert uninstall.count("RMDir /r") == 2, (
-        "one for the page cache in the program folder, one for the data"
-    )
+    assert uninstall.count("RMDir /r") == 1
+    assert '!insertmacro studioClearPageCache "$INSTDIR"' in uninstall  # only the page cache
     asked = uninstall.index('${If} $FactoryRemoveBackups == "1"')
     kept = uninstall.index("${Else}", asked)
     assert asked < uninstall.index(whole) < kept

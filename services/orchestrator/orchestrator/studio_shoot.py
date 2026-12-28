@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import logging
 from typing import Any
 
 from . import (
     job_stop,
+    storage_assets,
     storage_shots,
     storage_spend,
     studio_generation,
@@ -24,6 +26,8 @@ from . import storage_productions as sp
 from .studio import activity, progress
 from .studio import shoot as plan
 from .studio.media_providers import MediaProviderRegistry
+
+LOGGER = logging.getLogger(__name__)
 
 SHOOTABLE_STATUSES = frozenset({"brief_locked", "in_production"})
 
@@ -118,8 +122,15 @@ async def _open_shoot(
     shot_plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     if not shot_plan:
         raise sp.pr.ProductionError("write the script before the shoot")
-    if retry_rejected and (rejected := plan.rejected_shots(shot_plan)):
-        for shot in rejected:
+    again = plan.rejected_shots(shot_plan) if retry_rejected else []
+    assets = await asyncio.to_thread(
+        storage_assets.list_assets, settings, production_id, limit=None
+    )
+    if misshapen := plan.wrong_shape(shot_plan, assets, plan.aspect_ratio(production)):
+        LOGGER.info("%s: %d clips have the wrong shape", production_id, len(misshapen))
+        again += misshapen
+    if again:
+        for shot in again:
             await asyncio.to_thread(
                 storage_shots.set_shot_status, settings, production_id, str(shot["id"]), "planned"
             )

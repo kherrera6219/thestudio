@@ -32,6 +32,9 @@ RUNS_SECONDS: Final = 30
 SETTINGS: Final = {"backend.env": "POSTGRES_PASSWORD=x\n", "backend.secrets": "locked"}
 BACKUP: Final = "output/backups/2026-12-26/manifest.json"
 OTHER: Final = "output/exports/film.zip"
+# Up to 2.4.0 the console's web server kept pages in the program folder, under such names.
+PAGE_CACHE: Final = "resources/app.asar.unpacked/.next/standalone/.next/server/route-cache"
+LONGEST_PATH: Final = 260
 
 
 class CheckError(AssertionError):
@@ -151,6 +154,15 @@ def use(pc: Pc) -> None:
     pc.run("reg", "add", RUN_KEY, "/v", AUTOSTART, "/d", "app --hidden", "/f")
 
 
+def keep_pages(pc: Pc) -> None:
+    """Pages in the program folder with a path that is too long for the installer's own means."""
+    folder = pc.app / PAGE_CACHE / "APP_PAGE" / ("a" * 64) / "$" / "detail.segments"
+    file = folder / ("b" * (LONGEST_PATH + 20 - len(str(folder)))) / "__PAGE__.segment.rsc"
+    long = file if pc.wine else Path(rf"\\?\{file}")
+    long.parent.mkdir(parents=True)
+    long.write_text("a page", encoding="utf-8")
+
+
 def needs_data(pc: Pc, after: str) -> None:
     for name, text in {**SETTINGS, BACKUP: "{}", OTHER: "a film"}.items():
         file = pc.data / name
@@ -183,6 +195,8 @@ def check(pc: Pc, installer: Path, previous: Path, manifest: Path | None, *, sta
     use(pc)
     (pc.app / "resources" / "of-the-older-version.txt").write_text("old", encoding="utf-8")
 
+    keep_pages(pc)
+
     step(f"update to {version_of(installer)}")
     install(pc, installer)
     needs_data(pc, "the update")
@@ -191,6 +205,7 @@ def check(pc: Pc, installer: Path, previous: Path, manifest: Path | None, *, sta
         not (pc.app / "resources" / "of-the-older-version.txt").exists(),
         "the update left files of the older version",
     )
+    need(not (pc.app / PAGE_CACHE).exists(), "the update left the pages of the older version")
     upgrade = pc.data / "upgrade"
     need(
         (upgrade / "good" / "build.json").is_file()
@@ -210,6 +225,9 @@ def check(pc: Pc, installer: Path, previous: Path, manifest: Path | None, *, sta
             need((pc.data / name).is_file(), f"the first start after the update lost {name}")
         use(pc)  # the app may have brought its settings up to date
 
+        need(not (pc.app / PAGE_CACHE).exists(), "the app writes pages into the program folder")
+
+    keep_pages(pc)
     step("uninstall, and keep the data")
     uninstall(pc)
     needs_data(pc, "an uninstall that keeps the data")

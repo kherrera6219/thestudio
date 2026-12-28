@@ -139,11 +139,35 @@ FunctionEnd
 
 !endif ; !BUILD_UNINSTALLER
 
+; Deletes the pages that Next (the console's web server) kept in the program folder APP. Versions
+; up to 2.4.0 write them. Their paths can pass Windows' limit of 260 characters, which NSIS can't
+; delete, and then the old version can't be removed. "\\?\" lifts the limit for cmd's rd.
+!define STUDIO_PAGE_CACHE "resources\app.asar.unpacked\.next\standalone\.next\server\route-cache"
+!macro studioClearPageCache APP
+  ${If} ${FileExists} "${APP}\${STUDIO_PAGE_CACHE}\*.*"
+    nsExec::Exec '"$SYSDIR\cmd.exe" /d /c rd /s /q "\\?\${APP}\${STUDIO_PAGE_CACHE}"'
+    Pop $R9
+  ${EndIf}
+!macroend
+
 ; A version without electron/upgrade.ts kept nothing to go back to, and the installer is about to remove it.
 ; So this copies what the update needs for that (electron/upgrade.ts reads it): the Compose
 ; files, the version and its own installer. Later versions keep these themselves
 ; (upgrade\good), and nothing is copied. Runs as the person, before any elevation.
 !macro customInit
+  Push $0
+  Push $R9
+  ; Also in the elevated copy of the installer: only that one may change an install for everyone.
+  ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $0 != ""
+    !insertmacro studioClearPageCache "$0"
+  ${EndIf}
+  ReadRegStr $0 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $0 != ""
+    !insertmacro studioClearPageCache "$0"
+  ${EndIf}
+  Pop $R9
+  Pop $0
   ${IfNot} ${UAC_IsInnerInstance}
     Push $0
     Push $1
@@ -387,10 +411,10 @@ FunctionEnd
       SetShellVarContext current
     ${EndIf}
 
-    ; Remove Next.js standalone runtime cache left outside the static asar payload.
-    ${If} ${FileExists} "$INSTDIR\resources\app.asar.unpacked\.next\standalone\.next\server\route-cache\*.*"
-      RMDir /r "$INSTDIR\resources\app.asar.unpacked\.next\standalone\.next\server\route-cache"
-    ${EndIf}
+    ; $R9 still says what to remove below.
+    Push $R9
+    !insertmacro studioClearPageCache "$INSTDIR"
+    Pop $R9
 
     ; The installer keeps a copy of itself (some 250 MB) that nothing else removes.
     Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"

@@ -104,6 +104,7 @@ def test_fit_words_and_silent_clip_prompt() -> None:
     assert script.fit_words("a b c d e f g h i j k", 2) == "a b c d e"
     shot = {"description": "Pip sails", "narration": "Pip sets off."}
     assert "No one speaks on screen" in shoot_plan.shot_prompt(shot, _brief())
+    assert "No music" in shoot_plan.shot_prompt(shot, _brief())
     spoken = {**shot, "dialogue": "Hi"}
     assert "No one speaks" not in shoot_plan.shot_prompt(spoken, _brief())
 
