@@ -172,8 +172,13 @@ def unloaded(
     ]
 
 
-async def _in_the_look(settings: Any, production_id: str, prompt: str) -> MediaRequest:
-    """The order for one picture, with the person's own sample of the look when there is one."""
+async def _in_the_look(
+    settings: Any, production_id: str, prompt: str, rejected: dict[str, Any] | None = None
+) -> MediaRequest:
+    """The order for one picture, with the person's own sample of the look when there is one.
+
+    A picture that is made again starts from the ``rejected`` one, so what was right stays.
+    """
     images = await asyncio.to_thread(
         lambda: storage_assets.list_assets(settings, production_id, kind="image", limit=None)
     )
@@ -184,6 +189,13 @@ async def _in_the_look(settings: Any, production_id: str, prompt: str) -> MediaR
     pictures = await asyncio.to_thread(reference_images, settings, [sample]) if sample else []
     if pictures:
         prompt += " The attached picture shows only the look to follow; copy nothing that is in it."
+    before = await asyncio.to_thread(reference_images, settings, [rejected]) if rejected else []
+    if before:
+        prompt += (
+            f" The {'last' if pictures else 'attached'} picture is the version that was turned "
+            "down: change only what is wrong in it and keep the rest."
+        )
+        pictures = [*pictures, *before]
     return MediaRequest(
         kind=MediaKind.IMAGE,
         prompt=prompt,
@@ -208,7 +220,7 @@ async def _reference_picture(
             settings,
             registry,
             production_id,
-            await _in_the_look(settings, production_id, prompt),
+            await _in_the_look(settings, production_id, prompt, rejected),
             vault,
             role=job.role,
             metadata={"subject": job.subject},
@@ -316,6 +328,9 @@ def reference_missing(
         {"reference": subject, "missing": True, "remake": remake, "reason": reason[:300]}
     )
 
+
+# Pictures made side by side: making and reviewing one takes minutes.
+_AT_ONCE = 3
 
 # A lost picture was paid for, so a person decides about paying again; an order that the
 # provider does not accept gets the same answer again.
@@ -432,8 +447,8 @@ async def gather_references(
 ) -> dict[str, dict[str, Any]]:
     """The picture for every subject of the film: kept, taken from an earlier episode or made.
 
-    One at a time: there are few and every shot depends on them. A refused reservation
-    ends the work and becomes the report's ``stop_reason``.
+    A few are made at once. A refused reservation begins no more of them and becomes the
+    report's ``stop_reason``.
     """
     production_id = production["production_id"]
     brief = directed_brief(production)
@@ -466,6 +481,7 @@ async def gather_references(
         await asyncio.to_thread(_series_references, settings, brief, production_id) if jobs else []
     )
     remade = {*(redo or []), *((production.get("metadata") or {}).get("look_changes") or {})}
+    to_make: list[plan.ReferenceJob] = []
     for job in jobs:
         # A reference the user asked to make again is never replaced by an older copy.
         candidates = [] if job.subject in remade or job.subject in begun else earlier
@@ -476,22 +492,32 @@ async def gather_references(
         if reused is not None:
             references[job.subject] = reused
             report.references_reused += 1
-            continue
-        try:
-            asset = await _reference_or_none(
-                settings,
-                registry,
-                production_id,
-                vault,
-                job,
-                brief,
-                report,
-                max_attempts,
-                begun.get(job.subject),
-            )
-        except storage_spend.SpendRefused as exc:
-            report.stop_reason = str(exc)
-            break
+        else:
+            to_make.append(job)
+    seats = asyncio.Semaphore(_AT_ONCE)
+
+    async def make(job: plan.ReferenceJob) -> dict[str, Any] | None:
+        async with seats:
+            if report.stop_reason:
+                return None
+            try:
+                return await _reference_or_none(
+                    settings,
+                    registry,
+                    production_id,
+                    vault,
+                    job,
+                    brief,
+                    report,
+                    max_attempts,
+                    begun.get(job.subject),
+                )
+            except storage_spend.SpendRefused as exc:
+                report.stop_reason = str(exc)
+                return None
+
+    made = await job_stop.all_done(*(make(job) for job in to_make))
+    for job, asset in zip(to_make, made, strict=True):
         if asset is not None:
             references[job.subject] = asset
     return references

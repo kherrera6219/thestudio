@@ -48,8 +48,8 @@ def build_review_prompt(job: ReferenceJob, brief: ProductionBrief, *, mime: str,
             image_block("Reference", mime, b64),
             "",
             'Return only JSON: {"scores": {"matches_description", "matches_style", '
-            '"image_quality"}, "issues": [short strings], "fix": "one instruction for a new '
-            'version", "verdict": "pass" or "reject"}. No markdown.',
+            '"image_quality"}, "issues": [short strings], "fix": "what a new version must '
+            'change, covering every issue", "verdict": "pass" or "reject"}. No markdown.',
         ]
     )
 
@@ -83,9 +83,16 @@ def parse_review(raw: Any, *, model: str = "") -> dict[str, Any]:
 
 
 def redo_prompt(job: ReferenceJob, review: Mapping[str, Any]) -> str:
-    """The reference prompt with the reviewer's fix added."""
-    fix = str(review.get("fix") or "") or "; ".join(review.get("issues") or [])
-    return f"{job.prompt} Fix from review: {fix}"[:4000] if fix else job.prompt
+    """The reference prompt with the reviewer's fix and everything found wrong.
+
+    The fix is one instruction and can leave a fault out, which the new picture then repeats.
+    """
+    fix = str(review.get("fix") or "").strip().rstrip(".")
+    wrong = "; ".join(str(issue).strip().rstrip(".") for issue in review.get("issues") or [])
+    orders = [f"Fix from review: {fix or wrong}."] if fix or wrong else []
+    if fix and wrong:
+        orders.append(f"None of these faults may come back: {wrong}.")
+    return " ".join([job.prompt, *orders])[:4000]
 
 
 def unfinished(asset: Mapping[str, Any]) -> bool:

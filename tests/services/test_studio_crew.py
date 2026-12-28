@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 activity = importlib.import_module("orchestrator.studio.activity")
 art = importlib.import_module("orchestrator.studio.art")
+studio_references = importlib.import_module("orchestrator.studio_references")
 direction = importlib.import_module("orchestrator.studio.direction")
 final_rules = importlib.import_module("orchestrator.studio.final_review")
 edit = importlib.import_module("orchestrator.studio.edit")
@@ -273,7 +274,11 @@ def test_a_rejected_reference_is_made_again(db, storage, monkeypatch) -> None:
     provider = _Provider()
     report = _shoot(pid, provider)
     assert report["status"] == "complete" and report["references_redone"] == 1
-    assert any("draw a paper hand" in r.prompt for r in provider.requests)
+    # The new picture starts from the rejected one and is told every fault, not only the fix.
+    (redo,) = [r for r in provider.requests if "draw a paper hand" in r.prompt]
+    assert "None of these faults may come back: six fingers." in redo.prompt
+    assert "attached picture is the version that was turned down" in redo.prompt
+    assert len(redo.options["reference_images"]) == 1
     replaced = [a for a in _references(pid) if art.is_replaced(a)]
     assert len(replaced) == 1
     assert replaced[0]["asset_id"] not in {
@@ -282,6 +287,7 @@ def test_a_rejected_reference_is_made_again(db, storage, monkeypatch) -> None:
 
 
 def test_two_rejections_hold_every_shot_until_a_person_decides(db, storage, monkeypatch) -> None:
+    monkeypatch.setattr(studio_references, "_AT_ONCE", 1)  # the answers come in order
     # One reference is rejected twice; the rest pass.
     _use(monkeypatch, {ART: [ART_BAD, ART_BAD, ART_GOOD]})
     pid = _locked(db)
@@ -301,6 +307,7 @@ def test_two_rejections_hold_every_shot_until_a_person_decides(db, storage, monk
 
 
 def test_continuing_accepts_the_held_reference(db, storage, monkeypatch) -> None:
+    monkeypatch.setattr(studio_references, "_AT_ONCE", 1)  # the answers come in order
     _use(monkeypatch, {ART: [ART_BAD, ART_BAD, ART_GOOD]})
     pid = _locked(db)
     assert _shoot(pid, _Provider())["status"] == "needs_decision"
@@ -309,6 +316,7 @@ def test_continuing_accepts_the_held_reference(db, storage, monkeypatch) -> None
 
 
 def test_a_person_can_film_with_the_first_version(db, storage, monkeypatch) -> None:
+    monkeypatch.setattr(studio_references, "_AT_ONCE", 1)  # the answers come in order
     _use(monkeypatch, {ART: [ART_BAD, {**ART_BAD, "issues": ["helmet floats"]}, ART_GOOD]})
     pid = _locked(db)
     (decision,) = _shoot(pid, _Provider())["decisions"]

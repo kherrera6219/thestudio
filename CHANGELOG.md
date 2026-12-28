@@ -11,9 +11,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
-### The length offer also comes after a card (2026-12-28)
+### Longer films offered after a card, and better second pictures (2026-12-28)
 
 - The Producer offers a longer film when the story does not fit, also when the length was picked on a card. Before, only a typed length counted.
+- A character or location picture that the Art Reviewer turns down is made again from the picture there is, and the order names every fault, not only one fix.
+- Up to three of these pictures are made and reviewed at the same time, and their reviews think for less long.
 
 ### Documentation brought up to date (2026-12-28)
 

@@ -112,7 +112,8 @@ def reference_jobs(brief: ProductionBrief, plan: list[dict[str, Any]]) -> list[R
                         f"Character reference sheet of {name}"
                         + (f", {detail}" if detail else "")
                         + ". Front, three-quarter and side views on a plain background, "
-                        f"consistent face and costume. Look: {look}. Original character.",
+                        f"consistent face, hands and costume. No labels or captions. Look: {look}. "
+                        "Original character.",
                     )
                 )
             location = str(shot.get("location") or "").strip()

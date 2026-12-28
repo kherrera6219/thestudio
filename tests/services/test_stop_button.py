@@ -340,6 +340,7 @@ def test_writing_storyboards_and_plans_stop_too(studio, monkeypatch) -> None:
 
 def test_a_rejected_reference_waits_for_its_redo(studio, provider, monkeypatch) -> None:
     """Stopped between a rejection and the new picture, the bad one is not filmed from."""
+    monkeypatch.setattr(takes.studio_references, "_AT_ONCE", 1)
     asked: list[str] = []
     passing = script.SCRIPTS["studio art review"][1]
 
