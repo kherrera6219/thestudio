@@ -95,7 +95,8 @@ current: ContextVar[Asked | None] = ContextVar("studio_idempotency", default=Non
 # The table
 # ---------------------------------------------------------------------------
 
-# What nobody waits for any more. A request that still runs is never too old.
+# What nobody waits for any more. A request that still runs is never too old. It holds nothing
+# that comes from a request, so it may be put into a query as it is.
 _TOO_OLD: Final[str] = f"""
     created_at < clock_timestamp() - INTERVAL '{KEEP_HOURS} hours'
     AND (status = 'done' OR lease_until < clock_timestamp())
@@ -108,7 +109,8 @@ def begin(
     """Take a key, or say what is known under it. ``Found()``: it runs right now."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            f"DELETE FROM studio_idempotency WHERE request_id = %s AND {_TOO_OLD}", (request_id,)
+            f"DELETE FROM studio_idempotency WHERE request_id = %s AND {_TOO_OLD}",  # nosec B608
+            (request_id,),
         )
         cur.execute(
             """
@@ -250,7 +252,7 @@ def forget_production(cur: Any, production_id: str) -> None:
 def purge(_settings: Any) -> int:
     """Remove the keys that are too old to count. Returns how many."""
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(f"DELETE FROM studio_idempotency WHERE {_TOO_OLD}")
+        cur.execute(f"DELETE FROM studio_idempotency WHERE {_TOO_OLD}")  # nosec B608
         return int(cur.rowcount)
 
 
