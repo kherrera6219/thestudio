@@ -1,7 +1,7 @@
 # Privacy Policy — theStudio
 
 Document number: TS-8.01
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-28
 Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers

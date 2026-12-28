@@ -160,7 +160,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-8.01 | [Privacy Policy — theStudio](PRIVACY_POLICY.md) | 2.6 | 2026-12-26 | Draft; legal review required |
+| TS-8.01 | [Privacy Policy — theStudio](PRIVACY_POLICY.md) | 2.7 | 2026-12-28 | Draft; legal review required |
 | TS-8.02 | [Terms of Service — theStudio](TERMS_OF_SERVICE.md) | 2.0 | 2026-12-21 | Draft; legal review required |
 | TS-8.03 | [Accessibility Statement — theStudio Console](ACCESSIBILITY_STATEMENT.md) | 2.3 | 2026-12-26 | Draft; accessibility review required |
 | TS-8.04 | [License Strategy](LICENSE_STRATEGY.md) | 2.1 | 2026-12-25 | Canonical |
