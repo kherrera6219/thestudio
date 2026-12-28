@@ -37,6 +37,8 @@ export type StackPaths = {
   deployDir: string;
   /** The generated backend .env. */
   envPath: string;
+  /** Names the exact image of each service (image-manifest.ts, upgrade.ts); else the tag decides. */
+  imagesFile?: string;
 };
 
 /** Release tag the images were published under: "v" + the app version. */
@@ -128,6 +130,13 @@ export function formatThroughput(bytesPerSec: number): string {
   return `${formatBytes(bytesPerSec)}/s`;
 }
 
+/** Before an update the images that ran get this tag, so that going back needs no download. */
+export const KEPT_TAG = "before-update";
+
+export function keptImage(name: string): string {
+  return `thestudio-${name}:${KEPT_TAG}`;
+}
+
 /** Leading `docker compose ...` arguments shared by every action. */
 export function composeBase(paths: StackPaths): string[] {
   return [
@@ -137,6 +146,7 @@ export function composeBase(paths: StackPaths): string[] {
     "--project-directory", paths.deployDir,
     "-f", path.join(paths.deployDir, "docker-compose.yaml"),
     "-f", path.join(paths.deployDir, "docker-compose.installer.yaml"),
+    ...(paths.imagesFile ? ["-f", paths.imagesFile] : []),
   ];
 }
 
@@ -152,7 +162,13 @@ export type StackAction = "up" | "stop" | "down" | "purge";
  *         uninstall: missions, vault and audit evidence survive a reinstall).
  * - purge remove containers, volumes, and the factory's own images.
  */
-export function stackCommands(action: StackAction, paths: StackPaths, tag: string): string[][] {
+export function stackCommands(
+  action: StackAction,
+  paths: StackPaths,
+  tag: string,
+  /** The images of a release, by digest: they have no tag to remove them by. */
+  exactImages: string[] = [],
+): string[][] {
   const base = composeBase(paths);
   switch (action) {
     case "up":
@@ -164,7 +180,8 @@ export function stackCommands(action: StackAction, paths: StackPaths, tag: strin
     case "purge":
       return [
         [...base, "down", "--volumes", "--remove-orphans"],
-        ...imagesToPull(tag).map((image) => ["image", "rm", "--force", image]),
+        ...[...imagesToPull(tag), ...exactImages, ...SERVICE_IMAGES.map(keptImage)]
+          .map((image) => ["image", "rm", "--force", image]),
       ];
     default: {
       const unreachable: never = action;

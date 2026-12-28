@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.12
+Document version: 2.13
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -58,13 +58,14 @@ reason and `Retry-After`.
 | `GET` | `/v1/maintenance/upkeep` | What the studio does by itself: when each task last worked, what failed and when it runs next (admin key). |
 | `GET` | `/v1/maintenance/media-cleanup` | The files a clean-up of finished films would delete now, with `days` after delivery (admin key). |
 | `POST` | `/v1/maintenance/media-cleanup` | Switch the clean-up of finished films on or off (admin key). |
-| `POST` | `/v1/maintenance/diagnostics` | A support report without secrets, as JSON (admin key). |
+| `POST` | `/v1/maintenance/diagnostics` | A support report without secrets or anything a person typed, as JSON (admin key). |
 | `GET` | `/v1/operations/agent-events` | Recent agent action events. |
 | `GET` | `/v1/operations/agent-integrations` | Each role's model routing, provider and model counts. |
 | `GET` | `/v1/operations/agents` | The 38 roles with state, workload, model tier and heartbeat. |
 | `GET` | `/v1/operations/alerts` | Alerts: productions that need a person and system health. |
 | `POST` | `/v1/operations/alerts/{alert_id}/state` | Persist an operator's acknowledge/resolve action on a synthetic alert. |
 | `GET` | `/v1/operations/events` | Studio events, newest first; `cursor` (the last answer's `next_cursor`) gets older ones. |
+| `GET` | `/v1/operations/health` | What the Health page shows: services, disk, backups, work, spending near a cap and errors, each with a state and what to do. Answers while the orchestrator is away. |
 | `GET` | `/v1/operations/settings` | Settings that are not used as they were written, and the temporary switches. |
 | `GET` | `/v1/operations/summary` | Counts and health for Home. |
 | `GET` | `/v1/productions` | List productions, newest first: `status` (one or several with commas), `q` (title or idea), `trash`, `summary` (short entries for a list), `limit` and `cursor` (the last answer's `next_cursor`). `total` counts all that match. |
@@ -145,6 +146,7 @@ whole chain through `/produce`.
 | `GET` | `/internal/operations/alerts` | `operations.py` | internal | Alerts: productions that need a person and system health. |
 | `POST` | `/internal/operations/alerts/{alert_id}/state` | `operations.py` | mutation | Persist an operator's acknowledge/resolve action on a synthetic alert. |
 | `GET` | `/internal/operations/events` | `operations.py` | internal | Recent studio events for the console feed. |
+| `GET` | `/internal/operations/health` | `operations.py` | internal | The orchestrator's share of the Health page. |
 | `GET` | `/internal/operations/settings` | `operations.py` | internal | Settings that are not used as they were written, and the temporary switches. |
 | `GET` | `/internal/operations/summary` | `operations.py` | internal | Counts and health for Home. |
 | `GET` | `/internal/productions` | `productions/records.py` | internal | List productions (`status`, `q`, `trash`, `summary`, `limit`, `cursor`; `total` counts all that match). |

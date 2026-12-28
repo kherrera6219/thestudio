@@ -1,7 +1,7 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -85,7 +85,7 @@ against a flawed query, not against someone who controls that process.
 | `production_takes` | V015 | `take_id`, `shot_id`, `take_number`, `asset_id`, `provider`, `model`, `prompt`, `status`, `score`, `review_notes`, `cost_usd` |
 | `production_assets` | V015 | `asset_id`, `shot_id`, `kind` (image, video, voice, music, sfx, caption, master), `role`, `uri`, `content_digest`, `mime_type`, `duration_s`, `width`, `height`, `provider`, `model`, `cost_usd`, `metadata_json` |
 | `studio_spend_reservations` | V016, V019, V020, V021, V022 | `reservation_id`, `production_id` (empty for work outside a production, and once the production is deleted), `production_ref` and `production_title` (who it was for, set by triggers), `purpose`, `amount_usd`, `actual_usd`, `status`, `period` (month), `settled_at`, `submitted_at` (sent to the provider; empty for text calls), `provider`, `provider_job_id`, `job_id` (the job that made it), `submission_tracked` (an empty `submitted_at` proves that nothing was sent) |
-| `studio_jobs` | V022, V023 | `job_id`, `production_id` (empty for a backup or restore), `kind`, `status` (`running`, `finished`, `failed`, `interrupted`, `stopped`), `owner`, `token`, `lease_until`, `stop_requested_at`, `stop_now`, `stop_requested_by`, `stop_open_orders` (what was out at a provider when it was stopped), `step`, `roles_json`, `request_json` (never keys), `result_json`, `error`, `started_at`, `finished_at`. Unique indexes allow one running job per production and one running backup or restore |
+| `studio_jobs` | V022, V023, V029 | `job_id`, `production_id` (empty for a backup or restore), `kind`, `status` (`running`, `finished`, `failed`, `interrupted`, `stopped`), `owner`, `token`, `lease_until`, `stop_requested_at`, `stop_now`, `stop_requested_by`, `stop_open_orders` (what was out at a provider when it was stopped), `step`, `roles_json`, `request_json` (never keys), `request_id` (the reference number of the request that started it; empty for jobs from before V029), `result_json`, `error`, `started_at`, `finished_at`. Unique indexes allow one running job per production and one running backup or restore |
 | `studio_audit` | V025 | `seq`, `at`, `actor` and `key_id` (which key, never a person), `action`, `production_id` (no foreign key: the log outlives the production), `detail`, `prev_hash`, `hash`. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` |
 | `studio_audit_head` | V025 | One row: `seq` and `hash` of the newest entry, `seal_id` and `seal`. It only moves forward |
 | `studio_deleted_productions` | V026 | The tombstone of a production deleted for good: `production_id`, `deleted_at`, `files_done_at` (empty until its files are gone). No title, no content |
@@ -173,6 +173,8 @@ against a flawed query, not against someone who controls that process.
 - `request_stop` records a stop request. It takes the spend lock, so once it has answered, no
   reservation of that job can follow: `reserve` and `mark_submitted` raise
   `job_stop.StopRequested`. `stops_asked` finds the requests that another process recorded.
+- `needing_attention` finds what the Health page names: the newest job of each production that failed
+  in the past week, has no sign of life, or has run for over a day.
 - `keep_maintenance` and `after_restore` leave no running job after a restore.
 - Locks are always taken in this order: jobs, spend, rows, activity log.
 

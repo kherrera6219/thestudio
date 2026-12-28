@@ -200,6 +200,7 @@ def _ended(
     if how == "interrupted":
         return {
             **ended,
+            "request_id": job["request_id"] or "",
             "reason": job["error"],
             "message": f"The last run was interrupted{where}: {job['error']}.",
         }

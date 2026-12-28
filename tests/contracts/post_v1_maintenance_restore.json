@@ -70,6 +70,7 @@
    "body": {
     "error": "null",
     "kind": "string",
+    "request_id": "string",
     "result": "null",
     "status": "string"
    }

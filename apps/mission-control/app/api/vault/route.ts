@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { isAuthorizedVaultRequest } from "./auth";
 import { logged, NOT_LOGGED } from "../../lib/server/key-log";
+import { traced } from "../../lib/server/log";
 import { parseJsonObject, readTrimmedString } from "../../lib/server/request-validation";
 import {
   deleteVaultSlot,
@@ -22,14 +23,14 @@ async function savedSlot(slotId: string) {
   return (await listVaultSlots()).find((slot) => slot.slot_id === slotId.toUpperCase());
 }
 
-export async function GET(request: Request) {
+async function list(request: Request) {
   if (!isAuthorizedVaultRequest(request)) {
     return unauthorizedVaultResponse();
   }
   return NextResponse.json({ slots: await listVaultSlots(), problem: await vaultProblem() });
 }
 
-export async function POST(request: Request) {
+async function save(request: Request) {
   if (!isAuthorizedVaultRequest(request)) {
     return unauthorizedVaultResponse();
   }
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PATCH(request: Request) {
+async function change(request: Request) {
   if (!isAuthorizedVaultRequest(request)) {
     return unauthorizedVaultResponse();
   }
@@ -91,7 +92,7 @@ export async function PATCH(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+async function remove(request: Request) {
   if (!isAuthorizedVaultRequest(request)) {
     return unauthorizedVaultResponse();
   }
@@ -119,3 +120,8 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ detail }, { status: 400 });
   }
 }
+
+export const GET = traced(list);
+export const POST = traced(save);
+export const PATCH = traced(change);
+export const DELETE = traced(remove);

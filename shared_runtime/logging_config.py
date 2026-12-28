@@ -7,6 +7,9 @@ by the ``LOG_FORMAT`` env var:
 - ``plain`` (default): human-readable one-line-per-record output
 - ``json``: one JSON object per record, suitable for log aggregators
 
+Every line written while a request or a job is worked on carries its reference number
+(``reference.py``): ``request_id`` in JSON, ``[ref ...]`` in plain text.
+
 Log level comes from ``LOG_LEVEL`` (default ``INFO``). Audit lines (``audit_log``) are
 written at every level, in either format, and there is no setting that turns them off.
 
@@ -24,7 +27,8 @@ from typing import Any
 
 from shared_runtime.pii_guard import redact_pii
 
-from . import config
+from . import config, recent_errors, reference
+from .audit_identity import clean_request_id
 
 _STANDARD_ATTRS = frozenset(
     {
@@ -123,6 +127,16 @@ class TraceIdFilter(logging.Filter):
         return True
 
 
+class ReferenceFilter(logging.Filter):
+    """Put the reference number of the request or job on each log record."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Read it where the line is written: a handler may run elsewhere."""
+        if not getattr(record, "request_id", ""):
+            record.request_id = reference.current.get()
+        return True
+
+
 class JsonFormatter(logging.Formatter):
     """Format log records as one JSON object per line."""
 
@@ -139,6 +153,8 @@ class JsonFormatter(logging.Formatter):
             "service": self._service_name,
             "trace_id": getattr(record, "trace_id", "0" * 32),
             "span_id": getattr(record, "span_id", "0" * 16),
+            # As it is: some look like a key, and it is made to be searched for.
+            "request_id": clean_request_id(str(getattr(record, "request_id", ""))),
             "message": _redact_text(record.getMessage()),
         }
         if record.exc_info:
@@ -163,7 +179,12 @@ class PiiRedactingFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         """Format and redact one plain-text log record."""
-        return _redact_text(super().format(record))
+        text = _redact_text(super().format(record))
+        found = clean_request_id(str(getattr(record, "request_id", "")))
+        if not found:
+            return text
+        first, *more = text.split("\n", 1)  # a trace goes on below its line
+        return "\n".join([f"{first} [ref {found}]", *more])
 
 
 AUDIT_LOGGER_NAME = "thestudio.audit"
@@ -176,6 +197,8 @@ def audit_log(event: str, **fields: Any) -> None:
 
     Fields are written as they are, not redacted: a fingerprint or a hash looks like a key.
     """
+    if "request_id" not in fields and (found := reference.current.get()):
+        fields["request_id"] = found
     logging.getLogger(AUDIT_LOGGER_NAME).info(
         "%s %s", event, _as_pairs(fields), extra={_AUDIT_FIELDS: {"event": event, **fields}}
     )
@@ -246,6 +269,7 @@ def configure_logging(service_name: str) -> None:
     log_level = config.choice("LOG_LEVEL")
 
     handler = logging.StreamHandler(sys.stdout)
+    handler.addFilter(ReferenceFilter())
     if log_format == "json":
         handler.addFilter(TraceIdFilter())
         handler.setFormatter(JsonFormatter(service_name=service_name))
@@ -261,5 +285,11 @@ def configure_logging(service_name: str) -> None:
     for existing in list(root.handlers):
         root.removeHandler(existing)
     root.addHandler(handler)
+    root.addHandler(recent_errors.HANDLER)
     root.setLevel(log_level)
+    # The server's own lines, such as a crash, go the same way and get the same fields.
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        server = logging.getLogger(name)
+        server.handlers.clear()
+        server.propagate = True
     _configure_audit(service_name, log_format)

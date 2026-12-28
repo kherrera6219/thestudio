@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.15
+Document version: 2.16
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -92,7 +92,7 @@ the orchestrator keeps the answers (`idempotency.py`).
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V028`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V029`), publishes the film
 playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Four
 background tasks run for its life: the runtime self-heal loop, the job keeper
@@ -124,7 +124,7 @@ A small read-only status page on 8280.
 ### Console (`apps/mission-control`)
 
 Next.js 16 app router. Screens: Home, Productions (and the production detail page),
-Screening, Agents, Protocol Bus, Alerts, Databases, Activity log and Settings. The console
+Screening, Agents, Protocol Bus, Health, Alerts, Databases, Activity log and Settings. The console
 proxies gateway calls through `app/api/gateway/[...path]`, keeps provider keys in an
 encrypted local vault (`app/api/vault`, AES-256-GCM with `MISSION_CONTROL_ADMIN_KEY`) and
 adds them to each studio request. `proxy.ts` checks the host header (DNS rebinding) and
@@ -245,8 +245,8 @@ Schema migrations are plain SQL files applied in order at startup
 V017 benchmark runs, V018 the film playbooks, V019 text spending without a production,
 V020 spend records that outlive their production, V021 when a paid job was sent, V022 the
 running jobs, V023 the requests to stop them, V025 the activity log, V026 the trash and the list
-of productions deleted for good, V027 the state of the upkeep, and V028 the answers kept for
-repeated requests.
+of productions deleted for good, V027 the state of the upkeep, V028 the answers kept for
+repeated requests, and V029 the reference number of each job.
 Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 

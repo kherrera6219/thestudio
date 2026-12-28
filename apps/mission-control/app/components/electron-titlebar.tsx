@@ -64,7 +64,7 @@ export function ElectronTitlebar() {
           <span className="electron-titlebar-title" aria-hidden="true">
             theStudio Console
           </span>
-          <div className="electron-titlebar-controls" aria-label="Window controls">
+          <section className="electron-titlebar-controls" aria-label="Window controls">
             <button
               type="button"
               className="titlebar-btn titlebar-minimize"
@@ -115,7 +115,7 @@ export function ElectronTitlebar() {
                 />
               </svg>
             </button>
-          </div>
+          </section>
         </>
       )}
     </div>

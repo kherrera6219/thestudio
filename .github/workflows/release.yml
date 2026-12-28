@@ -17,6 +17,9 @@ jobs:
     # to validate a release candidate before the production publish job runs.
     environment:
       name: staging
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      newest: ${{ steps.plan.outputs.newest }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,6 +34,15 @@ jobs:
 
       - name: Check that the tag is the version in the code
         run: python3 scripts/sync_version.py --check --tag "${GITHUB_REF_NAME}"
+
+      # A candidate (v2.5.0-rc.1) is a pre-release and replaces nothing.
+      - name: Decide what this tag may publish
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases" > "${RUNNER_TEMP}/releases.json"
+          python3 scripts/release_plan.py "${GITHUB_REF_NAME}" --releases "${RUNNER_TEMP}/releases.json"
 
       - name: Verify live-stack gate workflow and strict readiness env support
         run: |
@@ -72,15 +84,12 @@ jobs:
     permissions:
       contents: read
 
-  publish-images:
-    name: Publish Backend Images to GHCR
+  # The images go to the registry without a name: only who knows the fingerprint finds them.
+  # The job "publish" names them, after the installer was tested.
+  images:
+    name: Build, Scan and Sign Images
     needs: [staging-validation, staging-live-gate, tests, security]
     runs-on: ubuntu-latest
-    # Same production-environment approval gate as the installer release job
-    # below -- pushing images to a registry under this account is a real,
-    # visible action, not just a build artifact upload.
-    environment:
-      name: production
     permissions:
       contents: read
       packages: write
@@ -156,19 +165,18 @@ jobs:
           trivyignores: .trivyignore
           exit-code: "1"
 
-      - name: Push ${{ matrix.service }}
+      # With provenance the result is an index, which keeps its digest when it gets a tag.
+      - name: Push ${{ matrix.service }} without a tag
         id: build
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
-          push: true
+          provenance: mode=max
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/thestudio-${{ matrix.service }},push=true,push-by-digest=true,name-canonical=true
           build-args: |
             APP_VERSION=${{ steps.app.outputs.version }}
             APP_COMMIT=${{ steps.app.outputs.commit }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/thestudio-${{ matrix.service }}:${{ github.ref_name }}
-            ghcr.io/${{ github.repository_owner }}/thestudio-${{ matrix.service }}:latest
 
       # Signed with this workflow's own GitHub identity, so there is no key to keep.
       - name: Sign ${{ matrix.service }} and check the signature
@@ -180,24 +188,76 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}"
 
-  release:
-    name: Production Release
-    needs: [staging-validation, staging-live-gate, tests, security, publish-images]
-    runs-on: windows-latest
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    # Fix 3 (Phase 3): gate production releases behind a GitHub Environment.
-    # Configure the `production` environment in repo Settings → Environments with
-    # required reviewers so a tag push pauses for manual approval before publishing.
-    # See docs/OPERATIONS_RUNBOOK.md → "Release Environments & Approvals".
-    environment:
-      name: production
-      url: ${{ steps.deploy.outputs.url }}
+      - name: Write down the digest
+        env:
+          SERVICE: ${{ matrix.service }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: mkdir digests && echo "${DIGEST}" > "digests/${SERVICE}"
+
+      - name: Upload the digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-digest-${{ matrix.service }}
+          path: digests
+          if-no-files-found: error
+
+  # The exact fingerprint of every image, own and third-party. The installer carries this list.
+  manifest:
+    name: List the Images of this Release
+    needs: images
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Download the digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-digest-*
+          path: digests
+          merge-multiple: true
+
+      - name: Write the list
+        run: |
+          pip install pyyaml==6.0.5
+          python scripts/image_manifest.py --version "${GITHUB_REF_NAME#v}" \
+            --commit "$(git rev-parse HEAD)" --digests digests --output deploy/image-manifest.json
+
+      - name: Upload the list
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-manifest
+          path: deploy/image-manifest.json
+          if-no-files-found: error
+
+  installer:
+    name: Build the Windows Installer
+    needs: manifest
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    # The production environment may hold the code-signing certificate.
+    environment:
+      name: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # With this file the app is a release and runs these images only.
+      - name: Download the list of images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-manifest
+          path: deploy
 
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
@@ -222,7 +282,6 @@ jobs:
           fi
           npm run electron:package
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
 
@@ -241,17 +300,101 @@ jobs:
         env:
           SIGNED: ${{ secrets.CSC_LINK != '' }}
 
+      - name: Upload the installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer
+          path: |
+            apps/mission-control/dist/installers/*.exe
+            apps/mission-control/dist/installers/*.exe.sha256
+          if-no-files-found: error
+
+  # Install, start, update and uninstall with exactly the file that will be published.
+  installer-test:
+    name: Test the Windows Installer
+    needs: installer
+    uses: ./.github/workflows/windows-installer.yml
+    with:
+      release: true
+    permissions:
+      contents: read
+
+  # The last step, and the only one that anyone can see (scripts/publish_release.py).
+  publish:
+    name: Publish
+    needs: [staging-validation, staging-live-gate, tests, security, images, manifest, installer, installer-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    # Configure the `production` environment in repo Settings → Environments with required
+    # reviewers, so that this waits for approval once the installer has been tested.
+    # See docs/OPERATIONS_RUNBOOK.md → "Release Environments & Approvals".
+    environment:
+      name: production
+      url: https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
+    # Two releases at the same time could both take themselves for the newest.
+    concurrency:
+      group: publish-release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 26
+
+      - name: Download the installer that was tested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer
+          path: release
+
+      - name: Download the list of images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-manifest
+          path: deploy
+
+      # Only the newest finished version gets one. Without the key it is unsigned, and installed
+      # apps tell about the version but do not install it (docs/ELECTRON_INSTALLER.md).
+      - name: Sign the update notice
+        if: needs.staging-validation.outputs.newest == 'true'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.staging-validation.outputs.version }}
+        run: >
+          node scripts/update_feed.mjs notice "${VERSION}"
+          "release/theStudio-Console-Setup-${VERSION}.exe" release/update.json
+
       - name: Attest where the installer was built
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: apps/mission-control/dist/installers/*.exe
+          subject-path: release/*.exe
 
-      - name: Publish release artifacts
-        id: deploy
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          files: |
-            apps/mission-control/dist/installers/*.exe
-            apps/mission-control/dist/installers/*.exe.sha256
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Name the images and publish the release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          python scripts/publish_release.py "${GITHUB_REF_NAME}"
+          --repository "${GITHUB_REPOSITORY}" --manifest deploy/image-manifest.json --files release

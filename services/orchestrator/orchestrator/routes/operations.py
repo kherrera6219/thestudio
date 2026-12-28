@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from shared_runtime import config
 from shared_runtime.settings_report import SettingsReport, report
 
-from .. import storage, storage_jobs, storage_paging, storage_productions
+from .. import storage, storage_jobs, storage_paging, storage_productions, studio_health
 from ..agent_integrations import build_agent_integration_record, build_agent_integrations_snapshot
 from ..agent_registry import AgentDefinition, active_roster
 from ..auth import AuthContext
@@ -495,6 +495,20 @@ async def get_operations_agent_integrations(
 async def get_operations_settings(_: AuthContext = INTERNAL_AUTH_DEP) -> SettingsReport:
     """The environment, settings that can't be used, and the temporary switches."""
     return report("orchestrator")
+
+
+@router.get("/internal/operations/health")
+async def get_operations_health(
+    request: Request,
+    _: AuthContext = INTERNAL_AUTH_DEP,
+) -> dict[str, Any]:
+    """How the services, disk, backups, work and spending are. The gateway adds itself."""
+    import orchestrator.main as _main
+
+    app = request.app
+    _main._initialize_app_state(app)
+    redis_ready, db_ready = await _main.ensure_runtime_ready(app)
+    return await studio_health.snapshot(app, redis_ready=redis_ready, db_ready=db_ready)
 
 
 @router.get("/internal/operations/events")

@@ -1,7 +1,7 @@
 # Step 06 — Windows Desktop App
 
 Document number: TS-1.07
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Windows operators and release engineers
@@ -73,9 +73,10 @@ keeps it:
 |---|---|
 | `%APPDATA%\theStudio Console\backend.env` | Settings, database passwords, the image tag and model defaults; refreshed on each start without touching secrets or keys |
 | `%APPDATA%\theStudio Console\backend.secrets` | API keys and the studio's own keys, encrypted with your Windows account |
-| `%APPDATA%\theStudio Console\tls\` | TLS certificates for PostgreSQL and Redis, made on first start |
+| `%APPDATA%\theStudio Console\tls\` | TLS certificates for PostgreSQL and Redis, made on first start and renewed by the app |
 | `%APPDATA%\theStudio Console\embedded-port.json` | The local port of the bundled console (default `47731`) |
-| `%APPDATA%\theStudio Console\Logs\factory.log` | The app's own log |
+| `%APPDATA%\theStudio Console\Logs\` | The app's own logs, never more than 50 MB |
+| `%APPDATA%\theStudio Console\notifications.json` | Whether Windows notifications are on, and which were shown |
 | Docker volumes of `thestudio-app` | Productions, media, the knowledge stores and the vault |
 
 ## 5. Uninstall
@@ -89,8 +90,6 @@ choice touches theFactory.
 
 ```powershell
 Stop-Process -Name "theStudio Console" -Force -ErrorAction SilentlyContinue
-$uninstaller = "$env:LOCALAPPDATA\Programs\theStudio Console\Uninstall theStudio Console.exe"
-if (Test-Path $uninstaller) { Start-Process -FilePath $uninstaller -ArgumentList "/S" -Wait }
 python scripts/preload_desktop_images.py --build
 npm --prefix apps/mission-control run electron:package
 $version = (Get-Content apps\mission-control\package.json | ConvertFrom-Json).version
@@ -98,9 +97,13 @@ $setup = (Get-Item "apps\mission-control\dist\installers\theStudio-Console-Setup
 Start-Process -FilePath $setup -ArgumentList "/CURRENTUSER /S" -Wait
 ```
 
-The silent uninstall keeps `%APPDATA%` and the Docker volumes. On the next start the app
-checks Docker Desktop, refreshes `backend.env`, makes TLS certificates if needed and starts
-`thestudio-app`. Services left running from an older build are replaced; if a production is
-running, the app asks first.
+Install over the older version. Don't uninstall it first: the installer keeps what is needed to go
+back to it, and that is gone after an uninstall. On the next start the app checks Docker Desktop,
+copies the data, refreshes `backend.env` and replaces the services; if a production is running, it asks
+first. If the new services don't start, the older ones come back with their data
+([how](../ELECTRON_INSTALLER.md#updates-and-the-way-back)).
+
+An installer that you build yourself has no image fingerprints. The app matches your images by version
+and commit, and **Settings → Updates** says *Built on a PC from source*.
 
 **Next step:** [Step 07 — Checks and troubleshooting](07-verification-gates-and-troubleshooting.md)

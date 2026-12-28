@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.23
+Document version: 2.24
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,37 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### See what is wrong, and find it again (2026-12-26)
+
+- **New page: Health.** It names in plain words what is wrong with the services, their versions, the disk, backups and the restore test, stuck or failed work, spending near a cap, and recent errors, each with what to do. In the desktop app it asks Docker itself, so a part that stopped is named within 30 seconds, also when the whole studio is down. A browser says plainly what it cannot know.
+- **One reference number per action**, such as `k7f3-92qd-4m8x`. It goes from the console through every service into the job and the render, is on every log line, and is shown with every error. A job keeps it, also over a restart (migration V029).
+- API: `GET /v1/operations/health`. Runs that broke off, and backups, name their `request_id`.
+- **Trace headers go only to the studio's own services**, never to an AI provider. A test looks at what every provider client sends. Calls to the render worker and the message bus are traced now.
+- **Alertmanager does not start without a real address** in `PAGER_WEBHOOK_URL` and says why in its log. Before, alerts went to a placeholder and nobody was told. It is part of the optional monitoring; the installed app does not use it. Milder alerts are sent too now, twice a day.
+- The render worker writes its log like the other services (`LOG_LEVEL`, `LOG_FORMAT`), and the web servers' own lines have the same form.
+- Fixed: the window buttons of the desktop app were outside every landmark, so a screen reader could miss them.
+
+### A desktop app that looks after itself (2026-12-26)
+
+- **Windows notifications** for a stopped service, a nearly full disk, a failed job, an old backup and a spending cap that is nearly used. Each is told once, also over a restart, and never while the studio starts, stops or updates. A click opens the right page. **Settings → Windows notifications** switches them off.
+- **Settings → Support file** saves one file for someone who helps, shows what is in it and sends nothing. It holds no keys, titles, scripts, prompts, names or addresses, and works when the studio does not start. It replaces the two diagnostics buttons.
+- **The app's logs have a limit:** under 50 MB together, also with the endless log of an older version. What the console's own server prints is now kept too. Keys, passwords, email addresses and the Windows user name are masked before writing. Containers keep 30 MB of logs each instead of 500 MB.
+- **The certificates of the database and the queue renew by themselves** 60 days before they end, with the old ones in use until the new ones work. Before, the studio would have stopped working 825 days after its installation.
+- Fixed: *New Production* and *Screening* in the tray menu opened the window but not the page.
+- Fixed: the app did not tell Windows its name, without which Windows does not show an installed app's notifications.
+- Fixed: the support report of `POST /v1/maintenance/diagnostics` held values that a person typed, such as a folder with the Windows user name.
+
+### Updates that can go back (2026-12-26)
+
+- **An update that does not start undoes itself.** The app copies the settings, images and database first. If the new services don't become healthy, the older version runs again with its data, and no spending, activity or production is lost. A power cut or a full disk half way is handled too.
+- **A release runs exactly the images it was tested with**, by fingerprint (sha256), also PostgreSQL, Redis and the others. An older or changed image under the same tag is no longer used. An app built from source works as before and says what it is.
+- **The app tells when there is a new version**, and asks before it downloads and before it installs. It installs only what carries the owner's signature; until the owner has made that key it links to the release page. The check sends nothing about you and can be switched off in **Settings → Updates**.
+- **Release candidates** (`v2.5.0-rc.1`) replace nothing: not the newest release, not `latest`, not what the app offers. Publishing is now the last step of a release, after the installer was installed, started, updated and uninstalled on Windows.
+- **Images hold only what they need.** Build output, tests, backups and secrets stay out, the build cache is gone from the console's image, and CI refuses an image that grew too large.
+- Uninstalling without a window can remove the data: `/S /REMOVEDATA`, and `/REMOVEBACKUPS` for the backups. `/S` alone keeps everything, as before.
+- Fixed: an uninstall left a copy of the installer, some 250 MB, on the PC.
+- Changed: when you build the app yourself, install over the older version and don't uninstall first.
 
 ### Errors that say what to do, and an API that is described (2026-12-26)
 

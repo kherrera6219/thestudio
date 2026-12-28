@@ -1,6 +1,7 @@
 import { keyFor, settle, stillRunning } from "./action-keys";
 import type { SettingProblem } from "./settings-check";
 import { plainName } from "./producer";
+import { cleanReference, newReference, REFERENCE_HEADER, withReference } from "./reference";
 import type {
   GatewayHealth,
   LiveStateStreamEvent,
@@ -204,9 +205,15 @@ async function parseError(response: Response): Promise<ParsedError> {
   return { message: `Request failed with status ${response.status}` };
 }
 
-async function apiError(response: Response): Promise<ApiError> {
+async function apiError(response: Response, sent: string): Promise<ApiError> {
   const { message, ...extra } = await parseError(response);
-  return new ApiError(message, response.status, extra);
+  const requestId = extra.requestId || cleanReference(response.headers.get("X-Correlation-Id")) || sent;
+  return new ApiError(message, response.status, { ...extra, requestId });
+}
+
+/** Give an error that is not an answer, such as a lost connection, the number of its request. */
+function numbered(error: unknown, requestId: string): unknown {
+  return error instanceof Error ? Object.assign(error, { requestId }) : error;
 }
 
 function isAbortOrTimeoutError(error: unknown): boolean {
@@ -252,6 +259,8 @@ async function fetchOnce(input: string, init: RequestInit & { signal: AbortSigna
 export async function fetchJson<T>(input: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const { timeoutMs = DEFAULT_TIMEOUT_MS, ...requestInit } = init ?? {};
   const { signal, cleanup } = withTimeout(timeoutMs);
+  // One number for the action, also when it has to be sent again.
+  const reference = newReference();
   try {
     const request = {
       ...requestInit,
@@ -259,6 +268,7 @@ export async function fetchJson<T>(input: string, init?: RequestInit & { timeout
       signal: requestInit.signal ?? signal,
       headers: {
         "Content-Type": "application/json",
+        [REFERENCE_HEADER]: reference,
         ...(requestInit.headers ?? {}),
       },
     };
@@ -266,7 +276,7 @@ export async function fetchJson<T>(input: string, init?: RequestInit & { timeout
     const response = await (reads ? fetch(input, request) : fetchOnce(input, request));
 
     if (!response.ok) {
-      throw await apiError(response);
+      throw await apiError(response, reference);
     }
     return (await response.json()) as T;
   } catch (error) {
@@ -274,9 +284,10 @@ export async function fetchJson<T>(input: string, init?: RequestInit & { timeout
       throw new ApiError("The local runtime took too long to respond.", 408, {
         errorCode: "LOCAL_RUNTIME_REQUEST_TIMEOUT",
         recoveryAction: "Wait for the runtime to finish warming up, then retry the request.",
+        requestId: reference,
       });
     }
-    throw error;
+    throw error instanceof ApiError ? error : numbered(error, reference);
   } finally {
     cleanup();
   }
@@ -292,7 +303,12 @@ export type DisplayError = {
   whatHappened: string;
   whatYouCanDo: string;
   errorCode?: string;
+  reference?: string;
 };
+
+function referenceOf(error: Error): string | undefined {
+  return (error as { requestId?: string }).requestId;
+}
 
 export function toDisplayError(err: unknown): DisplayError {
   if (err instanceof ApiError) {
@@ -300,12 +316,14 @@ export function toDisplayError(err: unknown): DisplayError {
       whatHappened: err.message,
       whatYouCanDo: err.recoveryAction ?? "Try again. If the problem persists, retry shortly.",
       errorCode: err.errorCode,
+      reference: err.requestId,
     };
   }
   if (err instanceof Error) {
     return {
       whatHappened: err.message || "An unexpected error occurred.",
       whatYouCanDo: "Try again. If the problem persists, retry shortly.",
+      reference: referenceOf(err),
     };
   }
   return {
@@ -314,16 +332,17 @@ export function toDisplayError(err: unknown): DisplayError {
   };
 }
 
-/** An error in one or two sentences for the place it is shown: what happened, then what to do. */
+/** An error for the place it is shown: what happened, what to do, and its reference number. */
 export function errorWords(error: unknown, fallback: string): string {
   if (!(error instanceof Error)) {
     return fallback;
   }
   const next = error instanceof ApiError ? error.recoveryAction : undefined;
-  if (!next || error.message.includes(next)) {
-    return error.message;
-  }
-  return `${/[.!?…]$/.test(error.message) ? error.message : `${error.message}.`} ${next}`;
+  const words =
+    !next || error.message.includes(next)
+      ? error.message
+      : `${/[.!?…]$/.test(error.message) ? error.message : `${error.message}.`} ${next}`;
+  return withReference(words, referenceOf(error));
 }
 
 export function missionApiUrl(path: string): string {
@@ -381,6 +400,13 @@ export async function getGatewayReadyState(): Promise<{ ready: boolean; detail?:
 
 export async function getOperationsSummary(): Promise<OperationsSummary> {
   return fetchJson<OperationsSummary>(missionApiUrl("/v1/operations/summary"));
+}
+
+export type HealthItem = ApiSchemas["HealthItem"];
+
+/** Asked every few seconds, also while the studio is down. */
+export async function getStudioHealth(): Promise<ApiSchemas["StudioHealth"]> {
+  return fetchJson(missionApiUrl("/v1/operations/health"));
 }
 
 export async function getOperationsAgents(): Promise<OperationsAgentsSnapshot> {
@@ -446,8 +472,10 @@ export async function checkDecisions(): Promise<DecisionCheck> {
 
 /** The signed log, byte for byte: a changed byte breaks its signature. */
 export async function exportDecisions(): Promise<Blob> {
-  const response = await fetch(missionApiUrl("/v1/audit/export"), { cache: "no-store" });
-  if (!response.ok) throw await apiError(response);
+  const reference = newReference();
+  const headers = { [REFERENCE_HEADER]: reference };
+  const response = await fetch(missionApiUrl("/v1/audit/export"), { cache: "no-store", headers });
+  if (!response.ok) throw await apiError(response, reference);
   return response.blob();
 }
 

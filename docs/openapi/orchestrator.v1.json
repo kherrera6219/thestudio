@@ -3309,7 +3309,7 @@
         "type": "object"
       },
       "DiagnosticReport": {
-        "description": "The studio's settings and state for support, without secrets.",
+        "description": "The studio's state for support, without secrets and without what a person typed.",
         "properties": {
           "created_at": {
             "title": "Created At",
@@ -3326,6 +3326,10 @@
               }
             ],
             "title": "Database"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
           },
           "name": {
             "title": "Name",
@@ -3349,8 +3353,16 @@
           },
           "settings": {
             "additionalProperties": true,
+            "description": "How each is set: on, a number, a choice, or just set.",
             "title": "Settings",
             "type": "object"
+          },
+          "settings_problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Settings Problems",
+            "type": "array"
           },
           "system": {
             "title": "System",
@@ -3362,7 +3374,9 @@
           "created_at",
           "system",
           "python",
+          "environment",
           "settings",
+          "settings_problems",
           "database",
           "providers"
         ],
@@ -3835,6 +3849,105 @@
         "title": "GuidanceNote",
         "type": "object"
       },
+      "HealthItem": {
+        "description": "One thing that was checked. It never holds a title or the text of an error.",
+        "properties": {
+          "area": {
+            "enum": [
+              "services",
+              "disk",
+              "backups",
+              "jobs",
+              "spending",
+              "errors"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "count": {
+            "description": "Errors of the past day.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to do. Null when there is nothing to.",
+            "title": "Fix"
+          },
+          "id": {
+            "description": "`service:<name>`, `disk`, `backup`, `restore_test`, `job:<job id>`, `spend:<production id>`, `spend:month` or `errors`; `jobs` and `spend` when there is nothing to say about any.",
+            "title": "Id",
+            "type": "string"
+          },
+          "production_id": {
+            "title": "Production Id",
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "request_id": {
+            "description": "The job's reference number.",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "warning",
+              "critical",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "area",
+          "state",
+          "title",
+          "detail",
+          "fix",
+          "since"
+        ],
+        "title": "HealthItem",
+        "type": "object"
+      },
       "Ingredient": {
         "properties": {
           "asset_id": {
@@ -3938,6 +4051,11 @@
             ],
             "title": "Reason"
           },
+          "request_id": {
+            "description": "Finds the run in the logs.",
+            "title": "Request Id",
+            "type": "string"
+          },
           "step": {
             "anyOf": [
               {
@@ -3955,7 +4073,8 @@
           "step",
           "at",
           "reason",
-          "message"
+          "message",
+          "request_id"
         ],
         "title": "InterruptedRun",
         "type": "object"
@@ -4136,6 +4255,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "request_id": {
+            "description": "Finds it in the logs.",
+            "title": "Request Id",
+            "type": "string"
+          },
           "result": {
             "anyOf": [
               {
@@ -4162,7 +4286,8 @@
           "kind",
           "status",
           "error",
-          "result"
+          "result",
+          "request_id"
         ],
         "title": "MaintenanceJob",
         "type": "object"
@@ -4985,6 +5110,10 @@
           },
           "render": {
             "$ref": "#/components/schemas/RenderReport"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
           },
           "shoot": {
             "$ref": "#/components/schemas/ShootReport"
@@ -6544,6 +6673,10 @@
             ],
             "title": "Redos"
           },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
           "reviewed_at": {
             "title": "Reviewed At",
             "type": "string"
@@ -6800,6 +6933,10 @@
           },
           "rendered_at": {
             "title": "Rendered At",
+            "type": "string"
+          },
+          "request_id": {
+            "title": "Request Id",
             "type": "string"
           },
           "status": {
@@ -8162,6 +8299,10 @@
             "title": "References Reused",
             "type": "integer"
           },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
           "shots_compared": {
             "title": "Shots Compared",
             "type": "integer"
@@ -8757,6 +8898,11 @@
           "kind": {
             "title": "Kind",
             "type": "string"
+          },
+          "request_id": {
+            "description": "Finds the step in the logs.",
+            "title": "Request Id",
+            "type": "string"
           }
         },
         "required": [
@@ -8764,7 +8910,8 @@
           "how",
           "error",
           "at",
-          "asked"
+          "asked",
+          "request_id"
         ],
         "title": "StepProblem",
         "type": "object"
@@ -9234,6 +9381,27 @@
           "payload"
         ],
         "title": "StreamEvent",
+        "type": "object"
+      },
+      "StudioHealth": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HealthItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked_at",
+          "items"
+        ],
+        "title": "StudioHealth",
         "type": "object"
       },
       "StyleGuide": {
@@ -11123,6 +11291,63 @@
           }
         },
         "summary": "Get Operations Events"
+      }
+    },
+    "/internal/operations/health": {
+      "get": {
+        "description": "How the services, disk, backups, work and spending are. The gateway adds itself.",
+        "operationId": "get_operations_health_internal_operations_health_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "summary": "Get Operations Health"
       }
     },
     "/internal/operations/settings": {

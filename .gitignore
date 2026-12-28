@@ -89,3 +89,6 @@ pytest_full_run.txt
 # Presentations and slide decks
 *.pptx
 
+
+# Written by the release workflow; an app that is built with it is a release (scripts/image_manifest.py).
+deploy/image-manifest.json

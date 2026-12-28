@@ -24,7 +24,8 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any, Final
 
-from shared_runtime import config
+from shared_runtime import config, reference
+from shared_runtime.logging_config import audit_log
 
 from . import job_stop, storage_jobs
 from .job_fence import Job, current_job
@@ -153,6 +154,8 @@ class JobKeeper:
             raise
         held = Held(made[0])
         self.held[held.job.job_id] = held
+        with reference.using(held.job.request_id):
+            audit_log("job_started", job=held.job.job_id, kind=kind)
         return held
 
     async def end(
@@ -180,11 +183,14 @@ class JobKeeper:
         self, job: Job, status: str, error: str | None, result: dict[str, Any] | None
     ) -> None:
         try:
-            await finish(
-                storage_jobs.finish, self._settings(), job, status, error=error, result=result
-            )
+            with reference.using(job.request_id):
+                await finish(
+                    storage_jobs.finish, self._settings(), job, status, error=error, result=result
+                )
+                audit_log("job_ended", job=job.job_id, kind=job.kind, status=status)
         except Exception:
-            LOGGER.warning("could not record the end of job %s; trying again", job.job_id)
+            with reference.using(job.request_id):
+                LOGGER.warning("could not record the end of job %s; trying again", job.job_id)
             self._unwritten[job.job_id] = (job, status, error, result)
 
     @asynccontextmanager
@@ -198,6 +204,7 @@ class JobKeeper:
         held.task = asyncio.current_task()
         token = current_job.set(held.job)
         stopping = job_stop.current_stop.set(held.stopping)
+        number = reference.current.set(held.job.request_id or reference.current.get())
         try:
             yield held
         except job_stop.StopRequested:
@@ -216,6 +223,7 @@ class JobKeeper:
         else:
             await self.end(held, "finished")
         finally:
+            reference.current.reset(number)
             job_stop.current_stop.reset(stopping)
             current_job.reset(token)
             self.held.pop(held.job.job_id, None)
@@ -243,9 +251,10 @@ class JobKeeper:
 
     async def write_ends(self) -> None:
         for job_id, (job, status, error, result) in list(self._unwritten.items()):
-            await finish(
-                storage_jobs.finish, self._settings(), job, status, error=error, result=result
-            )
+            with reference.using(job.request_id):
+                await finish(
+                    storage_jobs.finish, self._settings(), job, status, error=error, result=result
+                )
             self._unwritten.pop(job_id, None)
 
     async def look_for_stops(self) -> None:
@@ -280,7 +289,8 @@ class JobKeeper:
             if held.ending or held.job.job_id not in self.held:
                 continue  # it ended meanwhile
             if not ours:
-                LOGGER.error("job %s was closed by another process; ending it", held.job.job_id)
+                with reference.using(held.job.request_id):
+                    LOGGER.error("job %s was closed by another process", held.job.job_id)
                 held.lost = True
                 held.cancel("another process took over")
                 continue
@@ -289,10 +299,11 @@ class JobKeeper:
     async def sweep(self) -> None:
         """Close the jobs of processes that are gone."""
         for job in await asyncio.to_thread(storage_jobs.recover_expired, self._settings()):
-            LOGGER.warning(
-                "the %(kind)s of %(production_id)s was interrupted (%(job_id)s)",
-                {**job, "production_id": job["production_id"] or "the whole studio"},
-            )
+            with reference.using(job["request_id"] or ""):
+                LOGGER.warning(
+                    "the %(kind)s of %(production_id)s was interrupted (%(job_id)s)",
+                    {**job, "production_id": job["production_id"] or "the whole studio"},
+                )
 
     # --- shutting down --------------------------------------------------------
 
@@ -307,7 +318,8 @@ class JobKeeper:
         await self._wait_until_idle(SETTLE_S)
         for held in list(self.held.values()):
             # It did not end by itself; its open orders count at their estimate.
-            LOGGER.error("job %s did not stop in time", held.job.job_id)
+            with reference.using(held.job.request_id):
+                LOGGER.error("job %s did not stop in time", held.job.job_id)
             await self.end(held, "interrupted", SHUT_DOWN)
         try:
             await self.write_ends()

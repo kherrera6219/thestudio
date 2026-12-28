@@ -11,6 +11,7 @@ from shared_runtime import config
 from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.logging_config import configure_logging
+from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION
 
 from . import auth, caller, health, http_middleware, openapi_schema, settings
@@ -89,6 +90,7 @@ app.openapi = functools.partial(  # type: ignore[method-assign]  # FastAPI's doc
 )
 http_middleware.install(app)
 app.add_middleware(CutOffMiddleware)  # and once more around the others
+app.add_middleware(ReferenceMiddleware)  # around everything: every line has the number
 app.include_router(
     build_system_router(
         dependency_status_fn=lambda: health.dependency_status(app),

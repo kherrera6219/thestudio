@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Panel } from "../../components/panel";
 import { SystemMessage } from "../../components/status";
-import { getSettingsCheck, type SettingsCheck } from "../../lib/api-client";
+import { errorWords, getSettingsCheck, type SettingsCheck } from "../../lib/api-client";
 import { sentence } from "../../lib/settings-check";
 import { useLoadData } from "../../lib/use-load-data";
 
@@ -31,7 +31,7 @@ export function SettingsCheckPanel({ title }: { title: string }) {
       setCheck(await getSettingsCheck());
       setError(null);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "No answer from the studio.");
+      setError(errorWords(reason, "No answer from the studio."));
     }
   });
 

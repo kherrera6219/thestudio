@@ -1,7 +1,7 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.9
+Document version: 2.10
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, reviewers, and technical users
@@ -142,6 +142,18 @@ together stops at once and costs nothing to cut again.
 - **Settings → Your data** says what is stored where, what each AI provider gets and how to remove
   it.
 
+## Is everything all right?
+
+**Health** lists what needs you first, each with **What to do**, and below it everything that was
+checked: the services and their versions, disk space, backups and the restore test, work that failed
+or hangs, films close to their cap, and errors of the past day. It looks again every 10 seconds.
+
+- **In the desktop app** it names a part that stopped within half a minute, also when the whole
+  studio is down. A browser can only say that the studio does not answer; open the app's own
+  window on that PC to see which part it is.
+- **Reference:** every error ends with a number such as `k7f3-92qd-4m8x`. It finds that action in all
+  logs of the studio, so send it along when you ask for help. It says nothing about your film.
+
 ## Housekeeping
 
 - **Media cleanup** runs when you ask for it. `POST /v1/productions/{id}/cleanup` previews what
@@ -166,7 +178,16 @@ together stops at once and costs nothing to cut again.
   drive or in a synced folder, so that a broken PC does not take your films with it. The copy is not
   encrypted. How to use it on a new PC:
   [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md#on-a-new-pc-after-the-old-one-is-lost).
-- **Diagnostics:** **Settings → Maintenance** builds a diagnostics bundle. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
+- **Updates:** in the desktop app, **Settings → Updates** shows the version and whether there is a newer
+  one. Nothing is downloaded or installed before you say so, and the daily check can be switched off.
+  The studio copies its data before an update. If the new version does not start, the older one
+  comes back by itself.
+- **Windows notifications:** the desktop app tells you once when a service stops, the disk is nearly
+  full, a job fails, the last backup is old or a spending cap is nearly used. Click one to open the
+  page for it. **Settings → Windows notifications** switches them off.
+- **Support file:** **Settings → Support file → Make a support file** saves one file for someone who
+  helps you, and shows what is in it. It holds no keys, film titles, scripts, prompts or names, and
+  nothing is sent. The desktop app makes it also when the studio does not start. See [`../OPERATIONS_RUNBOOK.md`](../OPERATIONS_RUNBOOK.md) and
   [`../DEPLOYMENT_DR_PLAYBOOK.md`](../DEPLOYMENT_DR_PLAYBOOK.md).
 
 ## Who approved what

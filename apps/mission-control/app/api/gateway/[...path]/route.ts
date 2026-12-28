@@ -1,5 +1,7 @@
+import { REFERENCE_HEADER } from "../../../lib/reference";
 import { text } from "../../../lib/server/config";
 import { gatewayFetch, gaveUpWaiting } from "../../../lib/server/gateway-fetch";
+import { currentReference, kindOf, logLine, traced } from "../../../lib/server/log";
 import { readLimitedBody } from "../../../lib/server/limited-body";
 import { requireOperatorRequestSession } from "../../../lib/server/operator-session";
 import { getMissionVaultContext, getVaultSecret } from "../../../lib/server/vault";
@@ -58,7 +60,13 @@ function forwardedHeaders(request: Request): Headers {
   headers.delete("host");
   headers.delete("connection");
   headers.delete("content-length");
+  headers.set(REFERENCE_HEADER, currentReference());
   return headers;
+}
+
+/** The console's own answer when the gateway was not asked, or did not answer. */
+function refused(status: number, detail: string): Response {
+  return Response.json({ detail, request_id: currentReference() }, { status });
 }
 
 async function proxy(request: Request, context: RouteContext): Promise<Response> {
@@ -119,7 +127,7 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
       const text = decoder.decode(body);
       const parsed: unknown = JSON.parse(text);
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-        return Response.json({ detail: "Invalid JSON mission payload." }, { status: 400 });
+        return refused(400, "Invalid JSON mission payload.");
       }
       const payload = parsed as Record<string, unknown>;
 
@@ -135,8 +143,8 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
       const encoder = new TextEncoder();
       requestBody = encoder.encode(JSON.stringify(payload)).buffer;
     } catch (err) {
-      console.error("Failed to inject vault secrets in proxy route:", err);
-      return Response.json({ detail: "Invalid JSON mission payload." }, { status: 400 });
+      logLine("ERROR", "keys_not_added", { error: kindOf(err) });
+      return refused(400, "Invalid JSON mission payload.");
     }
   }
 
@@ -147,13 +155,13 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
     try {
       const parsed: unknown = JSON.parse(new TextDecoder("utf-8").decode(requestBody));
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-        return Response.json({ detail: "Invalid JSON payload." }, { status: 400 });
+        return refused(400, "Invalid JSON payload.");
       }
       const payload = parsed as Record<string, unknown>;
       payload.vault = await getMissionVaultContext();
       requestBody = new TextEncoder().encode(JSON.stringify(payload)).buffer;
     } catch {
-      return Response.json({ detail: "Invalid JSON payload." }, { status: 400 });
+      return refused(400, "Invalid JSON payload.");
     }
   }
 
@@ -161,10 +169,7 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
   try {
     resolvedUrl = targetUrl(path, request.url);
   } catch (err) {
-    return Response.json(
-      { detail: err instanceof Error ? err.message : "Invalid gateway proxy path." },
-      { status: 400 },
-    );
+    return refused(400, err instanceof Error ? err.message : "Invalid gateway proxy path.");
   }
 
   try {
@@ -211,45 +216,25 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
       headers: responseHeaders,
     });
   } catch (err) {
-    console.error("Gateway proxy request failed:", err);
+    logLine("ERROR", "gateway_failed", { error: kindOf(err) });
     if (gaveUpWaiting(err)) {
       // The gateway took the request, so the step goes on without us.
-      return Response.json(
-        {
-          detail:
-            "This step is taking longer than the console waits. The studio is still working on it: reload the page in a few minutes before you start it again.",
-        },
-        { status: 504 },
+      return refused(
+        504,
+        "This step is taking longer than the console waits. The studio is still working on it: reload the page in a few minutes before you start it again.",
       );
     }
     // The backend is unreachable (connection refused, DNS failure, timeout).
     // Report it as a genuine 503 so the client treats it as a service outage.
-    return Response.json(
-      {
-        detail:
-          "Local runtime gateway is unavailable. Start the runtime or update MISSION_API_BASE_URL to enable live data.",
-      },
-      { status: 503 },
+    return refused(
+      503,
+      "Local runtime gateway is unavailable. Start the runtime or update MISSION_API_BASE_URL to enable live data.",
     );
   }
 }
 
-export async function GET(request: Request, context: RouteContext) {
-  return proxy(request, context);
-}
-
-export async function POST(request: Request, context: RouteContext) {
-  return proxy(request, context);
-}
-
-export async function PUT(request: Request, context: RouteContext) {
-  return proxy(request, context);
-}
-
-export async function PATCH(request: Request, context: RouteContext) {
-  return proxy(request, context);
-}
-
-export async function DELETE(request: Request, context: RouteContext) {
-  return proxy(request, context);
-}
+export const GET = traced(proxy);
+export const POST = traced(proxy);
+export const PUT = traced(proxy);
+export const PATCH = traced(proxy);
+export const DELETE = traced(proxy);

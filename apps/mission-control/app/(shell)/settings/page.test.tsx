@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DialogProvider } from "../../components/dialog-provider";
-import type { BackupMirrorStatus } from "../../lib/electron-bridge";
+import type { BackupMirrorStatus, UpdateAction, UpdateStatus } from "../../lib/electron-bridge";
 import type { MediaCleanupPreview, SettingsCheck, StudioBackup, StudioBackups, StudioProviders, StudioUpkeep, UpkeepTask } from "../../lib/api-client";
 import { AT } from "../../lib/test/fixtures";
 import { later, refuse, serve, unreachable } from "../../lib/test/gateway";
@@ -232,7 +232,7 @@ describe("changing a key", () => {
     await userEvent.click(form.getByRole("checkbox", { name: "Apply this key to all 2 role slots" }));
     await userEvent.click(form.getByRole("button", { name: "Save" }));
     expect(await form.findByRole("alert")).toHaveTextContent(
-      "Saved the key to 1 of 2 role slots, then stopped: Disk full Save again to finish.",
+      "Saved the key to 1 of 2 role slots, then stopped: Disk full. Save again to finish. Reference:",
     );
     await userEvent.click(form.getByRole("button", { name: "Save" }));
     expect(await form.findByText("Saved the key to 2 role slots.")).toBeVisible();
@@ -353,7 +353,7 @@ describe("media providers", () => {
   it("says when they can't be read", async () => {
     settings({ "GET /v1/studio/providers": () => refuse(503, "Starting up") });
     expect(await screen.findByText("Media providers are unavailable")).toBeVisible();
-    expect(screen.getByText("Starting up")).toBeVisible();
+    expect(screen.getByText(/^Starting up\. Reference: \S+$/)).toBeVisible();
   });
 });
 
@@ -373,7 +373,7 @@ describe("backups", () => {
   it("makes a backup and shows when it is ready", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const running = { kind: "backup", status: "running", error: null, result: null } as const;
+    const running = { kind: "backup", status: "running", error: null, result: null, request_id: "" } as const;
     const server = settings({
       "POST /v1/maintenance/backup": () => {
         server.set("GET /v1/maintenance/backups", backups({ job: running }));
@@ -407,7 +407,7 @@ describe("backups", () => {
       "POST /v1/maintenance/restore": () => {
         server.set("GET /v1/maintenance/backups", {
           ...list,
-          job: { kind: "restore", status: "failed", error: "The file is damaged" },
+          job: { kind: "restore", status: "failed", error: "The file is damaged", request_id: "k7f3-92qd-4m8x" },
         });
         return {};
       },
@@ -424,14 +424,14 @@ describe("backups", () => {
 
     await userEvent.click(restore);
     await userEvent.click(screen.getByRole("button", { name: "Restore" }));
-    expect(await box.findByRole("alert")).toHaveTextContent("The restore did not workThe file is damaged");
+    expect(await box.findByRole("alert")).toHaveTextContent("The restore did not workThe file is damaged. Reference: k7f3-92qd-4m8x");
     expect(server.sent("POST /v1/maintenance/restore")).toEqual([{ name: "studio-before-update-9" }]);
   });
 
   it("says when backups can't be listed or started", async () => {
     const server = settings({ "GET /v1/maintenance/backups": () => refuse(503, "No backup folder") });
     const box = panel("Backups");
-    expect(await box.findByText("No backup folder")).toBeVisible();
+    expect(await box.findByText(/^No backup folder\. Reference: \S+$/)).toBeVisible();
     server.set("GET /v1/maintenance/backups", backups());
     server.set("POST /v1/maintenance/backup", () => refuse(409, "A production is running"));
     await userEvent.click(box.getByRole("button", { name: "Back up now" }));
@@ -475,7 +475,7 @@ describe("backups that make themselves", () => {
 
   it("shows an old backup, a failed test and what is tried again", async () => {
     settings({
-      "GET /v1/maintenance/backups": backups({ backups: [daily(50)], job: { kind: "backup", status: "finished", error: null, result: null } }),
+      "GET /v1/maintenance/backups": backups({ backups: [daily(50)], job: { kind: "backup", status: "finished", error: null, result: null, request_id: "" } }),
       "GET /v1/maintenance/upkeep": upkeep({
         waiting: true,
         tasks: [
@@ -500,7 +500,7 @@ describe("backups that make themselves", () => {
       "GET /v1/maintenance/backups": backups({ backups: [daily(3)] }),
       "POST /v1/maintenance/restore-test": () => {
         server.set("GET /v1/maintenance/backups", backups({
-          backups: [daily(3)], job: { kind: "restore_test", status: "finished", error: null, result: null },
+          backups: [daily(3)], job: { kind: "restore_test", status: "finished", error: null, result: null, request_id: "" },
         }));
         return {};
       },
@@ -526,6 +526,57 @@ describe("backups that make themselves", () => {
   });
 });
 
+describe("updates", () => {
+  const status = (over: Partial<UpdateStatus> = {}): UpdateStatus => ({
+    check: true, checkedAt: AT, state: "current", version: "2.4.0", release: true, newVersion: null, canInstall: false,
+    progress: null, error: null, ...over,
+  });
+  const desktop = (answers: Partial<Record<UpdateAction, () => Promise<UpdateStatus>>>) => {
+    const update = vi.fn((action: UpdateAction) => (answers[action] ?? answers.status!)());
+    window.electronAPI = { update, secondCopy: async () => null } as unknown as typeof window.electronAPI;
+    settings();
+    return { update, box: panel("Updates") };
+  };
+  afterEach(() => { delete window.electronAPI; });
+
+  it("leaves updates to the desktop app in a browser", async () => {
+    settings();
+    expect(await panel("Updates").findByText(/The desktop app looks for updates/)).toBeVisible();
+    expect(panel("Updates").queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("goes from an update to its download and its installation, each on its own button", async () => {
+    const found = { newVersion: "2.5.0", canInstall: true };
+    const { update, box } = desktop({
+      status: async () => status(),
+      check: async () => status({ ...found, state: "available" }),
+      download: async () => status({ ...found, state: "ready" }),
+      install: async () => status({ ...found, state: "ready", error: "The installer did not start: no" }),
+    });
+    expect(await box.findByText("Up to date")).toBeVisible();
+    await userEvent.click(box.getByRole("button", { name: "Check now" }));
+    expect(await box.findByText(/asked again before it is installed/)).toBeVisible();
+    await userEvent.click(box.getByRole("button", { name: "Download" }));
+    await userEvent.click(await box.findByRole("button", { name: "Install" }));
+    expect(await box.findByText(/The installer did not start/)).toBeVisible();
+    expect(update.mock.calls.flat().filter((action) => action !== "status")).toEqual(["check", "download", "install"]);
+  });
+
+  it("only links to an update it cannot check, and can be switched off", async () => {
+    const { update, box } = desktop({
+      status: async () => status({ state: "available", newVersion: "2.5.0", release: false }),
+      off: async () => status({ check: false }),
+    });
+    expect(await box.findByText(/cannot check whether it is genuine/)).toBeVisible();
+    expect(box.getByText(/Built on a PC from source/)).toBeVisible();
+    expect(box.queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
+    await userEvent.click(box.getByRole("button", { name: "See what is new" }));
+    expect(update).toHaveBeenCalledWith("page");
+    await userEvent.click(box.getByRole("checkbox", { name: "Look for a new version once a day" }));
+    await waitFor(() => expect(box.getByRole("checkbox")).not.toBeChecked());
+  });
+});
+
 describe("the second copy", () => {
   const status = (over: Partial<BackupMirrorStatus> = {}): BackupMirrorStatus => ({
     folder: null, state: "none", lastOkAt: null, newestAt: null, error: null, overdueDays: 0, declined: false,
@@ -533,7 +584,7 @@ describe("the second copy", () => {
   });
   const desktop = (answers: Record<string, () => Promise<BackupMirrorStatus>>) => {
     const secondCopy = vi.fn((action: string) => (answers[action] ?? answers.status)());
-    window.electronAPI = { getAppVersion: async () => "2.5.0", secondCopy } as unknown as typeof window.electronAPI;
+    window.electronAPI = { update: async () => null, secondCopy } as unknown as typeof window.electronAPI;
     settings();
     return secondCopy;
   };
@@ -684,41 +735,67 @@ describe("look and maintenance", () => {
     expect(window.localStorage.getItem("studio-theme")).toBe("dark");
   });
 
-  it("saves a diagnostic report, or says why not", async () => {
+  it("saves a report for support from the browser, or says why not", async () => {
     const files: string[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
       files.push(this.download);
     });
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }));
     const server = settings({ "POST /v1/maintenance/diagnostics": { name: "report-1" } });
-    const box = panel("Maintenance");
-    expect(box.queryByRole("button", { name: "Generate offline diagnostics" })).not.toBeInTheDocument();
-    await userEvent.click(box.getByRole("button", { name: "Export diagnostic bundle" }));
-    expect(await box.findByText("Saved report-1.json with your downloads.")).toBeVisible();
+    const box = panel("Support file");
+    expect(screen.queryByRole("heading", { name: "Windows notifications" })).not.toBeInTheDocument();
+    expect(box.getByText(/sent nowhere/)).toBeVisible();
+    await userEvent.click(box.getByRole("button", { name: "Make a support file" }));
+    expect(await box.findByText("report-1.json")).toBeVisible();
     expect(files).toEqual(["report-1.json"]);
     server.set("POST /v1/maintenance/diagnostics", () => refuse(500, null));
-    await userEvent.click(box.getByRole("button", { name: "Export diagnostic bundle" }));
+    await userEvent.click(box.getByRole("button", { name: "Make a support file" }));
     expect(await box.findByRole("alert")).toHaveTextContent("Service is temporarily unavailable.");
   });
 
   it("offers more in the desktop app", async () => {
     const openArtifactDir = vi.fn(async () => undefined);
-    const generateDiagnostics = vi.fn(async () => "C:\\Diagnostics");
+    const makeSupportFile = vi.fn(async () => ({
+      path: "C:\\Downloads\\theStudio support.zip",
+      contents: [
+        { name: "versions.json", about: "The versions", missing: null },
+        { name: "health.json", about: "The health checks", missing: "The studio's services did not answer." },
+      ],
+    }));
+    let told = true;
+    const notificationsEnabled = vi.fn(async (wanted?: boolean) => (told = wanted ?? told));
     window.electronAPI = {
-      getAppVersion: async () => "2.4.0",
+      update: async () => null,
       openArtifactDir,
-      generateDiagnostics,
+      makeSupportFile,
+      notificationsEnabled,
     } as unknown as typeof window.electronAPI;
     settings({ "GET /v1/maintenance/backups": backups({ backups: [saved()] }) });
-    expect(await screen.findByText("2.4.0")).toBeVisible();
     await userEvent.click(await screen.findByRole("button", { name: "Open the backup folder" }));
     expect(openArtifactDir).toHaveBeenCalledWith("C:\\Backups");
-    const offline = screen.getByRole("button", { name: "Generate offline diagnostics" });
-    await userEvent.click(offline);
-    expect(await screen.findByText("Offline diagnostics saved locally at: C:\\Diagnostics")).toBeVisible();
-    generateDiagnostics.mockRejectedValueOnce(new Error("Disk full"));
-    await userEvent.click(offline);
-    expect(await panel("Maintenance").findByRole("alert")).toHaveTextContent("Disk full");
+
+    const box = panel("Support file");
+    const make = box.getByRole("button", { name: "Make a support file" });
+    await userEvent.click(make);
+    expect(await box.findByText("C:\\Downloads\\theStudio support.zip")).toBeVisible();
+    const parts = within(box.getByRole("list", { name: "In the support file" })).getAllByRole("listitem");
+    expect(parts.map((part) => part.textContent)).toEqual([
+      "versions.jsonThe versions.", "health.jsonNot in it. The studio's services did not answer.",
+    ]);
+    await userEvent.click(box.getByRole("button", { name: "Open the folder" }));
+    expect(openArtifactDir).toHaveBeenLastCalledWith("C:\\Downloads\\theStudio support.zip");
+    makeSupportFile.mockRejectedValueOnce(new Error("Error invoking remote method 'diagnostics:generate': Error: Disk full"));
+    await userEvent.click(make);
+    expect(await box.findByRole("alert")).toHaveTextContent(/Disk full$/);
+
+    const choice = screen.getByRole("checkbox", { name: "Tell me about trouble" });
+    expect(choice).toBeChecked();
+    await userEvent.click(choice);
+    expect(choice).not.toBeChecked();
+    expect(notificationsEnabled).toHaveBeenLastCalledWith(false);
+    notificationsEnabled.mockRejectedValueOnce("no");
+    await userEvent.click(choice);
+    expect(await panel("Windows notifications").findByRole("alert")).toHaveTextContent("That did not work.");
   });
 
   function saved(): StudioBackup {
@@ -787,6 +864,6 @@ describe("settings check", () => {
 
   it("says why it could not check", async () => {
     settings({ "GET /v1/operations/settings": () => refuse(500, "The gateway is restarting") });
-    expect(await screen.findByText("The gateway is restarting")).toBeVisible();
+    expect(await screen.findByText(/^The gateway is restarting\. Reference: \S+$/)).toBeVisible();
   });
 });

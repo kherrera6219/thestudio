@@ -1,7 +1,7 @@
 # Operations Runbook
 
 Document number: TS-5.01
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and on-call responders
@@ -32,6 +32,21 @@ Host ports bind to `127.0.0.1` over plain HTTP; TLS is used between the services
 data stores. Open the console at `http://localhost:3200`. The orchestrator's `/health`
 reports Postgres, Redis, object store, Jaeger and protocol bus readiness,
 provider preflight, and how many of the 38 roles have a heartbeat.
+
+**Health** in the console shows the same in plain words, each problem with what to do. In the
+desktop app it also asks Docker (`electron/service-health.ts`), so it works with every service
+down. The same list as JSON: `GET /v1/operations/health`.
+
+### From a reference number to the cause
+
+Every error in the console ends with a reference, such as `k7f3-92qd-4m8x`. All log lines of that
+action, its job and its renders carry it, in every service:
+
+```bash
+docker compose --env-file .env -f deploy/docker-compose.yaml logs | grep k7f3-92qd-4m8x
+```
+
+It is also in the activity log (`detail.request_id`) and in `studio_jobs.request_id`.
 
 ## Production smoke test (no spend)
 
@@ -89,6 +104,10 @@ More in [runbooks/protocol_bus_incident_runbook.md](runbooks/protocol_bus_incide
 make monitor-up      # Prometheus 9090, Grafana 3001, Loki 3101, Alertmanager 9093, Jaeger 16786
 make monitor-down
 ```
+
+Alertmanager exits with the reason in its log until `PAGER_WEBHOOK_URL` in `.env` is a real address
+that takes a webhook. `docker compose -f deploy/docker-compose.monitoring.yaml ps -a` shows it. The rest
+of the monitoring and the studio itself run without it.
 
 The monitoring stack joins the app's network `thestudio_hgr-network`. If the app runs
 from the desktop installer (project `thestudio-app`), change the external network name in
@@ -223,7 +242,8 @@ finished films can be cleaned up on a timer, and only after a person has switche
 media and the stored provider keys. Only use it on purpose.
 
 1. Restart: `make down && make up`.
-2. After changing TLS material: `make tls-certs && make down && make up`.
+2. After changing TLS material: `make tls-certs && make down && make up`. The desktop app renews
+   its own certificates.
 3. Migration or database errors: `docker compose ... logs orchestrator --tail 200` and
    `docker compose ... logs postgres --tail 200`. A changed checksum on an applied migration
    stops startup; restore the original file. So does data made by a newer version (install
@@ -251,8 +271,8 @@ and 4 weekly backups, and tests a restore every week. **Settings → Backups** s
 and brings a backup back; the desktop app also keeps a second copy on another drive. What it did
 and when it tries again is in the table `studio_upkeep` and in the orchestrator's log. An update that changes the database first saves it
 there as `studio-before-update-…`; the update waits when that folder can't be written.
-Restoring never lowers the spend counted this month. **Settings → Maintenance** builds a sanitized
-diagnostics bundle.
+Restoring never lowers the spend counted this month. **Settings → Support file** makes a
+file for someone who helps, without private data ([ELECTRON_INSTALLER.md](ELECTRON_INSTALLER.md)).
 
 ## Optional data plane
 
@@ -289,6 +309,7 @@ gated by two GitHub Environments, configured once under **Settings → Environme
 | Environment | Job | Purpose | Configuration |
 |---|---|---|---|
 | `staging` | `staging-validation` | Checks the tag and signing before anything is published | Optional reviewers or wait timer |
-| `production` | `release` | Builds and publishes the Windows installer | At least one required reviewer; code-signing secrets `CSC_LINK`, `CSC_KEY_PASSWORD` |
+| `production` | `installer` | Builds the Windows installer; nothing is published yet | At least one required reviewer; code-signing secrets `CSC_LINK`, `CSC_KEY_PASSWORD` |
+| `production` | `publish` | Names the images and publishes the release, after the installer was tested on Windows | The same reviewers; `UPDATE_SIGNING_KEY` ([how to make it](ELECTRON_INSTALLER.md#the-update-key)) |
 
 Until reviewers are added the environments exist but don't gate anything.

@@ -17,8 +17,12 @@ import { contextBridge, ipcRenderer } from "electron";
 import {
   IPC_CHANNELS,
   type BackupMirrorStatus,
+  type PcHealth,
   type SecondCopyAction,
+  type SupportFileResult,
   type ExportRequest,
+  type UpdateAction,
+  type UpdateStatus,
   type VideoFileRequest,
   type VideoFileResult,
 } from "../app/lib/electron-bridge";
@@ -55,9 +59,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   showSaveDialog: (options: object): Promise<string | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.FS_SHOW_SAVE, options),
 
-  // ── 7D: App version (auto-update disabled; manual installer updates only) ─
+  // ── 7D: App version and updates ─────────────────────────────────────────
   getAppVersion: (): Promise<string> =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATER_GET_VERSION),
+
+  update: (action: UpdateAction): Promise<UpdateStatus> =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATER_ACT, action),
 
   // ── 7F: Shell — open artifact directory ─────────────────────────────────
   openArtifactDir: (dirPath: string): Promise<void> =>
@@ -77,11 +84,25 @@ contextBridge.exposeInMainWorld("electronAPI", {
   secondCopy: (action: SecondCopyAction): Promise<BackupMirrorStatus> =>
     ipcRenderer.invoke(IPC_CHANNELS.BACKUP_SECOND_COPY, action),
 
+  // ── Health ────────────────────────────────────────────────────────────
+  pcHealth: (): Promise<PcHealth> =>
+    ipcRenderer.invoke(IPC_CHANNELS.HEALTH_PC),
+
   // ── Misc ──────────────────────────────────────────────────────────────
   getPlatform: (): Promise<"darwin" | "win32" | "linux"> =>
     ipcRenderer.invoke(IPC_CHANNELS.APP_PLATFORM),
 
-  // ── A9: Offline diagnostics bundle ──────────────────────────────────────
-  generateDiagnostics: (): Promise<string> =>
+  // ── A9: The support file ────────────────────────────────────────────────
+  makeSupportFile: (): Promise<SupportFileResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.DIAGNOSTICS_GENERATE),
+
+  // ── Windows notifications ─────────────────────────────────────────────
+  notificationsEnabled: (enabled?: boolean): Promise<boolean> =>
+    ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATIONS, enabled),
+
+  onNavigate: (cb: (route: string) => void): (() => void) => {
+    const handler = (_: unknown, route: string) => cb(route);
+    ipcRenderer.on(IPC_CHANNELS.NAVIGATE, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.NAVIGATE, handler);
+  },
 });

@@ -11,7 +11,6 @@ import {
   derOid,
   derSequence,
   derTlv,
-  notAfter,
   signX509Certificate,
 } from "./x509";
 
@@ -22,7 +21,8 @@ import {
 // <base>.key) with matching CN/SAN/validity so the bundled Redis/Postgres
 // images' TLS-only configs accept the connection.
 
-const CERT_DAYS = 825;
+export const CERT_DAYS = 825;
+const DAY_MS = 86_400_000;
 const KEY_BITS = 2048;
 
 export type CertBundle = {
@@ -49,13 +49,17 @@ function buildSubjectAltNameExtension(
 
 /** Generate a self-signed CA plus a leaf certificate signed by it, matching
  * generate_dev_tls_certs.sh's generate_bundle() (CN, CA name, SAN list). */
-function generateBundle(options: {
-  commonName: string;
-  caName: string;
-  sans: Array<{ type: "DNS" | "IP"; value: string }>;
-}): CertBundle {
-  const now = new Date();
-  const validUntil = notAfter(CERT_DAYS);
+function generateBundle(
+  options: {
+    commonName: string;
+    caName: string;
+    sans: Array<{ type: "DNS" | "IP"; value: string }>;
+  },
+  at: number,
+): CertBundle {
+  // A day early: the clock inside Docker can be behind the PC's after it slept.
+  const now = new Date(at - DAY_MS);
+  const validUntil = new Date(at + CERT_DAYS * DAY_MS);
 
   const caKeys = crypto.generateKeyPairSync("rsa", { modulusLength: KEY_BITS });
   const caExtensions = [
@@ -113,18 +117,54 @@ function generateBundle(options: {
   };
 }
 
-function writeBundle(dir: string, base: string, bundle: CertBundle): void {
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "ca.crt"), bundle.caCertPem, { mode: 0o644 });
-  fs.writeFileSync(path.join(dir, `${base}.crt`), bundle.certPem, { mode: 0o644 });
-  fs.writeFileSync(path.join(dir, `${base}.key`), bundle.keyPem, { mode: 0o600 });
+export type TlsServer = "postgres" | "redis";
+
+/** The two servers with a certificate of their own, and where its files are. */
+export const TLS_BUNDLES = [
+  { service: "postgres", dir: "postgres-certs", base: "server", caName: "theStudio Postgres Dev CA" },
+  { service: "redis", dir: "redis-certs", base: "redis", caName: "theStudio Redis Dev CA" },
+] as const satisfies ReadonlyArray<{ service: TlsServer; dir: string; base: string; caName: string }>;
+export type TlsBundle = (typeof TLS_BUNDLES)[number];
+
+/** Replaces a file in one step, so that nobody ever reads half of it. */
+export function replaceFile(file: string, text: string, mode: number): void {
+  const partial = `${file}.partial`;
+  fs.writeFileSync(partial, text, { mode, flush: true });
+  fs.renameSync(partial, file);
 }
 
-function bundleExists(dir: string, base: string): boolean {
-  return (
-    fs.existsSync(path.join(dir, "ca.crt")) &&
-    fs.existsSync(path.join(dir, `${base}.crt`)) &&
-    fs.existsSync(path.join(dir, `${base}.key`))
+export function writeBundle(root: string, { dir, base }: TlsBundle, bundle: CertBundle): void {
+  const folder = path.join(root, dir);
+  fs.mkdirSync(folder, { recursive: true });
+  replaceFile(path.join(folder, "ca.crt"), bundle.caCertPem, 0o644);
+  replaceFile(path.join(folder, `${base}.key`), bundle.keyPem, 0o600);
+  replaceFile(path.join(folder, `${base}.crt`), bundle.certPem, 0o644);
+}
+
+/** A certificate with its key and authority; null when a file is missing or they don't fit. */
+export function readBundle(root: string, { dir, base }: TlsBundle): CertBundle | null {
+  try {
+    const read = (name: string) => fs.readFileSync(path.join(root, dir, name), "utf-8");
+    const bundle = { caCertPem: read("ca.crt"), certPem: read(`${base}.crt`), keyPem: read(`${base}.key`) };
+    const leaf = new crypto.X509Certificate(bundle.certPem);
+    return leaf.checkPrivateKey(crypto.createPrivateKey(bundle.keyPem)) ? bundle : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createTlsBundle({ service, caName }: TlsBundle, now: number): CertBundle {
+  return generateBundle(
+    {
+      commonName: service,
+      caName,
+      sans: [
+        { type: "DNS", value: service },
+        { type: "DNS", value: "localhost" },
+        { type: "IP", value: "127.0.0.1" },
+      ],
+    },
+    now,
   );
 }
 
@@ -132,45 +172,24 @@ function bundleExists(dir: string, base: string): boolean {
  * already exist. Mirrors generate_dev_tls_certs.sh's postgres-certs/
  * redis-certs layout so the bundled compose volume mounts resolve the same
  * way regardless of whether certs came from the shell script (dev) or here
- * (packaged installer). */
-export function ensureTlsCertificates(certsRoot: string): void {
+ * (packaged installer). tls-renewal.ts replaces them before they expire. */
+export function ensureTlsCertificates(certsRoot: string, now = Date.now()): void {
   fs.mkdirSync(certsRoot, { recursive: true, mode: 0o700 });
-  const postgresDir = path.join(certsRoot, "postgres-certs");
-  const redisDir = path.join(certsRoot, "redis-certs");
-
-  if (!bundleExists(postgresDir, "server")) {
-    const bundle = generateBundle({
-      commonName: "postgres",
-      caName: "theStudio Postgres Dev CA",
-      sans: [
-        { type: "DNS", value: "postgres" },
-        { type: "DNS", value: "localhost" },
-        { type: "IP", value: "127.0.0.1" },
-      ],
-    });
-    writeBundle(postgresDir, "server", bundle);
-  }
-
-  if (!bundleExists(redisDir, "redis")) {
-    const bundle = generateBundle({
-      commonName: "redis",
-      caName: "theStudio Redis Dev CA",
-      sans: [
-        { type: "DNS", value: "redis" },
-        { type: "DNS", value: "localhost" },
-        { type: "IP", value: "127.0.0.1" },
-      ],
-    });
-    writeBundle(redisDir, "redis", bundle);
+  for (const bundle of TLS_BUNDLES) {
+    if (!readBundle(certsRoot, bundle)) writeBundle(certsRoot, bundle, createTlsBundle(bundle, now));
   }
 }
 
 /** Keep TLS writes out of the application bundle, including machine-wide installs. */
 export function desktopTlsMounts(userData: string) {
-  const root = path.join(userData, "tls");
+  const root = tlsRoot(userData);
   ensureTlsCertificates(root);
   return {
     FACTORY_REDIS_CERTS: path.join(root, "redis-certs").replaceAll("\\", "/"),
     FACTORY_POSTGRES_CERTS: path.join(root, "postgres-certs").replaceAll("\\", "/"),
   };
+}
+
+export function tlsRoot(userData: string): string {
+  return path.join(userData, "tls");
 }

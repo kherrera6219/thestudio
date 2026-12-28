@@ -256,6 +256,7 @@ describe("changes from the notes", () => {
     error,
     at: AT,
     asked: { text, picked: false },
+    request_id: "k7f3-92qd-4m8x",
   });
   const sentBack = masters([master("m1")], { status: "in_production" });
 

@@ -71,9 +71,6 @@
        "circuit_state": "string",
        "consecutive_failures": "number",
        "error_count": "number",
-       "models": {
-        "$each": "number"
-       },
        "p95_latency_ms": "number",
        "success_rate": "number"
       }

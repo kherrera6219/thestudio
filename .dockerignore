@@ -1,58 +1,43 @@
-.git
-.github
-.pytest_cache
-.ruff_cache
-coverage.xml
+# What a service image is built from, and nothing else: a new folder in the repository stays out
+# until it is named here. Checked by tests/scripts/test_build_context.py.
+*
+!protocol
+!schemas
+!services
+!shared_runtime
 
-# Python artifacts
-**/__pycache__/
+# Never, also inside those folders.
+**/__pycache__
 **/*.py[cod]
-**/*.pyo
-**/*.pyd
-**/.mypy_cache/
-**/.pytest_cache/
-
-# Node artifacts
-**/node_modules/
-**/.next/
-**/dist/
-**/npm-debug.log
-**/yarn-error.log
-
-# Local env and OS files
-.env
-.env.*
-!.env.example
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/.venv
+**/venv
+**/*.egg-info
+**/.git
+**/node_modules
+**/.next
+**/dist
+**/build
+**/backups
+**/reports
+**/output
+**/test-results
+**/playwright-report
+**/coverage
+**/coverage.xml
+**/.coverage*
+**/htmlcov
+**/*.log
+**/*.tmp
 **/.DS_Store
 **/Thumbs.db
 
-# Local backups and generated reports
-backups/
-reports/
-
-# Secrets and certificates (never in image)
+# Secrets and certificates.
+**/.env
+**/.env.*
 **/*.pem
 **/*.key
 **/*.crt
-**/secrets/
-
-# Virtual environments
-**/.venv/
-**/venv/
-**/*.egg-info/
-
-# Test outputs and CI tooling
-**/coverage/
-**/htmlcov/
-**/tests/load/
-**/tests/security/
-
-# Documentation source
-docs/
-
-# Editor artefacts
-.idea/
-.vscode/
-**/*.swp
-**/*.log
-**/*.tmp
+**/secrets

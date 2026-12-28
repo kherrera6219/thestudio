@@ -509,6 +509,30 @@ def production_budget(settings: Settings, production_id: str) -> dict[str, Any]:
     }
 
 
+def near_caps(settings: Settings, share: float) -> list[dict[str, Any]]:
+    """The unfinished productions that have spent or set aside ``share`` of their cap."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT p.production_id, p.cost_cap_usd, p.cost_actual_usd + COALESCE(held.usd, 0)
+            FROM productions p
+            LEFT JOIN (
+                SELECT production_id, SUM(amount_usd) AS usd FROM studio_spend_reservations
+                WHERE status = 'reserved' GROUP BY production_id
+            ) held USING (production_id)
+            WHERE p.deleted_at IS NULL AND p.status NOT IN ('delivered', 'cancelled')
+              AND p.cost_cap_usd > 0
+              AND p.cost_actual_usd + COALESCE(held.usd, 0) >= %s * p.cost_cap_usd
+            ORDER BY p.updated_at DESC LIMIT 50
+            """,
+            (share,),
+        )
+        return [
+            {"production_id": row[0], "cap_usd": _num(row[1]), "committed_usd": _num(row[2])}
+            for row in cur.fetchall()
+        ]
+
+
 def production_costs(settings: Settings, production_id: str) -> list[dict[str, Any]]:
     """Every charge for a production, oldest first; what was released cost nothing."""
     with get_connection() as conn, conn.cursor() as cur:

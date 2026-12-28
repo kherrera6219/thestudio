@@ -27,6 +27,8 @@ export type TrayActions = {
 export type TrayController = {
   setHealth: (health: FactoryHealth) => void;
   setBusy: (busy: string | null) => void;
+  /** Whether the studio is being started, stopped or updated. */
+  isBusy: () => boolean;
   refresh: () => void;
   destroy: () => void;
 };
@@ -113,6 +115,7 @@ export function setupTray(actions: TrayActions): TrayController {
       busy = next;
       refresh();
     },
+    isBusy: () => busy !== null,
     refresh,
     destroy: () => tray.destroy(),
   };

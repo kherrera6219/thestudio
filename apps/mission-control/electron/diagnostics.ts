@@ -1,11 +1,23 @@
-// A8 + A9 — Crash handling and offline diagnostics (Local-First Error Handling
-// Standard §17, §18). Everything here is fully offline and secret-free: nothing is
-// ever uploaded, and environment values / document contents are never written.
+// A8 — Crash handling (Local-First Error Handling Standard §17). Everything here is
+// offline: nothing is ever uploaded, and keys, passwords and names are masked before
+// they are written. The file for support is made in support-file.ts.
 
 import { app, dialog } from "electron";
 import { execSync } from "child_process";
-import { mkdirSync, writeFileSync, readFileSync, existsSync, renameSync } from "fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
 import path from "path";
+
+/** Set when the handlers are installed, before anything can go wrong. */
+let mask = (text: string): string => text;
+const TEXT_CHARS = 4000;
+
+/** Masks every text in a report, and cuts what is far too long. */
+function clean(value: unknown): unknown {
+  if (typeof value === "string") return mask(value.slice(0, TEXT_CHARS));
+  if (Array.isArray(value)) return value.map(clean);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, clean(inner)]));
+}
 
 // %LOCALAPPDATA%\theStudio\Diagnostics on Windows (app.getPath("userData")
 // resolves under %APPDATA%/%LOCALAPPDATA% per Electron platform conventions).
@@ -42,7 +54,7 @@ function baseDiagnostics(): Record<string, unknown> {
 
 function atomicWriteJson(filePath: string, obj: unknown): void {
   const tmp = `${filePath}.tmp`;
-  writeFileSync(tmp, JSON.stringify(obj, null, 2) + "\n", { encoding: "utf-8" });
+  writeFileSync(tmp, JSON.stringify(clean(obj), null, 2) + "\n", { encoding: "utf-8" });
   // fs.renameSync is atomic on the same volume (POSIX + NTFS).
   renameSync(tmp, filePath);
 }
@@ -60,7 +72,6 @@ function writeCrashReport(kind: string, error: unknown): string {
     crash_kind: kind,
     error_name: err.name,
     error_message: err.message,
-    // Stack frames can contain file paths but not secrets; keep them for debugging.
     stack: (err.stack ?? "").split("\n").slice(0, 40),
   };
   try {
@@ -96,8 +107,10 @@ export function recordProcessIncident(kind: string, details: Record<string, unkn
  * A8 — Install application-boundary handlers for uncaught exceptions and unhandled
  * promise rejections. Saves a local crash report and offers the user a safe restart.
  */
-export function installCrashHandlers(): void {
+export function installCrashHandlers(given: { mask: (text: string) => string; log: (line: string) => void }): void {
+  mask = given.mask;
   const handle = (kind: string) => (error: unknown) => {
+    given.log(`${kind}: ${error instanceof Error ? error.message : String(error)}`);
     const reportPath = writeCrashReport(kind, error);
     try {
       const choice = dialog.showMessageBoxSync({
@@ -125,45 +138,10 @@ export function installCrashHandlers(): void {
   process.on("unhandledRejection", handle("unhandledRejection"));
 }
 
-/**
- * A9 — Generate the offline diagnostics bundle: the standard artifacts under the
- * local Diagnostics folder. Returns the folder path. Fully offline, secret-free.
- */
-export function generateDiagnostics(): string {
-  const dir = diagnosticsDir();
-
-  atomicWriteJson(path.join(dir, "diagnostics.json"), baseDiagnostics());
-
-  // integrity-report.json — placeholder structure the backend can populate later.
-  atomicWriteJson(path.join(dir, "integrity-report.json"), {
-    generated_at: new Date().toISOString(),
-    checks: [],
-    note: "Integrity checks are recorded by the orchestrator audit pipeline.",
-  });
-
-  // Ensure the expected log files exist (empty if the app hasn't written them yet)
-  // so the bundle always contains the standard set named by §18.
-  for (const name of ["application.log", "security.log", "audit.log"]) {
-    const p = path.join(dir, name);
-    if (!existsSync(p)) {
-      writeFileSync(p, "", { encoding: "utf-8" });
-    }
-  }
-
-  // crash-report.json is written on demand by the crash handler; reference it.
-  const crashPath = path.join(dir, "crash-report.json");
-  if (!existsSync(crashPath)) {
-    atomicWriteJson(crashPath, { generated_at: new Date().toISOString(), crashes: "none" });
-  } else {
-    // touch-read to confirm readability; ignore content.
-    try {
-      readFileSync(crashPath, "utf-8");
-    } catch {
-      /* ignore */
-    }
-  }
-
-  return dir;
+/** The text of the last crash report; null when the app never crashed. */
+export function lastCrashReport(): string | null {
+  const file = path.join(diagnosticsDir(), "crash-report.json");
+  return existsSync(file) ? readFileSync(file, "utf-8") : null;
 }
 
 export type DockerPreflightResult = {

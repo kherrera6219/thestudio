@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.13
+Document version: 2.14
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -13,7 +13,7 @@ The orchestrator modules outside the studio layer and storage. The studio layer 
 
 ## `migrations.py` and `migrations/`
 
-Plain SQL migrations, `V001_…sql` to `V028_…sql`, applied in version order at startup by
+Plain SQL migrations, `V001_…sql` to `V029_…sql`, applied in version order at startup by
 `apply_migrations(settings, connect=…)` (called from `storage_core.ensure_db_schema`):
 
 1. Connect straight to PostgreSQL (`MIGRATION_POSTGRES_URL`), not through PgBouncer.
@@ -131,11 +131,25 @@ name, checks it and drops it. Databases left over from a crash are dropped by th
 
 The second copy is the desktop app's: `apps/mission-control/electron/backup-mirror.ts`.
 
+## `studio_health.py`
+
+The orchestrator's items for the Health page. It measures nothing itself: services come from the
+checks behind `/readyz`, backups from the upkeep's record and the backup folder, work from
+`storage_jobs.needing_attention`, spending from `storage_spend.near_caps`. Each part has 3 seconds and
+fails alone, as "can't be checked". The gateway (`api_gateway/studio_health.py`) adds itself and the
+errors, and answers alone while the orchestrator is away.
+
+## `own_calls.py`
+
+`calling` gives the headers for a call to one of the studio's own services: its key, the trace and
+the reference number. Calls to AI providers never use it.
+
 ## `system_maintenance.py`
 
 `diagnostic_report` behind `/internal/maintenance/diagnostics` (and the console's
-**Settings → Maintenance**, which saves it as a file): settings without secrets, the state
-of the database and of the model providers.
+**Settings → Support file**): the state of the database and of the model providers, and how each
+setting is set. A value is told only when the studio defines the possible ones
+(`config.for_support`); of anything a person typed it only says that it is set.
 
 ## `orchestrator_metrics.py`, `data_plane_metrics.py`, `tracing.py`
 
@@ -149,6 +163,10 @@ Shared by the Python services: `agent_auth.py` and `agent_keys.py` (per-role ser
 `crypto_keystore.py` and `crypto_signing.py` (signing keys), `errors.py` (`FactoryError`
 and severities), `logging_config.py`, `pii_guard.py`, `prompt_guard.py`, `protocol.py`,
 `atomic_io.py` and `trace_context.py` (carries trace ids inside bus messages).
+
+Finding things again: `reference.py` holds the reference number of the request or job,
+`recent_errors.py` counts errors and keeps their numbers but never their text, and
+`health_items.py` has the words of the Health page.
 
 Settings: `settings_catalog.py` defines every one, `config.py` reads and checks them,
 `environments.py` names the four places the studio runs, `flags.py` lists the temporary switches

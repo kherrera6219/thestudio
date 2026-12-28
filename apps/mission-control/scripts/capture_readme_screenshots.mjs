@@ -30,6 +30,7 @@ const PAGES = [
   ["06-alerts", "/alerts", "System alerts and health events"],
   ["07-databases", "/databases", "Database health and diagnostics"],
   ["08-audit-log", "/audit", "Chronological system activity"],
+  ["11-health", "/health", "What runs, what is wrong and what to do"],
   ["09-settings", "/settings", "Local runtime and integration controls"],
 ];
 

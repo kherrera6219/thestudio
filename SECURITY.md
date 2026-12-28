@@ -1,7 +1,7 @@
 # Security Policy
 
 Document number: TS-7.01
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -110,7 +110,9 @@ Release promotion also depends on signed provenance and policy evaluation; see
 
 ### Network Security
 
-- TLS on Redis and PostgreSQL connections.
+- TLS on Redis and PostgreSQL connections. The desktop app renews its certificates by itself.
+- The support file is built from an allow-list, and a test plants private data in every source of it
+  (`apps/mission-control/electron/support-file.test.ts`).
 - The console (3200) and the gateway (8200) are the only open ports; `docker-compose.ports.yaml`
   opens the internal services for development. Host ports bind to `127.0.0.1` only. CORS is limited to `CORS_ALLOW_ORIGINS` (default
   `http://localhost:3200`).

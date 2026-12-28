@@ -8,12 +8,13 @@ import {
   isOperatorSessionBypassed,
   verifyOperatorAdminKey,
 } from "../../../lib/server/operator-session";
+import { traced } from "../../../lib/server/log";
 import { clearWrongKeys, recordWrongKey, unlockWaitSeconds } from "../../../lib/server/unlock-limit";
 import { parseJsonObject } from "../../../lib/server/request-validation";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function unlock(request: Request) {
   // Dev bypass — auto-issue a session without requiring an admin key.
   if (isOperatorSessionBypassed()) {
     const response = NextResponse.json({
@@ -64,3 +65,5 @@ export async function POST(request: Request) {
   attachOperatorSessionCookie(response);
   return response;
 }
+
+export const POST = traced(unlock);

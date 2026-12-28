@@ -109,10 +109,12 @@ CORS_ALLOW_HEADERS = [
     "Idempotency-Key",
     "Prefer",
     "X-API-Key",
+    "X-Request-Id",
 ]
 CORS_EXPOSE_HEADERS = [
     "Idempotency-Replayed",
     "Retry-After",
+    "X-Correlation-Id",
     "X-RateLimit-Limit",
     "X-RateLimit-Remaining",
     "X-Trace-Id",

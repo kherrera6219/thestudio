@@ -19,6 +19,29 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.24 | 2026-12-26 | CHANGELOG.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew; Phase 7: Updates with a way back, image fingerprints, signed update notice, release candidates |
+| TS-6.02 | 2.15 | 2026-12-26 | AGENTS.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |
+| TS-3.03 | 2.13 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |
+| TS-4.03 | 2.14 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |
+| TS-5.01 | 2.7 | 2026-12-26 | docs/OPERATIONS_RUNBOOK.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew; Phase 7: The jobs behind the production environment |
+| TS-5.03 | 2.6 | 2026-12-26 | docs/OBSERVABILITY_STACK.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address |
+| TS-4.11 | 2.2 | 2026-12-26 | docs/TRACING.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address |
+| TS-4.02 | 2.10 | 2026-12-26 | docs/STORAGE_LAYER.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address |
+| TS-2.01 | 2.16 | 2026-12-26 | docs/ARCHITECTURE.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address |
+| TS-4.01 | 2.12 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address |
+| TS-3.01 | 2.4 | 2026-12-26 | docs/API_INTEGRATION_GUIDE.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address |
+| TS-3.02 | 2.3 | 2026-12-26 | docs/api/README.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address |
+| TS-2.02 | 2.6 | 2026-12-26 | docs/ARCHITECTURE_DATA_FLOWS.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address |
+| TS-1.10 | 2.10 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew; Phase 7: Updates in the desktop app |
+| TS-3.04 | 3.1 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address |
+| TS-7.01 | 2.5 | 2026-12-26 | SECURITY.md | Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |
+| TS-8.01 | 2.5 | 2026-12-26 | docs/PRIVACY_POLICY.md | Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew; Phase 7: Updates in the desktop app |
+| TS-1.08 | 2.2 | 2026-12-26 | docs/setup/07-verification-gates-and-troubleshooting.md | Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |
+| TS-1.07 | 2.4 | 2026-12-26 | docs/setup/06-windows-desktop-build-and-install.md | Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew; Phase 7: Install over the older version, never uninstall first |
+| TS-1.04 | 2.2 | 2026-12-26 | docs/setup/03-tls-certificates.md | Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |
+| TS-1.11 | 2.10 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew; Phase 7: Updates with a way back, image fingerprints, signed update notice, release candidates |
+| TS-1.14 | 2.0 | 2026-12-26 | docs/WINDOWS_RELEASE_CHECKLIST.md | Phase 7: New: what to check on a real PC before a release |
+| TS-6.05 | 2.8 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Phase 7: Windows installer check, image size limit, publishing last |
 | TS-3.02 | 2.2 | 2026-12-26 | docs/api/README.md | Phase 6: What counts as a break, how old ways are retired |
 | TS-3.01 | 2.3 | 2026-12-26 | docs/API_INTEGRATION_GUIDE.md | Phase 6: Error format, what can change; Phase 6: repeated requests (V028) and slow steps that go on without the page |
 | TS-3.03 | 2.12 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 6: Where answers and errors are described; Phase 6: repeated requests (V028) and slow steps that go on without the page; Phase 6: Settings check route |

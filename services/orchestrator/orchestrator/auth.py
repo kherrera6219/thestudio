@@ -88,9 +88,6 @@ def require_roles(
         key_id: str | None = Header(
             default=None, alias=identity.KEY_ID_HEADER, include_in_schema=False
         ),
-        request_id: str | None = Header(
-            default=None, alias=identity.REQUEST_ID_HEADER, include_in_schema=False
-        ),
     ) -> AuthContext:
         if not x_api_key:
             raise ApiProblem(401, "x-api-key header is required", code="key_missing")
@@ -104,7 +101,6 @@ def require_roles(
 
         named = identity.actor_from_headers(_text(actor_name), _text(key_id))
         storage_audit.current_actor.set(_actor(settings, x_api_key, named))
-        storage_audit.current_request_id.set(identity.clean_request_id(_text(request_id)))
         return AuthContext(api_key=x_api_key, roles=roles)
 
     return _dependency

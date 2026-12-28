@@ -30,7 +30,7 @@ TOOLS: Final = "tools"
 SERVICES: Final = (ORCHESTRATOR, GATEWAY, BUS, WORKER, DASHBOARD, CONSOLE, DESKTOP, COMPOSE, TOOLS)
 
 _PYTHON: Final = (ORCHESTRATOR, GATEWAY, BUS, WORKER, DASHBOARD)
-_LOGGING: Final = (ORCHESTRATOR, GATEWAY, BUS, DASHBOARD)
+_TRACING: Final = (ORCHESTRATOR, GATEWAY, BUS, DASHBOARD)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1526,23 +1526,23 @@ _ALL: Final[tuple[tuple[Setting, ...], ...]] = (
             "choice",
             "INFO",
             "The request log and the activity log's own lines are written at every level",
-            *_LOGGING,
+            *_PYTHON,
             choices=("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"),
         ),
-        _s("LOG_FORMAT", "choice", "plain", "Log lines", *_LOGGING, choices=("plain", "json")),
+        _s("LOG_FORMAT", "choice", "plain", "Log lines", *_PYTHON, choices=("plain", "json")),
         _s(
             "OTEL_TRACING_ENABLED",
             "bool",
             "on",
             "Tracing to Jaeger; see [TRACING.md](TRACING.md)",
-            *_LOGGING,
+            *_TRACING,
         ),
         _s(
             "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
             "text",
             "http://jaeger:4318/v1/traces",
             "Where traces go",
-            *_LOGGING,
+            *_TRACING,
         ),
         _s(
             "OTEL_SAMPLING_RATIO",
@@ -1554,7 +1554,13 @@ _ALL: Final[tuple[tuple[Setting, ...], ...]] = (
             least=0,
             most=1,
         ),
-        _s("PAGER_WEBHOOK_URL", "text", "", "Where Alertmanager sends alerts", COMPOSE),
+        _s(
+            "PAGER_WEBHOOK_URL",
+            "text",
+            "",
+            "Where Alertmanager sends alerts; it does not start without a real address",
+            COMPOSE,
+        ),
         _s("GRAFANA_ADMIN_USER", "text", "", "Grafana user", COMPOSE),
         _s("GRAFANA_ADMIN_PASSWORD", "text", "", "Grafana password", COMPOSE, secret=True),
     ),

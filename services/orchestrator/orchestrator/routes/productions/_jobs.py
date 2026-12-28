@@ -14,6 +14,7 @@ from typing import Any, Final, cast
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from shared_runtime import reference
 from shared_runtime.api_error_answers import ApiProblem
 
 from ... import (
@@ -123,7 +124,7 @@ async def run_step(
             return {"status": "stopped"}
         except Exception as exc:
             LOGGER.exception("the %s step of %s failed", kind, pid or "the studio")
-            return {"status": "failed", "error": failure_message(exc)}
+            return _failure(exc)
         return {"status": "finished"}
 
     # From here on a shutdown ends this task, not the request that started it.
@@ -161,6 +162,8 @@ def step_problem(status: str, job: dict[str, Any] | None) -> dict[str, Any] | No
         "error": job["error"] or "",
         "at": job["finished_at"],
         "asked": asked_of(job),
+        # Finds the step in the logs.
+        "request_id": job.get("request_id") or "",
     }
 
 
@@ -180,6 +183,15 @@ def failure_message(exc: Exception) -> str:
     if (ours or type(exc) in {LookupError, RuntimeError, ValueError}) and str(exc).strip():
         return str(exc)[:500]
     return f"an unexpected error ended the run ({type(exc).__name__}); the service log has details"
+
+
+def _failure(exc: Exception) -> dict[str, Any]:
+    """How a run broke off, with the number that finds it in the logs."""
+    return {
+        "status": "failed",
+        "error": failure_message(exc),
+        "request_id": reference.current.get(),
+    }
 
 
 class _Reported(Exception):
@@ -202,7 +214,7 @@ def in_background(
             return cast("dict[str, Any]", await run())
         except Exception as exc:
             LOGGER.exception("%s for %s failed", name, pid)
-            failure = {"status": "failed", "error": failure_message(exc)}
+            failure = _failure(exc)
             await asyncio.to_thread(
                 lambda: sp.update_production(app.state.settings, pid, metadata={name: failure})
             )

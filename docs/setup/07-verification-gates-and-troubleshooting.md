@@ -1,7 +1,7 @@
 # Step 07 — Checks and Troubleshooting
 
 Document number: TS-1.08
-Document version: 2.1
+Document version: 2.2
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and operators
@@ -77,7 +77,7 @@ More detail: [`../TESTING_QUALITY_GATES.md`](../TESTING_QUALITY_GATES.md).
 | No master after a run | Render failed | `docker compose -f deploy/docker-compose.yaml logs render-worker orchestrator` |
 | Placeholder media in a real run | `STUDIO_MEDIA_PROVIDER=dry-run` | Set it to `gemini` and restart the orchestrator |
 | Provider `429` or "spending cap" | The provider's own budget | Raise it in the provider console |
-| Need a support bundle | | **Settings → System Maintenance → diagnostics** (`POST /v1/maintenance/diagnostics`) |
+| Someone wants to help and needs facts | | **Settings → Support file**. It holds no private data and is only saved, not sent |
 
 ## 3. Everyday commands
 

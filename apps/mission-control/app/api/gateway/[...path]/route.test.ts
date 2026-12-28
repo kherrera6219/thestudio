@@ -99,6 +99,62 @@ describe("gateway proxy route", () => {
     expect((await send(2 * 1024 * 1024 + 1)).status).toBe(413);
   });
 
+  describe("the reference number", () => {
+    const REFERENCE = "k7f3-92qd-4m8x";
+    const url = "http://localhost/api/gateway/v1/productions?q=secret-word";
+    const ask = (method: "GET" | "POST", reference?: string) =>
+      (method === "GET" ? GET : POST)(
+        new Request(url, {
+          method,
+          body: method === "POST" ? '{"title":"secret-title"}' : undefined,
+          headers: reference === undefined ? {} : { "X-Request-Id": reference },
+        }),
+        context(["v1", "productions"]),
+      );
+    const forwarded = () => new Headers(fetchMock.mock.lastCall![1]!.headers).get("x-request-id");
+    let lines: Array<Record<string, unknown>>;
+
+    beforeEach(() => {
+      lines = [];
+      const keep = (line: string) => void lines.push(JSON.parse(line) as Record<string, unknown>);
+      vi.spyOn(console, "log").mockImplementation(keep);
+      vi.spyOn(console, "error").mockImplementation(keep);
+      fetchMock.mockImplementation(async () => Response.json({ ok: true }));
+    });
+
+    it("goes on to the gateway, into the answer and into one log line", async () => {
+      const response = await ask("POST", REFERENCE);
+      expect(forwarded()).toBe(REFERENCE);
+      expect(response.headers.get("x-correlation-id")).toBe(REFERENCE);
+      expect(lines).toEqual([
+        expect.objectContaining({
+          service: "mission-control", request_id: REFERENCE, event: "request",
+          method: "POST", path: "/api/gateway/v1/productions", status: 200, level: "INFO",
+        }),
+      ]);
+      expect(JSON.stringify(lines)).not.toContain("secret");
+    });
+
+    it.each([undefined, "", "two words", "x".repeat(200)])("is made here when the caller's is %j", async (given) => {
+      const response = await ask("GET", given);
+      expect(forwarded()).toMatch(/^[2-9a-z]{4}-[2-9a-z]{4}-[2-9a-z]{4}$/);
+      expect(response.headers.get("x-correlation-id")).toBe(forwarded());
+      expect(lines).toEqual([]); // a page reads all the time
+    });
+
+    it("is in the console's own error, with why in the log and not on the page", async () => {
+      fetchMock.mockRejectedValueOnce(new TypeError("fetch failed at 10.0.0.7", { cause: { code: "ECONNREFUSED" } }));
+      const response = await ask("GET", REFERENCE);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ request_id: REFERENCE });
+      expect(lines).toEqual([
+        expect.objectContaining({ request_id: REFERENCE, event: "gateway_failed", error: "TypeError ECONNREFUSED" }),
+        expect.objectContaining({ request_id: REFERENCE, event: "request", status: 503, level: "ERROR" }),
+      ]);
+      expect(JSON.stringify(lines)).not.toContain("10.0.0.7");
+    });
+  });
+
   it("forwards a successful upstream response with its status", async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ ok: true }), {

@@ -105,8 +105,8 @@ def test_a_secret_is_never_shown(monkeypatch, caplog) -> None:
     assert problem.value is None and "RENDER_WORKER_API_KEY: it must be hex" in caplog.text
     assert "my-private-key" not in caplog.text
     monkeypatch.setenv("REDIS_URL", "redis://:my-private-key@redis:6379/0")
-    told = config.without_secrets()
-    assert "RENDER_WORKER_API_KEY" not in told and told["REDIS_URL"] == "redis://:***@redis:6379/0"
+    told = config.for_support()
+    assert told["RENDER_WORKER_API_KEY"] == "set" and told["REDIS_URL"] == "set"
 
 
 def test_a_name_nobody_reads_gets_the_one_that_was_meant() -> None:

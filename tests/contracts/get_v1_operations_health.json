@@ -1,0 +1,102 @@
+{
+ "operation": "GET /v1/operations/health",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "orchestrator away": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "checked_at": "string",
+    "items": [
+     {
+      "area": "string",
+      "count?": "number",
+      "detail": "string",
+      "fix": "null|string",
+      "id": "string",
+      "references?": [
+       "string"
+      ],
+      "since": "null|string",
+      "state": "string",
+      "title": "string",
+      "version?": "string"
+     }
+    ]
+   }
+  },
+  "running": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "checked_at": "string",
+    "items": [
+     {
+      "area": "string",
+      "count?": "number",
+      "detail": "string",
+      "fix": "null|string",
+      "id": "string",
+      "production_id?": "string",
+      "references?": [
+       "string"
+      ],
+      "request_id?": "string",
+      "since": "null|string",
+      "state": "string",
+      "title": "string",
+      "version?": "string"
+     }
+    ]
+   }
+  },
+  "stores away": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "checked_at": "string",
+    "items": [
+     {
+      "area": "string",
+      "count?": "number",
+      "detail": "string",
+      "fix": "null|string",
+      "id": "string",
+      "references?": [
+       "string"
+      ],
+      "since": "null|string",
+      "state": "string",
+      "title": "string",
+      "version?": "string"
+     }
+    ]
+   }
+  }
+ }
+}

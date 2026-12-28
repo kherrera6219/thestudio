@@ -1,7 +1,7 @@
 # Observability Stack
 
 Document number: TS-5.03
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
@@ -16,7 +16,7 @@ in the code or in `deploy/monitoring/`; the full metric list with source modules
 |---|---|---|
 | Prometheus | 9090 | Scrapes metrics, evaluates alert rules |
 | Grafana | 3001 | Dashboards. Credentials come from `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`; there is no admin/admin default |
-| Alertmanager | 9093 | Routes alerts to the pager webhook |
+| Alertmanager | 9093 | Sends alerts to `PAGER_WEBHOOK_URL`; does not start without a real address |
 | Loki and Promtail | 3101 | Container logs |
 | Jaeger | 16786 | Traces (part of the main stack, not the monitoring overlay; the port needs `docker-compose.ports.yaml`, which `make up` adds) |
 
@@ -101,9 +101,11 @@ The 5xx and error budget alerts leave out the health checks (`/health`, `/livez`
 
 `api-gateway`, `orchestrator` and `dashboard` call `configure_tracing(app, service_name=…)`
 and `protocol-bus-mcp` has its own `protocol_bus/tracing.py`. Spans go over OTLP to Jaeger
-(`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4318/v1/traces`). The render worker is not traced.
-Open `http://localhost:16786`, pick a service and find the request by time or by its
-correlation id. Details: [TRACING.md](TRACING.md).
+(`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4318/v1/traces`). The orchestrator's calls to
+the render worker and the message bus have a span each, and the trace goes on in the bus. The render
+worker itself is not traced. AI providers never get a trace header.
+Open `http://localhost:16786`, pick a service and find the request by time or by the
+`trace_id` in its log line. Details: [TRACING.md](TRACING.md).
 
 ## Logs
 
@@ -112,9 +114,15 @@ Promtail ships container logs to Loki; query them in Grafana under **Explore →
 ```text
 {container="orchestrator"} |= "<production_id>"
 {container="render-worker"} |= "ERROR"
+{container=~".+"} |= "k7f3-92qd-4m8x"
 {container="api-gateway"} |= "HTTP 5"
 {container="api-gateway"} |= "AUDIT request" |= "status=403"
 ```
+
+Each line written while a request or a job is worked on carries its **reference number**, the one
+that the console shows with an error: `request_id` with `LOG_FORMAT=json`, `[ref …]` at the end of the
+line otherwise. The console's own server writes the same JSON for changes and errors. A job keeps
+the number, so the lines after a restart have it too.
 
 The gateway writes one `AUDIT request` line for every request, whatever `LOG_LEVEL` says:
 `request_id`, `method`, `route` (the pattern, such as `/v1/productions/{production_id}`),
@@ -137,14 +145,16 @@ qualification gates read alongside the metrics above.
 
 ## Pager routing
 
-Alertmanager sends `critical` and `high` alerts to `PAGER_WEBHOOK_URL` and the rest to a
-silent default receiver (`deploy/monitoring/alertmanager/alertmanager.yml`). Alertmanager
-does not expand environment variables, so the container writes the URL to
-`/tmp/pager-webhook-url` when it starts and the receiver reads it with `url_file`. Until
-2026-12-24 the container used a flag Alertmanager does not have and exited on start.
+Alertmanager sends every alert to `PAGER_WEBHOOK_URL`: `critical` and `high` ones are repeated every 3
+hours, the rest every 12 (`deploy/monitoring/alertmanager/alertmanager.yml`). Before it starts,
+`start.sh` checks the address. When it is missing, a placeholder, an example, or points at the
+container itself, Alertmanager exits with code 78 and says why in its log. Otherwise the address is
+written to `/tmp/pager-webhook-url`, which the receivers read with `url_file`, because
+Alertmanager does not expand environment variables. The studio and the installed app do not use
+Alertmanager and start without the setting.
 
 ```bash
-docker compose -f deploy/docker-compose.monitoring.yaml exec alertmanager cat /tmp/pager-webhook-url
+docker compose -f deploy/docker-compose.monitoring.yaml logs alertmanager   # why it did not start
 curl http://localhost:9093/api/v2/receivers
 ```
 
@@ -155,6 +165,7 @@ curl http://localhost:9093/api/v2/receivers
 | `deploy/monitoring/prometheus/prometheus.yml` | Scrape targets |
 | `deploy/monitoring/prometheus/rules/thestudio-alerts.yml` | Alert rules |
 | `deploy/monitoring/alertmanager/alertmanager.yml` | Routing and receivers |
+| `deploy/monitoring/alertmanager/start.sh` | Checks the address before the start |
 | `deploy/monitoring/grafana/provisioning/datasources/datasources.yml` | Prometheus and Loki sources |
 | `deploy/monitoring/grafana/provisioning/dashboards/` | Dashboard provisioning |
 
@@ -165,4 +176,4 @@ curl http://localhost:9093/api/v2/receivers
 - [ ] `curl http://localhost:8200/metrics` and `curl http://localhost:8201/metrics` return metrics.
 - [ ] `studio_productions_active` appears in Prometheus after one production exists.
 - [ ] Jaeger lists `api-gateway`, `orchestrator`, `protocol-bus-mcp` and `dashboard`.
-- [ ] `PAGER_WEBHOOK_URL` is set.
+- [ ] Alertmanager runs; if not, its log says what is wrong with `PAGER_WEBHOOK_URL`.

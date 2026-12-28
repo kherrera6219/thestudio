@@ -406,6 +406,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operations/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Operations Health
+         * @description Services, disk, backups, work, spending and errors, each with what to do about it.
+         *
+         *     Answers while the studio service is away too: then it says so.
+         */
+        get: operations["get_operations_health_v1_operations_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operations/settings": {
         parameters: {
             query?: never;
@@ -2135,7 +2157,7 @@ export interface components {
         };
         /**
          * DiagnosticReport
-         * @description The studio's settings and state for support, without secrets.
+         * @description The studio's state for support, without secrets and without what a person typed.
          */
         DiagnosticReport: {
             /** Created At */
@@ -2144,6 +2166,8 @@ export interface components {
             database: {
                 [key: string]: unknown;
             } | null;
+            /** Environment */
+            environment: string;
             /** Name */
             name: string;
             /** Problems */
@@ -2154,10 +2178,15 @@ export interface components {
             };
             /** Python */
             python: string;
-            /** Settings */
+            /**
+             * Settings
+             * @description How each is set: on, a number, a choice, or just set.
+             */
             settings: {
                 [key: string]: unknown;
             };
+            /** Settings Problems */
+            settings_problems: string[];
             /** System */
             system: string;
         };
@@ -2356,6 +2385,54 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * HealthItem
+         * @description One thing that was checked. It never holds a title or the text of an error.
+         */
+        HealthItem: {
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "services" | "disk" | "backups" | "jobs" | "spending" | "errors";
+            /**
+             * Count
+             * @description Errors of the past day.
+             */
+            count?: number;
+            /** Detail */
+            detail: string;
+            /**
+             * Fix
+             * @description What to do. Null when there is nothing to.
+             */
+            fix: string | null;
+            /**
+             * Id
+             * @description `service:<name>`, `disk`, `backup`, `restore_test`, `job:<job id>`, `spend:<production id>`, `spend:month` or `errors`; `jobs` and `spend` when there is nothing to say about any.
+             */
+            id: string;
+            /** Production Id */
+            production_id?: string;
+            /** References */
+            references?: string[];
+            /**
+             * Request Id
+             * @description The job's reference number.
+             */
+            request_id?: string;
+            /** Since */
+            since: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warning" | "critical" | "unknown";
+            /** Title */
+            title: string;
+            /** Version */
+            version?: string;
+        };
         /** Ingredient */
         Ingredient: {
             /** Asset Id */
@@ -2390,6 +2467,11 @@ export interface components {
             message: string;
             /** Reason */
             reason: string | null;
+            /**
+             * Request Id
+             * @description Finds the run in the logs.
+             */
+            request_id: string;
             /** Step */
             step: string | null;
         };
@@ -2475,6 +2557,11 @@ export interface components {
              * @enum {string}
              */
             kind: "backup" | "restore" | "restore_test";
+            /**
+             * Request Id
+             * @description Finds it in the logs.
+             */
+            request_id: string;
             /** Result */
             result: {
                 [key: string]: unknown;
@@ -2752,6 +2839,8 @@ export interface components {
             narration?: components["schemas"]["NarrationReport"];
             qc?: components["schemas"]["QcReport"];
             render?: components["schemas"]["RenderReport"];
+            /** Request Id */
+            request_id?: string;
             shoot?: components["schemas"]["ShootReport"];
             sound?: components["schemas"]["SoundReport"];
             /** Status */
@@ -3266,6 +3355,8 @@ export interface components {
             redos?: {
                 [key: string]: number;
             } | null;
+            /** Request Id */
+            request_id?: string;
             /** Reviewed At */
             reviewed_at?: string;
             /** Reviews */
@@ -3350,6 +3441,8 @@ export interface components {
             masters?: components["schemas"]["RenderedMaster"][];
             /** Rendered At */
             rendered_at?: string;
+            /** Request Id */
+            request_id?: string;
             /** Status */
             status?: string;
             /** Stills */
@@ -3864,6 +3957,8 @@ export interface components {
             references_redone?: number;
             /** References Reused */
             references_reused?: number;
+            /** Request Id */
+            request_id?: string;
             /** Shots Compared */
             shots_compared?: number;
             /** Shots Generated */
@@ -4053,6 +4148,11 @@ export interface components {
             how: "failed" | "interrupted" | "stopped";
             /** Kind */
             kind: string;
+            /**
+             * Request Id
+             * @description Finds the step in the logs.
+             */
+            request_id: string;
         };
         /**
          * StepStarted
@@ -4210,6 +4310,13 @@ export interface components {
             stream_id: string;
             /** Topic */
             topic: string | null;
+        };
+        /** StudioHealth */
+        StudioHealth: {
+            /** Checked At */
+            checked_at: string;
+            /** Items */
+            items: components["schemas"]["HealthItem"][];
         };
         /** StyleGuide */
         StyleGuide: {
@@ -5593,6 +5700,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityEvent"][];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_operations_health_v1_operations_health_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioHealth"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */

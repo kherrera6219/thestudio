@@ -4,8 +4,12 @@ import path from "path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { IPC_CHANNELS } from "../app/lib/electron-bridge";
-import { launch, SAME_BUILD, shutDown, VERSION, type Options } from "./test/shell";
+import { IPC_CHANNELS, type PcHealth } from "../app/lib/electron-bridge";
+import type { HealthItem, ServiceStates } from "./health-source";
+import { COMMIT, launch, SAME_BUILD, shutDown, VERSION, type Options } from "./test/shell";
+import { unzipTexts } from "./test/unzip";
+import { TLS_BUNDLES, CERT_DAYS, createTlsBundle, writeBundle } from "./tls-certs";
+import { daysLeft } from "./tls-renewal";
 import { SETUP_WIZARD_CHANNELS, STARTING_WINDOW_ACTIONS } from "./wizard-ipc-channels";
 
 const DEV = "http://localhost:3200";
@@ -28,6 +32,19 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval"], shouldAdvanceTime: true });
 });
 afterEach(shutDown);
+
+it("looks at Docker and the PC's drive for the Health page, also while the studio is down", async () => {
+  const shell = await open({
+    docker: ([command]) =>
+      command === "ps" ? { output: "postgres\texited\tExited (1) 5 seconds ago\nredis\trunning\tUp 2 hours (healthy)\n" } : undefined,
+  });
+  fs.mkdirSync(shell.app.getPath("userData"), { recursive: true });
+  const found = (await shell.invoke(IPC_CHANNELS.HEALTH_PC)) as PcHealth;
+  const states = Object.fromEntries(found.services.map(({ service, state }) => [service, state]));
+  expect(found.docker).toBe("running");
+  expect(states).toMatchObject({ postgres: "stopped", redis: "running", orchestrator: "missing" });
+  expect(found.drive!.freeBytes).toBeGreaterThan(0);
+});
 
 describe("which pages may use the desktop app", () => {
   it("answers the console and refuses every other page", async () => {
@@ -302,7 +319,8 @@ describe("starting the installed app", () => {
   it("brings an older installation's settings up to date, and names the ones it can't use", async () => {
     const old = fs.readFileSync(path.join(__dirname, "../../../tests/fixtures/installed/backend-2.3.0.env"), "utf-8");
     const shell = await installed({ configured: `${old}STUDIO_COMPARE_TAKES=x\nSTUDIO_MONTLY_CAP_USD=5\n` });
-    await vi.waitFor(() => expect(shell.dockerCalls.at(-1)).toContain("up"));
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(shell.dockerCalls.some((args) => args.includes("up") && !args.includes("postgres"))).toBe(true);
     expect(shell.envFile()).toMatch(/^ENVIRONMENT=desktop$/m);
     expect(shell.envFile()).toMatch(/^POSTGRES_PASSWORD=invented-postgres-password$/m);
     expect(shell.log()).toMatch(/new settings with their default: .*STUDIO_JOB_LEASE_SECONDS/);
@@ -409,6 +427,40 @@ describe("starting the installed app", () => {
     expect(shell.dockerCalls.some((args) => args.includes("up"))).toBe(false);
   });
 
+  describe("of a release", () => {
+    const image = (service: string, digit: string) =>
+      ({ service, image: `ghcr.io/kherrera6219/thestudio-${service}`, digest: `sha256:${digit.repeat(64)}` });
+    const manifest = { format: 1, version: VERSION, commit: COMMIT, images: [image("orchestrator", "a"), image("dashboard", "b")] };
+    const refs = manifest.images.map(({ image: name, digest }) => `${name}@${digest}`);
+
+    it("fetches the right image when the one on the PC has the name but not the fingerprint", async () => {
+      const labels = JSON.stringify({ "org.opencontainers.image.version": VERSION });
+      const pulled = new Set([refs[0]]);
+      const shell = await installed({
+        manifest,
+        docker: (args) => {
+          if (args[0] === "pull") pulled.add(args[1]);
+          if (args[1] !== "inspect") return undefined;
+          // Under its tag there is an image that even says it is this build.
+          const ref = args.at(-1)!;
+          return ref.includes("@") ? { code: pulled.has(ref) ? 0 : 1 } : { code: 0, output: `2026-12-01T00:00:00Z ${labels}` };
+        },
+      });
+      await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+      expect(shell.dockerCalls.filter(([command]) => command === "pull")).toEqual([["pull", refs[1]]]);
+      const overlay = path.join(shell.data, "images.json");
+      expect(shell.dockerCalls.find((args) => args.includes("up"))).toContain(overlay);
+      expect(fs.readFileSync(overlay, "utf-8")).toContain(refs[1]);
+    });
+
+    it("starts nothing when the list was changed", async () => {
+      const shell = await installed({ manifest, damaged: true, answer: () => 1 });
+      await vi.waitFor(() => expect(shell.dialogs.at(-1)?.title).toBe("theStudio could not start"));
+      expect(shell.log()).toMatch(/list of services is damaged/);
+      expect(shell.dockerCalls.some((args) => args.includes("up") || args[0] === "pull")).toBe(false);
+    });
+  });
+
   it("shows how fast a download goes", async () => {
     let time = 0;
     vi.spyOn(Date, "now").mockImplementation(() => (time += 1000));
@@ -491,6 +543,47 @@ describe("services from another build", () => {
     await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
     expect(shell.dialogs.at(-1)).toMatchObject({ title: "The services do not match the app" });
     expect(shell.dialogs.at(-1)!.detail).toContain("2.3.0");
+  });
+});
+
+describe("an update that did not work", () => {
+  const state = {
+    format: 1, phase: "went_back", from: { version: "2.3.0", commit: "" }, to: { version: VERSION, commit: "" }, database: "ulr",
+    copy: "ulr_before_update_1", failed: "ulr_failed_update_1", copyMade: true, startedAt: "2026-12-26T00:00:00Z", tries: 1,
+    reason: "The new version's services did not start.", notes: [],
+  };
+  const after = (options: Parameters<typeof installed>[0]) => installed({
+    ...options,
+    before: (data: string) => {
+      fs.mkdirSync(path.join(data, "upgrade", "good"), { recursive: true });
+      fs.writeFileSync(path.join(data, "upgrade", "state.json"), JSON.stringify(state));
+      fs.writeFileSync(path.join(data, "upgrade", "good", "build.json"), JSON.stringify(state.from));
+      fs.writeFileSync(path.join(data, "upgrade", "good", "installer.exe"), "");
+    },
+  });
+  const older = () => ({ version: "2.3.0" });
+
+  it("stays on the older services without replacing them", async () => {
+    const shell = await after({ gateway: older, answer: () => 0 });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(shell.dialogs.map(({ title }) => title)).toEqual(["The last update did not work"]);
+    expect(shell.dialogs[0].buttons).toEqual(["Stay on 2.3.0", "Try the update again", "Put the 2.3.0 app back"]);
+    expect(shell.dockerCalls).toEqual([]);
+  });
+
+  it("opens the older version's installer when the person wants it back", async () => {
+    const shell = await after({ gateway: older, answer: ({ title }) => (title === "The last update did not work" ? 2 : 1) });
+    await vi.waitFor(() => expect(shell.app.quit).toHaveBeenCalled());
+    expect(shell.shell.openPath).toHaveBeenCalledWith(path.join(shell.data, "upgrade", "good", "installer.exe"));
+  });
+});
+
+describe("updates of the app", () => {
+  it("answers the page, which cannot name what is installed", async () => {
+    const shell = await launch();
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(await shell.invoke(IPC_CHANNELS.UPDATER_ACT, "status")).toMatchObject({ version: VERSION, release: false, check: true });
+    await expect(shell.invoke(IPC_CHANNELS.UPDATER_ACT, "https://example.com/x.exe")).rejects.toThrow("unknown request");
   });
 });
 
@@ -630,4 +723,148 @@ it("needs no tray or Docker for the browser tests, and quits with its window", a
   expect(shell.consoleWindow()).toBeDefined();
   shell.app.emit("window-all-closed");
   expect(shell.app.quit).toHaveBeenCalled();
+});
+
+describe("the logs", () => {
+  it("keeps what the console's server says, masked and in a file of its own", async () => {
+    const shell = await installed({ gateway: running, configured: "POSTGRES_PASSWORD=a-very-own-password\n" });
+    await vi.waitFor(() => expect(shell.servers).toHaveLength(1));
+    const [server] = shell.servers as unknown as { stdout: { emit: (name: string, chunk?: Buffer) => void }; env: Record<string, string> }[];
+    server.stdout.emit("data", Buffer.from("ready with a-very-own-"));
+    server.stdout.emit("data", Buffer.from(`password and ${server.env.MISSION_CONTROL_DESKTOP_TOKEN}\nlast words`));
+    server.stdout.emit("end");
+    expect(shell.log("console-server")).toMatch(/^\S+Z ready with \[hidden\] and \[hidden\]\n\S+Z last words\n$/);
+    expect(shell.log()).toContain(`theStudio Console ${VERSION} started`);
+  });
+
+  it("shortens the log that an older version let grow", async () => {
+    const shell = await installed({
+      gateway: running,
+      before: (data) => {
+        fs.mkdirSync(path.join(data, "Logs"), { recursive: true });
+        fs.writeFileSync(path.join(data, "Logs", "factory.log"), "an old line\n".repeat(600_000));
+      },
+    });
+    expect(fs.statSync(path.join(shell.data, "Logs", "factory.log")).size).toBeLessThan(5 * 1024 * 1024);
+    expect(shell.log()).toMatch(/an old line\n\S+Z theStudio Console \S+ started/);
+  });
+});
+
+describe("the support file", () => {
+  it("is saved with the downloads, also with the studio down, and holds no key or folder name", async () => {
+    const key = "invented-provider-key-000";
+    const shell = await installed({
+      configured: `ANTHROPIC_API_KEY=${key}\nGEMINI_MODEL=The Lantern Keeper\n`,
+      gateway: running,
+      docker: (args) => (args.includes("logs") ? { code: 0, output: 'redis-1  | 1:M 26 Dec 2026 # Out Of Memory "The Lantern Keeper"\n' } : undefined),
+    });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    const made = (await shell.invoke(IPC_CHANNELS.DIAGNOSTICS_GENERATE)) as { path: string; contents: { name: string; missing: string | null }[] };
+    expect(path.dirname(made.path)).toBe(shell.paths.downloads);
+    const files = await unzipTexts(fs.readFileSync(made.path));
+    const text = Object.values(files).join("\n");
+    expect(text).not.toContain(key);
+    expect(text).not.toContain("Lantern");
+    expect(text).not.toContain(shell.data);
+    expect(files["service-logs.txt"]).toContain("redis: out of memory");
+    expect(files["app-log.txt"]).toContain(`theStudio Console ${VERSION} started`);
+    expect(made.contents.filter(({ missing }) => missing).map(({ name }) => name)).toEqual(["health.json", "studio.json"]);
+    expect(shell.log()).toContain("made a support file");
+  });
+});
+
+describe("Windows notifications", () => {
+  const disk: HealthItem = { id: "disk", area: "disk", state: "warning", title: "The disk is nearly full", detail: "3 GB left.", fix: "Delete films.", since: null };
+  const states = (state: string) =>
+    ({ docker: "running", services: [{ service: "redis", label: "The queue", state, detail: null }] }) as ServiceStates;
+  const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * 60_000);
+
+  /** Time that also moves the clock the app looks at. */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval", "Date"], shouldAdvanceTime: true });
+  });
+
+  it("tells of trouble once, and a click opens the page for it", async () => {
+    const shell = await installed({ gateway: running, health: () => [disk], services: () => states("running") });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(shell.app.setAppUserModelId).toHaveBeenCalledWith("com.thestudio.console");
+    await minutes(8);
+    expect(shell.notices.map(({ title }) => title)).toEqual(["The disk is nearly full"]);
+    const window = shell.consoleWindow()!;
+    window.hide();
+    shell.notices[0].click();
+    expect(window.visible).toBe(true);
+    expect(window.sent).toContainEqual([IPC_CHANNELS.NAVIGATE, "/health"]);
+    // A page that still loads would miss the message.
+    window.loading = true;
+    shell.tray().showWindow("/screening");
+    expect(window.loads.at(-1)).toMatch(/^http:\/\/localhost:\d+\/screening$/);
+  });
+
+  it("does not take a studio that the person stopped for trouble, but one that stops by itself", async () => {
+    let up = true;
+    const shell = await installed({
+      gateway: () => (up ? SAME_BUILD : null), services: () => states(up ? "running" : "stopped"),
+      docker: (args) => {
+        if (args.at(-1) === "stop") up = false;
+        if (args.includes("up")) up = true;
+        return undefined;
+      },
+    });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    shell.tray().stopFactory();
+    await minutes(15);
+    expect(shell.notices).toEqual([]);
+    shell.tray().startFactory();
+    await vi.waitFor(() => expect(shell.trayState).toMatchObject({ health: "running", busy: null }));
+    await minutes(5);
+    up = false;
+    await minutes(8);
+    expect(shell.notices.map(({ title }) => title)).toEqual(["The queue has stopped"]);
+  });
+
+  it("can be switched off by the console", async () => {
+    const shell = await installed({ gateway: running, health: () => [disk] });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    expect(await shell.invoke(IPC_CHANNELS.NOTIFICATIONS)).toBe(true);
+    expect(await shell.invoke(IPC_CHANNELS.NOTIFICATIONS, false)).toBe(false);
+    expect(await shell.invoke(IPC_CHANNELS.NOTIFICATIONS, "yes")).toBe(false);
+    await minutes(8);
+    expect(shell.notices).toEqual([]);
+  });
+});
+
+describe("the certificates of the database and the queue", () => {
+  const withDaysLeft = (days: number) => (data: string) => {
+    for (const bundle of TLS_BUNDLES) {
+      writeBundle(path.join(data, "tls"), bundle, createTlsBundle(bundle, Date.now() - (CERT_DAYS - days) * 86_400_000));
+    }
+  };
+  const left = (data: string) => daysLeft(path.join(data, "tls"), Date.now());
+  const agents = (ids: string[]) => ({ agents: [{ active_production_ids: ids }], runtime: { db_ready: true } });
+
+  it("are renewed soon after the start when the studio is idle", async () => {
+    const shell = await installed({ gateway: running, agents: agents([]), before: withDaysLeft(40) });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    await vi.waitFor(() => expect(shell.log()).toContain("the new certificates are in use"));
+    expect(left(shell.data)).toBeGreaterThan(800);
+    await vi.waitFor(() => expect(shell.trayState.busy).toBeNull());
+  });
+
+  it("wait while a production is being worked on", async () => {
+    const shell = await installed({ gateway: running, agents: agents(["prod-1"]), before: withDaysLeft(40) });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.advanceTimersByTimeAsync(3 * 60 * 60_000);
+    expect(left(shell.data)).toBeLessThan(41);
+    expect(shell.dockerCalls.some((args) => args.includes("restart"))).toBe(false);
+  });
+
+  it("are replaced at the start when they ended while the PC was off", async () => {
+    const shell = await installed({ before: withDaysLeft(-5) });
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    const compose = shell.dockerCalls.filter(([command]) => command === "compose").map((args) => (args.includes("up") ? "up" : args.at(-1)));
+    expect(compose).toEqual(["stop", "up"]);
+    expect(left(shell.data)).toBeGreaterThan(800);
+  });
 });

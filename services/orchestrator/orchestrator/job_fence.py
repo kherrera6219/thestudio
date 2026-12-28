@@ -37,6 +37,8 @@ class Job:
     token: int
     kind: str
     production_id: str | None = None
+    # The reference number of the request that started it, for every line it writes.
+    request_id: str = ""
 
 
 # Set for everything a claimed job does, threads included. Empty for work without a job:

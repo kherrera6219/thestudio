@@ -23,6 +23,7 @@ from shared_runtime import protocol as protocol_guard
 from shared_runtime.agent_auth import verify_agent_message
 from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.logging_config import configure_logging
+from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION
 
 from .tracing import configure_tracing
@@ -455,6 +456,9 @@ async def _request_metrics(request: Request, call_next):
         path = route.path if route is not None else request.url.path
         REQUEST_COUNTER.labels(method=method, path=path, status_code=status_code).inc()
         REQUEST_LATENCY.labels(method=method, path=path).observe(time.perf_counter() - started)
+
+
+app.add_middleware(ReferenceMiddleware)
 
 
 @app.get("/health")

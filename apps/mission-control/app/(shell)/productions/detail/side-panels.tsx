@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useConfirm } from "../../../components/dialog-provider";
 import { Panel } from "../../../components/panel";
+import { SystemMessage } from "../../../components/status";
 import {
   errorWords,
   getStudioCreativeRecord,
@@ -15,6 +16,7 @@ import {
 import { electronSaveExport } from "../../../lib/electron-bridge";
 import { downloadText } from "../../../lib/export";
 import { plainName } from "../../../lib/producer";
+import { withReference } from "../../../lib/reference";
 import { capUsedPercent, usd } from "../../../lib/studio";
 import { useIsElectron } from "../../../lib/use-is-electron";
 import { safeFileName } from "../../../lib/video-files";
@@ -36,21 +38,28 @@ export function CostPanel({ production }: { production: StudioProductionDetail }
 }
 
 export function RunPanel({ run }: { run: StudioRunState }) {
-  const steps: Array<[string, string | undefined]> = [
-    ["Filming", run.pipeline.status],
-    ["Quality check", run.qc.status],
-    ["Edit and render", run.render.status],
+  const steps = [
+    { label: "Filming", report: run.pipeline },
+    { label: "Quality check", report: run.qc },
+    { label: "Edit and render", report: run.render },
   ];
+  // One failure is often in the report of its own step and in the one of the whole run.
+  const failure = run.running ? undefined : steps.find(({ report }) => report.status === "failed" && report.error)?.report;
   return (
     <Panel title="Progress">
       <dl className="brief-list" aria-live="polite">
-        {steps.map(([label, value]) => (
+        {steps.map(({ label, report: { status } }) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{value ? plainName(value) : "Not started"}</dd>
+            <dd>{status ? plainName(status) : "Not started"}</dd>
           </div>
         ))}
       </dl>
+      {failure && (
+        <SystemMessage tone="critical" title="The last run did not finish">
+          {withReference(failure.error ?? "", failure.request_id)}
+        </SystemMessage>
+      )}
     </Panel>
   );
 }

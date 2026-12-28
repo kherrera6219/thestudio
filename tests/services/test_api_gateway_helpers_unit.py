@@ -116,7 +116,7 @@ def test_dependency_status_covers_http_and_redis_failure_paths(monkeypatch) -> N
         async def __aexit__(self, exc_type, exc, tb):
             return False
 
-        async def get(self, _url: str) -> _FakeResponse:
+        async def get(self, _url: str, headers: dict[str, str]) -> _FakeResponse:
             return _FakeResponse(503)
 
     redis_client = SimpleNamespace(ping=lambda: (_ for _ in ()).throw(RuntimeError("ping failed")))

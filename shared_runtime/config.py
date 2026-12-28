@@ -273,13 +273,45 @@ def refuse(reasons: list[str]) -> None:
         )
 
 
-def without_secrets() -> dict[str, str]:
-    """The settings that are set, for the support report. Secrets are left out; of an
-    address with a password in it, the rest stays."""
+def for_support() -> dict[str, str]:
+    """How the settings are set, for a report that someone else may read.
+
+    A value is told only when the studio defines the possible ones: on, a number, a choice.
+    Free text, such as a folder with a person's name in it, only says that it is set.
+    """
     return {
-        name: shown(value)
+        name: words
         for name, value in sorted(os.environ.items())
-        if name in SETTINGS
-        and value.strip()
-        and (not SETTINGS[name].secret or (name.endswith("_URL") and "://" in value))
+        if name in SETTINGS and (words := _without_words(SETTINGS[name], value.strip()))
     }
+
+
+def _without_words(setting: Setting, value: str) -> str:
+    if not value:
+        return ""
+    if setting.secret:
+        return "set"
+    if value == setting.default:
+        return "the default"
+    if _expected(setting, value) is not None:
+        return "a value that can't be used"
+    match setting.kind:
+        case "bool":
+            return "on" if value.lower() in _ON else "off"
+        case "environment":
+            return environments.current()
+        case "choice":
+            return next(choice for choice in setting.choices if choice.lower() == value.lower())
+        case "int" | "number":
+            return f"{_parsed(setting, value):g}"
+    return "set"
+
+
+def problems_for_support(service: str) -> list[str]:
+    """The problems of a service's settings, without anything that a person typed."""
+    told = []
+    for problem in problems(service):
+        known = problem.name in SETTINGS or problem.name in RETIRED
+        name = problem.name if known else "A name theStudio does not know"
+        told.append(str(Problem(name, None, problem.problem, problem.used)))
+    return told

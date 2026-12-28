@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Final
 
-from shared_runtime import config
+from shared_runtime import config, reference
 
 from . import (
     idempotency,
@@ -175,6 +175,7 @@ async def begin(
     stop = threading.Event()
 
     async def _run() -> None:
+        reference.current.set(held.job.request_id)  # this task's own context
         studio_backup.stop_signal.set(stop)
         try:
             result = await work()

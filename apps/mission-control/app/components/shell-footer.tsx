@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { getGatewayHealth } from "../lib/api-client";
@@ -36,13 +37,13 @@ export function ShellFooter() {
       <div className="shell-footer-meta">
         <span>theStudio Console v{appVersion}</span>
         <span className="shell-footer-dot" aria-hidden="true">·</span>
-        <span className={`shell-footer-status ${runtimeStatus}`}>
+        <Link href="/health" className={`shell-footer-status ${runtimeStatus}`}>
           {runtimeStatus === "online"
             ? "Runtime connected"
             : runtimeStatus === "offline"
               ? "Runtime offline"
               : "Checking runtime…"}
-        </span>
+        </Link>
       </div>
     </footer>
   );

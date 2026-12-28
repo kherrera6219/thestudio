@@ -49,10 +49,13 @@ from pydantic import BaseModel, Field
 
 from shared_runtime import config, environments, known_secrets
 from shared_runtime.body_limit import BodyLimitMiddleware, max_request_bytes
-from shared_runtime.version import VERSION
+from shared_runtime.logging_config import audit_log, configure_logging
+from shared_runtime.reference import ReferenceMiddleware
+from shared_runtime.version import VERSION, build_info
 
 from . import c2pa_sign, color, measure, sample_clip, timeline, work
 
+configure_logging("render-worker")
 LOGGER = logging.getLogger(__name__)
 
 config.check_at_start("render-worker")
@@ -95,6 +98,8 @@ app.add_middleware(
         (r"/jobs/[^/]+/inputs/[^/]+", limits()["max_input_bytes"]),
     ),
 )
+
+app.add_middleware(ReferenceMiddleware)
 
 RENDERS = work.Queue()
 # What each staged job is doing, so that deleting the job can end it.
@@ -200,6 +205,7 @@ def readyz() -> dict[str, Any]:
     signer = c2pa_sign.config()
     return {
         "status": "ready",
+        **build_info(),
         **limits(),
         "c2pa_signing": signer["enabled"],
         "c2pa_reason": signer["reason"],
@@ -402,7 +408,10 @@ async def _working[T](
             with job.running():
                 return do()
         with RENDERS.turn(job, cfg["queue"]), job.running(cfg["timeout_s"]):
-            return do()
+            audit_log("render_started")
+            done = do()
+            audit_log("render_finished")
+            return done
 
     doing = asyncio.create_task(run_in_threadpool(in_thread))
     try:

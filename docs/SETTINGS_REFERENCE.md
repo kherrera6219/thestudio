@@ -1,7 +1,7 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 3.0
+Document version: 3.1
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -397,12 +397,12 @@ A signing secret per agent is `AGENT_HMAC_SECRET_<CODE>`.
 <!-- settings: Observability -->
 | Setting | Value | Default | What it does | Read by | From `.env` | Since |
 |---|---|---|---|---|---|---|
-| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | `INFO` | The request log and the activity log's own lines are written at every level | orchestrator, api-gateway, protocol-bus-mcp, dashboard | yes | 2.3.0 |
-| `LOG_FORMAT` | `plain`, `json` | `plain` | Log lines | orchestrator, api-gateway, protocol-bus-mcp, dashboard | no | 2.3.0 |
+| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | `INFO` | The request log and the activity log's own lines are written at every level | orchestrator, api-gateway, protocol-bus-mcp, render-worker, dashboard | yes | 2.3.0 |
+| `LOG_FORMAT` | `plain`, `json` | `plain` | Log lines | orchestrator, api-gateway, protocol-bus-mcp, render-worker, dashboard | yes | 2.3.0 |
 | `OTEL_TRACING_ENABLED` | on or off | `on` | Tracing to Jaeger; see [TRACING.md](TRACING.md) | orchestrator, api-gateway, protocol-bus-mcp, dashboard | yes | 2.3.0 |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | text | `http://jaeger:4318/v1/traces` | Where traces go | orchestrator, api-gateway, protocol-bus-mcp, dashboard | yes | 2.3.0 |
 | `OTEL_SAMPLING_RATIO` | number, 0 to 1 | `0.1` | Share of requests that are traced | orchestrator, api-gateway | yes | 2.3.0 |
-| `PAGER_WEBHOOK_URL` | text | empty | Where Alertmanager sends alerts | compose | yes | 2.3.0 |
+| `PAGER_WEBHOOK_URL` | text | empty | Where Alertmanager sends alerts; it does not start without a real address | compose | yes | 2.3.0 |
 | `GRAFANA_ADMIN_USER` | text | empty | Grafana user | compose | yes | 2.3.0 |
 | `GRAFANA_ADMIN_PASSWORD` | secret | empty | Grafana password | compose | yes | 2.3.0 |
 <!-- /settings -->

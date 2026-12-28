@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { useConfirm } from "../../components/dialog-provider";
 import { StatusBadge, SystemMessage, type StatusTone } from "../../components/status";
-import { electronSecondCopy, type BackupMirrorStatus, type SecondCopyAction } from "../../lib/electron-bridge";
+import { desktopErrorWords, electronSecondCopy, type BackupMirrorStatus, type SecondCopyAction } from "../../lib/electron-bridge";
 import { formatDateTime } from "../../lib/format";
 import { useIsElectron } from "../../lib/use-is-electron";
 import { useLoadData } from "../../lib/use-load-data";
@@ -55,9 +55,7 @@ export function SecondCopy({ onBroughtBack }: { onBroughtBack: () => void }) {
       setStatus(answer);
       if (action !== "status") setError(null);
     } catch (askError) {
-      // Electron puts the name of the call in front of what went wrong.
-      const text = askError instanceof Error ? askError.message : "That did not work.";
-      setError(text.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, ""));
+      setError(desktopErrorWords(askError));
     }
   };
   useLoadData(() => (inElectron ? ask("status") : undefined), {

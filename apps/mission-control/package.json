@@ -32,6 +32,7 @@
     "appId": "com.thestudio.console",
     "productName": "theStudio Console",
     "copyright": "Copyright © 2026 Kevin Herrera",
+    "publish": null,
     "directories": {
       "output": "dist/installers"
     },

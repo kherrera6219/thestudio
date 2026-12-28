@@ -30,7 +30,7 @@ def test_snapshot_success(monkeypatch) -> None:
         async def __aexit__(self, exc_type, exc, tb):
             return False
 
-        async def get(self, url: str) -> DummyResponse:
+        async def get(self, url: str, headers: dict[str, str]) -> DummyResponse:
             return DummyResponse(200, {"ok": True})
 
     monkeypatch.setattr(dashboard_main.httpx, "AsyncClient", FakeClient)
@@ -50,7 +50,7 @@ def test_snapshot_failure(monkeypatch) -> None:
         async def __aexit__(self, exc_type, exc, tb):
             return False
 
-        async def get(self, url: str) -> DummyResponse:
+        async def get(self, url: str, headers: dict[str, str]) -> DummyResponse:
             raise RuntimeError("network down")
 
     monkeypatch.setattr(dashboard_main.httpx, "AsyncClient", FailingClient)

@@ -7,6 +7,8 @@ import path from "node:path";
 import { test, expect, type ElectronApplication, type Page } from "@playwright/test";
 import { _electron as electron } from "playwright";
 
+import { unzipTexts } from "../electron/test/unzip";
+
 // Built Electron entry point. `electron:build` compiles electron/main.ts to
 // dist/electron/electron/main.js (see package.json "main"). Run that build
 // before this suite (the CI job below does `npm run electron:build`).
@@ -54,8 +56,8 @@ function answer(request: http.IncomingMessage, response: http.ServerResponse): v
       ? MASTERS
       : url === "/v1/productions/p1"
         ? production
-        : url.startsWith("/v1/productions?status=")
-          ? { productions: url.endsWith("in_review") ? [production] : [] }
+        : url.startsWith("/v1/productions?")
+          ? { productions: [production], total: 1, next_cursor: null, status_counts: { in_review: 1 } }
           : null;
   response
     .writeHead(payload ? 200 : 404, { "content-type": "application/json" })
@@ -134,4 +136,38 @@ test("a cut can be saved and opened in the PC's video app", async () => {
   expect(path.basename(seen.offered)).toMatch(/^Paper Boat - .*\.mp4$/);
   expect(seen.opened).toHaveLength(1);
   expect(fs.readFileSync(seen.opened[0])).toEqual(VIDEO);
+});
+
+test("the support file is made with no services and holds nothing private", async () => {
+  // The app's folder and the downloads of this test, not of the person who runs it.
+  const downloads = path.join(savedTo, "downloads");
+  await app.evaluate(({ app: desktop }, folder) => desktop.setPath("downloads", folder), downloads);
+  await page.goto(new URL("/settings", page.url()).toString());
+  await page.getByRole("button", { name: "Make a support file" }).click();
+  await expect(page.getByText("The support file is saved")).toBeVisible({ timeout: 50_000 });
+  await expect(page.getByRole("list", { name: "In the support file" })).toContainText("versions.json");
+  const [file] = fs.readdirSync(downloads);
+  expect(file).toMatch(/^theStudio support .*\.zip$/);
+  const found = await unzipTexts(fs.readFileSync(path.join(downloads, file)));
+  expect(JSON.parse(found["versions.json"])).toMatchObject({ system: process.platform, app: expect.stringMatching(/^\d+\./) });
+  expect(Object.values(found).join("\n")).not.toContain(os.homedir());
+});
+
+test("the choice about Windows notifications is kept", async () => {
+  await page.goto(new URL("/settings", page.url()).toString());
+  const choice = page.getByRole("checkbox", { name: "Tell me about trouble" });
+  await expect(choice).toBeChecked();
+  await choice.click();
+  await expect(choice).not.toBeChecked();
+  await page.reload();
+  await expect(choice).not.toBeChecked();
+  await choice.click();
+  await expect(choice).toBeChecked();
+});
+
+test("a page that the desktop app asks for opens in the window", async () => {
+  await page.goto(new URL("/settings", page.url()).toString());
+  await expect(page.getByRole("heading", { name: "Support file" })).toBeVisible();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("navigate", "/screening"));
+  await expect(page).toHaveURL(/\/screening$/);
 });

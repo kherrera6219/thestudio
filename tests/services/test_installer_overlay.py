@@ -40,6 +40,20 @@ def test_installer_overlay_replaces_every_build_context() -> None:
     assert not uncovered, f"installer would try to build from source: {uncovered}"
 
 
+def test_the_logs_of_every_installed_container_have_a_limit() -> None:
+    """Docker keeps them without end otherwise, and fills the person's disk."""
+    services = _services(BASE)
+    for name, overlay in _services(OVERLAY).items():
+        services[name] = services[name] | overlay
+    assert len(services) >= 11
+    for name, spec in services.items():
+        logging = spec["logging"]
+        assert logging["driver"] == "json-file", name
+        size, files = logging["options"]["max-size"], int(logging["options"]["max-file"])
+        assert re.fullmatch(r"\d+m", size), (name, size)
+        assert int(size[:-1]) * files <= 30, (name, size, files)
+
+
 def test_installer_images_are_pinned_to_the_app_release() -> None:
     for name, spec in _services(OVERLAY).items():
         image = spec["image"]
@@ -49,7 +63,7 @@ def test_installer_images_are_pinned_to_the_app_release() -> None:
 
 def test_release_publishes_every_image_the_installed_app_pulls() -> None:
     release = yaml.safe_load(RELEASE.read_text(encoding="utf-8"))
-    matrix = release["jobs"]["publish-images"]["strategy"]["matrix"]["include"]
+    matrix = release["jobs"]["images"]["strategy"]["matrix"]["include"]
     published = {entry["service"] for entry in matrix}
 
     overlay_images = {
@@ -76,7 +90,7 @@ def test_release_waits_for_every_check_before_it_publishes() -> None:
     assert called["tests"].endswith("/ci.yml")
     assert called["security"].endswith("/security.yml")
     assert called["staging-live-gate"].endswith("/live-stack-gate.yml")
-    for job in ("publish-images", "release"):
+    for job in ("images", "publish"):
         assert {"tests", "security", "staging-live-gate"} <= set(jobs[job]["needs"]), job
 
 

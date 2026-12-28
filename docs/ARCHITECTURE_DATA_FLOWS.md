@@ -1,7 +1,7 @@
 # Architecture Data Flows
 
 Document number: TS-2.02
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, operators, and reviewers
@@ -156,4 +156,6 @@ flowchart LR
 - `studio_production_transitions_total`, `studio_production_outcomes_total` and
   `studio_production_last_transition_timestamp` feed the `ProductionStalled` and
   `ProductionCancellationsHigh` alerts (`deploy/monitoring/prometheus/rules/`).
-- Correlation ids link a console action to downstream traces and logs.
+- One reference number (`x-request-id`) goes from the console through the gateway, orchestrator,
+  jobs and render worker into every log line, and is shown with every error. AI providers get
+  neither it nor a trace header.

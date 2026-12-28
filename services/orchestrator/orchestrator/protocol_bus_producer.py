@@ -20,6 +20,8 @@ from typing import Any, cast
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from . import own_calls
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -73,18 +75,15 @@ def send_protocol_message(
 
     try:
         body = json.dumps(request_body, separators=(",", ":")).encode("utf-8")
-        req = Request(
-            f"{bus_url.rstrip('/')}/send",
-            data=body,
-            method="POST",
-            headers={
-                "Content-Type": "application/json",
-                "X-API-Key": _protocol_bus_api_key(settings),
-                "X-Agent-Id": sender,
-            },
-        )
-        with urlopen(req, timeout=timeout) as resp:  # nosec B310
-            status = resp.status
+        given = {
+            "Content-Type": "application/json",
+            "X-API-Key": _protocol_bus_api_key(settings),
+            "X-Agent-Id": sender,
+        }
+        with own_calls.calling("protocol-bus-mcp", "/send", given) as headers:
+            req = Request(f"{bus_url.rstrip('/')}/send", data=body, method="POST", headers=headers)
+            with urlopen(req, timeout=timeout) as resp:  # nosec B310
+                status = resp.status
         if status < 300:
             LOGGER.info(
                 "protocol_bus_producer: %s message sent sender=%s recipient=%s",
@@ -122,15 +121,17 @@ def fetch_lane_activity(*, settings: Any, timeout: float = 3.0) -> dict[str, Any
     if not bus_url:
         return None
     try:
-        req = Request(
-            f"{bus_url.rstrip('/')}/lane-stats",
-            method="GET",
-            headers={
-                "X-API-Key": _protocol_bus_api_key(settings),
-                "X-Agent-Id": "AGENT-00-ORCHESTRATOR",
-            },
-        )
-        with urlopen(req, timeout=timeout) as resp:  # nosec B310
+        given = {
+            "X-API-Key": _protocol_bus_api_key(settings),
+            "X-Agent-Id": "AGENT-00-ORCHESTRATOR",
+        }
+        with (
+            own_calls.calling("protocol-bus-mcp", "/lane-stats", given) as headers,
+            urlopen(  # nosec B310
+                Request(f"{bus_url.rstrip('/')}/lane-stats", method="GET", headers=headers),
+                timeout=timeout,
+            ) as resp,
+        ):
             if resp.status >= 300:
                 LOGGER.warning(
                     "protocol_bus_producer: lane-stats fetch returned HTTP %s",

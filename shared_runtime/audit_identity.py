@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import re
+import secrets
 from dataclasses import dataclass
 from typing import Final
 
@@ -62,6 +63,15 @@ def actor_from_headers(name: str | None, identifier: str | None) -> Actor | None
     if name in _NAMES and _KEY_ID.fullmatch(identifier or ""):
         return Actor(name, identifier or "")
     return None
+
+
+_READABLE: Final[str] = "23456789abcdefghjkmnpqrstvwxyz"  # nothing that reads like something else
+
+
+def new_request_id() -> str:
+    """A reference number that a person can read out: ``k7f3-92qd-4m8x``."""
+    drawn = "".join(secrets.choice(_READABLE) for _ in range(12))
+    return f"{drawn[:4]}-{drawn[4:8]}-{drawn[8:]}"
 
 
 def clean_request_id(value: str | None) -> str:

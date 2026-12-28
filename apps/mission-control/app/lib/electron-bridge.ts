@@ -30,8 +30,9 @@ export const IPC_CHANNELS = {
   FS_SHOW_OPEN: "fs:show-open-dialog",
   FS_SHOW_SAVE: "fs:show-save-dialog",
 
-  // 7D — App version (auto-update disabled)
+  // 7D — App version and updates
   UPDATER_GET_VERSION: "updater:get-version",
+  UPDATER_ACT: "updater:act",
 
   // 7F — Shell: open artifact output directory in system file manager
   SHELL_OPEN_ARTIFACT_DIR: "shell:openArtifactDir",
@@ -45,11 +46,18 @@ export const IPC_CHANNELS = {
   // The second copy of the backups on another drive or in a synced folder
   BACKUP_SECOND_COPY: "backup:second-copy",
 
+  // What Docker and the PC's drive say, also while the studio is down
+  HEALTH_PC: "health:pc",
+
   // Misc
   APP_PLATFORM: "app:platform",
 
-  // A9 — Offline diagnostics bundle (Local-First Error Handling Standard §18)
+  // A9 — The support file (Local-First Error Handling Standard §18)
   DIAGNOSTICS_GENERATE: "diagnostics:generate",
+
+  // Windows notifications: on or off, and the page that a click on one opens
+  NOTIFICATIONS: "notifications:enabled",
+  NAVIGATE: "navigate",
 } as const;
 
 /** A production the desktop app fetches as one zip; `name` is the file name without extension. */
@@ -87,6 +95,47 @@ export type BackupMirrorStatus = {
   progress: number | null;
 };
 
+export type ServiceState = {
+  /** Compose's name of it, as in the Health page's `service:<name>`. */
+  service: string;
+  label: string;
+  state: "running" | "starting" | "unhealthy" | "stopped" | "missing";
+  detail: string | null;
+};
+export type ServiceStates = { docker: "running" | "stopped" | "missing"; services: ServiceState[] };
+export type DriveSpace = { freeBytes: number; totalBytes: number };
+/** What the desktop app sees on this PC. `drive`: the one with the studio's files. */
+export type PcHealth = ServiceStates & { drive: DriveSpace | null };
+
+/** Where the support file was saved and what is in it; `missing` says why a part is not. */
+export type SupportFileResult = {
+  path: string;
+  contents: { name: string; about: string; missing: string | null }[];
+};
+
+/**
+ * What a page may ask about updates. `download` and `install` open a window in which the person
+ * agrees first; a page never says what is downloaded or installed.
+ */
+export const UPDATE_ACTIONS = ["status", "check", "on", "off", "download", "install", "page"] as const;
+export type UpdateAction = (typeof UPDATE_ACTIONS)[number];
+
+export type UpdateStatus = {
+  /** Look for a new version once a day. */
+  check: boolean;
+  checkedAt: string | null;
+  /** `current`: nothing newer. `ready`: downloaded and checked. `failed`: the notice was refused. */
+  state: "idle" | "checking" | "current" | "available" | "downloading" | "ready" | "failed";
+  version: string;
+  /** False for an app that was built from source. */
+  release: boolean;
+  newVersion: string | null;
+  /** False when the app cannot tell whether the update is genuine: then it only links to it. */
+  canInstall: boolean;
+  progress: number | null;
+  error: string | null;
+};
+
 // ── Type declaration for contextBridge API ──────────────────────────────────
 // `electron/preload.ts` exposes exactly this shape via contextBridge.
 declare global {
@@ -115,8 +164,9 @@ declare global {
         filters?: Array<{ name: string; extensions: string[] }>;
       }): Promise<string | null>;
 
-      // 7D — App version (auto-update disabled)
+      // 7D — App version and updates
       getAppVersion(): Promise<string>;
+      update(action: UpdateAction): Promise<UpdateStatus>;
 
       // 7F — Shell: open artifact directory in system file manager
       openArtifactDir(dirPath: string): Promise<void>;
@@ -129,11 +179,19 @@ declare global {
       // The second copy of the backups
       secondCopy(action: SecondCopyAction): Promise<BackupMirrorStatus>;
 
+      // Health
+      pcHealth(): Promise<PcHealth>;
+
       // Misc
       getPlatform(): Promise<"darwin" | "win32" | "linux">;
 
-      // A9 — Offline diagnostics bundle; resolves to the local folder path.
-      generateDiagnostics(): Promise<string>;
+      // A9 — The support file: saved on this PC, sent nowhere.
+      makeSupportFile(): Promise<SupportFileResult>;
+
+      /** Whether Windows notifications are shown; with a value, sets it first. */
+      notificationsEnabled(enabled?: boolean): Promise<boolean>;
+      /** A page the desktop app wants to show. Returns a cleanup function. */
+      onNavigate(cb: (route: string) => void): () => void;
     };
   }
 }
@@ -161,6 +219,12 @@ declare global {
  */
 export function isElectron(): boolean {
   return typeof window !== "undefined" && Boolean(window.electronAPI);
+}
+
+/** What went wrong in the desktop app. Electron puts the name of the call in front of it. */
+export function desktopErrorWords(error: unknown): string {
+  const text = error instanceof Error ? error.message : "That did not work.";
+  return text.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, "");
 }
 
 // ── 7A: Window controls ─────────────────────────────────────────────────────
@@ -220,12 +284,17 @@ export async function electronShowSaveDialog(options: {
 }
 
 // ── 7D: App version ─────────────────────────────────────────────────────────
-// Auto-update is disabled. Updates are delivered via the NSIS Windows installer.
 
 /** Returns the running app version (e.g. "0.1.0") or null in the browser. */
 export async function electronGetAppVersion(): Promise<string | null> {
   if (!isElectron() || !window.electronAPI) return null;
   return window.electronAPI.getAppVersion();
+}
+
+/** Ask about updates, or act on one. Null in the browser, which is updated with the services. */
+export async function electronUpdate(action: UpdateAction): Promise<UpdateStatus | null> {
+  if (!isElectron() || !window.electronAPI) return null;
+  return window.electronAPI.update(action);
 }
 
 // ── 7F: Shell — open artifact directory ─────────────────────────────────────
@@ -265,15 +334,26 @@ export async function electronSecondCopy(action: SecondCopyAction): Promise<Back
   return window.electronAPI.secondCopy(action);
 }
 
-// ── A9: Offline diagnostics ───────────────────────────────────────────────────
+// ── Health ──────────────────────────────────────────────────────────────────
 
-/**
- * Generates the offline diagnostics bundle (desktop only) and resolves to the
- * local folder path. Returns null in the browser where there is no Electron host.
- */
-export async function electronGenerateDiagnostics(): Promise<string | null> {
+/** What Docker and the PC's drive say right now. Null in the browser, which can't look. */
+export async function electronPcHealth(): Promise<PcHealth | null> {
+  // An installed desktop app older than the console doesn't have it yet.
+  return (await window.electronAPI?.pcHealth?.()) ?? null;
+}
+
+// ── A9: The support file ─────────────────────────────────────────────────────
+
+/** Makes the support file on this PC, also with the backend down. Null in the browser. */
+export async function electronMakeSupportFile(): Promise<SupportFileResult | null> {
   if (!isElectron() || !window.electronAPI) return null;
-  return window.electronAPI.generateDiagnostics();
+  return window.electronAPI.makeSupportFile();
+}
+
+/** Whether Windows notifications are shown; with a value, sets it first. Null in the browser. */
+export async function electronNotificationsEnabled(enabled?: boolean): Promise<boolean | null> {
+  if (!isElectron() || !window.electronAPI) return null;
+  return window.electronAPI.notificationsEnabled(enabled);
 }
 
 /** Save a production as one zip file with the desktop's save window. Null in the browser. */
