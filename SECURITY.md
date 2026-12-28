@@ -1,7 +1,7 @@
 # Security Policy
 
 Document number: TS-7.01
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -124,8 +124,7 @@ Release promotion also depends on signed provenance and policy evaluation; see
 - The running studio uses a database account that cannot change the schema, change or delete
   audit rows, or delete spending. The orchestrator also holds the owner's address (migrations,
   backup, restore), so this limits a flawed query, not a taken-over orchestrator.
-- Generated media and masters live in the S3-compatible object store with configurable
-  retention (`OBJECT_STORAGE_RETENTION_DAYS`).
+- Generated media and masters live in the S3-compatible object store until a person deletes them.
 - Database and object-store encryption at rest is the operator's responsibility
   (filesystem or volume encryption).
 - Masters carry a provenance manifest and AI label, and are C2PA-signed when a signer is

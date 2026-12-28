@@ -1,0 +1,18 @@
+# Source files that may be longer than 600 lines, each with the reason.
+#
+# scripts/check_file_sizes.py reads this in CI. A long file does several things at once: split
+# it where it really has parts. When it has none (a table, a generated file), add it here. An
+# entry for a file that is short again, or gone, fails the check too: take it out.
+
+[data]
+"shared_runtime/settings_catalog.py" = "a table: every setting once, with its type, default and meaning"
+"services/orchestrator/orchestrator/studio/personas.py" = "a table: what each role is told about its job"
+"services/orchestrator/orchestrator/studio/roster.py" = "a table: the 38 roles"
+
+[generated]
+"apps/mission-control/app/lib/types/api.gen.ts" = "made from the API description by npm run gen:api"
+
+[one_part]
+"scripts/production_review_audit.py" = "a flat list of independent checks that share nothing but the report"
+"scripts/operator_route_auth_matrix_qualification.py" = "one command that is copied and run alone; its options take 100 lines"
+

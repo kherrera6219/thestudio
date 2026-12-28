@@ -254,3 +254,15 @@ def test_production_has_no_default_passwords() -> None:
         assert ":?" in prod[service]["environment"][name]
     assert ":?" in prod["redis"]["command"][-1]
     assert prod["api-gateway"]["environment"]["ENVIRONMENT"] == "production"
+
+
+def test_jaeger_and_the_old_dashboard_run_only_when_asked_for() -> None:
+    services = yaml.safe_load(BASE_COMPOSE.read_text("utf-8"))["services"]
+    optional = {
+        name: service["profiles"] for name, service in services.items() if "profiles" in service
+    }
+    assert optional == {"jaeger": ["tracing"], "dashboard": ["dashboard"]}
+    # Compose refuses to start a service that needs one that is switched off.
+    for name, service in services.items():
+        if name not in optional:
+            assert not set(service.get("depends_on") or {}) & set(optional)

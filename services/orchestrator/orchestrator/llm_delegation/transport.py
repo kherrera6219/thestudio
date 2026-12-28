@@ -18,6 +18,8 @@ from typing import Any, cast
 
 import httpx
 
+from shared_runtime import http_pool
+
 from .. import job_stop
 from ..http_outcomes import NEVER_SENT, asked_wait_seconds
 from .config import (
@@ -191,7 +193,8 @@ async def _post_once(
     sending = False
     response: httpx.Response | None = None
     try:
-        async with _pkg().httpx.AsyncClient(timeout=timeout) as client:
+        connections = http_pool.shared("writing-models")
+        async with _pkg().httpx.AsyncClient(timeout=timeout, transport=connections) as client:
             sending = True
             response = await client.post(url, json=json_payload, headers=headers, params=params)
         return cast("httpx.Response", response)
@@ -225,6 +228,11 @@ async def _post_with_retry(
             response = await _post_once(
                 url, json_payload=json_payload, headers=headers, timeout=timeout, params=params
             )
+        except http_pool.ConnectionWasClosed as exc:
+            # The provider may have read the request, and then it bills it. A connection that
+            # was kept from an earlier call is no reason to pay twice.
+            LOGGER.warning("%s was cut off (%s); not sent again", call_context, exc)
+            return None
         except _RETRYABLE_HTTP_ERRORS as exc:
             # str() of an httpx timeout is empty, which logged "network error ()"
             # and hid that every attempt was a timeout. Always name the type.

@@ -20,6 +20,7 @@ import httpx
 
 object_store = importlib.import_module("orchestrator.object_store")
 studio_render = importlib.import_module("orchestrator.studio_render")
+render_client = importlib.import_module("orchestrator.render_client")
 media_providers = importlib.import_module("orchestrator.studio.media_providers")
 
 FOLDER = Path(os.environ["LIVE_MEDIA_DIR"])
@@ -49,7 +50,7 @@ object_store.open_object = _open
 # With LIVE_RENDER_URL it is a worker of its own.
 if not (RENDER_URL := os.getenv("LIVE_RENDER_URL", "")):
     worker = importlib.import_module("render_worker.main")
-studio_render.default_client = lambda: studio_render.HttpRenderClient(
+render_client.default_client = lambda: render_client.HttpRenderClient(
     RENDER_URL or "http://render",
     api_key="worker-key",
     transport=None if RENDER_URL else httpx.ASGITransport(app=worker.app),

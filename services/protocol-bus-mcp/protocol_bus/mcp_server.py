@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import hmac
 import inspect
 import json
@@ -9,23 +8,25 @@ import re
 import secrets
 import time
 import uuid
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import ValidationError
+from starlette.middleware.base import RequestResponseEndpoint
 
 from shared_runtime import config, environments, known_secrets
-from shared_runtime import protocol as protocol_guard
 from shared_runtime.agent_auth import verify_agent_message
 from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION
 
+from . import delivery, messages
 from .tracing import configure_tracing
 
 configure_logging("protocol-bus-mcp")
@@ -38,7 +39,6 @@ except ModuleNotFoundError:
 
 REDIS_URL = config.text("REDIS_URL")
 MCP_PORT = config.integer("MCP_PORT")
-MAX_STREAM_LEN = config.integer("MAX_STREAM_LEN")
 MAX_MESSAGE_BYTES = config.integer("MAX_MESSAGE_BYTES")
 ENVIRONMENT = environments.current()
 _MCP_API_KEY_RAW = config.text("MCP_API_KEY")
@@ -104,42 +104,8 @@ MESSAGES_QUEUED = Counter(
     "Total protocol messages queued by MCP",
     ("protocol",),
 )
-DLQ_WRITES = Counter(
-    "protocol_bus_mcp_dlq_writes_total",
-    "Total dead-letter writes by MCP",
-    ("protocol",),
-)
-MESSAGES_DEDUPLICATED = Counter(
-    "protocol_bus_mcp_messages_deduplicated_total",
-    "Total duplicate messages rejected by MCP",
-    ("protocol",),
-)
-MESSAGES_REPLAYED = Counter(
-    "protocol_bus_mcp_messages_replayed_total",
-    "Total replayed messages rejected by MCP",
-    ("protocol",),
-)
-# 2026 best practice: backpressure threshold — 503 when queue exceeds limit
-BACKPRESSURE_QUEUE_LIMIT = config.integer("MCP_BACKPRESSURE_LIMIT")
 
 
-def _message_dedup_ttl_seconds() -> int:
-    return config.integer(
-        "MCP_DEDUP_TTL_SECONDS", default=config.integer("MESSAGE_DEDUP_TTL_SECONDS")
-    )
-
-
-# Message deduplication TTL — correlation_id seen within this window = duplicate.
-# MCP_DEDUP_TTL_SECONDS is the canonical name; MESSAGE_DEDUP_TTL_SECONDS remains
-# accepted for older compose overlays.
-MESSAGE_DEDUP_TTL_SECONDS = _message_dedup_ttl_seconds()
-# Replay window is bounded separately (default 300s, capped at dedup TTL) so
-# short-window replay rejection (409) and longer-window idempotent dedup (200)
-# are both reachable when MESSAGE_DEDUP_TTL_SECONDS > MCP_REPLAY_TTL_SECONDS.
-REPLAY_TTL_SECONDS = min(
-    MESSAGE_DEDUP_TTL_SECONDS,
-    config.integer("MCP_REPLAY_TTL_SECONDS"),
-)
 # Message TTL — streams older than this age (seconds) are pruned (via XTRIM approximate)
 MESSAGE_TTL_SECONDS = config.integer("MCP_MESSAGE_TTL_SECONDS")
 
@@ -157,165 +123,8 @@ def _require_mcp_api_key(x_api_key: str | None) -> None:
         raise HTTPException(status_code=403, detail="invalid mcp api key")
 
 
-def _parse_datetime(value: str) -> datetime:
-    if value.endswith("Z"):
-        value = value.replace("Z", "+00:00")
-    parsed = datetime.fromisoformat(value)
-    if parsed.tzinfo is None:
-        raise ValueError("timestamp must include timezone")
-    return parsed
-
-
 def _is_valid_agent_id(value: str) -> bool:
     return bool(AGENT_ID_PATTERN.fullmatch(value.strip()))
-
-
-class AlphaPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    schema_version: str = Field(min_length=1, max_length=32)
-    priority: Literal["low", "normal", "high", "critical"]
-    target_pod: str = Field(min_length=1, max_length=64)
-    directive_type: str = Field(min_length=1, max_length=120)
-    directive: dict[str, Any] = Field(default_factory=dict)
-    global_style_directives: list[str] = Field(default_factory=list)
-    risk_assessment: dict[str, Any] | None = None
-
-
-class BetaPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    schema_version: str = Field(min_length=1, max_length=32)
-    logicnode_id: str = Field(min_length=1, max_length=120)
-    confidence_score: float = Field(ge=0.0, le=1.0)
-    source_language: str = Field(min_length=1, max_length=64)
-    payload: dict[str, Any] = Field(default_factory=dict)
-
-
-class DeltaPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    schema_version: str = Field(min_length=1, max_length=32)
-    audit_result: Literal["pass", "fail", "warning"]
-    verification_method: str = Field(min_length=1, max_length=120)
-    tolerance_score: float = Field(ge=0.0, le=1.0)
-    findings: dict[str, Any] = Field(default_factory=dict)
-
-
-class SigmaPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    schema_version: str = Field(min_length=1, max_length=32)
-    knowledge_type: str = Field(min_length=1, max_length=120)
-    # reserved for future semantic routing — not computed, stored, or matched today
-    embedding_ref: str = Field(min_length=1, max_length=255)
-    relevance_scope: str = Field(min_length=1, max_length=120)
-    content: dict[str, Any] = Field(default_factory=dict)
-
-
-class OmegaPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    schema_version: str = Field(min_length=1, max_length=32)
-    feature_contract: dict[str, Any] = Field(default_factory=dict)
-    visual_blueprint: dict[str, Any] = Field(default_factory=dict)
-    user_intent: str = Field(min_length=1, max_length=2000)
-    attachments: list[dict[str, Any]] = Field(default_factory=list)
-    global_style_directives: list[str] = Field(default_factory=list)
-
-
-class RhoPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    schema_version: str = Field(min_length=1, max_length=32)
-    token_budget: int = Field(ge=0)
-    rate_limit_action: str = Field(min_length=1, max_length=120)
-    agent_target: str = Field(min_length=1, max_length=120)
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class EventEnvelope(BaseModel):
-    """Canonical event envelope — the single source of truth for the published
-    envelope shape, mirroring ``schemas/event.envelope.schema.json``.
-
-    The orchestrator and api-gateway validate dict payloads against that JSON
-    Schema via ``jsonschema``; this Pydantic model is the typed counterpart so
-    the MCP layer shares the same contract. The ``tests/services/
-    test_envelope_schema_contract.py`` contract test asserts the two
-    representations stay in sync across all six protocol types.
-    """
-
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    event_id: str = Field(min_length=1)
-    topic: str = Field(min_length=1)
-    timestamp: str
-    producer: str
-    correlation_id: str
-    payload_ref: str = Field(pattern=r"^registry://")
-    schema_: str = Field(alias="schema")
-    # Kept in sync with schemas/event.envelope.schema.json. NORMAL/HIGH are the
-    # canonical values this transport writes; the lowercase bus vocabulary is
-    # accepted additively so a bus-priority envelope is not rejected (UPG-22).
-    priority: Literal["NORMAL", "HIGH", "low", "normal", "high", "critical"]
-    traceparent: str | None = None
-    tracestate: str | None = None
-
-    @model_validator(mode="after")
-    def _validate_timestamp(self) -> EventEnvelope:
-        _parse_datetime(self.timestamp)
-        return self
-
-
-class MessageEnvelope(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    message_id: str
-    schema_version: str = Field(min_length=1, max_length=32)
-    protocol: Literal["alpha", "beta", "delta", "sigma", "omega", "rho"]
-    sender: str = Field(min_length=1, max_length=120)
-    recipient: str | list[str]
-    correlation_id: str
-    priority: Literal["low", "normal", "high", "critical"]
-    timestamp: str
-    payload: dict[str, Any]
-    traceparent: str | None = None
-    tracestate: str | None = None
-
-    @model_validator(mode="after")
-    def _validate_timestamp(self) -> MessageEnvelope:
-        _parse_datetime(self.timestamp)
-        return self
-
-
-class SendMessageRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    schema_version: str = Field(default="v1", min_length=1, max_length=32)
-    protocol: Literal["alpha", "beta", "delta", "sigma", "omega", "rho"]
-    sender: str = Field(min_length=1, max_length=120)
-    recipient: str | list[str]
-    correlation_id: str | None = Field(default=None, max_length=120)
-    priority: Literal["low", "normal", "high", "critical"] = "normal"
-    payload: dict[str, Any] = Field(default_factory=dict)
-    traceparent: str | None = None
-    tracestate: str | None = None
-
-
-def _validate_protocol_payload(protocol: str, payload: dict[str, Any]) -> dict[str, Any]:
-    validator_map: dict[str, type[BaseModel]] = {
-        "alpha": AlphaPayload,
-        "beta": BetaPayload,
-        "delta": DeltaPayload,
-        "sigma": SigmaPayload,
-        "omega": OmegaPayload,
-        "rho": RhoPayload,
-    }
-    validator = validator_map.get(protocol)
-    if validator is None:
-        raise ValueError(f"unsupported protocol: {protocol}")
-    validated = validator.model_validate(payload)
-    return validated.model_dump(mode="json")
 
 
 def _normalized_recipients(value: str | list[str]) -> list[str]:
@@ -345,66 +154,8 @@ def _normalized_recipients(value: str | list[str]) -> list[str]:
     return sorted(set(recipients))
 
 
-def _resolve_channels(protocol: str, recipients: list[str]) -> list[str]:
-    channels: list[str] = []
-    for recipient in recipients:
-        if recipient.lower() == "broadcast":
-            channels.append(f"protocol:{protocol}:broadcast")
-        else:
-            channels.append(f"protocol:{protocol}:{recipient}")
-    return sorted(set(channels))
-
-
-async def _waiting_messages(redis_client: Any, channel: str) -> int:
-    """How many messages the slowest reader of a channel still has to handle.
-
-    The length of the stream says something else: messages stay in it after they are read,
-    until MAX_STREAM_LEN trims them.
-    """
-    try:
-        groups = await redis_client.xinfo_groups(channel)
-    except Exception as exc:
-        if "no such key" in str(exc).lower():
-            return 0  # nothing was ever sent to this channel
-        raise
-    # Redis leaves out the lag when it can't work it out, for example after a trim.
-    return max(
-        (int(group.get("pending") or 0) + int(group.get("lag") or 0) for group in groups),
-        default=0,
-    )
-
-
-async def _forget_message(redis_client: Any, correlation_id: str) -> None:
-    """Drop the replay and dedup marks of a message that was not published, so it can be resent."""
-    try:
-        await redis_client.delete(
-            f"{protocol_guard.REPLAY_KEY_PREFIX}{correlation_id}", f"mcp:dedup:{correlation_id}"
-        )
-    except Exception:
-        LOGGER.warning(
-            "protocol-bus-mcp could not clear the marks of %s", correlation_id, exc_info=True
-        )
-
-
-async def _write_dlq(redis_client: Any, protocol: str, payload: dict[str, Any], error: str) -> None:
-    if redis_client is None:
-        return
-    dlq_key = f"dlq:{protocol}"
-    await redis_client.xadd(
-        dlq_key,
-        {
-            "error": error,
-            "payload": json.dumps(payload),
-            "ts": datetime.now(UTC).isoformat(),
-        },
-        maxlen=MAX_STREAM_LEN,
-        approximate=True,
-    )
-    DLQ_WRITES.labels(protocol=protocol).inc()
-
-
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if not _MCP_API_KEY_RAW:
         LOGGER.error(_DEV_SESSION_NOTICE)
     LOGGER.info(
@@ -443,7 +194,7 @@ app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_MESSAGE_BYTES)
 
 
 @app.middleware("http")
-async def _request_metrics(request: Request, call_next):
+async def _request_metrics(request: Request, call_next: RequestResponseEndpoint) -> Response:
     started = time.perf_counter()
     method = request.method
     status_code = "500"
@@ -530,9 +281,9 @@ async def lane_stats(x_api_key: str | None = Header(default=None)) -> dict[str, 
     redis_client = getattr(app.state, "redis", None)
     redis_ready = bool(getattr(app.state, "redis_ready", False))
     queued = _counter_value_by_protocol(MESSAGES_QUEUED)
-    dlq_writes = _counter_value_by_protocol(DLQ_WRITES)
-    deduplicated = _counter_value_by_protocol(MESSAGES_DEDUPLICATED)
-    replayed = _counter_value_by_protocol(MESSAGES_REPLAYED)
+    dlq_writes = _counter_value_by_protocol(delivery.DLQ_WRITES)
+    deduplicated = _counter_value_by_protocol(delivery.MESSAGES_DEDUPLICATED)
+    replayed = _counter_value_by_protocol(delivery.MESSAGES_REPLAYED)
 
     lanes: dict[str, Any] = {}
     for protocol in ALLOWED_PROTOCOLS:
@@ -578,7 +329,7 @@ async def list_dlq(
 
     stream = f"dlq:{protocol}"
     limit = min(max(limit, 1), 200)
-    offset = min(max(offset, 0), MAX_STREAM_LEN)
+    offset = min(max(offset, 0), delivery.MAX_STREAM_LEN)
     entries = await redis_client.xrevrange(stream, count=offset + limit)
     sliced = entries[offset:]
     return {
@@ -598,7 +349,7 @@ async def list_dlq(
     }
 
 
-def _parse_message(raw_body: bytes) -> SendMessageRequest:
+def _parse_message(raw_body: bytes) -> messages.SendMessageRequest:
     if len(raw_body) > MAX_MESSAGE_BYTES:
         raise HTTPException(status_code=413, detail="payload exceeds 1MB limit")
     try:
@@ -606,7 +357,7 @@ def _parse_message(raw_body: bytes) -> SendMessageRequest:
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=400, detail=f"invalid JSON payload: {exc}") from exc
     try:
-        message = SendMessageRequest.model_validate(body)
+        message = messages.SendMessageRequest.model_validate(body)
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors()) from exc
     if not _is_valid_agent_id(message.sender):
@@ -615,7 +366,10 @@ def _parse_message(raw_body: bytes) -> SendMessageRequest:
 
 
 def _require_sender(
-    message: SendMessageRequest, agent_id: str | None, api_key: str | None, signature: str | None
+    message: messages.SendMessageRequest,
+    agent_id: str | None,
+    api_key: str | None,
+    signature: str | None,
 ) -> None:
     """The caller must hold the bus key and be the sender it names.
 
@@ -661,90 +415,6 @@ def _require_sender(
         raise HTTPException(status_code=401, detail="invalid agent signature")
 
 
-async def _require_room(redis_client: Any, channels: list[str]) -> None:
-    """Refuse while any channel is over its limit, and when Redis can't say (fail closed)."""
-    try:
-        waiting = await asyncio.gather(
-            *(_waiting_messages(redis_client, channel) for channel in channels)
-        )
-        queue_depths = dict(zip(channels, waiting, strict=True))
-    except Exception as exc:
-        LOGGER.error("protocol-bus-mcp: backpressure check failed: %s", exc)
-        raise HTTPException(status_code=503, detail="Backpressure service unavailable") from exc
-    for channel, queue_depth in queue_depths.items():
-        if queue_depth > BACKPRESSURE_QUEUE_LIMIT:
-            LOGGER.warning(
-                "protocol-bus-mcp: backpressure triggered channel=%s queue_depth=%d limit=%d",
-                channel,
-                queue_depth,
-                BACKPRESSURE_QUEUE_LIMIT,
-            )
-            raise HTTPException(
-                status_code=503,
-                detail="queue backpressure limit exceeded; retry later",
-                headers={"Retry-After": "5"},
-            )
-
-
-async def _require_new(redis_client: Any, envelope: MessageEnvelope) -> None:
-    """Refuse a message that was handled before, and when Redis can't say (fail closed)."""
-    try:
-        await protocol_guard.check_replay(
-            envelope.correlation_id,
-            redis_client,
-            ttl_seconds=REPLAY_TTL_SECONDS,
-        )
-    except protocol_guard.ReplayDetectedError as exc:
-        MESSAGES_REPLAYED.labels(protocol=envelope.protocol).inc()
-        LOGGER.warning(
-            "protocol-bus-mcp: replay rejected correlation_id=%s",
-            envelope.correlation_id,
-        )
-        raise HTTPException(
-            status_code=409,
-            detail=f"replay detected for correlation_id: {envelope.correlation_id}",
-        ) from exc
-    except Exception as exc:
-        # A Redis failure during replay detection must fail closed (503) —
-        # silently skipping the guard would let replays through unnoticed.
-        LOGGER.error("protocol-bus-mcp: replay check failed: %s", exc)
-        raise HTTPException(status_code=503, detail="Replay detection service unavailable") from exc
-
-
-async def _already_queued(redis_client: Any, envelope: MessageEnvelope) -> bool:
-    """Whether the same message is already in the queue; marks it as queued if not."""
-    try:
-        first = await redis_client.set(
-            f"mcp:dedup:{envelope.correlation_id}", "1", nx=True, ex=MESSAGE_DEDUP_TTL_SECONDS
-        )
-    except Exception as exc:
-        LOGGER.error("protocol-bus-mcp: dedup check failed: %s", exc)
-        raise HTTPException(status_code=503, detail="Dedup service unavailable") from exc
-    if first:
-        return False
-    MESSAGES_DEDUPLICATED.labels(protocol=envelope.protocol).inc()
-    LOGGER.info(
-        "protocol-bus-mcp: duplicate message rejected correlation_id=%s", envelope.correlation_id
-    )
-    return True
-
-
-async def _publish(redis_client: Any, channels: list[str], envelope: MessageEnvelope) -> None:
-    fields = {
-        "envelope": json.dumps(envelope.model_dump(mode="json")),
-        "payload": json.dumps(envelope.payload),
-        "sender": envelope.sender,
-    }
-    if len(channels) > 1 and callable(getattr(redis_client, "pipeline", None)):
-        async with redis_client.pipeline(transaction=False) as pipe:
-            for channel in channels:
-                pipe.xadd(channel, fields, maxlen=MAX_STREAM_LEN, approximate=True)
-            await pipe.execute()
-        return
-    for channel in channels:
-        await redis_client.xadd(channel, fields, maxlen=MAX_STREAM_LEN, approximate=True)
-
-
 @app.post("/send")
 async def send_message(
     request: Request,
@@ -756,14 +426,14 @@ async def send_message(
     _require_sender(message, x_agent_id, x_api_key, x_agent_signature)
 
     recipients = _normalized_recipients(message.recipient)
-    channels = _resolve_channels(message.protocol, recipients)
+    channels = delivery.resolve_channels(message.protocol, recipients)
     try:
-        protocol_payload = _validate_protocol_payload(message.protocol, message.payload)
+        protocol_payload = messages.validate_protocol_payload(message.protocol, message.payload)
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors()) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    envelope = MessageEnvelope(
+    envelope = messages.MessageEnvelope(
         message_id=f"msg-{uuid.uuid4()}",
         schema_version=message.schema_version,
         protocol=message.protocol,
@@ -782,8 +452,8 @@ async def send_message(
         raise HTTPException(status_code=503, detail="redis unavailable")
     # The room check comes before the two that record the message, so that the retry it
     # asks for is accepted.
-    await _require_room(redis_client, channels)
-    await _require_new(redis_client, envelope)
+    await delivery.require_room(redis_client, channels)
+    await delivery.require_new(redis_client, envelope)
     receipt: dict[str, Any] = {
         "message_id": envelope.message_id,
         "schema_version": message.schema_version,
@@ -791,16 +461,18 @@ async def send_message(
         "channels": channels,
         "queued_at": envelope.timestamp,
     }
-    if await _already_queued(redis_client, envelope):
+    if await delivery.already_queued(redis_client, envelope):
         # 200, not 409: sending the same message twice is not the caller's error.
         return JSONResponse(content={**receipt, "deduplicated": True})
 
     try:
-        await _publish(redis_client, channels, envelope)
+        await delivery.publish(redis_client, channels, envelope)
         MESSAGES_QUEUED.labels(protocol=message.protocol).inc()
     except Exception as exc:
-        await _write_dlq(redis_client, message.protocol, json.loads(await request.body()), str(exc))
+        await delivery.write_dlq(
+            redis_client, message.protocol, json.loads(await request.body()), str(exc)
+        )
         LOGGER.exception("protocol-bus-mcp failed to publish protocol message")
-        await _forget_message(redis_client, envelope.correlation_id)
+        await delivery.forget_message(redis_client, envelope.correlation_id)
         raise HTTPException(status_code=503, detail="failed to publish message") from exc
     return JSONResponse(content=receipt)

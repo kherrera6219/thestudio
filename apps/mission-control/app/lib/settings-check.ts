@@ -138,6 +138,12 @@ function isJsonObject(value: string): boolean {
   }
 }
 
+function expectedNumber(setting: Definition, value: string): string | null {
+  const found = parsed(setting, value);
+  if (found === null) return `it must be a ${setting.kind === "int" ? "whole " : ""}number`;
+  return inRange(setting, found) === found ? null : `it must be ${range(setting)}`;
+}
+
 function expected(setting: Definition, value: string): string | null {
   switch (setting.kind) {
     case "environment":
@@ -152,11 +158,8 @@ function expected(setting: Definition, value: string): string | null {
     case "json":
       return isJsonObject(value) ? null : "it must be a JSON object";
     case "int":
-    case "number": {
-      const found = parsed(setting, value);
-      if (found === null) return `it must be a ${setting.kind === "int" ? "whole " : ""}number`;
-      return inRange(setting, found) === found ? null : `it must be ${range(setting)}`;
-    }
+    case "number":
+      return expectedNumber(setting, value);
     default:
       return !setting.pattern || new RegExp(`^(?:${setting.pattern})$`).test(value)
         ? null

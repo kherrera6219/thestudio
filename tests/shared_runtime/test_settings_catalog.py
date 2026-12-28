@@ -39,7 +39,7 @@ READERS = {
     "shared_runtime/config.py": "it is the reader",
     "shared_runtime/environments.py": "config.py needs it to read anything",
     "shared_runtime/agent_keys.py": "looks through all names for the keys of the roles",
-    "services/render-worker/render_worker/main.py": "gives PATH to FFmpeg",
+    "services/render-worker/render_worker/tools.py": "gives PATH to FFmpeg",
 }
 READ = {"text", "number", "integer", "flag", "choice", "check_value", "is_on"}
 
@@ -57,7 +57,7 @@ def test_nothing_else_reads_the_environment() -> None:
             if direct or (taken and {a.name for a in node.names} & {"getenv", "environ"}):
                 found.add(path.relative_to(ROOT).as_posix())
     assert found == set(READERS)
-    worker = (ROOT / "services/render-worker/render_worker/main.py").read_text("utf-8")
+    worker = (ROOT / "services/render-worker/render_worker/tools.py").read_text("utf-8")
     assert re.findall(r"os\.(?:getenv|environ)\W+(\w+)", worker) == ["PATH"]
 
 
@@ -172,7 +172,8 @@ def _example() -> dict[str, tuple[bool, str]]:
 
 def test_the_example_file_agrees_with_the_definitions() -> None:
     passed = set(re.findall(r"\$\{([A-Z0-9_]+)", "".join(_compose().values())))
-    addresses = {"REDIS_URL", "POSTGRES_URL", "MIGRATION_POSTGRES_URL"}
+    # COMPOSE_PROFILES is read by Compose itself.
+    addresses = {"COMPOSE_PROFILES", "REDIS_URL", "POSTGRES_URL", "MIGRATION_POSTGRES_URL"}
     for name, (active, value) in _example().items():
         assert is_known(name), f".env.example has {name}, which nobody reads"
         if name not in SETTINGS:

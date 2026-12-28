@@ -16,7 +16,6 @@ The JSON Schema is the single source of truth (issue #189). These tests assert:
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -27,19 +26,18 @@ from jsonschema import ValidationError as JSONSchemaValidationError
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "protocol-bus-mcp"))
 
-from protocol_bus.mcp_server import EventEnvelope, _validate_protocol_payload
+from protocol_bus.messages import EventEnvelope, validate_protocol_payload
 
 from shared_runtime.protocol import (
-    BUS_PRIORITIES,
-    EVENT_PRIORITIES,
     ProtocolValidationError,
-    to_bus_priority,
-    to_event_priority,
     validate_envelope,
 )
 
 SCHEMA_PATH = ROOT / "schemas" / "event.envelope.schema.json"
-PAYLOAD_REF_PATTERN = re.compile(r"^registry://")
+
+# The words for "how urgent" of the two transports. The event schema takes both.
+EVENT_PRIORITIES = ("NORMAL", "HIGH")
+BUS_PRIORITIES = ("low", "normal", "high", "critical")
 
 PROTOCOL_PAYLOADS: dict[str, dict[str, object]] = {
     "alpha": {
@@ -132,7 +130,7 @@ def test_event_envelope_model_matches_schema_required_fields(schema) -> None:
 @pytest.mark.parametrize("protocol", sorted(PROTOCOL_PAYLOADS))
 def test_pydantic_envelope_validates_against_json_schema(protocol, schema) -> None:
     # The per-protocol payload model must accept the fixture payload.
-    _validate_protocol_payload(protocol, PROTOCOL_PAYLOADS[protocol])
+    validate_protocol_payload(protocol, PROTOCOL_PAYLOADS[protocol])
 
     envelope = _envelope_for(protocol)
     as_dict = envelope.model_dump(mode="json", by_alias=True)
@@ -150,7 +148,6 @@ def test_shared_validate_envelope_accepts_model_output(protocol, schema, topics)
         envelope,
         schema=schema,
         topics=topics,
-        payload_ref_pattern=PAYLOAD_REF_PATTERN,
     )
 
 
@@ -162,7 +159,6 @@ def test_shared_validate_envelope_rejects_missing_required_field(schema, topics)
             envelope,
             schema=schema,
             topics=topics,
-            payload_ref_pattern=PAYLOAD_REF_PATTERN,
         )
 
 
@@ -195,40 +191,11 @@ def test_event_schema_still_accepts_legacy_priorities(schema) -> None:
 
 @pytest.mark.parametrize("bus_priority", BUS_PRIORITIES)
 def test_bus_priority_is_representable_on_event_transport(bus_priority, schema) -> None:
-    """A priority valid on the bus must be representable on the event envelope.
-
-    Both directly (the schema accepts it) and after normalisation (it maps onto
-    a canonical event priority). This is the contract the audit flagged as
-    missing — the mismatch is a latent bug the moment anything routes on
-    priority across both paths.
-    """
+    """A priority valid on the bus must be representable on the event envelope."""
     validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
     envelope = _envelope_for("alpha").model_dump(mode="json", by_alias=True)
     envelope["priority"] = bus_priority
     validator.validate(envelope)
-
-    normalised = to_event_priority(bus_priority)
-    assert normalised in EVENT_PRIORITIES
-    envelope["priority"] = normalised
-    validator.validate(envelope)
-
-
-@pytest.mark.parametrize("event_priority", EVENT_PRIORITIES)
-def test_event_priority_is_representable_on_bus_transport(event_priority) -> None:
-    assert to_bus_priority(event_priority) in BUS_PRIORITIES
-
-
-def test_priority_normalisation_is_idempotent_and_lossless_for_canonical_values() -> None:
-    """Normalising an already-canonical value must be a no-op.
-
-    This is what keeps the write path byte-identical for every existing
-    configuration: DEFAULT_EVENT_PRIORITY=NORMAL still writes exactly "NORMAL".
-    """
-    for value in EVENT_PRIORITIES:
-        assert to_event_priority(value) == value
-        assert to_event_priority(to_event_priority(value)) == value
-    for value in BUS_PRIORITIES:
-        assert to_bus_priority(value) == value
 
 
 def test_pydantic_envelope_model_accepts_every_schema_priority(schema) -> None:
@@ -249,11 +216,3 @@ def test_pydantic_envelope_model_accepts_every_schema_priority(schema) -> None:
         )
         assert envelope.priority == value
     assert schema_enum == set(EVENT_PRIORITIES) | set(BUS_PRIORITIES)
-
-
-def test_unknown_priority_fails_loudly() -> None:
-    """A typo must raise at the write site, not silently downgrade priority."""
-    with pytest.raises(ProtocolValidationError):
-        to_event_priority("URGENT")
-    with pytest.raises(ProtocolValidationError):
-        to_bus_priority("urgent")

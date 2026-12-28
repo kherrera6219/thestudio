@@ -202,7 +202,7 @@ def main():
                         "-d",
                         "ulr",
                         "-c",
-                        "select count(*) as missions from missions;",
+                        "select count(*) as productions from productions;",
                     ],
                     check=False,
                 )

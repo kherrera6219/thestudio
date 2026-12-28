@@ -1,8 +1,8 @@
 # Document History
 
 Document number: TS-0.03
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Everyone who edits documentation
 
@@ -13,12 +13,58 @@ fails when a document's current version has no row. The rules for numbers and ve
 [DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md#numbering-and-version-control).
 
 Version 1.x of these documents belonged to theFactory; those texts are in git history and,
-where replaced, in [archive/factory-era/](archive/factory-era/README.md).
+where replaced, in `docs/archive/factory-era/`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 
 Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-6.02 | 2.16 | 2026-12-26 | AGENTS.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Console: complexity limit and plain names; Phase 8: shared connections, less database work, V030, optional services |
+| TS-2.01 | 2.17 | 2026-12-26 | docs/ARCHITECTURE.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Phase 8: shared connections, less database work, V030, optional services |
+| TS-4.01 | 2.13 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Phase 8: shared connections, less database work, V030, optional services |
+| TS-4.02 | 2.11 | 2026-12-26 | docs/STORAGE_LAYER.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Phase 8: one count for the pages that ask often |
+| TS-4.03 | 2.15 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Phase 8: shared connections, less database work, V030, optional services |
+| TS-3.06 | 2.3 | 2026-12-26 | docs/MODELS_AND_DOMAIN_SCHEMA.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-3.08 | 2.2 | 2026-12-26 | docs/PROTOCOL_ENVELOPES.md | Phase 8: one priority written, unused lane helpers removed; Phase 8: theFactory's documents are only in git history |
+| TS-4.11 | 2.3 | 2026-12-26 | docs/TRACING.md | Phase 8: unused span helpers removed; Phase 8: Jaeger and the status page are optional |
+| TS-6.05 | 2.9 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Phase 8: checks for complexity, file size, types, layers and old names; coverage floors of the split modules; Console: complexity limit of 15, keyboard-only film test, accessibility of dialogs and windows; Phase 8: speed test, 21 audit checks |
+| TS-4.10 | 2.2 | 2026-12-26 | docs/METRICS_SOURCE_MODULES.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-5.03 | 2.7 | 2026-12-26 | docs/OBSERVABILITY_STACK.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Phase 8: Jaeger and the status page are optional |
+| TS-7.01 | 2.6 | 2026-12-26 | SECURITY.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-8.01 | 2.6 | 2026-12-26 | docs/PRIVACY_POLICY.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-5.05 | 2.3 | 2026-12-26 | docs/OBJECT_STORE_MIGRATION.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-0.09 | 2.17 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-0.07 | 2.7 | 2026-12-26 | docs/IMPLEMENTATION_STATUS.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Phase 8: theFactory's documents are only in git history |
+| TS-7.05 | 2.2 | 2026-12-26 | docs/COMPLIANCE_EVIDENCE_MAPPING.md | Phase 8: split modules, layers, and the old mission code and its settings removed; Phase 8: theFactory's documents are only in git history |
+| TS-3.03 | 2.14 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 8: split modules, layers, and the old mission code and its settings removed |
+| TS-0.10 | 2.25 | 2026-12-26 | CHANGELOG.md | Phase 8: tidier Python code; Phase 8: plain names, keyboard and accessibility, split files, unused packages gone; Phase 8: speed, fewer containers, theFactory's documents out of the tree |
+| TS-1.10 | 2.11 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Plain names of the keys, and the switch that shows the codes |
+| TS-1.06 | 2.5 | 2026-12-26 | docs/setup/05-first-production.md | Plain names of the keys |
+| TS-1.09 | 2.6 | 2026-12-26 | docs/user/GETTING_STARTED.md | Plain names of the keys |
+| TS-7.02 | 2.4 | 2026-12-26 | docs/SECURITY_COMPLIANCE_MODULE.md | The key vault's code is in several files; Phase 8: theFactory's documents are only in git history |
+| TS-6.11 | 2.2 | 2026-12-26 | docs/MODEL_PROMOTION_GOVERNANCE.md | New place of the model list |
+| TS-1.11 | 2.11 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | The files that main.ts and upgrade.ts were split into; Phase 8: Jaeger and the status page are optional |
+| TS-1.13 | 1.2 | 2026-12-26 | docs/DESIGN_SYSTEM.md | Where the styles are since the split, plain names with the switch for technical names, dialog focus |
+| TS-8.03 | 2.3 | 2026-12-26 | docs/ACCESSIBILITY_STATEMENT.md | What is tested automatically now (dialogs, error and empty screens, desktop windows, keyboard-only film, 320 px, 200%, motion), and that no person has tested with a screen reader |
+| TS-0.01 | 3.4 | 2026-12-26 | README.md | Phase 8: theFactory's evidence removed, optional services |
+| TS-4.08 | 2.3 | 2026-12-26 | docs/AGENT_SCALING_AND_HEARTBEAT.md | Phase 8: theFactory's documents are only in git history |
+| TS-4.09 | 2.1 | 2026-12-26 | docs/AGENT_SERVICE_KEY_ISOLATION.md | Phase 8: theFactory's documents are only in git history |
+| TS-5.04 | 2.5 | 2026-12-26 | docs/COMPOSE_ENVIRONMENT_PROFILES.md | Phase 8: Jaeger and the status page are optional |
+| TS-0.08 | 2.9 | 2026-12-26 | docs/CURRENT_TODO.md | Phase 8: theFactory's documents are only in git history |
+| TS-7.04 | 2.2 | 2026-12-26 | docs/DATA_CLASSIFICATION_POLICY.md | Phase 8: theFactory's documents are only in git history |
+| TS-5.02 | 2.6 | 2026-12-26 | docs/DEPLOYMENT_DR_PLAYBOOK.md | Phase 8: Jaeger and the status page are optional |
+| TS-0.02 | 2.1 | 2026-12-26 | docs/DOCUMENTATION_INDEX.md | Phase 8: theFactory's documents are only in git history |
+| TS-6.06 | 2.1 | 2026-12-26 | docs/DOCUMENTATION_STANDARDS.md | Phase 8: theFactory's documents are only in git history |
+| TS-0.03 | 2.1 | 2026-12-26 | docs/DOCUMENT_HISTORY.md | Phase 8: theFactory's documents are only in git history |
+| TS-0.06 | 2.3 | 2026-12-26 | docs/HANDOFF_CURRENT.md | Phase 8: theFactory's documents are only in git history |
+| TS-5.01 | 2.8 | 2026-12-26 | docs/OPERATIONS_RUNBOOK.md | Phase 8: Jaeger and the status page are optional |
+| TS-0.04 | 2.3 | 2026-12-26 | docs/README.md | Phase 8: theFactory's documents are only in git history |
+| TS-3.07 | 2.2 | 2026-12-26 | docs/SCHEMA_REGISTRY_AND_VERSIONING.md | Phase 8: no archive folder |
+| TS-3.04 | 3.2 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Phase 8: COMPOSE_PROFILES |
+| TS-5.06 | 2.4 | 2026-12-26 | docs/runbooks/dr_validation_runbook.md | Phase 8: theFactory's documents are only in git history |
+| TS-5.09 | 2.2 | 2026-12-26 | docs/runbooks/qualification_matrix_runbook.md | Phase 8: theFactory's documents are only in git history |
+| TS-1.05 | 2.4 | 2026-12-26 | docs/setup/04-launch-and-verify-stack.md | Phase 8: Jaeger and the status page are optional |
 | TS-0.10 | 2.24 | 2026-12-26 | CHANGELOG.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew; Phase 7: Updates with a way back, image fingerprints, signed update notice, release candidates |
 | TS-6.02 | 2.15 | 2026-12-26 | AGENTS.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |
 | TS-3.03 | 2.13 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 7: Health page, reference numbers (V029), traces only to our own services, alert address; Phase 7: app logs with a limit, support file, Windows notifications, certificates that renew |

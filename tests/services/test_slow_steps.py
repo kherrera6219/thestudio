@@ -21,6 +21,7 @@ gateway_settings = importlib.import_module("api_gateway.settings")
 jobs = importlib.import_module("orchestrator.storage_jobs")
 main = importlib.import_module("orchestrator.main")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
 
 LATER = {"Prefer": "wait=5, respond-async"}
 
@@ -106,7 +107,11 @@ def test_every_step_keeps_its_result(at_the_page) -> None:
         image = {"kind": "image", "prompt": "a kite over the sea", "role": "poster"}
         assert (await page.api.post(path, json=image, headers=LATER)).status_code == 202
         await page.come_back()
-        posters = [a for a in sp.list_assets(None, page.pid, kind="image") if a["role"] == "poster"]
+        posters = [
+            a
+            for a in storage_assets.list_assets(None, page.pid, kind="image")
+            if a["role"] == "poster"
+        ]
         assert len(posters) == 1
 
         note = {"decision": "changes", "notes": "Make the first shot night", "at": "2026-12-26"}
@@ -255,7 +260,7 @@ def test_the_gateway_passes_it_on(monkeypatch) -> None:
     monkeypatch.setattr(
         gateway_proxy,
         "create_internal_client",
-        lambda timeout=0: httpx.AsyncClient(transport=httpx.MockTransport(answer)),
+        lambda timeout=0, **_: httpx.AsyncClient(transport=httpx.MockTransport(answer)),
     )
     api = TestClient(gateway.app, headers={"x-api-key": "admin", "Idempotency-Key": "k1"})
     path = "/v1/productions/p1/producer"

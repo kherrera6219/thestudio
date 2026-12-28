@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "protocol-bus-mcp"))
 
 mcp_main = importlib.import_module("protocol_bus.mcp_server")
+delivery = importlib.import_module("protocol_bus.delivery")
 app = mcp_main.app
 
 from shared_runtime import protocol as protocol_guard
@@ -302,7 +303,7 @@ class TestMessageDeduplication:
 
 class TestBackpressure:
     def test_accepts_message_below_limit(self, monkeypatch):
-        monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 100)
+        monkeypatch.setattr(delivery, "BACKPRESSURE_QUEUE_LIMIT", 100)
         fake = FakeRedisWithDedup()
         for i in range(50):
             fake.streams.setdefault("protocol:alpha:AGENT-12-PODA-MGR", []).append(
@@ -319,7 +320,7 @@ class TestBackpressure:
         assert response.status_code == 200
 
     def test_rejects_message_over_limit(self, monkeypatch):
-        monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 5)
+        monkeypatch.setattr(delivery, "BACKPRESSURE_QUEUE_LIMIT", 5)
         fake = FakeRedisWithDedup()
         for i in range(10):
             fake.streams.setdefault("protocol:alpha:AGENT-12-PODA-MGR", []).append(
@@ -340,7 +341,7 @@ class TestBackpressure:
     def test_rejects_when_any_channel_over_limit(self, monkeypatch):
         """Multi-recipient send must check ALL resolved channels: if ANY channel
         is over the limit, the request is rejected with 503."""
-        monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 5)
+        monkeypatch.setattr(delivery, "BACKPRESSURE_QUEUE_LIMIT", 5)
         fake = FakeRedisWithDedup()
         # First channel well below limit, second channel over the limit.
         fake.streams["protocol:alpha:AGENT-12-PODA-MGR"] = [
@@ -363,7 +364,7 @@ class TestBackpressure:
         assert "backpressure" in response.json().get("detail", "")
 
     def test_accepts_when_all_channels_below_limit(self, monkeypatch):
-        monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 100)
+        monkeypatch.setattr(delivery, "BACKPRESSURE_QUEUE_LIMIT", 100)
         fake = FakeRedisWithDedup()
         fake.streams["protocol:alpha:AGENT-12-PODA-MGR"] = [
             (f"{i}-0", {"data": "x"}) for i in range(10)
@@ -386,7 +387,7 @@ class TestBackpressure:
     def test_backpressure_redis_failure_raises_503(self, monkeypatch):
         """If the backpressure depth check raises, the request must fail closed
         (503) rather than failing open and allowing a silent flood."""
-        monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 5)
+        monkeypatch.setattr(delivery, "BACKPRESSURE_QUEUE_LIMIT", 5)
         fake = FakeRedisWithDedup()
 
         async def _raise(*_args, **_kwargs):
@@ -460,7 +461,7 @@ class TestRedisReplayGuard:
 def test_a_message_refused_for_a_full_queue_is_accepted_on_retry(monkeypatch):
     fake = FakeRedisWithDedup()
     channel = "protocol:alpha:AGENT-12-PODA-MGR"
-    monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 0)
+    monkeypatch.setattr(delivery, "BACKPRESSURE_QUEUE_LIMIT", 0)
     fake.streams[channel] = [("1-0", {})]
     headers = {"x-agent-id": "AGENT-02-CEO", "x-api-key": mcp_main.MCP_API_KEY}
     with TestClient(app) as client:
@@ -546,7 +547,7 @@ def test_a_failed_send_is_reported_even_when_its_marks_cannot_be_cleared(caplog)
 def test_messages_that_were_read_do_not_fill_the_channel(monkeypatch):
     # Read messages stay in the stream until it is trimmed. Counting them made a channel
     # refuse for good after BACKPRESSURE_QUEUE_LIMIT messages.
-    monkeypatch.setattr(mcp_main, "BACKPRESSURE_QUEUE_LIMIT", 5)
+    monkeypatch.setattr(delivery, "BACKPRESSURE_QUEUE_LIMIT", 5)
     fake = FakeRedisWithDedup()
     fake.streams["protocol:alpha:AGENT-12-PODA-MGR"] = [(f"{i}-0", {}) for i in range(50)]
 

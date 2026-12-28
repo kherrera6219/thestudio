@@ -7,7 +7,6 @@ import { ElectronTitlebar } from "../components/electron-titlebar";
 import { GuidedTour } from "../components/guided-tour";
 import { KeyboardShortcuts } from "../components/keyboard-shortcuts";
 import { NotificationBell } from "../components/notification-bell";
-import { ReconnectBanner } from "../components/reconnect-banner";
 import { ShellBrand } from "../components/shell-brand";
 import { ShellFooter } from "../components/shell-footer";
 import { ShellNav } from "../components/shell-nav";
@@ -22,8 +21,6 @@ export default function ShellLayout({ children }: ShellLayoutProps) {
       {/* 7A — Custom frameless titlebar — renders only inside Electron (null in browser) */}
       <ElectronTitlebar />
       <DesktopNavigation />
-      {/* Pre-wired for SSE/WebSocket connection state — hidden until Codex wires live transport */}
-      <ReconnectBanner isVisible={false} status="retrying" />
 
       <aside className="shell-sidebar">
         <ShellBrand />

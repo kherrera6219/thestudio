@@ -1,7 +1,7 @@
 # Deployment, Backup & Disaster Recovery Playbook
 
 Document number: TS-5.02
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-26
 Status: Canonical  
 Audience: Operators, maintainers, incident responders, and release owners
@@ -39,7 +39,7 @@ This validates:
 Also run:
 
 ```bash
-make audit          # All 23/23 production audit checks must pass
+make audit          # All 21 production audit checks must pass
 make promotion-gate # Promotion policy must yield APPROVED
 ```
 
@@ -84,7 +84,7 @@ Verify:
 - Prometheus: `http://localhost:9090`
 - Grafana: `http://localhost:3001` (log in with `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`)
 - Alertmanager: `http://localhost:9093`
-- Jaeger: `http://localhost:16786`
+- Jaeger: `http://localhost:16786` (only with `COMPOSE_PROFILES=tracing`)
 
 ### Zero-Downtime Deployment (Planned)
 
@@ -462,5 +462,5 @@ that the desktop app opens its window and blocks external URLs.
 | `scripts/perf_smoke.ps1` | `make perf` | Performance smoke test |
 | `scripts/reliability_qualification.ps1` | `make reliability` | Sustained-load reliability test |
 | `scripts/debug_sweep.ps1` | `make sweep` | Debug and code sweep |
-| `scripts/production_review_audit.py` | `make audit` | 23-check production audit |
+| `scripts/production_review_audit.py` | `make audit` | 21-check production audit |
 | `scripts/promotion_gate.py` | `make promotion-gate` | Release promotion policy evaluation |

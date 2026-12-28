@@ -29,9 +29,9 @@ from services.orchestrator.orchestrator import (
     tracing,
 )
 from services.orchestrator.orchestrator.llm_delegation import health
+from services.orchestrator.orchestrator.render_client import HttpRenderClient
 from services.orchestrator.orchestrator.studio import media_providers as mp
 from services.orchestrator.orchestrator.studio.providers import elevenlabs, gemini, xai
-from services.orchestrator.orchestrator.studio_render import HttpRenderClient
 from shared_runtime import reference
 
 ORCHESTRATOR = Path(tracing.__file__).parent
@@ -168,6 +168,32 @@ def test_the_provider_check_at_start_sends_no_trace(network, trace_id, monkeypat
         assert_nothing_of_ours(request, trace_id)
 
 
+def test_a_provider_is_never_shown_the_cookie_it_left(network, trace_id, monkeypatch) -> None:
+    """Calls share connections, not a cookie jar: with one it could tell which belong together."""
+    answer = network.answer
+
+    def with_cookie(request: httpx.Request) -> httpx.Response:
+        found = answer(request)
+        found.headers["set-cookie"] = "who=the-same-studio; Path=/"
+        return found
+
+    monkeypatch.setattr(network, "answer", with_cookie)
+    monkeypatch.setattr(llm_delegation, "OPENAI_API_KEY", "test-key")
+
+    async def twice_each() -> None:
+        for make, kind, _ in MEDIA.values():
+            for _ in range(2):
+                await make().generate(mp.MediaRequest(kind=kind, prompt="a boat", duration_s=5))
+        for _ in range(2):
+            await llm_delegation._call_openai("some-model", "a boat", call_context="writer")
+
+    asyncio.run(twice_each())
+    # Within one order a download may carry it; the next order starts without.
+    orders = [request for request in network.sent if request.method == "POST"]
+    assert len(orders) == 2 * (len(MEDIA) + 1)
+    assert not [request.url for request in orders if "cookie" in request.headers]
+
+
 def test_our_own_services_do_get_both(network, trace_id, monkeypatch) -> None:
     asyncio.run(HttpRenderClient("http://render-worker:8013").version(3))
     [request] = network.sent
@@ -176,11 +202,11 @@ def test_our_own_services_do_get_both(network, trace_id, monkeypatch) -> None:
 
     seen = []
 
-    def bus(request, timeout):
-        seen.append({name.lower(): value for name, value in request.header_items()})
-        raise OSError("no bus here")
+    def bus(_transport, request):
+        seen.append(request.headers)
+        raise httpx.ConnectError("no bus here")
 
-    monkeypatch.setattr(protocol_bus_producer, "urlopen", bus)
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", bus)
     bus_settings = SimpleNamespace(protocol_bus_url="http://protocol-bus-mcp:8000")
     protocol_bus_producer.fetch_lane_activity(settings=bus_settings)
     [headers] = seen
@@ -217,7 +243,7 @@ def test_every_place_that_calls_out_is_known() -> None:
         "studio/providers/gemini.py",
         "studio/providers/xai.py",
     }
-    own = {"protocol_bus_producer.py", "studio_render.py"}
+    own = {"protocol_bus_producer.py", "render_client.py"}
     assert found == providers | own
     for name in providers:
         assert "own_calls" not in (ORCHESTRATOR / name).read_text(encoding="utf-8")

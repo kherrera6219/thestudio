@@ -1,7 +1,7 @@
 # Object store: MinIO → SeaweedFS
 
 Document number: TS-5.05
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Implemented (compose default); local data migration is an operator step
 Audience: Maintainers and operators
@@ -27,7 +27,7 @@ This was not a pinning mistake. Four facts, all checked on 2026-09-27:
 | The `minio/minio` Docker Hub repository no longer exists | Hub API `object not found`; `docker manifest inspect` denied |
 | `github.com/minio/minio` is **archived** | GitHub API `archived=true` |
 | Its 2026 advisories are fixed only in commercial AIStor releases | CVE-2026-41145 / CVE-2026-40344 (HIGH, *unauthenticated object write*), CVE-2026-34204, CVE-2026-42600: the patched tags do not exist in the public repo |
-| The service holds COMPLIANCE-mode, legal-hold audit artifacts | `object_store.put_audit_report` |
+| The service holds COMPLIANCE-mode, legal-hold audit artifacts | `object_store.put_audit_report` (removed 2026-12-26; nothing had written such files since the conversion) |
 
 An unauthenticated-write bug in the store that holds the audit trail is not
 something to re-pin and live with. The server was replaced.

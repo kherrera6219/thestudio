@@ -24,13 +24,16 @@ from shared_runtime.audit_identity import Actor
 fence = importlib.import_module("orchestrator.job_fence")
 stop = importlib.import_module("orchestrator.job_stop")
 job_keeper = importlib.import_module("orchestrator.job_keeper")
+backlog = importlib.import_module("orchestrator.storage_backlog")
 jobs = importlib.import_module("orchestrator.storage_jobs")
+storage_job_views = importlib.import_module("orchestrator.storage_job_views")
 llm = importlib.import_module("orchestrator.llm_delegation")
 main = importlib.import_module("orchestrator.main")
 media = importlib.import_module("orchestrator.studio.media_providers")
 engine = importlib.import_module("orchestrator.studio_shoot")
 script = importlib.import_module("orchestrator.studio.sample_script")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
 storage_audit = importlib.import_module("orchestrator.storage_audit")
 spend = importlib.import_module("orchestrator.storage_spend")
 takes = importlib.import_module("orchestrator.studio_takes")
@@ -198,7 +201,8 @@ def test_one_film_stopped_in_every_phase(studio, provider) -> None:
             assert (stopped["step"], stopped["by"], stopped["now"]) == (step, "the studio", False)
             assert stopped["open_orders"] == out and stopped["at"]
             assert (await desk.ask("GET", "produce"))["pipeline"]["status"] == "stopped"
-            assert jobs.run_states(None) == {pid: "stopped"}
+            waiting = backlog.read(None)["waiting_on_you"]
+            assert [(one["production_id"], one["reason"]) for one in waiting] == [(pid, "decision")]
         provider.hold(None)
 
         # In the middle of the render: free, so FFmpeg is killed at once.
@@ -402,7 +406,7 @@ def test_the_database_refuses_paid_work_after_a_stop(held) -> None:
     assert jobs.stops_asked(None, [job.job_id]) == {job.job_id: True}
     # What was sent can still be stored and settled.
     clip = {"kind": "video", "uri": "s3://a/1.mp4", "role": "clip", "cost_usd": 2}
-    assert sp.record_asset(None, pid, reservation_id=sent, **clip)["cost_usd"] == 2
+    assert storage_assets.record_asset(None, pid, reservation_id=sent, **clip)["cost_usd"] == 2
     assert jobs.finish(None, job, "stopped") and jobs.request_stop(None, pid) is None
 
 

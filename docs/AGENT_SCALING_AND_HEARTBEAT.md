@@ -1,7 +1,7 @@
 # Role Heartbeats and Workload
 
 Document number: TS-4.08
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, Operators
@@ -10,19 +10,20 @@ How the 38 studio roles report what they are doing. The roles are not separate
 processes: they all run inside the orchestrator, so their heartbeats are synthesized from
 the steps that are running. theFactory's per-agent scaling (pod-worker replicas claiming
 partitions) was removed with the software pipeline; its notes are archived at
-[archive/factory-era/AGENT_SCALING_AND_HEARTBEAT_FACTORY.md](archive/factory-era/AGENT_SCALING_AND_HEARTBEAT_FACTORY.md).
+`docs/archive/factory-era/AGENT_SCALING_AND_HEARTBEAT_FACTORY.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 
 ## The heartbeat loop
 
 `heartbeat_service.agent_heartbeat_loop(app)` starts with the orchestrator and runs every
 `AGENT_HEARTBEAT_INTERVAL_SECONDS` (default 5, minimum 2). Each pass:
 
-1. Reads open productions from storage and updates the `studio_productions_active` gauge.
-2. Asks `studio/activity.snapshot()` which roles have a step running, and on which
+1. Asks PostgreSQL which jobs run, and `studio/activity.snapshot()` which roles have a step running, and on which
    productions.
-3. Builds one heartbeat per role (`_build_non_pod_heartbeat_payloads`) with its state,
-   queue depth (number of productions), workload percentage and up to 25 production ids,
-   and upserts it into the agent heartbeat table.
+2. Builds one heartbeat per role (`_build_non_pod_heartbeat_payloads`) with its state,
+   queue depth (number of productions), workload percentage and up to 25 production ids.
+3. Writes them all into the agent heartbeat table, in one statement, when one of them changed or the
+   last write is 15 seconds old, and updates the `studio_productions_active` gauge.
 4. Emits an `agent.heartbeat` or `agent.state.changed` event envelope onto the Redis
    stream `STATE_STREAM` when the protocol validator and Redis are ready (see
    [PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md)).

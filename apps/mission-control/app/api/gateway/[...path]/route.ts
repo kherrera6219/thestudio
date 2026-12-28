@@ -16,9 +16,8 @@ type RouteContext = {
   params: Promise<{ path?: string[] }>;
 };
 
-function targetUrl(pathSegments: string[] | undefined, requestUrl: string): string {
+function targetUrl(segments: string[], requestUrl: string): string {
   const baseUrl = new URL(gatewayBase.endsWith("/") ? gatewayBase : `${gatewayBase}/`);
-  const segments = (pathSegments ?? []).map((segment) => String(segment));
   if (
     segments.some(
       (segment) =>
@@ -45,8 +44,8 @@ function targetUrl(pathSegments: string[] | undefined, requestUrl: string): stri
 const STUDIO_VAULT_STEPS = new Set(["producer", "rights-review", "script", "produce", "changes", "apply-changes"]);
 
 /** Production steps that call models and so need the operator's provider keys. */
-function isStudioVaultRoute(path: string[] | undefined): boolean {
-  if (!Array.isArray(path) || path[0] !== "v1") {
+function isStudioVaultRoute(path: string[]): boolean {
+  if (path[0] !== "v1") {
     return false;
   }
   if (path.length === 3 && path[1] === "studio" && path[2] === "benchmark") {
@@ -69,167 +68,123 @@ function refused(status: number, detail: string): Response {
   return Response.json({ detail, request_id: currentReference() }, { status });
 }
 
+/** The key to send, and the one to try when the gateway does not know the first. */
+async function chooseKey(path: string[]): Promise<{ key?: string; spare?: string }> {
+  const adminApiKey = text("ORCHESTRATOR_ADMIN_API_KEY");
+  if (path[0] === "v1" && path[1] === "maintenance" && adminApiKey) {
+    return { key: adminApiKey };
+  }
+  // Hard requirement: orchestrator-internal routes MUST use the internal key.
+  if (path[0] === "internal" && INTERNAL_SERVICE_API_KEY) {
+    return { key: INTERNAL_SERVICE_API_KEY };
+  }
+  const operatorKey = await getVaultSecret("OPERATOR-API-KEY");
+  if (!operatorKey) {
+    // Local unlocked mode: no vault key, fallback to internal key for everything.
+    return { key: INTERNAL_SERVICE_API_KEY || undefined };
+  }
+  // A stale OPERATOR-API-KEY left in the local vault from a prior session (after
+  // backend keys are rotated) would otherwise break every operator route.
+  return {
+    key: operatorKey,
+    spare: operatorKey === INTERNAL_SERVICE_API_KEY ? undefined : INTERNAL_SERVICE_API_KEY || undefined,
+  };
+}
+
+/**
+ * The body with the operator's provider keys from the local vault, for this one call.
+ * The orchestrator uses them in memory and never stores them.
+ */
+async function withProviderKeys(body: ArrayBuffer): Promise<ArrayBuffer | Response> {
+  try {
+    const payload: unknown = JSON.parse(new TextDecoder("utf-8").decode(body));
+    if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+      return refused(400, "Invalid JSON payload.");
+    }
+    return new TextEncoder().encode(JSON.stringify({ ...payload, vault: await getMissionVaultContext() })).buffer;
+  } catch {
+    return refused(400, "Invalid JSON payload.");
+  }
+}
+
+async function askGateway(url: string, method: string, headers: Headers, body: ArrayBuffer | undefined, spare?: string) {
+  const upstream = await gatewayFetch(url, { method, headers, body });
+  // Self-heal: if the gateway does not know the operator key from the local
+  // vault (401), retry once with the internal service key, which is always
+  // valid in local mode. Prevents a leftover OPERATOR-API-KEY from silently
+  // breaking the operations/databases views after backend keys rotate.
+  // A 403 is an answer about a known key: a read-only key must stay read-only.
+  if (upstream.status !== 401 || !spare) {
+    return upstream;
+  }
+  const retryHeaders = new Headers(headers);
+  retryHeaders.set("x-api-key", spare);
+  return gatewayFetch(url, { method, headers: retryHeaders, body });
+}
+
+/**
+ * The upstream response verbatim, with its HTTP status code, so callers can branch on it.
+ * The body is streamed through unchanged for both success and error responses.
+ */
+function passedOn(upstream: Response): Response {
+  const headers = new Headers(upstream.headers);
+  headers.delete("content-encoding");
+  headers.delete("content-length");
+  return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
+}
+
+function gatewayFailed(error: unknown): Response {
+  logLine("ERROR", "gateway_failed", { error: kindOf(error) });
+  if (gaveUpWaiting(error)) {
+    // The gateway took the request, so the step goes on without us.
+    return refused(
+      504,
+      "This step is taking longer than the console waits. The studio is still working on it: reload the page in a few minutes before you start it again.",
+    );
+  }
+  // The backend is unreachable (connection refused, DNS failure, timeout).
+  // Report it as a genuine 503 so the client treats it as a service outage.
+  return refused(
+    503,
+    "Local runtime gateway is unavailable. Start the runtime or update MISSION_API_BASE_URL to enable live data.",
+  );
+}
+
+/**
+ * The browser's way to nearly all of the studio (see lib/api/request.ts). It adds the studio's
+ * own keys to what it passes on, so only a signed-in operator may use it.
+ */
 async function proxy(request: Request, context: RouteContext): Promise<Response> {
-  // This catch-all proxy is the path the browser client uses for nearly all
-  // backend traffic (see lib/api-client.ts), including mission creation and
-  // /internal/* routes -- unlike every sibling privileged route in this app
-  // (local/*, repo/*), it previously had no operator-session gate at all, so
-  // any caller able to reach this Next.js server could create/list/modify
-  // missions with no Mission Control session, since the route injects the
-  // operator/internal API key itself regardless of caller identity.
   const unauthorized = requireOperatorRequestSession(request);
   if (unauthorized) {
     return unauthorized;
   }
 
-  const { path } = await context.params;
+  const { path = [] } = await context.params;
   const method = request.method.toUpperCase();
-  const body = method === "GET" || method === "HEAD" ? undefined : await readLimitedBody(request);
+  let body = method === "GET" || method === "HEAD" ? undefined : await readLimitedBody(request);
+  const headers = forwardedHeaders(request);
+  const { key, spare } = headers.has("x-api-key") ? {} : await chooseKey(path);
+  if (key) {
+    headers.set("x-api-key", key);
+  }
+  if (method === "POST" && isStudioVaultRoute(path) && body && !(body instanceof Response)) {
+    body = await withProviderKeys(body);
+  }
   if (body instanceof Response) {
     return body;
-  }
-
-  const headers = forwardedHeaders(request);
-
-  // Tracks whether we injected a vault operator key that differs from the
-  // internal service key, so we can self-heal if the gateway rejects it. A
-  // stale OPERATOR-API-KEY left in the local vault from a prior session (after
-  // backend keys are rotated) would otherwise break every operator route.
-  let injectedStaleableOperatorKey = false;
-
-  if (!headers.has("x-api-key")) {
-    // /internal/* routes are orchestrator-internal and require INTERNAL_SERVICE_API_KEY.
-    const isInternalRoute = Array.isArray(path) && path[0] === "internal";
-    const isAdminRoute = Array.isArray(path) && path[0] === "v1" && path[1] === "maintenance";
-    const adminApiKey = text("ORCHESTRATOR_ADMIN_API_KEY");
-    const operatorKey = await getVaultSecret("OPERATOR-API-KEY");
-
-    if (isAdminRoute && adminApiKey) {
-      headers.set("x-api-key", adminApiKey);
-    } else if (isInternalRoute && INTERNAL_SERVICE_API_KEY) {
-      // Hard requirement: orchestrator-internal routes MUST use the internal key.
-      headers.set("x-api-key", INTERNAL_SERVICE_API_KEY);
-    } else if (operatorKey) {
-      // User-facing route with a vault key configured.
-      headers.set("x-api-key", operatorKey);
-      injectedStaleableOperatorKey =
-        Boolean(INTERNAL_SERVICE_API_KEY) && operatorKey !== INTERNAL_SERVICE_API_KEY;
-    } else if (INTERNAL_SERVICE_API_KEY) {
-      // Local unlocked mode: no vault key, fallback to internal key for everything.
-      headers.set("x-api-key", INTERNAL_SERVICE_API_KEY);
-    }
-  }
-
-  let requestBody = body;
-  if (method === "POST" && path && path.length === 2 && path[0] === "v1" && path[1] === "missions" && body) {
-    try {
-      const decoder = new TextDecoder("utf-8");
-      const text = decoder.decode(body);
-      const parsed: unknown = JSON.parse(text);
-      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-        return refused(400, "Invalid JSON mission payload.");
-      }
-      const payload = parsed as Record<string, unknown>;
-
-      const vaultContext = await getMissionVaultContext();
-
-      const metadata =
-        typeof payload.metadata === "object" && payload.metadata !== null && !Array.isArray(payload.metadata)
-          ? (payload.metadata as Record<string, unknown>)
-          : {};
-      metadata.vault = vaultContext;
-      payload.metadata = metadata;
-
-      const encoder = new TextEncoder();
-      requestBody = encoder.encode(JSON.stringify(payload)).buffer;
-    } catch (err) {
-      logLine("ERROR", "keys_not_added", { error: kindOf(err) });
-      return refused(400, "Invalid JSON mission payload.");
-    }
-  }
-
-  // theStudio (build-out PR 9): model-backed production steps get the operator's
-  // provider keys from the local vault for that one call. The orchestrator uses
-  // them in memory and never stores them.
-  if (method === "POST" && isStudioVaultRoute(path) && requestBody) {
-    try {
-      const parsed: unknown = JSON.parse(new TextDecoder("utf-8").decode(requestBody));
-      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-        return refused(400, "Invalid JSON payload.");
-      }
-      const payload = parsed as Record<string, unknown>;
-      payload.vault = await getMissionVaultContext();
-      requestBody = new TextEncoder().encode(JSON.stringify(payload)).buffer;
-    } catch {
-      return refused(400, "Invalid JSON payload.");
-    }
   }
 
   let resolvedUrl: string;
   try {
     resolvedUrl = targetUrl(path, request.url);
-  } catch (err) {
-    return refused(400, err instanceof Error ? err.message : "Invalid gateway proxy path.");
+  } catch (error) {
+    return refused(400, error instanceof Error ? error.message : "Invalid gateway proxy path.");
   }
-
   try {
-    let upstream = await gatewayFetch(resolvedUrl, {
-      method,
-      headers,
-      body: requestBody,
-    });
-
-    // Self-heal: if the gateway does not know the operator key from the local
-    // vault (401), retry once with the internal service key, which is always
-    // valid in local mode. Prevents a leftover OPERATOR-API-KEY from silently
-    // breaking the operations/databases views after backend keys rotate.
-    // A 403 is an answer about a known key: a read-only key must stay read-only.
-    if (
-      injectedStaleableOperatorKey &&
-      upstream.status === 401 &&
-      (INTERNAL_SERVICE_API_KEY || text("ORCHESTRATOR_ADMIN_API_KEY"))
-    ) {
-      const retryHeaders = new Headers(headers);
-      const isAdminRoute = Array.isArray(path) && path[0] === "v1" && path[1] === "maintenance";
-      const adminApiKey = text("ORCHESTRATOR_ADMIN_API_KEY");
-      const fallbackKey =
-        isAdminRoute && adminApiKey ? adminApiKey : INTERNAL_SERVICE_API_KEY;
-      if (fallbackKey) {
-        retryHeaders.set("x-api-key", fallbackKey);
-        upstream = await gatewayFetch(resolvedUrl, {
-          method,
-          headers: retryHeaders,
-          body: requestBody,
-        });
-      }
-    }
-
-    // Forward the upstream response verbatim, preserving its HTTP status code
-    // so callers can branch on it (404 → 404, 500 → 500, 503 → 503). The body
-    // is streamed through unchanged for both success and error responses.
-    const responseHeaders = new Headers(upstream.headers);
-    responseHeaders.delete("content-encoding");
-    responseHeaders.delete("content-length");
-    return new Response(upstream.body, {
-      status: upstream.status,
-      statusText: upstream.statusText,
-      headers: responseHeaders,
-    });
-  } catch (err) {
-    logLine("ERROR", "gateway_failed", { error: kindOf(err) });
-    if (gaveUpWaiting(err)) {
-      // The gateway took the request, so the step goes on without us.
-      return refused(
-        504,
-        "This step is taking longer than the console waits. The studio is still working on it: reload the page in a few minutes before you start it again.",
-      );
-    }
-    // The backend is unreachable (connection refused, DNS failure, timeout).
-    // Report it as a genuine 503 so the client treats it as a service outage.
-    return refused(
-      503,
-      "Local runtime gateway is unavailable. Start the runtime or update MISSION_API_BASE_URL to enable live data.",
-    );
+    return passedOn(await askGateway(resolvedUrl, method, headers, body, spare));
+  } catch (error) {
+    return gatewayFailed(error);
   }
 }
 

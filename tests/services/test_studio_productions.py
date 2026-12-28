@@ -25,8 +25,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 orchestrator_main = importlib.import_module("orchestrator.main")
+_deps = importlib.import_module("orchestrator.routes._deps")
+readiness = importlib.import_module("orchestrator.readiness")
 orchestrator_auth = importlib.import_module("orchestrator.auth")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_takes = importlib.import_module("orchestrator.storage_takes")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 pr = importlib.import_module("orchestrator.studio.production_records")
 models = importlib.import_module("orchestrator.models")
 
@@ -46,6 +51,7 @@ STUDIO_MIGRATIONS = (
     "V027_studio_upkeep.sql",
     "V028_studio_idempotency.sql",
     "V029_job_reference.sql",
+    "V030_large_library_indexes.sql",
 )
 
 APP_PASSWORD = "a-password-for-tests"
@@ -93,10 +99,6 @@ def _plan() -> list[dict]:
 # ---------------------------------------------------------------------------
 # Pure rules
 # ---------------------------------------------------------------------------
-
-
-def test_produce_video_mission_type_is_official() -> None:
-    assert models.MissionType.produce_video.value == "PRODUCE_VIDEO"
 
 
 def test_transitions_follow_the_production_flow() -> None:
@@ -400,7 +402,7 @@ def test_storage_production_lifecycle(db) -> None:
 def test_storage_shot_plan_assets_and_takes(db) -> None:
     pid = _make(db)["production_id"]
     other = _make(db, title="Other")["production_id"]
-    summary = sp.replace_shot_plan(None, pid, _plan())
+    summary = storage_shots.replace_shot_plan(None, pid, _plan())
     assert summary == {
         "production_id": pid,
         "scene_count": 2,
@@ -408,9 +410,9 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
         "runtime_s": 90.0,
         "warnings": [],
     }
-    sp.replace_shot_plan(None, pid, _plan())  # replace is whole-plan and repeatable
-    sp.replace_shot_plan(None, other, _plan())  # same plan ids in another production
-    scenes = sp.get_shot_plan(None, pid)
+    storage_shots.replace_shot_plan(None, pid, _plan())  # replace is whole-plan and repeatable
+    storage_shots.replace_shot_plan(None, other, _plan())  # same plan ids in another production
+    scenes = storage_shots.get_shot_plan(None, pid)
     assert [scene["id"] for scene in scenes] == ["sc1", "sc002"]
     assert [shot["id"] for shot in scenes[0]["shots"]] == ["s1", "s2"]
     assert scenes[0]["shots"][0]["characters"] == ["Pip"]
@@ -419,9 +421,9 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
     sp.lock_production_brief(None, pid, cost_estimate_usd=2, cost_cap_usd=3)
     sp.update_production(None, pid, status="in_production")
     with pytest.raises(pr.ProductionError, match="cannot change"):
-        sp.replace_shot_plan(None, pid, _plan())
+        storage_shots.replace_shot_plan(None, pid, _plan())
 
-    ref = sp.record_asset(
+    ref = storage_assets.record_asset(
         None,
         pid,
         kind="image",
@@ -432,7 +434,7 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
         height=1024,
     )
     assert ref["shot_id"] is None and ref["cost_usd"] == 0.04
-    clip = sp.record_asset(
+    clip = storage_assets.record_asset(
         None,
         pid,
         kind="video",
@@ -444,13 +446,13 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
     )
     assert clip["shot_id"] == "s1"
     with pytest.raises(LookupError):
-        sp.record_asset(None, pid, kind="video", uri="x.mp4", shot_plan_id="nope")
+        storage_assets.record_asset(None, pid, kind="video", uri="x.mp4", shot_plan_id="nope")
     with pytest.raises(pr.ProductionError, match="over the approved cap"):
-        sp.record_asset(None, pid, kind="video", uri="x.mp4", cost_usd=5)
-    assert len(sp.list_assets(None, pid)) == 2
-    assert [a["kind"] for a in sp.list_assets(None, pid, kind="video")] == ["video"]
+        storage_assets.record_asset(None, pid, kind="video", uri="x.mp4", cost_usd=5)
+    assert len(storage_assets.list_assets(None, pid)) == 2
+    assert [a["kind"] for a in storage_assets.list_assets(None, pid, kind="video")] == ["video"]
 
-    t1 = sp.record_take(
+    t1 = storage_takes.record_take(
         None,
         pid,
         "s1",
@@ -460,43 +462,43 @@ def test_storage_shot_plan_assets_and_takes(db) -> None:
         asset_id=clip["asset_id"],
         cost_usd=0.5,
     )
-    t2 = sp.record_take(None, pid, "s1", status="running")
+    t2 = storage_takes.record_take(None, pid, "s1", status="running")
     assert (t1["take_number"], t2["take_number"]) == (1, 2)
     assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(1.54)
     with pytest.raises(pr.ProductionError, match="record the take first"):
-        sp.record_take(None, pid, "s1", status="selected")
+        storage_takes.record_take(None, pid, "s1", status="selected")
     with pytest.raises(LookupError):
-        sp.record_take(None, pid, "nope")
+        storage_takes.record_take(None, pid, "nope")
     with pytest.raises(LookupError):
-        sp.record_take(None, pid, "s1", asset_id="asset-missing")
+        storage_takes.record_take(None, pid, "s1", asset_id="asset-missing")
     with pytest.raises(pr.ProductionError, match="over the approved cap"):
-        sp.record_take(None, pid, "s2", cost_usd=2)
+        storage_takes.record_take(None, pid, "s2", cost_usd=2)
 
     with pytest.raises(pr.ProductionError, match="only a succeeded"):
-        sp.update_take(None, pid, t2["take_id"], status="selected")
-    chosen = sp.update_take(
+        storage_takes.update_take(None, pid, t2["take_id"], status="selected")
+    chosen = storage_takes.update_take(
         None, pid, t1["take_id"], status="selected", score=0.9, review_notes="Keeps Pip on model"
     )
     assert chosen["status"] == "selected" and chosen["score"] == 0.9
-    shot = sp.get_shot_plan(None, pid)[0]["shots"][0]
+    shot = storage_shots.get_shot_plan(None, pid)[0]["shots"][0]
     assert shot["selected_take_id"] == t1["take_id"] and shot["status"] == "approved"
 
-    sp.update_take(None, pid, t2["take_id"], status="succeeded")
-    sp.update_take(None, pid, t2["take_id"], status="selected")
-    takes = {t["take_id"]: t["status"] for t in sp.list_takes(None, pid, "s1")}
+    storage_takes.update_take(None, pid, t2["take_id"], status="succeeded")
+    storage_takes.update_take(None, pid, t2["take_id"], status="selected")
+    takes = {t["take_id"]: t["status"] for t in storage_takes.list_takes(None, pid, "s1")}
     assert takes == {t1["take_id"]: "succeeded", t2["take_id"]: "selected"}
 
-    sp.update_take(None, pid, t2["take_id"], status="rejected")
-    shot = sp.get_shot_plan(None, pid)[0]["shots"][0]
+    storage_takes.update_take(None, pid, t2["take_id"], status="rejected")
+    shot = storage_shots.get_shot_plan(None, pid)[0]["shots"][0]
     assert shot["selected_take_id"] is None and shot["status"] == "generated"
     with pytest.raises(LookupError):
-        sp.update_take(None, pid, "take-missing", status="failed")
+        storage_takes.update_take(None, pid, "take-missing", status="failed")
     with pytest.raises(LookupError):
-        sp.update_take(None, other, t1["take_id"], status="failed")
+        storage_takes.update_take(None, other, t1["take_id"], status="failed")
 
     sp.update_production(None, pid, status="cancelled")
     with pytest.raises(pr.ProductionError, match="cancelled"):
-        sp.record_take(None, pid, "s1")
+        storage_takes.record_take(None, pid, "s1")
 
 
 # ---------------------------------------------------------------------------
@@ -509,16 +511,16 @@ def client(monkeypatch):
     app = orchestrator_main.app
     auth = orchestrator_auth.AuthContext(api_key="k", roles={"admin", "internal", "mutate", "read"})
     for dep in (
-        orchestrator_main.MUTATION_AUTH,
-        orchestrator_main.INTERNAL_AUTH,
-        orchestrator_main.READ_AUTH,
+        _deps.MUTATION_AUTH,
+        _deps.INTERNAL_AUTH,
+        _deps.READ_AUTH,
     ):
         app.dependency_overrides[dep] = lambda: auth
 
     async def _ready(_app):
         return True, True
 
-    monkeypatch.setattr(orchestrator_main, "_ensure_db_ready", _ready)
+    monkeypatch.setattr(readiness, "ensure_db_ready", _ready)
     yield TestClient(app)
     app.dependency_overrides.clear()
 

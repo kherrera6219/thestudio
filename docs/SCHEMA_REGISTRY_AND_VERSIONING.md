@@ -1,8 +1,8 @@
 # Schema Registry and Versioning
 
 Document number: TS-3.07
-Document version: 2.1
-Last updated: 2026-12-25
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical (Governance)
 Audience: Service developers, agent developers, schema authors, integrators
 
@@ -53,8 +53,6 @@ by Pydantic models and dataclasses in the code, not by files here: see
 [MODELS_AND_DOMAIN_SCHEMA.md](MODELS_AND_DOMAIN_SCHEMA.md). A studio artifact that leaves
 the system, such as the provenance manifest, should get a schema here when its shape needs
 to be guaranteed to outside readers.
-
-Schemas in `docs/archive/` are historical reference only. They are not consumed at runtime.
 
 ## Schema Naming Convention
 
@@ -169,7 +167,7 @@ A schema version is deprecated for one full release cycle (typically 90 days, mi
 
 - Confirm zero producers and zero consumers reference the deprecated version
 - Confirm no active artifacts in the audit ledger reference the deprecated version (or migrate them)
-- Move the deprecated schema to `docs/archive/schemas/`
+- Delete the deprecated schema; git history keeps it
 - Update `DOCUMENTATION_INDEX.md`
 - Add a CHANGELOG entry
 

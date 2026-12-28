@@ -32,12 +32,14 @@ gateway_proxy = importlib.import_module("api_gateway.proxy")
 gateway_settings = importlib.import_module("api_gateway.settings")
 stream_helpers = importlib.import_module("api_gateway.stream_helpers")
 orchestrator = importlib.import_module("orchestrator.main")
+readiness = importlib.import_module("orchestrator.readiness")
 shared = importlib.import_module("orchestrator.routes.productions._shared")
 job_keeper = importlib.import_module("orchestrator.job_keeper")
 storage_jobs = importlib.import_module("orchestrator.storage_jobs")
 storage_spend = importlib.import_module("orchestrator.storage_spend")
 studio_jobs = importlib.import_module("orchestrator.studio_jobs")
 studio_render = importlib.import_module("orchestrator.studio_render")
+render_client = importlib.import_module("orchestrator.render_client")
 media_providers = importlib.import_module("orchestrator.studio.media_providers")
 
 HEAD = {"x-api-key": "internal-key"}
@@ -137,7 +139,7 @@ def test_the_studios_own_errors_keep_their_code(monkeypatch, exc, status, code) 
     def fail(_settings: Any) -> None:
         raise exc
 
-    monkeypatch.setattr(orchestrator, "_ensure_db_ready", ready)
+    monkeypatch.setattr(readiness, "ensure_db_ready", ready)
     request = SimpleNamespace(app=orchestrator.app)
     with pytest.raises(HTTPException) as caught:
         asyncio.run(shared.call(request, fail))
@@ -150,8 +152,8 @@ def test_the_studios_own_errors_keep_their_code(monkeypatch, exc, status, code) 
     [
         (job_keeper.ShuttingDown("bye"), "shutting_down"),
         (studio_jobs.StorageUnavailable("away"), "media_store_unavailable"),
-        (studio_render.RenderUnavailable("away"), "render_worker_unavailable"),
-        (studio_render.UnreadableMedia("broken"), "render_failed"),
+        (render_client.RenderUnavailable("away"), "render_worker_unavailable"),
+        (render_client.UnreadableMedia("broken"), "render_failed"),
         (media_providers.ProviderNotCharged("quota"), "provider_failed"),
         (media_providers.ProviderMissing("no key"), "provider_not_set_up"),
     ],
@@ -191,7 +193,7 @@ def _behind(monkeypatch, answer: httpx.Response) -> None:
     monkeypatch.setattr(
         gateway_proxy,
         "create_internal_client",
-        lambda timeout=0: httpx.AsyncClient(transport=transport),
+        lambda timeout=0, **_: httpx.AsyncClient(transport=transport),
     )
     monkeypatch.setattr(gateway_settings, "INTERNAL_SERVICE_API_KEY", "internal-key")
     monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")

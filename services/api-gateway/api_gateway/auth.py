@@ -77,12 +77,19 @@ def _key_name(api_key: str) -> str:
     return identity.EXTRA
 
 
+def key_owner(x_api_key: str) -> identity.Actor | None:
+    """Whose key this is. None for an unknown key."""
+    if _match_gateway_api_key(x_api_key) is None:
+        return None
+    return identity.Actor(_key_name(x_api_key), identity.key_id(x_api_key))
+
+
 def note_api_key(x_api_key: str) -> set[str] | None:
     """Match a key and remember whose request this is. None for an unknown key."""
     roles = _match_gateway_api_key(x_api_key)
-    if roles is not None:
-        actor = identity.Actor(_key_name(x_api_key), identity.key_id(x_api_key))
-        caller.note(actor, roles)
+    owner = key_owner(x_api_key)
+    if roles is not None and owner is not None:
+        caller.note(owner, roles)
     return roles
 
 

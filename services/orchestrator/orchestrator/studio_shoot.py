@@ -12,7 +12,14 @@ import asyncio
 import functools
 from typing import Any
 
-from . import job_stop, storage_spend, studio_generation, studio_references, studio_takes
+from . import (
+    job_stop,
+    storage_shots,
+    storage_spend,
+    studio_generation,
+    studio_references,
+    studio_takes,
+)
 from . import storage_productions as sp
 from .studio import activity
 from .studio import shoot as plan
@@ -78,7 +85,7 @@ async def run_shoot(
             max_attempts=max_attempts,
         )
         await takes.film(plan.shots_to_generate(shot_plan))
-    remaining = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    remaining = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     pending = len(plan.shots_to_generate(remaining))
     # A stop that came after the last clip has nothing left to stop here.
     report.stopped = report.stopped or (job_stop.asked() and pending > 0)
@@ -104,15 +111,15 @@ async def _open_shoot(
     await asyncio.to_thread(
         functools.partial(storage_spend.settle_interrupted, settings, production_id=production_id)
     )
-    shot_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+    shot_plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     if not shot_plan:
         raise sp.pr.ProductionError("write the script before the shoot")
     if retry_rejected and (rejected := plan.rejected_shots(shot_plan)):
         for shot in rejected:
             await asyncio.to_thread(
-                sp.set_shot_status, settings, production_id, str(shot["id"]), "planned"
+                storage_shots.set_shot_status, settings, production_id, str(shot["id"]), "planned"
             )
-        shot_plan = await asyncio.to_thread(sp.get_shot_plan, settings, production_id)
+        shot_plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     if production["status"] == "brief_locked":
         production = await asyncio.to_thread(
             lambda: sp.update_production(settings, production_id, status="in_production")

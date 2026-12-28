@@ -99,21 +99,21 @@ def test_release_waits_for_every_check_before_it_publishes() -> None:
 # would let one product's uninstaller act on the other.
 
 INSTALLER_NSH = ROOT / "apps" / "mission-control" / "build" / "installer.nsh"
-ELECTRON_MAIN = ROOT / "apps" / "mission-control" / "electron" / "main.ts"
+ELECTRON_IDENTITY = ROOT / "apps" / "mission-control" / "electron" / "identity.ts"
 PACKAGE_JSON = ROOT / "apps" / "mission-control" / "package.json"
 
 
 def test_desktop_app_identity_is_thestudios_everywhere() -> None:
     build = json.loads(PACKAGE_JSON.read_text(encoding="utf-8"))["build"]
-    main = ELECTRON_MAIN.read_text(encoding="utf-8")
+    identity = ELECTRON_IDENTITY.read_text(encoding="utf-8")
     nsh = INSTALLER_NSH.read_text(encoding="utf-8")
 
     assert build["appId"] == "com.thestudio.console"
-    assert f'AUTOSTART_NAME = "{build["appId"]}"' in main
+    assert f'AUTOSTART_NAME = "{build["appId"]}"' in identity
     assert f'FACTORY_AUTOSTART_NAME "{build["appId"]}"' in nsh
     # The uninstaller deletes $APPDATA\${PRODUCT_NAME}; the app must write there.
     assert build["productName"] == "theStudio Console"
-    assert f'PRODUCT_NAME = "{build["productName"]}"' in main
+    assert f'PRODUCT_NAME = "{build["productName"]}"' in identity
     assert 'COMPOSE_PROJECT = "thestudio-app"' in FACTORY_STACK.read_text(encoding="utf-8")
     assert "thefactory" not in nsh.lower()
 
@@ -153,7 +153,7 @@ def test_uninstall_keeps_the_backups_unless_their_own_box_is_ticked() -> None:
     assert '!insertmacro factoryDeleteAllBut "$R8" "output"' in uninstall[kept:]
     assert '!insertmacro factoryDeleteAllBut "$R8\\output" "backups"' in uninstall[kept:]
     # That is where the backups are, and where the app looks for them.
-    compose = (ROOT / "apps" / "mission-control" / "electron" / "main.ts").read_text(
+    compose = (ROOT / "apps" / "mission-control" / "electron" / "second-copy.ts").read_text(
         encoding="utf-8"
     )
     assert '"output", "backups"' in compose

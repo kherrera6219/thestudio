@@ -5,155 +5,45 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { StatusBadge, SystemMessage } from "../../components/status";
-import { useConfirm } from "../../components/dialog-provider";
-import { errorWords, getGatewayHealth, getOperationsSummary, pruneAuditTables } from "../../lib/api-client";
+import { errorWords, getGatewayHealth, getOperationsSummary } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
-import { useLastRefreshed } from "../../lib/use-last-refreshed";
 import type { GatewayHealth, OperationsSummary } from "../../lib/types";
+import { useLastRefreshed } from "../../lib/use-last-refreshed";
+import { SchemaPanel } from "./schema-panel";
+import { buildCards } from "./stores";
+import { StoresPanel } from "./stores-panel";
 
 const REFRESH_MS = 10_000;
 
-type DatabaseCard = {
-  id: string;
-  name: string;
-  engine: string;
-  status: "healthy" | "degraded" | "planned";
-  details: string;
-  lastWrite: string;
-};
+const isNetworkError = (reason: unknown): boolean =>
+  reason instanceof Error && (reason.message === "Failed to fetch" || reason.message.includes("NetworkError"));
 
-function runtimeFlag(
-  summary: OperationsSummary | null,
-  key: "object_storage_ready" | "jaeger_ready",
-): boolean | null {
-  const value = summary?.runtime[key];
-  return typeof value === "boolean" ? value : null;
-}
-
-function adapterCard(params: {
-  id: string;
-  name: string;
-  engine: string;
-  ready: boolean | null;
-  healthyDetails: string;
-  degradedDetails: string;
-  disabledDetails: string;
-  lastWrite: string;
-}): DatabaseCard {
-  return {
-    id: params.id,
-    name: params.name,
-    engine: params.engine,
-    status: params.ready === null ? "planned" : params.ready ? "healthy" : "degraded",
-    details:
-      params.ready === null
-        ? params.disabledDetails
-        : params.ready
-          ? params.healthyDetails
-          : params.degradedDetails,
-    lastWrite: params.ready === null ? "Optional adapter disabled" : params.lastWrite,
-  };
-}
-
-function buildCards(summary: OperationsSummary | null, health: GatewayHealth | null): DatabaseCard[] {
-  const redisHealthy = Boolean(health?.redis_healthy);
-  const dbHealthy = Boolean(summary?.runtime.db_ready);
-  const lastWrite = summary?.generated_at
-    ? formatDateTime(summary.generated_at)
-    : "Awaiting runtime sample";
-
-  return [
-    {
-      id: "redis",
-      name: "Protocol Bus",
-      engine: "Redis",
-      status: redisHealthy ? "healthy" : "degraded",
-      details: redisHealthy ? "Pub/Sub and stream transport operational." : "Redis connection unavailable.",
-      lastWrite,
-    },
-    {
-      id: "postgresql",
-      name: "State Graph",
-      engine: "PostgreSQL",
-      status: dbHealthy ? "healthy" : "degraded",
-      details: dbHealthy ? "Productions and history are being saved." : "Database dependency unavailable.",
-      lastWrite,
-    },
-    adapterCard({
-      id: "object-storage",
-      name: "Artifact Store",
-      engine: "Object Storage",
-      ready: runtimeFlag(summary, "object_storage_ready"),
-      healthyDetails: "Audit artifact retention mirror is active.",
-      degradedDetails: "Object storage is enabled but not ready.",
-      disabledDetails: "Optional object-storage adapter is disabled.",
-      lastWrite,
-    }),
-    adapterCard({
-      id: "jaeger",
-      name: "Observability Pipeline",
-      engine: "Jaeger",
-      ready: runtimeFlag(summary, "jaeger_ready"),
-      healthyDetails: "Distributed tracing is active and collecting spans.",
-      degradedDetails: "Jaeger OTLP endpoint is unreachable.",
-      disabledDetails: "Tracing is disabled in environment.",
-      lastWrite,
-    }),
-  ];
-}
-
-export default function DatabasesPage() {
+/** What the stores say of themselves, asked every ten seconds. */
+function useStores() {
   const [summary, setSummary] = useState<OperationsSummary | null>(null);
   const [health, setHealth] = useState<GatewayHealth | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [orchestratorOffline, setOrchestratorOffline] = useState(false);
-  const [lastFetchAt, setLastFetchAt] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [pruning, setPruning] = useState(false);
-  const confirm = useConfirm();
-  const [pruneResult, setPruneResult] = useState<string | null>(null);
-  const lastRefreshed = useLastRefreshed(lastFetchAt);
 
   useEffect(() => {
     let cancelled = false;
 
     const load = async () => {
-      const [summaryResult, healthResult] = await Promise.allSettled([
-        getOperationsSummary(),
-        getGatewayHealth(),
-      ]);
-
+      const answers = await Promise.allSettled([getOperationsSummary(), getGatewayHealth()]);
       if (cancelled) return;
-
-      const isNetworkError = (r: PromiseSettledResult<unknown>) =>
-        r.status === "rejected" &&
-        r.reason instanceof Error &&
-        (r.reason.message === "Failed to fetch" || r.reason.message.includes("NetworkError"));
-
-      if (isNetworkError(summaryResult) || isNetworkError(healthResult)) {
-        setOrchestratorOffline(true);
-        setError(null);
-        setLoading(false);
-        return;
-      }
-
-      setOrchestratorOffline(false);
-
-      if (summaryResult.status === "fulfilled") {
-        setSummary(summaryResult.value);
-      }
-      if (healthResult.status === "fulfilled") {
-        setHealth(healthResult.value);
-      }
-
-      const firstError =
-        summaryResult.status === "rejected" ? summaryResult.reason :
-        healthResult.status === "rejected" ? healthResult.reason : null;
-
-      setError(firstError ? errorWords(firstError, "Unable to load database health.") : null);
-      setLastFetchAt(new Date().toISOString());
       setLoading(false);
+      const [failed] = answers.flatMap((answer) => (answer.status === "rejected" ? [answer.reason as unknown] : []));
+      const away = answers.some((answer) => answer.status === "rejected" && isNetworkError(answer.reason));
+      setOffline(away);
+      setError(failed && !away ? errorWords(failed, "Unable to load database health.") : null);
+      if (away) return;
+      const [summaryAnswer, healthAnswer] = answers;
+      if (summaryAnswer.status === "fulfilled") setSummary(summaryAnswer.value);
+      if (healthAnswer.status === "fulfilled") setHealth(healthAnswer.value);
+      setCheckedAt(new Date().toISOString());
     };
 
     void load();
@@ -164,40 +54,26 @@ export default function DatabasesPage() {
     };
   }, [reloadKey]);
 
-  const cards = buildCards(summary, health);
-  const diagnostics = summary?.database_diagnostics ?? null;
-  const retryConnection = () => {
+  const reload = () => setReloadKey((key) => key + 1);
+  const retry = () => {
     setLoading(true);
-    setReloadKey((key) => key + 1);
+    reload();
   };
+  return { summary, health, loading, error, offline, checkedAt, reload, retry };
+}
 
-  const handlePrune = async () => {
-    const confirmed = await confirm({
-      title: "Delete old event records?",
-      message:
-        "What the crew and the services reported is deleted when it is older than the days shown here. " +
-        "Who approved what, your productions and what they cost are kept. This can't be undone.",
-      confirmText: "Delete old records",
-      dangerous: true,
-    });
-    if (!confirmed) return;
-    setPruning(true);
-    setPruneResult(null);
-    try {
-      const res = await pruneAuditTables();
-      setPruneResult(
-        res.total_rows_deleted === 0
-          ? `Nothing is older than ${res.retention_days} days.`
-          : `${res.total_rows_deleted.toLocaleString()} event records older than ${res.retention_days} days deleted.`,
-      );
-      setReloadKey((key) => key + 1);
-    } catch (err) {
-      setPruneResult(`The old records were not deleted: ${errorWords(err, "unexpected error")}`);
-    } finally {
-      setPruning(false);
-    }
-  };
+function Ready({ name, ready }: { name: string; ready: boolean | undefined }) {
+  return (
+    <li>
+      <strong>{name}</strong>
+      <StatusBadge tone={ready ? "healthy" : "critical"}>{ready ? "Ready" : "Unavailable"}</StatusBadge>
+    </li>
+  );
+}
 
+export default function DatabasesPage() {
+  const { summary, health, loading, error, offline, checkedAt, reload, retry } = useStores();
+  const lastRefreshed = useLastRefreshed(checkedAt);
   return (
     <div className="page shell-page">
       <PageHeader
@@ -209,10 +85,10 @@ export default function DatabasesPage() {
         title="Overview"
         actions={lastRefreshed ? <span className="last-refreshed">Updated {lastRefreshed}</span> : undefined}
       >
-        {loading && <p className="muted">Collecting database diagnostics...</p>}
-        {orchestratorOffline && (
-          <SystemMessage tone="warning" title="Database diagnostics are running in offline mode">
-            Orchestrator unreachable at port 8200. Start the Docker stack to see live database health.
+        {loading && <p className="muted">Asking each store…</p>}
+        {offline && (
+          <SystemMessage tone="warning" title="The studio is not running">
+            Start theStudio to see how its stores are. Health says what stopped.
           </SystemMessage>
         )}
         {error && (
@@ -220,151 +96,20 @@ export default function DatabasesPage() {
             {error}
           </SystemMessage>
         )}
-        {!loading && !orchestratorOffline && !error && (
+        {!loading && !offline && !error && (
           <ul className="summary-list">
+            <Ready name="The database" ready={summary?.runtime.db_ready} />
+            <Ready name="The live-update store" ready={health?.redis_healthy} />
             <li>
-              <strong>Runtime database ready</strong>
-              <StatusBadge tone={summary?.runtime.db_ready ? "healthy" : "critical"}>
-                {summary?.runtime.db_ready ? "Ready" : "Unavailable"}
-              </StatusBadge>
-            </li>
-            <li>
-              <strong>Redis ready</strong>
-              <StatusBadge tone={health?.redis_healthy ? "healthy" : "critical"}>
-                {health?.redis_healthy ? "Ready" : "Unavailable"}
-              </StatusBadge>
-            </li>
-            <li>
-              <strong>Generated at</strong>
+              <strong>Checked at</strong>
               <span>{summary ? formatDateTime(summary.generated_at) : "n/a"}</span>
             </li>
           </ul>
         )}
       </Panel>
 
-      <Panel title="Stores">
-        <ul className="card-list">
-          {cards.map((card) => (
-            <li key={card.id} className={`info-card db-${card.status}`}>
-              <div className="panel-title-row">
-                <h3>{card.name}</h3>
-                <StatusBadge
-                  tone={
-                    card.status === "healthy" ? "healthy" :
-                    card.status === "degraded" ? "critical" : "neutral"
-                  }
-                >
-                  {card.status === "healthy" ? "Healthy" : card.status === "degraded" ? "Degraded" : "Disabled"}
-                </StatusBadge>
-              </div>
-              <p className="muted">{card.engine}</p>
-              <p>{card.details}</p>
-              <p className="muted">Checked: {card.lastWrite}</p>
-              {/* Phase 2G — actionable buttons for non-healthy states */}
-              {card.status === "degraded" && (
-                <div className="db-card-actions">
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={retryConnection}
-                  >
-                    Retry Connection
-                  </button>
-                </div>
-              )}
-              {card.status === "planned" && (
-                <div className="db-card-actions">
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    title="Enable this adapter in your compose environment variables"
-                    onClick={() => {
-                      const target = document.querySelector<HTMLElement>("[href='/settings']");
-                      target?.click();
-                    }}
-                  >
-                    Configure Adapter →
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Panel>
-
-      <Panel title="Internal PostgreSQL Storage & Schema">
-        {!diagnostics ? (
-          <p className="muted">
-            Schema diagnostics are unavailable until the runtime database is ready.
-          </p>
-        ) : (
-          <>
-            <ul className="summary-list">
-              <li>
-                <strong>Schema migration</strong>
-                <span>
-                  V{diagnostics.latest_migration_version} ({diagnostics.migration_count} applied)
-                </span>
-              </li>
-              <li>
-                <strong>Connection pool</strong>
-                <StatusBadge tone={diagnostics.pool.initialized ? "healthy" : "warning"}>
-                  {diagnostics.pool.initialized ? "Initialized" : "Not initialized"}
-                </StatusBadge>
-              </li>
-              <li>
-                <strong>Pool size</strong>
-                <span>
-                  {diagnostics.pool.pool_size ?? "n/a"} open / {diagnostics.pool.pool_available ?? "n/a"} idle
-                  {" "}(min {diagnostics.pool.min_size}, max {diagnostics.pool.max_size})
-                </span>
-              </li>
-              <li>
-                <strong>Requests waiting</strong>
-                <span>{diagnostics.pool.requests_waiting ?? 0}</span>
-              </li>
-              <li>
-                <strong>Event records are kept for</strong>
-                <span>{diagnostics.retention_days_default} days</span>
-              </li>
-            </ul>
-            <table className="data-table" aria-label="PostgreSQL table row estimates">
-              <thead>
-                <tr>
-                  <th>Table</th>
-                  <th>Rows</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(diagnostics.table_counts).map(([table, count]) => (
-                  <tr key={table}>
-                    <td><code>{table}</code></td>
-                    <td>{count.toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="muted" style={{ marginTop: "1rem" }}>
-              The crew&apos;s signs of life fill the event tables over time. The log of approvals is never shortened.
-            </p>
-            <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={pruning}
-                onClick={() => void handlePrune()}
-              >
-                {pruning ? "Deleting old records…" : "Delete old event records"}
-              </button>
-              {pruneResult && (
-                <span role="status" className="muted">
-                  {pruneResult}
-                </span>
-              )}
-            </div>
-          </>
-        )}
-      </Panel>
+      <StoresPanel cards={buildCards(summary, health)} onRetry={retry} />
+      <SchemaPanel diagnostics={summary?.database_diagnostics ?? null} onPruned={reload} />
     </div>
   );
 }

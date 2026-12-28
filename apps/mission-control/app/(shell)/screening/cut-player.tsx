@@ -25,6 +25,7 @@ type CutPlayerProps = {
 /** One rendered cut: the video, ways to jump around in it, and what was measured. */
 export function CutPlayer({ productionId, title, master, plannedShots, chapterIssues }: CutPlayerProps) {
   const playerRef = useRef<HTMLVideoElement | null>(null);
+  const chapters = master.metadata.chapters ?? [];
   const timeline = timelineSegments(masterShots(master, plannedShots));
 
   function seek(seconds: number) {
@@ -63,9 +64,9 @@ export function CutPlayer({ productionId, title, master, plannedShots, chapterIs
           ))}
         </div>
       )}
-      {(master.metadata.chapters ?? []).length > 0 && (
+      {chapters.length > 0 && (
         <div className="studio-timeline" role="group" aria-label="Chapters">
-          {(master.metadata.chapters ?? []).map((chapter) => (
+          {chapters.map((chapter) => (
             <button
               key={`${chapter.start_s}-${chapter.title}`}
               type="button"
@@ -82,6 +83,16 @@ export function CutPlayer({ productionId, title, master, plannedShots, chapterIs
           {chapterIssues.join("; ")}
         </SystemMessage>
       )}
+      <Measured productionId={productionId} master={master} />
+    </div>
+  );
+}
+
+/** What the render measured, and what a viewer is told about how the film was made. */
+function Measured({ productionId, master }: { productionId: string; master: StudioMaster }) {
+  const { provenance, measurements, technical_issues: issues, captions_too_fast: fast } = master.metadata;
+  return (
+    <>
       <dl className="card-meta">
         <div>
           <dt>Length</dt>
@@ -95,12 +106,12 @@ export function CutPlayer({ productionId, title, master, plannedShots, chapterIs
         </div>
         <div>
           <dt>Loudness</dt>
-          <dd>{master.metadata.measurements?.integrated_lufs ?? "?"} LUFS</dd>
+          <dd>{measurements?.integrated_lufs ?? "?"} LUFS</dd>
         </div>
       </dl>
-      {master.metadata.provenance?.disclosure ? (
-        <SystemMessage tone="info" title={`AI label: ${master.metadata.provenance.disclosure.label}`}>
-          {master.metadata.provenance.disclosure.how}{" "}
+      {provenance?.disclosure ? (
+        <SystemMessage tone="info" title={`AI label: ${provenance.disclosure.label}`}>
+          {provenance.disclosure.how}{" "}
           <a
             href={studioProvenanceUrl(productionId, master.asset_id)}
             target="_blank"
@@ -114,19 +125,19 @@ export function CutPlayer({ productionId, title, master, plannedShots, chapterIs
           Render this cut again so it carries its provenance and AI label before approval.
         </SystemMessage>
       )}
-      {(master.metadata.technical_issues ?? []).length > 0 ? (
+      {issues?.length ? (
         <SystemMessage tone="warning" title="Technical check">
-          {(master.metadata.technical_issues ?? []).join("; ")}
+          {issues.join("; ")}
         </SystemMessage>
       ) : (
         <p className="muted">Technical check passed.</p>
       )}
-      {(master.metadata.captions_too_fast ?? []).length > 0 && (
+      {Boolean(fast?.length) && (
         <SystemMessage tone="info" title="Some captions go by fast">
           Most people can&apos;t read these in time. Ask for a longer shot or a shorter line:{" "}
-          {(master.metadata.captions_too_fast ?? []).map((line) => `“${line}”`).join(", ")}
+          {fast?.map((line) => `“${line}”`).join(", ")}
         </SystemMessage>
       )}
-    </div>
+    </>
   );
 }

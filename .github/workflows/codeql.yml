@@ -48,7 +48,6 @@ jobs:
           build-mode: none
           config: |
             paths-ignore:
-              - docs/archive
               - apps/mission-control/app/lib/types/api.gen.ts
 
       - name: Analyze

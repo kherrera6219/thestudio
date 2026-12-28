@@ -214,24 +214,7 @@ def test_lock_requires_no_issues_and_approved_cost():
     assert brief_mod.lock_brief(brief, issues, cost_approved=True).locked is True
 
 
-def test_brief_to_sow_feeds_existing_pipeline_fields():
-    brief, _ = brief_mod.normalize_brief(_raw_brief(tone="hopeful", audience="families"))
-    sow = brief_mod.brief_to_sow(brief)
-    for key in (
-        "functional_requirements",
-        "non_functional_requirements",
-        "deliverables",
-        "acceptance_criteria",
-        "out_of_scope",
-    ):
-        assert isinstance(sow[key], list)
-    assert sow["depth_mode"] == "SPRINT"
-    assert any("Boat" in r for r in sow["functional_requirements"])
-    assert any(r == "Tone: hopeful" for r in sow["non_functional_requirements"])
-    assert sow["production_brief"]["title"] == "Paper Moon"
-
-
-# --- shots and waves ----------------------------------------------------------
+# --- shots ----------------------------------------------------------
 
 
 def _scenes():
@@ -270,28 +253,7 @@ def _scenes():
     ]
 
 
-def test_plan_slices_links_shots_to_their_references():
-    plan = {s["id"]: s for s in shots.plan_production_slices(_scenes(), aspect_ratios=["9:16"])}
-    assert set(plan["shot-1a"]["depends_on"]) == {
-        "lookdev-character-boat",
-        "lookdev-location-flooded-city",
-    }
-    assert plan["shot-1b"]["depends_on"] == ["lookdev-location-flooded-city"]
-    assert len(plan["edit-assembly"]["depends_on"]) == 3
-    assert plan["master-9x16"]["depends_on"] == ["edit-assembly"]
-
-
-def test_waves_run_references_then_shots_in_parallel_then_edit():
-    waves = shots.plan_production_waves(_scenes(), aspect_ratios=["9:16", "16:9"])
-    kinds = [{s["kind"] for s in wave} for wave in waves]
-    assert kinds[0] == {"lookdev_character", "lookdev_location"}
-    assert kinds[1] == {"shot"} and len(waves[1]) == 3
-    assert kinds[2] == {"edit"}
-    assert kinds[3] == {"master"} and len(waves[3]) == 2
-
-
-def test_empty_plan_and_runtime_checks():
-    assert shots.plan_production_slices([]) == []
+def test_runtime_checks():
     assert shots.total_runtime_s(_scenes()) == 19
     assert shots.runtime_issues(_scenes(), 20) == []
     assert shots.runtime_issues(_scenes(), 90)

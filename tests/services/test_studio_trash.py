@@ -27,12 +27,16 @@ deletion = importlib.import_module("orchestrator.studio_deletion")
 files = importlib.import_module("orchestrator.studio_files")
 log = importlib.import_module("orchestrator.storage_audit")
 main = importlib.import_module("orchestrator.main")
+readiness = importlib.import_module("orchestrator.readiness")
 object_store = importlib.import_module("orchestrator.object_store")
 operations = importlib.import_module("orchestrator.routes.operations")
 paging = importlib.import_module("orchestrator.storage_paging")
 pr = importlib.import_module("orchestrator.studio.production_records")
 references = importlib.import_module("orchestrator.studio_references")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_takes = importlib.import_module("orchestrator.storage_takes")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 spend = importlib.import_module("orchestrator.storage_spend")
 storage_jobs = importlib.import_module("orchestrator.storage_jobs")
 
@@ -64,7 +68,7 @@ def _file(store, pid: str, name: str, *, user: str | None = None, kind="image", 
     """Store a file of ``pid`` and record it, for ``user`` when another production uses it."""
     key = f"productions/{pid}/{kind}/{name}"
     store.setdefault(key, name.encode())
-    sp.record_asset(None, user or pid, kind=kind, role=role, uri=f"s3://studio/{key}")
+    storage_assets.record_asset(None, user or pid, kind=kind, role=role, uri=f"s3://studio/{key}")
     return key
 
 
@@ -98,7 +102,7 @@ def test_every_one_of_301_productions_can_be_reached(db, pg_dsn, client, monkeyp
     async def ready(_app):
         return False, True
 
-    monkeypatch.setattr(main, "ensure_runtime_ready", ready)
+    monkeypatch.setattr(readiness, "ensure_runtime_ready", ready)
     oldest = _make(db, title="The very first")["production_id"]
     with psycopg.connect(pg_dsn) as conn:
         # Many with the same time: the order between those must be fixed too.
@@ -197,7 +201,7 @@ def test_fifty_short_entries_stay_under_50_kb(db, client) -> None:
 def test_assets_come_in_pages(db, client) -> None:
     pid = _make(db)["production_id"]
     for n in range(7):
-        sp.record_asset(None, pid, kind="image", uri=f"s3://studio/{n}.png")
+        storage_assets.record_asset(None, pid, kind="image", uri=f"s3://studio/{n}.png")
     seen, cursor = [], {}
     while True:
         page = client.get(f"{OUT}/{pid}/assets", params={"limit": 3, **cursor}).json()
@@ -216,8 +220,8 @@ def test_assets_come_in_pages(db, client) -> None:
 
 def test_the_trash_hides_everything_and_undo_brings_it_back(db, client) -> None:
     pid = _make(db, brief={**GOOD_BRIEF, "series": "Boats"})["production_id"]
-    sp.replace_shot_plan(None, pid, _plan())
-    asset = sp.record_asset(
+    storage_shots.replace_shot_plan(None, pid, _plan())
+    asset = storage_assets.record_asset(
         None,
         pid,
         kind="image",
@@ -237,8 +241,8 @@ def test_the_trash_hides_everything_and_undo_brings_it_back(db, client) -> None:
     assert sp.list_productions(None, limit=None, summary=True) == []
     assert client.get("/internal/operations/events").json() == []
     assert client.get("/internal/studio/references").json()["results"] == []
-    assert sp.list_reference_assets(None, series="Boats") == []
-    assert sp.list_takes(None, pid, "s1") == []
+    assert storage_assets.list_reference_assets(None, series="Boats") == []
+    assert storage_takes.list_takes(None, pid, "s1") == []
 
     # Nothing opens, changes or pays for it, and the answer says where it is.
     plan = {"scenes": _plan()}
@@ -342,7 +346,7 @@ def test_after_its_time_rows_and_files_go_and_the_books_stay(db, pg_dsn, store) 
     pid = _make(db, title="Old")["production_id"]
     young = _make(db, title="Young")["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=16, cost_cap_usd=25)
-    sp.replace_shot_plan(None, pid, _plan())
+    storage_shots.replace_shot_plan(None, pid, _plan())
     paid = spend.reserve(None, pid, 3.0)
     spend.settle_without_asset(None, pid, paid["reservation_id"], 2.5, note="lost")
     month = spend.spend_summary(None)
@@ -419,9 +423,9 @@ def test_a_picture_goes_with_the_last_production_that_uses_it(db, store) -> None
     deletion.purge_expired(SETTINGS)
     assert shared in store and own not in store
     # Kept, so another episode may start to use it as well; the other one may not.
-    sp.record_asset(None, third, kind="image", uri=f"s3://studio/{shared}")
+    storage_assets.record_asset(None, third, kind="image", uri=f"s3://studio/{shared}")
     with pytest.raises(files.FileGone):
-        sp.record_asset(None, third, kind="image", uri=f"s3://studio/{own}")
+        storage_assets.record_asset(None, third, kind="image", uri=f"s3://studio/{own}")
 
     _delete(second)
     deletion.purge_expired(SETTINGS)
@@ -504,7 +508,7 @@ def test_no_picture_is_deleted_while_another_production_starts_to_use_it(db, sto
         def use(uri: str = f"s3://studio/{key}", used=used, start=start) -> None:
             start.wait()
             try:
-                sp.record_asset(None, user, kind="image", uri=uri)
+                storage_assets.record_asset(None, user, kind="image", uri=uri)
                 used.append(True)
             except files.FileGone:
                 used.append(False)
@@ -552,7 +556,7 @@ def test_an_old_backup_does_not_bring_a_deleted_production_back(studio, db, stor
     pid = _make(db, title="Deleted for good")["production_id"]
     trashed = _make(db, title="Was in the trash")["production_id"]
     keeper = _make(db, title="Kept")["production_id"]
-    sp.replace_shot_plan(None, pid, _plan())
+    storage_shots.replace_shot_plan(None, pid, _plan())
     key = _file(media, pid, "a.png")
     sp.lock_production_brief(None, pid, cost_estimate_usd=16, cost_cap_usd=25)
     paid = spend.reserve(None, pid, 3.0)

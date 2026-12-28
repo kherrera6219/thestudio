@@ -50,6 +50,9 @@ gateway_health = importlib.import_module("api_gateway.health")
 gateway_proxy = importlib.import_module("api_gateway.proxy")
 gateway_settings = importlib.import_module("api_gateway.settings")
 orchestrator = importlib.import_module("orchestrator.main")
+_deps = importlib.import_module("orchestrator.routes._deps")
+heartbeat_service = importlib.import_module("orchestrator.heartbeat_service")
+readiness = importlib.import_module("orchestrator.readiness")
 orchestrator_auth = importlib.import_module("orchestrator.auth")
 bus = importlib.import_module("protocol_bus.mcp_server")
 bus_producer = importlib.import_module("orchestrator.protocol_bus_producer")
@@ -59,9 +62,13 @@ media = importlib.import_module("orchestrator.studio_generation")
 models = importlib.import_module("orchestrator.models")
 object_store = importlib.import_module("orchestrator.object_store")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 storage_jobs = importlib.import_module("orchestrator.storage_jobs")
 storage_core = importlib.import_module("orchestrator.storage_core")
+database_setup = importlib.import_module("orchestrator.database_setup")
 studio_render = importlib.import_module("orchestrator.studio_render")
+render_client = importlib.import_module("orchestrator.render_client")
 
 SAMPLES = ROOT / "tests" / "contracts"
 UPDATE = "UPDATE_API_CONTRACT"
@@ -242,9 +249,11 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
         "API_READ_RATE_LIMIT_PER_MINUTE": 100_000,
     }.items():
         monkeypatch.setattr(gateway_settings, name, value)
-    inside = functools.partial(
-        httpx.AsyncClient, transport=httpx.ASGITransport(orchestrator.app, client=("gateway", 1))
-    )
+
+    def inside(timeout: float = 5, **_connections: Any) -> httpx.AsyncClient:
+        within = httpx.ASGITransport(orchestrator.app, client=("gateway", 1))
+        return httpx.AsyncClient(timeout=timeout, transport=within)
+
     monkeypatch.setattr(gateway_proxy, "create_internal_client", inside)
     monkeypatch.setattr(
         gateway_health,
@@ -262,13 +271,13 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
         protocol_bus_url="http://bus",
         protocol_bus_api_key=bus.MCP_API_KEY,
     )
-    storage_core.ensure_db_schema(settings)
+    database_setup.ensure_db_schema(settings)
     with psycopg.connect(pg_dsn) as conn:
         conn.execute("TRUNCATE agent_runtime_heartbeats, agent_runtime_events")
     for guard, roles in (
-        (orchestrator.MUTATION_AUTH, {"mutate", "admin", "worker"}),
-        (orchestrator.INTERNAL_AUTH, {"internal", "admin", "worker"}),
-        (orchestrator.MAINTENANCE_AUTH, {"maintenance", "admin"}),
+        (_deps.MUTATION_AUTH, {"mutate", "admin", "worker"}),
+        (_deps.INTERNAL_AUTH, {"internal", "admin", "worker"}),
+        (_deps.MAINTENANCE_AUTH, {"maintenance", "admin"}),
     ):
         monkeypatch.setitem(
             orchestrator.app.dependency_overrides,
@@ -283,7 +292,7 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
         "db_ready": True,
         "db_message": None,
         "startup_lock": None,
-        "envelope_validator": orchestrator.EnvelopeValidator.load(settings),
+        "envelope_validator": readiness.EnvelopeValidator.load(settings),
         "protocol_ready": True,
         "protocol_error": None,
         "db_error": None,
@@ -298,13 +307,13 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
     # The protocol bus answers with its own route.
     monkeypatch.setitem(bus.app.state._state, "redis", redis)
     monkeypatch.setitem(bus.app.state._state, "redis_ready", True)
-    monkeypatch.setattr(bus_producer, "urlopen", _ask_the_bus)
-    monkeypatch.setattr(orchestrator, "_probe_jaeger", lambda: True)
+    monkeypatch.setattr(bus_producer, "_ask", _ask_the_bus)
+    monkeypatch.setattr(readiness, "_probe_jaeger", lambda: True)
 
     # Models, media and object storage.
     studio = _Studio()
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
-    monkeypatch.setattr(studio_render, "default_client", lambda: studio)
+    monkeypatch.setattr(render_client, "default_client", lambda: studio)
     studio.provider = _Provider()
     monkeypatch.setattr(media, "registry_for", lambda _vault: _registry(studio.provider))
     monkeypatch.setattr(health, "_provider_health_samples", defaultdict(list))
@@ -329,24 +338,8 @@ def world(db, pg_dsn, storage, tmp_path, monkeypatch):
     return SimpleNamespace(studio=studio, redis=redis, storage=storage, monkeypatch=monkeypatch)
 
 
-class _BusAnswer:
-    status = 200
-
-    def __init__(self, body: dict[str, Any]) -> None:
-        self.body = body
-
-    def __enter__(self) -> _BusAnswer:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        return None
-
-    def read(self) -> bytes:
-        return json.dumps(self.body).encode()
-
-
-def _ask_the_bus(request: Any, timeout: float) -> _BusAnswer:
-    return _BusAnswer(asyncio.run(bus.lane_stats(x_api_key=request.get_header("X-api-key"))))
+def _ask_the_bus(_method: str, _url: str, *, headers: dict[str, Any], **_: Any) -> httpx.Response:
+    return httpx.Response(200, json=asyncio.run(bus.lane_stats(x_api_key=headers["X-API-Key"])))
 
 
 def _open_object(
@@ -491,7 +484,7 @@ async def _reads(api: _Api, pid: str, case: str) -> None:
 
 
 async def _media(api: _Api, pid: str) -> None:
-    masters = sp.list_assets(None, pid, kind="master")
+    masters = storage_assets.list_assets(None, pid, kind="master")
     on = functools.partial(api, production_id=pid, asset_id=masters[0]["asset_id"])
     await on(f"GET {PRODUCTION}/masters/{{asset_id}}/provenance", "a master")
     content = f"GET {PRODUCTION}/assets/{{asset_id}}/content"
@@ -513,7 +506,7 @@ async def _notes(api: _Api, pid: str) -> None:
     )
     await on(f"GET {PRODUCTION}/changes", "notes open")
     await on(f"POST {PRODUCTION}/produce", "refused while notes wait", status=409, json={})
-    shot = sp.get_shot_plan(None, pid)[0]["shots"][0]["id"]
+    shot = storage_shots.get_shot_plan(None, pid)[0]["shots"][0]["id"]
     api.studio.answers["studio change plan"] = {
         "changes": [
             {**NIGHT, "shot": shot},
@@ -543,7 +536,7 @@ async def _stopped_runs(api: _Api) -> None:
         pid = sp.create_production(None, title=title, brief=dict(GOOD_BRIEF))["production_id"]
         sp.lock_production_brief(None, pid, cost_estimate_usd=5, cost_cap_usd=40)
         shot = {"id": "s1", "description": "Pip sails", "duration_s": 6, "characters": ["Pip"]}
-        sp.replace_shot_plan(None, pid, [{"id": "sc1", "title": "One", "shots": [shot]}])
+        storage_shots.replace_shot_plan(None, pid, [{"id": "sc1", "title": "One", "shots": [shot]}])
         on = functools.partial(api, production_id=pid)
         await on(f"POST {PRODUCTION}/produce", case, status=202, json={})
         await api.run_ends(pid)
@@ -561,7 +554,7 @@ async def _stopped_runs(api: _Api) -> None:
     studio.answers = kept
 
     async def down(_payload: dict[str, Any]) -> dict[str, Any]:
-        raise studio_render.RenderUnavailable("down")
+        raise render_client.RenderUnavailable("down")
 
     studio.keyframes = down
     failed = await run("No Worker", "the run failed")
@@ -753,7 +746,7 @@ async def _activity_log(api: _Api, pid: str) -> None:
 
 async def _operations(api: _Api) -> None:
     for state in ("IDLE", "ACTIVE"):
-        await orchestrator._upsert_agent_heartbeat(
+        await heartbeat_service._upsert_agent_heartbeat(
             orchestrator.app,
             models.AgentHeartbeatUpsert(
                 agent_id="STUDIO-01-PRODUCER",
@@ -799,7 +792,7 @@ async def _operations(api: _Api) -> None:
         async def offline(_app: Any) -> tuple[bool, bool]:
             return False, False
 
-        patch.setattr(orchestrator, "ensure_runtime_ready", offline)
+        patch.setattr(readiness, "ensure_runtime_ready", offline)
         patch.setitem(gateway.app.state._state, "redis", None)
         patch.setitem(gateway.app.state._state, "redis_ready", False)
         for part in ("agents", "alerts", "health", "summary"):
@@ -918,7 +911,7 @@ async def _errors(api: _Api) -> None:
         def refuse(_request: httpx.Request) -> httpx.Response:
             raise error("refused")
 
-        return lambda timeout=0: httpx.AsyncClient(transport=httpx.MockTransport(refuse))
+        return lambda timeout=0, **_: httpx.AsyncClient(transport=httpx.MockTransport(refuse))
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(gateway_proxy, "create_internal_client", unreachable(httpx.ConnectError))

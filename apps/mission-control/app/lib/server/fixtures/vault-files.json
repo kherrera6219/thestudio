@@ -1,0 +1,585 @@
+{
+  "about": "Written by the console of version 2.4.0 (commit 685e84b), before vault.ts was split. Only made-up words are saved in it. vault.older-files.test.ts opens it. Each authTag was one text; it is kept in halves, so that the search for secrets does not take it for a key.",
+  "now": "2026-12-20T10:00:00.000Z",
+  "adminKey": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  "local": {
+    "version": 1,
+    "entries": {
+      "OPENAI-API-KEY": {
+        "slotId": "OPENAI-API-KEY",
+        "provider": "openai",
+        "model": "gpt-6.1-terrea",
+        "secret": {
+          "iv": "53e35b90839cefd443abcd04",
+          "authTag": ["450e6f52493dec4b", "a778c42389fc4b02"],
+          "ciphertext": "87b904677cb499a3ca7a2c36e9db9dab"
+        },
+        "createdAt": "2026-12-20T10:00:00.000Z",
+        "updatedAt": "2026-12-20T10:00:00.000Z",
+        "expiresAt": "2027-03-20T10:00:00.000Z",
+        "ttlSeconds": 7776000
+      },
+      "GEMINI-API-KEY": {
+        "slotId": "GEMINI-API-KEY",
+        "provider": "gemini",
+        "model": "gemini-4-tiered",
+        "secret": {
+          "iv": "51f91b7337217c1648f2fba2",
+          "authTag": ["f21696d532ecd528", "9441aa8514f7750f"],
+          "ciphertext": "0e6961de536025f8ecd4403dbb3a"
+        },
+        "createdAt": "2026-12-20T10:00:00.000Z",
+        "updatedAt": "2026-12-20T10:00:00.000Z",
+        "expiresAt": "2027-03-20T10:00:00.000Z",
+        "ttlSeconds": 7776000
+      },
+      "STUDIO-01-PRODUCER-API-KEY": {
+        "slotId": "STUDIO-01-PRODUCER-API-KEY",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "secret": {
+          "iv": "a405232b51e73f93cd3d72a6",
+          "authTag": ["e8f68593c84a1962", "e656b2a49954e689"],
+          "ciphertext": "8d16da6356eeebd7962c21be8c39"
+        },
+        "createdAt": "2026-12-20T10:00:00.000Z",
+        "updatedAt": "2026-12-20T10:00:00.000Z",
+        "expiresAt": "2027-03-20T10:00:00.000Z",
+        "ttlSeconds": 7776000
+      },
+      "STUDIO-05-SCREENWRITER-API-KEY": {
+        "slotId": "STUDIO-05-SCREENWRITER-API-KEY",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "secret": {
+          "iv": "360c4841faa3abc297cae7d9",
+          "authTag": ["b52b3409f5e13b98", "3fe867a6b2c3b2ee"],
+          "ciphertext": "de54d79d4359922e4dc50bfa45c38e10"
+        },
+        "createdAt": "2026-12-20T10:00:00.000Z",
+        "updatedAt": "2026-12-20T10:00:00.000Z",
+        "expiresAt": "2027-03-20T10:00:00.000Z",
+        "ttlSeconds": 7776000
+      },
+      "XAI-API-KEY": {
+        "slotId": "XAI-API-KEY",
+        "provider": "xai",
+        "secret": {
+          "iv": "1e18235a97c4d9de9178dfdc",
+          "authTag": ["8ed6f630abf019d6", "7b47bd40ad316911"],
+          "ciphertext": "e844ea168c7efff33aceae627af5c0"
+        },
+        "createdAt": "2026-12-20T10:00:00.000Z",
+        "updatedAt": "2026-12-20T10:00:00.000Z",
+        "expiresAt": "2027-03-20T10:00:00.000Z",
+        "ttlSeconds": 7776000
+      },
+      "ELEVENLABS-API-KEY": {
+        "slotId": "ELEVENLABS-API-KEY",
+        "provider": "elevenlabs",
+        "secret": {
+          "iv": "5b7b334feecdac1db8eaa740",
+          "authTag": ["f6b40d1b40881913", "32c804e8c3f5c86b"],
+          "ciphertext": "16a6e09d8ce284e8638e7f2b638d82"
+        },
+        "createdAt": "2026-12-20T10:00:00.000Z",
+        "updatedAt": "2026-12-20T10:00:00.000Z",
+        "expiresAt": "2027-03-20T10:00:00.000Z",
+        "ttlSeconds": 7776000
+      },
+      "GITHUB-TOKEN": {
+        "slotId": "GITHUB-TOKEN",
+        "provider": "github",
+        "secret": {
+          "iv": "bbed181cfb8410ee7713dc0a",
+          "authTag": ["b08b85dc1f4b6565", "6fd2b5ab552b615c"],
+          "ciphertext": "824aa36d62d7543a6526cbc550ce"
+        },
+        "createdAt": "2026-12-20T10:00:00.000Z",
+        "updatedAt": "2026-12-20T10:00:00.000Z",
+        "expiresAt": "2027-03-20T10:00:00.000Z",
+        "ttlSeconds": 7776000
+      },
+      "OPERATOR-API-KEY": {
+        "slotId": "OPERATOR-API-KEY",
+        "provider": "operator",
+        "secret": {
+          "iv": "a00968825ca778f950054134",
+          "authTag": ["e32c62b06a9645cf", "1b01d91860a20ebe"],
+          "ciphertext": "598c9933501da6e52f04f7fd8dedbe932293cd0f47d301cfcb64"
+        },
+        "createdAt": "2026-12-20T10:00:00.000Z",
+        "updatedAt": "2026-12-20T10:00:00.000Z",
+        "expiresAt": "2027-03-20T10:00:00.000Z",
+        "ttlSeconds": 7776000
+      },
+      "ACTIVE-LLM-ROUTE": {
+        "slotId": "ACTIVE-LLM-ROUTE",
+        "provider": "anthropic",
+        "model": "claude-tiered",
+        "secret": {
+          "iv": "8488285e590f4af854ada190",
+          "authTag": ["a1e765bbdd354873", "6d5bed1a295e7ec1"],
+          "ciphertext": "33a373c142963ec4810ec063"
+        },
+        "createdAt": "2026-12-20T10:00:00.000Z",
+        "updatedAt": "2026-12-20T10:00:00.000Z",
+        "expiresAt": "2027-03-20T10:00:00.000Z",
+        "ttlSeconds": 7776000
+      }
+    }
+  },
+  "olderNames": {
+    "GEMINI-API-KEY": "gemini-3.5-flash",
+    "STUDIO-01-PRODUCER-API-KEY": "claude-opus-4-8",
+    "STUDIO-05-SCREENWRITER-API-KEY": "gpt-5.5",
+    "ACTIVE-LLM-ROUTE": "claude-ops-5.5"
+  },
+  "hashicorp": {
+    "/v1/secret/data/thefactory/mission-control/GEMINI-API-KEY": {
+      "data": {
+        "slot_id": "GEMINI-API-KEY",
+        "provider": "gemini",
+        "model": "gemini-4-tiered",
+        "secret": "saved word one",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T10:00:00.000Z",
+        "expires_at": "2027-03-20T10:00:00.000Z",
+        "ttl_seconds": 7776000
+      }
+    },
+    "/v1/secret/data/thefactory/mission-control/STUDIO-01-PRODUCER-API-KEY": {
+      "data": {
+        "slot_id": "STUDIO-01-PRODUCER-API-KEY",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "secret": "saved word two",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T10:00:00.000Z",
+        "expires_at": "2027-03-20T10:00:00.000Z",
+        "ttl_seconds": 7776000
+      }
+    },
+    "/v1/secret/data/thefactory/mission-control/STUDIO-05-SCREENWRITER-API-KEY": {
+      "data": {
+        "slot_id": "STUDIO-05-SCREENWRITER-API-KEY",
+        "provider": "openai",
+        "model": "gpt-6-luna",
+        "secret": "saved word three",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T10:00:00.000Z",
+        "expires_at": "2027-03-20T10:00:00.000Z",
+        "ttl_seconds": 7776000
+      }
+    },
+    "/v1/secret/data/thefactory/mission-control/XAI-API-KEY": {
+      "data": {
+        "slot_id": "XAI-API-KEY",
+        "provider": "xai",
+        "secret": "saved word four",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T10:00:00.000Z",
+        "expires_at": "2027-03-20T10:00:00.000Z",
+        "ttl_seconds": 7776000
+      }
+    },
+    "/v1/secret/data/thefactory/mission-control/ELEVENLABS-API-KEY": {
+      "data": {
+        "slot_id": "ELEVENLABS-API-KEY",
+        "provider": "elevenlabs",
+        "secret": "saved word five",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T10:00:00.000Z",
+        "expires_at": "2027-03-20T10:00:00.000Z",
+        "ttl_seconds": 7776000
+      }
+    },
+    "/v1/secret/data/thefactory/mission-control/GITHUB-TOKEN": {
+      "data": {
+        "slot_id": "GITHUB-TOKEN",
+        "provider": "github",
+        "secret": "saved word six",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T10:00:00.000Z",
+        "expires_at": "2027-03-20T10:00:00.000Z",
+        "ttl_seconds": 7776000
+      }
+    },
+    "/v1/secret/data/thefactory/mission-control/OPERATOR-API-KEY": {
+      "data": {
+        "slot_id": "OPERATOR-API-KEY",
+        "provider": "operator",
+        "secret": "saved word seven – ünï",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T10:00:00.000Z",
+        "expires_at": "2027-03-20T10:00:00.000Z",
+        "ttl_seconds": 7776000
+      }
+    },
+    "/v1/secret/data/thefactory/mission-control/ACTIVE-LLM-ROUTE": {
+      "data": {
+        "slot_id": "ACTIVE-LLM-ROUTE",
+        "provider": "anthropic",
+        "model": "claude-tiered",
+        "secret": "active-route",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T10:00:00.000Z",
+        "expires_at": "2027-03-20T10:00:00.000Z",
+        "ttl_seconds": 7776000
+      }
+    }
+  },
+  "opened": {
+    "local": {
+      "slots": [
+        {
+          "slot_id": "ACTIVE-LLM-ROUTE",
+          "provider": "anthropic",
+          "model": "claude-tiered",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "acti********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "ELEVENLABS-API-KEY",
+          "provider": "elevenlabs",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save***********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "GEMINI-API-KEY",
+          "provider": "gemini",
+          "model": "gemini-4-tiered",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save**********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "GITHUB-TOKEN",
+          "provider": "github",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save**********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "OPERATOR-API-KEY",
+          "provider": "operator",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save******************",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "STUDIO-01-PRODUCER-API-KEY",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save**********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "STUDIO-05-SCREENWRITER-API-KEY",
+          "provider": "openai",
+          "model": "gpt-6-luna",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save************",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "XAI-API-KEY",
+          "provider": "xai",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save***********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        }
+      ],
+      "secrets": {
+        "ACTIVE-LLM-ROUTE": "active-route",
+        "ELEVENLABS-API-KEY": "saved word five",
+        "GEMINI-API-KEY": "saved word one",
+        "GITHUB-TOKEN": "saved word six",
+        "OPERATOR-API-KEY": "saved word seven – ünï",
+        "STUDIO-01-PRODUCER-API-KEY": "saved word two",
+        "STUDIO-05-SCREENWRITER-API-KEY": "saved word three",
+        "XAI-API-KEY": "saved word four"
+      },
+      "context": {
+        "gemini_api_key": "saved word one",
+        "openai_api_key": "saved word three",
+        "anthropic_api_key": "saved word two",
+        "xai_api_key": "saved word four",
+        "elevenlabs_api_key": "saved word five",
+        "llm_provider": "anthropic",
+        "llm_model": "claude-tiered",
+        "agent_routes_json": "{\"STUDIO-01-PRODUCER\":{\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\"},\"STUDIO-05-SCREENWRITER\":{\"provider\":\"openai\",\"model\":\"gpt-6-luna\"}}"
+      },
+      "problem": "1 saved key was locked with another admin key, so the studio cannot open it. Enter that key again, or bring back the old MISSION_CONTROL_ADMIN_KEY."
+    },
+    "older": {
+      "slots": [
+        {
+          "slot_id": "ACTIVE-LLM-ROUTE",
+          "provider": "anthropic",
+          "model": "claude-opus-5-5",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "acti********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "ELEVENLABS-API-KEY",
+          "provider": "elevenlabs",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save***********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "GEMINI-API-KEY",
+          "provider": "gemini",
+          "model": "gemini-4-tiered",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save**********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "GITHUB-TOKEN",
+          "provider": "github",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save**********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "OPERATOR-API-KEY",
+          "provider": "operator",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save******************",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "STUDIO-01-PRODUCER-API-KEY",
+          "provider": "anthropic",
+          "model": "claude-opus-5-5",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save**********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "STUDIO-05-SCREENWRITER-API-KEY",
+          "provider": "openai",
+          "model": "gpt-6.1-terrea",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save************",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        },
+        {
+          "slot_id": "XAI-API-KEY",
+          "provider": "xai",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save***********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "local-encrypted"
+        }
+      ],
+      "secrets": {
+        "ACTIVE-LLM-ROUTE": "active-route",
+        "ELEVENLABS-API-KEY": "saved word five",
+        "GEMINI-API-KEY": "saved word one",
+        "GITHUB-TOKEN": "saved word six",
+        "OPERATOR-API-KEY": "saved word seven – ünï",
+        "STUDIO-01-PRODUCER-API-KEY": "saved word two",
+        "STUDIO-05-SCREENWRITER-API-KEY": "saved word three",
+        "XAI-API-KEY": "saved word four"
+      },
+      "context": {
+        "gemini_api_key": "saved word one",
+        "openai_api_key": "saved word three",
+        "anthropic_api_key": "saved word two",
+        "xai_api_key": "saved word four",
+        "elevenlabs_api_key": "saved word five",
+        "llm_provider": "anthropic",
+        "llm_model": "claude-opus-5-5",
+        "agent_routes_json": "{\"STUDIO-01-PRODUCER\":{\"provider\":\"anthropic\",\"model\":\"claude-opus-5-5\"},\"STUDIO-05-SCREENWRITER\":{\"provider\":\"openai\",\"model\":\"gpt-6.1-terrea\"}}"
+      },
+      "problem": null
+    },
+    "hashicorp": {
+      "slots": [
+        {
+          "slot_id": "ACTIVE-LLM-ROUTE",
+          "provider": "anthropic",
+          "model": "claude-tiered",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "acti********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "hashicorp-vault"
+        },
+        {
+          "slot_id": "ELEVENLABS-API-KEY",
+          "provider": "elevenlabs",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save***********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "hashicorp-vault"
+        },
+        {
+          "slot_id": "GEMINI-API-KEY",
+          "provider": "gemini",
+          "model": "gemini-4-tiered",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save**********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "hashicorp-vault"
+        },
+        {
+          "slot_id": "GITHUB-TOKEN",
+          "provider": "github",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save**********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "hashicorp-vault"
+        },
+        {
+          "slot_id": "OPERATOR-API-KEY",
+          "provider": "operator",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save******************",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "hashicorp-vault"
+        },
+        {
+          "slot_id": "STUDIO-01-PRODUCER-API-KEY",
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save**********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "hashicorp-vault"
+        },
+        {
+          "slot_id": "STUDIO-05-SCREENWRITER-API-KEY",
+          "provider": "openai",
+          "model": "gpt-6-luna",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save************",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "hashicorp-vault"
+        },
+        {
+          "slot_id": "XAI-API-KEY",
+          "provider": "xai",
+          "status": "set",
+          "last_rotated_at": "2026-12-20T10:00:00.000Z",
+          "masked_preview": "save***********",
+          "expires_at": "2027-03-20T10:00:00.000Z",
+          "ttl_seconds": 7776000,
+          "rotation_due": false,
+          "backend": "hashicorp-vault"
+        }
+      ],
+      "secrets": {
+        "ACTIVE-LLM-ROUTE": "active-route",
+        "ELEVENLABS-API-KEY": "saved word five",
+        "GEMINI-API-KEY": "saved word one",
+        "GITHUB-TOKEN": "saved word six",
+        "OPERATOR-API-KEY": "saved word seven – ünï",
+        "STUDIO-01-PRODUCER-API-KEY": "saved word two",
+        "STUDIO-05-SCREENWRITER-API-KEY": "saved word three",
+        "XAI-API-KEY": "saved word four"
+      },
+      "context": {
+        "gemini_api_key": "saved word one",
+        "openai_api_key": "saved word three",
+        "anthropic_api_key": "saved word two",
+        "xai_api_key": "saved word four",
+        "elevenlabs_api_key": "saved word five",
+        "llm_provider": "anthropic",
+        "llm_model": "claude-tiered",
+        "agent_routes_json": "{\"STUDIO-01-PRODUCER\":{\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\"},\"STUDIO-05-SCREENWRITER\":{\"provider\":\"openai\",\"model\":\"gpt-6-luna\"}}"
+      },
+      "problem": null
+    }
+  }
+}

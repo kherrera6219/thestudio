@@ -1,15 +1,14 @@
 # Domain Models Reference
 
 Document number: TS-3.06
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
 
 The records theStudio works with and where each is defined. The studio's own types are
 dataclasses and constants in `services/orchestrator/orchestrator/studio/`; API bodies are
-Pydantic models in the route modules. `orchestrator/models.py` is mostly theFactory's
-mission schema and is kept only for the parts below that are still used.
+Pydantic models in the route modules. `orchestrator/models.py` holds the two bodies below.
 
 ## Production brief (`studio/brief.py`)
 
@@ -44,9 +43,6 @@ characters, locations, acceptance criteria and out of scope.
 | `short` | 15 s to 180 s | Default |
 | `episode` | 180 s to 1800 s | Chapters, thumbnail, cutdowns |
 | `feature` | 1800 s and up | Acts, act masters, trailer |
-
-Each tier also carries a `depth_mode` (`SPRINT`, `PRODUCTION`, `REGULATED`) kept from
-theFactory's vocabulary.
 
 ## Statuses (`studio/production_records.py`)
 
@@ -102,14 +98,9 @@ reviewer, `specialist`, `support`), `specialties` and `runtime_class`. Plus
 The gateway has its own, narrower bodies for the public routes
 (`api_gateway/routers/productions.py`).
 
-## Still used from `models.py`
+## `models.py`
 
 | Model | Used for |
 |---|---|
 | `AgentHeartbeatUpsert` | Role heartbeats |
-| `AgentActionEventRecord` | Agent action events |
 | `AlertStateUpdate` | Acknowledging and resolving alerts |
-| `MissionRecord` | The protocol envelope builder in `protocol.py` (factory leftover) |
-
-`MissionType`, `MissionState`, `DepthMode`, `OutputMode`, `DataClassification` and the other
-mission models remain in the file and are not used by the studio.

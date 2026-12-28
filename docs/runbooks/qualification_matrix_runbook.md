@@ -1,8 +1,8 @@
 # Qualification Matrix Runbook
 
 Document number: TS-5.09
-Document version: 2.1
-Last updated: 2026-12-25
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Maintainers, release engineers, and on-call responders
 
@@ -11,7 +11,8 @@ Audience: Maintainers, release engineers, and on-call responders
 The weekly qualification that release promotion reads. theFactory's matrix also covered
 dedicated-agent canaries, LangGraph prototypes and mission artifact checks; those were
 removed with the software pipeline (its runbook is archived in
-[../archive/factory-era/runbooks/](../archive/factory-era/runbooks/)).
+`docs/archive/factory-era/runbooks/`
+in git history ([how to read it](../DOCUMENTATION_INDEX.md#documents-that-left-the-tree))).
 
 ## What runs
 

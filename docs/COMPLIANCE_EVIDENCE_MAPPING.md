@@ -1,8 +1,8 @@
 # Compliance Evidence Mapping
 
 Document number: TS-7.05  
-Document version: 2.1  
-Last updated: 2026-12-25
+Document version: 2.2  
+Last updated: 2026-12-26
 Status: Canonical  
 Audience: Maintainers, auditors, and compliance reviewers
 
@@ -14,14 +14,14 @@ This mapping links theStudio's controls to machine-checkable and document eviden
 | Change Management | SOC2 CC8 / CMMC CM | Require validated release promotion gates | `.github/workflows/ci.yml`, `scripts/promotion_gate.py`, `deploy/promotion-policy.json`, `docs/RELEASE_TRUST_PROMOTION_GATE.md` |
 | Vulnerability Mgmt | SOC2 CC7 / CMMC RA | Run automated dependency, SAST, image, secret scans | `.github/workflows/security.yml`, `reports/`, `docs/TESTING_QUALITY_GATES.md`, `docs/RELEASE_TRUST_PROMOTION_GATE.md` |
 | Monitoring & Logging | SOC2 CC7 / CMMC AU | Preserve operational observability and alerting | `deploy/monitoring/**`, `docs/OBSERVABILITY_STACK.md`, `docs/OPERATIONS_RUNBOOK.md` |
-| Data Integrity | SOC2 CC3 / CMMC SI | Deliver a master only after rights review, QC, provenance and human approval | `services/orchestrator/orchestrator/studio/rights.py`, `studio_qc.py`, `studio/provenance.py`, `studio_render.py` (`record_review`), `docs/SECURITY_COMPLIANCE_MODULE.md` |
+| Data Integrity | SOC2 CC3 / CMMC SI | Deliver a master only after rights review, QC, provenance and human approval | `services/orchestrator/orchestrator/studio/rights.py`, `studio_qc.py`, `studio/provenance.py`, `studio_screening.py` (`record_review`), `docs/SECURITY_COMPLIANCE_MODULE.md` |
 | Spend Control | SOC2 CC3 | Reserve spend before every paid call; enforce production and monthly caps | `services/orchestrator/orchestrator/storage_spend.py`, `studio/cost.py`, `docs/STORAGE_LAYER.md` |
 | Secure Configuration | SOC2 CC5 / CMMC SC | Harden runtime containers and service channels | `deploy/docker-compose.yaml`, `deploy/redis/redis.conf`, `deploy/redis/redis.prod.conf` |
 | Development Quality | SOC2 CC1 / CMMC RM | Maintain test/coverage quality gates | `Makefile`, `pyproject.toml`, `tests/**`, `scripts/check_coverage_thresholds.py` |
 
 Evidence artifact generation:
 - Production control status: `python scripts/production_review_audit.py --json`
-- Reliability evidence: `docs/evidence/reliability_qualification_baseline_2026-06-26.json` and `docs/evidence/reliability_qualification_baseline_*.json`
+- Reliability evidence: `make reliability` writes `docs/evidence/reliability_qualification_baseline_*.json`; the speed test keeps its report with every CI run
 - CI attestation artifacts: `reports/promotion-decision*.json`
 
-Evidence files under `docs/evidence/` dated before 2026-12-20 were produced by theFactory (missions, agent canaries, brownfield benchmarks) and describe software that theStudio no longer contains.
+theFactory's evidence was removed on 2026-12-26 because it describes software that theStudio no longer contains; see [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md#documents-that-left-the-tree).

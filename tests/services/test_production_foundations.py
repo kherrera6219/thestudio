@@ -15,6 +15,7 @@ gateway_health = importlib.import_module("api_gateway.health")
 gateway_proxy = importlib.import_module("api_gateway.proxy")
 gateway_settings = importlib.import_module("api_gateway.settings")
 orchestrator_main = importlib.import_module("orchestrator.main")
+readiness = importlib.import_module("orchestrator.readiness")
 
 api_app = api_gateway_main.app
 orchestrator_app = orchestrator_main.app
@@ -181,7 +182,7 @@ def test_orchestrator_echoes_correlation_id_header(monkeypatch) -> None:
     async def _runtime_ready(_: object) -> tuple[bool, bool]:
         return True, True
 
-    monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
+    monkeypatch.setattr(readiness, "ensure_runtime_ready", _runtime_ready)
     client = TestClient(orchestrator_app)
     response = client.get("/health", headers={"x-request-id": "orchestrator-correlation-123"})
 
@@ -211,8 +212,8 @@ def test_orchestrator_readyz_reports_ready(monkeypatch) -> None:
     async def _runtime_ready(_: Any) -> tuple[bool, bool]:
         return True, True
 
-    monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
-    monkeypatch.setattr(orchestrator_main.object_store, "object_storage_ready", lambda *_: True)
+    monkeypatch.setattr(readiness, "ensure_runtime_ready", _runtime_ready)
+    monkeypatch.setattr(readiness.object_store, "object_storage_ready", lambda *_: True)
     with TestClient(orchestrator_app) as client:
         orchestrator_app.state.protocol_ready = True
         response = client.get("/readyz")

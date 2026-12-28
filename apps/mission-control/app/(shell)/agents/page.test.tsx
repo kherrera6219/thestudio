@@ -81,7 +81,7 @@ describe("Crew", () => {
       }),
     );
     const alert = await screen.findByRole("alert");
-    for (const words of ["Message checks", "Redis is unavailable", "Database is unavailable"]) {
+    for (const words of ["Message checks", "The live-update store does not answer", "The database does not answer"]) {
       expect(alert).toHaveTextContent(words);
     }
     expect(screen.getByText("The roster is currently unavailable.")).toBeVisible();
@@ -92,20 +92,20 @@ describe("one role", () => {
   it("shows its persona, and its log by level", async () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: /Director/ }));
-    const detail = within(screen.getByRole("heading", { name: "Agent Detail - STUDIO-02" }).closest<HTMLElement>(".panel")!);
+    const detail = within(screen.getByRole("heading", { name: "About the Director" }).closest<HTMLElement>(".panel")!);
     expect(detail.getByText("These are the instructions its AI model gets on every call.")).toBeVisible();
     expect(detail.getByText("Serve the story.")).toBeVisible();
     expect(detail.getByText("music video:")).toBeVisible();
     expect(detail.getByRole("link", { name: "On directing" })).toHaveAttribute("href", "https://example.com/directing");
     // 90% workload is a warning.
     await userEvent.click(detail.getByRole("button", { name: "Warning" }));
-    expect(detail.getAllByText("state=RUNNING queue=0 workload=90%")[0]).toBeVisible();
+    expect(detail.getAllByText("Running, 90% busy")[0]).toBeVisible();
     await userEvent.click(detail.getByRole("button", { name: "Error" }));
-    expect(detail.getByText("Working on: prod-1")).toBeVisible();
+    expect(detail.getByText("Working on 1 production.")).toBeVisible();
     await userEvent.click(detail.getByRole("button", { name: "Info" }));
     await userEvent.click(detail.getByRole("button", { name: "All" }));
     await userEvent.click(detail.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("heading", { name: /Agent Detail/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /About the/ })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -125,7 +125,7 @@ describe("live updates", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Director/ }));
     const stream = FakeEventSource.last;
     act(() => stream.onopen?.());
-    expect(screen.getByRole("status", { name: "stream" })).toBeVisible();
+    expect(screen.getByText("Live")).toBeVisible();
     await act(async () => {
       stream.send({ event_type: "agent_failed", payload: { agent_id: "STUDIO-02", message: "Model timed out" } });
       stream.send({ stream_id: "2-0", event_type: "AGENT_PAUSED", payload: { assigned_agent_id: "STUDIO-02" } });
@@ -135,9 +135,9 @@ describe("live updates", () => {
     await userEvent.click(screen.getByRole("button", { name: "Error" }));
     expect(await screen.findByText("Model timed out")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Warning" }));
-    expect(screen.getByText("agent_paused observed via live state stream.")).toBeVisible();
+    expect(screen.getByText("Agent paused, as it happened.")).toBeVisible();
     // Two role messages counted, the other two are not about the crew.
-    expect(screen.getByText("Stream events").nextSibling).toHaveTextContent("2");
+    expect(screen.getByText("Live messages").nextSibling).toHaveTextContent("2");
   });
 
   it("shows a long log a window at a time", async () => {
@@ -164,7 +164,7 @@ describe("live updates", () => {
     await screen.findByRole("button", { name: /Director/ });
     const stream = FakeEventSource.last;
     act(() => stream.onerror?.());
-    expect(screen.getByRole("status", { name: "poll" })).toBeVisible();
+    expect(screen.getByText("Asks every 2 s")).toBeVisible();
     const before = server.sent("GET /v1/operations/agents").length;
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(server.sent("GET /v1/operations/agents").length).toBe(before + 2);
@@ -173,6 +173,6 @@ describe("live updates", () => {
     expect(server.sent("GET /v1/operations/agents").length).toBe(before + 2);
     act(() => stream.onerror?.());
     await waitFor(() => expect(stream.close).toHaveBeenCalled());
-    expect(screen.getByRole("status", { name: "poll" })).toBeVisible();
+    expect(screen.getByText("Asks every 2 s")).toBeVisible();
   });
 });

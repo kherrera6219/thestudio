@@ -23,7 +23,15 @@ from typing import Any
 
 from shared_runtime import config
 
-from . import storage_audit, storage_jobs, studio_render, work_pools
+from . import (
+    storage_assets,
+    storage_audit,
+    storage_jobs,
+    storage_shots,
+    storage_takes,
+    studio_files,
+    work_pools,
+)
 from . import storage_productions as sp
 from .studio import storage_policy as rules
 
@@ -42,8 +50,8 @@ def check_size(kind: str, size: int) -> None:
 
 
 def _used_clips(settings: Any, production_id: str) -> dict[str, str]:
-    plan = sp.get_shot_plan(settings, production_id)
-    return studio_render._selected_assets(settings, production_id, plan)
+    plan = storage_shots.get_shot_plan(settings, production_id)
+    return storage_takes.selected_assets(settings, production_id, plan)
 
 
 def _plan(
@@ -52,8 +60,8 @@ def _plan(
     production = sp.get_production(settings, production_id)
     if production is None:
         raise LookupError("production not found")
-    assets = sp.list_assets(settings, production_id, limit=None)
-    takes = sp.list_production_takes(settings, production_id)
+    assets = storage_assets.list_assets(settings, production_id, limit=None)
+    takes = storage_takes.list_production_takes(settings, production_id)
     used = _used_clips(settings, production_id)
     return production, rules.plan_cleanup(production, assets, takes, used, policy, now=now)
 
@@ -107,10 +115,10 @@ async def run_cleanup(
         uri = str(item["uri"])
         try:
             if item["delete_object"]:
-                key = studio_render._key_of(uri)
+                key = studio_files.key_of(uri)
                 await work_pools.media(object_store.delete_object, settings, key)
             await asyncio.to_thread(
-                sp.mark_asset_purged,
+                storage_assets.mark_asset_purged,
                 settings,
                 production_id,
                 str(item["asset_id"]),

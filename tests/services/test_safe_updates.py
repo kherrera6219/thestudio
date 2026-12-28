@@ -22,9 +22,12 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 from test_studio_productions import pg_dsn  # noqa: F401
 
 backup = importlib.import_module("orchestrator.studio_backup")
+database_setup = importlib.import_module("orchestrator.database_setup")
+backup_files = importlib.import_module("orchestrator.backup_files")
 core = importlib.import_module("orchestrator.storage_core")
 migrations = importlib.import_module("orchestrator.migrations")
 main = importlib.import_module("orchestrator.main")
+readiness = importlib.import_module("orchestrator.readiness")
 runtime = importlib.import_module("orchestrator.runtime")
 sp = importlib.import_module("orchestrator.storage_productions")
 spend = importlib.import_module("orchestrator.storage_spend")
@@ -64,7 +67,9 @@ def studio(pg_dsn, tmp_path, monkeypatch):
             for path in scripts.glob("V*.sql"):
                 if int(migrations._parse_version(path)) <= up_to:
                     shutil.copy(path, folder)
-        migrations.apply_migrations(settings, migrations_dir=folder)
+        migrations.apply_migrations(
+            settings, migrations_dir=folder, copy_first=database_setup.copy_before_update
+        )
 
     core.close_connection_pool()
     core.init_connection_pool(settings)
@@ -203,7 +208,7 @@ def test_the_reason_reaches_the_person(monkeypatch) -> None:
 
     app = SimpleNamespace(state=SimpleNamespace(settings=None, redis=None, redis_ready=False))
     monkeypatch.setattr(runtime, "redis", None)
-    monkeypatch.setattr(main, "_initialize_app_state", lambda _app: None)
+    monkeypatch.setattr(readiness, "initialize_app_state", lambda _app: None)
     for problem, shown in (
         (migrations.MigrationRefused("made by a newer version"), "made by a newer version"),
         (OSError("host=secret"), main.DATABASE_AWAY),
@@ -212,9 +217,9 @@ def test_the_reason_reaches_the_person(monkeypatch) -> None:
         def fail(_settings, problem=problem):
             raise problem
 
-        monkeypatch.setattr(runtime.storage, "ensure_db_schema", fail)
+        monkeypatch.setattr(runtime.database_setup, "ensure_db_schema", fail)
         with pytest.raises(HTTPException) as caught:
-            asyncio.run(main._ensure_db_ready(app))
+            asyncio.run(readiness.ensure_db_ready(app))
         assert caught.value.status_code == 503 and caught.value.detail == shown
 
 
@@ -341,5 +346,5 @@ def test_a_backup_from_before_v020_restores(studio) -> None:
 def test_no_restore_into_data_that_is_not_updated(studio) -> None:
     studio.migrate(up_to=19)
     made = backup.create_backup(studio.settings)
-    with pytest.raises(backup.BackupError, match="not finished updating"):
+    with pytest.raises(backup_files.BackupError, match="not finished updating"):
         backup.restore_backup(studio.settings, made["name"])

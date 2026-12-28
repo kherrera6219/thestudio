@@ -19,6 +19,8 @@ edit = importlib.import_module("orchestrator.studio.edit")
 brief_mod = importlib.import_module("orchestrator.studio.brief")
 records = importlib.import_module("orchestrator.studio.production_records")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 writing = importlib.import_module("orchestrator.studio_writing")
 render = importlib.import_module("orchestrator.studio_render")
 llm = importlib.import_module("orchestrator.llm_delegation")
@@ -321,13 +323,13 @@ def _feature(storage) -> str:
     for scene in plan:
         for shot in scene["shots"]:
             shot.pop("metadata")
-    sp.replace_shot_plan(None, pid, plan)
+    storage_shots.replace_shot_plan(None, pid, plan)
     sp.update_production(None, pid, status="in_production")
     for scene in plan:
         for shot in scene["shots"]:
             key = f"productions/{pid}/video/{shot['id']}.mp4"
             storage[key] = b"clip"
-            sp.record_asset(
+            storage_assets.record_asset(
                 None,
                 pid,
                 kind="video",
@@ -357,7 +359,7 @@ def test_feature_renders_each_act_and_a_trailer(db, storage) -> None:
     assert [a["title"] for a in report["acts"]] == list(ACTS)
     assert all(a["master"]["passed"] for a in report["acts"])
     assert report["trailer"]["acts"] == [1, 2] and report["trailer"]["passed"]
-    masters = {m["role"]: m for m in sp.list_assets(None, pid, kind="master")}
+    masters = {m["role"]: m for m in storage_assets.list_assets(None, pid, kind="master")}
     assert {"youtube", "tiktok", "act-1", "act-2", "act-3", "trailer"} <= set(masters)
     assert masters["act-2"]["metadata"]["act"]["title"] == "Storm"
     assert masters["act-2"]["width"] > masters["act-2"]["height"]

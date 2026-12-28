@@ -22,14 +22,8 @@ def _settings() -> Settings:
     return Settings(
         redis_url="redis://redis:6379/0",
         postgres_url="postgresql://postgres:postgres@postgres:5432/ulr",
-        intake_stream="missions.intake",
         state_stream="missions.state",
         max_stream_len=1000,
-        consumer_group="orchestrator",
-        consumer_name="orchestrator-test",
-        intake_topic="intake.feature_contract.created",
-        default_priority="NORMAL",
-        producer_name="orchestrator",
         event_schema_path=root / "schemas" / "event.envelope.schema.json",
         topics_path=root / "protocol" / "topics.yaml",
         admin_api_key="admin-key",
@@ -88,14 +82,8 @@ def test_migrations_use_direct_url_not_pgbouncer(tmp_path: Path) -> None:
     settings = Settings(
         redis_url="redis://redis:6379/0",
         postgres_url="postgresql://u:p@pgbouncer:5432/ulr?sslmode=disable",
-        intake_stream="missions.intake",
         state_stream="missions.state",
         max_stream_len=1000,
-        consumer_group="orchestrator",
-        consumer_name="orchestrator-test",
-        intake_topic="intake.feature_contract.created",
-        default_priority="NORMAL",
-        producer_name="orchestrator",
         event_schema_path=ROOT / "schemas" / "event.envelope.schema.json",
         topics_path=ROOT / "protocol" / "topics.yaml",
         admin_api_key="admin-key",
@@ -294,3 +282,29 @@ def test_apply_migrations_serializes_concurrent_calls() -> None:
     assert max_concurrent == 1
     # Each enter is immediately followed by its matching exit.
     assert order == ["enter", "exit"] * 4
+
+
+def test_existing_data_is_not_updated_without_a_copy(tmp_path: Path) -> None:
+    old = "CREATE TABLE t (id INT);"
+    (tmp_path / "V001_init.sql").write_text(old, encoding="utf-8")
+    (tmp_path / "V002_more.sql").write_text("ALTER TABLE t ADD x INT;", encoding="utf-8")
+    applied = [("001", hashlib.sha256(old.encode("utf-8")).hexdigest())]
+    copies: list[tuple[str, str]] = []
+
+    def update(**how: Any) -> list[str]:
+        cursor = FakeCursor(fetchall_results=[list(applied)])
+        try:
+            migrations.apply_migrations(
+                _settings(),
+                connect=lambda _settings_obj: FakeConn(cursor),
+                migrations_dir=tmp_path,
+                **how,
+            )
+        finally:
+            assert "pg_advisory_unlock" in cursor.executed[-1][0]
+        return [query for query, _ in cursor.executed]
+
+    with pytest.raises(RuntimeError, match="without a copy"):
+        update()
+    done = update(copy_first=lambda _settings, now, then: copies.append((now, then)))
+    assert copies == [("001", "002")] and "ALTER TABLE t ADD x INT;" in done

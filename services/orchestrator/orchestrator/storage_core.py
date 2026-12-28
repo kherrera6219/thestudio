@@ -1,6 +1,6 @@
 """storage_core.py — Shared DB infrastructure for the orchestrator storage layer.
 
-Provides the psycopg import shim, connection factory, schema migration helper,
+Provides the psycopg import shim, the way to connect, schema migration helper,
 and the low-level JSON/datetime helpers used by every domain storage module.
 
 Do not import domain storage modules from here (would create circular imports).
@@ -200,12 +200,6 @@ def owner_transaction(settings: Settings) -> Iterator[Any]:
         yield conn
 
 
-def ensure_db_schema(settings: Settings) -> None:
-    """Apply schema migrations, then set what the studio's own account may do."""
-    migrations.apply_migrations(settings, connect=db_connect)
-    database_access.apply(settings, connect=db_connect)
-
-
 def _to_iso(value: Any) -> str:
     if isinstance(value, datetime):
         return value.astimezone(UTC).isoformat()
@@ -308,17 +302,17 @@ def get_database_diagnostics(settings: Settings) -> dict[str, Any]:
             # install reported 0 artifacts and 0 knowledge rows while holding
             # dozens. Count exactly unless a table is genuinely large; -1
             # means "never analyzed", which is treated as small.
-            for name in _DIAGNOSTIC_TABLES:
-                if name not in estimates:
-                    continue
-                estimate = estimates[name]
-                if estimate < _EXACT_COUNT_THRESHOLD:
-                    # Table names come from the fixed _DIAGNOSTIC_TABLES allowlist.
-                    cur.execute(f"SELECT COUNT(*) FROM {name}")  # nosec B608
-                    count_row = cur.fetchone()
-                    table_counts[name] = int(count_row[0]) if count_row else 0
-                else:
-                    table_counts[name] = estimate
+            table_counts.update({n: estimates[n] for n in _DIAGNOSTIC_TABLES if n in estimates})
+            small = [n for n, rows in estimates.items() if rows < _EXACT_COUNT_THRESHOLD]
+            # Table names come from the fixed _DIAGNOSTIC_TABLES allowlist.
+            counts = [
+                f"SELECT '{n}', COUNT(*) FROM {n}"  # nosec B608
+                for n in _DIAGNOSTIC_TABLES
+                if n in small
+            ]
+            if counts:
+                cur.execute(" UNION ALL ".join(counts))
+                table_counts.update({str(row[0]): int(row[1]) for row in cur.fetchall()})
     except Exception as exc:
         logger.debug("failed to query table row counts for diagnostics: %s", exc)
 

@@ -27,11 +27,12 @@ from typing import Any, Final
 
 import httpx
 
-from shared_runtime import config
+from shared_runtime import config, http_pool
 
 from ..cost import Rates, billed_clip_seconds
 from ..media_providers import (
     MediaKind,
+    MediaProviderRegistry,
     MediaRequest,
     MediaResult,
     ProviderCharged,
@@ -189,7 +190,8 @@ ClientFactory = Callable[[], httpx.AsyncClient]
 
 
 def _default_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=HTTP_TIMEOUT, follow_redirects=True)
+    connections = http_pool.shared("gemini-media")
+    return httpx.AsyncClient(timeout=HTTP_TIMEOUT, transport=connections, follow_redirects=True)
 
 
 class GeminiMediaProvider:
@@ -469,10 +471,8 @@ def gemini_registry(
     *,
     client_factory: ClientFactory | None = None,
     poll_seconds: float = POLL_SECONDS,
-):
+) -> MediaProviderRegistry:
     """A registry with Gemini bound to image, video, voice and music."""
-    from ..media_providers import MediaProviderRegistry
-
     registry = MediaProviderRegistry()
     for kind in DEFAULT_MODELS:
         registry.register(

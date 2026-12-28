@@ -10,7 +10,6 @@ REQUIRED_FIELDS = [
     "base_url",
     "readiness_endpoints",
     "readiness_failure_counts_by_endpoint",
-    "mission_error_samples",
     "readiness_failure_samples",
     "recovery_probe",
     "failure_injection",
@@ -18,6 +17,10 @@ REQUIRED_FIELDS = [
     "passed",
     "failure_reasons",
 ]
+
+
+# Records made before 2026-12-26 call it by the old name.
+ERROR_SAMPLES = ("request_error_samples", "mission_error_samples")
 
 
 def _require(condition: bool, message: str) -> None:
@@ -41,6 +44,9 @@ def verify_reliability_evidence(
 ) -> dict[str, object]:
     payload = _load_payload(evidence_file)
     missing_fields = [field for field in REQUIRED_FIELDS if field not in payload]
+    samples = next((payload[name] for name in ERROR_SAMPLES if name in payload), None)
+    if samples is None:
+        missing_fields.append(ERROR_SAMPLES[0])
     if missing_fields:
         raise RuntimeError(
             "reliability evidence missing required fields: " + ", ".join(missing_fields)
@@ -60,8 +66,8 @@ def verify_reliability_evidence(
         "readiness_failure_counts_by_endpoint must be an object",
     )
     _require(
-        isinstance(payload["mission_error_samples"], list),
-        "mission_error_samples must be a list",
+        isinstance(samples, list),
+        "request_error_samples must be a list",
     )
     _require(
         isinstance(payload["readiness_failure_samples"], list),

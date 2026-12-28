@@ -1,7 +1,7 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, reviewers, and technical users
@@ -215,9 +215,11 @@ console key". Choose a production to see only its own.
 - Keys live in the console vault, encrypted on disk with `MISSION_CONTROL_ADMIN_KEY`. Each
   request carries them only for its own model calls; they are never stored with a
   production.
-- Per-role slots are named `STUDIO-NN-ROLE-API-KEY` (for example
-  `STUDIO-01-PRODUCER-API-KEY`). Media keys have their own slots: `XAI-API-KEY` and
-  `ELEVENLABS-API-KEY`.
+- Every role has a key of its own, such as **Producer key**. Media keys are **xAI video key** and
+  **ElevenLabs sound effects key**.
+- The studio stores them under codes such as `STUDIO-01-PRODUCER-API-KEY`. If someone who helps
+  you asks for those, tick **Settings → Appearance → Show technical names**. The codes then stand
+  beside the plain names on every page.
 - Never paste keys into chat, issues or files in the repository.
 
 ## Next

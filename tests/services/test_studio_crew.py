@@ -27,16 +27,20 @@ roster = importlib.import_module("orchestrator.studio.roster")
 script = importlib.import_module("orchestrator.studio.script")
 shoot_plan = importlib.import_module("orchestrator.studio.shoot")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
 studio_direction = importlib.import_module("orchestrator.studio_direction")
 studio_final = importlib.import_module("orchestrator.studio_final")
 studio_qc = importlib.import_module("orchestrator.studio_qc")
 studio_render = importlib.import_module("orchestrator.studio_render")
+render_client = importlib.import_module("orchestrator.render_client")
 studio_writing = importlib.import_module("orchestrator.studio_writing")
 anthropic_api = importlib.import_module("orchestrator.llm_delegation.anthropic_api")
 llm = importlib.import_module("orchestrator.llm_delegation")
 color = importlib.import_module("render_worker.color")
 timeline = importlib.import_module("render_worker.timeline")
 worker = importlib.import_module("render_worker.main")
+assemble = importlib.import_module("render_worker.assemble")
+tools = importlib.import_module("render_worker.tools")
 
 from test_studio_productions import client, db, pg_dsn  # noqa: F401
 from test_studio_qc import GOOD, _Studio
@@ -228,11 +232,11 @@ def test_a_new_episode_takes_the_series_style_guide(db) -> None:
     brief = {**BRIEF_DICT, "series": "Harbor Tales"}
     first = sp.create_production(None, title="One", brief=brief)["production_id"]
     second = sp.create_production(None, title="Two", brief=brief)["production_id"]
-    assert sp.series_style_guide(None, "Harbor Tales", second) is None
+    assert storage_assets.series_style_guide(None, "Harbor Tales", second) is None
     sp.update_production(None, first, metadata={"direction": {"style_guide": GUIDE}})
-    assert sp.series_style_guide(None, "harbor tales", second) == GUIDE
-    assert sp.series_style_guide(None, "harbor tales", first) is None
-    assert sp.series_style_guide(None, " ", second) is None
+    assert storage_assets.series_style_guide(None, "harbor tales", second) == GUIDE
+    assert storage_assets.series_style_guide(None, "harbor tales", first) is None
+    assert storage_assets.series_style_guide(None, " ", second) is None
 
 
 # ---------------------------------------------------------------------------
@@ -256,7 +260,7 @@ def test_parse_art_review() -> None:
 
 
 def _references(pid: str) -> list[dict]:
-    return sp.list_assets(None, pid, kind="image")
+    return storage_assets.list_assets(None, pid, kind="image")
 
 
 def test_a_rejected_reference_is_made_again(db, storage, monkeypatch) -> None:
@@ -268,7 +272,9 @@ def test_a_rejected_reference_is_made_again(db, storage, monkeypatch) -> None:
     assert any("draw a paper hand" in r.prompt for r in provider.requests)
     replaced = [a for a in _references(pid) if art.is_replaced(a)]
     assert len(replaced) == 1
-    assert replaced[0]["asset_id"] not in {a["asset_id"] for a in sp.list_reference_assets(None)}
+    assert replaced[0]["asset_id"] not in {
+        a["asset_id"] for a in storage_assets.list_reference_assets(None)
+    }
 
 
 def test_two_rejections_hold_every_shot_until_a_person_decides(db, storage, monkeypatch) -> None:
@@ -346,7 +352,7 @@ def test_a_failed_final_review_does_not_stop_the_run(db, storage, monkeypatch) -
 
     class _Broken(_Cut):
         async def keyframes(self, payload):
-            raise studio_render.RenderUnavailable("down")
+            raise render_client.RenderUnavailable("down")
 
     master = report["render"]["masters"][0]["asset_id"]
     broken = asyncio.run(studio_final.review_cut(None, pid, master, client=_Broken()))
@@ -468,8 +474,8 @@ def test_a_clip_that_cannot_be_measured_is_left_alone(monkeypatch, tmp_path) -> 
     def slow(argv, **kwargs):
         raise subprocess.TimeoutExpired(argv, 120)
 
-    monkeypatch.setattr(worker, "run_tool", slow)
-    same, changed = worker._match_colors(spec, tmp_path, str(tmp_path), "ffmpeg")
+    monkeypatch.setattr(tools, "run_tool", slow)
+    same, changed = assemble._match_colors(spec, tmp_path, str(tmp_path), "ffmpeg")
     assert same == spec and changed == 0
 
 

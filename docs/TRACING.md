@@ -1,14 +1,14 @@
 # OpenTelemetry Tracing
 
 Document number: TS-4.11
-Document version: 2.2
+Document version: 2.3
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, Operators
 
 **Code file:** `services/orchestrator/orchestrator/tracing.py`  
 
-This document covers the OpenTelemetry (OTEL) tracing in theStudio's orchestrator (the gateway and dashboard use the same helper, and protocol-bus-mcp has its own `protocol_bus/tracing.py`) — how it is configured, how spans are created, and how to instrument new code.
+This document covers the OpenTelemetry (OTEL) tracing in theStudio's orchestrator (every other service has a small `tracing.py` of its own) — how it is configured, how spans are created, and how to instrument new code.
 
 ---
 
@@ -17,8 +17,7 @@ This document covers the OpenTelemetry (OTEL) tracing in theStudio's orchestrato
 `tracing.py` is the single entry point for all OTEL instrumentation in the orchestrator. It provides:
 
 - `configure_tracing(app, service_name)` — bootstraps the OTEL tracer provider and instruments FastAPI
-- `current_trace_id()` / `current_span_id()` — safe accessors for the active span context (used in log correlation)
-- `@trace_operation(name, attributes)` — a decorator that wraps any sync or async function in a named OTEL span
+- `current_trace_id()` — the id of the active trace, for log correlation
 
 All functions are **fail-safe**: if the `opentelemetry` SDK packages are not installed, or if OTEL is disabled via env var, every function silently no-ops rather than raising an exception. This ensures tracing is always an optional overlay — it never affects correctness.
 
@@ -95,38 +94,15 @@ logger.info("shot submitted", extra={"trace_id": current_trace_id()})
 
 ---
 
-### `current_span_id() -> str | None`
-
-Returns the current span ID as a 16-character lowercase hex string, or `None` if there is no active span.
-
----
-
-### `@trace_operation(operation_name, attributes=None)`
-
-Decorator that wraps a sync or async function in a named OTEL span. Automatically detects coroutines and applies the correct wrapper.
-
-```python
-from .tracing import trace_operation
-
-@trace_operation("studio.shoot", attributes={"component": "shot_engine"})
-async def shoot(production_id: str) -> None:
-    ...
-
-@trace_operation("studio.qc.score")
-def score_take(take: dict) -> float:
-    ...
-```
-
-**Behaviour:**
-- If `OTEL_TRACING_ENABLED=false`, the decorator returns the original function unwrapped (zero overhead).
-- If OTEL is enabled but an exception occurs inside the span management, the function is called without tracing (fail-safe — the business function is never suppressed).
-- Attributes are set as span attributes via `span.set_attribute(key, str(value))`.
-
----
-
 ## Jaeger UI
 
-In the default `docker compose up` environment, Jaeger runs at:
+Jaeger is optional. Put `COMPOSE_PROFILES=tracing` in `.env` and start the stack; without it, nothing
+keeps the traces. The services find out by themselves (`shared_runtime/trace_export.py`): when nobody
+answers at the address, a batch is dropped without an error, and a minute later they look again. So
+Jaeger can be started and stopped at any time, and `OTEL_TRACING_ENABLED` can stay on. The Health page
+says nothing about tracing that is not installed.
+
+It then runs at:
 
 - **Trace collector (OTLP HTTP):** `http://jaeger:4318` (in-network) / `http://localhost:4418` (host)
 - **Jaeger UI:** `http://localhost:16786` (host ports need `docker-compose.ports.yaml`, which `make up` adds)
@@ -149,7 +125,6 @@ logger.info(
         "production_id": production_id,
         "pass": pass_name,
         "trace_id": current_trace_id(),
-        "span_id": current_span_id(),
     }
 )
 ```
@@ -160,19 +135,10 @@ Grafana Loki and similar log aggregators can then link log lines directly to the
 
 ## Instrumenting New Code
 
-No studio module uses `@trace_operation` yet; today's spans are the automatic FastAPI
-request spans. The examples below are the patterns to use when adding them.
+Today's spans are the automatic FastAPI request spans, and in the gateway and dashboard also the
+calls they make to other services.
 
-Three patterns cover all use cases:
-
-**1. Instrument an entire function (preferred)**
-```python
-@trace_operation("studio.render.master", attributes={"tier": "short"})
-async def render_master(production_id: str) -> dict:
-    ...
-```
-
-**2. Manual span for a code block**
+**A span for a code block**
 ```python
 from opentelemetry import trace
 
@@ -182,7 +148,7 @@ with tracer.start_as_current_span("studio.takes.store") as span:
     await store_takes(takes)
 ```
 
-**3. Log correlation only (no new span)**
+**Log correlation only (no new span)**
 ```python
 from .tracing import current_trace_id
 
@@ -193,13 +159,14 @@ logger.warning("retry attempt", extra={"trace_id": current_trace_id(), "attempt"
 
 ## SDK Availability
 
-The OTEL SDK packages are **optional dependencies** — the orchestrator boots and operates normally without them. If tracing packages are absent from the container image, `configure_tracing()` logs a single `WARNING` at startup and returns `False`. All `@trace_operation` decorators become transparent pass-throughs.
+The OTEL SDK packages are **optional dependencies** — the orchestrator boots and operates normally without them. If tracing packages are absent from the container image, `configure_tracing()` logs a single `WARNING` at startup and returns `False`.
 
 Required packages (when tracing is enabled):
 ```
 opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http
 opentelemetry-instrumentation-fastapi
+opentelemetry-instrumentation-httpx   # gateway and dashboard only
 ```
 
 These are included in `services/orchestrator/requirements.txt` and the production Docker image. They may be absent in minimal local environments if `pip install -r requirements.txt` was not run.

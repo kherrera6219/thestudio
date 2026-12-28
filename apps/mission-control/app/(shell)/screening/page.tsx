@@ -7,6 +7,7 @@ import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { MoreProductions, ProductionFilterBar } from "../../components/production-list-tools";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
+import type { StudioProductionEntry } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { productionStatusLabel, productionStatusTone } from "../../lib/studio";
 import { useProductions } from "../../lib/use-productions";
@@ -19,7 +20,7 @@ export default function ScreeningPage() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(ALL);
   const list = useProductions({ query, status });
-  const { productions, loading, error } = list;
+  const { productions } = list;
   const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
   const filtered = Boolean(query.trim()) || status !== ALL;
   const waiting = productions.find((p) => p.status === "in_review");
@@ -46,43 +47,15 @@ export default function ScreeningPage() {
           statuses={SCREENING_STATUSES}
           allValue={ALL}
         />
-        {loading && <p className="muted">Loading productions...</p>}
-        {error && (
-          <SystemMessage tone="critical" title="Productions are unavailable">
-            {error}
-            <OperatorAuthErrorAction error={error} />
-          </SystemMessage>
-        )}
-        {!loading && !error && productions.length === 0 && (
-          <EmptyState title={filtered ? "No production matches" : "Nothing to screen yet"} compact>
-            {filtered
-              ? "Try other words, or any status."
-              : "Productions appear here once they are shooting, in review or delivered."}
-          </EmptyState>
-        )}
+        <ListState list={list} filtered={filtered} />
         <ul className="card-list" aria-label="Productions">
           {productions.map((production) => (
-            <li
+            <ProductionCard
               key={production.production_id}
-              className={`info-card${production.production_id === selectedId ? " selected" : ""}`}
-            >
-              <div className="panel-title-row">
-                <h3>
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() => setPicked({ id: production.production_id, title: production.title })}
-                    aria-pressed={production.production_id === selectedId}
-                  >
-                    {production.title}
-                  </button>
-                </h3>
-                <StatusBadge tone={productionStatusTone(production.status)}>
-                  {productionStatusLabel(production.status)}
-                </StatusBadge>
-              </div>
-              <p className="muted">Updated {formatDateTime(production.updated_at)}</p>
-            </li>
+              production={production}
+              selected={production.production_id === selectedId}
+              onPick={() => setPicked({ id: production.production_id, title: production.title })}
+            />
           ))}
         </ul>
         <MoreProductions
@@ -102,5 +75,65 @@ export default function ScreeningPage() {
         />
       )}
     </div>
+  );
+}
+
+function ListState({
+  list: { productions, loading, error },
+  filtered,
+}: {
+  list: ReturnType<typeof useProductions>;
+  filtered: boolean;
+}) {
+  return (
+    <>
+      {loading && <p className="muted">Loading productions...</p>}
+      {error && (
+        <SystemMessage tone="critical" title="Productions are unavailable">
+          {error}
+          <OperatorAuthErrorAction error={error} />
+        </SystemMessage>
+      )}
+      {!loading && !error && productions.length === 0 && (
+        <EmptyState title={filtered ? "No production matches" : "Nothing to screen yet"} compact>
+          {filtered
+            ? "Try other words, or any status."
+            : "Productions appear here once they are shooting, in review or delivered."}
+        </EmptyState>
+      )}
+    </>
+  );
+}
+
+function ProductionCard({
+  production,
+  selected,
+  onPick,
+}: {
+  production: StudioProductionEntry;
+  selected: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <li
+      className={`info-card${selected ? " selected" : ""}`}
+    >
+      <div className="panel-title-row">
+        <h3>
+          <button
+            type="button"
+            className="link-button"
+            onClick={onPick}
+            aria-pressed={selected}
+          >
+            {production.title}
+          </button>
+        </h3>
+        <StatusBadge tone={productionStatusTone(production.status)}>
+          {productionStatusLabel(production.status)}
+        </StatusBadge>
+      </div>
+      <p className="muted">Updated {formatDateTime(production.updated_at)}</p>
+    </li>
   );
 }

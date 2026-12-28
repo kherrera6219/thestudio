@@ -130,9 +130,12 @@ const LEVEL = /^(?:DEBUG|INFO|WARNING|ERROR|CRITICAL)$/;
 const LOGGER = /^(?:orchestrator|api_gateway|protocol_bus|render_worker|dashboard|shared_runtime|thestudio|uvicorn|fastapi|httpx|psycopg|redis|asyncio)(?:\.[a-z][a-z0-9_]{0,30}){0,4}$/;
 const EXCEPTION = /^(?:[a-z_][a-z0-9_]{0,30}\.){0,5}([A-Z][A-Za-z]{2,50}(?:Error|Exception|Timeout|Exit|Interrupt|Failure|Warning))(?::|$)/;
 const FRAME = /^\s*File "(?:\/[^"]*\/)?((?:orchestrator|api_gateway|protocol_bus|render_worker|dashboard|shared_runtime)\/[a-z0-9_/]{1,80}\.py)", line (\d{1,6})/;
-const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-/** The one number that people quote. It is made by the studio, always in this form. */
-const REFERENCE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const METHOD = /^(?:GET|POST|PUT|PATCH|DELETE)$/;
+/** The one number that people quote, such as k7f3-92qd-4m8x. Older releases made long ones. */
+const REFERENCE = /^(?:[2-9a-hjkmnp-tv-z]{4}(?:-[2-9a-hjkmnp-tv-z]{4}){2}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+
+/** A text of the expected form, or an empty one. */
+const matching = (value: unknown, form: RegExp): string => (typeof value === "string" && form.test(value) ? value : "");
 
 /** The kind of a Python error and where in our code it happened, never its message. */
 function exceptionOf(text: string): string {
@@ -146,18 +149,18 @@ function exceptionOf(text: string): string {
 function safeJsonLine(entry: Record<string, unknown>): string | null {
   const time = safeTime(entry.ts);
   if (!time) return null;
-  const level = typeof entry.level === "string" && LEVEL.test(entry.level) ? entry.level : "";
-  const logger = typeof entry.logger === "string" && LOGGER.test(entry.logger) ? entry.logger : "";
-  const { status, method, request_id: reference } = entry;
+  const level = matching(entry.level, LEVEL);
+  const reference = matching(entry.request_id, REFERENCE);
+  const { status } = entry;
   const failed = !["", "DEBUG", "INFO"].includes(level);
   const parts = [
     level,
-    logger,
-    typeof method === "string" && METHODS.includes(method) ? method : "",
+    matching(entry.logger, LOGGER),
+    matching(entry.method, METHOD),
     typeof status === "number" && status >= 100 && status < 600 ? String(status) : "",
     typeof entry.exc === "string" ? exceptionOf(entry.exc) : "",
     failed && typeof entry.message === "string" ? knownPhrases(entry.message) : "",
-    typeof reference === "string" && REFERENCE.test(reference) ? `reference ${reference}` : "",
+    reference && `reference ${reference}`,
   ].filter(Boolean);
   // A quiet line that says only which part of the program spoke is of no use.
   return parts.length > 2 || failed ? `${time} ${parts.join(" ")}` : null;

@@ -1,15 +1,15 @@
 # Implementation Status
 
 Document number: TS-0.07
-Document version: 2.6
-Last updated: 2026-12-25
+Document version: 2.7
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
-The current state of theStudio. When an older document or anything under
-[archive/](archive/) disagrees with this file, this file wins. theFactory's last status
+The current state of theStudio. When an older document disagrees with this file, this file wins. theFactory's last status
 snapshot is kept at
-[archive/factory-era/IMPLEMENTATION_STATUS_FACTORY_2026-12-16.md](archive/factory-era/IMPLEMENTATION_STATUS_FACTORY_2026-12-16.md).
+`docs/archive/factory-era/IMPLEMENTATION_STATUS_FACTORY_2026-12-16.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 
 ## Summary
 
@@ -38,7 +38,7 @@ which returns placeholder media at no cost.
 | Narration and sound passes | Done | `studio_narration.py`, `studio_sound.py`, `studio/sound.py` |
 | Render worker, masters, cutdowns, chapters, thumbnails | Done; FFmpeg on internal `render-net` | `services/render-worker/`, `studio_render.py`, `studio_package.py` |
 | Provenance manifest, AI labels, C2PA signing | Done; the local test certificate is valid but not trusted by viewers | `studio/provenance.py`, `deploy/c2pa/` |
-| Screening, review, approval, delivery | Done | `studio_render.py`, console `/screening` |
+| Screening, review, approval, delivery | Done | `studio_screening.py`, console `/screening` |
 | Screening notes to priced shot changes | Done; no paid run yet | `studio/changes.py`, `studio_changes.py`, `storage_changes.py` |
 | Playing single shots, saving videos, opening them in another player | Done; opening in another player is in the desktop app only | console shot board and `/screening`, `apps/mission-control/electron/` |
 | Episodes and series reuse | Done; series is set through the API only | `studio/episode.py`, `studio/bible.py` |
@@ -57,8 +57,10 @@ which returns placeholder media at no cost.
 - **Names left from theFactory**, kept because saved data, installed apps or dashboards use
   them: `FACTORY_*` settings, the `factory.log` file name, the `factory_*` metrics, the
   `.thefactory` vault folder in the console container and the `hgr-network` network.
-  `FactoryError` is also still in the code.
-- **Mission tables** from theFactory remain in the database; no migration drops them.
+  `FactoryError` is also still in the code. All of them, with reasons, are in
+  `tests/test_old_names.py`.
+- **Mission tables** from theFactory remain in the database, empty; no migration drops them yet.
+  What that needs is in [STORAGE_LAYER.md](STORAGE_LAYER.md).
 - **Trivy shows "neutral" on PRs** because GitHub code scanning still holds configurations
   for services that were removed.
 

@@ -1,7 +1,7 @@
 # Step 04 — Launch and Verify the Stack
 
 Document number: TS-1.05
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -32,13 +32,13 @@ leaves it out.
 | API gateway | `http://127.0.0.1:8200` | Public API, auth, rate limits, live stream | `GET /readyz` |
 | Orchestrator | `http://127.0.0.1:8201` | Productions, studio roles, spend, operations | `GET /livez`, `GET /readyz` |
 | Protocol bus | `http://127.0.0.1:8202` | Typed Redis protocol lanes | `GET /health` |
-| Dashboard | `http://127.0.0.1:8280` | Small status page | container health check |
+| Dashboard (optional) | `http://127.0.0.1:8280` | Small status page; only with `COMPOSE_PROFILES=dashboard` | container health check |
 | Render worker | none (internal `render-net` only) | FFmpeg masters | container health check |
 | PostgreSQL | `127.0.0.1:5533` | System of record (database `ulr`) | container health check |
 | PgBouncer | `127.0.0.1:${PGBOUNCER_HOST_PORT}` | Connection pool in front of PostgreSQL | container health check |
 | Redis | `127.0.0.1:6480` | Protocol streams, locks, live events | container health check |
 | Object store (SeaweedFS) | `127.0.0.1:9100` | S3-compatible media and evidence store | container health check |
-| Jaeger | `http://127.0.0.1:16786` | Traces | UI |
+| Jaeger (optional) | `http://127.0.0.1:16786` | Traces; only with `COMPOSE_PROFILES=tracing` | UI |
 
 ## 3. Check health
 

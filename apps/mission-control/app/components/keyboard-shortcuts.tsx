@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+import { useDialogFocus } from "../lib/use-dialog-focus";
+
 type ShortcutEntry = {
   combo: string;
   action: string;
@@ -12,14 +14,14 @@ const SHORTCUTS: ShortcutEntry[] = [
   { combo: "Ctrl+N", action: "Open Productions" },
   { combo: "Ctrl+D", action: "Open Home" },
   { combo: "Ctrl+M", action: "Open Screening" },
-  { combo: "Ctrl+A", action: "Open Agents" },
-  { combo: "Ctrl+B", action: "Open Protocol Bus" },
+  { combo: "Ctrl+A", action: "Open Crew" },
+  { combo: "Ctrl+B", action: "Open Protocol bus" },
   { combo: "Ctrl+,", action: "Open Settings" },
   { combo: "Ctrl+?", action: "Show shortcut sheet" },
   { combo: "Ctrl+G", action: "Reopen guided tour" },
   { combo: "Ctrl+F", action: "Focus search input on page" },
-  { combo: "Ctrl+R", action: "Hard refresh current page" },
-  { combo: "Space", action: "Toggle Protocol Bus live stream (on /protocol-bus)" },
+  { combo: "Ctrl+R", action: "Load this page again" },
+  { combo: "Space", action: "Pause or resume live messages on the Protocol bus page" },
 ];
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -33,6 +35,33 @@ function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** Where Ctrl and a letter lead. */
+const PAGES: Record<string, string> = {
+  n: "/productions",
+  d: "/",
+  m: "/screening",
+  a: "/agents",
+  b: "/protocol-bus",
+  ",": "/settings",
+};
+
+/** What else Ctrl and a letter do. */
+const ACTIONS: Record<string, () => void> = {
+  f: () =>
+    document
+      .querySelector<HTMLInputElement>(
+        'input[type="search"], input[placeholder*="Search"], input[placeholder*="search"]',
+      )
+      ?.focus(),
+  r: () => window.location.reload(),
+  g: () => document.dispatchEvent(new Event("guided-tour-open")),
+};
+
+/** Space presses the button, link or fold that has the focus, so it is only free elsewhere. */
+function usesSpace(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.matches('button, a, summary, video, [role="button"], [tabindex="0"]');
+}
+
 export function KeyboardShortcuts() {
   const router = useRouter();
   const pathname = usePathname();
@@ -40,79 +69,34 @@ export function KeyboardShortcuts() {
   const dialogTitleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
+    /** What this key does here, or undefined when it is not ours. */
+    function actionOf(event: KeyboardEvent): (() => void) | undefined {
       const key = event.key.toLowerCase();
-      if (isEditableTarget(event.target) && key !== "escape") {
-        return;
+      if (key === "escape") {
+        return open ? () => setOpen(false) : undefined;
       }
-      const ctrl = event.ctrlKey || event.metaKey;
+      if (isEditableTarget(event.target)) {
+        return undefined;
+      }
+      if (!event.ctrlKey && !event.metaKey) {
+        return key === " " && pathname === "/protocol-bus" && !usesSpace(event.target)
+          ? () => window.dispatchEvent(new CustomEvent("protocol-bus-toggle-live"))
+          : undefined;
+      }
+      if (key === "?") {
+        return () => setOpen((current) => !current);
+      }
+      const page = PAGES[key];
+      return page ? () => router.push(page) : ACTIONS[key];
+    }
 
-      if (ctrl && key === "?") {
+    function onKeyDown(event: KeyboardEvent) {
+      const action = actionOf(event);
+      if (action) {
         event.preventDefault();
-        setOpen((current) => !current);
-        return;
-      }
-      if (key === "escape" && open) {
-        event.preventDefault();
-        setOpen(false);
-        return;
-      }
-      if (!ctrl) {
-        if (key === " " && pathname === "/protocol-bus") {
-          event.preventDefault();
-          window.dispatchEvent(new CustomEvent("protocol-bus-toggle-live"));
-        }
-        return;
-      }
-
-      if (key === "n") {
-        event.preventDefault();
-        router.push("/productions");
-        return;
-      }
-      if (key === "d") {
-        event.preventDefault();
-        router.push("/");
-        return;
-      }
-      if (key === "m") {
-        event.preventDefault();
-        router.push("/screening");
-        return;
-      }
-      if (key === "a") {
-        event.preventDefault();
-        router.push("/agents");
-        return;
-      }
-      if (key === "b") {
-        event.preventDefault();
-        router.push("/protocol-bus");
-        return;
-      }
-      if (key === ",") {
-        event.preventDefault();
-        router.push("/settings");
-        return;
-      }
-      if (key === "f") {
-        event.preventDefault();
-        const target = document.querySelector<HTMLInputElement>(
-          'input[type="search"], input[placeholder*="Search"], input[placeholder*="search"]',
-        );
-        target?.focus();
-        return;
-      }
-      if (key === "r") {
-        event.preventDefault();
-        window.location.reload();
-      }
-      if (key === "g") {
-        event.preventDefault();
-        document.dispatchEvent(new Event("guided-tour-open"));
+        action();
       }
     }
 
@@ -122,48 +106,7 @@ export function KeyboardShortcuts() {
     };
   }, [open, pathname, router]);
 
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButtonRef.current?.focus();
-
-    function onDialogKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Tab") {
-        return;
-      }
-
-      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
-      if (!focusable || focusable.length === 0) {
-        event.preventDefault();
-        closeButtonRef.current?.focus();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    window.addEventListener("keydown", onDialogKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onDialogKeyDown);
-      previousFocusRef.current?.focus();
-    };
-  }, [open]);
+  useDialogFocus(open, dialogRef, closeButtonRef);
 
   if (!open) {
     return null;
@@ -183,7 +126,7 @@ export function KeyboardShortcuts() {
     >
       <div ref={dialogRef} className="shortcut-sheet">
         <div className="panel-title-row">
-          <h2 id={dialogTitleId}>Keyboard Shortcuts</h2>
+          <h2 id={dialogTitleId}>Keyboard shortcuts</h2>
           <button
             ref={closeButtonRef}
             type="button"

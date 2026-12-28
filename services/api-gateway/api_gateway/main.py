@@ -2,12 +2,13 @@
 
 import functools
 import logging
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from shared_runtime import config
+from shared_runtime import config, http_pool
 from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.logging_config import configure_logging
@@ -15,9 +16,7 @@ from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION
 
 from . import auth, caller, health, http_middleware, openapi_schema, settings
-from .routers import audit, maintenance, stream
-from .routers.operations import build_operations_router
-from .routers.productions import build_productions_router
+from .routers import audit, maintenance, operations, productions, stream
 from .routers.system import build_system_router
 from .tracing import configure_tracing
 
@@ -38,7 +37,7 @@ LOGGER.info(
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     auth.validate_startup_auth_config()
 
     app.state.redis = None
@@ -55,6 +54,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    await http_pool.close()
     if app.state.redis is not None:
         aclose = getattr(app.state.redis, "aclose", None)
         if callable(aclose):
@@ -99,8 +99,8 @@ app.include_router(
 )
 app.include_router(stream.router)
 for router in (
-    build_operations_router(),
-    build_productions_router(),
+    operations.router,
+    productions.router,
     maintenance.router,
     audit.router,
 ):

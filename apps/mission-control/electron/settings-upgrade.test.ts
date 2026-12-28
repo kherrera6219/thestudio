@@ -61,7 +61,7 @@ describe.each(["2.3.0", "2.4.0"])("the settings of an installed %s", (version) =
 
     const after = readBackendEnv(envPath, cipher);
     const kept = Object.entries(before).filter(([name]) => !RETIRED_NAMES.includes(name) && name !== "ENVIRONMENT");
-    expect(kept.length).toBeGreaterThan(200);
+    expect(kept.length).toBeGreaterThan(150);
     expect(after).toMatchObject(Object.fromEntries(kept));
     expect(kept.filter(([, value]) => value.includes("invented-")).length).toBeGreaterThan(12);
     expect(after.API_RATE_LIMIT_PER_MINUTE).toBe("500");

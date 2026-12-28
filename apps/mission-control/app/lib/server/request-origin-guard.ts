@@ -69,40 +69,50 @@ function originHost(origin: string): string | null {
   }
 }
 
+const isSafe = (request: GuardRequest): boolean => SAFE_METHODS.has(request.method.toUpperCase());
+
+/** Whether the browser says the request comes from another site. */
+function isCrossSite(request: GuardRequest): boolean {
+  // Sec-Fetch-Site is set by every current browser and cannot be forged by
+  // page script. "none" = typed URL / bookmark, "same-origin" = this app.
+  // "same-site" is refused too: other localhost ports are other apps.
+  const fetchSite = request.headers.get("sec-fetch-site")?.toLowerCase();
+  if (!fetchSite || fetchSite === "same-origin" || fetchSite === "none") {
+    return false;
+  }
+  // Top-level navigations to pages (a link from elsewhere) stay allowed;
+  // they cannot read the response, and pages hold no credentials.
+  const isPageNavigation =
+    !request.pathname.startsWith("/api/") &&
+    isSafe(request) &&
+    request.headers.get("sec-fetch-mode")?.toLowerCase() === "navigate";
+  return !isPageNavigation;
+}
+
+/**
+ * Fallback for clients without Fetch Metadata: a browser always sends Origin
+ * on a cross-origin state-changing request, so it must name this host.
+ */
+function isCrossOriginChange(request: GuardRequest, host: string | null): boolean {
+  const origin = request.headers.get("origin");
+  if (isSafe(request) || origin === null) {
+    return false;
+  }
+  const fromHost = origin === "null" ? null : originHost(origin);
+  return !fromHost || !host || fromHost !== host.trim().toLowerCase();
+}
+
 export function evaluateRequest(request: GuardRequest, env: GuardEnv): GuardDecision {
   const host = request.headers.get("host");
   const enforceHost = env.bypassActive || env.allowedHosts.size > 0;
   if (enforceHost && !isAllowedHost(host, env)) {
     return { ok: false, status: 421, reason: "Host not allowed." };
   }
-
-  // Sec-Fetch-Site is set by every current browser and cannot be forged by
-  // page script. "none" = typed URL / bookmark, "same-origin" = this app.
-  // "same-site" is refused too: other localhost ports are other apps.
-  const fetchSite = request.headers.get("sec-fetch-site")?.toLowerCase();
-  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
-    // Top-level navigations to pages (a link from elsewhere) stay allowed;
-    // they cannot read the response, and pages hold no credentials.
-    const isPageNavigation =
-      !request.pathname.startsWith("/api/") &&
-      SAFE_METHODS.has(request.method.toUpperCase()) &&
-      request.headers.get("sec-fetch-mode")?.toLowerCase() === "navigate";
-    if (!isPageNavigation) {
-      return { ok: false, status: 403, reason: "Cross-site request refused." };
-    }
+  if (isCrossSite(request)) {
+    return { ok: false, status: 403, reason: "Cross-site request refused." };
   }
-
-  // Fallback for clients without Fetch Metadata: a browser always sends Origin
-  // on a cross-origin state-changing request, so it must name this host.
-  if (!SAFE_METHODS.has(request.method.toUpperCase())) {
-    const origin = request.headers.get("origin");
-    if (origin !== null) {
-      const fromHost = origin === "null" ? null : originHost(origin);
-      if (!fromHost || !host || fromHost !== host.trim().toLowerCase()) {
-        return { ok: false, status: 403, reason: "Cross-origin request refused." };
-      }
-    }
+  if (isCrossOriginChange(request, host)) {
+    return { ok: false, status: 403, reason: "Cross-origin request refused." };
   }
-
   return { ok: true };
 }

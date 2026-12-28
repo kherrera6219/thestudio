@@ -27,10 +27,6 @@ def _read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-def _has_any_path(paths: list[Path]) -> bool:
-    return any(path.exists() for path in paths)
-
-
 def _result(
     check_id: str,
     priority: str,
@@ -113,18 +109,9 @@ def check_non_root_containers() -> AuditResult:
 
 def check_environment_template() -> AuditResult:
     env_text = _read_text(REPO_ROOT / ".env.example")
-    required = [
-        "POSTGRES_USER",
-        "POSTGRES_PASSWORD",
-        "POSTGRES_DB",
-        "STUDIO_01_PRODUCER_SERVICE_API_KEY",
-        "STUDIO_02_DIRECTOR_SERVICE_API_KEY",
-        "STUDIO_16_SHOT_PHOTOREAL_SERVICE_API_KEY",
-        "STUDIO_30_LEGAL_SERVICE_API_KEY",
-        "STUDIO_36_CREATIVE_QC_SERVICE_API_KEY",
-        "STUDIO_37_PACKAGER_SERVICE_API_KEY",
-        "STUDIO_38_AUDIENCE_SERVICE_API_KEY",
-    ]
+    # What the services refuse to start without, as the compose files say it.
+    compose = "".join(_read_text(p) for p in sorted((REPO_ROOT / "deploy").glob("*.yaml")))
+    required = sorted({"POSTGRES_USER", "POSTGRES_DB", *re.findall(r"\$\{(\w+):\?", compose)})
     missing = [name for name in required if f"{name}=" not in env_text]
     redis_tls_hardened = "ssl_cert_reqs=required" in env_text and "ssl_ca_certs=" in env_text
     postgres_tls_hardened = "sslmode=verify-full" in env_text and "sslrootcert=" in env_text
@@ -132,7 +119,7 @@ def check_environment_template() -> AuditResult:
     return _result(
         check_id="INF-007",
         priority="CRITICAL",
-        description="Environment template includes required DB and key variables",
+        description="Environment template has every setting that the services need to start",
         passed=passed,
         notes=(
             "missing=" + ", ".join(missing)
@@ -233,14 +220,9 @@ def check_operational_docs() -> AuditResult:
         REPO_ROOT / "docs" / "IMPLEMENTATION_STATUS.md",
         REPO_ROOT / "docs" / "CURRENT_TODO.md",
         REPO_ROOT / "docs" / "HANDOFF_CURRENT.md",
+        REPO_ROOT / "docs" / "RELEASE_TRUST_PROMOTION_GATE.md",
     ]
     missing = [str(path) for path in required_docs if not path.exists()]
-    release_plan_reference = [
-        REPO_ROOT / "docs" / "RELEASE_TRUST_PROMOTION_GATE.md",
-        REPO_ROOT / "docs" / "archive" / "2026-06-13" / "RELEASE_COMPLETION_PLAN.md",
-    ]
-    if not _has_any_path(release_plan_reference):
-        missing.append("missing current release gate doc or archived release completion plan")
     passed = not missing
     return _result(
         check_id="DOC-005",
@@ -641,42 +623,26 @@ def check_slo_and_dora_controls() -> AuditResult:
 def check_long_duration_reliability_controls() -> AuditResult:
     makefile_text = _read_text(REPO_ROOT / "Makefile").lower()
     runbook_text = _read_text(REPO_ROOT / "docs" / "OPERATIONS_RUNBOOK.md").lower()
-    evidence_dir = REPO_ROOT / "docs" / "evidence"
-    evidence_files = sorted(evidence_dir.glob("reliability_qualification_baseline_*.json"))
-
     required_paths = [
         REPO_ROOT / "scripts" / "reliability_qualification.py",
         REPO_ROOT / "scripts" / "reliability_qualification.ps1",
         REPO_ROOT / "docs" / "CURRENT_TODO.md",
     ]
     missing_items = [f"missing artifact: {path}" for path in required_paths if not path.exists()]
-    reliability_doc_reference = [
-        REPO_ROOT / "docs" / "TESTING_QUALITY_GATES.md",
-        REPO_ROOT
-        / "docs"
-        / "archive"
-        / "2026-06-13"
-        / "LONG_DURATION_RELIABILITY_QUALIFICATION.md",
-    ]
-    if not _has_any_path(reliability_doc_reference):
+    if not (REPO_ROOT / "docs" / "TESTING_QUALITY_GATES.md").exists():
         missing_items.append("missing reliability qualification documentation reference")
-    if not evidence_files:
-        missing_items.append("missing reliability evidence report in docs/evidence")
     if "reliability:" not in makefile_text:
         missing_items.append("missing make reliability target")
     if "reliability_qualification.ps1" not in runbook_text:
         missing_items.append("operations runbook missing reliability qualification command")
 
     passed = not missing_items
-    notes = "reliability controls and evidence present"
-    if evidence_files and passed:
-        notes = f"reliability controls and evidence present ({evidence_files[-1].name})"
     return _result(
         check_id="PERF-010",
         priority="HIGH",
-        description="Long-duration reliability qualification controls and evidence are configured",
+        description="Long-duration reliability qualification controls are configured",
         passed=passed,
-        notes="; ".join(missing_items) if missing_items else notes,
+        notes="; ".join(missing_items) if missing_items else "reliability controls present",
     )
 
 
@@ -731,25 +697,6 @@ def check_no_committed_keys() -> AuditResult:
     )
 
 
-def check_dr_drill_evidence() -> AuditResult:
-    evidence_dir = REPO_ROOT / "docs" / "evidence"
-    dr_files = list(evidence_dir.glob("dr_drill_phase26_*.json"))
-    p17_files = list(evidence_dir.glob("phase17_dr_release_hardening_*.json"))
-    passed = len(dr_files) > 0 or len(p17_files) > 0
-    notes = (
-        f"found {len(dr_files)} DR drills, {len(p17_files)} phase17 drills"
-        if passed
-        else "no DR drill files found"
-    )
-    return _result(
-        check_id="DR-001",
-        priority="HIGH",
-        description="Disaster recovery drill timed evidence file is present",
-        passed=passed,
-        notes=notes,
-    )
-
-
 def check_prompt_assets_registry() -> AuditResult:
     """Studio prompts are built in code; any prompt asset file must be in the manifest."""
     package = REPO_ROOT / "services" / "orchestrator" / "orchestrator"
@@ -799,28 +746,6 @@ def check_safety_evals_tests() -> AuditResult:
     )
 
 
-def check_phases_evidence() -> AuditResult:
-    evidence_dir = REPO_ROOT / "docs" / "evidence"
-    missing = []
-    for phase in ["phase22", "phase23", "phase24", "phase25"]:
-        matches = list(evidence_dir.glob(f"{phase}*"))
-        if not matches:
-            missing.append(phase)
-    passed = not missing
-    notes = (
-        "all phase 22-25 evidence present"
-        if passed
-        else f"missing evidence for phases: {', '.join(missing)}"
-    )
-    return _result(
-        check_id="PHASE-001",
-        priority="HIGH",
-        description="Phase 22-25 evidence files are present in docs/evidence/",
-        passed=passed,
-        notes=notes,
-    )
-
-
 def run_audit() -> list[AuditResult]:
     return [
         check_coverage_gate(),
@@ -842,10 +767,8 @@ def run_audit() -> list[AuditResult]:
         check_long_duration_reliability_controls(),
         check_compliance_evidence_mapping(),
         check_no_committed_keys(),
-        check_dr_drill_evidence(),
         check_prompt_assets_registry(),
         check_safety_evals_tests(),
-        check_phases_evidence(),
     ]
 
 
@@ -871,10 +794,7 @@ def main() -> int:
     else:
         print_results(results)
 
-    critical_failures = [
-        result for result in results if result.priority == "CRITICAL" and not result.passed
-    ]
-    return 1 if critical_failures else 0
+    return 0 if all(result.passed for result in results) else 1
 
 
 if __name__ == "__main__":

@@ -8,6 +8,8 @@ import { StopRun } from "../../components/stop-run";
 import type { StudioChanges, StudioRunningJob } from "../../lib/api-client";
 import { CHANGE_LABELS, changeCost, changesTotal, usd } from "../../lib/studio";
 
+type Plan = NonNullable<StudioChanges["plan"]>;
+
 function price(value: number): string {
   return value > 0 ? `about ${usd(value)}` : "no cost";
 }
@@ -34,11 +36,7 @@ export function ChangePlan({
   /** Stop was pressed: look at the changes again. */
   onStop: () => unknown;
 }) {
-  const { plan, budget } = changes;
-  const [dropped, setDropped] = useState<string[]>([]);
-  // Null until the person types, so that an emptied field stays empty.
-  const [cap, setCap] = useState<string | null>(null);
-
+  const { plan } = changes;
   if (planning) {
     return (
       <>
@@ -75,7 +73,11 @@ export function ChangePlan({
       </p>
     );
   }
+  return <AgreeOnChanges plan={plan} budget={changes.budget} disabled={disabled} onAgree={onAgree} />;
+}
 
+/** What the changes cost against what is left, and the cap they would need. */
+function costOf(plan: Plan, dropped: string[], budget: StudioChanges["budget"], cap: string | null) {
   const chosen = plan.items.filter((item) => !dropped.includes(item.id));
   const total = changesTotal(plan, chosen);
   const waitingCost = changesTotal(plan, []);
@@ -85,49 +87,39 @@ export function ChangePlan({
   const neededCap = Math.ceil(((budget.cost_cap_usd ?? 0) + total - (budget.left_usd ?? 0)) * 100 - 0.001) / 100;
   const newCap = Number(cap ?? neededCap);
   const capCovers = Number.isFinite(newCap) && newCap >= neededCap;
+  return { chosen, total, waitingCost, overCap, overMonth, neededCap, newCap, capCovers };
+}
+
+function AgreeOnChanges({
+  plan,
+  budget,
+  disabled,
+  onAgree,
+}: {
+  plan: Plan;
+  budget: StudioChanges["budget"];
+  disabled: boolean;
+  onAgree: (planId: string, items: string[], newCap: number | null) => void;
+}) {
+  const [dropped, setDropped] = useState<string[]>([]);
+  // Null until the person types, so that an emptied field stays empty.
+  const [cap, setCap] = useState<string | null>(null);
+  const { chosen, total, waitingCost, overCap, overMonth, neededCap, newCap, capCovers } = costOf(
+    plan,
+    dropped,
+    budget,
+    cap,
+  );
+  const agree = overCap
+    ? "Raise the cap and make the changes"
+    : chosen.length > 0
+      ? "Make these changes"
+      : "Carry on without changes";
 
   return (
     <section className="change-plan" aria-label="Changes from your notes">
       <h3>What your notes change</h3>
-      {plan.items.length > 0 ? (
-        <>
-          <p className="muted">Untick anything you don&apos;t want. Shots that aren&apos;t listed stay as they are.</p>
-          <ul className="card-list" aria-label="Changes">
-            {plan.items.map((item) => (
-              <li key={item.id} className="info-card">
-                <label className="change-choice">
-                  <input
-                    type="checkbox"
-                    checked={!dropped.includes(item.id)}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      setDropped((current) =>
-                        event.target.checked ? current.filter((id) => id !== item.id) : [...current, item.id],
-                      )
-                    }
-                  />
-                  <span>
-                    <strong>
-                      {CHANGE_LABELS[item.kind]}
-                      {item.shots.length > 0 && `: ${item.shots.join(", ")}`}
-                    </strong>{" "}
-                    ({price(changeCost(plan, item))})
-                  </span>
-                </label>
-                <p>{item.change}</p>
-                {item.fields.description && (
-                  <details>
-                    <summary>The new shot description</summary>
-                    <p>{item.fields.description}</p>
-                  </details>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p>The studio found nothing in your notes that it can change.</p>
-      )}
+      <Items plan={plan} dropped={dropped} disabled={disabled} onDropped={setDropped} />
       {plan.not_done.length > 0 && (
         <SystemMessage tone="warning" title="Not possible, or not clear">
           <ul>
@@ -184,13 +176,63 @@ export function ChangePlan({
             )
           }
         >
-          {overCap
-            ? "Raise the cap and make the changes"
-            : chosen.length > 0
-              ? "Make these changes"
-              : "Carry on without changes"}
+          {agree}
         </button>
       </div>
     </section>
+  );
+}
+
+/** Each change with its price. Unticked ones are left out. */
+function Items({
+  plan,
+  dropped,
+  disabled,
+  onDropped,
+}: {
+  plan: Plan;
+  dropped: string[];
+  disabled: boolean;
+  onDropped: (change: (current: string[]) => string[]) => void;
+}) {
+  if (plan.items.length === 0) {
+    return <p>The studio found nothing in your notes that it can change.</p>;
+  }
+  return (
+    <>
+      <p className="muted">Untick anything you don&apos;t want. Shots that aren&apos;t listed stay as they are.</p>
+      <ul className="card-list" aria-label="Changes">
+        {plan.items.map((item) => (
+          <li key={item.id} className="info-card">
+            <label className="change-choice">
+              <input
+                type="checkbox"
+                checked={!dropped.includes(item.id)}
+                disabled={disabled}
+                onChange={(event) =>
+                  onDropped((current) =>
+                    event.target.checked ? current.filter((id) => id !== item.id) : [...current, item.id],
+                  )
+                }
+              />
+              <span>
+                <strong>
+                  {CHANGE_LABELS[item.kind]}
+                  {item.shots.length > 0 && `: ${item.shots.join(", ")}`}
+                </strong>{" "}
+                ({price(changeCost(plan, item))})
+              </span>
+            </label>
+            <p>{item.change}</p>
+            {item.fields.description && (
+              <details>
+                <summary>The new shot description</summary>
+                <p>{item.fields.description}</p>
+              </details>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

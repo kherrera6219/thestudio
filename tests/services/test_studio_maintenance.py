@@ -29,8 +29,12 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 from test_studio_productions import GOOD_BRIEF, pg_dsn  # noqa: F401
 
 backup = importlib.import_module("orchestrator.studio_backup")
+backup_database = importlib.import_module("orchestrator.backup_database")
+backup_files = importlib.import_module("orchestrator.backup_files")
 core = importlib.import_module("orchestrator.storage_core")
+database_setup = importlib.import_module("orchestrator.database_setup")
 jobs = importlib.import_module("orchestrator.storage_jobs")
+storage_job_views = importlib.import_module("orchestrator.storage_job_views")
 keeper = importlib.import_module("orchestrator.job_keeper")
 log = importlib.import_module("orchestrator.storage_audit")
 maintenance = importlib.import_module("orchestrator.studio_maintenance")
@@ -40,6 +44,7 @@ restore_test = importlib.import_module("orchestrator.studio_restore_test")
 studio_deletion = importlib.import_module("orchestrator.studio_deletion")
 studio_files = importlib.import_module("orchestrator.studio_files")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
 upkeep = importlib.import_module("orchestrator.storage_upkeep")
 
 ALWAYS = ["backup", "restore_test", "trash", "history"]
@@ -101,7 +106,7 @@ class Studio:
         """A stored file of a film. Only the newest master of a film is still in use."""
         key = f"{pid}/{name}"
         self.media[key] = f"{pid} {name}".encode()
-        asset = sp.record_asset(
+        asset = storage_assets.record_asset(
             None,
             pid,
             kind=kind,
@@ -155,7 +160,7 @@ def studio(pg_dsn, tmp_path, monkeypatch):
         audit_retention_days=90,
         object_storage_enabled=True,
     )
-    core.ensure_db_schema(settings)
+    database_setup.ensure_db_schema(settings)
     core.close_connection_pool()
     core.init_connection_pool(settings)
     yield Studio(dsn, settings, media, tmp_path / "backups")
@@ -232,7 +237,7 @@ def test_the_race_for_a_task_has_one_winner(studio) -> None:
     jobs.finish(None, job, "finished")
     with pytest.raises(jobs.NotNeeded):
         jobs.claim(None, None, "upkeep", owner="b", only_if=lambda c: upkeep.take(c, "history"))
-    assert jobs.running_jobs(None) == [] and studio.actions() == before
+    assert storage_job_views.running_jobs(None) == [] and studio.actions() == before
 
 
 def test_nothing_starts_while_a_film_is_worked_on(studio, monkeypatch) -> None:
@@ -254,7 +259,7 @@ def test_nothing_starts_while_a_film_is_worked_on(studio, monkeypatch) -> None:
 
 
 def test_a_failure_shows_and_is_tried_again_with_pauses(studio, monkeypatch) -> None:
-    real, problem = backup.create_backup, backup.BackupError("not enough disk space")
+    real, problem = backup.create_backup, backup_files.BackupError("not enough disk space")
 
     def fails(*_args, **_kwargs):
         raise problem
@@ -307,7 +312,7 @@ def test_shutting_down_ends_a_backup(studio, monkeypatch) -> None:
     def slow(*_args, **_kwargs):
         started.set()
         for _second in range(100):
-            backup.go_on()
+            backup_files.go_on()
             time.sleep(0.05)
         raise AssertionError("it was not stopped")
 
@@ -321,7 +326,9 @@ def test_shutting_down_ends_a_backup(studio, monkeypatch) -> None:
         assert await looking == ["backup"]  # and nothing after it
 
     asyncio.run(talk())
-    assert studio.actions()[-1] == "backup_interrupted" and jobs.running_jobs(None) == []
+    assert (
+        studio.actions()[-1] == "backup_interrupted" and storage_job_views.running_jobs(None) == []
+    )
 
 
 def test_the_schedule_waits_after_a_start_and_can_be_off(studio, monkeypatch) -> None:
@@ -372,7 +379,7 @@ def test_the_trash_is_emptied(studio, monkeypatch) -> None:
 def test_a_failing_store_is_reported_and_tried_again(studio, monkeypatch) -> None:
     report = {"productions": 0, "files": 0, "failed": 1, "more": False}
     monkeypatch.setattr(studio_deletion, "purge_expired", lambda _s: report)
-    with pytest.raises(backup.BackupError):
+    with pytest.raises(backup_files.BackupError):
         asyncio.run(maintenance._empty_trash(studio.app()))
 
 
@@ -397,7 +404,7 @@ def test_a_restore_test_checks_everything_and_touches_nothing(studio, monkeypatc
     studio.sql(f"CREATE DATABASE {left_over}")
     before = _rows(studio)
     seen: dict[str, Any] = {}
-    real = backup.load_database
+    real = backup_database.load_database
 
     def look(settings, *args):
         rows = real(settings, *args)
@@ -410,7 +417,7 @@ def test_a_restore_test_checks_everything_and_touches_nothing(studio, monkeypatc
             ).fetchone()[0]
         return rows
 
-    monkeypatch.setattr(backup, "load_database", look)
+    monkeypatch.setattr(backup_database, "load_database", look)
     found = restore_test.run(studio.settings)
     assert found["name"] == made["name"] and found["media_checked"] == found["media_files"] == 2
     assert found["rows"] >= 3
@@ -422,7 +429,7 @@ def test_a_restore_test_checks_everything_and_touches_nothing(studio, monkeypatc
 def test_a_damaged_media_file_is_found_and_repaired(studio) -> None:
     studio.run()
     sha = hashlib.sha256(b"clip one").hexdigest()
-    place = studio.folder / backup.POOL / sha[:2] / sha
+    place = studio.folder / backup_files.POOL / sha[:2] / sha
     place.write_bytes(b"CLIP ONE")  # the right size, so only the contents show it
     studio.later(days=8)
     assert "restore_test" in studio.run()
@@ -436,7 +443,7 @@ def test_a_damaged_media_file_is_found_and_repaired(studio) -> None:
 
 
 def test_what_is_wrong_with_a_backup_is_said(studio, monkeypatch) -> None:
-    with pytest.raises(backup.BackupError, match="no backup"):
+    with pytest.raises(backup_files.BackupError, match="no backup"):
         restore_test.run(studio.settings)
     studio.film()
     log.record(None, "note_added")
@@ -447,18 +454,18 @@ def test_what_is_wrong_with_a_backup_is_said(studio, monkeypatch) -> None:
     films = next(t for t in manifest["database"]["tables"] if t["table"] == "productions")
     films["rows"] += 1
     path.write_text(json.dumps(manifest))
-    with pytest.raises(backup.BackupError, match="1 of 2 rows came back in productions"):
+    with pytest.raises(backup_files.BackupError, match="1 of 2 rows came back in productions"):
         restore_test.run(studio.settings)
 
     path.write_text(whole)
     (studio.folder / made["name"] / "database" / "productions.copy").write_bytes(b"")
-    with pytest.raises(backup.BackupError, match=r"damaged \(database/productions.copy\)"):
+    with pytest.raises(backup_files.BackupError, match=r"damaged \(database/productions.copy\)"):
         restore_test.run(studio.settings)
 
     studio.sql("ALTER TABLE studio_audit DISABLE TRIGGER ALL")
     studio.sql("UPDATE studio_audit SET actor = 'x' WHERE seq = 2")
     backup.create_backup(studio.settings)
-    with pytest.raises(backup.BackupError, match=r"activity log .* entry 2 was changed"):
+    with pytest.raises(backup_files.BackupError, match=r"activity log .* entry 2 was changed"):
         restore_test.run(studio.settings)
     assert _tests_left(studio) == []
 

@@ -38,8 +38,8 @@ describe("Home", () => {
     render(<HomePage />);
     expect(await screen.findByText("This month: $12.50 spent of a $100.00 cap.")).toBeVisible();
     expect(screen.getByText("Nothing to screen")).toBeVisible();
-    expect(screen.getByRole("status", { name: "Ready" })).toBeVisible();
-    expect(screen.getAllByRole("status", { name: "Healthy" })).toHaveLength(2);
+    expect(screen.getByText("Ready")).toBeVisible();
+    expect(screen.getAllByText("Healthy")).toHaveLength(2);
   });
 
   it("counts productions by stage and offers the cuts that wait for the person", async () => {
@@ -89,12 +89,12 @@ describe("Home", () => {
     await waitFor(() => expect(count("Delivered")).toBe("0"));
   });
 
-  it("points to Settings when the gateway does not answer, without making up zeros", async () => {
+  it("points to Health when the gateway does not answer, without making up zeros", async () => {
     studio({ "GET /v1/productions": unreachable, "GET /health": unreachable, "GET /readyz": unreachable });
     render(<HomePage />);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The studio is unavailable");
-    expect(within(alert).getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/settings");
+    expect(within(alert).getByRole("link", { name: "Open Health" })).toHaveAttribute("href", "/health");
     expect(count("Delivered")).toBe("-");
   });
 
@@ -105,8 +105,8 @@ describe("Home", () => {
       "GET /v1/studio/spend": () => refuse(500, null),
     });
     render(<HomePage />);
-    expect(await screen.findByRole("status", { name: "Database is starting" })).toBeVisible();
-    expect(screen.getByRole("status", { name: "Unavailable" })).toBeVisible();
+    expect(await screen.findByText("Database is starting")).toBeVisible();
+    expect(screen.getByText("Unavailable")).toBeVisible();
     expect(screen.queryByText(/This month/)).not.toBeInTheDocument();
   });
 });

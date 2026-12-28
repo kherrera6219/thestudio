@@ -61,13 +61,13 @@ def main() -> int:
         "# Generated local per-agent service keys",
         "# Do not commit this file.",
         f"AGENT_SERVICE_KEY_MODE={args.mode}",
-        f"INTERNAL_SERVICE_API_KEY=hgr-internal-{secrets.token_urlsafe(args.key_length_bytes)}",
+        f"INTERNAL_SERVICE_API_KEY=studio-internal-{secrets.token_urlsafe(args.key_length_bytes)}",
         "",
     ]
 
     for agent in active_roster():
         lines.append(
-            f"{_env_name(agent.agent_id)}=hgr-{agent.agent_id.lower()}-{secrets.token_urlsafe(args.key_length_bytes)}"
+            f"{_env_name(agent.agent_id)}=studio-{agent.agent_id.lower()}-{secrets.token_urlsafe(args.key_length_bytes)}"
         )
 
     atomic_write_text(output_path, "\n".join(lines) + "\n")

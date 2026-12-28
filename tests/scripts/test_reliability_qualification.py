@@ -58,8 +58,8 @@ def test_parse_args_defaults(monkeypatch) -> None:
 
 def test_build_report_passes_with_healthy_samples() -> None:
     args = _args()
-    mission_samples = [
-        reliability.MissionSample(status_code=200, latency_seconds=0.2) for _ in range(10)
+    request_samples = [
+        reliability.RequestSample(status_code=200, latency_seconds=0.2) for _ in range(10)
     ]
     readiness_samples = [reliability.ReadinessSample("r1", True, 200, 0.01) for _ in range(6)]
     recovery = reliability.RecoveryResult(passed=True, polls=3)
@@ -72,7 +72,7 @@ def test_build_report_passes_with_healthy_samples() -> None:
     )
 
     report = reliability._build_report(
-        args, mission_samples, readiness_samples, recovery, injection
+        args, request_samples, readiness_samples, recovery, injection
     )
     assert report["passed"] is True
     assert report["base_url"] == "http://localhost:8200"
@@ -80,8 +80,8 @@ def test_build_report_passes_with_healthy_samples() -> None:
         "http://localhost:8200/readyz",
         "http://localhost:8201/readyz",
     ]
-    assert report["mission_success_rate_percent"] == 100.0
-    assert report["mission_error_samples"] == []
+    assert report["request_success_rate_percent"] == 100.0
+    assert report["request_error_samples"] == []
     assert report["readiness_failure_counts_by_endpoint"] == {}
     assert report["readiness_failure_samples"] == []
     assert report["failure_reasons"] == []
@@ -93,9 +93,9 @@ def test_build_report_fails_on_latency_readiness_and_recovery() -> None:
         max_readiness_failures=0,
         max_consecutive_readiness_failures=1,
     )
-    mission_samples = [
-        reliability.MissionSample(status_code=200, latency_seconds=2.0),
-        reliability.MissionSample(status_code=500, latency_seconds=2.0),
+    request_samples = [
+        reliability.RequestSample(status_code=200, latency_seconds=2.0),
+        reliability.RequestSample(status_code=500, latency_seconds=2.0),
     ]
     readiness_samples = [
         reliability.ReadinessSample("r1", False, 503, 0.01),
@@ -111,7 +111,7 @@ def test_build_report_fails_on_latency_readiness_and_recovery() -> None:
     )
 
     report = reliability._build_report(
-        args, mission_samples, readiness_samples, recovery, injection
+        args, request_samples, readiness_samples, recovery, injection
     )
     assert report["passed"] is False
     reasons = "\n".join(report["failure_reasons"])
@@ -121,7 +121,7 @@ def test_build_report_fails_on_latency_readiness_and_recovery() -> None:
     assert "max consecutive readiness failures" in reasons
     assert "recovery probe" in reasons
     assert "failure injection command exited" in reasons
-    assert report["mission_error_samples"] == [
+    assert report["request_error_samples"] == [
         {"status_code": 500, "latency_seconds": 2.0, "error": None}
     ]
     assert report["readiness_failure_counts_by_endpoint"] == {"r1": 2}
@@ -133,8 +133,8 @@ def test_build_report_fails_on_latency_readiness_and_recovery() -> None:
 
 def test_print_report_includes_target_and_failure_diagnostics(capsys) -> None:
     args = _args(max_readiness_failures=0)
-    mission_samples = [
-        reliability.MissionSample(status_code=502, latency_seconds=0.42, error="bad gateway")
+    request_samples = [
+        reliability.RequestSample(status_code=502, latency_seconds=0.42, error="bad gateway")
     ]
     readiness_samples = [
         reliability.ReadinessSample(
@@ -154,7 +154,7 @@ def test_print_report_includes_target_and_failure_diagnostics(capsys) -> None:
         error=None,
     )
     report = reliability._build_report(
-        args, mission_samples, readiness_samples, recovery, injection
+        args, request_samples, readiness_samples, recovery, injection
     )
 
     reliability._print_report(report)
@@ -163,13 +163,13 @@ def test_print_report_includes_target_and_failure_diagnostics(capsys) -> None:
     assert "Base URL: http://localhost:8200" in output
     assert "Readiness endpoints:" in output
     assert "Readiness failures by endpoint:" in output
-    assert "Mission error samples:" in output
+    assert "Request error samples:" in output
     assert "Readiness failure samples:" in output
 
 
 def test_run_writes_output_file(monkeypatch, tmp_path) -> None:
     async def _collect(_args):
-        mission_samples = [reliability.MissionSample(status_code=200, latency_seconds=0.1)]
+        request_samples = [reliability.RequestSample(status_code=200, latency_seconds=0.1)]
         readiness_samples = [reliability.ReadinessSample("ready", True, 200, 0.01)]
         recovery = reliability.RecoveryResult(passed=True, polls=1)
         injection = reliability.InjectionResult(
@@ -179,7 +179,7 @@ def test_run_writes_output_file(monkeypatch, tmp_path) -> None:
             stderr_tail=None,
             error=None,
         )
-        return mission_samples, readiness_samples, recovery, injection
+        return request_samples, readiness_samples, recovery, injection
 
     monkeypatch.setattr(reliability, "collect_qualification_data", _collect)
     output_file = tmp_path / "reliability.json"

@@ -15,6 +15,7 @@ orchestrator_models = importlib.import_module("orchestrator.models")
 orchestrator_settings = importlib.import_module("orchestrator.settings")
 storage_agents = importlib.import_module("orchestrator.storage_agents")
 storage_core = importlib.import_module("orchestrator.storage_core")
+database_setup = importlib.import_module("orchestrator.database_setup")
 storage_object_store = importlib.import_module("orchestrator.object_store")
 
 Settings = orchestrator_settings.Settings
@@ -25,14 +26,8 @@ def _settings() -> Settings:
     return Settings(
         redis_url="redis://redis:6379/0",
         postgres_url="postgresql://postgres:postgres@postgres:5432/ulr",
-        intake_stream="missions.intake",
         state_stream="missions.state",
         max_stream_len=1000,
-        consumer_group="orchestrator",
-        consumer_name="orchestrator-test",
-        intake_topic="intake.feature_contract.created",
-        default_priority="NORMAL",
-        producer_name="orchestrator",
         event_schema_path=root / "schemas" / "event.envelope.schema.json",
         topics_path=root / "protocol" / "topics.yaml",
         admin_api_key="admin-key",
@@ -147,7 +142,7 @@ def test_db_connect_raises_when_psycopg_missing(monkeypatch) -> None:
 def test_ensure_db_schema_executes_queries(monkeypatch) -> None:
     cursor = FakeCursor()
     used = _patch_db(monkeypatch, [cursor])
-    storage.ensure_db_schema(_settings())
+    database_setup.ensure_db_schema(_settings())
     assert used
     assert len(cursor.executed) >= 3
     # Migrations are bracketed by a session-level advisory lock/unlock.
@@ -225,21 +220,11 @@ def test_agent_heartbeat_and_event_views(monkeypatch) -> None:
         now,
         now,
     )
-    second_upsert_row = (
-        "AGENT-01-PM",
-        "RUNNING",
-        1,
-        40,
-        ["mission-1"],
-        {"source": "test"},
-        now,
-        now,
-    )
     _patch_db(
         monkeypatch,
         [
-            FakeCursor(fetchone_results=[None, first_upsert_row]),
-            FakeCursor(fetchone_results=[("RUNNING",), second_upsert_row]),
+            FakeCursor(fetchall_results=[[("AGENT-01-PM", now, now, None)]]),
+            FakeCursor(fetchall_results=[[("AGENT-01-PM", now, now, "RUNNING")]]),
             FakeCursor(fetchone_results=[first_upsert_row]),
             FakeCursor(fetchall_results=[[first_upsert_row]]),
             FakeCursor(
@@ -285,6 +270,7 @@ def test_agent_heartbeat_and_event_views(monkeypatch) -> None:
         now.isoformat(),
     )
     assert updated["state_changed"] is False
+    assert updated["previous_state"] == "RUNNING"
 
     heartbeat = storage.get_agent_heartbeat(settings, "AGENT-01-PM")
     assert heartbeat is not None
@@ -295,182 +281,3 @@ def test_agent_heartbeat_and_event_views(monkeypatch) -> None:
 
     events = storage.list_recent_agent_events(settings, 5)
     assert events[0]["event_type"] == "AGENT_STATE_CHANGED"
-
-
-def test_agent_action_event_digest_insert_create_and_views(monkeypatch) -> None:
-    now = datetime(2026, 3, 1, tzinfo=UTC)
-    event_row = (
-        "aevt-1",
-        "project-1",
-        "mission-1",
-        "AGENT-14-PYTHON",
-        "orchestrator",
-        "TOOL_CALL",
-        "SUCCESS",
-        "artifact",
-        "artifact-1",
-        "pytest",
-        "trace-1",
-        "span-1",
-        "corr-1",
-        None,
-        now,
-        now,
-        0,
-        {"files": 1},
-        "content-digest",
-        "s3://bucket/object",
-        "prev-digest",
-        "event-digest",
-        now,
-    )
-    created_row = (
-        "aevt-created",
-        "project-1",
-        "mission-1",
-        "AGENT-14-PYTHON",
-        "orchestrator",
-        "BUILD",
-        "SUCCESS",
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        now,
-        now,
-        0,
-        {},
-        None,
-        None,
-        None,
-        "created-digest",
-        now,
-    )
-    _patch_db(
-        monkeypatch,
-        [
-            FakeCursor(fetchone_results=[("prev-digest",), event_row]),
-            FakeCursor(fetchone_results=[None, created_row]),
-            FakeCursor(fetchall_results=[[event_row]]),
-            FakeCursor(fetchall_results=[[event_row]]),
-        ],
-    )
-    settings = _settings()
-    record = orchestrator_models.AgentActionEventRecord(
-        event_id="aevt-1",
-        project_id="project-1",
-        mission_id="mission-1",
-        agent_id="AGENT-14-PYTHON",
-        service_name="orchestrator",
-        event_type="TOOL_CALL",
-        status="SUCCESS",
-        object_type="artifact",
-        object_id="artifact-1",
-        tool_name="pytest",
-        trace_id="trace-1",
-        span_id="span-1",
-        correlation_id="corr-1",
-        parent_event_id=None,
-        started_at=now,
-        ended_at=now,
-        duration_ms=None,
-        payload_summary={"files": 1},
-        content_sha256="content-digest",
-        blob_ref="s3://bucket/object",
-        prev_event_digest_sha256=None,
-        event_digest_sha256="pending",
-        created_at=now,
-    )
-
-    inserted = storage.insert_agent_action_event(settings, record)
-    assert inserted["event_id"] == "aevt-1"
-    assert inserted["prev_event_digest_sha256"] == "prev-digest"
-    assert inserted["duration_ms"] == 0
-
-    created = storage.create_agent_action_event(
-        settings,
-        project_id="project-1",
-        mission_id="mission-1",
-        agent_id="AGENT-14-PYTHON",
-        service_name="orchestrator",
-        event_type="BUILD",
-        started_at=now,
-        ended_at=now,
-        payload_summary=None,
-    )
-    assert created["event_id"] == "aevt-created"
-    assert created["payload_summary"] == {}
-
-    assert storage_agents._normalize_payload_summary(["not", "a", "dict"]) == {}
-    assert storage_agents._event_duration_ms("bad", now) is None
-    assert storage_agents._content_digest(
-        record.model_copy(
-            update={"content_sha256": None, "payload_summary": {}, "blob_ref": "blob"}
-        )
-    )
-
-
-def test_insert_agent_action_event_acquires_advisory_lock_before_reading_prev_digest(
-    monkeypatch,
-) -> None:
-    """Regression: without a lock, two concurrent writers for the same
-    project_id could both read the same prev_digest and both chain a new
-    event onto it, forking the tamper-evident hash chain with no error.
-    The read-then-chain critical section must be serialized per project_id.
-    """
-    now = datetime(2026, 3, 1, tzinfo=UTC)
-    event_row = (
-        "aevt-1",
-        "project-1",
-        "mission-1",
-        "AGENT-14-PYTHON",
-        "orchestrator",
-        "TOOL_CALL",
-        "SUCCESS",
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        now,
-        now,
-        0,
-        {},
-        None,
-        None,
-        "prev-digest",
-        "event-digest",
-        now,
-    )
-    cursor = FakeCursor(fetchone_results=[("prev-digest",), event_row])
-    _patch_db(monkeypatch, [cursor])
-    settings = _settings()
-    record = orchestrator_models.AgentActionEventRecord(
-        event_id="aevt-1",
-        project_id="project-1",
-        mission_id="mission-1",
-        agent_id="AGENT-14-PYTHON",
-        service_name="orchestrator",
-        event_type="TOOL_CALL",
-        status="SUCCESS",
-        started_at=now,
-        ended_at=now,
-        payload_summary={},
-        event_digest_sha256="pending",
-        created_at=now,
-    )
-
-    storage.insert_agent_action_event(settings, record)
-
-    queries = [entry[0] for entry in cursor.executed]
-    lock_index = next(i for i, q in enumerate(queries) if "pg_advisory_xact_lock" in q)
-    select_index = next(i for i, q in enumerate(queries) if "SELECT event_digest_sha256" in q)
-    insert_index = next(i for i, q in enumerate(queries) if "INSERT INTO agent_action_events" in q)
-    assert lock_index < select_index < insert_index
-    lock_params = cursor.executed[lock_index][1]
-    assert lock_params == ("project-1",)

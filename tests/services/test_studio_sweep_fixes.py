@@ -20,6 +20,8 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 mp = importlib.import_module("orchestrator.studio.media_providers")
 producer = importlib.import_module("orchestrator.studio.producer")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_takes = importlib.import_module("orchestrator.storage_takes")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 engine = importlib.import_module("orchestrator.studio_shoot")
 studio_qc = importlib.import_module("orchestrator.studio_qc")
 gen = importlib.import_module("orchestrator.studio_generation")
@@ -40,7 +42,7 @@ from test_studio_shoot import (  # noqa: F401
 
 
 def _shots(pid: str) -> dict[str, dict]:
-    return {s["id"]: s for scene in sp.get_shot_plan(None, pid) for s in scene["shots"]}
+    return {s["id"]: s for scene in storage_shots.get_shot_plan(None, pid) for s in scene["shots"]}
 
 
 # --- Shoot -----------------------------------------------------------------
@@ -57,14 +59,14 @@ def test_a_rejected_shot_can_be_filmed_again(db, storage, legal_clear) -> None:
 
 def test_an_unexpected_error_stops_the_shoot_cleanly(db, storage, legal_clear, monkeypatch) -> None:
     pid = _locked(db)
-    real = sp.update_take
+    real = storage_takes.update_take
 
     def update_take(settings, production_id, take_id, **kwargs):
         if kwargs.get("status") == "succeeded":
             raise RuntimeError("database went away")
         return real(settings, production_id, take_id, **kwargs)
 
-    monkeypatch.setattr(sp, "update_take", update_take)
+    monkeypatch.setattr(storage_takes, "update_take", update_take)
     provider = _Provider()
     report = _shoot(pid, provider, max_parallel=1)
     videos = [r for r in provider.requests if r.kind is mp.MediaKind.VIDEO]
@@ -189,8 +191,8 @@ def test_a_take_a_person_chose_is_not_replaced(db, storage, monkeypatch) -> None
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     pid = _locked(db)
     asyncio.run(engine.run_shoot(None, pid, {}, registry=_registry(_Provider())))
-    take = sp.list_takes(None, pid, "s1")[-1]
-    sp.update_take(None, pid, take["take_id"], status="selected")
+    take = storage_takes.list_takes(None, pid, "s1")[-1]
+    storage_takes.update_take(None, pid, take["take_id"], status="selected")
     provider = _Provider()
     asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio, registry=_registry(provider)))
     assert provider.requests == []

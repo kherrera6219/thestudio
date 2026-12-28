@@ -10,6 +10,8 @@ import nextTypescript from "eslint-config-next/typescript";
 const config = [
   ...nextCoreWebVitals,
   ...nextTypescript,
+  // A function with more ways through it than this is split. No file has an exception.
+  { rules: { complexity: ["error", 15] } },
   {
     ignores: [
       ".next/**",

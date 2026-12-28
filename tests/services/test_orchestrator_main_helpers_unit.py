@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 orchestrator_main = importlib.import_module("orchestrator.main")
+heartbeat_service = importlib.import_module("orchestrator.heartbeat_service")
+readiness = importlib.import_module("orchestrator.readiness")
 orchestrator_models = importlib.import_module("orchestrator.models")
 orchestrator_heartbeat = importlib.import_module("orchestrator.heartbeat_service")
 orchestrator_internal = importlib.import_module("orchestrator.routes.internal")
@@ -38,10 +40,8 @@ def test_readyz_covers_optional_dependency_failures(monkeypatch) -> None:
         async def _runtime_ready(_app: Any) -> tuple[bool, bool]:
             return True, True
 
-        monkeypatch.setattr(orchestrator_main, "ensure_runtime_ready", _runtime_ready)
-        monkeypatch.setattr(
-            orchestrator_main.object_store, "object_storage_ready", lambda *_: False
-        )
+        monkeypatch.setattr(readiness, "ensure_runtime_ready", _runtime_ready)
+        monkeypatch.setattr(readiness.object_store, "object_storage_ready", lambda *_: False)
 
         client = TestClient(app)
         response = client.get("/readyz")
@@ -68,9 +68,9 @@ def test_initialize_app_state_degrades_when_validator_load_raises(monkeypatch) -
     def _boom(_cls: Any, _settings: Any) -> Any:
         raise OSError("schema file is unreadable")
 
-    monkeypatch.setattr(orchestrator_main.EnvelopeValidator, "load", classmethod(_boom))
+    monkeypatch.setattr(readiness.EnvelopeValidator, "load", classmethod(_boom))
 
-    orchestrator_main._initialize_app_state(app)
+    readiness.initialize_app_state(app)
 
     assert app.state.protocol_ready is False
     assert app.state.envelope_validator is None
@@ -166,7 +166,7 @@ def test_upsert_agent_heartbeat_handles_emit_failures(monkeypatch) -> None:
     monkeypatch.setattr(orchestrator_heartbeat, "_emit_agent_telemetry_event", _emit)
 
     record = asyncio.run(
-        orchestrator_main._upsert_agent_heartbeat(
+        heartbeat_service._upsert_agent_heartbeat(
             app,
             payload,
             emit_stream_event=True,
@@ -329,39 +329,64 @@ def test_agent_heartbeat_loop_iteration(monkeypatch) -> None:
         )
     )
 
-    monkeypatch.setattr("orchestrator.main._initialize_app_state", lambda _app: None)
+    monkeypatch.setattr("orchestrator.readiness.initialize_app_state", lambda _app: None)
 
     async def _mock_ensure(_app):
         return (True, True)
 
     monkeypatch.setattr(orchestrator_heartbeat, "ensure_runtime_ready", _mock_ensure)
+    counted: list[str] = []
     monkeypatch.setattr(
-        orchestrator_heartbeat.storage_productions,
-        "list_productions",
-        lambda _s, **_kw: [
-            {"production_id": "prod-1", "status": "draft", "metadata": {}, "updated_at": "x"}
-        ],
+        orchestrator_heartbeat.storage_backlog,
+        "status_counts",
+        lambda _s: counted.append("counted") or {"draft": 1},
     )
+    jobs: list[dict[str, Any]] = []
+    monkeypatch.setattr(orchestrator_heartbeat.storage_job_views, "running_jobs", lambda _s: jobs)
 
-    monkeypatch.setattr(orchestrator_heartbeat.storage_jobs, "running_jobs", lambda _s: [])
+    written: list[list[str]] = []
 
-    upsert_calls = []
+    def _save(_settings, beats, at):
+        written.append([beat["state"] for beat in beats])
+        return [{**beat, "last_heartbeat": at, "state_changed": True} for beat in beats]
 
-    async def _mock_upsert(_app, payload, emit_stream_event):
-        upsert_calls.append(payload.agent_id)
-        return {}
+    monkeypatch.setattr(orchestrator_heartbeat.storage, "save_heartbeats", _save)
 
-    monkeypatch.setattr(orchestrator_heartbeat, "_upsert_agent_heartbeat", _mock_upsert)
+    told: list[str] = []
 
-    async def _mock_sleep(_secs):
-        raise asyncio.CancelledError()
+    async def _emit(_app, *, record, event_type):
+        assert record["agent_id"] and record["last_heartbeat"]
+        told.append(event_type)
 
-    monkeypatch.setattr(asyncio, "sleep", _mock_sleep)
+    monkeypatch.setattr(orchestrator_heartbeat, "_emit_agent_telemetry_event", _emit)
+
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(orchestrator_heartbeat.time, "monotonic", lambda: clock["now"])
+    rounds: list[int] = []
+
+    async def _next_round(seconds):
+        rounds.append(len(written))
+        clock["now"] += seconds
+        if len(rounds) == 2:  # a film starts
+            jobs.append({"job_id": "j", "production_id": "p", "roles": ["DIRECTOR"]})
+        if len(rounds) == 3:
+            clock["now"] += orchestrator_heartbeat.AGENT_HEARTBEAT_REFRESH_SECONDS
+        if len(rounds) == 4:
+            raise asyncio.CancelledError()
+
+    monkeypatch.setattr(asyncio, "sleep", _next_round)
 
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(orchestrator_heartbeat.agent_heartbeat_loop(app))
 
-    assert len(upsert_calls) > 0
+    # Written at the start, not when nothing changed, at once when a film starts, and again
+    # after a while. The live pages are told every time, and of a change only once.
+    assert rounds == [1, 1, 2, 3]
+    assert written[0] != written[1] == written[2]
+    assert len(counted) == 3
+    roles = len(written[0])
+    assert len(told) == 4 * roles
+    assert told[roles : 2 * roles] == ["AGENT_HEARTBEAT"] * roles
 
 
 def test_probe_object_storage_gives_up_on_a_store_that_hangs(monkeypatch) -> None:
@@ -369,17 +394,17 @@ def test_probe_object_storage_gives_up_on_a_store_that_hangs(monkeypatch) -> Non
         time.sleep(1.5)
         return True
 
-    monkeypatch.setattr(orchestrator_main.object_store, "object_storage_ready", _hung)
+    monkeypatch.setattr(readiness.object_store, "object_storage_ready", _hung)
     on = SimpleNamespace(object_storage_enabled=True, object_storage_timeout_seconds=0.5)
     off = SimpleNamespace(object_storage_enabled=False)
 
     async def _run():
         started = time.perf_counter()
-        ready = await orchestrator_main.probe_object_storage(on)
+        ready = await readiness.probe_object_storage(on)
         return (
             ready,
             time.perf_counter() - started,
-            await orchestrator_main.probe_object_storage(off),
+            await readiness.probe_object_storage(off),
         )
 
     ready, elapsed, switched_off = asyncio.run(_run())

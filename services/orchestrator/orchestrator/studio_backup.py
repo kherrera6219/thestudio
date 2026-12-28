@@ -26,13 +26,10 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import re
 import shutil
-import threading
 import time
-from collections.abc import Iterator, Sequence
-from contextvars import ContextVar
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
@@ -40,16 +37,13 @@ from typing import Any, Final
 from shared_runtime import config
 from shared_runtime.atomic_io import atomic_write_json
 
-from . import object_store, storage_audit, storage_jobs, studio_deletion
+from . import backup_database, backup_files, object_store
 from .settings import Settings
 from .storage_core import db_connect
 
 LOGGER = logging.getLogger(__name__)
 
 FORMAT: Final[int] = 2
-# Everything in the backup's own folder: written before 2026-12-26, and without media today.
-WHOLE_FOLDER: Final[int] = 1
-POOL: Final[str] = "media-pool"
 KEEP_DAILY: Final[int] = 7
 KEEP_WEEKLY: Final[int] = 4
 # Copies made before an update or a restore: the newest few, and any that is still recent.
@@ -62,31 +56,7 @@ DEFAULT_FOLDER: Final[str] = "/app/output/backups"
 _NAME: Final[re.Pattern[str]] = re.compile(
     r"studio-(?:backup|before-restore|before-update)-\d{8}-\d{6}"
 )
-_SHA256: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{64}")
-_IDENTIFIER: Final[re.Pattern[str]] = re.compile(r"[a-z_][a-z0-9_]*")
-_SPEND: Final[str] = "studio_spend_reservations"
-_CHUNK: Final[int] = 1024 * 1024
 _SPARE_BYTES: Final[int] = 200_000_000
-_LOCK_TIMEOUT: Final[str] = "30s"
-# Facts about now, not about the films: a restore leaves them as they are.
-_KEPT_TABLES: Final[frozenset[str]] = storage_audit.TABLES | {
-    "studio_upkeep",
-    "studio_idempotency",
-}
-
-# Set when the studio shuts down: a copy in a thread can't be cancelled, so it asks.
-stop_signal: ContextVar[threading.Event | None] = ContextVar("backup_stop", default=None)
-
-
-class BackupError(RuntimeError):
-    """A backup or a restore could not be done; the text is written for a person."""
-
-
-def go_on() -> None:
-    """Called between two files. Raises when the studio is shutting down."""
-    stop = stop_signal.get()
-    if stop is not None and stop.is_set():
-        raise BackupError("it was cut short because theStudio was shut down")
 
 
 def backup_folder() -> Path:
@@ -102,295 +72,8 @@ def shown_folder() -> str:
 
 
 # ---------------------------------------------------------------------------
-# Database
-# ---------------------------------------------------------------------------
-
-
-def _tables(cur: Any) -> dict[str, list[str]]:
-    """Every table with the columns that can be written (not the computed ones)."""
-    cur.execute(
-        """
-        SELECT c.table_name, c.column_name
-        FROM information_schema.columns c
-        JOIN information_schema.tables t USING (table_schema, table_name)
-        WHERE c.table_schema = current_schema() AND t.table_type = 'BASE TABLE'
-          AND c.is_generated = 'NEVER' AND c.table_name <> 'schema_migrations'
-        ORDER BY c.table_name, c.ordinal_position
-        """
-    )
-    tables: dict[str, list[str]] = {}
-    for table, column in cur.fetchall():
-        tables.setdefault(str(table), []).append(str(column))
-    return tables
-
-
-def _schema_version(cur: Any) -> str:
-    cur.execute("SELECT max(version) FROM schema_migrations")
-    row = cur.fetchone()
-    return str(row[0] or "") if row else ""
-
-
-def _identifier(name: str) -> str:
-    """A table or column name that is safe to put in a statement."""
-    if not _IDENTIFIER.fullmatch(name):
-        raise BackupError(f"unexpected database name {name!r}")
-    return f'"{name}"'
-
-
-def _columns(names: list[str]) -> str:
-    return ", ".join(_identifier(name) for name in names)
-
-
-def _dump_database(settings: Settings, folder: Path) -> dict[str, Any]:
-    folder.mkdir()
-    tables: list[dict[str, Any]] = []
-    with db_connect(settings) as conn, conn.transaction(), conn.cursor() as cur:
-        # One view of the whole database, whatever the studio writes meanwhile.
-        cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        version = _schema_version(cur)
-        for table, columns in _tables(cur).items():
-            go_on()
-            digest = hashlib.sha256()
-            path = folder / f"{table}.copy"
-            statement = f"COPY {_identifier(table)} ({_columns(columns)}) TO STDOUT"
-            with path.open("wb") as out, cur.copy(statement) as copy:
-                for block in copy:
-                    out.write(block)
-                    digest.update(block)
-                _to_disk(out)
-            tables.append(
-                {
-                    "table": table,
-                    "columns": columns,
-                    "rows": max(0, cur.rowcount),
-                    "bytes": path.stat().st_size,
-                    "sha256": digest.hexdigest(),
-                }
-            )
-    return {"schema_version": version, "tables": tables}
-
-
-def _check_fits(cur: Any, database: dict[str, Any]) -> dict[str, list[str]]:
-    """The tables of this studio, once it is clear that the backup fits them."""
-    current = _schema_version(cur)
-    if str(database["schema_version"]) > current:
-        raise BackupError(
-            "this backup was made by a newer version of theStudio; update the app first"
-        )
-    known = _tables(cur)
-    for item in database["tables"]:
-        lost = set(item["columns"]) - set(known.get(item["table"], []))
-        if lost:
-            raise BackupError(
-                f"this backup does not fit this version of theStudio (table {item['table']})"
-            )
-    needed = {"studio_jobs", "studio_deleted_productions", *storage_audit.TABLES}
-    if "job_id" not in known.get(_SPEND, []) or needed - set(known):
-        raise BackupError("theStudio has not finished updating its data; restore after that")
-    return known
-
-
-def _keep_spend(cur: Any, columns: list[str]) -> None:
-    """Set the current spend record aside until the backup is loaded."""
-    kept = ", ".join(f"r.{_identifier(name)}" for name in columns)
-    cur.execute(
-        f"CREATE TEMP TABLE kept_spend ON COMMIT DROP AS "  # nosec B608
-        f"SELECT {kept}, p.title AS title_now FROM {_SPEND} r "
-        f"LEFT JOIN productions p USING (production_id)"
-    )
-
-
-def _merge_spend(cur: Any, columns: list[str]) -> None:
-    """Add the spending the backup does not know about: a restore gives no money back.
-
-    A row in both keeps its later state (closed over open). When both are closed, the one
-    that counts for more stays, so the caps never see less than before.
-    """
-    # Backups from before V020 do not say who a row was for.
-    cur.execute(
-        """
-        UPDATE studio_spend_reservations r
-        SET production_ref = r.production_id,
-            production_title = (
-                SELECT p.title FROM productions p WHERE p.production_id = r.production_id
-            )
-        WHERE r.production_ref IS NULL AND r.production_id IS NOT NULL
-        """
-    )
-    # Links are not checked while loading, so check these here. A kept row finds its
-    # production again when that one is back, and loses the link when it is gone.
-    cur.execute(
-        """
-        UPDATE studio_spend_reservations r SET production_id = NULL
-        WHERE r.production_id IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM productions p WHERE p.production_id = r.production_id)
-        """
-    )
-    cur.execute(
-        """
-        UPDATE kept_spend k
-        SET production_ref = COALESCE(k.production_ref, k.production_id),
-            production_title = COALESCE(k.title_now, k.production_title),
-            production_id = (
-                SELECT p.production_id FROM productions p
-                WHERE p.production_id = COALESCE(k.production_ref, k.production_id)
-            )
-        """
-    )
-    cur.execute(
-        """
-        DELETE FROM kept_spend k USING studio_spend_reservations r
-        WHERE r.reservation_id = k.reservation_id AND NOT (
-            (r.status = 'reserved' AND k.status <> 'reserved')
-            OR (r.status <> 'reserved' AND k.status = 'settled'
-                AND k.actual_usd > COALESCE(r.actual_usd, 0))
-        )
-        """
-    )
-    # A production's total in the backup holds only what was settled by then.
-    cur.execute(
-        """
-        UPDATE productions p SET cost_actual_usd = p.cost_actual_usd + later.usd
-        FROM (
-            SELECT k.production_id, SUM(
-                k.actual_usd
-                - CASE WHEN r.status = 'settled' THEN COALESCE(r.actual_usd, 0) ELSE 0 END
-            ) AS usd
-            FROM kept_spend k LEFT JOIN studio_spend_reservations r USING (reservation_id)
-            WHERE k.status = 'settled'
-            GROUP BY k.production_id
-        ) later
-        WHERE p.production_id = later.production_id AND later.usd > 0
-        """
-    )
-    cur.execute(
-        "DELETE FROM studio_spend_reservations r USING kept_spend k "
-        "WHERE r.reservation_id = k.reservation_id"
-    )
-    names = _columns(columns)
-    cur.execute(f"INSERT INTO {_SPEND} ({names}) SELECT {names} FROM kept_spend")  # nosec B608
-
-
-def _restored_log(cur: Any, folder: Path, database: dict[str, Any]) -> list[dict[str, Any]] | None:
-    """The backup's own activity log; None for a backup from before there was one."""
-    item = next((t for t in database["tables"] if t["table"] == "studio_audit"), None)
-    if item is None:
-        return None
-    cur.execute("CREATE TEMP TABLE restored_audit (LIKE studio_audit) ON COMMIT DROP")
-    _copy_in(cur, "restored_audit", item["columns"], folder / "studio_audit.copy")
-    return storage_audit.read_rows(cur, "restored_audit")
-
-
-def _copy_in(cur: Any, table: str, columns: list[str], path: Path) -> int:
-    """Load a table's file. Returns how many rows it held."""
-    statement = f"COPY {_identifier(table)} ({_columns(columns)}) FROM STDIN"
-    with cur.copy(statement) as copy:
-        for block in _blocks(path):
-            copy.write(block)
-    return int(cur.rowcount)
-
-
-def load_database(settings: Settings, folder: Path, database: dict[str, Any]) -> dict[str, int]:
-    """Replace every table's rows in one transaction, and keep the spend made since.
-    Returns how many rows each table's file held.
-
-    The activity log is never replaced: it goes on, with an entry that says what was restored.
-    """
-    with db_connect(settings) as conn, conn.transaction(), conn.cursor() as cur:
-        known = _check_fits(cur, database)
-        known = {t: cols for t, cols in known.items() if t not in _KEPT_TABLES}
-        cur.execute(f"SET LOCAL lock_timeout = '{_LOCK_TIMEOUT}'")
-        # Rows arrive table by table, so links between tables are checked by the backup's
-        # own consistency, not row by row.
-        cur.execute("SET LOCAL session_replication_role = replica")
-        # Nothing may be spent between setting the spend record aside and emptying it.
-        cur.execute(f"LOCK TABLE {_columns(list(known))} IN ACCESS EXCLUSIVE MODE")
-        _keep_spend(cur, known[_SPEND])
-        storage_jobs.keep_maintenance(cur)
-        studio_deletion.before_restore(cur)
-        cur.execute(f"TRUNCATE {_columns(list(known))}")
-        rows = {
-            item["table"]: _copy_in(
-                cur, item["table"], item["columns"], folder / f"{item['table']}.copy"
-            )
-            for item in database["tables"]
-            if item["table"] not in _KEPT_TABLES
-        }
-        _merge_spend(cur, known[_SPEND])
-        storage_jobs.after_restore(cur)
-        studio_deletion.after_restore(cur)
-        _move_counters(cur, known)
-        restored = _restored_log(cur, folder, database)
-        storage_audit.after_restore(cur, folder.parent.name, restored)
-    return rows
-
-
-def _move_counters(cur: Any, tables: dict[str, list[str]]) -> None:
-    """New rows must get numbers after the restored ones."""
-    cur.execute(
-        """
-        SELECT table_name, column_name FROM information_schema.columns
-        WHERE table_schema = current_schema() AND column_default LIKE 'nextval(%'
-        """
-    )
-    for table, column in cur.fetchall():
-        if table not in tables:
-            continue
-        name = _identifier(column)
-        cur.execute(
-            f"SELECT setval(pg_get_serial_sequence(%s, %s), "  # nosec B608
-            f"GREATEST(COALESCE(max({name}), 0), 1), max({name}) IS NOT NULL) "
-            f"FROM {_identifier(table)}",
-            (table, column),
-        )
-
-
-# ---------------------------------------------------------------------------
 # Files
 # ---------------------------------------------------------------------------
-
-
-def _blocks(path: Path) -> Iterator[bytes]:
-    with path.open("rb") as handle:
-        while block := handle.read(_CHUNK):
-            yield block
-
-
-def is_right(path: Path, sha256: str) -> bool:
-    return path.is_file() and _digest(path) == sha256
-
-
-def _digest(path: Path) -> str:
-    digest = hashlib.sha256()
-    for block in _blocks(path):
-        digest.update(block)
-    return digest.hexdigest()
-
-
-def _to_disk(out: Any) -> None:
-    """Wait until the disk has it: a manifest must never name a file that a crash emptied."""
-    out.flush()
-    os.fsync(out.fileno())
-
-
-def _pool_file(root: Path, sha256: str) -> Path:
-    if not _SHA256.fullmatch(sha256):
-        raise BackupError("this backup is damaged (its manifest names no valid media file)")
-    return root / POOL / sha256[:2] / sha256
-
-
-def media_file(folder: Path, manifest: dict[str, Any], item: dict[str, Any]) -> Path:
-    """Where one media file of a backup is, in either format."""
-    if manifest["format"] == WHOLE_FOLDER:
-        return folder / "media" / str(item["file"])
-    return _pool_file(folder.parent, str(item["sha256"]))
-
-
-def is_whole(path: Path, size: int) -> bool:
-    try:
-        return path.stat().st_size == size
-    except OSError:
-        return False
 
 
 def _copied_before(root: Path) -> dict[tuple[str, int, str], dict[str, Any]]:
@@ -407,7 +90,7 @@ def _require_space(root: Path, needed: int) -> None:
         prune()  # what a run that broke off left behind
     free = shutil.disk_usage(root).free
     if needed > free:
-        raise BackupError(
+        raise backup_files.BackupError(
             f"not enough disk space: the backup needs {needed / 1e9:.1f} GB "
             f"and {free / 1e9:.1f} GB is free"
         )
@@ -423,7 +106,9 @@ def _plan_media(
     plan = []
     for stored in object_store.list_stored(settings):
         known = before.get((stored.key, stored.size, stored.etag))
-        if known and not is_whole(_pool_file(root, known["sha256"]), stored.size):
+        if known and not backup_files.is_whole(
+            backup_files.pool_file(root, known["sha256"]), stored.size
+        ):
             known = None
         plan.append((stored, known))
     return plan
@@ -444,14 +129,14 @@ def _copy_media(
     media: list[dict[str, Any]] = []
     added = 0
     for stored, known in plan:
-        go_on()
+        backup_files.go_on()
         if known is not None:
             media.append(known)
             continue
         opened = object_store.open_object(settings, stored.key)
         if opened is None:
             continue  # deleted since the list was made
-        pool = root / POOL
+        pool = root / backup_files.POOL
         pool.mkdir(exist_ok=True)
         # One backup runs at a time, so one name is enough; a crash leaves at most this file.
         fresh = pool / "incoming.partial"
@@ -461,12 +146,12 @@ def _copy_media(
                 for block in opened.chunks:
                     out.write(block)
                     digest.update(block)
-                _to_disk(out)
+                backup_files.to_disk(out)
         except BaseException:
             fresh.unlink(missing_ok=True)
             raise
         size = fresh.stat().st_size
-        place = _pool_file(root, digest.hexdigest())
+        place = backup_files.pool_file(root, digest.hexdigest())
         place.parent.mkdir(exist_ok=True)
         added += 0 if place.exists() else size
         # Also over a file that is there: this one is certain to be right.
@@ -489,7 +174,7 @@ def _load_media(settings: Settings, folder: Path, manifest: dict[str, Any]) -> i
     if not media:
         return 0
     if not settings.object_storage_enabled:
-        raise BackupError("this backup holds media, and object storage is turned off")
+        raise backup_files.BackupError("this backup holds media, and object storage is turned off")
     object_store.ensure_bucket(settings)
     have = dict(object_store.list_objects(settings))
     added = 0
@@ -499,7 +184,7 @@ def _load_media(settings: Settings, folder: Path, manifest: dict[str, Any]) -> i
         object_store.put_file(
             settings,
             item["key"],
-            str(media_file(folder, manifest, item)),
+            str(backup_files.media_file(folder, manifest, item)),
             content_type=item["content_type"],
         )
         added += 1
@@ -522,7 +207,7 @@ def _new_folder(kind: str) -> Path:
         partial = folder.with_name(f"{folder.name}.partial")
         partial.mkdir()
     except OSError as exc:
-        raise BackupError(
+        raise backup_files.BackupError(
             f"the studio can't write to the backup folder {shown_folder()} ({exc.strerror})"
         ) from exc
     return partial
@@ -542,10 +227,10 @@ def _create(
         plan = _plan_media(settings, root) if with_media else []
         needed = sum(stored.size for stored, known in plan if known is None)
         _require_space(root, needed + _database_bytes(settings) + _SPARE_BYTES)
-        database = _dump_database(settings, partial / "database")
+        database = backup_database.dump_database(settings, partial / "database")
         media, added = _copy_media(settings, root, plan)
         manifest = {
-            "format": FORMAT if with_media else WHOLE_FOLDER,
+            "format": FORMAT if with_media else backup_files.WHOLE_FOLDER,
             "created_at": datetime.now(UTC).isoformat(),
             "with_media": with_media,
             "scheduled": scheduled,
@@ -560,7 +245,9 @@ def _create(
         partial.rename(folder)
     except OSError as exc:
         shutil.rmtree(partial, ignore_errors=True)
-        raise BackupError(f"the backup could not be written: {exc.strerror or exc}") from exc
+        raise backup_files.BackupError(
+            f"the backup could not be written: {exc.strerror or exc}"
+        ) from exc
     except BaseException:
         shutil.rmtree(partial, ignore_errors=True)
         raise
@@ -583,10 +270,10 @@ def _fingerprint(settings: Settings) -> str:
     """Changes when any row is added, changed or removed, without reading the contents."""
     digest = hashlib.sha256()
     with db_connect(settings) as conn, conn.cursor() as cur:
-        for table in _tables(cur):
+        for table in backup_database.list_tables(cur):
             # xmin is the transaction that wrote the row.
             cur.execute(
-                f"SELECT count(*), sum(xmin::text::bigint) FROM {_identifier(table)}"  # nosec B608
+                f"SELECT count(*), sum(xmin::text::bigint) FROM {backup_database.identifier(table)}"  # nosec B608
             )
             digest.update(f"{table}:{cur.fetchone()}".encode())
     return digest.hexdigest()
@@ -640,11 +327,13 @@ def _summary(name: str, manifest: dict[str, Any]) -> dict[str, Any]:
 def read_manifest(folder: Path) -> dict[str, Any]:
     try:
         manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-        if manifest["format"] not in {WHOLE_FOLDER, FORMAT}:
-            raise BackupError("this backup was made in a format this version can't read")
+        if manifest["format"] not in {backup_files.WHOLE_FOLDER, FORMAT}:
+            raise backup_files.BackupError(
+                "this backup was made in a format this version can't read"
+            )
         _summary(folder.name, manifest)
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise BackupError("this backup's manifest is missing or damaged") from exc
+        raise backup_files.BackupError("this backup's manifest is missing or damaged") from exc
     return dict(manifest)
 
 
@@ -659,7 +348,7 @@ def list_backups() -> list[dict[str, Any]]:
             continue
         try:
             found.append(_summary(folder.name, read_manifest(folder)))
-        except BackupError:
+        except backup_files.BackupError:
             LOGGER.warning("backup %s can't be read", folder.name, exc_info=True)
     return sorted(found, key=lambda item: str(item["created_at"]), reverse=True)
 
@@ -707,7 +396,7 @@ def prune(*, now: datetime | None = None) -> dict[str, int]:
     for item in backups:
         if item["name"] in keep:
             continue
-        go_on()
+        backup_files.go_on()
         going = root / f"{item['name']}.partial"
         try:
             (root / item["name"]).rename(going)
@@ -723,7 +412,7 @@ def prune(*, now: datetime | None = None) -> dict[str, int]:
 
 
 def _prune_pool(root: Path, now: datetime) -> int:
-    pool = root / POOL
+    pool = root / backup_files.POOL
     if not pool.is_dir():
         return 0
     needed: set[str] = set()
@@ -732,7 +421,7 @@ def _prune_pool(root: Path, now: datetime) -> int:
             continue
         try:
             manifest = read_manifest(folder)
-        except BackupError:
+        except backup_files.BackupError:
             LOGGER.warning("no media is removed while backup %s can't be read", folder.name)
             return 0
         if manifest["format"] == FORMAT:
@@ -740,7 +429,7 @@ def _prune_pool(root: Path, now: datetime) -> int:
     removed = 0
     before = (now - _ORPHAN_AGE).timestamp()
     for path in pool.glob("??/*"):
-        go_on()
+        backup_files.go_on()
         if path.name not in needed and path.stat().st_mtime < before:
             path.unlink(missing_ok=True)
             removed += 1
@@ -755,14 +444,18 @@ def check_files(
         (folder, folder / "database" / f"{item['table']}.copy", item)
         for item in manifest["database"]["tables"]
     ]
-    home = folder if manifest["format"] == WHOLE_FOLDER else folder.parent / POOL
+    home = (
+        folder
+        if manifest["format"] == backup_files.WHOLE_FOLDER
+        else folder.parent / backup_files.POOL
+    )
     listed = manifest["media"] if media is None else media
-    files += [(home, media_file(folder, manifest, item), item) for item in listed]
+    files += [(home, backup_files.media_file(folder, manifest, item), item) for item in listed]
     for base, path, item in files:
-        go_on()
+        backup_files.go_on()
         inside = path.resolve().is_relative_to(base.resolve())
-        if not inside or not is_right(path, item["sha256"]):
-            raise BackupError(
+        if not inside or not backup_files.is_right(path, item["sha256"]):
+            raise backup_files.BackupError(
                 f"this backup is damaged ({path.parent.name}/{path.name}); nothing was changed"
             )
 
@@ -770,16 +463,16 @@ def check_files(
 def restore_backup(settings: Settings, name: str) -> dict[str, Any]:
     """Bring the studio back to a backup. The state before it is kept as another backup."""
     if not _NAME.fullmatch(name):
-        raise BackupError("there is no backup with that name")
+        raise backup_files.BackupError("there is no backup with that name")
     folder = backup_folder() / name
     if not folder.is_dir():
-        raise BackupError("there is no backup with that name")
+        raise backup_files.BackupError("there is no backup with that name")
     manifest = read_manifest(folder)
     check_files(folder, manifest)
     with db_connect(settings) as conn, conn.cursor() as cur:
-        _check_fits(cur, manifest["database"])
+        backup_database.check_fits(cur, manifest["database"])
     before = _create(settings, "before-restore", with_media=False)
     added = _load_media(settings, folder, manifest)
-    load_database(settings, folder / "database", manifest["database"])
+    backup_database.load_database(settings, folder / "database", manifest["database"])
     LOGGER.info("backup %s restored: %d media files put back", name, added)
     return {**_summary(name, manifest), "media_added": added, "saved_before": before["name"]}

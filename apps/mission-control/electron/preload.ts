@@ -48,17 +48,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     return () => ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_STATE_CHANGED, handler);
   },
 
-  // ── 7B: System tray ───────────────────────────────────────────────────
-  updateTray: (payload: { activeMissions: number; status: "live" | "offline" }) =>
-    ipcRenderer.send(IPC_CHANNELS.TRAY_UPDATE, payload),
-
-  // ── 7C: File system dialogs ───────────────────────────────────────────
-  showOpenDialog: (options: object): Promise<string[] | null> =>
-    ipcRenderer.invoke(IPC_CHANNELS.FS_SHOW_OPEN, options),
-
-  showSaveDialog: (options: object): Promise<string | null> =>
-    ipcRenderer.invoke(IPC_CHANNELS.FS_SHOW_SAVE, options),
-
   // ── 7D: App version and updates ─────────────────────────────────────────
   getAppVersion: (): Promise<string> =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATER_GET_VERSION),

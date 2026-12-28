@@ -22,7 +22,9 @@ from test_studio_render import storage  # noqa: F401
 
 worker = importlib.import_module("render_worker.main")
 render = importlib.import_module("orchestrator.studio_render")
+render_client = importlib.import_module("orchestrator.render_client")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
 spend = importlib.import_module("orchestrator.storage_spend")
 media = importlib.import_module("orchestrator.studio.media_providers")
 script = importlib.import_module("orchestrator.studio.sample_script")
@@ -109,13 +111,15 @@ def studio(client, db, storage, monkeypatch) -> Studio:
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connection refused", request=request)
 
-    def render_client():
+    def client_of_the_worker():
         transport = (
             httpx.ASGITransport(app=worker.app) if here.worker_up else httpx.MockTransport(refuse)
         )
-        return render.HttpRenderClient("http://render", api_key="worker-key", transport=transport)
+        return render_client.HttpRenderClient(
+            "http://render", api_key="worker-key", transport=transport
+        )
 
-    monkeypatch.setattr(render, "default_client", render_client)
+    monkeypatch.setattr(render_client, "default_client", client_of_the_worker)
     return here
 
 
@@ -352,7 +356,7 @@ def test_sample_references_stay_out_of_a_real_series(studio, monkeypatch) -> Non
     looks = {"direction": {"style_guide": {"palette": "blue"}}}
     sample = sp.create_production(None, title="One", brief=series, metadata={"sample": True})
     sp.update_production(None, sample["production_id"], metadata=looks)
-    sp.record_asset(
+    storage_assets.record_asset(
         None,
         sample["production_id"],
         kind="image",
@@ -364,6 +368,8 @@ def test_sample_references_stay_out_of_a_real_series(studio, monkeypatch) -> Non
     real = sp.create_production(None, title="Two", brief=series)["production_id"]
     twin = sp.create_production(None, title="Three", brief=series, metadata={"sample": True})
     for pid, found in ((real, 0), (twin["production_id"], 1)):
-        refs = sp.list_reference_assets(None, series="Harbor", exclude_production_id=pid)
+        refs = storage_assets.list_reference_assets(
+            None, series="Harbor", exclude_production_id=pid
+        )
         assert len(refs) == found
-        assert bool(sp.series_style_guide(None, "Harbor", pid)) is bool(found)
+        assert bool(storage_assets.series_style_guide(None, "Harbor", pid)) is bool(found)

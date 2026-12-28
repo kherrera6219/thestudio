@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.24
+Document version: 2.25
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,39 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Tidier code behind the studio (2026-12-26)
+
+Nothing changes on the screens, in the API or in saved data.
+
+- **What was left of the old software pipeline is gone:** its models, topics, senders, wave planner, audit files in object storage, and eleven settings that nothing read. An installed app takes those out of its settings file by itself. Names that hold your data stay, and a test lists each with its reason.
+- **Fewer packages:** LangGraph and what came with it are out of the orchestrator, `defusedxml` too, and `jsonschema` is out of the gateway.
+- **Rules that CI keeps:** no function with more than 15 decisions, no source file over 600 lines without a stated reason, types on every function, and layers that import only downwards. The largest modules are split along their parts.
+- A backup made by version 2.4.0 is restored in a test, and work goes on in it.
+- Fixed: with tracing switched on, the dashboard and the message bus never sent a trace, because a package was missing. Both are off in the installed app.
+- Fixed: the audit step in CI failed, because it still asked for nine settings that were removed earlier.
+- The reliability report calls its numbers `request_*` instead of `mission_*`; older reports are still accepted.
+
+### A console in plain names that works without a mouse (2026-12-26)
+
+- **No codes on the screen.** Settings say "Producer key" instead of `STUDIO-01-PRODUCER-API-KEY`, and roles, services, models, stores, message lanes and states have plain names on every page. For support, **Settings → Appearance → Show technical names** shows the codes beside them. What is stored and sent has not changed.
+- **A film from idea to delivery with the keyboard alone**, tested. Every page, dialog, error screen and empty state, and the first and starting windows of the desktop app, are checked with axe.
+- Fixed for people who use a keyboard or a screen reader: the command palette let the focus out and lost it when it closed, and its list was not built as one; the key form took no focus and gave none back; dozens of state labels were announced on every change; error pages had no main area; the starting window's progress bar had no name; the alerts and the header did not fit a window of 320 px.
+- Fixed: Space on a button of the Protocol bus page paused the live messages instead of pressing the button.
+- Fixed: the support file left out the reference numbers that the screens show, such as `k7f3-92qd-4m8x`.
+- Fixed: Settings said that the keys load by themselves once the studio runs. They need **Refresh**, and it says so now.
+- Under the hood: the large files of the console and the desktop app are split, with the same styles, settings and stored keys; a key vault of an older version opens as before, tested with files that version wrote. No function is over complexity 15, and ESLint enforces it.
+- Removed: unused packages (`react-syntax-highlighter`, `ts-node`, `patch-package`; 48 with what they brought) and unused code, also three requests that a page could send to the desktop app and none did.
+
+### A faster studio that rests when you do (2026-12-26)
+
+- **Fast with 1,000 films.** With 20 people at once, 95% of the pages' requests now answer in about 0.1 s; it was 1.3 s. The status sheet of a long film in a large library failed; it takes a tenth of a second now (migration V030 adds the missing indexes).
+- **An idle studio asks its database 95% less**, 88% less with the console open. A running film shows as quickly as before.
+- **Connections are used again** between the services and to the AI providers, instead of a new one for each request. When a connection that was kept turns out to be closed, a request that could cost money is not sent a second time by itself.
+- **Fewer containers.** Jaeger (tracing) and the old status page run only when `COMPOSE_PROFILES` in the settings names them (`tracing`, `dashboard`). An update removes both from an installed studio; no data of yours is in them. Without Jaeger, traces are dropped without errors in the log. Servers that use Jaeger must set `COMPOSE_PROFILES=tracing`.
+- **A speed test on every change**, and with 60 people every night: on a calm studio, during a shoot, and without the render worker or Redis. It fails when an answer is an error, misses its target or is clearly slower than before.
+- theFactory's documents and evidence are no longer in the tree. `docs/DOCUMENTATION_INDEX.md` says where to find them in git history.
+- Fixed: the production audit in CI failed because it looked for theFactory's settings. It now checks what the services need to start, and every failed check stops CI.
 
 ### See what is wrong, and find it again (2026-12-26)
 

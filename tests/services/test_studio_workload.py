@@ -95,7 +95,8 @@ def test_backlog_counts_and_waiting_list() -> None:
             _production("c", "in_review", updated_at="2026-12-20T08:00:00+00:00"),
             _production("d", "delivered"),
             _production("e", "unknown"),
-        ]
+        ],
+        counts={"draft": 1, "in_production": 1, "in_review": 1, "delivered": 1, "unknown": 1},
     )
     assert summary["status_counts"] == {
         "draft": 1,

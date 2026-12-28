@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { useConfirm } from "../../components/dialog-provider";
 import { Panel } from "../../components/panel";
-import { StatusBadge, SystemMessage } from "../../components/status";
+import { SystemMessage } from "../../components/status";
 import {
   errorWords,
   getUpkeep,
@@ -13,21 +13,20 @@ import {
   restoreBackup,
   type StudioBackup,
   type StudioBackups,
-  type StudioUpkeep,
   triggerBackup,
   triggerRestoreTest,
   type UpkeepTask,
 } from "../../lib/api-client";
 import { shellOpenArtifactDir } from "../../lib/electron-bridge";
-import { formatAge, formatDateTime, formatFileSize } from "../../lib/format";
+import { formatDateTime, formatFileSize } from "../../lib/format";
 import { withReference } from "../../lib/reference";
 import { useIsElectron } from "../../lib/use-is-electron";
 import { useLoadData } from "../../lib/use-load-data";
+import { Facts, type Loaded } from "./backup-facts";
 import { SecondCopy } from "./second-copy";
 
 const POLL_MS = 3000;
 const IDLE_POLL_MS = 60_000;
-const DAY_MS = 86_400_000;
 
 const MADE_BY: Record<StudioBackup["kind"], string> = {
   scheduled: "daily backup",
@@ -77,12 +76,8 @@ function size(backup: StudioBackup): string {
   return backup.added_bytes < backup.bytes ? `${whole}, ${formatFileSize(backup.added_bytes)} of it new` : whole;
 }
 
-const count = (value: unknown) => (typeof value === "number" ? value.toLocaleString() : "0");
-
-type Loaded = { state: StudioBackups; upkeep: StudioUpkeep | null; at: number };
-
-/** Copy the whole studio to a folder on this PC, and bring a copy back. */
-export function BackupPanel({ title }: { title: string }) {
+/** The backups, looked at often while something is copied, and the work that a button starts. */
+function useBackups() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Apart from `error`, because the reload after a refused start would clear it at once.
@@ -90,11 +85,7 @@ export function BackupPanel({ title }: { title: string }) {
   const [starting, setStarting] = useState(false);
   // How work ended is only news to someone who saw it run.
   const [watched, setWatched] = useState(false);
-  const inElectron = useIsElectron();
-  const confirm = useConfirm();
-  const state = loaded?.state ?? null;
-  const upkeep = loaded?.upkeep ?? null;
-  const job = state?.job ?? null;
+  const job = loaded?.state.job ?? null;
   const running = starting || job?.status === "running";
 
   const load = async () => {
@@ -124,6 +115,16 @@ export function BackupPanel({ title }: { title: string }) {
     }
   };
 
+  return { loaded, job, running, watched: watched && !starting, refused, error, load, start };
+}
+
+/** Copy the whole studio to a folder on this PC, and bring a copy back. */
+export function BackupPanel({ title }: { title: string }) {
+  const { loaded, job, running, watched, refused, error, load, start } = useBackups();
+  const inElectron = useIsElectron();
+  const confirm = useConfirm();
+  const state = loaded?.state;
+
   const restore = async (backup: StudioBackup) => {
     const confirmed = await confirm({
       title: "Restore this backup?",
@@ -135,9 +136,6 @@ export function BackupPanel({ title }: { title: string }) {
     });
     if (confirmed) await start(() => restoreBackup(backup.name));
   };
-
-  const words = job ? JOB_WORDS[job.kind] : null;
-  const failures = (upkeep?.tasks ?? []).filter((task) => task.error);
 
   return (
     <Panel
@@ -156,48 +154,96 @@ export function BackupPanel({ title }: { title: string }) {
           </button>
         )}
       </div>
-      <div aria-live="polite">
-        {job?.status === "running" && words && (
-          <SystemMessage tone="info" title={words.running}>
-            This can take several minutes when there is a lot of video. Keep the studio running.
+      <News
+        job={job}
+        watched={watched}
+        tasks={loaded?.upkeep?.tasks ?? []}
+        refused={refused}
+        error={error}
+      />
+      {state && <BackupList state={state} running={running} onRestore={(backup) => void restore(backup)} />}
+      <SecondCopy onBroughtBack={() => void load()} />
+    </Panel>
+  );
+}
+
+/** How the last work went, and what the studio's own upkeep could not do. */
+function News({
+  job,
+  watched,
+  tasks,
+  refused,
+  error,
+}: {
+  job: MaintenanceJob | null;
+  watched: boolean;
+  tasks: UpkeepTask[];
+  refused: string | null;
+  error: string | null;
+}) {
+  const reported = watched && job?.status === "failed" ? job.kind : null;
+  return (
+    <div aria-live="polite">
+      {job && <JobNews job={job} watched={watched} />}
+      {tasks
+        .filter((task) => task.error && task.task !== reported)
+        .map((task) => (
+          <SystemMessage key={task.task} tone="warning" title={TASK_FAILED[task.task]}>
+            {task.error}
+            {task.next_run_at && ` The studio tries again by itself after ${formatDateTime(task.next_run_at)}.`}
           </SystemMessage>
-        )}
-        {watched && !starting && job?.status === "finished" && words && (
-          <SystemMessage tone="success" title={words.done}>
-            {words.doneMore}
-          </SystemMessage>
-        )}
-        {watched && !starting && job?.status === "failed" && words && (
-          <SystemMessage tone="critical" title={words.failed}>
-            {withReference(job.error ?? "", job.request_id)}
-          </SystemMessage>
-        )}
-        {failures
-          .filter((task) => !(watched && job?.status === "failed" && job.kind === task.task))
-          .map((task) => (
-            <SystemMessage key={task.task} tone="warning" title={TASK_FAILED[task.task]}>
-              {task.error}
-              {task.next_run_at && ` The studio tries again by itself after ${formatDateTime(task.next_run_at)}.`}
-            </SystemMessage>
-          ))}
-        {refused && (
-          <SystemMessage tone="critical" title="It did not start">
-            {refused}
-          </SystemMessage>
-        )}
-        {error && (
-          <SystemMessage tone="warning" title="Backups are unavailable">
-            {error}
-          </SystemMessage>
-        )}
-      </div>
-      {state && (
-        <p className="help-text">
-          Backups are saved in <span className="mono-id">{state.folder}</span>. The studio keeps one for each of the last
-          7 days and 4 weeks. The ones you make stay until you delete their folder.
-        </p>
+        ))}
+      {refused && (
+        <SystemMessage tone="critical" title="It did not start">
+          {refused}
+        </SystemMessage>
       )}
-      {state && state.backups.length > 0 && (
+      {error && (
+        <SystemMessage tone="warning" title="Backups are unavailable">
+          {error}
+        </SystemMessage>
+      )}
+    </div>
+  );
+}
+
+function JobNews({ job, watched }: { job: MaintenanceJob; watched: boolean }) {
+  const words = JOB_WORDS[job.kind];
+  if (job.status === "running") {
+    return (
+      <SystemMessage tone="info" title={words.running}>
+        This can take several minutes when there is a lot of video. Keep the studio running.
+      </SystemMessage>
+    );
+  }
+  if (!watched) return null;
+  return job.status === "failed" ? (
+    <SystemMessage tone="critical" title={words.failed}>
+      {withReference(job.error ?? "", job.request_id)}
+    </SystemMessage>
+  ) : (
+    <SystemMessage tone="success" title={words.done}>
+      {words.doneMore}
+    </SystemMessage>
+  );
+}
+
+function BackupList({
+  state,
+  running,
+  onRestore,
+}: {
+  state: StudioBackups;
+  running: boolean;
+  onRestore: (backup: StudioBackup) => void;
+}) {
+  return (
+    <>
+      <p className="help-text">
+        Backups are saved in <span className="mono-id">{state.folder}</span>. The studio keeps one for each of the last
+        7 days and 4 weeks. The ones you make stay until you delete their folder.
+      </p>
+      {state.backups.length > 0 && (
         <div className="table-wrap" tabIndex={0} aria-label="Backups">
           <table className="data-table">
             <thead>
@@ -220,7 +266,7 @@ export function BackupPanel({ title }: { title: string }) {
                       className="secondary-button"
                       disabled={running}
                       aria-label={`Restore the backup of ${formatDateTime(backup.created_at)}`}
-                      onClick={() => void restore(backup)}
+                      onClick={() => onRestore(backup)}
                     >
                       Restore
                     </button>
@@ -231,71 +277,6 @@ export function BackupPanel({ title }: { title: string }) {
           </table>
         </div>
       )}
-      <SecondCopy onBroughtBack={() => void load()} />
-    </Panel>
-  );
-}
-
-function Fact({ label, badge, children }: { label: string; badge?: ReactNode; children: ReactNode }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>
-        {badge} {children}
-      </dd>
-    </div>
-  );
-}
-
-/** The state of the backups at a glance: how old, whether tested, and what is next. */
-function Facts({ state, upkeep, at, running, onTest }: Loaded & { running: boolean; onTest: () => void }) {
-  const last = state.backups.find((backup) => backup.with_media);
-  const isRecent = last !== undefined && at - new Date(last.created_at).getTime() < DAY_MS;
-  const task = (name: UpkeepTask["task"]) => upkeep?.tasks.find((found) => found.task === name);
-  const test = task("restore_test");
-  const next = task("backup")?.next_run_at;
-  return (
-    <dl className="brief-list backup-facts" aria-label="Backups at a glance">
-      <Fact
-        label="Last backup"
-        badge={
-          <StatusBadge tone={isRecent ? "healthy" : "warning"}>
-            {isRecent ? "Up to date" : last ? "Older than a day" : "None yet"}
-          </StatusBadge>
-        }
-      >
-        {last ? `${formatDateTime(last.created_at)} (${formatAge(last.created_at, at)})` : "Nothing is backed up."}
-      </Fact>
-      {upkeep && (
-        <Fact
-          label="Restore test"
-          badge={
-            <StatusBadge tone={test?.error ? "critical" : test?.last_ok_at ? "healthy" : "neutral"}>
-              {test?.error ? "Failed" : test?.last_ok_at ? "Passed" : "Not tested yet"}
-            </StatusBadge>
-          }
-        >
-          {test?.error && test.failed_at && `Tried on ${formatDateTime(test.failed_at)}. `}
-          {test?.last_ok_at
-            ? `Restore tested on ${formatDateTime(test.last_ok_at)}: ${count(test.result?.rows)} records came back, ` +
-              `and ${count(test.result?.media_checked)} of ${count(test.result?.media_files)} media files were read in full.`
-            : "Once a week the studio restores its newest backup into a database of its own, to be sure that it works."}{" "}
-          <button type="button" className="secondary-button" disabled={running || !last} onClick={onTest}>
-            Test now
-          </button>
-        </Fact>
-      )}
-      {upkeep && (
-        <Fact label="Next backup">
-          {!upkeep.on
-            ? "Off. STUDIO_UPKEEP switches off the studio's own backups."
-            : next && new Date(next).getTime() > at
-              ? `After ${formatDateTime(next)}, as soon as the studio is running and no film is being made.`
-              : upkeep.waiting
-                ? "As soon as the film that is being made now is done."
-                : "In a few minutes."}
-        </Fact>
-      )}
-    </dl>
+    </>
   );
 }

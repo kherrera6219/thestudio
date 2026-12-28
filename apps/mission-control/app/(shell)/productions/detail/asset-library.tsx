@@ -1,5 +1,8 @@
 import { Panel } from "../../../components/panel";
+import { TechnicalName } from "../../../components/technical-name";
 import { studioAssetUrl, type StudioAsset } from "../../../lib/api-client";
+import { madeWith } from "../../../lib/names";
+import { plainName } from "../../../lib/producer";
 import { usd } from "../../../lib/studio";
 
 export function AssetLibrary({
@@ -22,12 +25,14 @@ export function AssetLibrary({
           {assets.map((asset) => (
             <li key={asset.asset_id}>
               <a href={studioAssetUrl(productionId, asset.asset_id)} target="_blank" rel="noreferrer">
-                {asset.kind} {asset.role}
-                {asset.shot_id ? ` (${asset.shot_id})` : ""}
+                {plainName(`${asset.kind} ${asset.role}`)}
+                {asset.shot_id ? ` (shot ${asset.shot_id})` : ""}
               </a>
               <span className="muted">
-                {[asset.provider, asset.model].filter(Boolean).join(" / ") || "Made by the studio"}
+                {madeWith(asset.provider, asset.model) || "Made by the studio"}
                 {asset.duration_s ? `, ${asset.duration_s} s` : ""}
+{" "}
+                <TechnicalName code={asset.model} />
               </span>
               <span>{usd(asset.cost_usd)}</span>
             </li>

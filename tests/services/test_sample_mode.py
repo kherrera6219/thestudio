@@ -20,6 +20,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 worker = importlib.import_module("render_worker.main")
+tools = importlib.import_module("render_worker.tools")
 worker_clip = importlib.import_module("render_worker.sample_clip")
 samples = importlib.import_module("orchestrator.studio.sample_media")
 script = importlib.import_module("orchestrator.studio.sample_script")
@@ -69,7 +70,7 @@ def test_clip_needs_the_key_and_the_switch(clips, monkeypatch) -> None:
     ],
 )
 def test_clip_refuses_anything_but_a_digest_a_length_and_a_shape(clips, monkeypatch, wrong) -> None:
-    monkeypatch.setattr(worker, "run_tool", lambda *a, **k: pytest.fail("FFmpeg ran"))
+    monkeypatch.setattr(tools, "run_tool", lambda *a, **k: pytest.fail("FFmpeg ran"))
     monkeypatch.setattr(worker, "_require_tools", lambda: None)
     assert clips.post("/sample-clip", json=CLIP | wrong, headers=KEY).status_code == 422
 

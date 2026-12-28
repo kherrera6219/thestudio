@@ -7,6 +7,8 @@ import { Icon } from "./icons";
 import { listOperationsAlerts } from "../lib/api-client";
 import { formatDateTime } from "../lib/format";
 import type { OperationsAlertRecord } from "../lib/types";
+import { serviceName } from "../lib/names";
+import { plainName } from "../lib/producer";
 import { useLoadData } from "../lib/use-load-data";
 
 const POLL_INTERVAL_MS = 30_000;
@@ -145,13 +147,13 @@ export function NotificationBell() {
                 <li key={alert.alert_id} className={`notif-alert-item sev-${alert.severity}`}>
                   <div className="notif-alert-row">
                     <span className={`notif-sev-pill sev-${alert.severity}`}>
-                      {alert.severity.toUpperCase()}
+                      {plainName(alert.severity).toUpperCase()}
                     </span>
                     <span className={`notif-state-dot state-${alert.state}`} aria-hidden="true" />
                   </div>
                   <p className="notif-alert-title">{alert.title}</p>
                   <p className="notif-alert-meta">
-                    {alert.source} · {formatDateTime(alert.created_at)}
+                    {serviceName(alert.source)} · {formatDateTime(alert.created_at)}
                   </p>
                   {alert.recommendation ? (
                     <p className="notif-alert-rec">{alert.recommendation}</p>

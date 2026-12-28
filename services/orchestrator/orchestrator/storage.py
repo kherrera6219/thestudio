@@ -12,12 +12,11 @@ Studio records have their own modules (``storage_productions``, ``storage_spend`
 from __future__ import annotations
 
 from .storage_agents import (
-    create_agent_action_event,
     get_agent_heartbeat,
-    insert_agent_action_event,
     list_agent_heartbeats,
     list_recent_agent_events,
     prune_audit_tables,
+    save_heartbeats,
     upsert_agent_heartbeat,
 )
 from .storage_core import (
@@ -26,7 +25,6 @@ from .storage_core import (
     _to_iso,
     close_connection_pool,
     db_connect,
-    ensure_db_schema,
     get_connection,
     get_database_diagnostics,
     init_connection_pool,
@@ -38,17 +36,15 @@ __all__ = [
     "_to_iso",
     "close_connection_pool",
     # agents
-    "create_agent_action_event",
     # core
     "db_connect",
-    "ensure_db_schema",
     "get_agent_heartbeat",
     "get_connection",
     "get_database_diagnostics",
     "init_connection_pool",
-    "insert_agent_action_event",
     "list_agent_heartbeats",
     "list_recent_agent_events",
     "prune_audit_tables",
+    "save_heartbeats",
     "upsert_agent_heartbeat",
 ]

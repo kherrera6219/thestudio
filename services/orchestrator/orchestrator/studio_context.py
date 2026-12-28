@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from . import storage_knowledge
+from . import storage_knowledge, storage_shots
 from . import storage_productions as sp
 from .settings import load_settings
 from .studio import activity, playbooks, status_sheet
@@ -49,7 +49,9 @@ def _read(role: str, production_id: str, call_context: str) -> list[str]:
     production = sp.get_production(settings, production_id)
     if production is None:
         return []
-    sheet = status_sheet.build_sheet(production, sp.production_progress(settings, production_id))
+    sheet = status_sheet.build_sheet(
+        production, storage_shots.production_progress(settings, production_id)
+    )
     lines = status_sheet.sheet_lines(sheet, role)
     brief, _issues = normalize_brief({"title": production["title"], **(production["brief"] or {})})
     try:

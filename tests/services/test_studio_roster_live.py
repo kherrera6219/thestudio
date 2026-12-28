@@ -17,6 +17,7 @@ llm_agents = importlib.import_module("orchestrator.llm_delegation.agents")
 roster = importlib.import_module("orchestrator.studio.roster")
 personas = importlib.import_module("orchestrator.studio.personas")
 activity = importlib.import_module("orchestrator.studio.activity")
+workload = importlib.import_module("orchestrator.studio.workload")
 studio_intake = importlib.import_module("orchestrator.studio_intake")
 
 RUNTIME = {
@@ -41,7 +42,7 @@ def test_the_roster_is_studio_only() -> None:
     assert agent_registry.find_agent(" studio-02-director ").name == "Director"
     assert agent_registry.find_agent("AGENT-01-PM") is None
     assert agent_registry.find_agent(None) is None
-    assert orchestrator_main._roster() == roster.STUDIO_ROSTER
+    assert heartbeat_service._roster() == roster.STUDIO_ROSTER
     default = agent_registry.AgentDefinition(1, "X-1", "X", "X", "t", "p", "r", "specialist")
     assert default.runtime_class == "synthesized_heartbeat"
 
@@ -154,7 +155,7 @@ def test_operations_snapshot_shows_the_studio_roster() -> None:
     snapshot = operations._build_operations_agents_snapshot(
         generated_at=datetime.now(UTC),
         runtime=RUNTIME,
-        productions=[],
+        production_backlog=workload.backlog([], counts={}),
         agent_heartbeats=[],
     )
     assert snapshot["roster"] == "studio"

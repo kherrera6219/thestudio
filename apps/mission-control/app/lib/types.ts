@@ -14,6 +14,8 @@ export type BusEventRecord = {
   message_type?: string;
   topic: string;
   summary: string;
+  /** The code of what it is about: a production or a role. */
+  subject?: string;
   priority: "NORMAL" | "HIGH";
   payload?: Record<string, unknown>;
 };

@@ -80,7 +80,7 @@ def record_success(provider: str) -> None:
 
 # A provider account out of money (a monthly spend cap, no credit) refuses every
 # call until a person acts. Retrying it, and counting it as five ordinary
-# failures, only hid the cause: the mission said "no files" (2026-11-30).
+# failures, only hid the cause: the production only said "no files" (2026-11-30).
 QUOTA_OPEN_SECONDS = 900.0
 _provider_quota_detail: dict[str, str] = {}
 _QUOTA_LOG_LABELS = {
@@ -98,7 +98,7 @@ def record_quota_exhausted(provider: str, detail: str, now: float | None = None)
     _provider_open_until[key] = timestamp + QUOTA_OPEN_SECONDS
     _provider_failures[key] = CIRCUIT_OPEN_THRESHOLD
     _provider_quota_detail[key] = str(detail or "quota exhausted")[:300]
-    # The provider's message is kept for the mission failure reason but never
+    # The provider's message is kept for the reason the person sees but never
     # logged: a provider error body can echo request details. The provider is
     # logged as a fixed label, not the caller's string, for the same reason.
     LOGGER.warning(

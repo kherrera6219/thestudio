@@ -33,7 +33,7 @@ image-pins:
 # `down*` targets STOP the stack and PRESERVE volumes. They used to pass `-v`,
 # which removes every named volume — postgres-data, redis-data,
 # object-store-data, and mission-control-vault. That destroyed
-# the mission database, the knowledge stores, AND the operator's stored provider
+# the studio's database, the knowledge stores, AND the operator's stored provider
 # credentials on every ordinary stop, and it wiped the database at least once in
 # practice (2026-06-30).
 #
@@ -69,6 +69,7 @@ monitor-down-wipe:
 validate:
 	ruff check services shared_runtime tests scripts
 	ruff format --check services shared_runtime tests scripts
+	python scripts/check_file_sizes.py
 	mypy
 	python scripts/sync_version.py --check
 	python scripts/check_image_pins.py
@@ -82,6 +83,7 @@ validate:
 lint:
 	ruff check services shared_runtime tests scripts
 	ruff format --check services shared_runtime tests scripts
+	python scripts/check_file_sizes.py
 	mypy
 
 test:
@@ -92,6 +94,8 @@ test:
 		--line-threshold 90 \
 		--branch-threshold 70 \
 		--module-threshold services/protocol-bus-mcp/protocol_bus/mcp_server.py=100 \
+		--module-threshold services/protocol-bus-mcp/protocol_bus/messages.py=100 \
+		--module-threshold services/protocol-bus-mcp/protocol_bus/delivery.py=100 \
 		--module-threshold services/orchestrator/orchestrator/protocol.py=100 \
 		--module-threshold services/orchestrator/orchestrator/runtime.py=80 \
 		--module-threshold services/orchestrator/orchestrator/agent_personas.py=100 \
@@ -99,6 +103,10 @@ test:
 		--module-threshold services/orchestrator/orchestrator/agent_registry.py=100 \
 		--module-threshold services/orchestrator/orchestrator/storage_spend.py=90 \
 		--module-threshold services/orchestrator/orchestrator/storage_productions.py=90 \
+		--module-threshold services/orchestrator/orchestrator/storage_rows.py=90 \
+		--module-threshold services/orchestrator/orchestrator/storage_shots.py=90 \
+		--module-threshold services/orchestrator/orchestrator/storage_takes.py=90 \
+		--module-threshold services/orchestrator/orchestrator/storage_assets.py=90 \
 		--module-threshold services/orchestrator/orchestrator/studio/cost.py=90 \
 		--module-threshold services/orchestrator/orchestrator/studio/rights.py=90 \
 		--module-threshold services/orchestrator/orchestrator/studio/provenance.py=90 \
@@ -110,7 +118,9 @@ test:
 		--module-threshold services/orchestrator/orchestrator/studio/bible.py=90 \
 		--module-threshold services/orchestrator/orchestrator/studio/feature.py=90 \
 		--module-threshold services/orchestrator/orchestrator/studio/sound.py=90 \
-		--module-threshold services/render-worker/render_worker/main.py=80
+		--module-threshold services/render-worker/render_worker/main.py=80 \
+		--module-threshold services/render-worker/render_worker/assemble.py=80 \
+		--module-threshold services/render-worker/render_worker/tools.py=80
 
 test-ui:
 	cd apps/mission-control && npm run lint && npm run test

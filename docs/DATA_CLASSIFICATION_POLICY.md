@@ -1,8 +1,8 @@
 # Data Classification Policy
 
 Document number: TS-7.04
-Document version: 2.1
-Last updated: 2026-12-25
+Document version: 2.2
+Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, developers, maintainers, and security reviewers
 
@@ -14,7 +14,8 @@ regulated missions on failed security checks. That enforcement lived in the soft
 pipeline and was removed with it. The enum and the mission
 models that carried it were removed on 2026-12-25; productions carry no classification.
 theFactory's version of this policy is in
-[archive/factory-era/DATA_CLASSIFICATION_POLICY.md](archive/factory-era/DATA_CLASSIFICATION_POLICY.md).
+`docs/archive/factory-era/DATA_CLASSIFICATION_POLICY.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 
 ## How to treat theStudio's data
 

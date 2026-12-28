@@ -17,8 +17,10 @@ import json
 import logging
 import uuid
 from typing import Any, cast
-from urllib.error import URLError
-from urllib.request import Request, urlopen
+
+import httpx
+
+from shared_runtime import http_pool
 
 from . import own_calls
 
@@ -36,6 +38,13 @@ def _protocol_bus_api_key(settings: Any) -> str:
     return str(
         getattr(settings, "protocol_bus_api_key", "") or getattr(settings, "mcp_api_key", "") or ""
     )
+
+
+def _ask(
+    method: str, url: str, *, headers: dict[str, Any], timeout: float, body: bytes | None = None
+) -> httpx.Response:
+    with httpx.Client(timeout=timeout, transport=http_pool.shared_sync("protocol-bus")) as client:
+        return client.request(method, url, headers=headers, content=body)
 
 
 def send_protocol_message(
@@ -81,9 +90,8 @@ def send_protocol_message(
             "X-Agent-Id": sender,
         }
         with own_calls.calling("protocol-bus-mcp", "/send", given) as headers:
-            req = Request(f"{bus_url.rstrip('/')}/send", data=body, method="POST", headers=headers)
-            with urlopen(req, timeout=timeout) as resp:  # nosec B310
-                status = resp.status
+            address = f"{bus_url.rstrip('/')}/send"
+            status = _ask("POST", address, headers=headers, timeout=timeout, body=body).status_code
         if status < 300:
             LOGGER.info(
                 "protocol_bus_producer: %s message sent sender=%s recipient=%s",
@@ -125,194 +133,21 @@ def fetch_lane_activity(*, settings: Any, timeout: float = 3.0) -> dict[str, Any
             "X-API-Key": _protocol_bus_api_key(settings),
             "X-Agent-Id": "AGENT-00-ORCHESTRATOR",
         }
-        with (
-            own_calls.calling("protocol-bus-mcp", "/lane-stats", given) as headers,
-            urlopen(  # nosec B310
-                Request(f"{bus_url.rstrip('/')}/lane-stats", method="GET", headers=headers),
-                timeout=timeout,
-            ) as resp,
-        ):
-            if resp.status >= 300:
-                LOGGER.warning(
-                    "protocol_bus_producer: lane-stats fetch returned HTTP %s",
-                    resp.status,
-                )
-                return None
-            return cast("dict[str, Any] | None", json.loads(resp.read().decode("utf-8")))
-    except (URLError, TimeoutError, ValueError) as exc:
+        with own_calls.calling("protocol-bus-mcp", "/lane-stats", given) as headers:
+            address = f"{bus_url.rstrip('/')}/lane-stats"
+            answer = _ask("GET", address, headers=headers, timeout=timeout)
+        if answer.status_code >= 300:
+            LOGGER.warning(
+                "protocol_bus_producer: lane-stats fetch returned HTTP %s", answer.status_code
+            )
+            return None
+        return cast("dict[str, Any] | None", answer.json())
+    except (httpx.HTTPError, TimeoutError, ValueError) as exc:
         LOGGER.warning("protocol_bus_producer: lane-stats fetch failed: %s", exc)
         return None
     except Exception as exc:
         LOGGER.warning("protocol_bus_producer: lane-stats fetch failed unexpectedly: %s", exc)
         return None
-
-
-def send_alpha_directive(
-    *,
-    settings: Any,
-    sender: str,
-    recipient: str,
-    target_pod: str,
-    directive_type: str,
-    directive: dict[str, Any],
-    priority: str = "normal",
-    global_style_directives: list[str] | None = None,
-    correlation_id: str | None = None,
-) -> bool:
-    """Send a Protocol Alpha (directive) message — e.g. CEO → Pod Manager.
-
-    Builds a bus-valid ``AlphaPayload`` (``schema_version``/``priority``/
-    ``target_pod``/``directive_type``/``directive``/``global_style_directives``)
-    and posts it to the recipient's Alpha lane. Fire-and-forget.
-    """
-    payload = {
-        "schema_version": "v1",
-        "priority": priority,
-        "target_pod": target_pod,
-        "directive_type": directive_type,
-        "directive": directive,
-        "global_style_directives": global_style_directives or [],
-    }
-    return send_protocol_message(
-        settings=settings,
-        protocol="alpha",
-        sender=sender,
-        recipient=recipient,
-        payload=payload,
-        priority=priority,
-        correlation_id=correlation_id,
-    )
-
-
-def send_omega_message(
-    *,
-    settings: Any,
-    sender: str,
-    recipient: str | list[str],
-    user_intent: str,
-    feature_contract: dict[str, Any] | None = None,
-    visual_blueprint: dict[str, Any] | None = None,
-    attachments: list[dict[str, Any]] | None = None,
-    global_style_directives: list[str] | None = None,
-    priority: str = "normal",
-    correlation_id: str | None = None,
-) -> bool:
-    """Send a Protocol Omega user-intent / planning-handoff message.
-
-    Omega's current bus schema is intentionally user-intent oriented. Internal
-    handoff metadata such as ``message_type`` should ride inside
-    ``feature_contract`` until EDCP-02 promotes a specific charter-ready event.
-    """
-    payload = {
-        "schema_version": "v1",
-        "feature_contract": feature_contract or {},
-        "visual_blueprint": visual_blueprint or {},
-        "user_intent": user_intent or "mission handoff",
-        "attachments": attachments or [],
-        "global_style_directives": global_style_directives or [],
-    }
-    return send_protocol_message(
-        settings=settings,
-        protocol="omega",
-        sender=sender,
-        recipient=recipient,
-        payload=payload,
-        priority=priority,
-        correlation_id=correlation_id,
-    )
-
-
-def send_beta_result(
-    *,
-    settings: Any,
-    sender: str,
-    recipient: str | list[str],
-    logicnode_id: str,
-    confidence_score: float,
-    source_language: str,
-    payload: dict[str, Any] | None = None,
-    priority: str = "normal",
-    correlation_id: str | None = None,
-) -> bool:
-    """Send a Protocol Beta work-product / LogicNode result message."""
-    beta_payload = {
-        "schema_version": "v1",
-        "logicnode_id": logicnode_id,
-        "confidence_score": float(confidence_score),
-        "source_language": source_language,
-        "payload": payload or {},
-    }
-    return send_protocol_message(
-        settings=settings,
-        protocol="beta",
-        sender=sender,
-        recipient=recipient,
-        payload=beta_payload,
-        priority=priority,
-        correlation_id=correlation_id,
-    )
-
-
-def send_delta_audit(
-    *,
-    settings: Any,
-    sender: str,
-    recipient: str | list[str],
-    audit_result: str,
-    verification_method: str,
-    tolerance_score: float,
-    findings: dict[str, Any] | None = None,
-    priority: str = "normal",
-    correlation_id: str | None = None,
-) -> bool:
-    """Send a Protocol Delta audit/verification result message."""
-    delta_payload = {
-        "schema_version": "v1",
-        "audit_result": audit_result,
-        "verification_method": verification_method,
-        "tolerance_score": float(tolerance_score),
-        "findings": findings or {},
-    }
-    return send_protocol_message(
-        settings=settings,
-        protocol="delta",
-        sender=sender,
-        recipient=recipient,
-        payload=delta_payload,
-        priority=priority,
-        correlation_id=correlation_id,
-    )
-
-
-def send_sigma_knowledge(
-    *,
-    settings: Any,
-    sender: str,
-    recipient: str | list[str],
-    knowledge_type: str,
-    embedding_ref: str,
-    relevance_scope: str,
-    content: dict[str, Any] | None = None,
-    priority: str = "normal",
-    correlation_id: str | None = None,
-) -> bool:
-    """Send a Protocol Sigma knowledge/standards dissemination message."""
-    sigma_payload = {
-        "schema_version": "v1",
-        "knowledge_type": knowledge_type,
-        "embedding_ref": embedding_ref,
-        "relevance_scope": relevance_scope,
-        "content": content or {},
-    }
-    return send_protocol_message(
-        settings=settings,
-        protocol="sigma",
-        sender=sender,
-        recipient=recipient,
-        payload=sigma_payload,
-        priority=priority,
-        correlation_id=correlation_id,
-    )
 
 
 def send_rho_control(

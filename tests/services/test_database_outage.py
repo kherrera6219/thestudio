@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 from orchestrator import main, runtime, storage_core
 from orchestrator.auth import AuthContext
+from orchestrator.routes import _deps
 from test_studio_productions import _find_pg_bin, _free_port
 
 pytest.importorskip("psycopg")
@@ -115,7 +116,7 @@ def studio(server, monkeypatch):
     for name, value in clean.items():
         monkeypatch.setitem(main.app.state._state, name, value)
     person = AuthContext(api_key="test", roles={"admin", "internal", "mutate", "read"})
-    for guard in (main.INTERNAL_AUTH, main.MUTATION_AUTH, main.READ_AUTH):
+    for guard in (_deps.INTERNAL_AUTH, _deps.MUTATION_AUTH, _deps.READ_AUTH):
         monkeypatch.setitem(main.app.dependency_overrides, guard, lambda: person)
     monkeypatch.setattr(runtime, "SELF_HEAL_INTERVAL_SECONDS", 0.2)
     yield main.app

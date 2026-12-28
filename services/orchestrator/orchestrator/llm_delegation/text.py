@@ -14,7 +14,7 @@ _SECRET_LIKE_PATTERN = re.compile(
 
 
 # Hard cap on the string length fed to the redaction regexes. Inputs are
-# uncontrolled (LLM output, mission context) and the email pattern can backtrack
+# uncontrolled (LLM output, a person's text) and the email pattern can backtrack
 # super-linearly, so we bound the scan length before any regex runs (ReDoS guard).
 _MAX_CLEAN_INPUT_CHARS = 120_000
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import socket
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,14 +19,8 @@ _DEFAULT_OBJECT_STORAGE_ACCESS_KEYS = frozenset({"factory-object-store", "minioa
 class Settings:
     redis_url: str
     postgres_url: str
-    intake_stream: str
     state_stream: str
     max_stream_len: int
-    consumer_group: str
-    consumer_name: str
-    intake_topic: str
-    default_priority: str
-    producer_name: str
     event_schema_path: Path
     topics_path: Path
     admin_api_key: str
@@ -39,10 +32,8 @@ class Settings:
     object_storage_access_key: str = ""
     object_storage_secret_key: str = ""
     object_storage_bucket: str = "mission-audit-artifacts"
-    object_storage_prefix: str = "missions"
     object_storage_region: str = "us-east-1"
     object_storage_timeout_seconds: float = 5.0
-    object_storage_retention_days: int = 90
     object_storage_legal_hold_on_fail: bool = True
     object_storage_force_path_style: bool = True
     object_storage_require_tls: bool = False
@@ -112,17 +103,6 @@ class Settings:
             config.text("AGENT_SERVICE_API_KEYS"),
             allowed_agent_ids=_AGENT_REGISTRY_IDS,
         )
-
-    def topic_for_state(self, state_value: str) -> str:
-        if state_value == "RUNNING":
-            return config.text("STATE_TOPIC_RUNNING")
-        if state_value == "VERIFIED":
-            return config.text("STATE_TOPIC_VERIFIED")
-        if state_value == "COMPLETE":
-            return config.text("STATE_TOPIC_COMPLETE")
-        if state_value == "FAILED":
-            return config.text("STATE_TOPIC_FAILED")
-        return config.text("STATE_TOPIC_QUEUED", default=self.intake_topic)
 
 
 def _weak_settings() -> list[str]:
@@ -213,16 +193,8 @@ def load_settings() -> Settings:
         object_storage_endpoint=config.text("OBJECT_STORAGE_ENDPOINT"),
         object_storage_access_key=object_storage_access_key,
         object_storage_secret_key=object_storage_secret_key,
-        intake_stream=config.text("INTAKE_STREAM"),
         state_stream=config.text("STATE_STREAM"),
         max_stream_len=config.integer("MAX_STREAM_LEN"),
-        consumer_group=config.text("MISSION_CONSUMER_GROUP"),
-        consumer_name=config.text(
-            "MISSION_CONSUMER_NAME", default=f"orchestrator-{socket.gethostname()}"
-        ),
-        intake_topic=config.text("INTAKE_TOPIC"),
-        default_priority=config.text("DEFAULT_EVENT_PRIORITY"),
-        producer_name=config.text("ORCHESTRATOR_PRODUCER"),
         event_schema_path=Path(
             config.text(
                 "EVENT_SCHEMA_PATH",
@@ -239,10 +211,8 @@ def load_settings() -> Settings:
         object_storage_enabled=config.flag("OBJECT_STORAGE_ENABLED")
         and bool(config.text("OBJECT_STORAGE_ENDPOINT")),
         object_storage_bucket=config.text("OBJECT_STORAGE_BUCKET"),
-        object_storage_prefix=config.text("OBJECT_STORAGE_PREFIX"),
         object_storage_region=config.text("OBJECT_STORAGE_REGION"),
         object_storage_timeout_seconds=config.number("OBJECT_STORAGE_TIMEOUT_SECONDS"),
-        object_storage_retention_days=config.integer("OBJECT_STORAGE_RETENTION_DAYS"),
         object_storage_legal_hold_on_fail=config.flag("OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL"),
         object_storage_force_path_style=config.flag("OBJECT_STORAGE_FORCE_PATH_STYLE"),
         object_storage_require_tls=config.flag("OBJECT_STORAGE_REQUIRE_TLS"),

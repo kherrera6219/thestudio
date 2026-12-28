@@ -146,7 +146,7 @@ def ask(monkeypatch) -> Any:
     monkeypatch.setattr(
         gateway_proxy,
         "create_internal_client",
-        lambda timeout=0: httpx.AsyncClient(transport=behind),
+        lambda timeout=0, **_: httpx.AsyncClient(transport=behind),
     )
     client = TestClient(gateway.app, raise_server_exceptions=False)
 

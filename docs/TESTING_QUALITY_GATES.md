@@ -1,7 +1,7 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
@@ -17,11 +17,12 @@ What runs before a change merges or a release ships, and how to run it locally.
 | AI evals | `tests/eval/` | Prompt registry and safety evals |
 | Security tests | `tests/security/` | Auth on state-changing routes |
 | Console unit tests | `apps/mission-control/**/*.test.ts(x)` (Vitest) | Every page and component as a person uses it (Testing Library), the console's own API routes, `app/lib/**`, and the desktop shell (`electron/**`, with Electron, Docker and the network replaced by stand-ins) |
-| Console end to end | `apps/mission-control/e2e/` (Playwright) | Idea to running shoot, roster, settings and vault, data plane pages, error states, accessibility; Electron smoke |
+| Console end to end | `apps/mission-control/e2e/` (Playwright) | Idea to finished film, also with the keyboard alone, roster, settings and vault, data plane pages, error states, accessibility of every page and dialog (light, dark, 320 px, 200% zoom); Electron smoke |
 | Live stack | `tests/services/test_live_production_flow_integration.py` | A production through the running stack; skips when no stack is up |
 | Live sample film | `tests/services/test_live_sample_film.py`, `apps/mission-control/e2e/live-film.spec.ts` | A film from idea to delivery on the running stack in sample mode, for $0: through the gateway, through a crash of the orchestrator in the middle of the shoot, and by hand in the real console |
 | Paid smoke | `scripts/paid_smoke.py`, `.github/workflows/paid-smoke.yml` | One real 15-second film for $6 at most; only a person starts it ([runbook](runbooks/paid_smoke_runbook.md)) |
-| Load | `tests/load/locustfile.py`, `scripts/perf_smoke.py` | Gateway latency under load |
+| Speed | `scripts/speed_test.py`, `tests/services/test_idle_database_work.py` | 1,000 films and 20 people ([below](#speed-test)); how little an idle studio asks its database |
+| Load | `tests/load/locustfile.py`, `scripts/perf_smoke.py` | Gateway latency under load; the second against the real containers |
 
 CI makes no paid provider calls by itself; the paid smoke needs a person. Live media tests need `STUDIO_LIVE_MEDIA_TESTS=1`
 and real keys, and are run by hand.
@@ -82,6 +83,7 @@ INTERNAL_SERVICE_API_KEY=<the stack's key> npm run test:e2e:live   # nothing is 
 status, field names and types of its good answers and its main refusals. The test runs the
 real gateway in front of the real orchestrator and a real database; only AI providers, file
 storage and Redis are stand-ins. It includes productions stored by older versions.
+`tests/services/test_old_backup.py` restores a backup that version 2.4.0 made and works on in it.
 
 - Removing a field, changing its type or letting it be empty where it never was fails the
   test. A new field passes.
@@ -113,10 +115,10 @@ per-module floors:
 
 | Module | Floor |
 |---|---|
-| `protocol-bus-mcp/protocol_bus/mcp_server.py`, `orchestrator/protocol.py`, `agent_personas.py`, `agent_integrations.py`, `agent_registry.py` | 100% |
-| `storage_spend.py`, `storage_productions.py` | 90% |
+| `protocol-bus-mcp/protocol_bus/mcp_server.py`, `messages.py`, `delivery.py`, `orchestrator/protocol.py`, `agent_personas.py`, `agent_integrations.py`, `agent_registry.py` | 100% |
+| `storage_spend.py`, `storage_productions.py`, `storage_shots.py`, `storage_takes.py`, `storage_assets.py`, `storage_rows.py` | 90% |
 | `studio/cost.py`, `rights.py`, `provenance.py`, `workload.py`, `routing.py`, `providers/xai.py`, `episode.py`, `storage_policy.py`, `bible.py`, `feature.py`, `sound.py` | 90% |
-| `orchestrator/runtime.py`, `render-worker/render_worker/main.py` | 80% |
+| `orchestrator/runtime.py`, `render-worker/render_worker/main.py`, `assemble.py`, `tools.py` | 80% |
 
 Money, rights and provenance code carries the highest floors because a bug there costs
 money or ships an unlabelled video.
@@ -126,6 +128,12 @@ money or ships an unlabelled video.
 | Check | Command |
 |---|---|
 | Python lint | `ruff check services shared_runtime tests scripts` and `ruff format --check` |
+| No function with more than 15 decisions | ruff `C901`, in the lint above (`max-complexity` in `pyproject.toml`) |
+| No source file over 600 lines (Python, TypeScript, JavaScript, CSS; not tests) | `python scripts/check_file_sizes.py`; reasons for the exceptions are in `file-size-exceptions.toml` |
+| Python types, on every function | `mypy` from the repo root |
+| Layers: who may import whom | `pytest tests/test_layers.py` |
+| No name of the old project that is not on the list | `pytest tests/test_old_names.py` |
+| Console lint | `npm run lint` in `apps/mission-control`: types, then ESLint with no warnings. A function with a complexity over 15 fails |
 | Python types | `mypy` from the repo root |
 | Schemas | `python scripts/validate_schemas.py` |
 | OpenAPI drift | `python scripts/export_openapi.py --check` |
@@ -149,6 +157,28 @@ of key and compares the answers with a reviewed table. The live stack gate runs 
 scan of the whole gateway API with an admin key, on a stack without AI keys; a high finding
 fails it, and the report is kept for 14 days (plan: `.github/zap/api-scan.yaml`).
 
+## Speed test
+
+```bash
+python scripts/speed_test.py --dsn "host=... port=... user=postgres dbname=postgres"
+```
+
+It starts Redis, the render worker, the orchestrator and the gateway on a new database with 1,001 productions
+(20,000 shots, 88,000 files) and lets 20 people use it the way the console does, for 30 seconds in each of four
+parts: calm, during a shoot, without the render worker, without Redis. Providers are the free sample ones.
+`speed.yml` runs it on every change, and every night with 60 people; the report is in the job's summary
+and its `speed-report` artifact.
+
+| It fails when | Why that does not depend on luck |
+|---|---|
+| an answer is an error | |
+| 95% of the reads take over 250 ms, or of the writes over 500 ms (with 60 people: three times that) | The targets are two to three times what it takes now |
+| the median is more than twice, and 25 ms, above `deploy/speed-baseline.json` | Medians hardly move; the baseline is stretched by how long a fixed piece of work takes on this machine |
+| a page asks the database more often, or gets a much larger answer, than the baseline says | Counted on the wire, so it is the same on every machine |
+
+A part that misses is measured once more, and fails only when it misses again. After a change that is
+meant to cost more, run it with `--keep-as-baseline` and commit the file.
+
 ## The form of answers
 
 In the tests, an answer that does not fit its model in `shared_runtime/api_models/` fails
@@ -162,8 +192,8 @@ productions of early versions, `test_error_answers.py` asks every route for its 
 make audit        # python scripts/production_review_audit.py
 ```
 
-23 checks on CI, security, compose hardening, docs, observability, release trust and
-reliability evidence. Current baseline: 23/23. A failing `CRITICAL` check fails CI.
+21 checks on CI, security, compose hardening, docs, observability and release trust. All of them pass,
+and any that fails stops CI.
 
 ## Release promotion gate
 
@@ -192,6 +222,7 @@ the threshold, recovery within 60 s. Evidence goes to
 | Workflow | Jobs |
 |---|---|
 | `ci.yml` | Lint and test (API type sync, schemas, production audit, docs validation, ruff, console lint, Vitest, build, Lighthouse budget, Playwright, pytest with coverage), Docker build, size limit and blocking Trivy scan per image, Electron smoke, PowerShell script tests on Windows, SBOM, agent model inventory, release trust gate. Performance smoke runs on pushes to `main` and on demand |
+| `speed.yml` | The [speed test](#speed-test): 20 people on every change, 60 every night |
 | `codeql.yml` | CodeQL for Python and JavaScript/TypeScript on pull requests, `main` and weekly. GitHub's own default setup for CodeQL must be off |
 | `security.yml` | Python and Node dependency audit, SAST, licences, Trivy, gitleaks |
 | `live-stack-gate.yml` | Starts the stack and runs the live production flow test; the live sample film, in a job of its own; the OWASP ZAP scan of the API, also in its own job; and the spend cap race tests with 10,000 reservations per cap (`STUDIO_SPEND_RACE_ROUNDS=1250`; the ordinary run does 100 rounds); every night, on demand, or called by release |

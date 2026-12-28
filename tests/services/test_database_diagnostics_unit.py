@@ -31,12 +31,12 @@ class _Cursor:
         self._last = query
 
     def fetchone(self) -> Any:
-        if "COUNT(*) FROM" in self._last:
-            table = self._last.rsplit("FROM", 1)[1].strip()
-            return (self.exact_counts.get(table, 0),)
         return ("011", 11)
 
     def fetchall(self) -> Any:
+        if "COUNT(*) FROM" in self._last:
+            tables = [part.split()[0] for part in self._last.split("COUNT(*) FROM ")[1:]]
+            return [(table, self.exact_counts.get(table, 0)) for table in tables]
         return list(self.estimates)
 
     def __enter__(self) -> _Cursor:
@@ -73,6 +73,8 @@ def test_get_database_diagnostics_reports_counts(monkeypatch: Any) -> None:
     # ...while a genuinely large table keeps its estimate (no full scan).
     assert result["table_counts"]["agent_action_events"] == 5_000_000
     assert not any("FROM agent_action_events" in q for q, _ in cur.executed if "COUNT" in q)
+    # One question for all tables: the page asks every few seconds.
+    assert len(cur.executed) == 3
     assert result["pool"]["initialized"] is False
 
 

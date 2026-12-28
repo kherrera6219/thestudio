@@ -25,10 +25,11 @@ from fastapi import FastAPI
 
 from shared_runtime import config
 
-from . import storage, storage_jobs, storage_productions
+from . import storage, storage_backlog, storage_job_views
 from .agent_registry import AgentDefinition, active_roster
 from .models import AgentHeartbeatUpsert
 from .orchestrator_metrics import set_active_productions
+from .readiness import initialize_app_state
 from .runtime import ensure_runtime_ready
 from .studio import activity, workload
 
@@ -51,6 +52,11 @@ if AGENT_HEARTBEAT_STALE_SECONDS < _MIN_SAFE_STALE_SECONDS:
         AGENT_HEARTBEAT_INTERVAL_SECONDS,
         int(_MIN_SAFE_STALE_SECONDS),
     )
+
+# How long an unchanged heartbeat is not written again: well before it would look stale.
+AGENT_HEARTBEAT_REFRESH_SECONDS = max(
+    AGENT_HEARTBEAT_INTERVAL_SECONDS, min(15.0, AGENT_HEARTBEAT_STALE_SECONDS / 3)
+)
 
 
 def get_process_rss_bytes() -> int:
@@ -231,18 +237,19 @@ async def _upsert_agent_heartbeat(
         last_heartbeat,
     )
     if emit_stream_event:
-        event_type = (
-            "AGENT_STATE_CHANGED" if bool(record.get("state_changed")) else "AGENT_HEARTBEAT"
-        )
-        try:
-            await _emit_agent_telemetry_event(app, record=record, event_type=event_type)
-        except Exception as exc:
-            LOGGER.warning(
-                "failed to emit agent telemetry event for %s: %s",
-                payload.agent_id,
-                exc,
-            )
+        await _tell(app, record)
     return record
+
+
+async def _tell(app: FastAPI, record: dict[str, Any]) -> None:
+    """Pass one role's heartbeat on to the live pages. Never raises."""
+    event_type = "AGENT_STATE_CHANGED" if record.get("state_changed") else "AGENT_HEARTBEAT"
+    try:
+        await _emit_agent_telemetry_event(app, record=record, event_type=event_type)
+    except Exception as exc:
+        LOGGER.warning(
+            "failed to emit agent telemetry event for %s: %s", record.get("agent_id"), exc
+        )
 
 
 def _build_non_pod_heartbeat_payloads(
@@ -299,37 +306,59 @@ def _build_non_pod_heartbeat_payloads(
     return payloads
 
 
+def _looks_like(payloads: list[AgentHeartbeatUpsert]) -> list[tuple[Any, ...]]:
+    """What a heartbeat says, without when."""
+    return [
+        (one.agent_id, one.state, one.queue_depth, one.workload_pct, tuple(one.active_mission_ids))
+        for one in payloads
+    ]
+
+
+async def _save(app: FastAPI, payloads: list[AgentHeartbeatUpsert], at: str) -> dict[str, Any]:
+    """Write every role's heartbeat and count the productions. Gives the records by role."""
+    settings = app.state.settings
+    beats = [one.model_dump(exclude={"last_heartbeat"}) for one in payloads]
+    saved = await asyncio.to_thread(storage.save_heartbeats, settings, beats, at)
+    set_active_productions(await asyncio.to_thread(storage_backlog.status_counts, settings))
+    return {record["agent_id"]: record for record in saved}
+
+
 async def agent_heartbeat_loop(app: FastAPI) -> None:
+    """Look every few seconds what the roles do, and tell the live pages each time.
+
+    A change is written at once. While nothing changes, which on most PCs is nearly always,
+    the same heartbeat is written only now and then, so that it does not go stale.
+    """
+    written: list[tuple[Any, ...]] = []
+    written_at = float("-inf")
     while True:
         try:
             if not AGENT_AUTOFILL_NON_POD_HEARTBEATS:
                 await asyncio.sleep(AGENT_HEARTBEAT_INTERVAL_SECONDS)
                 continue
 
-            from .main import _initialize_app_state  # lazy to avoid circular import
-
-            _initialize_app_state(app)
+            initialize_app_state(app)
             _, db_ready = await ensure_runtime_ready(app)
             if not db_ready:
                 await asyncio.sleep(AGENT_HEARTBEAT_INTERVAL_SECONDS)
                 continue
 
-            productions = await asyncio.to_thread(
-                storage_productions.list_productions,
-                app.state.settings,
-                limit=None,
-                summary=True,
-            )
-            set_active_productions(productions)
             runtime = {
                 "redis_ready": bool(getattr(app.state, "redis_ready", False)),
                 "db_ready": bool(getattr(app.state, "db_ready", False)),
                 "protocol_ready": bool(getattr(app.state, "protocol_ready", False)),
             }
-            jobs = await asyncio.to_thread(storage_jobs.running_jobs, app.state.settings)
+            jobs = await asyncio.to_thread(storage_job_views.running_jobs, app.state.settings)
             payloads = _build_non_pod_heartbeat_payloads(runtime=runtime, jobs=jobs)
+            at = datetime.now(UTC).isoformat()
+            now, seen = time.monotonic(), _looks_like(payloads)
+            records: dict[str, Any] = {}
+            if seen != written or now - written_at >= AGENT_HEARTBEAT_REFRESH_SECONDS:
+                records = await _save(app, payloads, at)
+                written, written_at = seen, now
             for payload in payloads:
-                await _upsert_agent_heartbeat(app, payload, emit_stream_event=True)
+                record = records.get(payload.agent_id) or payload.model_dump()
+                await _tell(app, {**record, "last_heartbeat": at})
         except asyncio.CancelledError:
             raise
         except Exception:

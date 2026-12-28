@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 from fastapi import FastAPI
 
-from shared_runtime import reference
+from shared_runtime import http_pool, reference
 from shared_runtime.version import build_info
 
 from . import settings
@@ -24,7 +24,8 @@ REDIS_ANSWER_SECONDS = 2.0
 async def _orchestrator_state() -> dict[str, bool]:
     """What the orchestrator last saw. It asks Redis and the database every two seconds."""
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        connections = http_pool.shared("health")
+        async with httpx.AsyncClient(timeout=8.0, transport=connections) as client:
             # /livez, not /health or /readyz: those wait for probes of object storage and
             # tracing, and this service's own health would inherit the delay. The
             # orchestrator's /readyz has the full list.

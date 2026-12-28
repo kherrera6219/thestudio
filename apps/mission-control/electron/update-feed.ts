@@ -85,32 +85,41 @@ function signedBy(payload: string, signatures: unknown, keys: UpdateKeys): boole
   );
 }
 
-/** `proven` is true only when one of `keys` signed exactly this notice. */
-export function readNotice(text: string, keys: UpdateKeys): { notice: UpdateNotice; proven: boolean } {
-  const broken = () => new NoticeRefused("The update notice cannot be read.");
-  let envelope: { format?: unknown; payload?: unknown; signatures?: unknown } | null;
-  let payload: Record<string, unknown> | null;
+const broken = () => new NoticeRefused("The update notice cannot be read.");
+
+type Envelope = { payload: string; signatures: unknown };
+
+function openEnvelope(text: string): { envelope: Envelope; payload: Record<string, unknown> } {
   try {
-    envelope = JSON.parse(text) as typeof envelope;
+    const envelope = JSON.parse(text) as { format?: unknown; payload?: unknown; signatures?: unknown } | null;
     if (envelope?.format !== 1 || typeof envelope.payload !== "string") throw broken();
-    payload = JSON.parse(Buffer.from(envelope.payload, "base64").toString("utf-8")) as typeof payload;
+    const payload = JSON.parse(Buffer.from(envelope.payload, "base64").toString("utf-8")) as Record<string, unknown> | null;
+    return { envelope: { payload: envelope.payload, signatures: envelope.signatures }, payload: payload ?? {} };
   } catch {
     throw broken();
   }
+}
+
+const isInstallerSize = (size: unknown): size is number =>
+  Number.isSafeInteger(size) && (size as number) > 0 && (size as number) <= MAX_INSTALLER_BYTES;
+
+const isDigest = (sha256: unknown): sha256 is string => typeof sha256 === "string" && /^[0-9a-f]{64}$/.test(sha256);
+
+function noticeOf({ product, channel, version, file, size, sha256, published_at: at }: Record<string, unknown>): UpdateNotice {
+  if (product !== PRODUCT || channel !== CHANNEL) throw new NoticeRefused("The update notice is for something else.");
+  if (typeof version !== "string" || !isStable(version)) throw new NoticeRefused("The update notice names no finished version.");
+  const installer = installerName(version);
+  if (file !== installer || !isInstallerSize(size) || !isDigest(sha256)) throw broken();
+  return { version, file: installer, size, sha256, publishedAt: typeof at === "string" ? at : "" };
+}
+
+/** `proven` is true only when one of `keys` signed exactly this notice. */
+export function readNotice(text: string, keys: UpdateKeys): { notice: UpdateNotice; proven: boolean } {
+  const { envelope, payload } = openEnvelope(text);
   // Before anything in it is believed.
-  const proven = signedBy(envelope.payload as string, envelope.signatures, keys);
+  const proven = signedBy(envelope.payload, envelope.signatures, keys);
   if (keys.length > 0 && !proven) {
     throw new NoticeRefused("The update notice is not signed by the maker of theStudio, so it is ignored.");
   }
-  const { product, channel, version, file, size, sha256, published_at: publishedAt } = payload ?? {};
-  if (product !== PRODUCT || channel !== CHANNEL) throw new NoticeRefused("The update notice is for something else.");
-  if (typeof version !== "string" || !isStable(version)) throw new NoticeRefused("The update notice names no finished version.");
-  if (
-    file !== installerName(version) ||
-    typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0 || size > MAX_INSTALLER_BYTES ||
-    typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)
-  ) {
-    throw broken();
-  }
-  return { notice: { version, file, size, sha256, publishedAt: typeof publishedAt === "string" ? publishedAt : "" }, proven };
+  return { notice: noticeOf(payload), proven };
 }

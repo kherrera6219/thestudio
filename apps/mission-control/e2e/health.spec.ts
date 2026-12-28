@@ -23,7 +23,6 @@ async function inDesktopApp(page: Page, start: Pc) {
       getAppVersion: async () => "2.4.0",
       onWindowStateChange: () => () => undefined,
       secondCopy: async () => null,
-      updateTray: () => undefined,
     };
     (window as unknown as { electronAPI: unknown }).electronAPI = known;
   });

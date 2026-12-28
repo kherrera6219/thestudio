@@ -22,6 +22,8 @@ platform_specs = importlib.import_module("orchestrator.studio.platform_specs")
 brief_mod = importlib.import_module("orchestrator.studio.brief")
 mp = importlib.import_module("orchestrator.studio.media_providers")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 spend = importlib.import_module("orchestrator.storage_spend")
 studio_narration = importlib.import_module("orchestrator.studio_narration")
 
@@ -145,8 +147,8 @@ def test_narration_pass_makes_each_line_once(db, storage, legal_clear, monkeypat
         None, title="Paper Boat", brief={**BRIEF, "narrator_voice": "Puck"}, target_runtime_s=90.0
     )["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=10, cost_cap_usd=40)
-    sp.replace_shot_plan(None, pid, _narrated_plan())
-    assert sp.get_shot_plan(None, pid)[0]["shots"][0]["narration"].startswith("Line 0")
+    storage_shots.replace_shot_plan(None, pid, _narrated_plan())
+    assert storage_shots.get_shot_plan(None, pid)[0]["shots"][0]["narration"].startswith("Line 0")
     provider = _Provider(cost=0.1)
     report = asyncio.run(
         studio_narration.run_narration(None, pid, {}, registry=_registry(provider))
@@ -155,7 +157,7 @@ def test_narration_pass_makes_each_line_once(db, storage, legal_clear, monkeypat
     assert report["voice"] == "Puck" and report["spent_usd"] == pytest.approx(0.3)
     voices = [r for r in provider.requests if r.kind is mp.MediaKind.VOICE]
     assert {r.options["voice"] for r in voices} == {"Puck"}
-    lines = sp.list_assets(None, pid, kind="voice")
+    lines = storage_assets.list_assets(None, pid, kind="voice")
     assert {a["shot_id"] for a in lines} == {"s0", "s1", "s2"}
     assert all(a["role"] == "narration" and a["metadata"]["text"] for a in lines)
     again = asyncio.run(
@@ -175,7 +177,7 @@ def test_narration_problems_are_reported(db, storage, legal_clear, monkeypatch) 
         kinds = frozenset({mp.MediaKind.VIDEO, mp.MediaKind.IMAGE})
 
     pid = _locked(db)
-    sp.replace_shot_plan(None, pid, _narrated_plan())
+    storage_shots.replace_shot_plan(None, pid, _narrated_plan())
     bare = asyncio.run(
         studio_narration.run_narration(None, pid, {}, registry=_registry(_VideoOnly()))
     )
@@ -201,7 +203,7 @@ def test_production_run_stops_when_narration_is_missing(db, storage, monkeypatch
     studio = _Studio({})
     monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
     pid = _locked(db)
-    sp.replace_shot_plan(None, pid, _narrated_plan())
+    storage_shots.replace_shot_plan(None, pid, _narrated_plan())
     report = asyncio.run(
         studio_qc.run_production(
             None, pid, {}, registry=_registry(_Provider(refuse=["Line 2"])), client=studio

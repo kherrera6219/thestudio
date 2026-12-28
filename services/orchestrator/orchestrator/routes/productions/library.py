@@ -10,10 +10,14 @@ from pydantic import BaseModel, Field
 
 from ... import (
     job_keeper,
+    readiness,
     sample_mode,
+    storage_assets,
     storage_audit,
     storage_benchmark,
+    storage_job_views,
     storage_jobs,
+    storage_shots,
     studio_benchmark,
     studio_storage,
 )
@@ -50,14 +54,12 @@ async def run_studio_benchmark(
     _: AuthContext = MUTATION_AUTH_DEP,
 ) -> Any:
     """Write and score the fixed test briefs, store the run, compare with the last one."""
-    import orchestrator.main as _main
-
     if sample_mode.active():
         raise HTTPException(
             status_code=409,
             detail="the studio is in sample mode, so there are no writing models to score",
         )
-    await _main._ensure_db_ready(request.app)
+    await readiness.ensure_db_ready(request.app)
     asked = {"label": payload.label, "briefs": payload.keys or "all"}
 
     async def score() -> dict[str, Any]:
@@ -93,7 +95,7 @@ async def list_studio_benchmarks(
     _: AuthContext = INTERNAL_AUTH_DEP,
 ) -> dict[str, Any]:
     """Recent benchmark runs, newest first, and how the last one that was started stands."""
-    job = await call(request, storage_jobs.last_benchmark)  # before the runs, as in get_shoot
+    job = await call(request, storage_job_views.last_benchmark)  # before the runs, as in get_shoot
     runs = await call(request, storage_benchmark.list_runs, limit=limit)
     last = job and {k: job[k] for k in ("status", "error", "started_at", "finished_at")}
     return {"runs": runs, "last_started": last}
@@ -113,10 +115,8 @@ async def cleanup_production_media(
     production is delivered or cancelled. Answers 409 instead of deleting while the
     storage settings have a mistake.
     """
-    import orchestrator.main as _main
-
     pid = route_id(production_id, "production_id")
-    await _main._ensure_db_ready(request.app)
+    await readiness.ensure_db_ready(request.app)
     hold = nullcontext() if payload.dry_run else holding(request.app, pid, "cleanup")
     try:
         async with hold:
@@ -143,13 +143,13 @@ async def get_production_bible(
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
     brief = directed_brief(production)
-    images = await call(request, sp.list_assets, pid, kind="image", limit=None)
+    images = await call(request, storage_assets.list_assets, pid, kind="image", limit=None)
     references = [
         a
         for a in images
         if a.get("role") in {"character_ref", "location_ref"} and not art.is_replaced(a)
     ]
-    plan = await call(request, sp.get_shot_plan, pid)
+    plan = await call(request, storage_shots.get_shot_plan, pid)
     return {
         "production_id": pid,
         **story_bible.build_bible(brief, references, plan=plan),
@@ -167,7 +167,7 @@ async def get_status_sheet(
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    progress = await call(request, sp.production_progress, pid)
+    progress = await call(request, storage_shots.production_progress, pid)
     return {"production_id": pid, **status_sheet.build_sheet(production, progress)}
 
 
@@ -182,7 +182,7 @@ async def get_creative_record(
     production = await call(request, sp.get_production, pid)
     if production is None:
         raise HTTPException(status_code=404, detail="production not found")
-    scenes = await call(request, sp.get_shot_plan, pid)
+    scenes = await call(request, storage_shots.get_shot_plan, pid)
     return {"production_id": pid, **creative_record.build_record(production, scenes)}
 
 
@@ -200,7 +200,7 @@ async def search_studio_references(
     A text search over what each reference was made from, not a visual search.
     With no query, the newest references (of the series, if given) come back.
     """
-    candidates = await call(request, sp.list_reference_assets, series=series.strip())
+    candidates = await call(request, storage_assets.list_reference_assets, series=series.strip())
     if q.strip():
         results = story_bible.search_references(q, candidates, kind=kind, limit=limit)
     else:

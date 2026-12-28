@@ -1,0 +1,528 @@
+/* What is well and what is not: badges, messages, empty states, small numbers. */
+
+.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.muted,
+.help-text {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.error-box {
+  margin: 0 0 10px;
+  border-radius: var(--radius-control);
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.error-box {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.connection-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 84px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 600;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.connection-chip.idle {
+  color: var(--ink-muted);
+  background: var(--bg-elevated);
+}
+
+.connection-chip.live {
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: var(--success);
+}
+
+.connection-chip.retrying {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: var(--warning);
+}
+
+.connection-chip.stale {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+.link-button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.stop-run > p:not(:empty) {
+  margin-bottom: 8px;
+}
+
+.inline-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-toggle input {
+  width: auto;
+}
+
+.shell-link-button {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.kpi-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.metric-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-elevated);
+  min-width: 0;
+  padding: 12px 16px;
+}
+
+.metric-card h3 {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.metric-card p {
+  margin: 8px 0 2px;
+  color: var(--ink);
+  font-family: var(--ts-font-display);
+  font-size: var(--ts-text-title);
+  font-weight: 600;
+}
+
+/* Tone overrides retain semantic color for non-neutral states */
+.metric-card.critical p { color: var(--danger); }
+.metric-card.healthy p  { color: var(--success); }
+.metric-card.warning p  { color: var(--warning); }
+
+.metric-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.metric-detail {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  margin-top: 6px;
+}
+
+.metric-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  margin-top: 4px;
+  flex: 0 0 auto;
+  background: var(--ink-dim);
+}
+
+/* 4E: color-not-alone — each tone has a distinct shape in addition to color */
+.metric-dot.healthy  { background: var(--success); border-radius: 999px; /* circle ✓ */ }
+.metric-dot.warning  { background: var(--warning); border-radius: 2px; transform: rotate(45deg); /* diamond ◆ */ }
+.metric-dot.critical { background: var(--danger);  border-radius: 2px; /* square ■ */ }
+.metric-dot.info     { background: var(--info);    border-radius: 999px; /* circle */ }
+
+.skeleton-line {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-control);
+  background: linear-gradient(90deg, var(--bg-elevated) 20%, var(--bg-surface) 50%, var(--bg-elevated) 80%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.3s ease-in-out infinite;
+}
+
+.skeleton-metric {
+  width: min(120px, 65%);
+  height: 1.45rem;
+  margin: 8px 0 2px;
+}
+
+.summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+.summary-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  overflow: hidden;
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  padding: 10px 0;
+}
+
+.summary-list li > span,
+.summary-list li > .connection-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summary-list li > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Whole sentences, so unlike .summary-list these wrap. */
+.persona-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  line-height: 1.5;
+}
+
+.persona-list strong {
+  text-transform: capitalize;
+}
+
+.shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.shortcut-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-elevated);
+  padding: 12px;
+  text-decoration: none;
+  color: var(--ink);
+  transition: border-color 150ms, background 150ms;
+}
+
+.shortcut-card:hover {
+  background: var(--bg-surface);
+  border-color: var(--accent);
+}
+
+.shortcut-card h3 {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+}
+
+.shortcut-card p {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  border-radius: 999px;
+  white-space: nowrap;
+  min-height: 24px;
+  padding: 2px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.status-badge-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+.status-badge.healthy {
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: transparent;
+}
+
+.status-badge.warning {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: transparent;
+}
+
+.status-badge.critical {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: transparent;
+}
+
+.status-badge.info {
+  color: var(--info);
+  background: var(--info-bg);
+  border-color: transparent;
+}
+
+.status-badge.neutral {
+  color: var(--ink-muted);
+  background: var(--bg-elevated);
+}
+
+.system-message {
+  margin: 0 0 12px;
+  border-radius: var(--radius-control);
+  padding: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--border);
+}
+
+.system-message-body {
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+}
+
+.system-message-action {
+  flex: 0 0 auto;
+}
+
+.system-message-action .shell-link-button {
+  white-space: nowrap;
+}
+
+.system-message.critical {
+  background: var(--danger-bg);
+  border-color: transparent;
+  color: var(--danger);
+}
+
+.system-message.warning {
+  background: var(--warning-bg);
+  border-color: transparent;
+  color: var(--warning);
+}
+
+.system-message.info {
+  background: var(--info-bg);
+  border-color: transparent;
+  color: var(--info);
+}
+
+.system-message.success {
+  background: var(--success-bg);
+  border-color: transparent;
+  color: var(--success);
+}
+
+.empty-state {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border);
+  background: transparent;
+}
+
+.empty-state.compact {
+  padding: 12px;
+}
+
+.empty-state-marker {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  flex: 0 0 auto;
+  background: var(--accent-soft);
+}
+
+.empty-state h3 {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+}
+
+.empty-state-copy {
+  min-width: 0;
+}
+
+.empty-state-action {
+  margin-top: 10px;
+}
+
+/* ── EmptyState variant system (Phase 2A) ──────────────────── */
+
+/* error — configuration failure, gateway down */
+.empty-state.error {
+  border: none;
+  border-left: 3px solid var(--danger);
+  background: var(--danger-bg);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.empty-state.error .empty-state-marker {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+.empty-state.error h3 { color: var(--danger); }
+
+/* locked — sequential step not yet unlocked */
+.empty-state.locked {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  background: transparent;
+  opacity: 0.75;
+}
+.empty-state.locked .empty-state-marker {
+  background: var(--bg-elevated);
+  border-color: var(--border);
+}
+.empty-state.locked h3 { color: var(--ink-muted); }
+
+/* empty — ready but no data yet */
+.empty-state.empty {
+  border-style: solid;
+}
+
+/* offline — requires live backend */
+.empty-state.offline {
+  border: none;
+  border-left: 3px solid var(--warning);
+  background: var(--warning-bg);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.empty-state.offline .empty-state-marker {
+  background: var(--warning-bg);
+  border-color: var(--warning);
+}
+.empty-state.offline h3 { color: var(--warning); }
+
+.filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.filter-tabs button {
+  background: var(--bg-elevated);
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  padding: 4px 12px;
+  color: var(--ink);
+}
+
+.filter-tabs button.active,
+.filter-tabs button:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+  border-color: var(--accent);
+}
+
+/* ── CopyId component ────────────────────────────────────────── */
+.copy-id-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.copy-id-text {
+  /* inherits .mono-id styles */
+}
+
+.copy-id-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: color 120ms, background 120ms;
+  min-height: unset; /* override the global button min-height */
+}
+
+.copy-id-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--ink);
+  transform: none;
+  box-shadow: none;
+}
+
+.copy-id-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* ── Refresh timestamp label ─────────────────────────────────── */
+.last-refreshed {
+  font-size: var(--text-xs, 0.6875rem);
+  color: var(--ink-muted);
+  font-weight: 400;
+  text-transform: none;
+}
+
+/* 4A: font-weight 600 boosts perceptual contrast for warning/danger inline text */
+
+/* ── Database retry button ───────────────────────────────────── */
+.db-card-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}

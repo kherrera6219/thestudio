@@ -18,6 +18,9 @@ shoot_plan = importlib.import_module("orchestrator.studio.shoot")
 brief_mod = importlib.import_module("orchestrator.studio.brief")
 spend = importlib.import_module("orchestrator.storage_spend")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_takes = importlib.import_module("orchestrator.storage_takes")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 engine = importlib.import_module("orchestrator.studio_shoot")
 references = importlib.import_module("orchestrator.studio_references")
 take_runner = importlib.import_module("orchestrator.studio_takes")
@@ -121,7 +124,7 @@ def _locked(db, cap: float = 40.0, **overrides) -> str:
     )
     pid = prod["production_id"]
     sp.lock_production_brief(None, pid, cost_estimate_usd=min(10, cap), cost_cap_usd=cap)
-    sp.replace_shot_plan(None, pid, _plan())
+    storage_shots.replace_shot_plan(None, pid, _plan())
     return pid
 
 
@@ -135,7 +138,7 @@ def test_reservations_hold_the_production_cap(db, monkeypatch) -> None:
     assert spend.release(None, first["reservation_id"])
     assert not spend.release(None, first["reservation_id"])
     second = spend.reserve(None, pid, 5)
-    asset = sp.record_asset(
+    asset = storage_assets.record_asset(
         None,
         pid,
         kind="image",
@@ -146,7 +149,7 @@ def test_reservations_hold_the_production_cap(db, monkeypatch) -> None:
     assert asset["cost_usd"] == 5.5
     assert sp.get_production(None, pid)["cost_actual_usd"] == pytest.approx(5.5)
     with pytest.raises(sp.pr.ProductionError):
-        sp.record_asset(
+        storage_assets.record_asset(
             None,
             pid,
             kind="image",
@@ -193,12 +196,12 @@ def test_reserve_guards(db, monkeypatch) -> None:
 
 def test_set_shot_status(db) -> None:
     pid = _locked(db)
-    sp.set_shot_status(None, pid, "s0", "generated")
-    assert sp.get_shot_plan(None, pid)[0]["shots"][0]["status"] == "generated"
+    storage_shots.set_shot_status(None, pid, "s0", "generated")
+    assert storage_shots.get_shot_plan(None, pid)[0]["shots"][0]["status"] == "generated"
     with pytest.raises(sp.pr.ProductionError):
-        sp.set_shot_status(None, pid, "s0", "weird")
+        storage_shots.set_shot_status(None, pid, "s0", "weird")
     with pytest.raises(LookupError):
-        sp.set_shot_status(None, pid, "nope", "generated")
+        storage_shots.set_shot_status(None, pid, "nope", "generated")
 
 
 # ---------------------------------------------------------------------------
@@ -302,9 +305,9 @@ def test_shoot_makes_references_then_clips(db, storage, legal_clear) -> None:
     assert production["status"] == "in_production"
     assert production["cost_actual_usd"] == pytest.approx(4 * 0.5 + 4 * 0.5)
     assert production["metadata"]["shoot"]["status"] == "complete"
-    plan = sp.get_shot_plan(None, pid)
+    plan = storage_shots.get_shot_plan(None, pid)
     assert {s["status"] for s in plan[0]["shots"]} == {"generated"}
-    takes = sp.list_takes(None, pid, "s2")
+    takes = storage_takes.list_takes(None, pid, "s2")
     assert [t["status"] for t in takes] == ["failed", "succeeded"] and takes[1]["asset_id"]
     assert spend.spend_summary(None)["open_jobs"] == 0
     # A second run finds the references and has nothing left to shoot.
@@ -320,7 +323,7 @@ def test_shoot_stops_at_the_cap(db, storage, legal_clear, monkeypatch) -> None:
     assert report["references_made"] == 4 and report["shots_generated"] == 2
     production = sp.get_production(None, pid)
     assert production["cost_actual_usd"] <= 3.3
-    statuses = [s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]]
+    statuses = [s["status"] for s in storage_shots.get_shot_plan(None, pid)[0]["shots"]]
     assert statuses.count("generated") == 2 and statuses.count("planned") == 2
 
 
@@ -354,7 +357,7 @@ def test_shoot_failures_and_decisions(db, storage, legal_clear) -> None:
     images = len([r for r in provider.requests if r.kind is mp.MediaKind.IMAGE])
     _shoot(pid, provider)
     assert len([r for r in provider.requests if r.kind is mp.MediaKind.IMAGE]) == images
-    statuses = {s["id"]: s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]}
+    statuses = {s["id"]: s["status"] for s in storage_shots.get_shot_plan(None, pid)[0]["shots"]}
     assert statuses == {"s0": "generated", "s1": "planned", "s2": "generated", "s3": "rejected"}
 
 
@@ -533,12 +536,12 @@ def test_shoot_routes_by_type_and_compares_models(db, storage, legal_clear, monk
     assert report["status"] == "complete", report
     assert report["shots_generated"] == 4 and report["shots_compared"] == 4
     assert report["takes_by_provider"] == {"gemini": 4, "xai": 4}
-    shots = {s["id"]: s for s in sp.get_shot_plan(None, pid)[0]["shots"]}
+    shots = {s["id"]: s for s in storage_shots.get_shot_plan(None, pid)[0]["shots"]}
     # s0 has dialogue, so Veo leads; the animation shots lead on Grok Imagine.
     assert shots["s0"]["metadata"]["route"]["provider"] == "gemini"
     assert shots["s1"]["metadata"]["route"]["provider"] == "xai"
     assert shots["s1"]["metadata"]["route"]["alternate"] == "gemini"
-    takes = sp.list_takes(None, pid, "s1")
+    takes = storage_takes.list_takes(None, pid, "s1")
     assert [t["provider"] for t in takes] == ["xai", "gemini"]
     assert all(t["metadata"]["compared"] for t in takes)
     assert all(r.provider == "xai" for r in grok.requests)
@@ -552,7 +555,7 @@ def test_shoot_fails_over_to_the_other_model(db, storage, legal_clear, monkeypat
     assert report["status"] == "complete", report
     assert report["shots_compared"] == 0
     assert {f["provider"] for f in report["failures"]} == {"xai"}
-    takes = sp.list_takes(None, pid, "s2")
+    takes = storage_takes.list_takes(None, pid, "s2")
     assert takes[-1]["provider"] == "gemini" and takes[-1]["status"] == "succeeded"
 
 
@@ -563,7 +566,7 @@ def test_a_refusing_alternate_is_only_a_loss(db, storage, legal_clear, monkeypat
     assert report["status"] == "complete", report
     assert report["decisions"] == []
     assert any("alternate refused" in f["error"] for f in report["failures"])
-    statuses = {s["id"]: s["status"] for s in sp.get_shot_plan(None, pid)[0]["shots"]}
+    statuses = {s["id"]: s["status"] for s in storage_shots.get_shot_plan(None, pid)[0]["shots"]}
     assert statuses["s1"] == "generated"
 
 

@@ -1,7 +1,7 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.10
+Document version: 2.11
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
@@ -36,9 +36,9 @@ theStudio Console now* and *Start theStudio when Windows starts (runs in the tra
 |---|---|
 | Check Docker Desktop | Detects Docker and WSL 2 and guides the user if either is missing. |
 | Prepare configuration | First run: the AI-provider key wizard, then a private `backend.env` with fresh 32-byte secrets. On Windows the API keys move to `backend.secrets`, encrypted with the Windows account. After an update: new settings are added and retired ones taken out, with a copy of the old files. Every run: TLS certificates, the image tag and release model defaults are refreshed without touching secrets or keys. |
-| Download studio images | Pulls the six theStudio images (`orchestrator`, `api-gateway`, `protocol-bus-mcp`, `dashboard`, `render-worker`, `mission-control`) unless images of the same build are on the PC; Compose pulls the data-service images on start. |
+| Download studio images | Pulls the five theStudio images (`orchestrator`, `api-gateway`, `protocol-bus-mcp`, `render-worker`, `mission-control`; `dashboard` too when `COMPOSE_PROFILES` in `backend.env` names it) unless images of the same build are on the PC; Compose pulls the data-service images on start. |
 | Start services | `docker compose up -d --no-build` as Compose project **`thestudio-app`**, so it never shares containers, volumes or networks with a developer checkout (`thestudio`) or with theFactory. |
-| Wait for services | Polls health until the stack is ready, then opens the console. |
+| Wait for services | Polls health until the stack is ready, removes the containers of optional services that an older version always ran (Jaeger and the status page) unless `COMPOSE_PROFILES` asks for them, then opens the console. |
 
 **After an update.** The app compares its version and git commit with the gateway's
 `GET /readyz` answer (`version`, `build`). Services of another version, of another commit when
@@ -158,7 +158,7 @@ copies are and what to do.
 | Stack contract shared by the app and the uninstaller (project name, compose arguments, image list, progress bands) | `apps/mission-control/electron/factory-stack.ts` |
 | Which services and images belong to this build of the app | `apps/mission-control/electron/stack-version.ts` |
 | Image fingerprints of a release | `deploy/image-manifest.json` (made by `scripts/image_manifest.py`), `apps/mission-control/electron/image-manifest.ts` |
-| Update of the services, and the way back | `apps/mission-control/electron/upgrade.ts` |
+| Update of the services, and the way back | `apps/mission-control/electron/upgrade.ts`, with `upgrade-steps.ts`, `upgrade-database.ts`, `upgrade-files.ts` and `upgrade-words.ts` |
 | Finding and checking a new version | `apps/mission-control/electron/updater.ts`, `update-feed.ts`; signed by `scripts/update_feed.mjs` |
 | Uninstall helper, run under plain Node (`ELECTRON_RUN_AS_NODE=1`) | `apps/mission-control/electron/maintenance.ts` |
 | Startup, tray, single instance, Start with Windows | `apps/mission-control/electron/main.ts`, `tray.ts` |
@@ -296,4 +296,5 @@ and tell people to install that version by hand.
 
 theFactory's installer history (decisions, verification record and the defects fixed
 while installing) is in
-[archive/factory-era/ELECTRON_INSTALLER_FACTORY_2026-12-12.md](archive/factory-era/ELECTRON_INSTALLER_FACTORY_2026-12-12.md).
+`docs/archive/factory-era/ELECTRON_INSTALLER_FACTORY_2026-12-12.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).

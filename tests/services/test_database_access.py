@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 from test_studio_productions import MIGRATION_DIR, _make, pg_dsn  # noqa: F401
 
 core = importlib.import_module("orchestrator.storage_core")
+database_setup = importlib.import_module("orchestrator.database_setup")
 access = importlib.import_module("orchestrator.database_access")
 migrations = importlib.import_module("orchestrator.migrations")
 backup = importlib.import_module("orchestrator.studio_backup")
@@ -81,7 +82,7 @@ def studio(pg_dsn, tmp_path_factory):
                 "VALUES ('m1', 'x', 'QUEUED', now())"
             )
             conn.execute(EVENT, ("e1",))
-        core.ensure_db_schema(settings)
+        database_setup.ensure_db_schema(settings)
         core.close_connection_pool()
         core.init_connection_pool(settings)
         yield SimpleNamespace(
@@ -191,7 +192,7 @@ def test_the_account_cannot_become_the_owner(studio, refused) -> None:
         f"ALTER TABLE productions OWNER TO {studio.app}",
     ):
         _run(studio.owner, given)
-    core.ensure_db_schema(studio.settings)
+    database_setup.ensure_db_schema(studio.settings)
     core.renew_connection_pool(studio.settings)
     for statement in (
         f"SET ROLE {owner}",
@@ -223,7 +224,7 @@ def test_tables_of_later_versions_are_covered(studio, refused, monkeypatch) -> N
     # Usable at once, and complete after the next start.
     with core.get_connection() as conn:
         conn.execute("INSERT INTO zz_later (note) VALUES ('a')")
-    core.ensure_db_schema(studio.settings)
+    database_setup.ensure_db_schema(studio.settings)
     with core.get_connection() as conn:
         conn.execute("UPDATE zz_later SET note = 'b'")
         conn.execute("DELETE FROM zz_later")
@@ -295,10 +296,10 @@ def test_a_start_that_breaks_off_changes_no_rights(studio, monkeypatch) -> None:
 
     monkeypatch.setattr(access, "_check", broken)
     with pytest.raises(RuntimeError, match="switched off"):
-        core.ensure_db_schema(studio.settings)
+        database_setup.ensure_db_schema(studio.settings)
     assert sp.get_production(None, "old")
     monkeypatch.undo()
-    core.ensure_db_schema(studio.settings)
+    database_setup.ensure_db_schema(studio.settings)
 
 
 def test_the_owners_password_for_both_accounts_is_warned_about(studio, caplog) -> None:

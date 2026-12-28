@@ -55,7 +55,7 @@ OIDC_ALLOWED_ALGORITHMS = [
 OIDC_LEEWAY_SECONDS = config.number("OIDC_LEEWAY_SECONDS")
 API_RATE_LIMIT_PER_MINUTE = config.integer("API_RATE_LIMIT_PER_MINUTE")
 # Safe (read-only) methods get their own, larger budget. Polling a dashboard is
-# not abuse, and counting it against the same allowance as mission creation let
+# not abuse, and counting it against the same allowance as creating a production let
 # a single open browser tab 429 every other client. Writes keep the tighter
 # limit above -- this separates the buckets, it does not relax the write one.
 API_READ_RATE_LIMIT_PER_MINUTE = config.integer(

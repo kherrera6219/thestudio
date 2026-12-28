@@ -61,14 +61,6 @@ export function UpdatesPanel({ title }: { title: string }) {
     key: `${inElectron} ${busy}`,
   });
 
-  const button = (action: UpdateAction, text: string, primary = false) => (
-    <button
-      type="button" className={primary ? "primary-button" : "secondary-button"} disabled={asking || busy}
-      onClick={() => void ask(action)}
-    >
-      {text}
-    </button>
-  );
   const problem = error ?? status?.error;
 
   return (
@@ -80,27 +72,8 @@ export function UpdatesPanel({ title }: { title: string }) {
       )}
       {status && (
         <>
-          <p className="help-text">
-            {status.release
-              ? "A release. Its services are checked by their fingerprints before they start."
-              : "Built on a PC from source. Its services are the ones that were built with it."}
-          </p>
-          <p aria-live="polite">
-            <StatusBadge tone={BADGES[status.state].tone}>{BADGES[status.state].text}</StatusBadge> {explain(status)}
-          </p>
-          <div aria-live="polite">
-            {problem && (
-              <SystemMessage tone={status.state === "failed" ? "critical" : "warning"} title="The update did not go on">
-                {problem}
-              </SystemMessage>
-            )}
-          </div>
-          <div className="inline-actions">
-            {status.state === "ready" && button("install", "Install", true)}
-            {status.state === "available" && status.canInstall && button("download", "Download", true)}
-            {status.newVersion && button("page", "See what is new")}
-            {status.state !== "ready" && button("check", "Check now")}
-          </div>
+          <UpdateState status={status} problem={problem} />
+          <UpdateActions status={status} disabled={asking || busy} onAsk={(action) => void ask(action)} />
           <label className="inline-toggle">
             <input
               type="checkbox" checked={status.check} disabled={asking}
@@ -115,5 +88,54 @@ export function UpdatesPanel({ title }: { title: string }) {
         </>
       )}
     </Panel>
+  );
+}
+
+function UpdateActions({
+  status,
+  disabled,
+  onAsk,
+}: {
+  status: UpdateStatus;
+  disabled: boolean;
+  onAsk: (action: UpdateAction) => void;
+}) {
+  const button = (action: UpdateAction, text: string, primary = false) => (
+    <button
+      type="button" className={primary ? "primary-button" : "secondary-button"} disabled={disabled}
+      onClick={() => onAsk(action)}
+    >
+      {text}
+    </button>
+  );
+  return (
+    <div className="inline-actions">
+      {status.state === "ready" && button("install", "Install", true)}
+      {status.state === "available" && status.canInstall && button("download", "Download", true)}
+      {status.newVersion && button("page", "See what is new")}
+      {status.state !== "ready" && button("check", "Check now")}
+    </div>
+  );
+}
+
+function UpdateState({ status, problem }: { status: UpdateStatus; problem: string | null | undefined }) {
+  return (
+    <>
+      <p className="help-text">
+        {status.release
+          ? "A release. Its services are checked by their fingerprints before they start."
+          : "Built on a PC from source. Its services are the ones that were built with it."}
+      </p>
+      <p aria-live="polite">
+        <StatusBadge tone={BADGES[status.state].tone}>{BADGES[status.state].text}</StatusBadge> {explain(status)}
+      </p>
+      <div aria-live="polite">
+        {problem && (
+          <SystemMessage tone={status.state === "failed" ? "critical" : "warning"} title="The update did not go on">
+            {problem}
+          </SystemMessage>
+        )}
+      </div>
+    </>
   );
 }

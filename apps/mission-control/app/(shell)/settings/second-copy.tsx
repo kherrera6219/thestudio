@@ -92,61 +92,8 @@ export function SecondCopy({ onBroughtBack }: { onBroughtBack: () => void }) {
               the backups are not locked with a password.
             </p>
           )}
-          <div aria-live="polite">
-            {status.error && (
-              <SystemMessage tone="critical" title="The second copy did not work">
-                {status.error}
-              </SystemMessage>
-            )}
-            {status.overdueDays > 0 && status.folder && !busy && (
-              <SystemMessage tone="warning" title={`No second copy for ${status.overdueDays} days`}>
-                {status.state === "away" ? "Plug in the drive, or choose another place." : "If this PC fails, newer work is lost."}
-              </SystemMessage>
-            )}
-            {status.overdueDays > 0 && !status.folder && !status.declined && (
-              <SystemMessage
-                tone="info"
-                title="A second copy keeps your films safe if this PC fails"
-                action={
-                  <button type="button" className="secondary-button" onClick={() => void ask("decline")}>
-                    No, thanks
-                  </button>
-                }
-              >
-                It takes one click to choose a place. The studio does the rest.
-              </SystemMessage>
-            )}
-            {status.broughtBack !== null && !busy && (
-              <SystemMessage tone="success" title={`${backups(status.broughtBack)} copied to this PC`}>
-                Choose one in the list above to restore it.
-              </SystemMessage>
-            )}
-          </div>
-          <div className="inline-actions">
-            <button type="button" className="secondary-button" disabled={busy} onClick={() => void ask("choose")}>
-              {status.folder ? "Choose another place" : "Choose a place"}
-            </button>
-            {status.folder && (
-              <>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  disabled={busy || status.state === "away"}
-                  onClick={() => void ask("copy")}
-                >
-                  Copy now
-                </button>
-                {status.onlyThere > 0 && (
-                  <button type="button" className="secondary-button" disabled={busy} onClick={() => void ask("bring_back")}>
-                    Bring {backups(status.onlyThere)} to this PC
-                  </button>
-                )}
-                <button type="button" className="secondary-button" onClick={() => void stop()}>
-                  Stop
-                </button>
-              </>
-            )}
-          </div>
+          <CopyNews status={status} busy={busy} onDecline={() => void ask("decline")} />
+          <CopyActions status={status} busy={busy} onAsk={(action) => void ask(action)} onStop={() => void stop()} />
         </>
       )}
       {error && (
@@ -155,5 +102,88 @@ export function SecondCopy({ onBroughtBack }: { onBroughtBack: () => void }) {
         </SystemMessage>
       )}
     </section>
+  );
+}
+
+function CopyNews({
+  status,
+  busy,
+  onDecline,
+}: {
+  status: BackupMirrorStatus;
+  busy: boolean;
+  onDecline: () => void;
+}) {
+  return (
+    <div aria-live="polite">
+      {status.error && (
+        <SystemMessage tone="critical" title="The second copy did not work">
+          {status.error}
+        </SystemMessage>
+      )}
+      {status.overdueDays > 0 && status.folder && !busy && (
+        <SystemMessage tone="warning" title={`No second copy for ${status.overdueDays} days`}>
+          {status.state === "away" ? "Plug in the drive, or choose another place." : "If this PC fails, newer work is lost."}
+        </SystemMessage>
+      )}
+      {status.overdueDays > 0 && !status.folder && !status.declined && (
+        <SystemMessage
+          tone="info"
+          title="A second copy keeps your films safe if this PC fails"
+          action={
+            <button type="button" className="secondary-button" onClick={onDecline}>
+              No, thanks
+            </button>
+          }
+        >
+          It takes one click to choose a place. The studio does the rest.
+        </SystemMessage>
+      )}
+      {status.broughtBack !== null && !busy && (
+        <SystemMessage tone="success" title={`${backups(status.broughtBack)} copied to this PC`}>
+          Choose one in the list above to restore it.
+        </SystemMessage>
+      )}
+    </div>
+  );
+}
+
+function CopyActions({
+  status,
+  busy,
+  onAsk,
+  onStop,
+}: {
+  status: BackupMirrorStatus;
+  busy: boolean;
+  onAsk: (action: SecondCopyAction) => void;
+  onStop: () => void;
+}) {
+  return (
+    <div className="inline-actions">
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => onAsk("choose")}>
+        {status.folder ? "Choose another place" : "Choose a place"}
+      </button>
+      {status.folder && (
+        <>
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={busy || status.state === "away"}
+            onClick={() => onAsk("copy")}
+          >
+            Copy now
+          </button>
+          {status.onlyThere > 0 && (
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => onAsk("bring_back")}>
+              Bring {backups(status.onlyThere)} to this PC
+            </button>
+          )}
+          <button type="button" className="secondary-button" onClick={onStop}>
+            Stop
+          </button>
+        </>
+      )}
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.16
+Document version: 2.17
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -59,11 +59,11 @@ Protocol bus MCP (:8202) ◄─► Redis streams
 | `orchestrator` | 8201 → 8001 | `hgr-network`, `render-net` |
 | `render-worker` | none | `render-net` only (`internal: true`, no route out) |
 | `protocol-bus-mcp` | 8202 → 8090 | `hgr-network` |
-| `dashboard` | 8280 → 8080 | `hgr-network` |
+| `dashboard` (optional, profile `dashboard`) | 8280 → 8080 | `hgr-network` |
 | `postgres`, `pgbouncer` | 5533 → 5432, 5534 → 5432 | `hgr-network` |
 | `redis` | 6480 → 6380 (TLS) | `hgr-network` |
 | `object-store` (SeaweedFS) | 9100 → 9000 | `hgr-network` |
-| `jaeger` | 16786 → 16686, 4417/4418 → OTLP | `hgr-network` |
+| `jaeger` (optional, profile `tracing`) | 16786 → 16686, 4417/4418 → OTLP | `hgr-network` |
 
 All host ports bind to `127.0.0.1` by default. Only the console and the gateway are open in
 the base file, and so in the installed app and production; the other ports above come from
@@ -92,14 +92,29 @@ the orchestrator keeps the answers (`idempotency.py`).
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V029`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V030`), publishes the film
 playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Four
 background tasks run for its life: the runtime self-heal loop, the job keeper
 (`job_keeper.py`), the agent heartbeat loop (`heartbeat_service.py`) and the protocol bus consumer. Routes: `routes/productions/`
-(the studio), `routes/operations.py` (agents, alerts, events, summary) and
-`routes/internal.py` (heartbeats, maintenance, prompt registry). Details:
+(the studio), `routes/operations.py` (agents, alerts, events, summary),
+`routes/internal.py` (heartbeats, maintenance, prompt registry) and `routes/probes.py` (health). Details:
 [ORCHESTRATOR_MAIN.md](ORCHESTRATOR_MAIN.md).
+
+#### Layers
+
+Each layer uses only itself and the ones below it. `tests/test_layers.py` fails otherwise.
+
+| Layer | Modules |
+|---|---|
+| `main` | `main.py`: builds the app |
+| `routes` | `routes/`: what a request may ask for, and who may ask |
+| `studio` | `studio_*`, `job_keeper.py`, `readiness.py`, `heartbeat_service.py`, `database_setup.py`, `backup_*`: what the studio does |
+| `storage` | `storage_*`, `database_access.py`, `migrations.py`, `object_store.py`, `idempotency.py`, `auth.py` |
+| `base` | `studio/` (the rules), `llm_delegation/`, settings, metrics, the message bus; no database |
+
+Below all of them is `shared_runtime`, which imports no service. Services never import each other;
+they talk over HTTP.
 
 ### Render worker (`services/render-worker`)
 
@@ -119,7 +134,8 @@ pressure. See [PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md).
 
 ### Dashboard (`services/dashboard`)
 
-A small read-only status page on 8280.
+A small read-only status page on 8280 from before the console had its Health page. It runs only
+with `COMPOSE_PROFILES=dashboard`.
 
 ### Console (`apps/mission-control`)
 
@@ -150,7 +166,7 @@ network.
 | `rights.py` | Legal and Clearances: phrase screen, model review bound to a digest of the text, lock blockers |
 | `cost.py` | Rates (`STUDIO_RATES_JSON`), runtime and shot-list estimates, the budget gate |
 | `script.py` | Script drafting and review rules, runtime fitting, storyboard prompts, narration lines |
-| `shots.py`, `scheduling.py` | Scenes and shots, and the waves shots can run in |
+| `shots.py` | Scenes and shots, and their length against the brief |
 | `shoot.py` | Job planning for the shoot, references, redo budget |
 | `routing.py` | Which video model gets which shot (`STUDIO_VIDEO_ROUTES`), alternate takes (`STUDIO_COMPARE_TAKES`) |
 | `qc.py` | Creative QC scoring and redo decisions |
@@ -176,9 +192,9 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
 (reference review), `studio_final.py` (finished-cut review), `studio_writing.py` (script, review, rights), `studio_generation.py`
 (one generation call, prompt screening, refusals), `studio_shoot.py` (the shoot, with
 `studio_references.py`, `studio_takes.py` and `studio_jobs.py`),
-`studio_qc.py` (QC, redos and the whole production run), `studio_narration.py`,
-`studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (render, review,
-act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`.
+`studio_qc.py` (QC, redos and the whole production run, with `studio_shot_review.py`), `studio_narration.py`,
+`studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (the masters, with
+`render_client.py` and `studio_media.py`), `studio_screening.py` (review, act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`.
 
 ## A production, end to end
 
@@ -246,7 +262,8 @@ V017 benchmark runs, V018 the film playbooks, V019 text spending without a produ
 V020 spend records that outlive their production, V021 when a paid job was sent, V022 the
 running jobs, V023 the requests to stop them, V025 the activity log, V026 the trash and the list
 of productions deleted for good, V027 the state of the upkeep, V028 the answers kept for
-repeated requests, and V029 the reference number of each job.
+repeated requests, V029 the reference number of each job, and V030
+the indexes that a large library needs.
 Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 
@@ -299,6 +316,8 @@ structured JSON logs to Loki. See [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.m
 The mission pipeline (intake, Mission Flow v2, LangGraph), the sandbox runner and sandbox
 images, the pod workers, audit worker and agent runtime, the 43 software agents, language
 specialists, repo import and Milvus are gone (build-out PRs 10a to 10e). Some names remain
-in code and configuration (`apps/mission-control`, `FACTORY_IMAGE_TAG`, `FactoryError`,
-`hgr-network` and the unused mission tables). The factory-era
-documents are in [`archive/factory-era/`](archive/factory-era/README.md).
+in code and configuration, because they hold a person's data or an installed app knows them
+(`FACTORY_IMAGE_TAG`, `FactoryError`, `hgr-network`, the unused mission tables). The full list, with
+reasons, is in `tests/test_old_names.py`; any other old name fails it. The factory-era
+documents are in `docs/archive/factory-era/`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).

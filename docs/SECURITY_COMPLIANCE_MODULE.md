@@ -1,7 +1,7 @@
 # Security and Compliance Controls
 
 Document number: TS-7.02
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, security reviewers, and auditors
@@ -10,7 +10,8 @@ theFactory's `security_compliance.py` scanned generated **code** for secrets and
 APIs before a mission could complete, and its sandbox ran that code in locked-down
 containers. Both were removed with the software pipeline: theStudio generates media, not
 code. theFactory's description is archived at
-[archive/factory-era/SECURITY_COMPLIANCE_MODULE.md](archive/factory-era/SECURITY_COMPLIANCE_MODULE.md).
+`docs/archive/factory-era/SECURITY_COMPLIANCE_MODULE.md`
+in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 This document lists the controls that gate a production instead.
 
 ## Content controls
@@ -39,7 +40,7 @@ This document lists the controls that gate a production instead.
 | Control | Where |
 |---|---|
 | API key roles (`read`, `mutate`, `admin`, `internal`) and OIDC | `api_gateway/auth.py`, `orchestrator/auth.py`, [ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) |
-| Encrypted vault for provider keys | `apps/mission-control/app/lib/server/vault.ts` |
+| Encrypted vault for provider keys | `apps/mission-control/app/lib/server/vault.ts`, `vault/` |
 | PII redaction, secret scan and prompt-injection screen on text calls | [LLM_SAFETY_AND_DOCUMENT_PARSER.md](LLM_SAFETY_AND_DOCUMENT_PARSER.md) |
 | Render worker on an internal-only network with its own key and input size limit | `deploy/docker-compose.yaml` (`render-net`), `services/render-worker/` |
 | Non-root containers, `cap_drop: [ALL]`, `no-new-privileges` | [COMPOSE_ENVIRONMENT_PROFILES.md](COMPOSE_ENVIRONMENT_PROFILES.md) |

@@ -13,6 +13,7 @@ import time
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.routing import compile_path
 
 from shared_runtime import api_error_answers, api_errors, environments, recent_errors
@@ -61,7 +62,9 @@ def _client_pseudonym(request: Request) -> str:
     return hmac.new(key, message, hashlib.sha256).hexdigest()[:16]
 
 
-async def request_metrics_and_audit(request: Request, call_next):
+async def request_metrics_and_audit(
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
     """Count every request and write one audit line for it, also when it is refused.
 
     The line holds no body, no key and no query value. ``duration_ms`` runs until the answer
@@ -107,7 +110,9 @@ async def request_metrics_and_audit(request: Request, call_next):
         )
 
 
-async def security_hardening_headers(request: Request, call_next):
+async def security_hardening_headers(
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
     """Inject high-integrity enterprise security headers (OWASP 2026)."""
     response = await call_next(request)
 
@@ -169,7 +174,7 @@ async def auth_failure_metrics_handler(request: Request, exc: Exception) -> Resp
     return await api_error_answers.http_error(request, exc)
 
 
-async def security_and_rate_limit(request: Request, call_next):
+async def security_and_rate_limit(request: Request, call_next: RequestResponseEndpoint) -> Response:
     response: Response
     rate_limit_headers: dict[str, str] = {}
     path = request.url.path

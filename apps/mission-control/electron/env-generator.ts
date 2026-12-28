@@ -70,7 +70,7 @@ export type LlmProviderKeys = {
 /** Reads the bundled .env.example, substitutes every CHANGE_ME_* placeholder
  * with a generated (or, for LLM keys, operator-supplied) value, and writes
  * the result to outputEnvPath. Desktop startup adds the private TLS
- * mount paths to this file with upsertEnvValues (see main.ts). */
+ * mount paths to this file with upsertEnvValues (see backend-settings.ts). */
 export function generateEnvFile(options: {
   templatePath: string;
   outputEnvPath: string;
@@ -80,9 +80,30 @@ export function generateEnvFile(options: {
   fs.writeFileSync(options.outputEnvPath, renderEnv(template, options.llmKeys), { mode: 0o600 });
 }
 
+/** The provider that has a key; Gemini when none has. */
+function firstProvider({ gemini, openai, anthropic }: LlmProviderKeys): string {
+  if (gemini) return "gemini";
+  if (openai) return "openai";
+  return anthropic ? "anthropic" : "gemini";
+}
+
 /** The template with fresh secrets and the given AI provider keys filled in. */
 export function renderEnv(template: string, llmKeys: LlmProviderKeys): string {
   const secretValues = new Map<string, string>();
+  const secretOf = (key: string): string => {
+    // An unrecognized CHANGE_ME var gets a value of its own, keyed by its
+    // name, rather than silently staying a placeholder.
+    const family = SECRET_FAMILY_BY_VAR[key] || key;
+    const value = secretValues.get(family) ?? randomHex(SECRET_BYTES);
+    secretValues.set(family, value);
+    return value;
+  };
+  const given: Record<string, string | undefined> = {
+    GEMINI_API_KEY: llmKeys.gemini,
+    OPENAI_API_KEY: llmKeys.openai,
+    ANTHROPIC_API_KEY: llmKeys.anthropic,
+    LLM_PROVIDER: firstProvider(llmKeys),
+  };
 
   const lines = template.split("\n").map((line) => {
     const eqIndex = line.indexOf("=");
@@ -90,51 +111,13 @@ export function renderEnv(template: string, llmKeys: LlmProviderKeys): string {
       return line;
     }
     const key = line.slice(0, eqIndex).trim();
-
     if (line.includes("CHANGE_ME")) {
-      const family = SECRET_FAMILY_BY_VAR[key];
-      if (!family) {
-        // Unrecognized CHANGE_ME var -- generate a unique value keyed by
-        // the var name itself rather than silently leaving a placeholder.
-        const value = secretValues.get(key) ?? randomHex(SECRET_BYTES);
-        secretValues.set(key, value);
-        // Bounded to letters/digits/underscore/plus so this stops at the
-      // placeholder token itself instead of greedily consuming the rest of
-      // a connection-string line (e.g. REDIS_URL's trailing @redis:6380/0).
-      return line.replace(/CHANGE_ME[A-Za-z0-9_+]*/, value);
-      }
-      let value = secretValues.get(family);
-      if (!value) {
-        value = randomHex(SECRET_BYTES);
-        secretValues.set(family, value);
-      }
       // Bounded to letters/digits/underscore/plus so this stops at the
       // placeholder token itself instead of greedily consuming the rest of
       // a connection-string line (e.g. REDIS_URL's trailing @redis:6380/0).
-      return line.replace(/CHANGE_ME[A-Za-z0-9_+]*/, value);
+      return line.replace(/CHANGE_ME[A-Za-z0-9_+]*/, secretOf(key));
     }
-
-    if (key === "GEMINI_API_KEY" && llmKeys.gemini) {
-      return `GEMINI_API_KEY=${llmKeys.gemini}`;
-    }
-    if (key === "OPENAI_API_KEY" && llmKeys.openai) {
-      return `OPENAI_API_KEY=${llmKeys.openai}`;
-    }
-    if (key === "ANTHROPIC_API_KEY" && llmKeys.anthropic) {
-      return `ANTHROPIC_API_KEY=${llmKeys.anthropic}`;
-    }
-    if (key === "LLM_PROVIDER") {
-      const provider = llmKeys.gemini
-        ? "gemini"
-        : llmKeys.openai
-          ? "openai"
-          : llmKeys.anthropic
-            ? "anthropic"
-            : "gemini";
-      return `LLM_PROVIDER=${provider}`;
-    }
-
-    return line;
+    return given[key] ? `${key}=${given[key]}` : line;
   });
 
   return lines.join("\n");

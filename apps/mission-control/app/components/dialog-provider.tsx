@@ -3,6 +3,8 @@
 import { createContext, useContext, useId, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { useDialogFocus } from "../lib/use-dialog-focus";
+
 interface ConfirmOptions {
   title: string;
   message: string;
@@ -26,9 +28,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const [resolveRef, setResolveRef] = useState<((value: boolean) => void) | null>(null);
 
   const dialogTitleId = useId();
+  const messageId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const confirm = (opts: ConfirmOptions): Promise<boolean> => {
     setOptions(opts);
@@ -43,32 +45,17 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     resolveRef?.(value);
   };
 
-  // Focus management: trap focus in dialog while open, restore on close.
+  useDialogFocus(isOpen, dialogRef, confirmButtonRef);
   useEffect(() => {
     if (!isOpen) return undefined;
-
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    confirmButtonRef.current?.focus();
-
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
         handleClose(false);
-      } else if (event.key === "Tab") {
-        const buttons = [...(dialogRef.current?.querySelectorAll("button") ?? [])];
-        const leaving = event.shiftKey ? buttons[0] : buttons.at(-1);
-        if (document.activeElement === leaving || !dialogRef.current?.contains(document.activeElement)) {
-          event.preventDefault();
-          (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
-        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      previousFocusRef.current?.focus();
-    };
+    return () => window.removeEventListener("keydown", onKeyDown);
     // handleClose is stable across renders; isOpen is the dependency that matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -89,11 +76,12 @@ export function DialogProvider({ children }: { children: ReactNode }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby={dialogTitleId}
+            aria-describedby={messageId}
             className="confirm-dialog"
           >
             <div className="confirm-dialog-body">
               <h3 id={dialogTitleId}>{options.title}</h3>
-              <p>{options.message}</p>
+              <p id={messageId}>{options.message}</p>
             </div>
             <div className="confirm-dialog-actions">
               <button

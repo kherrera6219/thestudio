@@ -49,14 +49,11 @@ def load(settings: Settings) -> dict[str, dict[str, Any]]:
         return {row[0]: _row(row) for row in cur.fetchall()}
 
 
-def due(settings: Settings, task: str) -> bool:
-    """Whether a task may run now. It is asked again, under a lock, by ``take``."""
+def resting(settings: Settings) -> set[str]:
+    """The tasks that need not run yet. ``take`` asks again, under a lock."""
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT 1 FROM studio_upkeep WHERE task = %s AND next_try_at > clock_timestamp()",
-            (task,),
-        )
-        return cur.fetchone() is None
+        cur.execute("SELECT task FROM studio_upkeep WHERE next_try_at > clock_timestamp()")
+        return {str(row[0]) for row in cur.fetchall()}
 
 
 def take(cur: Any, task: str, *, anyway: bool = False) -> bool:

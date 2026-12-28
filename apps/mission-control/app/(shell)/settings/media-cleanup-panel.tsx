@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useConfirm } from "../../components/dialog-provider";
 import { Panel } from "../../components/panel";
 import { SystemMessage } from "../../components/status";
+import { TechnicalName } from "../../components/technical-name";
 import {
   chooseMediaCleanup,
   errorWords,
@@ -20,6 +21,12 @@ import { useLoadData } from "../../lib/use-load-data";
 const files = (count: number) => `${count} ${count === 1 ? "file" : "files"}`;
 const plain = (text: string) => text.replaceAll("_", " ");
 
+/** The number of days that was typed, and whether it is one the studio takes. */
+function daysOf(text: string): { days: number; valid: boolean } {
+  const days = /^\d{1,4}$/.test(text.trim()) ? Number(text) : NaN;
+  return { days, valid: days >= 1 && days <= 3650 };
+}
+
 /** Delete by itself what finished films no longer use. Off until the person switches it on. */
 export function MediaCleanupPanel({ title }: { title: string }) {
   const [saved, setSaved] = useState<MediaCleanupChoice | null>(null);
@@ -31,8 +38,7 @@ export function MediaCleanupPanel({ title }: { title: string }) {
   const confirm = useConfirm();
 
   const text = typed ?? String(saved?.days ?? 30);
-  const days = /^\d{1,4}$/.test(text.trim()) ? Number(text) : NaN;
-  const valid = days >= 1 && days <= 3650;
+  const { days, valid } = daysOf(text);
   // A list for another number of days would promise the wrong files.
   const shown = preview?.days === days ? preview : null;
 
@@ -97,45 +103,16 @@ export function MediaCleanupPanel({ title }: { title: string }) {
             />
             Clean up finished films automatically
           </label>
-          <div className="inline-actions">
-            <label htmlFor="cleanup-days">Days after delivery</label>
-            <input
-              id="cleanup-days"
-              className="cleanup-days"
-              type="text"
-              inputMode="numeric"
-              value={text}
-              aria-invalid={!valid}
-              aria-describedby={valid ? undefined : "cleanup-days-problem"}
-              onChange={(event) => setTyped(event.target.value)}
-            />
-            <button
-              type="button"
-              className="secondary-button"
-              disabled={busy || !valid}
-              onClick={() => void attempt(async () => setPreview(await previewMediaCleanup(days)))}
-            >
-              Show what would be deleted
-            </button>
-            {saved.enabled && days !== saved.days && (
-              <button type="button" className="secondary-button" disabled={busy || !valid} onClick={() => void switchOn()}>
-                Save
-              </button>
-            )}
-          </div>
-          {!valid && (
-            <p id="cleanup-days-problem" className="help-text" role="alert">
-              Enter a whole number of days from 1 to 3650.
-            </p>
-          )}
-          {saved.enabled && task && (
-            <p className="help-text">
-              {task.last_ok_at
-                ? `Last clean-up on ${formatDateTime(task.last_ok_at)}: ${files(Number(task.result?.deleted ?? 0))} deleted. `
-                : "Nothing has been deleted yet. "}
-              {task.next_run_at && `The next one runs after ${formatDateTime(task.next_run_at)}.`}
-            </p>
-          )}
+          <DaysForm
+            text={text}
+            valid={valid}
+            busy={busy}
+            changed={saved.enabled && days !== saved.days}
+            onType={setTyped}
+            onPreview={() => void attempt(async () => setPreview(await previewMediaCleanup(days)))}
+            onSave={() => void switchOn()}
+          />
+          {saved.enabled && task && <LastRun task={task} />}
           {shown && <Preview list={shown} />}
         </>
       )}
@@ -145,6 +122,72 @@ export function MediaCleanupPanel({ title }: { title: string }) {
         </SystemMessage>
       )}
     </Panel>
+  );
+}
+
+function DaysForm({
+  text,
+  valid,
+  busy,
+  changed,
+  onType,
+  onPreview,
+  onSave,
+}: {
+  text: string;
+  valid: boolean;
+  busy: boolean;
+  /** Another number than the one that is in use. */
+  changed: boolean;
+  onType: (text: string) => void;
+  onPreview: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <>
+      <div className="inline-actions">
+        <label htmlFor="cleanup-days">Days after delivery</label>
+        <input
+          id="cleanup-days"
+          className="cleanup-days"
+          type="text"
+          inputMode="numeric"
+          value={text}
+          aria-invalid={!valid}
+          aria-describedby={valid ? undefined : "cleanup-days-problem"}
+          onChange={(event) => onType(event.target.value)}
+        />
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={busy || !valid}
+          onClick={onPreview}
+        >
+          Show what would be deleted
+        </button>
+        {changed && (
+          <button type="button" className="secondary-button" disabled={busy || !valid} onClick={onSave}>
+            Save
+          </button>
+        )}
+      </div>
+      {!valid && (
+        <p id="cleanup-days-problem" className="help-text" role="alert">
+          Enter a whole number of days from 1 to 3650.
+        </p>
+      )}
+    </>
+  );
+}
+
+function LastRun({ task }: { task: UpkeepTask }) {
+  return (
+    <p className="help-text">
+      {task.last_ok_at
+        ? `Last clean-up on ${formatDateTime(task.last_ok_at)}: ${files(Number(task.result?.deleted ?? 0))} deleted. `
+        : "Nothing has been deleted yet. "}
+      {task.next_run_at && `The next one runs after ${formatDateTime(task.next_run_at)}.`}
+    </p>
   );
 }
 
@@ -185,7 +228,7 @@ function Preview({ list }: { list: MediaCleanupPreview }) {
                   <td>{film.title}</td>
                   <td>
                     {plain(file.kind)}
-                    {file.shot_id ? `, shot ${file.shot_id}` : ""} <span className="mono-id">{file.asset_id}</span>
+                    {file.shot_id ? `, shot ${file.shot_id}` : ""} <TechnicalName code={file.asset_id} />
                   </td>
                   <td>{plain(file.reason)}</td>
                   <td>{formatFileSize(file.bytes)}</td>

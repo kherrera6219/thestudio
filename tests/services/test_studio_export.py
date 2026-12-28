@@ -25,6 +25,8 @@ export = importlib.import_module("orchestrator.studio_export")
 main = importlib.import_module("orchestrator.main")
 object_store = importlib.import_module("orchestrator.object_store")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 spend = importlib.import_module("orchestrator.storage_spend")
 
 SETTINGS = SimpleNamespace(object_storage_enabled=True)
@@ -48,13 +50,13 @@ def store(monkeypatch):
 
 def _film(store, title: str = "Paper Boat") -> str:
     pid = _make(None, title=title)["production_id"]
-    sp.replace_shot_plan(None, pid, _plan())
+    storage_shots.replace_shot_plan(None, pid, _plan())
     sp.lock_production_brief(None, pid, cost_estimate_usd=16, cost_cap_usd=25)
 
     def put(name: str, body: bytes, **record) -> None:
         key = f"productions/{pid}/{name}"
         store[key] = body
-        sp.record_asset(None, pid, uri=f"s3://studio/{key}", **record)
+        storage_assets.record_asset(None, pid, uri=f"s3://studio/{key}", **record)
 
     put("master/old.mp4", b"first cut", kind="master", role="youtube", mime_type="video/mp4")
     store[f"productions/{pid}/provenance/m.json"] = b'{"made": "by AI"}'

@@ -9015,7 +9015,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null when tracing is off.",
+            "description": "Null when tracing is off or not installed.",
             "title": "Jaeger Ready"
           },
           "object_storage_ready": {

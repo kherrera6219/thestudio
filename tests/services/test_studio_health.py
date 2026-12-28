@@ -230,7 +230,7 @@ def _ask(client, monkeypatch, **away) -> dict[str, Any]:
     async def ready(_app: Any) -> tuple[bool, bool]:
         return True, True
 
-    monkeypatch.setattr("orchestrator.main.ensure_runtime_ready", ready)
+    monkeypatch.setattr("orchestrator.readiness.ensure_runtime_ready", ready)
     monkeypatch.setattr(proxy, "get_internal", passed)
     monkeypatch.setattr("api_gateway.auth.require_operator_access", lambda **_kwargs: None)
     gateway = importlib.import_module("api_gateway.main").app

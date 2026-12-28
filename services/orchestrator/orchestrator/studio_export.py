@@ -23,7 +23,15 @@ from typing import Any, Final
 
 from shared_runtime.version import VERSION
 
-from . import object_store, sample_mode, storage_audit, storage_spend, studio_files
+from . import (
+    object_store,
+    sample_mode,
+    storage_assets,
+    storage_audit,
+    storage_shots,
+    storage_spend,
+    studio_files,
+)
 from . import storage_productions as sp
 from .settings import Settings
 from .studio import creative_record
@@ -101,7 +109,7 @@ def _plain(text: Any) -> str:
 
 def _media(settings: Settings, production_id: str) -> list[Media]:
     files: list[Media] = []
-    masters = sp.list_assets(settings, production_id, kind="master", limit=None)
+    masters = storage_assets.list_assets(settings, production_id, kind="master", limit=None)
     for master in _newest_per_role(masters):
         role = safe_name(_plain(master["role"]), "film")
         extension = _EXTENSIONS.get(str(master.get("mime_type")), "mp4")
@@ -109,11 +117,11 @@ def _media(settings: Settings, production_id: str) -> list[Media]:
         record = (master.get("metadata") or {}).get("provenance") or {}
         if uri := str(record.get("manifest_uri") or ""):
             files.append(Media(f"Provenance/{role}.json", uri, "how the cut was made"))
-    captions = sp.list_assets(settings, production_id, kind="caption", limit=None)
+    captions = storage_assets.list_assets(settings, production_id, kind="caption", limit=None)
     for caption in _newest_per_role(captions):
         role = safe_name(_plain(caption["role"]), "film")
         files.append(Media(f"Captions/{role}.srt", str(caption["uri"]), "captions"))
-    images = sp.list_assets(settings, production_id, kind="image", limit=None)
+    images = storage_assets.list_assets(settings, production_id, kind="image", limit=None)
     for thumbnail in _newest_per_role(a for a in images if a.get("role") == "thumbnail"):
         extension = _EXTENSIONS.get(str(thumbnail.get("mime_type")), "png")
         files.append(Media(f"Thumbnail.{extension}", str(thumbnail["uri"]), "thumbnail"))
@@ -174,7 +182,7 @@ def prepare(settings: Settings, production_id: str) -> Export:
     production = sp.get_production(settings, production_id)
     if production is None:
         raise LookupError("production not found")
-    scenes = sp.get_shot_plan(settings, production_id)
+    scenes = storage_shots.get_shot_plan(settings, production_id)
     costs = storage_spend.production_costs(settings, production_id)
     charged = sum(row["charged"] for row in costs)
     cap = production["cost_cap_usd"]

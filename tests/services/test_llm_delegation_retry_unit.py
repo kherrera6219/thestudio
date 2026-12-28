@@ -45,7 +45,7 @@ def test_post_with_retry_retries_rate_limits(monkeypatch) -> None:
     monkeypatch.setattr(
         llm_delegation.httpx,
         "AsyncClient",
-        lambda timeout: _ResponseContext(responses),
+        lambda timeout, **_: _ResponseContext(responses),
     )
 
     async def _sleep(delay: float) -> None:
@@ -78,7 +78,7 @@ def test_post_with_retry_returns_last_rate_limit_response_when_retries_exhausted
     monkeypatch.setattr(
         llm_delegation.httpx,
         "AsyncClient",
-        lambda timeout: _ResponseContext(responses),
+        lambda timeout, **_: _ResponseContext(responses),
     )
 
     async def _sleep(_delay: float) -> None:
@@ -124,7 +124,7 @@ class _RaisingContext:
 def _run_post(monkeypatch, exc: Exception) -> tuple[object, list[int]]:
     calls: list[int] = []
     monkeypatch.setattr(
-        llm_delegation.httpx, "AsyncClient", lambda timeout: _RaisingContext(exc, calls)
+        llm_delegation.httpx, "AsyncClient", lambda timeout, **_: _RaisingContext(exc, calls)
     )
 
     async def _sleep(delay: float) -> None:
@@ -179,7 +179,7 @@ def test_post_with_retry_does_not_retry_an_exhausted_account_quota(monkeypatch) 
     message = "Your project has exceeded its monthly spending cap. Please go to AI Studio."
     responses = [_quota_response(message)]
     monkeypatch.setattr(
-        llm_delegation.httpx, "AsyncClient", lambda timeout: _ResponseContext(responses)
+        llm_delegation.httpx, "AsyncClient", lambda timeout, **_: _ResponseContext(responses)
     )
 
     async def _no_sleep(_delay: float) -> None:

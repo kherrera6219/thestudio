@@ -1,7 +1,7 @@
 # Compose Environment Profiles
 
 Document number: TS-5.04
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and release engineers
@@ -22,6 +22,20 @@ production.
 | `deploy/docker-compose.prod.yaml` | Production overlay |
 | `deploy/docker-compose.installer.yaml` | Used by the Windows desktop app: pulls prebuilt `thestudio-*` images instead of building; run as project `thestudio-app` |
 | `deploy/docker-compose.monitoring.yaml` | Prometheus, Grafana, Loki, Alertmanager; joins the app network |
+
+## Optional services
+
+| Profile | Service | What for |
+|---|---|---|
+| `tracing` | `jaeger` | How long each step of a request took ([TRACING.md](TRACING.md)) |
+| `dashboard` | `dashboard` | The plain status page from before the console's Health page |
+
+They run only when `COMPOSE_PROFILES` in `.env` names them, such as
+`COMPOSE_PROFILES=tracing,dashboard`. That is the same for every overlay, so a server that uses
+Jaeger needs the line. Without it the studio is complete, and the services drop their traces. Compose
+does not remove a container whose profile was switched off:
+`docker compose ... --profile tracing --profile dashboard rm --stop --force jaeger dashboard`.
+The desktop app does that by itself.
 
 ## Commands
 

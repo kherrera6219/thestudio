@@ -11,7 +11,7 @@ What "preserving" means here, because it is the whole point of the tool:
   destination under the *same* mode and retain-until date, never a shorter one;
 * an object under legal hold keeps its legal hold;
 * the copy is verified by SHA-256 against the source bytes (and against the
-  ``payload-sha256`` metadata ``put_audit_report`` records, when present).
+  ``payload-sha256`` metadata of older records, when present).
 
 Refusals are loud. A source object that is locked cannot be copied into a
 destination bucket without Object Lock, so the tool refuses to start rather than

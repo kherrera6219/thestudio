@@ -13,9 +13,9 @@ from __future__ import annotations
 from typing import Any, Final
 
 from ..settings_report import SettingsReport
+from . import files, studio
 from . import operations as ops
 from . import productions as prod
-from . import studio
 from .common import ErrorAnswer, ErrorInfo, RunStarted, StepStarted
 
 __all__ = [
@@ -51,19 +51,19 @@ ANSWERS: Final[dict[str, Any]] = {
     f"POST {_ONE}/produce": RunStarted,
     f"GET {_ONE}/produce": prod.RunState,
     f"POST {_ONE}/stop": prod.StopAccepted,
-    f"GET {_ONE}/masters": prod.Masters,
-    f"GET {_ONE}/masters/{{asset_id}}/provenance": prod.MasterProvenance,
+    f"GET {_ONE}/masters": files.Masters,
+    f"GET {_ONE}/masters/{{asset_id}}/provenance": files.MasterProvenance,
     f"POST {_ONE}/review": prod.Production,
     f"GET {_ONE}/acts": prod.ActScreenings,
     f"POST {_ONE}/acts/{{act}}/review": prod.ReviewedProduction,
     f"GET {_ONE}/changes": prod.ChangeState,
     f"POST {_ONE}/changes": prod.ChangeState,
     f"POST {_ONE}/apply-changes": prod.ChangesStarted,
-    f"GET {_ONE}/assets": prod.AssetPage,
-    f"POST {_ONE}/cleanup": prod.CleanupReport,
-    f"GET {_ONE}/bible": prod.StoryBible,
-    f"GET {_ONE}/status-sheet": prod.StatusSheet,
-    f"GET {_ONE}/creative-record": prod.CreativeRecord,
+    f"GET {_ONE}/assets": files.AssetPage,
+    f"POST {_ONE}/cleanup": files.CleanupReport,
+    f"GET {_ONE}/bible": files.StoryBible,
+    f"GET {_ONE}/status-sheet": files.StatusSheet,
+    f"GET {_ONE}/creative-record": files.CreativeRecord,
     # The studio
     "GET /v1/studio/spend": studio.Spend,
     "GET /v1/studio/providers": studio.Providers,

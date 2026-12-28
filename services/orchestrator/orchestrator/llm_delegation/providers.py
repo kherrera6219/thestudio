@@ -57,7 +57,7 @@ def check_user_input(text: str, call_context: str) -> bool:
 
     Returns True when the fragment is safe to embed in an outbound prompt, and
     False when it should be blocked. Apply this to untrusted free-text
-    (mission/operator description, file content, chat messages) BEFORE it is
+    (the person's description, file content, chat messages) BEFORE it is
     interpolated into a prompt — never to system-authored prompt scaffolding,
     which legitimately contains agent IDs and instruction phrasing.
 

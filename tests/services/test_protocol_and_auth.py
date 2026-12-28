@@ -12,13 +12,10 @@ sys.path.insert(0, str(ROOT / "services" / "api-gateway"))
 sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 
 orchestrator_auth = importlib.import_module("orchestrator.auth")
-orchestrator_models = importlib.import_module("orchestrator.models")
 orchestrator_protocol = importlib.import_module("orchestrator.protocol")
 orchestrator_settings = importlib.import_module("orchestrator.settings")
 
 require_roles = orchestrator_auth.require_roles
-MissionRecord = orchestrator_models.MissionRecord
-MissionState = orchestrator_models.MissionState
 EnvelopeValidator = orchestrator_protocol.EnvelopeValidator
 OrchestratorProtocolError = orchestrator_protocol.ProtocolValidationError
 Settings = orchestrator_settings.Settings
@@ -33,14 +30,8 @@ def _make_settings() -> Settings:
     return Settings(
         redis_url="redis://redis:6379/0",
         postgres_url="postgresql://postgres:postgres@postgres:5432/ulr",
-        intake_stream="missions.intake",
         state_stream="missions.state",
         max_stream_len=1000,
-        consumer_group="orchestrator",
-        consumer_name="orchestrator-test",
-        intake_topic="intake.feature_contract.created",
-        default_priority="NORMAL",
-        producer_name="orchestrator",
         event_schema_path=root / "schemas" / "event.envelope.schema.json",
         topics_path=root / "protocol" / "topics.yaml",
         admin_api_key="admin-key",
@@ -55,20 +46,6 @@ def _with_settings_overrides(**overrides) -> Settings:
     return Settings(**{**base.__dict__, **overrides})
 
 
-def test_orchestrator_envelope_builder_uses_allowed_topic() -> None:
-    validator = EnvelopeValidator.load(_make_settings())
-    mission = MissionRecord(
-        mission_id="mission-1",
-        prompt="Generate API",
-        requested_target_language="python",
-        metadata={},
-        state=MissionState.running,
-        created_at="2026-02-28T00:00:00+00:00",
-    )
-    envelope = validator.build_state_envelope(mission, "MISSION_RUNNING")
-    assert envelope["topic"] == "fusion.requested"
-
-
 def test_orchestrator_envelope_validator_rejects_unknown_topic() -> None:
     validator = EnvelopeValidator.load(_make_settings())
     envelope = {
@@ -76,8 +53,8 @@ def test_orchestrator_envelope_validator_rejects_unknown_topic() -> None:
         "topic": "not.in.catalog",
         "timestamp": "2026-02-28T00:00:00+00:00",
         "producer": "test",
-        "correlation_id": "mission-1",
-        "payload_ref": "registry://missions/mission-1",
+        "correlation_id": "agent-1",
+        "payload_ref": "registry://agents/agent-1",
         "schema": "test.v1",
         "priority": "NORMAL",
     }
@@ -145,52 +122,16 @@ def test_orchestrator_envelope_load_rejects_empty_topics(tmp_path: Path) -> None
         )
 
 
-def test_parse_intake_envelope_paths() -> None:
-    validator = EnvelopeValidator.load(_make_settings())
-
-    built = validator.parse_intake_envelope({}, {"mission_id": "mission-1"})
-    assert built["correlation_id"] == "mission-1"
-    assert built["topic"] == validator.settings.intake_topic
-    assert built["payload_ref"] == "registry://missions/mission-1/intake"
-
-    # Verify W3C traceparent and tracestate propagation
-    built_traced = validator.parse_intake_envelope(
-        {
-            "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
-            "tracestate": "congo=t61rcWkgMzE",
-        },
-        {"mission_id": "mission-1-traced"},
-    )
-    assert built_traced["traceparent"] == "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
-    assert built_traced["tracestate"] == "congo=t61rcWkgMzE"
-
-    embedded = {
-        "event_id": "evt-embedded",
-        "topic": validator.settings.intake_topic,
-        "timestamp": "2026-03-01T00:00:00+00:00",
-        "producer": "api-gateway",
-        "correlation_id": "mission-2",
-        "payload_ref": "registry://missions/mission-2/intake",
-        "schema": "missions.intake.v1",
-        "priority": "NORMAL",
-    }
-    parsed = validator.parse_intake_envelope({"envelope": json.dumps(embedded)}, {})
-    assert parsed == embedded
-
-    with pytest.raises(OrchestratorProtocolError):
-        validator.parse_intake_envelope({}, {})
-
-
 def test_orchestrator_envelope_validator_failure_branches() -> None:
     validator = EnvelopeValidator.load(_make_settings())
     envelope = {
         "event_id": "evt-1",
-        "topic": "intake.feature_contract.created",
+        "topic": "agent.state.changed",
         "timestamp": "2026-03-01T00:00:00+00:00",
-        "producer": "api-gateway",
-        "correlation_id": "mission-1",
-        "payload_ref": "registry://missions/mission-1/intake",
-        "schema": "missions.intake.v1",
+        "producer": "orchestrator",
+        "correlation_id": "agent-1",
+        "payload_ref": "registry://agents/agent-1/state",
+        "schema": "agent.state.v1",
         "priority": "NORMAL",
     }
 
@@ -251,18 +192,18 @@ def test_orchestrator_envelope_validator_allows_unknown_when_schema_allows(tmp_p
         ),
         encoding="utf-8",
     )
-    topics_path.write_text("- intake.feature_contract.created\n", encoding="utf-8")
+    topics_path.write_text("- agent.state.changed\n", encoding="utf-8")
     validator = EnvelopeValidator.load(
         _with_settings_overrides(event_schema_path=schema_path, topics_path=topics_path)
     )
     envelope = {
         "event_id": "evt-1",
-        "topic": "intake.feature_contract.created",
+        "topic": "agent.state.changed",
         "timestamp": "2026-03-01T00:00:00+00:00",
-        "producer": "api-gateway",
-        "correlation_id": "mission-1",
-        "payload_ref": "registry://missions/mission-1/intake",
-        "schema": "missions.intake.v1",
+        "producer": "orchestrator",
+        "correlation_id": "agent-1",
+        "payload_ref": "registry://agents/agent-1/state",
+        "schema": "agent.state.v1",
         "priority": "NORMAL",
         "extra_field": "allowed",
     }
@@ -273,19 +214,19 @@ def test_orchestrator_envelope_validator_rejects_non_string_field() -> None:
     validator = EnvelopeValidator.load(_make_settings())
     envelope = {
         "event_id": 123,
-        "topic": "intake.feature_contract.created",
+        "topic": "agent.state.changed",
         "timestamp": "2026-03-01T00:00:00+00:00",
-        "producer": "api-gateway",
-        "correlation_id": "mission-1",
-        "payload_ref": "registry://missions/mission-1/intake",
-        "schema": "missions.intake.v1",
+        "producer": "orchestrator",
+        "correlation_id": "agent-1",
+        "payload_ref": "registry://agents/agent-1/state",
+        "schema": "agent.state.v1",
         "priority": "NORMAL",
     }
     with pytest.raises(OrchestratorProtocolError):
         validator.validate(envelope)
 
 
-def test_settings_roles_and_state_topics(monkeypatch) -> None:
+def test_settings_give_each_key_its_roles() -> None:
     settings = _with_settings_overrides(
         admin_api_key="",
         internal_service_api_key="",
@@ -293,15 +234,3 @@ def test_settings_roles_and_state_topics(monkeypatch) -> None:
         extra_api_keys="invalid;operator-key=mutate,read;blank-key=;",
     )
     assert settings.api_key_roles == {"operator-key": {"mutate", "read"}}
-
-    monkeypatch.setenv("STATE_TOPIC_RUNNING", "topic.running")
-    monkeypatch.setenv("STATE_TOPIC_VERIFIED", "topic.verified")
-    monkeypatch.setenv("STATE_TOPIC_COMPLETE", "topic.complete")
-    monkeypatch.setenv("STATE_TOPIC_FAILED", "topic.failed")
-    monkeypatch.setenv("STATE_TOPIC_QUEUED", "topic.queued")
-
-    assert settings.topic_for_state("RUNNING") == "topic.running"
-    assert settings.topic_for_state("VERIFIED") == "topic.verified"
-    assert settings.topic_for_state("COMPLETE") == "topic.complete"
-    assert settings.topic_for_state("FAILED") == "topic.failed"
-    assert settings.topic_for_state("UNKNOWN") == "topic.queued"

@@ -21,7 +21,7 @@ def _payload(**overrides):
         "base_url": "http://localhost:8100",
         "readiness_endpoints": ["http://localhost:8100/readyz", "http://localhost:8101/readyz"],
         "readiness_failure_counts_by_endpoint": {},
-        "mission_error_samples": [],
+        "request_error_samples": [],
         "readiness_failure_samples": [],
         "recovery_probe": {"passed": True, "polls": 3},
         "failure_injection": {"configured": False, "executed": False},
@@ -69,3 +69,16 @@ def test_verify_reliability_evidence_rejects_failed_unless_allowed(tmp_path: Pat
         require_passed=False,
     )
     assert result["passed"] is False
+
+
+def test_a_record_from_before_the_rename_still_passes(tmp_path: Path) -> None:
+    evidence_file = tmp_path / "reliability.json"
+    payload = _payload()
+    payload["mission_error_samples"] = payload.pop("request_error_samples")
+    _write_json(evidence_file, payload)
+    assert verify_reliability_evidence.verify_reliability_evidence(evidence_file=evidence_file)
+
+    del payload["mission_error_samples"]
+    _write_json(evidence_file, payload)
+    with pytest.raises(RuntimeError, match="request_error_samples"):
+        verify_reliability_evidence.verify_reliability_evidence(evidence_file=evidence_file)

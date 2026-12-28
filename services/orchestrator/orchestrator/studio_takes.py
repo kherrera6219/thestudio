@@ -19,13 +19,14 @@ from shared_runtime import config
 
 from . import (
     job_stop,
+    storage_shots,
     storage_spend,
+    storage_takes,
     studio_generation,
     studio_jobs,
     studio_references,
     work_pools,
 )
-from . import storage_productions as sp
 from .studio import routing
 from .studio import shoot as plan
 from .studio.direction import directed_brief
@@ -176,7 +177,7 @@ class TakeRunner:
         if shot is None:
             return
         await asyncio.to_thread(
-            sp.merge_shot_metadata,
+            storage_shots.merge_shot_metadata,
             self._settings,
             self._production_id,
             shot.shot_id,
@@ -200,7 +201,7 @@ class TakeRunner:
 
     async def _set_status(self, shot_id: str, status: str) -> None:
         await asyncio.to_thread(
-            sp.set_shot_status, self._settings, self._production_id, shot_id, status
+            storage_shots.set_shot_status, self._settings, self._production_id, shot_id, status
         )
 
     async def _prepare(self, raw: dict[str, Any]) -> _Shot | None:
@@ -309,7 +310,7 @@ class TakeRunner:
             raise
         await asyncio.to_thread(
             functools.partial(
-                sp.update_take,
+                storage_takes.update_take,
                 self._settings,
                 self._production_id,
                 take["take_id"],
@@ -347,7 +348,7 @@ class TakeRunner:
     async def _start_take(self, shot: _Shot, provider: str, attempt: int) -> dict[str, Any]:
         take = await asyncio.to_thread(
             functools.partial(
-                sp.record_take,
+                storage_takes.record_take,
                 self._settings,
                 self._production_id,
                 shot.shot_id,
@@ -369,7 +370,7 @@ class TakeRunner:
     async def _fail_take(self, take: dict[str, Any], note: str) -> None:
         await asyncio.to_thread(
             functools.partial(
-                sp.update_take,
+                storage_takes.update_take,
                 self._settings,
                 self._production_id,
                 take["take_id"],

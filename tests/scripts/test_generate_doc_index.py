@@ -46,7 +46,7 @@ def _repo(tmp_path: Path) -> Path:
     _write(tmp_path / "docs" / "DOCUMENTATION_INDEX.md", INDEX_TEXT)
     _write(tmp_path / "docs" / "ARCH.md", _doc("Architecture", "2.01"))
     _write(tmp_path / "SECURITY.md", _doc("Security", "7.01"))
-    _write(tmp_path / "docs" / "archive" / "OLD.md", "# Old\n")
+    _write(tmp_path / "docs" / "evidence" / "OLD.md", "# Old\n")
     _write(tmp_path / "docs" / "REPOSITORY_BUILD_MAP_2026-12-21.md", "# Map\n")
     _write(
         tmp_path / "docs" / "DOCUMENT_HISTORY.md",
@@ -128,3 +128,17 @@ def test_apply_index_requires_markers() -> None:
 
 def test_repository_documents_pass_the_check() -> None:
     assert doc_index.check(ROOT) == []
+
+
+def test_the_tree_holds_only_current_documents(tmp_path: Path) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "validate_documentation", ROOT / "scripts" / "validate_documentation.py"
+    )
+    assert spec is not None and spec.loader is not None
+    validator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(validator)
+    assert validator.validate_size() == []
+    assert not (ROOT / "docs" / "archive").exists()
+    for number in range(validator.MOST_FILES):
+        (tmp_path / f"{number}.md").write_text("old")
+    assert "delete what is no longer true" in validator.validate_size(tmp_path)[0]

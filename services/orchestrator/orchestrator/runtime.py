@@ -4,9 +4,6 @@
 ``app.state.redis_ready`` and ``app.state.db_ready``. Requests read those and never wait
 for a check. The database counts as ready once its schema is applied (once per process,
 ``app.state.schema_ready``) and for as long as it answers.
-
-theStudio build-out PR 10 removed the software-factory mission intake stream and its
-lifecycle engine; productions run through ``routes/productions/`` instead.
 """
 
 from __future__ import annotations
@@ -17,7 +14,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from . import storage, storage_audit, storage_knowledge
+from . import database_setup, storage_audit, storage_knowledge
 from .database_probe import DatabaseProbe
 from .migrations import MigrationRefused
 from .orchestrator_metrics import DEPENDENCY_READY
@@ -77,7 +74,7 @@ async def _ask_database(app: FastAPI) -> None:
     settings: Settings = app.state.settings
     if not getattr(app.state, "schema_ready", False):
         # As long as it takes: a first start copies the data before it updates it.
-        await asyncio.to_thread(storage.ensure_db_schema, settings)
+        await asyncio.to_thread(database_setup.ensure_db_schema, settings)
         app.state.schema_ready = True
     probe = getattr(app.state, "db_probe", None)
     if probe is None:

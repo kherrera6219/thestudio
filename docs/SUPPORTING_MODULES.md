@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.14
+Document version: 2.15
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -13,19 +13,33 @@ The orchestrator modules outside the studio layer and storage. The studio layer 
 
 ## `migrations.py` and `migrations/`
 
-Plain SQL migrations, `V001_…sql` to `V029_…sql`, applied in version order at startup by
-`apply_migrations(settings, connect=…)` (called from `storage_core.ensure_db_schema`):
+Plain SQL migrations, `V001_…sql` to `V030_…sql`, applied in version order at startup by
+`apply_migrations(settings, connect=…, copy_first=…)` (called from `database_setup.ensure_db_schema`):
 
 1. Connect straight to PostgreSQL (`MIGRATION_POSTGRES_URL`), not through PgBouncer.
 2. Take advisory lock `12345678` so concurrent boots wait for each other.
 3. Refuse to start if an applied script's checksum has changed, or if the database has a
    version above the newest one shipped (it was made by a newer theStudio).
 4. If the database already has versions and some are new, back it up
-   (`studio_backup.before_update`). Without that backup nothing is changed.
+   (`copy_first`, which is `studio_backup.before_update`). Without that backup nothing is changed.
 5. Apply each new script and record its checksum in one transaction. A script may not hold
    statements that cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY`.
 
 To add one: create the next `V0NN_description.sql`. Never edit an applied file.
+
+## `shared_runtime/http_pool.py`: connections that are used again
+
+`shared(name)` gives the transport of a named pool, one per event loop: `studio` and `files` in the
+gateway, `render-worker`, `protocol-bus`, `writing-models`, `gemini-media`, `xai-video` and
+`sound-effects` in the orchestrator. Each call still has an `httpx.AsyncClient` of its own around it,
+with its own time limits, headers and cookies, so nothing leaks from one call to the next. A
+connection rests for at most 4 seconds, because our servers close theirs after 5.
+
+A kept connection can be closed just as a request goes out. A GET or HEAD is then sent once more. For
+everything else the caller gets `ConnectionWasClosed`: the request may have arrived, so whether to
+repeat it is for the spend rules to decide, never for the pool.
+
+`shared_runtime/trace_export.py` sends traces when a collector is there and drops them quietly when not.
 
 ## `auth.py` and `routes/_deps.py`
 
@@ -60,6 +74,12 @@ key. Names and fingerprints of keys: `shared_runtime/audit_identity.py`. Rate li
   `StopRequested` is a `BaseException`: `except Exception` cannot mistake it for a failure.
 - `work_pools.py`: the threads for database calls, media files and maintenance.
 
+## `boot.py`, `readiness.py`, `alerts.py`
+
+- `boot.py`: logging, the check of all settings, and `SETTINGS`, once per process.
+- `readiness.py`: `app.state`, whether the stores answer, and the 503 while the database is away.
+- `alerts.py`: the operational alerts from what is wrong right now, and what a person has seen.
+
 ## `heartbeat_service.py`
 
 The heartbeat loop and per-role state and workload. See
@@ -80,14 +100,14 @@ Versioned prompt assets, if any are added (theStudio ships none), loaded at star
 ## `object_store.py`
 
 S3 client for media and evidence: put and get with content digests, path-style URLs for
-SeaweedFS, Object Lock retention and legal hold where the bucket supports it, and
+SeaweedFS, a bucket with Object Lock where the store supports it, and
 `object_lock_ready()` for health. See [OBJECT_STORE_MIGRATION.md](OBJECT_STORE_MIGRATION.md).
 
 ## `protocol.py`, `protocol_bus_producer.py`, `protocol_bus_consumer.py`, `protocol_bus_emissions.py`
 
-Envelope building and validation against `schemas/event.envelope.schema.json`, posting
+Validation of event envelopes against `schemas/event.envelope.schema.json`, posting
 typed messages to the protocol bus, the consumer that tails lanes for the orchestrator, and
-the markers that tell telemetry emissions apart from load-bearing messages. See
+the mark on a message that is only a report. See
 [PROTOCOL_ENVELOPES.md](PROTOCOL_ENVELOPES.md).
 
 ## `storage_knowledge.py` and `studio_context.py`
@@ -96,8 +116,9 @@ The film playbooks in PostgreSQL (`publish`, `search`), and the step that puts t
 sheet and matching guides ahead of a role's prompt. See
 [KNOWLEDGE_LAKE_AND_EMBEDDINGS.md](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md).
 
-## `studio_backup.py`
+## `studio_backup.py`, `backup_database.py`, `backup_files.py`
 
+`backup_database.py` copies the tables out and in, `backup_files.py` holds the shared media pool.
 Behind `/internal/maintenance/backup`, `/backups` and `/restore`, and the console's
 **Settings → Backups**. A backup (format 2) is a folder with a manifest and one file per table;
 its media files are in `media-pool`, stored once under their SHA-256 and shared by all backups.

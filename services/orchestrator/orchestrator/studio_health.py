@@ -25,12 +25,14 @@ from shared_runtime.version import VERSION
 
 from . import (
     job_keeper,
+    readiness,
+    render_client,
+    storage_job_views,
     storage_jobs,
     storage_spend,
     storage_upkeep,
     studio_backup,
     studio_maintenance,
-    studio_render,
 )
 from .protocol_bus_producer import fetch_lane_activity
 
@@ -135,12 +137,10 @@ async def _part(
 
 
 async def _services(settings: Any, *, redis_ready: bool, db_ready: bool) -> list[Item]:
-    import orchestrator.main as main
-
     media, tracing, bus, (worker, worker_version) = await asyncio.gather(
-        main.probe_object_storage(settings),
-        main.probe_jaeger_ready(),
-        main._run_bounded_probe(
+        readiness.probe_object_storage(settings),
+        readiness.probe_jaeger_ready(),
+        readiness.run_bounded_probe(
             "message bus",
             functools.partial(fetch_lane_activity, settings=settings, timeout=ANSWER_S),
             timeout_seconds=ANSWER_S,
@@ -179,8 +179,8 @@ async def _services(settings: Any, *, redis_ready: bool, db_ready: bool) -> list
 
 async def _worker() -> tuple[bool, str]:
     try:
-        return True, await studio_render.default_client().version(ANSWER_S)
-    except studio_render.RenderUnavailable, ValueError:
+        return True, await render_client.default_client().version(ANSWER_S)
+    except render_client.RenderUnavailable, ValueError:
         return False, ""
 
 
@@ -292,7 +292,7 @@ def _restore_test(task: Item, now: datetime) -> Item:
 
 
 def _jobs(settings: Any) -> list[Item]:
-    rows = storage_jobs.needing_attention(settings, failed=FAILED_LATELY, long=VERY_LONG)
+    rows = storage_job_views.needing_attention(settings, failed=FAILED_LATELY, long=VERY_LONG)
     if not rows:
         return [item("jobs", "jobs", "ok", "No work is stuck or failed", "Nothing to do.")]
     return [_job(row) for row in rows]

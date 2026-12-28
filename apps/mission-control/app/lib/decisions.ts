@@ -1,4 +1,6 @@
 import { formatFileSize } from "./format";
+import { keyName, settingName } from "./names";
+import { plainName } from "./producer";
 import { usd } from "./studio";
 import type { ApiSchemas } from "./types/api";
 
@@ -34,94 +36,73 @@ export function original(entry: Decision): Decision {
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 const money = (value: unknown): string => (typeof value === "number" ? usd(value) : "$0.00");
 
+type Detail = Decision["detail"];
+
+const workOf = (detail: Detail): string => WORK[text(detail.work)] ?? "Work";
+
+function workStarted(detail: Detail): string {
+  const cap = typeof detail.cap_usd === "number" ? ` under a ${usd(detail.cap_usd)} cap` : "";
+  return `${workOf(detail)} ${detail.carry_on ? "carried on" : "started"}${cap}`;
+}
+
+function productionDeleted(detail: Detail): string {
+  if (detail.came_with_backup) return "Production removed again after a restore";
+  const after = typeof detail.after_days === "number" ? ` after ${detail.after_days} days in the trash` : "";
+  return `Production deleted for good${after}`;
+}
+
+const keyChange = (how: string) => (detail: Detail) =>
+  `${KEY_CHANGES[text(detail.change)] ?? "Changing the key"} (${keyName(text(detail.slot))}): ${how}`;
+
+/** The sentence of each kind of decision. */
+const WORDS: Record<string, string | ((detail: Detail) => string)> = {
+  brief_locked: (detail) => `Brief locked with a ${money(detail.cap_usd)} cap`,
+  cap_approved: (detail) => `Cap changed from ${money(detail.previous_cap_usd)} to ${money(detail.cap_usd)}`,
+  rights_overridden: "Rights review overruled",
+  work_started: workStarted,
+  work_stopped: (detail) => `${workOf(detail)} stopped${detail.at_once ? " at once" : ""}`,
+  film_approved: (detail) => `Film approved, ${money(detail.spent_usd)} spent`,
+  changes_requested: "Film sent back for changes",
+  act_approved: (detail) => `Act ${String(detail.act)} approved`,
+  act_changes_requested: (detail) => `Act ${String(detail.act)} sent back for changes`,
+  note_added: "Note added for changes",
+  changes_agreed: (detail) => `Changes agreed for ${money(detail.agreed_usd)}`,
+  brief_reopened: "Brief opened again",
+  production_cancelled: "Production cancelled",
+  production_trashed: "Production moved to the trash",
+  production_untrashed: "Production put back from the trash",
+  production_deleted: productionDeleted,
+  production_files_deleted: (detail) => `${String(detail.files)} files of a deleted production removed`,
+  production_moved: (detail) => `Production moved to ${text(detail.to).replaceAll("_", " ")}`,
+  cleanup_started: (detail) =>
+    `${detail.automatic ? "Automatic clean-up" : "Clean-up"} of ${String(detail.files)} files started`,
+  cleanup_finished: (detail) => `Clean-up finished: ${String(detail.deleted)} files deleted`,
+  history_pruned: (detail) => `Event records older than ${String(detail.older_than_days)} days removed`,
+  backup_started: "Backup started",
+  backup_finished: "Backup finished",
+  restore_test_started: "Restore test started",
+  restore_test_finished: "Restore test passed",
+  restore_test_failed: "Restore test failed",
+  media_cleanup_set: (detail) =>
+    detail.enabled
+      ? `Automatic clean-up of finished films switched on, after ${String(detail.days)} days`
+      : "Automatic clean-up of finished films switched off",
+  restore_started: "Restore started",
+  restored: (detail) => `Backup ${text(detail.backup)} restored`,
+  key_change_started: keyChange("started"),
+  key_change_finished: keyChange("finished"),
+  key_change_failed: keyChange("failed"),
+  spend_settings: "Spending settings read at startup",
+  log_started: "This log started",
+  seal_renewed: "The log was sealed again",
+  benchmark_started: "Benchmark started",
+  carried_over: "Entry from a restored backup",
+};
+
 /** What was decided, in one plain sentence without its end: "Brief locked with a $6.00 cap". */
 export function whatHappened({ action, detail }: Decision): string {
-  const work = WORK[text(detail.work)] ?? "Work";
-  switch (action) {
-    case "brief_locked":
-      return `Brief locked with a ${money(detail.cap_usd)} cap`;
-    case "cap_approved":
-      return `Cap changed from ${money(detail.previous_cap_usd)} to ${money(detail.cap_usd)}`;
-    case "rights_overridden":
-      return "Rights review overruled";
-    case "work_started":
-      return `${work} ${detail.carry_on ? "carried on" : "started"}${
-        typeof detail.cap_usd === "number" ? ` under a ${usd(detail.cap_usd)} cap` : ""
-      }`;
-    case "work_stopped":
-      return `${work} stopped${detail.at_once ? " at once" : ""}`;
-    case "film_approved":
-      return `Film approved, ${money(detail.spent_usd)} spent`;
-    case "changes_requested":
-      return "Film sent back for changes";
-    case "act_approved":
-      return `Act ${String(detail.act)} approved`;
-    case "act_changes_requested":
-      return `Act ${String(detail.act)} sent back for changes`;
-    case "note_added":
-      return "Note added for changes";
-    case "changes_agreed":
-      return `Changes agreed for ${money(detail.agreed_usd)}`;
-    case "brief_reopened":
-      return "Brief opened again";
-    case "production_cancelled":
-      return "Production cancelled";
-    case "production_trashed":
-      return "Production moved to the trash";
-    case "production_untrashed":
-      return "Production put back from the trash";
-    case "production_deleted":
-      if (detail.came_with_backup) return "Production removed again after a restore";
-      return typeof detail.after_days === "number"
-        ? `Production deleted for good after ${detail.after_days} days in the trash`
-        : "Production deleted for good";
-    case "production_files_deleted":
-      return `${String(detail.files)} files of a deleted production removed`;
-    case "production_moved":
-      return `Production moved to ${text(detail.to).replaceAll("_", " ")}`;
-    case "cleanup_started":
-      return `${detail.automatic ? "Automatic clean-up" : "Clean-up"} of ${String(detail.files)} files started`;
-    case "cleanup_finished":
-      return `Clean-up finished: ${String(detail.deleted)} files deleted`;
-    case "history_pruned":
-      return `Event records older than ${String(detail.older_than_days)} days removed`;
-    case "backup_started":
-      return "Backup started";
-    case "backup_finished":
-      return "Backup finished";
-    case "restore_test_started":
-      return "Restore test started";
-    case "restore_test_finished":
-      return "Restore test passed";
-    case "restore_test_failed":
-      return "Restore test failed";
-    case "media_cleanup_set":
-      return detail.enabled
-        ? `Automatic clean-up of finished films switched on, after ${String(detail.days)} days`
-        : "Automatic clean-up of finished films switched off";
-    case "restore_started":
-      return "Restore started";
-    case "restored":
-      return `Backup ${text(detail.backup)} restored`;
-    case "key_change_started":
-    case "key_change_finished":
-    case "key_change_failed":
-      return `${KEY_CHANGES[text(detail.change)] ?? "Changing the key"} ${text(detail.slot)}: ${action.slice("key_change_".length)}`;
-    case "spend_settings":
-      return "Spending settings read at startup";
-    case "log_started":
-      return "This log started";
-    case "seal_renewed":
-      return "The log was sealed again";
-    case "benchmark_started":
-      return "Benchmark started";
-    case "carried_over":
-      return "Entry from a restored backup";
-    default: {
-      const words = action.replaceAll("_", " ");
-      return words.charAt(0).toUpperCase() + words.slice(1);
-    }
-  }
+  const words = Object.hasOwn(WORDS, action) ? WORDS[action] : plainName(action);
+  return typeof words === "string" ? words : words(detail);
 }
 
 /** "by the console key": the kind of key, never a person's name. */
@@ -136,34 +117,43 @@ function settingsChanged(detail: Record<string, unknown>): string {
   const now = (detail.settings ?? {}) as Record<string, string>;
   if (!before) return "";
   return Object.keys(before)
-    .map((name) => `${name}: ${before[name] || "not set"} → ${now[name] || "not set"}`)
+    .map((name) => `${settingName(name)}: ${before[name] || "not set"} → ${now[name] || "not set"}`)
     .join(", ");
 }
 
+/** What to say about a number, when there is one. */
+const ABOUT: [name: string, words: (value: number) => string][] = [
+  ["open_orders", (value) => `${value} already ordered`],
+  ["kept", (value) => `${value} kept, because another production uses them`],
+  ["bytes", formatFileSize],
+  ["failed", (value) => `${value} could not be deleted`],
+  ["carried_over", (value) => `${value} older entries came with it`],
+];
+
+/** What only one kind of decision tells. */
+function ownPart({ action, detail }: Decision): string {
+  if (action === "work_started" && detail.carry_on) return `${money(detail.spent_usd)} spent so far`;
+  if (action === "film_approved") return `cap ${money(detail.cap_usd)}`;
+  return action === "spend_settings" ? settingsChanged(detail) : "";
+}
+
+const isNumber = (value: unknown): value is number => typeof value === "number";
+const positive = (value: unknown): value is number => isNumber(value) && value > 0;
+
 /** The numbers and words that belong to the decision. */
-export function moreAbout({ action, detail }: Decision): string {
-  const parts: string[] = [];
-  if (typeof detail.estimate_usd === "number" && detail.estimate_usd > 0) {
-    parts.push(`estimate ${usd(detail.estimate_usd)}`);
-  }
-  if (action === "work_started" && detail.carry_on) parts.push(`${money(detail.spent_usd)} spent so far`);
-  if (action === "film_approved") parts.push(`cap ${money(detail.cap_usd)}`);
-  if (typeof detail.open_orders === "number" && detail.open_orders > 0) {
-    parts.push(`${detail.open_orders} already ordered`);
-  }
-  if (typeof detail.kept === "number" && detail.kept > 0) {
-    parts.push(`${detail.kept} kept, because another production uses them`);
-  }
-  if (typeof detail.bytes === "number") parts.push(formatFileSize(detail.bytes));
-  if (typeof detail.failed === "number" && detail.failed > 0) parts.push(`${detail.failed} could not be deleted`);
-  if (typeof detail.carried_over === "number" && detail.carried_over > 0) {
-    parts.push(`${detail.carried_over} older entries came with it`);
-  }
-  if (text(detail.log_problem)) parts.push(`its own log was not taken over: ${text(detail.log_problem)}`);
-  if (action === "spend_settings") parts.push(settingsChanged(detail));
+export function moreAbout(decision: Decision): string {
+  const { action, detail } = decision;
+  const logProblem = text(detail.log_problem);
   const said = text(detail.notes) || text(detail.note);
-  if (said) parts.push(action === "log_started" ? said : `“${said}”`);
-  if (text(detail.error)) parts.push(text(detail.error));
-  const joined = parts.filter(Boolean).join(" · ");
+  const joined = [
+    positive(detail.estimate_usd) && `estimate ${usd(detail.estimate_usd)}`,
+    ownPart(decision),
+    ...ABOUT.map(([name, words]) => (name === "bytes" ? isNumber : positive)(detail[name]) && words(Number(detail[name]))),
+    logProblem && `its own log was not taken over: ${logProblem}`,
+    said && (action === "log_started" ? said : `“${said}”`),
+    text(detail.error),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return joined.charAt(0).toUpperCase() + joined.slice(1);
 }

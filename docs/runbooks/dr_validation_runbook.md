@@ -1,7 +1,7 @@
 # Disaster Recovery Validation Runbook
 
 Document number: TS-5.06
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Platform Engineering, maintainers, and on-call responders
@@ -127,4 +127,5 @@ environment, command output, timings, the pass criteria ticked or explained, and
 
 - [../DEPLOYMENT_DR_PLAYBOOK.md](../DEPLOYMENT_DR_PLAYBOOK.md)
 - [../OPERATIONS_RUNBOOK.md](../OPERATIONS_RUNBOOK.md)
-- theFactory's drill set: [../archive/factory-era/runbooks/dr_validation_runbook.md](../archive/factory-era/runbooks/dr_validation_runbook.md)
+- theFactory's drill set: `docs/archive/factory-era/runbooks/dr_validation_runbook.md`
+in git history ([how to read it](../DOCUMENTATION_INDEX.md#documents-that-left-the-tree))

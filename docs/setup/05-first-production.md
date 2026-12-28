@@ -1,8 +1,8 @@
 # Step 05 — First Production
 
 Document number: TS-1.06  
-Document version: 2.4  
-Last updated: 2026-12-25  
+Document version: 2.5  
+Last updated: 2026-12-26  
 Status: Canonical  
 Audience: Operators
 
@@ -33,11 +33,11 @@ encrypts them on disk with `MISSION_CONTROL_ADMIN_KEY`, and each request carries
 for its own model calls; they are never stored with a production.
 
 1. Open **Settings** (`http://localhost:3200/settings`).
-2. **Gemini:** pick any studio role row (for example `STUDIO-01-PRODUCER-API-KEY`), paste
-   the Gemini key, tick **Apply this key to all 38 role slots**, and save. Every role and the media
+2. **Gemini:** choose **Configure** beside any role's key (for example **Producer key**), paste
+   the Gemini key, tick **Use this key for all 38 roles**, and save. Every role and the media
    generators use it.
-3. **xAI:** paste the key into the `XAI-API-KEY` row (optional).
-4. **ElevenLabs:** paste the key into the `ELEVENLABS-API-KEY` row (optional).
+3. **xAI:** paste the key into the **xAI video key** row (optional).
+4. **ElevenLabs:** paste the key into the **ElevenLabs sound effects key** row (optional).
 5. Click **Test** on each row. A green result means the provider accepted the key.
 
 Without the xAI key every shot stays on Gemini; without the ElevenLabs key the sound pass

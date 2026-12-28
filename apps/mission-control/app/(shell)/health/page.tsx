@@ -100,8 +100,45 @@ function useTitles() {
   return { titles, look };
 }
 
-export default function HealthPage() {
+function AllChecks({ items, away }: { items: HealthItem[]; away: boolean }) {
   const inDesktopApp = useIsElectron();
+  return (
+    <Panel title="All checks">
+      {away && (
+        <p className="muted">
+          Backups, work, spending and errors are checked by the studio itself. They come back when it answers.
+        </p>
+      )}
+      {!inDesktopApp && !away && (
+        <p className="muted">
+          In a browser, this page knows only what the studio tells it. If the whole studio stops, theStudio&apos;s own
+          window on its PC names the part.
+        </p>
+      )}
+      {AREAS.map(({ area, title }) => {
+        const found = items.filter((one) => one.area === area && one.id !== "studio");
+        return found.length === 0 ? null : (
+          <section key={area} className="health-area" aria-label={title}>
+            <h3>{title}</h3>
+            <ul>
+              {found.map((one) => (
+                <li key={one.id}>
+                  <Badge state={one.state} />
+                  <div>
+                    <strong>{one.title}</strong>
+                    <span className="muted">{one.detail}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </Panel>
+  );
+}
+
+export default function HealthPage() {
   const [studio, setStudio] = useState<StudioAnswer | null>(null);
   // null: not known yet, or a browser, which can't look.
   const [pc, setPc] = useState<PcHealth | null>(null);
@@ -141,7 +178,6 @@ export default function HealthPage() {
   const items = studio ? healthItems(studio, pc) : [];
   const attention = attentionList(items);
   const now = checkedAt ?? 0;
-  const away = studio !== null && "away" in studio;
 
   return (
     <div className="page shell-page">
@@ -177,40 +213,7 @@ export default function HealthPage() {
         {checkedAt !== null && <p className="muted health-checked">Checked at {new Date(checkedAt).toLocaleTimeString()}.</p>}
       </Panel>
 
-      {studio !== null && (
-        <Panel title="All checks">
-          {away && (
-            <p className="muted">
-              Backups, work, spending and errors are checked by the studio itself. They come back when it answers.
-            </p>
-          )}
-          {!inDesktopApp && !away && (
-            <p className="muted">
-              In a browser, this page knows only what the studio tells it. If the whole studio stops, theStudio&apos;s own
-              window on its PC names the part.
-            </p>
-          )}
-          {AREAS.map(({ area, title }) => {
-            const found = items.filter((one) => one.area === area && one.id !== "studio");
-            return found.length === 0 ? null : (
-              <section key={area} className="health-area" aria-label={title}>
-                <h3>{title}</h3>
-                <ul>
-                  {found.map((one) => (
-                    <li key={one.id}>
-                      <Badge state={one.state} />
-                      <div>
-                        <strong>{one.title}</strong>
-                        <span className="muted">{one.detail}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </Panel>
-      )}
+      {studio !== null && <AllChecks items={items} away={"away" in studio} />}
     </div>
   );
 }
