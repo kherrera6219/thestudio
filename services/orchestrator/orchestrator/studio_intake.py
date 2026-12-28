@@ -174,8 +174,10 @@ async def producer_turn(
             return prod.fit_length(
                 turn,
                 story_length.moments(parsed.get("moments")),
-                (brief or {}).get("target_runtime_s"),
                 functools.partial(_price_of, turn.brief),
+                history=turns,
+                # A length picked on a card is in ``brief`` already, so it is no change here.
+                typed_new=turn.brief.get("target_runtime_s") != brief.get("target_runtime_s"),
             )
     return prod.finish_turn(
         current=brief,

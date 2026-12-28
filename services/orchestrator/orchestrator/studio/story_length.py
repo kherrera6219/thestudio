@@ -15,6 +15,7 @@ QUESTION_ID: Final[str] = "target_runtime_s"
 # A moment needs about this long to be seen and understood.
 MOMENT_SECONDS: Final[float] = 4.0
 MAX_MOMENTS: Final[int] = 60
+OPENING: Final[str] = "One thing about the length:"
 # Asked for less than this share of what the story needs, it is tight.
 TIGHT: Final[float] = 0.75
 STEP_S: Final[int] = 5
@@ -65,7 +66,7 @@ def question(asked: float, count: int, price: Price) -> dict[str, Any]:
 
 def sentence(asked: float, count: int) -> str:
     return (
-        f"One thing about the length: I count about {count} moments in this story, and each "
+        f"{OPENING} I count about {count} moments in this story, and each "
         f"needs around {MOMENT_SECONDS:g} seconds to be followed. {asked:g} seconds is tight "
         f"for that; about {needed_seconds(count)} would tell it well."
     )

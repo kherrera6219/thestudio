@@ -145,11 +145,33 @@ def test_a_story_that_does_not_fit_gets_lengths_with_prices(monkeypatch) -> None
     assert best == card["recommended_default"]
     assert producer.answer_updates({"target_runtime_s": best}) == {"target_runtime_s": 30}
     assert producer.answer_updates({"target_runtime_s": first}) == {"target_runtime_s": 15}
-    # The same length again is the person's decision, so nobody asks twice.
-    again = asyncio.run(
-        intake.producer_turn(brief=turn.brief, message="ok", history=[], answers=None)
+    said = [{"role": "producer", "content": turn.reply}]
+    # A new tight one that the person types is a new question.
+    longer = {**turn.brief, "target_runtime_s": 20}
+    typed = asyncio.run(intake.producer_turn(brief=longer, message="make it 15", history=said))
+    assert "15 seconds is tight" in typed.reply
+
+    # A length picked on the Producer's own card is offered a better one too. The model says
+    # nothing of the length then, because the card's answer is in the brief already.
+    async def carded(*_args):
+        return {"reply": "Got it.", "brief_updates": {}, "questions": [], "moments": 6}, "g/m"
+
+    monkeypatch.setattr(intake, "_call_json", carded)
+    card_pick = asyncio.run(
+        intake.producer_turn(
+            brief={"logline": "One play"},
+            message="15 seconds",
+            history=[{"role": "producer", "content": "How long?"}],
+            answers={"target_runtime_s": "15 seconds"},
+        )
     )
-    assert "moments" not in again.reply
+    assert card_pick.questions[0]["options"][-1].startswith("25 seconds (")
+    # What the person picks on the length card is their decision, so nobody asks twice.
+    for picked in (None, {"target_runtime_s": first}, {"target_runtime_s": between}):
+        again = asyncio.run(
+            intake.producer_turn(brief=turn.brief, message="ok", history=said, answers=picked)
+        )
+        assert "moments" not in again.reply
     assert not length.is_tight(30, 7) and not length.is_tight(15, 0)
     assert [length.moments(raw) for raw in (None, "x", -1, 900, 4)] == [0, 0, 0, 0, 4]
 

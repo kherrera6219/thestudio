@@ -11,6 +11,10 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### The length offer also comes after a card (2026-12-28)
+
+- The Producer offers a longer film when the story does not fit, also when the length was picked on a card. Before, only a typed length counted.
+
 ### Documentation brought up to date (2026-12-28)
 
 - The README shows the app as it is now: editing the storyboard and the cut, own pictures, other languages, titles and hashtags, what each costs and what is not proven yet. It has new screenshots.

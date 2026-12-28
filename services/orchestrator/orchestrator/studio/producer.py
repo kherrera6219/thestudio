@@ -320,11 +320,19 @@ def build_producer_prompt(
 
 
 def fit_length(
-    turn: ProducerTurn, count: int, before: Any, price: story_length.Price
+    turn: ProducerTurn,
+    count: int,
+    price: story_length.Price,
+    *,
+    history: list[dict[str, str]],
+    typed_new: bool,
 ) -> ProducerTurn:
-    """Offer a length the story fits in, once: in the turn in which a tight one is named."""
+    """Offer a length the story fits in: once, and again when a new tight one is typed."""
     asked = _seconds(turn.brief.get("target_runtime_s"))
-    if asked == _seconds(before) or not story_length.is_tight(asked, count):
+    offered = any(
+        said["role"] == "producer" and story_length.OPENING in said["content"] for said in history
+    )
+    if (offered and not typed_new) or not story_length.is_tight(asked, count):
         return turn
     others = [q for q in turn.questions if q.get("id") != story_length.QUESTION_ID]
     turn.questions = [story_length.question(asked, count, price), *others][:4]
