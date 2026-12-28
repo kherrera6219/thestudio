@@ -17,6 +17,9 @@ Found while a first real film was being made.
 
 - **The Producer shows a button for the next step** when the brief is complete: first the check for real people, brands and copyrighted work, then locking the brief with a spend cap. Before, those buttons were only at the bottom of the Brief panel.
 - **While the script is written, a bar shows about how far it is**, which agent is working on what, and what the others have finished, with the time each took. The list goes on during the shoot. It was one unchanging sentence for up to several minutes. The percentage is an estimate from the usual length of each AI call; it never goes back, and it slows down when the editor asks for a rewrite.
+- **Every step says how long it has run and how long it usually takes**, from the first message to the final cut, and the shoot has a percentage too. The usual times come from the first real film.
+- **When a picture was turned down twice, both versions are shown side by side and either one can be filmed with.** The second is not always the better one: in the first film it was the first picture that had the helmet on the ant's head. Before, only the last could be used.
+- The page says so when the Script Editor did not answer and only the rules were checked. A Gemini call now gets 5 minutes instead of 3: real plans and reviews took up to 2 min 39 s, and two reviews were cut off.
 - A line under **Brief, Script, Shoot, Screen, Delivered** says how to reach the next stage.
 - **Make it** is now called **Start filming**, and the Producer says that this is when most of the money is spent.
 - The lock button stays off until the rights check has run and a cap is filled in, and says so.

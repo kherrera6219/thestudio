@@ -166,7 +166,7 @@ show the idea; it proves that the studio works.
 | `GOOGLE_API_KEY` | secret | empty | Other name for the Gemini key, for the provider check only | orchestrator | no | 2.3.0 |
 | `GEMINI_MODEL` | text | empty (Docker: `gemini-4-tiered`) | `gemini-4-tiered` or empty: by role, flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemini-helium`. A model id: that model for all | orchestrator | yes | 2.3.0 |
 | `GEMINI_THINKING_LEVEL` | `minimal`, `low`, `medium`, `high` | `high` | Gemini thinking level | orchestrator | yes | 2.3.0 |
-| `GEMINI_TIMEOUT_SECONDS` | number, 1 or more | `180` | Gemini call timeout | orchestrator | yes | 2.3.0 |
+| `GEMINI_TIMEOUT_SECONDS` | number, 1 or more | `300` | Gemini call timeout | orchestrator | yes | 2.3.0 |
 | `GEMINI_BASE_URL` | text | `https://generativelanguage.googleapis.com/v1beta` | Gemini endpoint, also for the console's key test | orchestrator, console | yes | 2.3.0 |
 | `GEMINI_API_BASE` | text | `https://generativelanguage.googleapis.com/v1beta` | Gemini endpoint for the provider check | orchestrator | no | 2.3.0 |
 | `GEMINI_GROUNDING_ENABLED` | on or off | `on` | Google Search grounding for Gemini calls that ask for it | orchestrator | yes | 2.3.0 |

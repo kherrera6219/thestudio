@@ -34,6 +34,23 @@
   accent-color: var(--accent);
 }
 
+.picture-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.picture-version {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.picture-version img {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-panel);
+}
+
 .crew-work {
   display: grid;
   gap: 8px;

@@ -32,7 +32,7 @@ from . import (
     work_pools,
 )
 from . import storage_productions as sp
-from .studio import activity, art, edit, episode, feature, provenance
+from .studio import activity, art, edit, episode, feature, progress, provenance
 from .studio import shoot as shoot_rules
 from .studio.brief import ProductionBrief, normalize_brief
 from .studio.platform_specs import get_platform_spec
@@ -467,6 +467,7 @@ def _report(film: _Film, made: _Made) -> dict[str, Any]:
     "TECHNICAL_QC",
     "PACKAGER",
     doing="cutting the film together",
+    usual_s=progress.usual_s(progress.RENDER),
 )
 async def run_render(
     settings: Any,

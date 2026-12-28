@@ -52,8 +52,15 @@ describe("after the brief is locked", () => {
           doing: "planning the film",
           started_at: "2026-12-28T05:57:55Z",
           finished_at: "2026-12-28T05:59:30Z",
+          usual_s: 120,
         },
-        { agents: ["Head Writer"], doing: "writing the script", started_at: "2026-12-28T05:59:30Z", finished_at: null },
+        {
+          agents: ["Head Writer"],
+          doing: "writing the script",
+          started_at: "2026-12-28T05:59:30Z",
+          finished_at: null,
+          usual_s: 90,
+        },
       ],
     };
     open({ ...locked, running_job: job });
@@ -62,7 +69,7 @@ describe("after the brief is locked", () => {
     expect(screen.getByText(/^Working for 2 min \d s\.$/)).toBeVisible();
     const crew = within(screen.getByRole("list", { name: "What the crew is doing" })).getAllByRole("listitem");
     expect(crew[0]).toHaveTextContent("Director finished planning the film (1 min 35 s)");
-    expect(crew[1]).toHaveTextContent(/^Head Writer is writing the script \(3\d s so far\)$/);
+    expect(crew[1]).toHaveTextContent(/^Head Writer is writing the script \(3\d s so far, usually about 1.5 min\)$/);
     expect(screen.queryByText(/longer than usual/)).not.toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
     expect(screen.getByText(/longer than usual/)).toBeVisible();
@@ -301,6 +308,33 @@ describe("while it is in production", () => {
     expect(await screen.findByRole("link", { name: "Open the screening room" })).toHaveAttribute("href", "/screening");
   });
 
+  it("says when nobody but the rules looked at the script", async () => {
+    const metadata = { script: { status: "ready", review: { approved: true, notes: [], checked_by: "rules" } } };
+    open({ status: "brief_locked", cost_cap_usd: 20, scenes, metadata: metadata as never });
+    expect(await screen.findByText("The Script Editor did not answer")).toBeVisible();
+    expect(await button("Start filming")).toBeEnabled();
+  });
+
+  it("films with the first version of a picture when a person picks it", async () => {
+    const earlier = { asset_id: "img 0", issues: ["Too few legs"] };
+    const server = open(
+      shooting(
+        decisions({ reference: "character:Mara", asset_id: "img 1", art_review: true, reason: "", issues: ["Helmet floats"], earlier }),
+      ),
+      stopped,
+    );
+    const first = await screen.findByRole("radio", { name: "First version" });
+    expect(screen.getByRole("radio", { name: "Second version" })).toBeChecked();
+    expect(screen.getByRole("img", { name: "Character: Mara, first version" })).toHaveAttribute(
+      "src",
+      `/api/gateway${PATH}/assets/img%200/content`,
+    );
+    await userEvent.click(first);
+    expect(first).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Film with the picked picture" }));
+    await waitFor(() => expect(server.sent(`POST ${PATH}/produce`)).toEqual([{ use_pictures: ["img 0"] }]));
+  });
+
   it("films again only what the person asks for when references were rejected", async () => {
     const server = open(
       shooting(
@@ -310,7 +344,7 @@ describe("while it is in production", () => {
     );
     const rejected = await screen.findByRole("list", { name: "Rejected references" });
     expect(rejected).toHaveTextContent("Six fingers");
-    expect(within(rejected).getByRole("link", { name: "Character: Mara" })).toHaveAttribute(
+    expect(within(rejected).getByRole("link", { name: "Character: Mara, this picture" })).toHaveAttribute(
       "href",
       `/api/gateway${PATH}/assets/img%201/content`,
     );

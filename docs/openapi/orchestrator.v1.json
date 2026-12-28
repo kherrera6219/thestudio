@@ -3052,13 +3052,26 @@
           "started_at": {
             "title": "Started At",
             "type": "string"
+          },
+          "usual_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long it usually takes, when that is known.",
+            "title": "Usual S"
           }
         },
         "required": [
           "agents",
           "doing",
           "started_at",
-          "finished_at"
+          "finished_at",
+          "usual_s"
         ],
         "title": "CrewWork",
         "type": "object"
@@ -3559,6 +3572,27 @@
           }
         },
         "title": "Disclosure",
+        "type": "object"
+      },
+      "EarlierPicture": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset_id",
+          "issues"
+        ],
+        "title": "EarlierPicture",
         "type": "object"
       },
       "ErrorAnswer": {
@@ -5240,6 +5274,14 @@
             },
             "maxItems": 50,
             "title": "Redo References",
+            "type": "array"
+          },
+          "use_pictures": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Use Pictures",
             "type": "array"
           },
           "vault": {
@@ -8313,6 +8355,17 @@
             ],
             "title": "Asset Id"
           },
+          "earlier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EarlierPicture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first version, which `use_pictures` can still pick."
+          },
           "issues": {
             "items": {
               "type": "string"
@@ -8463,6 +8516,14 @@
             },
             "maxItems": 50,
             "title": "Redo References",
+            "type": "array"
+          },
+          "use_pictures": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Use Pictures",
             "type": "array"
           },
           "vault": {

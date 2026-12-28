@@ -231,18 +231,20 @@ export async function approveStudioEstimate(productionId: string, costCapUsd: nu
 
 /**
  * Start or continue the run. `redoReferences` names references to make again first, and
- * `filmWithout` the ones to go without.
+ * `filmWithout` the ones to go without. `usePictures` names earlier versions to film with.
  */
 export async function startStudioProduction(
   productionId: string,
   redoReferences: string[] = [],
   filmWithout: string[] = [],
+  usePictures: string[] = [],
 ): Promise<ApiSchemas["RunStarted"]> {
   return postJson(
     productionPath(productionId, "/produce"),
     {
       ...(redoReferences.length > 0 ? { redo_references: redoReferences } : {}),
       ...(filmWithout.length > 0 ? { film_without: filmWithout } : {}),
+      ...(usePictures.length > 0 ? { use_pictures: usePictures } : {}),
     },
     30_000,
   );

@@ -97,7 +97,11 @@ async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any
     try:
         with (
             progress.part(call_context),
-            activity.working(STUDIO_ROSTER_BY_ID[agent_id].short_code),
+            activity.working(
+                STUDIO_ROSTER_BY_ID[agent_id].short_code,
+                doing=progress.words_for(call_context),
+                usual_s=progress.usual_s(call_context),
+            ),
         ):
             async with studio_text_spend.counted(recommendation, prompt, purpose=call_context):
                 parsed, provider, model, _route = await llm._call_with_agent_system(

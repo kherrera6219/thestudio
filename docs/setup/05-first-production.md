@@ -92,7 +92,7 @@ whole flow, the render and the screening room without spending anything.
    click **Approve estimate**, or rewrite for fewer shots.
 7. Click **Start filming**. The studio makes the reference images first, and the Art Reviewer
    checks them. If one is turned down twice, the run stops before any video and the page
-   asks you to **Make new versions** or **Continue with these**. Then it generates the shots, runs Creative QC and redos, adds the
+   asks you to **Make new versions** or to pick a version and **Film with the picked picture**. Then it generates the shots, runs Creative QC and redos, adds the
    sound pass, renders the masters and stops at the screening room. Spend is shown live.
 8. In **Screening**, read the **Studio notes** from the Director and the Mix Reviewer (advice
    only) and watch each master. **Approve** it or **Send back with notes**.

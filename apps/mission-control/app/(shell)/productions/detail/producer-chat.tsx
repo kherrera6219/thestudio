@@ -18,6 +18,7 @@ import {
 } from "../../../lib/api-client";
 import { operatorRecoveryMessage } from "../../../lib/operator-auth-error";
 import { answersMessage, optionParts, questionOptions, suggestedOption, takeIdea } from "../../../lib/producer";
+import { JobProgress } from "./job-progress";
 
 const WELCOME =
   "Hi, I'm your Producer. Tell me the idea in your own words, even if it's half formed. I'll ask about the choices that matter, write the brief as we talk, and tell you what it should cost before anything is made.";
@@ -274,7 +275,10 @@ export function ProducerChat({
       </ChatLog>
 
       {job && (
-        <StopRun productionId={productionId} job={job} kind="producer" onChange={onTurn} />
+        <>
+          <JobProgress job={job} />
+          <StopRun productionId={productionId} job={job} kind="producer" onChange={onTurn} />
+        </>
       )}
       <TurnNotices
         fallback={conversation.source === "fallback"}

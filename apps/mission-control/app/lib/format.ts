@@ -27,6 +27,11 @@ export function formatAge(value: string, now: number): string {
   return `${count} ${unit}${count === 1 ? "" : "s"} ago`;
 }
 
+/** A length of time to go by: `40 s`, `2 min`. */
+export function formatSeconds(seconds: number): string {
+  return seconds < 60 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 30) / 2} min`;
+}
+
 /** How long something has taken: `2 min 5 s`. */
 export function formatElapsed(since: string, now: number): string {
   const seconds = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000));

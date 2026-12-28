@@ -2068,6 +2068,11 @@ export interface components {
             finished_at: string | null;
             /** Started At */
             started_at: string;
+            /**
+             * Usual S
+             * @description How long it usually takes, when that is known.
+             */
+            usual_s: number | null;
         };
         /** DataSystem */
         DataSystem: {
@@ -2257,6 +2262,13 @@ export interface components {
             label?: string;
             /** Platform */
             platform?: string;
+        };
+        /** EarlierPicture */
+        EarlierPicture: {
+            /** Asset Id */
+            asset_id: string;
+            /** Issues */
+            issues: string[];
         };
         /**
          * ErrorAnswer
@@ -2902,6 +2914,8 @@ export interface components {
             film_without?: string[];
             /** Redo References */
             redo_references?: string[];
+            /** Use Pictures */
+            use_pictures?: string[];
             /** Vault */
             vault?: {
                 [key: string]: string;
@@ -3969,6 +3983,8 @@ export interface components {
             art_review?: boolean;
             /** Asset Id */
             asset_id?: string | null;
+            /** @description The first version, which `use_pictures` can still pick. */
+            earlier?: components["schemas"]["EarlierPicture"] | null;
             /** Issues */
             issues?: string[];
             /** Missing */

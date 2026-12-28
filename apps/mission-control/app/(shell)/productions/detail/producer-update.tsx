@@ -5,20 +5,16 @@ import Link from "next/link";
 import { SystemMessage } from "../../../components/status";
 import { StopRun } from "../../../components/stop-run";
 import {
-  studioAssetUrl,
-  type StudioArtDecision,
   type StudioMissingReference,
   type StudioProductionDetail,
 } from "../../../lib/api-client";
 import { formatDateTime } from "../../../lib/format";
-import { plainName, producerUpdate, scriptStatus } from "../../../lib/producer";
+import { producerUpdate, scriptStatus } from "../../../lib/producer";
 import { usd } from "../../../lib/studio";
 import { JobProgress } from "./job-progress";
+import { type Produce, referenceName, RejectedReferences } from "./rejected-references";
 import { ChatTranscript, ProducerMessage } from "./producer-chat";
 import type { Situation } from "./situation";
-
-/** "character:mara" is a reference picture of the character Mara. */
-const referenceName = (reference: string): string => plainName(reference.replace(":", ": "));
 
 const SCRIPT_DECISIONS: Record<string, string> = {
   needs_approval: "The shot list costs more than the cap. Raise the cap or ask for a shorter script.",
@@ -26,7 +22,6 @@ const SCRIPT_DECISIONS: Record<string, string> = {
   rights_blocked: "The rights check flagged the script. Rewrite it before we shoot.",
 };
 
-type Produce = (redoReferences?: string[], filmWithout?: string[]) => void;
 
 /** After the brief is locked, the Producer says where things are and what to press next. */
 export function ProducerUpdate({
@@ -160,12 +155,19 @@ function ScriptStep({
   onProduce: Produce;
 }) {
   const decision = SCRIPT_DECISIONS[scriptStatus(production.metadata)];
+  const review = (production.metadata.script as { review?: { checked_by?: string } } | null | undefined)?.review;
   const write = busy === "script" ? "Writing..." : shots > 0 ? "Rewrite script" : "Write script and storyboard";
   return (
     <>
       {decision && (
         <SystemMessage tone="warning" title="The script needs a decision">
           {decision}
+        </SystemMessage>
+      )}
+      {shots > 0 && !busy && review?.checked_by === "rules" && (
+        <SystemMessage tone="info" title="The Script Editor did not answer">
+          Only the length and the form of the script were checked. Read it yourself before you start filming, or have it
+          written again.
         </SystemMessage>
       )}
       <div className="inline-actions">
@@ -325,52 +327,6 @@ function MissingReferences({
           onClick={() => onProduce([], missing.map((item) => item.reference))}
         >
           Film without {missing.length === 1 ? "it" : "them"}
-        </button>
-      </div>
-    </>
-  );
-}
-
-function RejectedReferences({
-  productionId,
-  waitingArt,
-  busy,
-  onProduce,
-}: {
-  productionId: string;
-  waitingArt: StudioArtDecision[];
-  busy: string | null;
-  onProduce: Produce;
-}) {
-  return (
-    <>
-      <ul className="card-list" aria-label="Rejected references">
-        {waitingArt.map((item) => (
-          <li key={item.reference} className="info-card">
-            <h3>
-              <a href={studioAssetUrl(productionId, item.asset_id)} target="_blank" rel="noreferrer">
-                {referenceName(item.reference)}
-              </a>
-            </h3>
-            <ul>
-              {item.issues.map((issue) => (
-                <li key={issue}>{issue}</li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-      <div className="inline-actions">
-        <button
-          type="button"
-          className="primary-button"
-          disabled={busy !== null}
-          onClick={() => onProduce(waitingArt.map((item) => item.reference))}
-        >
-          Make new versions
-        </button>
-        <button type="button" className="secondary-button" disabled={busy !== null} onClick={() => onProduce()}>
-          Continue with these
         </button>
       </div>
     </>

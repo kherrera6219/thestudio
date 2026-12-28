@@ -42,6 +42,8 @@ class Work:
     short_codes: tuple[str, ...]
     doing: str
     started_at: str
+    # How long it usually takes, when that is known.
+    usual_s: float | None = None
     finished_at: str | None = None
 
 
@@ -72,14 +74,18 @@ def studio_work() -> Iterator[None]:
 
 
 @contextmanager
-def working(*short_codes: str) -> Iterator[None]:
-    """Mark roles as working on the current production; no production, no record."""
+def working(*short_codes: str, doing: str = "", usual_s: float | None = None) -> Iterator[None]:
+    """Mark roles as working on the current production; no production, no record.
+
+    ``doing`` is what they do when it is less than the whole step, such as one shot.
+    """
     production_id = current_production.get()
     keys = [(code, production_id) for code in short_codes if code and production_id]
     with _lock:
         for key in keys:
             _running[key] = _running.get(key, 0) + 1
-        work = _begin(production_id, tuple(code for code, _ in keys)) if keys else None
+        codes = tuple(code for code, _ in keys)
+        work = _begin(production_id, codes, doing, usual_s) if keys else None
     try:
         yield
     finally:
@@ -96,10 +102,13 @@ def working(*short_codes: str) -> Iterator[None]:
                 work.finished_at = datetime.now(UTC).isoformat()
 
 
-def _begin(production_id: str, short_codes: tuple[str, ...]) -> Work:
+def _begin(
+    production_id: str, short_codes: tuple[str, ...], doing: str, usual_s: float | None
+) -> Work:
     """Note a piece of work. The caller holds the lock."""
     steps = _steps.get(production_id)
-    work = Work(short_codes, steps[-1] if steps else "", datetime.now(UTC).isoformat())
+    words = doing or (steps[-1] if steps else "")
+    work = Work(short_codes, words, datetime.now(UTC).isoformat(), usual_s)
     kept = _work.pop(production_id, None) or deque(maxlen=WORK_KEPT)
     kept.append(work)
     _work[production_id] = kept  # now the newest production
@@ -177,6 +186,7 @@ def reset() -> None:
 def step[**P, T](
     *short_codes: str,
     doing: str = "",
+    usual_s: float | None = None,
 ) -> Callable[[Callable[P, Awaitable[T]]], Callable[P, Awaitable[T]]]:
     """Decorate a production step ``(settings, production_id, ...)`` with who does it.
 
@@ -190,7 +200,7 @@ def step[**P, T](
             with (
                 for_production(str(production_id)),
                 _in_step(str(production_id), doing),
-                working(*short_codes),
+                working(*short_codes, usual_s=usual_s),
             ):
                 return await func(*args, **kwargs)
 

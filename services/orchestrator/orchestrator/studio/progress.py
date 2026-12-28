@@ -1,7 +1,7 @@
-"""How far a script is, for the person who waits for it.
+"""How far a script or a shoot is, for the person who waits for it.
 
-A script is a handful of model calls, some of them minutes long, and their number grows with
-rewrites and chapters. Each kind of call has a usual length. The share that is done moves a
+Both are made of AI calls and clips, some of them minutes long, and their number grows with
+rewrites, chapters and shots that are filmed again. Each kind of call has a usual length. The share that is done moves a
 little while a call runs, as far as its usual length allows, and never goes back: work that
 is added later only makes the rest of the way longer.
 
@@ -33,8 +33,24 @@ REVIEW: Final[str] = "studio script review"
 FACTS: Final[str] = "studio fact check"
 SCRIPT_RIGHTS: Final[str] = "studio script rights review"
 
-# Call -> its usual seconds, and what it does in words that fit after "while". The seconds
-# are from the first real film; only their proportions matter.
+BRIEF_RIGHTS: Final[str] = "studio rights review"
+PRODUCER: Final[str] = "studio producer intake"
+ART: Final[str] = "studio art review"
+PROMPT_RIGHTS: Final[str] = "studio prompt rights review"
+REWORD: Final[str] = "studio prompt rewrite"
+QC: Final[str] = "studio creative qc"
+MIX: Final[str] = "studio mix review"
+CUT: Final[str] = "studio director review"
+NOTES: Final[str] = "studio change plan"
+PICTURE: Final[str] = "image"
+CLIP: Final[str] = "video"
+VOICE: Final[str] = "voice"
+EFFECT: Final[str] = "sfx"
+MUSIC: Final[str] = "music"
+RENDER: Final[str] = "render"
+
+# Part -> its usual seconds, and what it does in words that fit after "while". The seconds
+# are from the first real film. They are shown to people and weigh the parts.
 PARTS: Final[dict[str, tuple[float, str]]] = {
     PLAN: (120, "planning the film"),
     LOOK: (40, "choosing the look"),
@@ -47,7 +63,41 @@ PARTS: Final[dict[str, tuple[float, str]]] = {
     REVIEW: (40, "reviewing the script"),
     FACTS: (40, "checking the facts in the script"),
     SCRIPT_RIGHTS: (15, "checking the script for real people and brands"),
+    BRIEF_RIGHTS: (15, "checking the brief for real people and brands"),
+    PRODUCER: (25, "thinking about your message"),
+    ART: (120, "checking a picture"),
+    PROMPT_RIGHTS: (15, "checking what a shot asks for"),
+    REWORD: (20, "wording a refused shot anew"),
+    QC: (60, "checking a shot"),
+    MIX: (60, "listening to the cut"),
+    CUT: (60, "screening the cut"),
+    NOTES: (60, "working out what your notes change"),
+    PICTURE: (30, "making a picture"),
+    CLIP: (90, "filming a shot"),
+    VOICE: (15, "recording a line"),
+    EFFECT: (15, "making the sound of a shot"),
+    MUSIC: (60, "composing the music"),
+    RENDER: (90, "cutting the film together"),
 }
+# The writers work one after the other, so what they do is also the step of the job.
+_STEPS: Final[frozenset[str]] = frozenset(
+    {
+        PLAN,
+        LOOK,
+        AUDIENCE,
+        RESEARCH,
+        PLAN_RIGHTS,
+        CHAPTERS,
+        ACTS,
+        WRITE,
+        REVIEW,
+        FACTS,
+        SCRIPT_RIGHTS,
+    }
+)
+# What each shot takes once its pictures are there, and what follows the last one.
+SHOT: Final[tuple[str, ...]] = (PROMPT_RIGHTS, CLIP, QC)
+AFTER_THE_SHOTS: Final[tuple[str, ...]] = (RENDER, MIX, CUT)
 REWRITING: Final[str] = "rewriting the script on the editor's notes"
 
 clock: Callable[[], float] = time.monotonic
@@ -109,9 +159,19 @@ def expect(*parts: str, rewriting: bool = False) -> None:
             way.rewriting = way.rewriting or rewriting
 
 
+def usual_s(name: str) -> float | None:
+    """How long a part usually takes; None for one that is not known."""
+    return PARTS[name][0] if name in PARTS else None
+
+
+def words_for(name: str) -> str:
+    """What to say of a part by itself; "" when the step of the job says it."""
+    return "" if name in _STEPS or name not in PARTS else PARTS[name][1]
+
+
 @contextmanager
 def part(call_context: str) -> Iterator[None]:
-    """One model call, when it is part of a measured job."""
+    """One call, clip or render, when it is part of a measured job."""
     pid = activity.current_production.get()
     usual, words = PARTS.get(call_context, (0.0, ""))
     with _lock:
@@ -126,7 +186,7 @@ def part(call_context: str) -> Iterator[None]:
         yield
         return
     try:
-        with activity.saying(words):
+        with activity.saying(words if call_context in _STEPS else ""):
             yield
     finally:
         with _lock:

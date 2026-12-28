@@ -339,7 +339,7 @@
   },
   "GEMINI_TIMEOUT_SECONDS": {
    "kind": "number",
-   "default": "180",
+   "default": "300",
    "least": 1
   },
   "GEMINI_BASE_URL": {

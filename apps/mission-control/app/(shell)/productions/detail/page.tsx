@@ -170,9 +170,9 @@ function Making({ state, production, act, busy, starting }: PartProps & { starti
           onCapChange={state.setCap}
           onScript={() => act("script", () => writeStudioScript(productionId))}
           onApprove={(capUsd) => act("approve", () => approveStudioEstimate(productionId, capUsd))}
-          onProduce={(redoReferences = [], filmWithout = []) =>
+          onProduce={(redoReferences = [], filmWithout = [], usePictures = []) =>
             act("produce", async () => {
-              await startStudioProduction(productionId, redoReferences, filmWithout);
+              await startStudioProduction(productionId, redoReferences, filmWithout, usePictures);
               state.markRunning();
             })
           }

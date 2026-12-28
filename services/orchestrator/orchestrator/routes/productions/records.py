@@ -200,6 +200,7 @@ def _crew(job: dict[str, Any]) -> list[dict[str, Any]]:
             "doing": work.doing,
             "started_at": work.started_at,
             "finished_at": work.finished_at,
+            "usual_s": work.usual_s,
         }
         for work in activity.work_since(str(job["production_id"]), began, CREW_SHOWN)
     ]

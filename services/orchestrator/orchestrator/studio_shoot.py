@@ -21,7 +21,7 @@ from . import (
     studio_takes,
 )
 from . import storage_productions as sp
-from .studio import activity
+from .studio import activity, progress
 from .studio import shoot as plan
 from .studio.media_providers import MediaProviderRegistry
 
@@ -39,6 +39,7 @@ async def run_shoot(
     max_attempts: int = plan.MAX_ATTEMPTS,
     redo_references: list[str] | None = None,
     film_without: list[str] | None = None,
+    use_pictures: list[str] | None = None,
     retry_rejected: bool = False,
 ) -> dict[str, Any]:
     """Run the shoot to the end, to the cap, or to a decision. Returns the report.
@@ -48,10 +49,12 @@ async def run_shoot(
     ``redo_references`` names references (``character:pip``) to make again first.
     ``film_without`` names references a person chose to film without. The choice is kept
     on the production, so Creative QC's redos follow it, until the reference is redone.
+    ``use_pictures`` names pictures (asset ids) that a person picked over the newest version.
     ``retry_rejected`` films the shots that stopped for a person again; only a run a
     person started sets it, so Creative QC's own redos never override a stop.
     """
     production, shot_plan = await _open_shoot(settings, production_id, retry_rejected)
+    progress.expect(*progress.SHOT * len(plan.shots_to_generate(shot_plan)))
     registry = registry or studio_generation.registry_for(vault)
     report = plan.ShootReport()
     references: dict[str, dict[str, Any]] = {}
@@ -66,6 +69,7 @@ async def run_shoot(
             max_attempts=max_attempts,
             redo=redo_references,
             film_without=film_without,
+            use=use_pictures,
         )
     except job_stop.StopRequested:
         report.stopped = True

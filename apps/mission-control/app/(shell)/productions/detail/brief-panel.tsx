@@ -8,6 +8,7 @@ import { StopRun } from "../../../components/stop-run";
 import type { StudioProductionDetail } from "../../../lib/api-client";
 import { briefLines, suggestedCap } from "../../../lib/producer";
 import { usd } from "../../../lib/studio";
+import { JobProgress } from "./job-progress";
 
 type RightsReview = {
   clear?: boolean;
@@ -121,6 +122,7 @@ function RightsStep({
       </button>
       {production.running_job?.kind === "rights" && (
         <>
+          <JobProgress job={production.running_job} />
           <p className="muted">The check goes on if you close the page.</p>
           <StopRun
             productionId={production.production_id}

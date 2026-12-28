@@ -93,6 +93,9 @@ class CrewWork(TypedDict):
     doing: Annotated[str, Field(description="In words that fit after `while`; can be empty.")]
     started_at: str
     finished_at: Annotated[str | None, Field(description="Null while it is being done.")]
+    usual_s: Annotated[
+        float | None, Field(description="How long it usually takes, when that is known.")
+    ]
 
 
 class RunningJob(TypedDict):
