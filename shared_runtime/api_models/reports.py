@@ -237,6 +237,31 @@ class QcReport(TypedDict, total=False):
     request_id: str
 
 
+class Draft(TypedDict, total=False):
+    """The clips there are, joined into one video to watch. Not a finished cut."""
+
+    asset_id: str
+    at: str
+    duration_s: float
+    parts: list[str]
+    rejected: Annotated[list[str], Field(description="Shots in it whose clip failed review.")]
+    stills: Annotated[list[str], Field(description="Shots shown as their storyboard picture.")]
+    missing: Annotated[list[str], Field(description="Shots with nothing to show yet.")]
+
+
+class DailiesReport(TypedDict, total=False):
+    """What the reviewers agreed on when they watched the draft together."""
+
+    draft_asset_id: str
+    at: str
+    status: Annotated[str, Field(description="`compared` or `not_compared`.")]
+    reason: str
+    model: str
+    summary: str
+    between_shots: list[str]
+    film_notes: list[str]
+
+
 class NarrationReport(TypedDict, total=False):
     status: str
     lines_planned: int
@@ -400,6 +425,15 @@ class ChangePlan(TypedDict):
     skipped: NotRequired[list[str]]
 
 
+class OwnLook(TypedDict, total=False):
+    """The look a person picked, or the sample of it they brought."""
+
+    look: Annotated[str, Field(description="The look in words.")]
+    preset: Annotated[str, Field(description="The ready-made look it is, if it is one.")]
+    label: str
+    asset_id: Annotated[str, Field(description="The person's own sample, if it is one.")]
+
+
 class ProductionMetadata(TypedDict, total=False):
     """What the steps of a production stored about it. More may be here than is described."""
 
@@ -420,6 +454,9 @@ class ProductionMetadata(TypedDict, total=False):
     render: RenderReport
     final_review: FinalReview
     pipeline: PipelineReport
+    draft: Draft
+    own_look: OwnLook | None
+    dailies: DailiesReport
     reviews: list[ReviewEntry]
     act_reviews: list[ReviewEntry]
     changes: ChangePlan

@@ -79,13 +79,13 @@ def _reuse_reference(
     meta = dict(match.get("metadata") or {})
     meta.pop("reused_from", None)
     try:
-        return _record_reuse(settings, production_id, job, match, meta)
+        return record_reuse(settings, production_id, job, match, meta)
     except studio_files.FileGone:
         # The other production was deleted since the list was read: make a new picture.
         return None
 
 
-def _record_reuse(
+def record_reuse(
     settings: Any,
     production_id: str,
     job: plan.ReferenceJob,
@@ -172,6 +172,26 @@ def unloaded(
     ]
 
 
+async def _in_the_look(settings: Any, production_id: str, prompt: str) -> MediaRequest:
+    """The order for one picture, with the person's own sample of the look when there is one."""
+    images = await asyncio.to_thread(
+        lambda: storage_assets.list_assets(settings, production_id, kind="image", limit=None)
+    )
+    sample = next(
+        (a for a in images if a.get("role") == plan.STYLE_REF_ROLE and not art.is_replaced(a)),
+        None,
+    )
+    pictures = await asyncio.to_thread(reference_images, settings, [sample]) if sample else []
+    if pictures:
+        prompt += " The attached picture shows only the look to follow; copy nothing that is in it."
+    return MediaRequest(
+        kind=MediaKind.IMAGE,
+        prompt=prompt,
+        aspect_ratio="16:9",
+        options={"reference_images": pictures} if pictures else {},
+    )
+
+
 async def _reference_picture(
     settings: Any,
     registry: MediaProviderRegistry,
@@ -188,7 +208,7 @@ async def _reference_picture(
             settings,
             registry,
             production_id,
-            MediaRequest(kind=MediaKind.IMAGE, prompt=prompt, aspect_ratio="16:9"),
+            await _in_the_look(settings, production_id, prompt),
             vault,
             role=job.role,
             metadata={"subject": job.subject},

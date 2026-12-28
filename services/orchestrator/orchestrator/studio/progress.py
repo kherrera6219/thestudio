@@ -39,6 +39,7 @@ ART: Final[str] = "studio art review"
 PROMPT_RIGHTS: Final[str] = "studio prompt rights review"
 REWORD: Final[str] = "studio prompt rewrite"
 QC: Final[str] = "studio creative qc"
+COMPARE: Final[str] = "studio compare notes"
 MIX: Final[str] = "studio mix review"
 CUT: Final[str] = "studio director review"
 NOTES: Final[str] = "studio change plan"
@@ -53,27 +54,29 @@ RENDER: Final[str] = "render"
 # are from the first real film. They are shown to people and weigh the parts.
 PARTS: Final[dict[str, tuple[float, str]]] = {
     PLAN: (120, "planning the film"),
-    LOOK: (40, "choosing the look"),
+    LOOK: (20, "choosing the look"),
     AUDIENCE: (15, "thinking about the audience"),
     RESEARCH: (60, "looking up the facts"),
-    PLAN_RIGHTS: (15, "checking the plan for real people and brands"),
+    PLAN_RIGHTS: (70, "checking the plan for real people and brands"),
     CHAPTERS: (60, "outlining the chapters"),
     ACTS: (60, "outlining the acts"),
-    WRITE: (120, "writing the script"),
+    WRITE: (60, "writing the script"),
     REVIEW: (40, "reviewing the script"),
     FACTS: (40, "checking the facts in the script"),
     SCRIPT_RIGHTS: (15, "checking the script for real people and brands"),
     BRIEF_RIGHTS: (15, "checking the brief for real people and brands"),
+    "studio own picture review": (20, "looking at your picture"),
     PRODUCER: (25, "thinking about your message"),
-    ART: (120, "checking a picture"),
+    ART: (150, "checking a picture"),
     PROMPT_RIGHTS: (15, "checking what a shot asks for"),
     REWORD: (20, "wording a refused shot anew"),
-    QC: (60, "checking a shot"),
+    QC: (50, "checking a shot"),
+    COMPARE: (60, "comparing notes on the draft"),
     MIX: (60, "listening to the cut"),
     CUT: (60, "screening the cut"),
     NOTES: (60, "working out what your notes change"),
     PICTURE: (30, "making a picture"),
-    CLIP: (90, "filming a shot"),
+    CLIP: (60, "filming a shot"),
     VOICE: (15, "recording a line"),
     EFFECT: (15, "making the sound of a shot"),
     MUSIC: (60, "composing the music"),

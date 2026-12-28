@@ -58,6 +58,8 @@ STEP_OWNED_STATUSES: dict[str, str] = {
 RESERVED_METADATA_KEYS = frozenset(
     {
         "act_reviews",
+        "dailies",
+        "draft",
         "agreed_changes",
         "brief_locked_by",
         "changes",
@@ -70,6 +72,7 @@ RESERVED_METADATA_KEYS = frozenset(
         "look_changes",
         "narration",
         "notes_handled_through",
+        "own_look",
         "pipeline",
         "producer",
         "qc",
@@ -89,7 +92,7 @@ RESERVED_METADATA_KEYS = frozenset(
 
 # Asset metadata that says a file passed a check.
 RESERVED_ASSET_METADATA_KEYS = frozenset(
-    {"art_review", "measurements", "provenance", "technical_issues"}
+    {"art_review", "measurements", "own_picture", "provenance", "technical_issues"}
 )
 
 MAX_TITLE_LEN = 300

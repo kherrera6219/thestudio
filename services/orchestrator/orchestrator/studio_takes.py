@@ -9,6 +9,7 @@ that already has a winner is redone on the winning model.
 from __future__ import annotations
 
 import asyncio
+import base64
 import dataclasses
 import functools
 import logging
@@ -19,15 +20,17 @@ from shared_runtime import config
 
 from . import (
     job_stop,
+    render_client,
     storage_shots,
     storage_spend,
     storage_takes,
     studio_generation,
     studio_jobs,
+    studio_media,
     studio_references,
     work_pools,
 )
-from .studio import routing
+from .studio import activity, edit, routing
 from .studio import shoot as plan
 from .studio.direction import directed_brief
 from .studio.media_providers import (
@@ -49,6 +52,10 @@ COMPARE_ENV: Final[str] = "STUDIO_COMPARE_TAKES"
 # provider asks for. If it asks for more than the maximum, the shot stops trying it.
 RETRY_PAUSE_S: Final[float] = 4.0
 MAX_ASKED_WAIT_S: Final[float] = 120.0
+
+# With fewer shots the first clip alone would only take time.
+PILOT_FROM_SHOTS: Final[int] = 3
+_SHAPE_WORDS: Final[dict[str, str]] = {"9:16": "upright", "16:9": "wide"}
 
 # How one model's attempts at a shot ended. "stop" ends the whole shoot.
 Outcome = Literal["ok", "failed", "decision", "stop"]
@@ -135,18 +142,25 @@ class TakeRunner:
         self._compare = comparison_mode(production)
         # Models that turned down an order for its form, before they made anything.
         self._refused: set[str] = set()
+        # The first clip of this run.
+        self._pilot: dict[str, Any] | None = None
         self._first_in_scene = {
             str(shots[0]["id"]) for scene in shot_plan if (shots := scene.get("shots") or [])
         }
 
-    async def film(self, shots: list[dict[str, Any]]) -> None:
+    async def film(self, shots: list[dict[str, Any]], *, pilot: bool = False) -> None:
         """Film every shot. An error in one stops the rest from starting; running clips finish.
 
-        A person's Stop does the same.
+        A person's Stop does the same. With ``pilot`` the first shot is filmed alone: what is
+        wrong with every order shows on one clip, before the others are paid for.
         """
         signal = job_stop.current_stop.get()
         watch = asyncio.create_task(self._stop_with(signal)) if signal else None
         try:
+            if pilot and len(shots) >= PILOT_FROM_SHOTS:
+                await self._guarded(shots[0])
+                await self._check_pilot(str(shots[0]["id"]))
+                shots = shots[1:]
             await job_stop.all_done(*(self._guarded(shot) for shot in shots))
         finally:
             if watch is not None:
@@ -155,6 +169,43 @@ class TakeRunner:
     async def _stop_with(self, signal: job_stop.StopSignal) -> None:
         await signal.wait()
         self._stop.set()
+
+    async def _check_pilot(self, shot_id: str) -> None:
+        """Stop when the first clip does not have the film's shape: no other would."""
+        shape = await self._shape_of(self._pilot) if self._pilot else ""
+        if not shape or shape == self._aspect or self._stop.is_set():
+            return
+        self._stop.set()
+        self._report.decisions.append(
+            {
+                "shot_id": shot_id,
+                "reason": f"the first clip came back {_SHAPE_WORDS[shape]} but the film is "
+                f"{_SHAPE_WORDS[self._aspect]}, so nothing else was filmed. Carrying on films "
+                "it again.",
+            }
+        )
+        await self._set_status(shot_id, "rejected")
+
+    async def _shape_of(self, clip: dict[str, Any]) -> str:
+        """The shape of the picture itself; "" when the clip can't be measured now."""
+        try:
+            data = await work_pools.media(studio_media.load_bytes, self._settings, clip["uri"])
+            sampled = await render_client.default_client().keyframes(
+                {
+                    "name": edit.input_name(clip["asset_id"], clip["uri"]),
+                    "data": base64.b64encode(data).decode("ascii"),
+                    "count": 1,
+                }
+            )
+        except Exception:
+            # Creative QC reads every clip again and says what is wrong with it.
+            LOGGER.info("the first clip of %s was not measured", self._production_id, exc_info=True)
+            return ""
+        measured = sampled.get("measurements") or {}
+        width, height = int(measured.get("width") or 0), int(measured.get("height") or 0)
+        if not width or not height:
+            return ""
+        return "9:16" if height > width else "16:9"
 
     async def _guarded(self, shot: dict[str, Any]) -> None:
         """An unexpected error ends one shot and stops the shoot.
@@ -167,7 +218,8 @@ class TakeRunner:
                 if self._stop.is_set():
                     self._report.shots_skipped += 1
                     return
-                await self._film_shot(shot)
+                with activity.for_shot(str(shot["id"])):
+                    await self._film_shot(shot)
         except Exception as exc:
             LOGGER.exception("shot %s stopped the shoot", shot["id"])
             self._stop.set()
@@ -323,6 +375,7 @@ class TakeRunner:
                 asset_id=asset["asset_id"],
             )
         )
+        self._pilot = self._pilot or asset
         self._report.spent_usd += float(asset.get("cost_usd") or 0)
         made = self._report.takes_by_provider
         made[provider] = made.get(provider, 0) + 1

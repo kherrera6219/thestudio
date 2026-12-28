@@ -58,6 +58,12 @@ class TimelineBody(BaseModel):
     music: TimelineMusic = Field(default_factory=TimelineMusic)
 
 
+class RepairBody(VaultBody):
+    shot_id: str = Field(min_length=1, max_length=128)
+    # What should be different, such as "make the lamp blue".
+    instruction: str = Field(min_length=3, max_length=1000)
+
+
 async def _forward(production_id: str, step: str, body: BaseModel, *, slow: bool = False) -> Any:
     path = f"/internal/productions/{_safe(production_id)}/{step}"
     return await _post(path, body.model_dump(exclude_none=True), slow=slow)
@@ -108,6 +114,18 @@ async def cut_again(
     """Save the timeline and cut the film that way. Nothing is filmed, so it costs nothing."""
     _mutate(x_api_key, authorization)
     return await _forward(production_id, "timeline", body)
+
+
+@router.post("/v1/productions/{production_id}/repair-shot")
+async def repair_shot(
+    production_id: str,
+    body: RepairBody,
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> Any:
+    """Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays."""
+    _mutate(x_api_key, authorization)
+    return await _forward(production_id, "repair-shot", body, slow=True)
 
 
 @router.get("/v1/productions/{production_id}/export/editors")

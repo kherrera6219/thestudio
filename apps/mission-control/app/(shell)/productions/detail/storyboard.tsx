@@ -15,6 +15,7 @@ import {
   type StudioShotEdit,
 } from "../../../lib/api-client";
 import { usd } from "../../../lib/studio";
+import { CameraPicker } from "./camera-picker";
 
 type Act = (label: string, work: () => Promise<unknown>) => void;
 
@@ -224,6 +225,7 @@ function ShotForm({
             value={texts[key]}
             onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
           />
+          {key === "camera" && <CameraPicker onPick={(camera) => setTexts({ ...texts, camera })} />}
         </div>
       ))}
       <div className="field">

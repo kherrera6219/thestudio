@@ -227,6 +227,8 @@ app.add_middleware(
             r"/internal/productions/[^/]+/shot-plan",
             config.integer("STUDIO_MAX_SHOT_PLAN_BYTES"),
         ),
+        # One picture of 4 MB in base64, and the fields around it.
+        (r"/internal/productions/[^/]+/own-picture", 6_000_000),
     ),
 )
 app.add_middleware(CutOffMiddleware)

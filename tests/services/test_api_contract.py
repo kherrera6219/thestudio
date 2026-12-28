@@ -425,6 +425,9 @@ async def _from_idea_to_master(api: _Api) -> str:
     await api.step_ends(pid)
     assert (await on(write, "ready", json={}))["status"] == "ready"
 
+    await on(f"POST {PRODUCTION}/draft", "refused without a clip", status=409)
+    plan = await on(f"POST {PRODUCTION}/fix-plan", "nothing filmed yet", json={})
+    assert plan["shots"] and plan["draft"] is None
     progress = f"GET {PRODUCTION}/produce"
     await on(progress, "not started")
     broken = storage_jobs.claim(orchestrator.SETTINGS, pid, "pipeline", owner="another process")
@@ -448,6 +451,9 @@ async def _from_idea_to_master(api: _Api) -> str:
     await api.run_ends(pid)
     done = await on(progress, "finished")
     assert done["status"] == "in_review", done
+    assert (await on(f"POST {PRODUCTION}/draft", "made"))["asset_id"]
+    await on(f"POST {PRODUCTION}/draft", "in the background", **LATER)
+    await api.step_ends(pid)
     await on(produce, "refused in review", status=409, json={})
     await _reads(api, pid, "in review")
     await _media(api, pid)
@@ -880,6 +886,7 @@ NO_BODY = {
     "POST /v1/maintenance/backup",
     "POST /v1/maintenance/diagnostics",
     "POST /v1/maintenance/prune-audit",
+    f"POST {PRODUCTION}/draft",
     f"POST {PRODUCTION}/restore",
     f"POST {PRODUCTION}/delete-for-good",
     "POST /v1/maintenance/restore-test",

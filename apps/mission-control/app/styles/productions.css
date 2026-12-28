@@ -25,6 +25,7 @@
   justify-items: start;
 }
 
+.draft-film,
 .shot-player video,
 .timeline-preview video {
   max-width: 100%;
@@ -32,27 +33,20 @@
   background: #000;
 }
 
-.timeline-rows {
+.fix-plan {
   display: grid;
-  gap: 12px;
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
+  gap: 0.75rem;
 }
 
-.timeline-rows p {
-  margin: 0 0 4px;
+.fix-plan h3 {
+  margin: 0.25rem 0 0;
 }
 
-.timeline-rows .field-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px 12px;
-}
-
-.timeline-preview {
-  margin: 16px 0 0;
+.fix-plan ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.25rem;
 }
 
 .change-plan {
@@ -598,50 +592,4 @@ input.cleanup-days {
     height: auto;
     max-height: 80vh;
   }
-}
-
-/* The film as pictures, before it is filmed. */
-.storyboard {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 12px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.storyboard > li {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-}
-
-.storyboard figure,
-.storyboard p {
-  margin: 0;
-}
-
-.storyboard p {
-  overflow-wrap: anywhere;
-}
-
-.storyboard img,
-.storyboard-empty {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: contain;
-  background: var(--bg-elevated);
-  color: var(--ink-muted);
-}
-
-.shot-form {
-  display: grid;
-  gap: 8px;
-}
-
-.shot-form textarea,
-.script-notes textarea {
-  width: 100%;
 }

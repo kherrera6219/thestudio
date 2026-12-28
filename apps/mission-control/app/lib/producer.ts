@@ -225,7 +225,7 @@ function whileFilming(state: Progress): string {
     return "We can't film right now. The video service turned our orders down, and the note below says why. The script and the pictures are safe.";
   }
   return state.stopped
-    ? "The shoot has stopped before the cut was finished. The open notes on this page say why. Carry on when you're ready and we pick up from what is already made."
+    ? "The shoot has stopped before the cut was finished. Below is what happens next and what it costs. Nothing is filmed or paid until you press Carry on."
     : "Checking on the shoot.";
 }
 

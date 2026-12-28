@@ -60,3 +60,12 @@ export async function cutStudioFilmAgain(
 export function studioEditorExportUrl(productionId: string): string {
   return productionPath(productionId, "/export/editors");
 }
+
+/** Change one thing in a shot's clip. It is paid like filming its seconds; the clip before stays. */
+export async function repairStudioShot(
+  productionId: string,
+  shotId: string,
+  instruction: string,
+): Promise<StudioStepStarted> {
+  return startStep(productionId, "/repair-shot", { shot_id: shotId, instruction });
+}

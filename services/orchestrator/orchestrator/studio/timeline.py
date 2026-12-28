@@ -7,11 +7,12 @@ changed by notes since then plays as the studio cut it, and a new shot stands in
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Final
 
+from .cost import Rates, billed_clip_seconds
 from .edit import Cut, CutItem
 from .production_records import ProductionError
 
@@ -21,6 +22,8 @@ MAX_STILL_S: Final[float] = 15.0
 DEFAULT_ENTER_S: Final[float] = 0.5
 MAX_ENTER_S: Final[float] = 2.0
 MAX_LEVEL_DB: Final[float] = 12.0
+# The longest clip Omni takes to change (Gemini API documentation, checked 2026-12-28).
+MAX_REPAIR_S: Final[float] = 10.0
 # Clip lengths are measured to the frame, so a trim may ask for this much more.
 _SLACK_S: Final[float] = 0.05
 
@@ -199,10 +202,21 @@ def warnings(cut: Cut, voice: Sequence[Mapping[str, Any]]) -> list[str]:
     return found
 
 
+def repair_price(length_s: float, rates: Rates) -> float | None:
+    """What changing a clip costs: as much as filming its seconds. None: it is too long."""
+    if not 0 < length_s <= MAX_REPAIR_S:
+        return None
+    return round(billed_clip_seconds(length_s) * rates.video_per_second, 4)
+
+
 def describe(
-    cut: Cut, plan: Sequence[Mapping[str, Any]], assets: Sequence[Mapping[str, Any]]
+    cut: Cut,
+    plan: Sequence[Mapping[str, Any]],
+    assets: Sequence[Mapping[str, Any]],
+    *,
+    repair_usd: Callable[[float], float | None] = lambda _length: None,
 ) -> list[dict[str, Any]]:
-    """The timeline as a person sees and edits it."""
+    """The timeline as a person sees and edits it. ``repair_usd``: what changing a clip costs."""
     shots, clips, groups = _shots(plan), _clips(assets), _groups(plan)
     rows = []
     for item in cut.items:
@@ -221,6 +235,7 @@ def describe(
                 "duration_s": item.duration_s,
                 "enter": item.enter,
                 "enter_s": item.enter_s or DEFAULT_ENTER_S,
+                "repair_usd": None if item.still else repair_usd(_length(item, filmed)),
                 "takes": [
                     {"asset_id": str(c["asset_id"]), "length_s": float(c.get("duration_s") or 0)}
                     for c in filmed

@@ -6,6 +6,7 @@ from typing import Annotated, Any, TypedDict
 
 from pydantic import Field
 
+from .files import Asset
 from .reports import CostHold, EstimateReport, StoryboardFrame
 
 
@@ -47,6 +48,9 @@ class TimelineRow(TypedDict):
     duration_s: float
     enter: Annotated[str, Field(description="`cut`, `fade` or `black`.")]
     enter_s: float
+    repair_usd: Annotated[
+        float | None, Field(description="What changing the clip costs. None: it can't be.")
+    ]
     takes: list[TimelineTake]
 
 
@@ -67,3 +71,11 @@ class Timeline(TypedDict):
     gaps: Annotated[list[str], Field(description="Shots with nothing to show.")]
     music: TimelineScore
     warnings: list[str]
+
+
+class ShotRepaired(TypedDict):
+    """The changed clip, which is the take that plays now."""
+
+    production_id: str
+    shot_id: str
+    asset: Asset

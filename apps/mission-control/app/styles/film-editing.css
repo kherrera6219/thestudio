@@ -1,0 +1,139 @@
+/* What a person changes by hand: the look and cast, the storyboard and the cut. */
+
+/* The film as pictures, before it is filmed. */
+.storyboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.storyboard > li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.storyboard figure,
+.storyboard p {
+  margin: 0;
+}
+
+.storyboard p {
+  overflow-wrap: anywhere;
+}
+
+.storyboard img,
+.storyboard-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--bg-elevated);
+  color: var(--ink-muted);
+}
+
+.shot-form {
+  display: grid;
+  gap: 8px;
+}
+
+.shot-form textarea,
+.script-notes textarea {
+  width: 100%;
+}
+
+/* The cut, shot by shot. */
+.timeline-rows {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-rows p {
+  margin: 0 0 4px;
+}
+
+.timeline-rows .field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.timeline-preview {
+  margin: 16px 0 0;
+}
+
+/* The look and the pictures a film follows. */
+.look-tiles,
+.followed-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.choice-tile {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice-tile[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+}
+
+.choice-tile:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.look-swatch {
+  display: block;
+  height: 44px;
+  border-radius: 4px;
+}
+
+.followed-pictures figure {
+  margin: 0;
+}
+
+.followed-pictures img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--bg-elevated);
+}
+
+.camera-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.camera-tiles .choice-tile {
+  width: 86px;
+  justify-items: center;
+  text-align: center;
+}
+
+.camera-tiles svg {
+  width: 48px;
+  height: 32px;
+}

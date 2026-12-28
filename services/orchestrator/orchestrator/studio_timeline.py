@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import asyncio
 import functools
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
 from . import storage_productions as sp
-from . import studio_render
+from . import studio_intake, studio_render
 from .studio import edit
 from .studio import timeline as rules
 from .studio.production_records import ProductionError
@@ -29,6 +29,11 @@ async def film_of(settings: Any, production_id: str) -> tuple[dict[str, Any], st
     return production, await studio_render.gather(settings, production, allow_gaps=True)
 
 
+def _repair_price() -> Callable[[float], float | None]:
+    rates = studio_intake.studio_rates()
+    return lambda length_s: rules.repair_price(length_s, rates)
+
+
 def _state(production: Mapping[str, Any], film: studio_render.Film) -> dict[str, Any]:
     saved = (production.get("metadata") or {}).get("timeline") or {}
     music = rules.music_of(saved)
@@ -37,7 +42,7 @@ def _state(production: Mapping[str, Any], film: studio_render.Film) -> dict[str,
         "editable": production["status"] in edit.RENDERABLE_STATUSES,
         "changed": bool(saved),
         "duration_s": film.cut.duration_s,
-        "items": rules.describe(film.cut, film.plan, film.assets),
+        "items": rules.describe(film.cut, film.plan, film.assets, repair_usd=_repair_price()),
         "gaps": film.cut.gaps,
         "music": {"there": film.music is not None, "level_db": music.level_db, "duck": music.duck},
         "warnings": rules.warnings(film.cut, film.voice),

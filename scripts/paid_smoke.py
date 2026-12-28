@@ -1,4 +1,4 @@
-"""Make one real 15-second short through the gateway, for at most a few dollars.
+"""Make one real 12-second short through the gateway, for at most a few dollars.
 
 This SPENDS MONEY when the stack uses real providers. A person starts it from
 ``.github/workflows/paid-smoke.yml`` (docs/runbooks/paid_smoke_runbook.md). It prices the
@@ -28,7 +28,7 @@ for folder in (ROOT, ROOT / "services" / "orchestrator"):
 from orchestrator.studio.cost import Rates, estimate_from_runtime  # noqa: E402
 from orchestrator.studio_intake import DEFAULT_STUDIO_RATES  # noqa: E402
 
-RUNTIME_S = 15
+RUNTIME_S = 12
 MAX_CAP_USD = 6.0
 # Complete from the start, so the film can be priced before a model is asked anything.
 BRIEF: dict[str, Any] = {

@@ -69,12 +69,14 @@ def build_cut(
     assets: list[dict[str, Any]],
     *,
     selected_assets: dict[str, str] | None = None,
+    with_rejected: bool = False,
 ) -> Cut:
     """Order one clip per shot. A shot with no clip falls back to its storyboard
     frame as a still; a shot with neither is a gap. A shot the user left out is neither.
 
     ``selected_assets`` maps shot id to the asset of its selected take, which
-    wins over the newest clip.
+    wins over the newest clip. ``with_rejected`` keeps the clips that failed review, for a
+    draft; without it their shots are gaps.
     """
     selected_assets = selected_assets or {}
     by_id = {a["asset_id"]: a for a in assets}
@@ -94,7 +96,7 @@ def build_cut(
             sid = str(shot.get("id"))
             if left_out(shot):
                 continue
-            if shot.get("status") == "rejected":
+            if shot.get("status") == "rejected" and not with_rejected:
                 cut.gaps.append(sid)
                 continue
             chosen = by_id.get(selected_assets.get(sid, ""))

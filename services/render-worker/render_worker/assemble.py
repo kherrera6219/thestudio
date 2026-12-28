@@ -53,6 +53,33 @@ def _match_colors(
     return replace(spec, clips=clips), len(shifts)
 
 
+def _level_sound(
+    spec: timeline.RenderSpec, inputs_dir: Path, folder: str, ffmpeg: str
+) -> tuple[timeline.RenderSpec, int]:
+    """Bring the clips' own sound to one level. Returns the spec and the clips changed.
+
+    Like the color matching, a clip that cannot be measured is left as it is.
+    """
+    heard = [n for n, clip in enumerate(spec.clips) if clip.has_audio and not clip.still]
+    if len(heard) < 2:
+        return spec, 0
+    loudness: dict[int, float] = {}
+    for index in heard:
+        clip = spec.clips[index]
+        argv = measure.loudness_command(
+            str(inputs_dir / clip.name), ffmpeg=ffmpeg, in_s=clip.in_s, duration_s=clip.duration_s
+        )
+        try:
+            done = tools.run_tool(argv, timeout_s=120, max_file_bytes=10_000_000, cwd=folder)
+        except subprocess.TimeoutExpired:
+            continue
+        found = measure.parse_loudness(done.stderr) if done.returncode == 0 else {}
+        if (value := found.get("integrated_lufs")) is not None:
+            loudness[index] = value
+    levelled = timeline.level_clips(spec, loudness)
+    return levelled, sum(1 for clip in levelled.clips if clip.gain_db)
+
+
 def _measure_mix(
     spec: timeline.RenderSpec, inputs_dir: Path, folder: str, ffmpeg: str
 ) -> timeline.Loudness | None:
@@ -103,6 +130,7 @@ def render_in(
         if not probes[clip.name]["has_video"]:
             raise HTTPException(status_code=422, detail=f"clip {clip.name} has no picture")
     spec, color_matched = _match_colors(spec, inputs_dir, folder, str(found["ffmpeg"]))
+    spec, sound_levelled = _level_sound(spec, inputs_dir, folder, str(found["ffmpeg"]))
     captions_srt = sidecars.srt(spec.captions)
     captions_path = str(Path(folder) / "captions.srt")
     Path(captions_path).write_text(captions_srt, encoding="utf-8")
@@ -168,4 +196,5 @@ def render_in(
         "render_seconds": round(time.monotonic() - started, 2),
         "c2pa": signing,
         "color_matched": color_matched,
+        "sound_levelled": sound_levelled,
     }, output

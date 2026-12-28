@@ -13,6 +13,7 @@ import {
   approveStudioEstimate,
   errorWords,
   lockStudioBrief,
+  makeStudioDraft,
   reviewStudioRights,
   startStudioProduction,
   type StudioCreativePlan,
@@ -21,10 +22,12 @@ import {
   writeStudioScript,
 } from "../../../lib/api-client";
 import { operatorRecoveryMessage } from "../../../lib/operator-auth-error";
-import { productionStatusLabel, productionStatusTone } from "../../../lib/studio";
+import { productionStatusLabel, productionStatusTone, uncheckedPictures } from "../../../lib/studio";
 import { AssetLibrary } from "./asset-library";
 import { BriefList, BriefPanel } from "./brief-panel";
 import { CreativePlan } from "./creative-plan";
+import { DraftFilm } from "./draft-film";
+import { LookAndCast } from "./look-and-cast";
 import { NextStep } from "./next-step";
 import { ProducerChat } from "./producer-chat";
 import { ProducerUpdate } from "./producer-update";
@@ -150,6 +153,7 @@ function Briefing({ state, production, act, busy, problem }: PartProps & { probl
           onStop={state.reload}
         />
       </div>
+      <LookAndCast production={production} assets={state.files.assets} busy={busy} act={act} />
       <KeepOrDeletePanel production={production} />
     </>
   );
@@ -167,6 +171,7 @@ function Making({ state, production, act, busy, starting }: PartProps & { starti
           production={production}
           busy={busy}
           situation={situationOf(production, run, starting)}
+          unchecked={uncheckedPictures(files.assets)}
           cap={state.cap}
           onCapChange={state.setCap}
           onScript={(notes) => act("script", () => writeStudioScript(productionId, notes))}
@@ -180,6 +185,13 @@ function Making({ state, production, act, busy, starting }: PartProps & { starti
           onStop={state.reload}
         />
         <Storyboard production={production} busy={busy} act={act} />
+        <LookAndCast production={production} assets={files.assets} busy={busy} act={act} />
+        <DraftFilm
+          production={production}
+          takes={state.takes}
+          busy={busy}
+          onMake={() => act("draft", () => makeStudioDraft(productionId))}
+        />
         <ShotBoard
           productionId={productionId}
           title={production.title}
@@ -198,7 +210,7 @@ function Making({ state, production, act, busy, starting }: PartProps & { starti
       </div>
       <div className="production-side">
         <CostPanel production={production} />
-        {run && <RunPanel run={run} />}
+        {run && <RunPanel run={run} job={production.running_job} />}
         {sheet && <StatusSheetPanel sheet={sheet} />}
         <Panel title="Brief">
           <BriefList brief={production.brief} />

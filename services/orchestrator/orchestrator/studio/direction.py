@@ -32,6 +32,8 @@ MAX_FACTS: Final[int] = 12
 # The look rides on every image and video prompt, so it stays short.
 # The first real guide took about 1,100 characters; at 700 most of what to avoid was lost.
 MAX_LOOK_CHARS: Final[int] = 1500
+# Production metadata: the look of the person's own style sample, in words.
+OWN_LOOK: Final[str] = "own_look"
 GUIDE_LINES: Final[tuple[str, ...]] = ("palette", "lighting", "camera", "texture")
 VERDICTS: Final[frozenset[str]] = frozenset({"supported", "wrong", "unsure"})
 
@@ -407,6 +409,10 @@ def directed_brief(production: Mapping[str, Any]) -> ProductionBrief:
             )
             for c in brief.characters
         ]
+    own = metadata.get(OWN_LOOK) or {}
+    if own.get("look"):
+        # The person's own sample of the look goes first: it wins over the guide's words.
+        brief.look = "; ".join(p for p in (f"the look to follow: {own['look']}", brief.look) if p)
     # Looks the user changed at a screening replace the earlier description whole.
     for change in (metadata.get("look_changes") or {}).values():
         name, look = str(change["name"]).strip(), change["look"]

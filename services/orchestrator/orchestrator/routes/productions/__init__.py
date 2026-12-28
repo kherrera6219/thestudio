@@ -9,12 +9,36 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from . import boards, briefing, cutting, filming, generation, library, records, screening, writing
+from . import (
+    boards,
+    briefing,
+    casting,
+    cutting,
+    dailies,
+    filming,
+    generation,
+    library,
+    records,
+    screening,
+    writing,
+)
 from .trash import DELETED_DEP, export
 from .trash import router as trash_router
 
 router = APIRouter()
 router.include_router(trash_router)
-for stage in (records, briefing, writing, boards, generation, filming, screening, cutting, library):
+for stage in (
+    records,
+    briefing,
+    writing,
+    boards,
+    casting,
+    generation,
+    filming,
+    dailies,
+    screening,
+    cutting,
+    library,
+):
     router.include_router(stage.router, dependencies=[DELETED_DEP])
 router.include_router(export, dependencies=[DELETED_DEP])

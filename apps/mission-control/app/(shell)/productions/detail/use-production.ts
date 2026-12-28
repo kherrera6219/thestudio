@@ -21,7 +21,7 @@ const FILES_STEP = 200;
 // Somebody is waiting for it to stop.
 const STOP_POLL_MS = 1_500;
 // One slow step before or between the runs. Its page follows it; nothing is filmed yet.
-const STEPS = new Set(["producer", "rights", "script", "storyboard", "shot", "notes"]);
+const STEPS = new Set(["producer", "rights", "script", "storyboard", "shot", "picture", "repair", "notes", "draft"]);
 
 /** The slow step that runs now, unless it is a run of its own. */
 export function stepOf(production: StudioProductionDetail | null): string | null {

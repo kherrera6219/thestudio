@@ -240,9 +240,24 @@ def _art_review(_prompt: str) -> dict[str, Any]:
     return {"scores": scores, "issues": [], "fix": "", "verdict": "pass"}
 
 
+def _own_picture(prompt: str) -> dict[str, Any]:
+    style = "as the style reference" in prompt
+    words = "flat shapes and soft blue light" if style else "drawn as in the picture"
+    return {"flags": [], "description": words}
+
+
 def _creative_qc(_prompt: str) -> dict[str, Any]:
     scores = {"brief_match": 8, "continuity": 8, "visual_quality": 8, "safety": 10}
     return {"scores": scores, "issues": [], "fix": "", "verdict": "pass"}
+
+
+def _compare_notes(_prompt: str) -> dict[str, Any]:
+    """The reviewers agree with each other, so their own fixes stand."""
+    return {
+        "summary": "Every clip was compared with the others. The pictures are test patterns.",
+        "between_shots": [],
+        "fixes": [],
+    }
 
 
 def _mix_review(_prompt: str) -> dict[str, Any]:
@@ -315,7 +330,9 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio script review": ("STUDIO-04-SCRIPT-EDITOR", _script_review),
     "studio prompt rewrite": ("STUDIO-14-DP", _rewrite),
     "studio art review": ("STUDIO-10-ART-REVIEWER", _art_review),
+    "studio own picture review": ("STUDIO-30-LEGAL", _own_picture),
     "studio creative qc": ("STUDIO-36-CREATIVE-QC", _creative_qc),
+    "studio compare notes": ("STUDIO-36-CREATIVE-QC", _compare_notes),
     "studio mix review": ("STUDIO-22-MIX-REVIEWER", _mix_review),
     "studio director review": ("STUDIO-02-DIRECTOR", _final_review),
     "studio change plan": ("STUDIO-02-DIRECTOR", _change_plan),

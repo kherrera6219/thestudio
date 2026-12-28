@@ -10,12 +10,17 @@ const STOPPED: Record<string, string> = {
   script: "The unfinished script was not kept. Write it again when you are ready.",
   storyboard: "The pictures that were drawn are kept. Draw the rest when you are ready.",
   shot: "The change was not kept. Save it again when you are ready.",
+  picture: "The picture was not added. Add it again when you are ready.",
+  repair: "The clip was not changed. Try again when you are ready.",
   notes: "Your notes were not read to the end. Carry on when you are ready.",
 };
 
 const FAILED: Record<string, string> = {
   producer: "The Producer did not get that",
   notes: "Your notes could not be read",
+  picture: "The picture could not be added",
+  repair: "The clip could not be changed",
+  draft: "The draft could not be made",
 };
 
 /** How the last slow step broke off, also for a person who was away when it did. */

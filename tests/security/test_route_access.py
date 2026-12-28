@@ -54,16 +54,18 @@ GATEWAY: dict[str, str] = {
         GET {P}/acts   GET {P}/bible   GET {P}/status-sheet   GET {P}/creative-record
         GET {P}/export   GET {P}/export/editors   GET {P}/timeline
         GET /v1/studio/spend   GET /v1/studio/providers   GET /v1/studio/benchmark
-        GET /v1/studio/references
+        GET /v1/studio/references   GET /v1/studio/looks
         GET /v1/audit   GET /v1/audit/verify   GET /v1/audit/export
     """,
     "mutate": f"""
         POST /v1/operations/alerts/{{alert_id}}/state
         POST /v1/productions   POST {P}/producer   POST {P}/rights-review   POST {P}/lock-brief
         POST {P}/script   POST {P}/approve-estimate   POST {P}/changes   POST {P}/apply-changes
+        POST {P}/draft   POST {P}/fix-plan
         POST {P}/produce   POST {P}/stop   POST {P}/review   POST {P}/acts/{{act}}/review
         POST {P}/cleanup   POST /v1/studio/benchmark
-        POST {P}/edit-shot   POST {P}/storyboard/generate   POST {P}/timeline
+        POST {P}/edit-shot   POST {P}/own-picture   POST {P}/repair-shot
+        POST {P}/cast   POST {P}/series   POST {P}/look   POST {P}/storyboard/generate   POST {P}/timeline
         POST /v1/studio/benchmark/stop
         DELETE {P}   POST {P}/restore   POST {P}/delete-for-good
         POST /v1/audit/key-changes
@@ -93,6 +95,7 @@ ORCHESTRATOR: dict[str, str] = {
         GET {Q}/timeline
         GET /internal/studio/providers   GET /internal/studio/spend
         GET /internal/studio/benchmark   GET /internal/studio/references
+        GET /internal/studio/looks
         GET /internal/audit   GET /internal/audit/verify   GET /internal/audit/export
     """,
     "mutate": f"""
@@ -102,7 +105,10 @@ ORCHESTRATOR: dict[str, str] = {
         POST {Q}/producer   POST {Q}/rights-review   POST {Q}/lock-brief   POST {Q}/script
         POST {Q}/approve-estimate   POST {Q}/generate   POST {Q}/storyboard/generate
         POST {Q}/shoot   POST {Q}/qc   POST {Q}/produce   POST {Q}/stop   POST {Q}/render
+        POST {Q}/draft   POST {Q}/fix-plan
         POST {Q}/review   POST {Q}/changes   POST {Q}/apply-changes
+        POST {Q}/own-picture   POST {Q}/repair-shot
+        POST {Q}/cast   POST {Q}/series   POST {Q}/look
         POST {Q}/edit-shot   POST {Q}/timeline
         POST {Q}/acts/{{act}}/review   POST {Q}/cleanup   POST /internal/studio/benchmark
         POST /internal/studio/benchmark/stop
@@ -222,6 +228,9 @@ BODIES: dict[str, Any] = {
     f"{P}/lock-brief": {"cost_cap_usd": 5},
     f"{P}/approve-estimate": {"cost_cap_usd": 5},
     f"{P}/edit-shot": {"shot_id": "s1"},
+    f"{P}/own-picture": {"kind": "style", "picture_base64": "AAAA"},
+    f"{P}/cast": {"asset_id": "a1"},
+    f"{P}/repair-shot": {"shot_id": "s1", "instruction": "make it blue"},
     f"{P}/apply-changes": {"plan_id": "c1"},
     f"{P}/review": {"decision": "approve"},
     f"{P}/acts/{{act}}/review": {"decision": "approve"},

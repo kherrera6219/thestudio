@@ -23,6 +23,7 @@ function row(id: string, over: Partial<StudioTimelineRow> = {}): StudioTimelineR
     duration_s: 4,
     enter: "cut",
     enter_s: 0.5,
+    repair_usd: 0.66,
     takes: [{ asset_id: `${id}-a`, length_s: 6 }],
     ...over,
   };
@@ -100,6 +101,25 @@ describe("the timeline editor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Undo my changes" }));
     expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("Shot of S1");
     expect(onCut).not.toHaveBeenCalled();
+  });
+
+  it("changes one thing in a clip, and then the film can be cut with it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { server } = open({}, { [`POST ${PATH}/repair-shot`]: { status: "started" } });
+    await user.click(await screen.findByText("Fix something in shot 1"));
+    const field = screen.getAllByLabelText("What should be different")[0];
+    await user.type(field, "Make the lamp blue");
+    server.set(
+      `GET ${PATH}/timeline`,
+      timeline({
+        items: [row("S1", { asset_id: "S1-new", takes: [{ asset_id: "S1-new", length_s: 6 }] }), row("S2")],
+      }),
+    );
+    await user.click(screen.getAllByRole("button", { name: "Change the clip (about $0.66)" })[0]);
+    await vi.advanceTimersByTimeAsync(3_100);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cut the film again (free)" })).toBeEnabled());
+    expect(server.sent(`POST ${PATH}/repair-shot`)).toEqual([{ shot_id: "S1", instruction: "Make the lamp blue" }]);
   });
 
   it("goes back to the studio's own cut", async () => {

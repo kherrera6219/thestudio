@@ -38,3 +38,8 @@ export function trim(row: StudioTimelineRow, change: Partial<StudioTimelineRow>)
   next.duration_s = Math.max(MIN_SHOT_S, Math.min(next.duration_s, next.length_s - next.in_s));
   return next;
 }
+
+/** The row with the clip that was just changed, trimmed the way the person left the one before. */
+export function withNewClip(row: StudioTimelineRow, fresh: StudioTimelineRow): StudioTimelineRow {
+  return trim({ ...row, takes: fresh.takes, repair_usd: fresh.repair_usd }, { asset_id: fresh.asset_id });
+}

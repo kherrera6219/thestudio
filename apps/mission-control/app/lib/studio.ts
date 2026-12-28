@@ -151,6 +151,16 @@ export function artDecisions(pipeline: unknown): StudioArtDecision[] {
   );
 }
 
+/** Pictures the film is made with although the Art Reviewer did not answer about them. */
+export function uncheckedPictures(assets: StudioAsset[]): string[] {
+  const subjects = assets
+    .filter((asset) => asset.kind === "image" && asset.uri.startsWith("s3://"))
+    .map((asset) => asset.metadata as { subject?: unknown; art_review?: { verdict?: unknown } | null })
+    .filter((metadata) => metadata.art_review?.verdict === "unreviewed" && typeof metadata.subject === "string")
+    .map((metadata) => String(metadata.subject));
+  return [...new Set(subjects)];
+}
+
 /** References there is no picture for, from the stored outcome of a production run. */
 export function missingReferences(pipeline: unknown): StudioMissingReference[] {
   const shoot = (pipeline as { shoot?: { decisions?: unknown } } | null | undefined)?.shoot;

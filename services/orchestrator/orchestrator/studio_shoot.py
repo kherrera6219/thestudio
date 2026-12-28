@@ -92,7 +92,7 @@ async def run_shoot(
             max_parallel=max_parallel,
             max_attempts=max_attempts,
         )
-        await takes.film(plan.shots_to_generate(shot_plan))
+        await takes.film(plan.shots_to_generate(shot_plan), pilot=plan.nothing_filmed(shot_plan))
     remaining = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     pending = len(plan.shots_to_generate(remaining))
     # A stop that came after the last clip has nothing left to stop here.

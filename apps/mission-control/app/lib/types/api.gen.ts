@@ -626,6 +626,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/cast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cast From Library
+         * @description Use a character or place of an earlier film, with its picture and voice. Free.
+         */
+        post: operations["cast_from_library_v1_productions__production_id__cast_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/changes": {
         parameters: {
             query?: never;
@@ -698,6 +718,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft
+         * @description Join the clips there are, rejected ones too, into one video to watch. Costs nothing.
+         */
+        post: operations["draft_v1_productions__production_id__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/edit-shot": {
         parameters: {
             query?: never;
@@ -758,6 +798,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/fix-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fix Plan
+         * @description What carrying on films, why, and what it costs. Changes and pays nothing.
+         */
+        post: operations["fix_plan_v1_productions__production_id__fix_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/lock-brief": {
         parameters: {
             query?: never;
@@ -769,6 +829,26 @@ export interface paths {
         put?: never;
         /** Lock Brief */
         post: operations["lock_brief_v1_productions__production_id__lock_brief_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/productions/{production_id}/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pick Look
+         * @description Follow a ready-made look from the next picture on. It costs nothing.
+         */
+        post: operations["pick_look_v1_productions__production_id__look_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -809,6 +889,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/own-picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Own Picture
+         * @description Take a person's own picture as a reference, once Legal has looked at it.
+         */
+        post: operations["add_own_picture_v1_productions__production_id__own_picture_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/produce": {
         parameters: {
             query?: never;
@@ -838,6 +938,26 @@ export interface paths {
         put?: never;
         /** Producer */
         post: operations["producer_v1_productions__production_id__producer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/productions/{production_id}/repair-shot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Repair Shot
+         * @description Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays.
+         */
+        post: operations["repair_shot_v1_productions__production_id__repair_shot_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -906,6 +1026,26 @@ export interface paths {
         put?: never;
         /** Script */
         post: operations["script_v1_productions__production_id__script_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/productions/{production_id}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Series
+         * @description Make the film an episode of a series, or start one. Only while it is a draft.
+         */
+        post: operations["set_series_v1_productions__production_id__series_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1042,6 +1182,26 @@ export interface paths {
          * @description Make no more calls for the benchmark that runs. It is not scored.
          */
         post: operations["stop_benchmark_v1_studio_benchmark_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/looks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Looks
+         * @description The ready-made looks, lenses and camera moves.
+         */
+        get: operations["looks_v1_studio_looks_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1604,10 +1764,34 @@ export interface components {
             /** Publish Topics */
             publish_topics: string[];
         };
+        /** CameraChoice */
+        CameraChoice: {
+            /**
+             * Group
+             * @description `lens` or `move`.
+             */
+            group: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Words */
+            words: string;
+        };
         /** CapBody */
         CapBody: {
             /** Cost Cap Usd */
             cost_cap_usd: number;
+        };
+        /** CastBody */
+        CastBody: {
+            /** Asset Id */
+            asset_id: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
         };
         /** ChangeBudget */
         ChangeBudget: {
@@ -2158,6 +2342,31 @@ export interface components {
              */
             usual_s: number | null;
         };
+        /**
+         * DailiesReport
+         * @description What the reviewers agreed on when they watched the draft together.
+         */
+        DailiesReport: {
+            /** At */
+            at?: string;
+            /** Between Shots */
+            between_shots?: string[];
+            /** Draft Asset Id */
+            draft_asset_id?: string;
+            /** Film Notes */
+            film_notes?: string[];
+            /** Model */
+            model?: string;
+            /** Reason */
+            reason?: string;
+            /**
+             * Status
+             * @description `compared` or `not_compared`.
+             */
+            status?: string;
+            /** Summary */
+            summary?: string;
+        };
         /** DataSystem */
         DataSystem: {
             /** Name */
@@ -2347,6 +2556,35 @@ export interface components {
             /** Platform */
             platform?: string;
         };
+        /**
+         * Draft
+         * @description The clips there are, joined into one video to watch. Not a finished cut.
+         */
+        Draft: {
+            /** Asset Id */
+            asset_id?: string;
+            /** At */
+            at?: string;
+            /** Duration S */
+            duration_s?: number;
+            /**
+             * Missing
+             * @description Shots with nothing to show yet.
+             */
+            missing?: string[];
+            /** Parts */
+            parts?: string[];
+            /**
+             * Rejected
+             * @description Shots in it whose clip failed review.
+             */
+            rejected?: string[];
+            /**
+             * Stills
+             * @description Shots shown as their storyboard picture.
+             */
+            stills?: string[];
+        };
         /** EarlierPicture */
         EarlierPicture: {
             /** Asset Id */
@@ -2441,6 +2679,31 @@ export interface components {
             reason?: string | null;
             /** Status */
             status?: ("reviewed" | "not_reviewed") | null;
+        };
+        /** FixPlan */
+        FixPlan: {
+            /** Between Shots */
+            between_shots: string[];
+            draft: components["schemas"]["Draft"] | null;
+            /** Film Notes */
+            film_notes: string[];
+            /** Left Usd */
+            left_usd: number | null;
+            /** Monthly Left Usd */
+            monthly_left_usd: number | null;
+            /** Production Id */
+            production_id: string;
+            /** Shots */
+            shots: components["schemas"]["PlannedShot"][];
+            /**
+             * Suggested Cap Usd
+             * @description Null when the plan fits under the cap there is.
+             */
+            suggested_cap_usd: number | null;
+            /** Summary */
+            summary: string;
+            /** Total Usd */
+            total_usd: number;
         };
         /** GatewayHealth */
         GatewayHealth: {
@@ -2683,6 +2946,41 @@ export interface components {
             /** Rights Override Note */
             rights_override_note?: string | null;
         };
+        /** LookBody */
+        LookBody: {
+            /**
+             * Look Id
+             * @default
+             */
+            look_id: string;
+        };
+        /** LookChoice */
+        LookChoice: {
+            /**
+             * Colors
+             * @description For the tile that shows the look.
+             */
+            colors: string[];
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Words */
+            words: string;
+        };
+        /** LookSet */
+        LookSet: {
+            look: components["schemas"]["OwnLook"] | null;
+            /** Production Id */
+            production_id: string;
+        };
+        /** Looks */
+        Looks: {
+            /** Camera */
+            camera: components["schemas"]["CameraChoice"][];
+            /** Looks */
+            looks: components["schemas"]["LookChoice"][];
+        };
         /** MaintenanceJob */
         MaintenanceJob: {
             /** Error */
@@ -2918,6 +3216,50 @@ export interface components {
             title?: string;
         };
         /**
+         * OwnLook
+         * @description The look a person picked, or the sample of it they brought.
+         */
+        OwnLook: {
+            /**
+             * Asset Id
+             * @description The person's own sample, if it is one.
+             */
+            asset_id?: string;
+            /** Label */
+            label?: string;
+            /**
+             * Look
+             * @description The look in words.
+             */
+            look?: string;
+            /**
+             * Preset
+             * @description The ready-made look it is, if it is one.
+             */
+            preset?: string;
+        };
+        /** OwnPictureBody */
+        OwnPictureBody: {
+            /** Kind */
+            kind: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Picture Base64 */
+            picture_base64: string;
+            /**
+             * Rights Confirmed
+             * @default false
+             */
+            rights_confirmed: boolean;
+            /** Vault */
+            vault?: {
+                [key: string]: string;
+            };
+        };
+        /**
          * PersonaProfile
          * @description What a role is asked to be and to do.
          */
@@ -2962,6 +3304,15 @@ export interface components {
             supported_names: string[];
         };
         /**
+         * PictureFollowed
+         * @description The picture that the film follows from now on.
+         */
+        PictureFollowed: {
+            asset: components["schemas"]["Asset"];
+            /** Production Id */
+            production_id: string;
+        };
+        /**
          * PipelineReport
          * @description Where the last production run ended, with the outcome of each step.
          */
@@ -2991,6 +3342,33 @@ export interface components {
             share?: number;
             /** Title */
             title: string;
+        };
+        /**
+         * PlannedShot
+         * @description A shot that carrying on films.
+         */
+        PlannedShot: {
+            /** Description */
+            description: string;
+            /**
+             * Fix
+             * @description What the new take is told.
+             */
+            fix: string;
+            /** Issues */
+            issues: string[];
+            /**
+             * Reason
+             * @description `review`, `shape`, `refused`, or `new` for one never filmed.
+             */
+            reason: string;
+            /** Shot Id */
+            shot_id: string;
+            /**
+             * Usd
+             * @description With its sound, rights check and review.
+             */
+            usd: number;
         };
         /** ProduceBody */
         ProduceBody: {
@@ -3246,7 +3624,9 @@ export interface components {
             brief_locked_by?: string;
             changes?: components["schemas"]["ChangePlan"];
             cost_hold?: components["schemas"]["CostHold"] | null;
+            dailies?: components["schemas"]["DailiesReport"];
             direction?: components["schemas"]["Direction"];
+            draft?: components["schemas"]["Draft"];
             /** Estimate Approval */
             estimate_approval?: {
                 [key: string]: unknown;
@@ -3260,6 +3640,7 @@ export interface components {
             narration?: components["schemas"]["NarrationReport"];
             /** Notes Handled Through */
             notes_handled_through?: string;
+            own_look?: components["schemas"]["OwnLook"] | null;
             pipeline?: components["schemas"]["PipelineReport"];
             producer?: components["schemas"]["ProducerConversation"];
             qc?: components["schemas"]["QcReport"];
@@ -3536,6 +3917,10 @@ export interface components {
             asset_id: string;
             /** Created At */
             created_at: string;
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
             /** Production Id */
             production_id: string;
             /** Production Title */
@@ -3548,6 +3933,8 @@ export interface components {
             subject: string | null;
             /** Uri */
             uri: string;
+            /** Voice */
+            voice: string;
         };
         /** ReferenceResults */
         ReferenceResults: {
@@ -3664,6 +4051,17 @@ export interface components {
             shot_ids?: string[];
             /** Title */
             title?: string;
+        };
+        /** RepairBody */
+        RepairBody: {
+            /** Instruction */
+            instruction: string;
+            /** Shot Id */
+            shot_id: string;
+            /** Vault */
+            vault?: {
+                [key: string]: string;
+            };
         };
         /** Research */
         Research: {
@@ -4024,6 +4422,21 @@ export interface components {
             /** Source */
             source?: string;
         };
+        /** SeriesBody */
+        SeriesBody: {
+            /**
+             * Series
+             * @default
+             */
+            series: string;
+        };
+        /** SeriesSet */
+        SeriesSet: {
+            /** Production Id */
+            production_id: string;
+            /** Series */
+            series: string;
+        };
         /** ServiceName */
         ServiceName: {
             /** Name */
@@ -4251,6 +4664,17 @@ export interface components {
             shot_count: number;
             /** Warnings */
             warnings: string[];
+        };
+        /**
+         * ShotRepaired
+         * @description The changed clip, which is the take that plays now.
+         */
+        ShotRepaired: {
+            asset: components["schemas"]["Asset"];
+            /** Production Id */
+            production_id: string;
+            /** Shot Id */
+            shot_id: string;
         };
         /**
          * ShotRoute
@@ -4708,6 +5132,11 @@ export interface components {
              * @description Its act and chapter; a shot stays inside them.
              */
             part: string;
+            /**
+             * Repair Usd
+             * @description What changing the clip costs. None: it can't be.
+             */
+            repair_usd: number | null;
             /** Shot Id */
             shot_id: string;
             /** Spoken */
@@ -7000,6 +7429,73 @@ export interface operations {
             };
         };
     };
+    cast_from_library_v1_productions__production_id__cast_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CastBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureFollowed"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
     get_changes_v1_productions__production_id__changes_get: {
         parameters: {
             query?: never;
@@ -7330,6 +7826,80 @@ export interface operations {
             };
         };
     };
+    draft_v1_productions__production_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
     edit_shot_v1_productions__production_id__edit_shot_post: {
         parameters: {
             query?: never;
@@ -7530,6 +8100,73 @@ export interface operations {
             };
         };
     };
+    fix_plan_v1_productions__production_id__fix_plan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaultBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixPlan"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
     lock_brief_v1_productions__production_id__lock_brief_post: {
         parameters: {
             query?: never;
@@ -7557,6 +8194,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Production"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    pick_look_v1_productions__production_id__look_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookSet"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -7680,6 +8384,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MasterProvenance"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    add_own_picture_v1_productions__production_id__own_picture_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnPictureBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureFollowed"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -7877,6 +8659,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProducerTurn"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    repair_shot_v1_productions__production_id__repair_shot_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotRepaired"];
                 };
             };
             /** @description Started; it was not waited for (`Prefer: respond-async`). */
@@ -8172,6 +9032,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepStarted"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    set_series_v1_productions__production_id__series_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesSet"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -8765,6 +9692,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BenchmarkStopping"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    looks_v1_studio_looks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Looks"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */

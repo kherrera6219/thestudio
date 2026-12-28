@@ -9,6 +9,7 @@ from . import sample_mode, storage_paging, storage_rows, studio_files
 from .settings import Settings
 from .storage_core import get_connection
 from .studio import production_records as pr
+from .studio.shots import slug
 
 
 def record_asset(
@@ -225,6 +226,7 @@ def list_reference_assets(
     series: str = "",
     exclude_production_id: str | None = None,
     limit: int = 500,
+    asset_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Stored character and location references across productions, newest first.
 
@@ -232,6 +234,8 @@ def list_reference_assets(
     Each row carries its production's title and series.
     """
     params = (
+        asset_id,
+        asset_id,
         series,
         series,
         exclude_production_id,
@@ -242,10 +246,12 @@ def list_reference_assets(
     cols = ", ".join(f"a.{c.strip()}" for c in storage_rows.ASSET_COLUMNS.split(",") if c.strip())
     query = storage_rows.q(
         """
-        SELECT {cols}, p.title, p.brief_json->>'series' FROM production_assets a
+        SELECT {cols}, p.title, p.brief_json->>'series', p.brief_json->'characters'
+        FROM production_assets a
         JOIN productions p ON p.production_id = a.production_id
         WHERE a.role IN ('character_ref', 'location_ref') AND a.uri LIKE 's3://%%'
           AND p.deleted_at IS NULL
+          AND (%s::text IS NULL OR a.asset_id = %s)
           AND COALESCE(a.metadata_json->'art_review'->>'verdict', '') <> 'replaced'
           AND (%s = '' OR lower(p.brief_json->>'series') = lower(%s))
           AND (%s::text IS NULL OR (
@@ -264,11 +270,43 @@ def list_reference_assets(
         rows = cur.fetchall()
     found = []
     for row in rows:
-        asset = storage_rows.row_to_asset(row[:-2])
-        asset["production_title"] = row[-2]
-        asset["series"] = row[-1] or ""
-        found.append(asset)
+        asset = storage_rows.row_to_asset(row[:-3])
+        asset["production_title"] = row[-3]
+        asset["series"] = row[-2] or ""
+        found.append({**asset, **_as_cast(asset, row[-1])})
     return found
+
+
+def _as_cast(asset: dict[str, Any], characters: Any) -> dict[str, str]:
+    """Who or where a reference is, in the words of the film it was made for."""
+    meta = asset.get("metadata") or {}
+    kind, _, name = str(meta.get("subject") or "").partition(":")
+    known = characters if kind == "character" and isinstance(characters, list) else []
+    for one in known:
+        if isinstance(one, dict) and slug(str(one.get("name") or "")) == name:
+            return {
+                "kind_of": kind,
+                "name": str(one["name"]),
+                "description": str(one.get("description") or meta.get("description") or ""),
+                "voice": str(one.get("voice") or ""),
+            }
+    words = name.replace("-", " ")
+    return {
+        "kind_of": kind,
+        "name": words.title() if kind == "character" else words,
+        "description": str(meta.get("description") or ""),
+        "voice": "",
+    }
+
+
+def library_entry(
+    settings: Settings, asset_id: str, for_production_id: str
+) -> dict[str, Any] | None:
+    """One character or place another film can use, or None."""
+    found = list_reference_assets(
+        settings, asset_id=asset_id, exclude_production_id=for_production_id
+    )
+    return found[0] if found else None
 
 
 def series_style_guide(

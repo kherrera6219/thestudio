@@ -28,6 +28,9 @@ current_production: ContextVar[str] = ContextVar("studio_current_production", de
 # Work for the studio itself, such as the benchmark: paid for, but by no production.
 current_studio_work: ContextVar[bool] = ContextVar("studio_current_studio_work", default=False)
 
+# The shot that is worked on, for the words about it.
+current_shot: ContextVar[str] = ContextVar("studio_current_shot", default="")
+
 _lock = threading.Lock()
 _running: dict[tuple[str, str], int] = {}
 _finished: dict[tuple[str, str], float] = {}
@@ -61,6 +64,22 @@ def for_production(production_id: str) -> Iterator[None]:
         yield
     finally:
         current_production.reset(token)
+
+
+@contextmanager
+def for_shot(shot_id: str) -> Iterator[None]:
+    """Name ``shot_id`` in what is said about the work inside."""
+    token = current_shot.set(shot_id)
+    try:
+        yield
+    finally:
+        current_shot.reset(token)
+
+
+def named(words: str) -> str:
+    """The words with the shot's name in place of "a shot"."""
+    shot_id = current_shot.get()
+    return words.replace("a shot", f"shot {shot_id}") if shot_id else words
 
 
 @contextmanager

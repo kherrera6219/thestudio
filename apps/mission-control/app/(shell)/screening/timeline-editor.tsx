@@ -10,11 +10,13 @@ import {
   errorWords,
   getStudioProduction,
   getStudioTimeline,
+  repairStudioShot,
   type StudioTimeline,
   type StudioTimelineRow,
 } from "../../lib/api-client";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
-import { canMove, filmLength, move, TRANSITIONS, trim } from "../../lib/timeline";
+import { canMove, filmLength, move, TRANSITIONS, trim, withNewClip } from "../../lib/timeline";
+import { RepairForm } from "./repair-form";
 import { TimelinePreview } from "./timeline-preview";
 
 const POLL_MS = 3_000;
@@ -22,20 +24,24 @@ const EDIT_WORDS =
   "Change the order, the lengths and how the shots follow each other. Nothing is filmed again, so a new cut costs nothing.";
 const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-/** Wait until nothing works on the film any more; the problem when it could not be cut. */
-async function untilCut(productionId: string, open: () => boolean): Promise<string | null> {
+/** Wait until nothing works on the film any more. Null when the page was left. */
+async function untilIdle(productionId: string, open: () => boolean) {
   while (open()) {
     await pause(POLL_MS);
     const film = await getStudioProduction(productionId).catch(() => null);
-    if (film && !film.running_job) {
-      const report = film.metadata.render as { status?: string; error?: string } | undefined;
-      if (report?.status === "failed") return report.error ?? "The film could not be cut.";
-      return report?.status === "failed_technical_check"
-        ? "The new cut did not pass the technical check. Its notes stand beside it above."
-        : null;
-    }
+    if (film && !film.running_job) return film;
   }
   return null;
+}
+
+/** Wait for the new cut; the problem when the film could not be cut. */
+async function untilCut(productionId: string, open: () => boolean): Promise<string | null> {
+  const film = await untilIdle(productionId, open);
+  const report = film?.metadata.render as { status?: string; error?: string } | undefined;
+  if (report?.status === "failed") return report.error ?? "The film could not be cut.";
+  return report?.status === "failed_technical_check"
+    ? "The new cut did not pass the technical check. Its notes stand beside it above."
+    : null;
 }
 
 /** Order, trims, takes, transitions and the music of a finished cut. Cutting it again is free. */
@@ -98,6 +104,25 @@ export function TimelineEditor({
     }
   }
 
+  /** Order the change and take the new clip into the rows, beside what was changed by hand. */
+  async function repair(row: StudioTimelineRow, instruction: string) {
+    setCutting(true);
+    setError(null);
+    try {
+      await repairStudioShot(productionId, row.shot_id, instruction);
+      const film = await untilIdle(productionId, () => alive.current);
+      if (!alive.current) return;
+      if (film?.step_problem?.kind === "repair") throw new Error(film.step_problem.error);
+      const fresh = (await getStudioTimeline(productionId)).items.find((one) => one.shot_id === row.shot_id);
+      // A new list, so the film can be cut again even when nothing else changed.
+      if (fresh) setRows((now) => now.map((old) => (old.shot_id === fresh.shot_id ? withNewClip(old, fresh) : old)));
+    } catch (cause) {
+      setError(operatorRecoveryMessage(errorWords(cause, "The clip could not be changed.")));
+    } finally {
+      setCutting(false);
+    }
+  }
+
   const change = (index: number, row: StudioTimelineRow) => setRows(rows.map((old, n) => (n === index ? row : old)));
   const { music, editable } = timeline;
   const locked = cutting || !editable;
@@ -117,12 +142,18 @@ export function TimelineEditor({
             up={canMove(rows, index, -1) ? () => setRows(move(rows, index, -1)) : null}
             down={canMove(rows, index, 1) ? () => setRows(move(rows, index, 1)) : null}
             onChange={(next) => change(index, next)}
+            onRepair={(instruction) => void repair(row, instruction)}
           />
         ))}
       </ol>
-      {music.there && (
-        <MusicFields level={level} duck={duck} locked={locked} onLevel={setLevel} onDuck={setDuck} />
-      )}
+      <MusicFields
+        there={music.there}
+        level={level}
+        duck={duck}
+        locked={locked}
+        onLevel={setLevel}
+        onDuck={setDuck}
+      />
       <Length rows={rows} before={timeline.items} warnings={touched ? [] : timeline.warnings} />
       <CutProblem error={error} />
       <div className="inline-actions">
@@ -183,7 +214,7 @@ function Length({
 
 function CutProblem({ error }: { error: string | null }) {
   return error ? (
-    <SystemMessage tone="critical" title="The new cut did not work">
+    <SystemMessage tone="critical" title="That did not work">
       {error}
     </SystemMessage>
   ) : null;
@@ -196,6 +227,7 @@ function Row({
   up,
   down,
   onChange,
+  onRepair,
 }: {
   row: StudioTimelineRow;
   number: number;
@@ -203,6 +235,7 @@ function Row({
   up: (() => void) | null;
   down: (() => void) | null;
   onChange: (row: StudioTimelineRow) => void;
+  onRepair: (instruction: string) => void;
 }) {
   const id = useId();
   return (
@@ -283,6 +316,7 @@ function Row({
           Later
         </button>
       </div>
+      {row.repair_usd !== null && <RepairForm number={number} price={row.repair_usd} locked={locked} onRepair={onRepair} />}
     </li>
   );
 }
@@ -327,18 +361,22 @@ function Seconds({
 }
 
 function MusicFields({
+  there,
   level,
   duck,
   locked,
   onLevel,
   onDuck,
 }: {
+  /** Whether the film has music at all. */
+  there: boolean;
   level: number;
   duck: boolean;
   locked: boolean;
   onLevel: (db: number) => void;
   onDuck: (on: boolean) => void;
 }) {
+  if (!there) return null;
   return (
     <div className="field-row">
       <div className="field">

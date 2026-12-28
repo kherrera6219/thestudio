@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 
 import ProductionDetailPage from "../../(shell)/productions/detail/page";
 import { DialogProvider } from "../../components/dialog-provider";
-import type { StudioProductionDetail } from "../api-client";
+import type { StudioFixPlan, StudioProductionDetail } from "../api-client";
 import { AT, production, scene, shot } from "./fixtures";
 import { refuse, serve } from "./gateway";
 import { address } from "./navigation";
@@ -15,12 +15,28 @@ export function open(over: Partial<StudioProductionDetail>, routes: Parameters<t
   const server = serve({
     [`GET ${PATH}`]: production(over),
     [`GET ${PATH}/assets`]: { assets: [] },
+    [`POST ${PATH}/fix-plan`]: fixPlan(),
     [`GET ${PATH}/status-sheet`]: () => refuse(404, "none"),
     ...routes,
   });
   render(<ProductionDetailPage />, { wrapper: DialogProvider });
   return server;
 }
+
+/** What carrying on would film, as POST /fix-plan answers. */
+export const fixPlan = (over: Partial<StudioFixPlan> = {}): StudioFixPlan => ({
+  production_id: "prod-1",
+  shots: [],
+  total_usd: 0,
+  left_usd: 10,
+  monthly_left_usd: null,
+  suggested_cap_usd: null,
+  summary: "",
+  between_shots: [],
+  film_notes: [],
+  draft: null,
+  ...over,
+});
 
 /** How the run stands, as GET /produce answers. */
 export const run = (over: object = {}) => ({

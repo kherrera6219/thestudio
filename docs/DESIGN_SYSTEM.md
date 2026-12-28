@@ -56,6 +56,7 @@ earlier one, so the order matters.
 | `overlays.css` | Guided tour, command palette, desktop title bar |
 | `page-details.css` | Details of single pages |
 | `productions.css` | The production and screening pages |
+| `film-editing.css` | The look and cast, the storyboard and the timeline of a cut |
 
 ### Color mode
 

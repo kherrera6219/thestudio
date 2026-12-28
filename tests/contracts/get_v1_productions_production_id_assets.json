@@ -67,7 +67,7 @@
        },
        "platform?": "string",
        "prompt?": "string",
-       "provenance": {
+       "provenance?": {
         "ai_generated": "boolean",
         "c2pa?": {
          "signed": "boolean"
@@ -333,7 +333,7 @@
        },
        "platform?": "string",
        "prompt?": "string",
-       "provenance": {
+       "provenance?": {
         "ai_generated": "boolean",
         "c2pa?": {
          "signed": "boolean"

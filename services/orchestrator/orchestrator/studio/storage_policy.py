@@ -8,7 +8,7 @@ kind and decides which files can go once they are no longer used:
   comparison winner, or its newest clip;
 - superseded renders: masters (and their captions) older than the newest one
   for the same platform or cutdown;
-- superseded voice lines, music beds and thumbnails.
+- superseded voice lines, music beds, thumbnails and drafts.
 
 References, storyboards and everything the current cut uses are always kept.
 Files of a live production stay for ``retention_days`` so an alternate take can
@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-from .shoot import REFERENCE_ROLES
+from .shoot import REFERENCE_ROLES, STYLE_REF_ROLE
 
 MB: Final[int] = 1024 * 1024
 DEFAULT_LIMITS_MB: Final[dict[str, int]] = {
@@ -44,7 +44,11 @@ MAX_RETENTION_DAYS: Final[int] = 36_500
 POLICY_ENV: Final[str] = "STUDIO_STORAGE_POLICY_JSON"
 POLICY_KEYS: Final[tuple[str, ...]] = ("limits_mb", "retention_days")
 FINISHED_STATUSES: Final[frozenset[str]] = frozenset({"delivered", "cancelled"})
-ALWAYS_KEPT_ROLES: Final[frozenset[str]] = frozenset({*REFERENCE_ROLES, "storyboard"})
+ALWAYS_KEPT_ROLES: Final[frozenset[str]] = frozenset(
+    {*REFERENCE_ROLES, STYLE_REF_ROLE, "storyboard"}
+)
+# The joined clips of a film that is not finished; only the newest is worth keeping.
+DRAFT_ROLE: Final[str] = "draft"
 PURGED_PREFIX: Final[str] = "purged://"
 DROPPED_TAKE_STATUSES: Final[frozenset[str]] = frozenset({"rejected", "failed"})
 
@@ -230,7 +234,7 @@ def unused_assets(
             by_shot.setdefault(str(asset.get("shot_id") or ""), []).append(asset)
         elif kind == "voice":
             by_role.setdefault(("voice", str(asset.get("shot_id") or "")), []).append(asset)
-        elif kind in {"master", "caption", "music"} or role == "thumbnail":
+        elif kind in {"master", "caption", "music"} or role in {"thumbnail", DRAFT_ROLE}:
             by_role.setdefault((kind, role), []).append(asset)
         else:
             keep.add(str(asset["asset_id"]))

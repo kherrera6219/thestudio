@@ -1,8 +1,8 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.14
-Last updated: 2026-12-26
+Document version: 2.15
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers and integrators
 
@@ -88,6 +88,8 @@ reason and `Retry-After`.
 | `POST` | `/v1/productions/{production_id}/stop` | Start nothing new; what was already sent is still kept. ``now: true`` gives up on that too: it is lost and counts at its estimate. 409 when nothing runs. |
 | `GET` | `/v1/productions/{production_id}/creative-record` | What a person decided about this film, in order, with dates and their own words. |
 | `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. 409, with the reason, while `STUDIO_STORAGE_POLICY_JSON` has a mistake. |
+| `POST` | `/v1/productions/{production_id}/draft` | Join the clips there are, rejected ones too, into one video to watch. Costs nothing. |
+| `POST` | `/v1/productions/{production_id}/fix-plan` | What carrying on films, why, and what it costs. Changes and pays nothing. |
 | `POST` | `/v1/productions/{production_id}/lock-brief` | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
 | `GET` | `/v1/productions/{production_id}/masters` | Rendered masters, newest first, with their technical check and the review history. |
 | `GET` | `/v1/productions/{production_id}/masters/{asset_id}/provenance` | A master's provenance manifest: ingredients, digests, AI label and disclosure step. |
@@ -171,7 +173,9 @@ whole chain through `/produce`.
 | `GET` | `/internal/productions/{production_id}/status-sheet` | `productions/library.py` | internal | The status sheet the crew reads before each job: decided, done, open, next. |
 | `GET` | `/internal/productions/{production_id}/creative-record` | `productions/library.py` | internal | What a person decided about this film, in order, with dates and their own words. |
 | `POST` | `/internal/productions/{production_id}/cleanup` | `productions/library.py` | mutation | Preview, or with ``dry_run: false`` delete, media the production no longer uses. |
+| `POST` | `/internal/productions/{production_id}/draft` | `productions/dailies.py` | mutation | Join the clips there are, rejected ones too, into one video to watch. Costs nothing. |
 | `GET` | `/internal/productions/{production_id}/estimate` | `productions/briefing.py` | internal | The runtime estimate and, after the script, the shot-list estimate. |
+| `POST` | `/internal/productions/{production_id}/fix-plan` | `productions/dailies.py` | mutation | What carrying on films, why, and what it costs. Changes and pays nothing. |
 | `POST` | `/internal/productions/{production_id}/generate` | `productions/generation.py` | mutation | Generate one image, clip, voice line or music cue and record it as an asset. |
 | `POST` | `/internal/productions/{production_id}/lock-brief` | `productions/briefing.py` | mutation | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
 | `GET` | `/internal/productions/{production_id}/masters` | `productions/screening.py` | internal | Rendered masters, newest first, with their technical check and the review history. |

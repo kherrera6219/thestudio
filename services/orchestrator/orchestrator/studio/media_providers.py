@@ -44,6 +44,11 @@ class MediaRequest:
     provider: str = ""
 
 
+# In ``MediaRequest.options``: the bytes of an MP4 that the prompt changes. Without it the
+# clip is made new.
+EDIT_VIDEO: Final[str] = "edit_video"
+
+
 @dataclass(frozen=True, slots=True)
 class MediaResult:
     kind: MediaKind

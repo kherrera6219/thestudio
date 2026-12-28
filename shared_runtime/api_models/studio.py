@@ -56,6 +56,9 @@ class ReferenceHit(TypedDict):
     production_title: str
     series: str
     subject: str | None
+    name: str
+    description: str
+    voice: str
     uri: str
     created_at: str
     score: float | None

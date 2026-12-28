@@ -7,12 +7,21 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ... import job_keeper, render_client, studio_render, studio_timeline
+from ... import (
+    job_keeper,
+    render_client,
+    studio_generation,
+    studio_render,
+    studio_repair,
+    studio_timeline,
+)
 from ... import storage_productions as sp
 from ...auth import AuthContext
+from ...studio import activity
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
-from ._jobs import claim, failure_message, settle_notes_first, start_run
-from ._shared import answered, call, route_id
+from ._jobs import NO_WAIT_DEP, claim, failure_message, run_step, settle_notes_first, start_run
+from ._shared import ONE_MODE_DEP, answered, call, route_id, with_vault
+from .generation import refused_as_http
 
 router = APIRouter()
 
@@ -86,3 +95,38 @@ async def cut_again(
         "render",
         lambda: studio_render.run_render(settings, pid, client=client),
     )
+
+
+class RepairRequest(BaseModel):
+    shot_id: str = Field(min_length=1, max_length=128)
+    # What should be different, such as "make the lamp blue".
+    instruction: str = Field(min_length=3, max_length=1000)
+    # Provider keys for this call only; never stored.
+    vault: dict[str, str] = Field(default_factory=dict)
+
+
+@router.post("/internal/productions/{production_id}/repair-shot", dependencies=[ONE_MODE_DEP])
+async def repair_shot(
+    request: Request,
+    production_id: str,
+    payload: RepairRequest,
+    no_wait: bool = NO_WAIT_DEP,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> Any:
+    """Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays."""
+    pid = route_id(production_id, "production_id")
+    sid = route_id(payload.shot_id, "shot_id")
+    settings = request.app.state.settings
+
+    async def repair() -> Any:
+        with refused_as_http(), activity.for_production(pid):
+            registry = studio_generation.registry_for(payload.vault)
+            return await with_vault(
+                payload.vault,
+                lambda: studio_repair.repair_shot(
+                    settings, pid, sid, payload.instruction, registry, payload.vault
+                ),
+            )
+
+    asked = {"message": payload.instruction}
+    return await run_step(request, pid, "repair", no_wait, repair, asked)

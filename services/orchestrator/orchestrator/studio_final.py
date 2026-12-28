@@ -22,6 +22,7 @@ from . import storage_productions as sp
 from .spend_settling import finish
 from .studio import activity, edit
 from .studio import final_review as rules
+from .studio.brief import ProductionBrief
 from .studio.direction import directed_brief
 
 LOGGER = logging.getLogger(__name__)
@@ -68,6 +69,25 @@ async def review_cut(
     return report
 
 
+async def review_mix(
+    brief: ProductionBrief,
+    plan: list[dict[str, Any]],
+    measurements: dict[str, Any],
+    frames: list[dict[str, Any]],
+    audio_b64: str,
+) -> dict[str, Any] | None:
+    """The Mix Reviewer's notes on a cut or a draft; None when no model answered."""
+    # Only Gemini takes sound; another provider reviews the picture alone.
+    recommendation = studio_intake._delegation()._agent_recommendation(MIX_REVIEWER_AGENT_ID)
+    audio = audio_b64 if recommendation.get("provider") == "gemini" else ""
+    raw, model = await studio_intake._call_json(
+        MIX_REVIEWER_AGENT_ID,
+        rules.build_mix_prompt(brief, plan, measurements, frames=frames, audio_b64=audio),
+        "studio mix review",
+    )
+    return rules.parse_mix(raw, heard=bool(audio) and model.startswith("gemini/"), model=model)
+
+
 async def _review(
     settings: Any,
     production_id: str,
@@ -97,20 +117,11 @@ async def _review(
         }
     )
     frames = list(sampled.get("frames") or [])
-    # Only Gemini takes sound; another provider reviews the picture alone.
-    recommendation = studio_intake._delegation()._agent_recommendation(MIX_REVIEWER_AGENT_ID)
-    hears = recommendation.get("provider") == "gemini"
-    audio = str(sampled.get("audio_b64") or "") if hears else ""
     brief = directed_brief(production)
     plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
-    raw, model = await studio_intake._call_json(
-        MIX_REVIEWER_AGENT_ID,
-        rules.build_mix_prompt(
-            brief, plan, metadata.get("measurements") or {}, frames=frames, audio_b64=audio
-        ),
-        "studio mix review",
+    mix = await review_mix(
+        brief, plan, metadata.get("measurements") or {}, frames, str(sampled.get("audio_b64") or "")
     )
-    mix = rules.parse_mix(raw, heard=bool(audio) and model.startswith("gemini/"), model=model)
     raw, model = await studio_intake._call_json(
         DIRECTOR_AGENT_ID,
         rules.build_director_prompt(

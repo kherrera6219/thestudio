@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -64,25 +66,11 @@ def _generation_guard(production: dict[str, Any] | None) -> dict[str, Any]:
     return production
 
 
-async def _generate_and_record(
-    request: Request,
-    production: dict[str, Any],
-    media: MediaRequest,
-    vault: dict[str, str],
-    *,
-    role: str,
-    shot_id: str | None,
-) -> dict[str, Any]:
-    """Review, generate, store and record one asset; map failures to HTTP answers."""
-    pid = production["production_id"]
+@contextmanager
+def refused_as_http() -> Iterator[None]:
+    """What can go wrong with one paid job, as HTTP answers."""
     try:
-        registry = studio_generation.registry_for(vault)
-    except LookupError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    try:
-        return await studio_jobs.run_job(
-            request.app.state.settings, registry, pid, media, vault, role=role, shot_id=shot_id
-        )
+        yield
     except storage_spend.SpendRefused as exc:
         raise HTTPException(
             status_code=409, detail={"status": "over_cap", "scope": exc.scope, "message": str(exc)}
@@ -105,6 +93,27 @@ async def _generate_and_record(
         raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
     except pr.ProductionError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+async def _generate_and_record(
+    request: Request,
+    production: dict[str, Any],
+    media: MediaRequest,
+    vault: dict[str, str],
+    *,
+    role: str,
+    shot_id: str | None,
+) -> dict[str, Any]:
+    """Review, generate, store and record one asset; map failures to HTTP answers."""
+    pid = production["production_id"]
+    try:
+        registry = studio_generation.registry_for(vault)
+    except LookupError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    with refused_as_http():
+        return await studio_jobs.run_job(
+            request.app.state.settings, registry, pid, media, vault, role=role, shot_id=shot_id
+        )
 
 
 @router.get("/internal/studio/providers")

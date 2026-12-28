@@ -15,6 +15,8 @@ const WORK: Record<string, string> = {
   storyboard: "Storyboard",
   producer: "The Producer's answer",
   rights: "Rights check",
+  picture: "Checking your picture",
+  repair: "Changing a clip",
   notes: "Reading the notes",
   render: "Cutting the film",
   benchmark: "Benchmark",
