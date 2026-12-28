@@ -29,6 +29,7 @@ render = importlib.import_module("orchestrator.studio_render")
 studio_qc = importlib.import_module("orchestrator.studio_qc")
 llm = importlib.import_module("orchestrator.llm_delegation")
 timeline = importlib.import_module("render_worker.timeline")
+sidecars = importlib.import_module("render_worker.sidecars")
 measure = importlib.import_module("render_worker.measure")
 worker = importlib.import_module("render_worker.main")
 
@@ -323,7 +324,7 @@ def test_timeline_parses_and_writes_chapters() -> None:
         _spec(chapters=[{"start_s": 0, "title": "Open; = #1\x07"}, {"start_s": 3, "title": ""}])
     )
     assert spec.chapters[0].title == "Open; = #1" and spec.chapters[1].title == "Chapter 2"
-    doc = timeline.ffmetadata(spec.chapters, spec.duration_s)
+    doc = sidecars.ffmetadata(spec.chapters, spec.duration_s)
     assert doc.startswith(";FFMETADATA1\n") and "title=Open\\; \\= \\#1" in doc
     assert "START=3000" in doc and doc.rstrip().endswith("title=Chapter 2")
     argv = timeline.build_command(

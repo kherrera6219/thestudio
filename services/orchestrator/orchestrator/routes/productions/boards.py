@@ -4,16 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from ... import studio_plan
 from ...auth import AuthContext
 from ...studio import activity
-from ...studio import production_records as pr
 from .._deps import MUTATION_AUTH_DEP
 from ._jobs import NO_WAIT_DEP, run_step
-from ._shared import ONE_MODE_DEP, route_id, with_vault
+from ._shared import ONE_MODE_DEP, answered, route_id, with_vault
 
 router = APIRouter()
 
@@ -56,13 +55,3 @@ async def edit_shot(
         return {"production_id": pid, "shot_id": sid, **kept}
 
     return await answered(run_step(request, pid, "shot", no_wait, edit))
-
-
-async def answered(work: Any) -> Any:
-    """The rule errors of a step as HTTP answers."""
-    try:
-        return await work
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
-    except pr.ProductionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc

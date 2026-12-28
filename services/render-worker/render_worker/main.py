@@ -51,7 +51,7 @@ from shared_runtime.logging_config import audit_log, configure_logging
 from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION, build_info
 
-from . import assemble, c2pa_sign, measure, sample_clip, timeline, tools, work
+from . import assemble, c2pa_sign, measure, sample_clip, sidecars, timeline, tools, work
 
 configure_logging("render-worker")
 LOGGER = logging.getLogger(__name__)
@@ -521,7 +521,7 @@ def _sample_clip(payload: SampleClipRequest) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     with tempfile.TemporaryDirectory(prefix="sample-") as folder:
         label = timeline.Caption(0.0, sample_clip.MAX_S + 1, sample_clip.LABEL)
-        (Path(folder) / "label.srt").write_text(timeline.srt((label,)), encoding="utf-8")
+        (Path(folder) / "label.srt").write_text(sidecars.srt((label,)), encoding="utf-8")
         output = Path(folder) / "clip.mp4"
         done = tools.run_tool(
             sample_clip.command(

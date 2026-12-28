@@ -738,6 +738,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/export/editors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export For Editors
+         * @description The cut as a timeline for Premiere Pro and DaVinci Resolve, with all its files.
+         */
+        get: operations["export_for_editors_v1_productions__production_id__export_editors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/lock-brief": {
         parameters: {
             query?: never;
@@ -943,6 +963,30 @@ export interface paths {
          * @description Draw the storyboard, one paid picture for each shot that has none yet.
          */
         post: operations["draw_storyboard_v1_productions__production_id__storyboard_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/productions/{production_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Timeline
+         * @description The shots of the cut in order, with their takes and trims, and the music's level.
+         */
+        get: operations["get_timeline_v1_productions__production_id__timeline_get"];
+        put?: never;
+        /**
+         * Cut Again
+         * @description Save the timeline and cut the film that way. Nothing is filmed, so it costs nothing.
+         */
+        post: operations["cut_again_v1_productions__production_id__timeline_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4564,6 +4608,134 @@ export interface components {
             /** Terms Url */
             terms_url?: string;
         };
+        /**
+         * Timeline
+         * @description The film as it would be cut now.
+         */
+        Timeline: {
+            /**
+             * Changed
+             * @description A person changed the studio's own cut.
+             */
+            changed: boolean;
+            /** Duration S */
+            duration_s: number;
+            /** Editable */
+            editable: boolean;
+            /**
+             * Gaps
+             * @description Shots with nothing to show.
+             */
+            gaps: string[];
+            /** Items */
+            items: components["schemas"]["TimelineRow"][];
+            music: components["schemas"]["TimelineScore"];
+            /** Production Id */
+            production_id: string;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** TimelineBody */
+        TimelineBody: {
+            /** Items */
+            items?: components["schemas"]["TimelineItem"][];
+            music?: components["schemas"]["TimelineMusic"];
+        };
+        /** TimelineItem */
+        TimelineItem: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Duration S */
+            duration_s: number;
+            /**
+             * Enter
+             * @default cut
+             */
+            enter: string;
+            /**
+             * Enter S
+             * @default 0.5
+             */
+            enter_s: number;
+            /**
+             * In S
+             * @default 0
+             */
+            in_s: number;
+            /** Shot Id */
+            shot_id: string;
+        };
+        /** TimelineMusic */
+        TimelineMusic: {
+            /**
+             * Duck
+             * @default true
+             */
+            duck: boolean;
+            /**
+             * Level Db
+             * @default 0
+             */
+            level_db: number;
+        };
+        /**
+         * TimelineRow
+         * @description One shot of the cut.
+         */
+        TimelineRow: {
+            /** Asset Id */
+            asset_id: string;
+            /** Description */
+            description: string;
+            /** Duration S */
+            duration_s: number;
+            /**
+             * Enter
+             * @description `cut`, `fade` or `black`.
+             */
+            enter: string;
+            /** Enter S */
+            enter_s: number;
+            /** In S */
+            in_s: number;
+            /**
+             * Length S
+             * @description How much footage there is.
+             */
+            length_s: number;
+            /**
+             * Part
+             * @description Its act and chapter; a shot stays inside them.
+             */
+            part: string;
+            /** Shot Id */
+            shot_id: string;
+            /** Spoken */
+            spoken: string;
+            /** Still */
+            still: boolean;
+            /** Takes */
+            takes: components["schemas"]["TimelineTake"][];
+        };
+        /** TimelineScore */
+        TimelineScore: {
+            /**
+             * Duck
+             * @description Lower while somebody speaks.
+             */
+            duck: boolean;
+            /** Level Db */
+            level_db: number;
+            /** There */
+            there: boolean;
+        };
+        /** TimelineTake */
+        TimelineTake: {
+            /** Asset Id */
+            asset_id: string;
+            /** Length S */
+            length_s: number;
+        };
         /** TrashedProduction */
         TrashedProduction: {
             /** Days Left */
@@ -7297,6 +7469,67 @@ export interface operations {
             };
         };
     };
+    export_for_editors_v1_productions__production_id__export_editors_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
     lock_brief_v1_productions__production_id__lock_brief_post: {
         parameters: {
             query?: never;
@@ -8145,6 +8378,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepStarted"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_timeline_v1_productions__production_id__timeline_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    cut_again_v1_productions__production_id__timeline_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimelineBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */

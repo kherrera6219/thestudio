@@ -50,6 +50,8 @@ ANSWERS: Final[dict[str, Any]] = {
     f"POST {_ONE}/approve-estimate": prod.Production,
     f"POST {_ONE}/edit-shot": editing.ShotEdited,
     f"POST {_ONE}/storyboard/generate": editing.StoryboardDrawn,
+    f"GET {_ONE}/timeline": editing.Timeline,
+    f"POST {_ONE}/timeline": RunStarted,
     f"POST {_ONE}/produce": RunStarted,
     f"GET {_ONE}/produce": prod.RunState,
     f"POST {_ONE}/stop": prod.StopAccepted,
@@ -117,6 +119,7 @@ FILES: Final[dict[str, dict[int, str]]] = {
     "GET /metrics": {200: "text/plain"},
     "GET /v1/audit/export": {200: "application/x-ndjson"},
     f"GET {_ONE}/export": {200: "application/zip"},
+    f"GET {_ONE}/export/editors": {200: "application/zip"},
     # The type of the file itself, such as video/mp4 or image/png.
     f"GET {_ONE}/assets/{{asset_id}}/content": {200: "*/*", 206: "*/*"},
     "GET /v1/stream/state": {200: "text/event-stream"},

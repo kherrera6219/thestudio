@@ -34,7 +34,7 @@ def _cap(pid: str, cap: float) -> None:
 
 
 @pytest.fixture
-def prices(studio, monkeypatch) -> None:  # noqa: F811
+def prices(studio, monkeypatch) -> None:
     """A written film with real prices in its estimate; nothing is bought in sample mode."""
     studio.write(cap=100)
     monkeypatch.setattr(intake, "studio_rates", lambda: cost.Rates(**intake.DEFAULT_STUDIO_RATES))

@@ -83,6 +83,7 @@ RESERVED_METADATA_KEYS = frozenset(
         "shoot",
         "sound",
         "storage",
+        "timeline",
     }
 )
 

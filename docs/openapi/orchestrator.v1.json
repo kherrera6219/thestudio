@@ -10027,6 +10027,276 @@
         "title": "Terms",
         "type": "object"
       },
+      "Timeline": {
+        "description": "The film as it would be cut now.",
+        "properties": {
+          "changed": {
+            "description": "A person changed the studio's own cut.",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "gaps": {
+            "description": "Shots with nothing to show.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "music": {
+            "$ref": "#/components/schemas/TimelineScore"
+          },
+          "production_id": {
+            "title": "Production Id",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "production_id",
+          "editable",
+          "changed",
+          "duration_s",
+          "items",
+          "gaps",
+          "music",
+          "warnings"
+        ],
+        "title": "Timeline",
+        "type": "object"
+      },
+      "TimelineItem": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "duration_s": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 600.0,
+            "title": "Duration S",
+            "type": "number"
+          },
+          "enter": {
+            "default": "cut",
+            "pattern": "^(cut|fade|black)$",
+            "title": "Enter",
+            "type": "string"
+          },
+          "enter_s": {
+            "default": 0.5,
+            "maximum": 2.0,
+            "minimum": 0.1,
+            "title": "Enter S",
+            "type": "number"
+          },
+          "in_s": {
+            "default": 0,
+            "maximum": 600.0,
+            "minimum": 0.0,
+            "title": "In S",
+            "type": "number"
+          },
+          "shot_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Shot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_id",
+          "duration_s"
+        ],
+        "title": "TimelineItem",
+        "type": "object"
+      },
+      "TimelineMusic": {
+        "properties": {
+          "duck": {
+            "default": true,
+            "title": "Duck",
+            "type": "boolean"
+          },
+          "level_db": {
+            "default": 0,
+            "maximum": 12.0,
+            "minimum": -12.0,
+            "title": "Level Db",
+            "type": "number"
+          }
+        },
+        "title": "TimelineMusic",
+        "type": "object"
+      },
+      "TimelineRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineItem"
+            },
+            "maxItems": 400,
+            "title": "Items",
+            "type": "array"
+          },
+          "music": {
+            "$ref": "#/components/schemas/TimelineMusic"
+          },
+          "wait": {
+            "default": false,
+            "title": "Wait",
+            "type": "boolean"
+          }
+        },
+        "title": "TimelineRequest",
+        "type": "object"
+      },
+      "TimelineRow": {
+        "description": "One shot of the cut.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "enter": {
+            "description": "`cut`, `fade` or `black`.",
+            "title": "Enter",
+            "type": "string"
+          },
+          "enter_s": {
+            "title": "Enter S",
+            "type": "number"
+          },
+          "in_s": {
+            "title": "In S",
+            "type": "number"
+          },
+          "length_s": {
+            "description": "How much footage there is.",
+            "title": "Length S",
+            "type": "number"
+          },
+          "part": {
+            "description": "Its act and chapter; a shot stays inside them.",
+            "title": "Part",
+            "type": "string"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "spoken": {
+            "title": "Spoken",
+            "type": "string"
+          },
+          "still": {
+            "title": "Still",
+            "type": "boolean"
+          },
+          "takes": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineTake"
+            },
+            "title": "Takes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shot_id",
+          "asset_id",
+          "description",
+          "spoken",
+          "part",
+          "still",
+          "length_s",
+          "in_s",
+          "duration_s",
+          "enter",
+          "enter_s",
+          "takes"
+        ],
+        "title": "TimelineRow",
+        "type": "object"
+      },
+      "TimelineScore": {
+        "properties": {
+          "duck": {
+            "description": "Lower while somebody speaks.",
+            "title": "Duck",
+            "type": "boolean"
+          },
+          "level_db": {
+            "title": "Level Db",
+            "type": "number"
+          },
+          "there": {
+            "title": "There",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "there",
+          "level_db",
+          "duck"
+        ],
+        "title": "TimelineScore",
+        "type": "object"
+      },
+      "TimelineTake": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "length_s": {
+            "title": "Length S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "asset_id",
+          "length_s"
+        ],
+        "title": "TimelineTake",
+        "type": "object"
+      },
       "TrashedProduction": {
         "properties": {
           "days_left": {
@@ -13439,6 +13709,73 @@
         "summary": "Export Production"
       }
     },
+    "/internal/productions/{production_id}/export/editors": {
+      "get": {
+        "description": "The cut as a timeline for Premiere Pro and DaVinci Resolve, with all its files.",
+        "operationId": "export_for_editors_internal_productions__production_id__export_editors_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "summary": "Export For Editors"
+      }
+    },
     "/internal/productions/{production_id}/generate": {
       "post": {
         "description": "Generate one image, clip, voice line or music cue and record it as an asset.\n\nSeveral may be made at once, unless they are made in the background.",
@@ -15242,6 +15579,146 @@
           }
         },
         "summary": "Patch Take"
+      }
+    },
+    "/internal/productions/{production_id}/timeline": {
+      "get": {
+        "description": "The shots of the cut in order, with their takes and trims, and the music's level.",
+        "operationId": "get_timeline_internal_productions__production_id__timeline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Timeline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "summary": "Get Timeline"
+      },
+      "post": {
+        "description": "Save the timeline and cut the film that way. Nothing is filmed, so it costs nothing.",
+        "operationId": "cut_again_internal_productions__production_id__timeline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimelineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "summary": "Cut Again"
       }
     },
     "/internal/productions/{production_id}/trash": {

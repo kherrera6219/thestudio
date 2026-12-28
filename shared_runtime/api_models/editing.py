@@ -26,3 +26,44 @@ class StoryboardDrawn(TypedDict):
     remaining: Annotated[int, Field(description="Shots without a picture.")]
     failed: list[dict[str, Any]]
     storyboard: list[StoryboardFrame]
+
+
+class TimelineTake(TypedDict):
+    asset_id: str
+    length_s: float
+
+
+class TimelineRow(TypedDict):
+    """One shot of the cut."""
+
+    shot_id: str
+    asset_id: str
+    description: str
+    spoken: str
+    part: Annotated[str, Field(description="Its act and chapter; a shot stays inside them.")]
+    still: bool
+    length_s: Annotated[float, Field(description="How much footage there is.")]
+    in_s: float
+    duration_s: float
+    enter: Annotated[str, Field(description="`cut`, `fade` or `black`.")]
+    enter_s: float
+    takes: list[TimelineTake]
+
+
+class TimelineScore(TypedDict):
+    there: bool
+    level_db: float
+    duck: Annotated[bool, Field(description="Lower while somebody speaks.")]
+
+
+class Timeline(TypedDict):
+    """The film as it would be cut now."""
+
+    production_id: str
+    editable: bool
+    changed: Annotated[bool, Field(description="A person changed the studio's own cut.")]
+    duration_s: float
+    items: list[TimelineRow]
+    gaps: Annotated[list[str], Field(description="Shots with nothing to show.")]
+    music: TimelineScore
+    warnings: list[str]

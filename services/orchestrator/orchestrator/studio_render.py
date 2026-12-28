@@ -34,6 +34,7 @@ from . import (
 from . import storage_productions as sp
 from .studio import activity, art, edit, episode, feature, progress, provenance
 from .studio import shoot as shoot_rules
+from .studio import timeline as timeline_rules
 from .studio.brief import ProductionBrief, normalize_brief
 from .studio.platform_specs import get_platform_spec
 from .studio.production_records import ProductionError
@@ -172,8 +173,16 @@ async def _render_master(
     production_id = production["production_id"]
     job_stop.check()
     cues = edit.caption_cues(cut)
+    level = timeline_rules.music_of((production.get("metadata") or {}).get("timeline"))
     spec = edit.render_spec(
-        cut, platform, cues=cues, music=music, voice=voice, color_match=color_match_on()
+        cut,
+        platform,
+        cues=cues,
+        music=music,
+        voice=voice,
+        color_match=color_match_on(),
+        music_level_db=level.level_db,
+        duck=level.duck,
     )
     if chapters:
         spec["chapters"] = chapters
@@ -336,7 +345,7 @@ async def _render_trailer(
 
 
 @dataclass(frozen=True)
-class _Film:
+class Film:
     """What a production's masters are made of."""
 
     brief: ProductionBrief
@@ -373,7 +382,7 @@ class _Made:
         return all(m["passed"] for m in self.masters + self.cutdowns + self.act_masters + trailer)
 
 
-async def _gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool) -> _Film:
+async def gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool) -> Film:
     production_id = production["production_id"]
     plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     assets = await asyncio.to_thread(
@@ -381,6 +390,8 @@ async def _gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool
     )
     selected = await asyncio.to_thread(storage_takes.selected_assets, settings, production_id, plan)
     cut = edit.build_cut(plan, assets, selected_assets=selected)
+    saved = (production.get("metadata") or {}).get("timeline")
+    cut = timeline_rules.apply(cut, saved, plan, assets)
     if not cut.items:
         raise ProductionError("nothing to render: no shot has a stored clip or frame")
     if cut.gaps and not allow_gaps:
@@ -388,7 +399,7 @@ async def _gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool
     asked = production.get("brief") or {}
     brief, _ = normalize_brief({"title": production.get("title"), **asked})
     music, voice = _audio_beds(assets, cut)
-    return _Film(brief, list(asked.get("platforms") or []), plan, assets, cut, music, voice)
+    return Film(brief, list(asked.get("platforms") or []), plan, assets, cut, music, voice)
 
 
 def _input_files(sources: list[tuple[str, str]]) -> dict[str, str]:
@@ -399,7 +410,7 @@ def _input_files(sources: list[tuple[str, str]]) -> dict[str, str]:
     return inputs
 
 
-def _ingredients(film: _Film) -> list[dict[str, Any]]:
+def _ingredients(film: Film) -> list[dict[str, Any]]:
     """Every asset behind the film, for its provenance: what is in it, and its references."""
     by_id = {a["asset_id"]: a for a in film.assets}
     used = [by_id[asset_id] for asset_id, _ in film.sounds_and_pictures if asset_id in by_id]
@@ -411,7 +422,7 @@ def _ingredients(film: _Film) -> list[dict[str, Any]]:
     return list({a["asset_id"]: a for a in used}.values())
 
 
-async def _render_all(render: _Render, film: _Film) -> _Made:
+async def _render_all(render: _Render, film: Film) -> _Made:
     """The masters of every platform first, then what longer films get besides."""
     plan, cut, voice = film.plan, film.cut, film.voice
     chaptered = episode.uses_chapters(film.brief)
@@ -435,7 +446,7 @@ async def _render_all(render: _Render, film: _Film) -> _Made:
     return made
 
 
-def _report(film: _Film, made: _Made) -> dict[str, Any]:
+def _report(film: Film, made: _Made) -> dict[str, Any]:
     """What the production keeps about its newest render."""
     report: dict[str, Any] = {
         "status": "in_review" if made.passed else "failed_technical_check",
@@ -487,7 +498,7 @@ async def run_render(
     if production["status"] not in edit.RENDERABLE_STATUSES:
         raise ProductionError(f"a {production['status']} production cannot be rendered")
     client = client or render_client.default_client()
-    film = await _gather(settings, production, allow_gaps=allow_gaps)
+    film = await gather(settings, production, allow_gaps=allow_gaps)
     render: _Render = functools.partial(
         _render_master,
         settings,

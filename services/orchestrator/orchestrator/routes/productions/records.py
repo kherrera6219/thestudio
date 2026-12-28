@@ -26,8 +26,7 @@ from ...studio import production_records as pr
 from ...studio.roster import STUDIO_ROSTER
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 from ._jobs import asked_of, run_step, step_problem
-from ._shared import call, check_mode, route_id, with_vault
-from .boards import answered
+from ._shared import answered, call, check_mode, route_id, with_vault
 from .briefing import brief_review
 
 router = APIRouter()

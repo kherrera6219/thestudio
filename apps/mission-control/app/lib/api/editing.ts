@@ -1,6 +1,6 @@
 /** What a person changes on a film by hand: single shots, the storyboard and the cut. */
 import type { ApiSchemas } from "../types/api";
-import { postJson } from "./request";
+import { fetchJson, postJson } from "./request";
 import { productionPath, startStep, type StudioStepStarted } from "./productions";
 
 export type StudioFrame = ApiSchemas["StoryboardFrame"];
@@ -28,4 +28,35 @@ export async function editStudioShot(
 /** Draw what is missing, or with `shotIds` those frames again. Each picture is paid. */
 export async function drawStudioStoryboard(productionId: string, shotIds: string[] = []): Promise<StudioStepStarted> {
   return startStep(productionId, "/storyboard/generate", shotIds.length ? { shot_ids: shotIds, redraw: true } : {});
+}
+
+export type StudioTimeline = ApiSchemas["Timeline"];
+
+export type StudioTimelineRow = ApiSchemas["TimelineRow"];
+
+/** The film as it would be cut now. Refused before the film was cut for the first time. */
+export async function getStudioTimeline(productionId: string): Promise<StudioTimeline> {
+  return fetchJson<StudioTimeline>(productionPath(productionId, "/timeline"));
+}
+
+/** Cut the film this way. No rows at all bring the studio's own cut back. It costs nothing. */
+export async function cutStudioFilmAgain(
+  productionId: string,
+  rows: StudioTimelineRow[],
+  music: { level_db: number; duck: boolean },
+): Promise<void> {
+  const items = rows.map(({ shot_id, asset_id, in_s, duration_s, enter, enter_s }) => ({
+    shot_id,
+    asset_id,
+    in_s,
+    duration_s,
+    enter,
+    enter_s,
+  }));
+  await postJson(productionPath(productionId, "/timeline"), { items, music }, 60_000);
+}
+
+/** The cut as a project for Premiere Pro and DaVinci Resolve, one zip file. */
+export function studioEditorExportUrl(productionId: string): string {
+  return productionPath(productionId, "/export/editors");
 }

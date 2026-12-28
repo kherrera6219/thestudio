@@ -13,10 +13,10 @@ from fastapi.responses import StreamingResponse
 
 from shared_runtime.api_error_answers import ApiProblem
 
-from ... import object_store, studio_deletion, studio_export, work_pools
+from ... import object_store, studio_deletion, studio_editor_export, studio_export, work_pools
 from ...auth import AuthContext
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
-from ._shared import call, route_id
+from ._shared import answered, call, route_id
 
 LOGGER = logging.getLogger(__name__)
 
@@ -88,6 +88,21 @@ async def export_production(
     """The film, its script, records and costs as one zip, made while it is sent."""
     pid = route_id(production_id, "production_id")
     made = await call(request, studio_export.prepare, pid)
+    return await _as_zip(request, made)
+
+
+@export.get("/internal/productions/{production_id}/export/editors")
+async def export_for_editors(
+    request: Request, production_id: str, _: AuthContext = INTERNAL_AUTH_DEP
+) -> StreamingResponse:
+    """The cut as a timeline for Premiere Pro and DaVinci Resolve, with all its files."""
+    pid = route_id(production_id, "production_id")
+    settings = request.app.state.settings
+    made = await answered(studio_editor_export.prepare(settings, pid))
+    return await _as_zip(request, made)
+
+
+async def _as_zip(request: Request, made: studio_export.Export) -> StreamingResponse:
     settings = request.app.state.settings
     if made.media and not await work_pools.media(object_store.object_storage_ready, settings):
         raise ApiProblem(503, "object storage unavailable", code="media_store_unavailable")

@@ -247,8 +247,17 @@ export function useScreening(productionId: string, onStatusChange: () => Promise
     }
   }
 
+  /** The film was cut again by hand: show the new cut. */
+  const showNewCut = useCallback(async () => {
+    const refreshed = await getStudioMasters(productionId);
+    setMasters(refreshed);
+    setActiveMasterId(firstCut(refreshed.masters)?.asset_id ?? null);
+    await onStatusChange();
+  }, [productionId, onStatusChange]);
+
   return {
     masters,
+    showNewCut,
     activeMaster,
     chooseMaster: setActiveMasterId,
     plannedShots,

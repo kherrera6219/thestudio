@@ -37,6 +37,16 @@ async def call[T](request: Request, fn: Callable[..., T], *args: Any, **kwargs: 
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+async def answered[T](work: Awaitable[T]) -> T:
+    """The rule errors of a step as HTTP answers."""
+    try:
+        return await work
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 async def with_vault[T](vault: dict[str, str], coro_fn: Callable[[], Awaitable[T]]) -> T:
     """Make the caller's provider keys visible to this request's model calls only."""
     return await studio_generation.with_vault(vault, coro_fn)

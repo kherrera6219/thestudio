@@ -273,13 +273,14 @@ def _read(settings: Settings, first: object_store.OpenObject, key: str) -> Itera
 
 
 def _readme(made: Export, files: list[_Written], missing: list[Media]) -> str:
+    signed = any(f.name.startswith("Provenance/") for f in files)
     lines = [
         made.title,
         "=" * min(80, len(made.title)),
         "",
         f"Exported from theStudio {VERSION} on {made.made_at}.",
-        "Everything in the film was made by AI models. Keep the Provenance files with it, and",
-        "use the AI label of the site you publish on.",
+        "Everything in the film was made by AI models. Use the AI label of the site you publish",
+        "on" + (", and keep the Provenance files with the film." if signed else "."),
         "",
         *made.summary,
         "",

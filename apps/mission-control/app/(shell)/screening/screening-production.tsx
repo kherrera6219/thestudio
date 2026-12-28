@@ -9,6 +9,7 @@ import { ChangePlan } from "./change-plan";
 import { CutPlayer } from "./cut-player";
 import { ActScreenings, ReviewHistory } from "./review-lists";
 import { StudioNotes } from "./studio-notes";
+import { TimelineEditor } from "./timeline-editor";
 import { useScreening, type Screening } from "./use-screening";
 
 /**
@@ -38,42 +39,48 @@ export function ScreeningProduction({
     ) : null;
   }
 
+  const newest = masters.masters[0]?.asset_id;
   return (
-    <Panel title="Cut">
-      {masters.masters.length === 0 ? (
-        <EmptyState title="No cut rendered yet" compact>
-          The cut appears here after the render step.
-        </EmptyState>
-      ) : (
-        <Cuts productionId={productionId} title={title} screening={screening} masters={masters} />
+    <>
+      <Panel title="Cut">
+        {masters.masters.length === 0 ? (
+          <EmptyState title="No cut rendered yet" compact>
+            The cut appears here after the render step.
+          </EmptyState>
+        ) : (
+          <Cuts productionId={productionId} title={title} screening={screening} masters={masters} />
+        )}
+
+        {acts && <ActScreenings acts={acts.acts} />}
+        {actsToWatch(screening) && (
+          <p className="muted">
+            Screen each act from its tab first. The film can be approved once acts{" "}
+            {acts?.waiting_on.join(", ")} are approved.
+          </p>
+        )}
+
+        {changes && changes.status === "in_production" && (
+          <ChangePlan
+            key={changes.plan?.id ?? "none"}
+            productionId={productionId}
+            changes={changes}
+            planning={planning}
+            disabled={screening.pending}
+            onPlan={() => void screening.planChanges()}
+            onAgree={(planId, items, newCap) => void screening.makeChanges(planId, items, newCap)}
+            job={screening.job}
+            onStop={screening.lookAtJob}
+          />
+        )}
+
+        <Decision screening={screening} masters={masters} />
+
+        {masters.reviews.length > 0 && <ReviewHistory reviews={masters.reviews} />}
+      </Panel>
+      {newest && (
+        <TimelineEditor key={newest} productionId={productionId} title={title} onCut={screening.showNewCut} />
       )}
-
-      {acts && <ActScreenings acts={acts.acts} />}
-      {actsToWatch(screening) && (
-        <p className="muted">
-          Screen each act from its tab first. The film can be approved once acts{" "}
-          {acts?.waiting_on.join(", ")} are approved.
-        </p>
-      )}
-
-      {changes && changes.status === "in_production" && (
-        <ChangePlan
-          key={changes.plan?.id ?? "none"}
-          productionId={productionId}
-          changes={changes}
-          planning={planning}
-          disabled={screening.pending}
-          onPlan={() => void screening.planChanges()}
-          onAgree={(planId, items, newCap) => void screening.makeChanges(planId, items, newCap)}
-          job={screening.job}
-          onStop={screening.lookAtJob}
-        />
-      )}
-
-      <Decision screening={screening} masters={masters} />
-
-      {masters.reviews.length > 0 && <ReviewHistory reviews={masters.reviews} />}
-    </Panel>
+    </>
   );
 }
 

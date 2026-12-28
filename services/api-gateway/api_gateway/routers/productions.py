@@ -188,10 +188,13 @@ async def export_production(
 ) -> Response:
     """The film with its script, records and costs as one zip, made while it is sent."""
     _read(x_api_key, authorization)
+    return await zip_answer(f"/internal/productions/{_safe(production_id)}/export")
+
+
+async def zip_answer(path: str) -> Response:
+    """A zip of the orchestrator, passed on while it is made."""
     upstream, body = await files.stream(
-        f"/internal/productions/{_safe(production_id)}/export",
-        missing="production not found",
-        failed="the export could not be made",
+        path, missing="production not found", failed="the export could not be made"
     )
     return StreamingResponse(
         body,

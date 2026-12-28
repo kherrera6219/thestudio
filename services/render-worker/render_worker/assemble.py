@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from . import c2pa_sign, color, measure, timeline, tools
+from . import c2pa_sign, color, measure, sidecars, timeline, tools
 
 
 def _referenced(spec: dict[str, Any]) -> set[str]:
@@ -103,14 +103,14 @@ def render_in(
         if not probes[clip.name]["has_video"]:
             raise HTTPException(status_code=422, detail=f"clip {clip.name} has no picture")
     spec, color_matched = _match_colors(spec, inputs_dir, folder, str(found["ffmpeg"]))
-    captions_srt = timeline.srt(spec.captions)
+    captions_srt = sidecars.srt(spec.captions)
     captions_path = str(Path(folder) / "captions.srt")
     Path(captions_path).write_text(captions_srt, encoding="utf-8")
     chapters_path = None
     if spec.chapters:
         chapters_path = str(Path(folder) / "chapters.txt")
         Path(chapters_path).write_text(
-            timeline.ffmetadata(spec.chapters, spec.duration_s), encoding="utf-8"
+            sidecars.ffmetadata(spec.chapters, spec.duration_s), encoding="utf-8"
         )
     output = Path(folder) / "master.mp4"
     output.unlink(missing_ok=True)

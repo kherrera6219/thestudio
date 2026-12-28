@@ -1,0 +1,139 @@
+"""Fades between shots and music that gives way to speech, measured in real renders."""
+
+from __future__ import annotations
+
+import importlib
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+timeline = importlib.import_module("render_worker.timeline")
+
+FPS = 25
+RAMP = timeline.RAMP_S
+
+
+def _run(*args: str) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", *args], capture_output=True)
+
+
+@pytest.fixture(scope="module")
+def inputs(tmp_path_factory) -> Path:
+    if not shutil.which("ffmpeg"):
+        pytest.skip("FFmpeg is missing")
+    folder = tmp_path_factory.mktemp("in")
+    for name, color, tone, seconds in (
+        ("red.mp4", "red", 440, 3),
+        ("blue.mp4", "blue", 880, 2),
+        ("green.mp4", "green", 660, 2),
+    ):
+        _run(
+            *("-f", "lavfi", "-i", f"color=c={color}:s=160x90:r={FPS}"),
+            *("-f", "lavfi", "-i", f"sine=frequency={tone}"),
+            *("-t", str(seconds), "-pix_fmt", "yuv420p", str(folder / name)),
+        ).check_returncode()
+    _run("-f", "lavfi", "-i", "sine=frequency=220", "-t", "3", str(folder / "score.wav"))
+    return folder
+
+
+def _render(inputs: Path, out: Path, clips: list[dict[str, Any]], **over: Any) -> Any:
+    probes = {name: {"has_audio": True} for name in ("red.mp4", "blue.mp4", "green.mp4")}
+    raw = {"width": 160, "height": 90, "fps": FPS, "clips": clips, **over}
+    spec = timeline.parse_spec(raw, probes)
+    done = _run(*timeline.build_command(spec, inputs_dir=str(inputs), output_path=str(out))[2:])
+    assert done.returncode == 0, done.stderr.decode()[-800:]
+    measured = _run(
+        *timeline.loudness_pass_command(spec, inputs_dir=str(inputs))[1:],
+    )
+    assert measured.returncode == 0, measured.stderr.decode()[-800:]
+    return spec
+
+
+def _frames(path: Path) -> list[tuple[int, int, int]]:
+    """The middle color of every frame."""
+    raw = _run(
+        *("-i", str(path), "-vf", "crop=2:2,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-")
+    ).stdout
+    return [(raw[i], raw[i + 1], raw[i + 2]) for i in range(0, len(raw), 3)]
+
+
+def test_a_fade_changes_neither_the_length_nor_when_a_shot_starts(inputs, tmp_path) -> None:
+    clips = [
+        {"name": "red.mp4", "duration_s": 1.5},
+        {"name": "blue.mp4", "duration_s": 2, "enter": "fade", "enter_s": 0.6},
+        {"name": "green.mp4", "duration_s": 1},
+        {"name": "red.mp4", "duration_s": 1, "in_s": 1, "enter": "fade", "enter_s": 0.4},
+    ]
+    spec = _render(inputs, tmp_path / "fade.mp4", clips)
+    assert spec.duration_s == 5.5
+    colors = _frames(tmp_path / "fade.mp4")
+    assert abs(len(colors) - 5.5 * FPS) <= 1
+
+    def at(seconds: float) -> tuple[int, int, int]:
+        return colors[round(seconds * FPS)]
+
+    red, _, blue = at(1.4)
+    assert red > 200 and blue < 40  # until its start nothing of the next shot shows
+    red, _, blue = at(1.8)
+    assert 60 < red < 200 and 60 < blue < 200  # half way through
+    # The footage of the blue shot ends with its slot; the picture before it ran on.
+    red, _, blue = at(2.2)
+    assert red < 40 and blue > 200
+    assert at(3.6)[1] > 90 and at(3.6)[2] < 60  # a plain cut
+    red, green, _ = at(4.7)
+    assert 40 < red < 220 and green > 20
+    assert at(5.2)[0] > 200
+
+
+def test_a_dip_to_black(inputs, tmp_path) -> None:
+    clips = [
+        {"name": "red.mp4", "duration_s": 1},
+        {"name": "blue.mp4", "duration_s": 1, "enter": "black", "enter_s": 0.4},
+    ]
+    _render(inputs, tmp_path / "black.mp4", clips)
+    colors = _frames(tmp_path / "black.mp4")
+    assert abs(len(colors) - 2 * FPS) <= 1
+    assert max(colors[FPS]) < 40 and colors[10][0] > 200 and colors[40][2] > 200
+
+
+def test_music_gives_way_to_speech(inputs, tmp_path) -> None:
+    clips = [{"name": "score-only.mp4", "duration_s": 6}]
+    shutil.copy(inputs / "red.mp4", inputs / "score-only.mp4")
+    quiet = [{"start_s": 2, "end_s": 4}]
+    music = {"name": "score.wav", "gain_db": -10, "quiet": quiet, "quiet_db": -30}
+    _render(inputs, tmp_path / "duck.mp4", clips, music=music)
+
+    def level(start: float) -> float:
+        out = _run(
+            *("-ss", str(start), "-t", "0.8", "-i", str(tmp_path / "duck.mp4")),
+            *("-af", "volumedetect", "-f", "null", "-"),
+        ).stderr.decode()
+        return float(re.search(r"mean_volume: (-?[\d.]+)", out)[1])
+
+    before, under, after = level(0.5), level(2.6), level(4.2 + RAMP)
+    # The render was not measured first, so the loudness filter moves the levels a little.
+    assert before - under > 10 and after > under + 10
+
+
+def test_transitions_that_do_not_fit() -> None:
+    def spec(enter_s: float, **over: Any) -> Any:
+        clips = [
+            {"name": "a.mp4", "duration_s": 1, "enter": "fade"},
+            {"name": "b.mp4", "duration_s": 3, "enter": "fade", "enter_s": enter_s},
+        ]
+        return timeline.parse_spec({"width": 64, "height": 64, "clips": clips, **over})
+
+    first, second = spec(2).clips
+    assert first.enter == "cut" and second.enter_s == 0.5
+    assert spec(0.01).clips[1].enter == "cut"
+    music = {"name": "m.wav", "quiet": [{"start_s": 1, "end_s": 2}, {"start_s": 2.1, "end_s": 3}]}
+    with pytest.raises(timeline.SpecError, match="apart"):
+        spec(1, music=music)
+    with pytest.raises(timeline.SpecError, match="enter must be one of"):
+        timeline.parse_spec(
+            {"width": 64, "height": 64, "clips": [{"name": "a", "duration_s": 1, "enter": "x"}]}
+        )

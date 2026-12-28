@@ -128,12 +128,12 @@ export async function saveVideo(
 
 /** Check which production the page wants exported. Throws when an id could point anywhere else. */
 export function exportSource(consoleUrl: string, request: unknown): { url: string; name: string } {
-  const { productionId, name } = (request ?? {}) as Partial<ExportRequest>;
+  const { productionId, name, editors } = (request ?? {}) as Partial<ExportRequest>;
   if (typeof productionId !== "string" || !ID.test(productionId)) {
     throw new Error("That production could not be found.");
   }
   return {
-    url: `${consoleUrl}/api/gateway/v1/productions/${productionId}/export`,
+    url: `${consoleUrl}/api/gateway/v1/productions/${productionId}/export${editors === true ? "/editors" : ""}`,
     name: safeFileName(typeof name === "string" ? name : ""),
   };
 }
