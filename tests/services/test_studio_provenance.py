@@ -34,7 +34,8 @@ from test_studio_shoot import _locked, _Provider, _registry, storage  # noqa: F4
 
 def test_asset_provenance_and_disclosures() -> None:
     record = prov.asset_provenance("gemini", "veo", prompt="a boat", generated_at="t")
-    assert record["ai_generated"] and record["terms_url"].startswith("https://ai.google.dev")
+    assert record["ai_generated"]
+    assert record["terms_url"] == "https://ai.google.dev/gemini-api/terms"
     assert record["terms_checked_on"] == "2026-12-20" and record["prompt_sha256"].startswith(
         "sha256:"
     )

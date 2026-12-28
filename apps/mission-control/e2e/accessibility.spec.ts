@@ -16,8 +16,8 @@ const THEMES = ["light", "dark"] as const;
 
 /** What axe finds on the page as it stands, one line for each rule. */
 async function problems(page: Page, where: string): Promise<string[]> {
-  // What fades in is measured once it is there.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((one) => (one.effect?.getComputedTiming().iterations === Infinity ? null : one.finished))));
+  // What fades in is measured once it is there. An animation that is called off is over too.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((one) => (one.effect?.getComputedTiming().iterations === Infinity ? null : one.finished))));
   const { violations } = await new AxeBuilder({ page }).exclude("nextjs-portal").analyze();
   return violations.map((v) => `${where} ${v.id}: ${v.nodes.map((node) => node.target.join(" ")).join(", ")}`);
 }

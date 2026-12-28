@@ -185,8 +185,20 @@ def test_a_503_keeps_its_reason_and_its_retry_after(monkeypatch, send) -> None:
 
 
 def test_client_identifier_prefers_api_key_then_forwarded_for_then_unknown(monkeypatch) -> None:
-    with_api_key = gateway_rate_limit.client_identifier(_request({"x-api-key": "secret"}))
-    assert with_api_key.startswith("api-key:")
+    monkeypatch.setattr(gateway_settings, "ORCHESTRATOR_ADMIN_API_KEY", "the-admin-key")
+    monkeypatch.setattr(gateway_settings, "ORCHESTRATOR_API_KEYS", "one=read;two=read")
+    found = {
+        gateway_rate_limit.client_identifier(_request({"x-api-key": key}))
+        for key in ("the-admin-key", "one", "two")
+    }
+    assert len(found) == 3 and all(name.startswith("api-key:") for name in found)
+    assert "the-admin-key" not in str(found)
+    # Invented keys all count for the address they come from.
+    invented = {
+        gateway_rate_limit.client_identifier(_request({"x-api-key": key}, client_host="10.0.0.5"))
+        for key in ("guess-1", "guess-2")
+    }
+    assert invented == {"ip:10.0.0.5"}
 
     monkeypatch.setattr(gateway_settings, "GATEWAY_TRUST_PROXY_HEADERS", True)
     forwarded = gateway_rate_limit.client_identifier(

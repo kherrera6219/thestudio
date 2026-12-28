@@ -3,26 +3,24 @@
 from __future__ import annotations
 
 import hashlib
-import hmac
 import time
 from typing import Any
 
 from fastapi import Request
 
-from . import settings
+from . import auth, settings
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def client_identifier(request: Request) -> str:
-    api_key = request.headers.get("x-api-key")
-    if api_key:
-        # HMAC-SHA256 is intentional here: this is a rate-limit bucket key, not password storage.
-        # Fast, deterministic, keyed hashing is required — bcrypt/argon2 would break rate limiting
-        # (non-deterministic salts) and add unacceptable per-request latency.
-        digest = hmac.digest(settings.RATE_LIMIT_HMAC_KEY, api_key.encode("utf-8"), "sha256").hex()
-        return f"api-key:{digest}"
+    """Whose requests are counted together: a configured key's, or else an address's.
 
+    An unknown key counts for its address, so nobody gets a new allowance by inventing keys.
+    """
+    owner = auth.key_owner(request.headers.get("x-api-key", ""))
+    if owner is not None:
+        return f"api-key:{owner.name}:{owner.key_id}"
     return f"ip:{client_address(request)}"
 
 

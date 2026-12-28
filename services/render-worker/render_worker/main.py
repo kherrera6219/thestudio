@@ -29,6 +29,7 @@ import binascii
 import hashlib
 import hmac
 import logging
+import os
 import re
 import secrets
 import shutil
@@ -268,12 +269,24 @@ def jobs_root() -> Path:
 
 
 def _job_dir(job_id: str) -> Path:
-    if not _JOB_ID_RE.match(job_id or ""):
-        raise HTTPException(status_code=404, detail="job not found")
-    path = jobs_root() / job_id
-    if not path.is_dir():
-        raise HTTPException(status_code=404, detail="job not found")
-    return path
+    """The job's folder, picked from those that are there, so a path is never made of an id."""
+    for path in jobs_root().iterdir():
+        if path.name == job_id and _JOB_ID_RE.match(path.name) and path.is_dir():
+            return path
+    raise HTTPException(status_code=404, detail="job not found")
+
+
+def _input_path(job: Path, name: str) -> Path:
+    """Where an input of that name goes in the job's folder; 422 for a name that leads out of it."""
+    try:
+        safe = timeline.safe_name(name)
+    except timeline.SpecError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    inputs = os.path.realpath(job / "in")
+    path = os.path.realpath(os.path.join(inputs, safe))
+    if not path.startswith(inputs + os.sep):  # a link, or something that safe_name let through
+        raise HTTPException(status_code=422, detail="unsafe input name")
+    return Path(path)
 
 
 def _sweep_jobs(now: float | None = None) -> int:
@@ -311,12 +324,9 @@ async def upload_input(
     """Stream one input file into the job, within the per-file and per-job limits."""
     _check_key(x_api_key)
     job = _job_dir(job_id)
-    try:
-        safe = timeline.safe_name(name)
-    except timeline.SpecError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    target = _input_path(job, name)
+    safe = target.name
     cfg = tools.job_limits()
-    target = job / "in" / safe
     target.unlink(missing_ok=True)
     room = cfg["max_job_bytes"] - _staged_bytes(job)
     written = 0

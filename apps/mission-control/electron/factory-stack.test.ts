@@ -75,7 +75,7 @@ describe("factory stack", () => {
   });
 
   it("agrees with the Compose file about which services are optional", () => {
-    const compose = fs.readFileSync(path.join(import.meta.dirname, "../../../deploy/docker-compose.yaml"), "utf-8");
+    const compose = fs.readFileSync(path.join(import.meta.dirname, "../../../deploy/docker-compose.yaml"), "utf-8").replaceAll("\r\n", "\n");
     const found = [...compose.matchAll(/^ {2}([a-z-]+):\n {4}profiles: \["([a-z-]+)"\]$/gm)];
     expect(Object.fromEntries(found.map(([, service, profile]) => [service, profile]))).toEqual(OPTIONAL_SERVICES);
   });
