@@ -64,6 +64,8 @@ ANSWERS: Final[dict[str, Any]] = {
     f"POST {_ONE}/stop": prod.StopAccepted,
     f"POST {_ONE}/draft": prod.Draft,
     f"POST {_ONE}/fix-plan": prod.FixPlan,
+    f"POST {_ONE}/film-note": prod.FilmNote,
+    f"POST {_ONE}/shots/{{shot_id}}/choice": prod.ClipChoice,
     f"GET {_ONE}/masters": files.Masters,
     f"GET {_ONE}/masters/{{asset_id}}/provenance": files.MasterProvenance,
     f"POST {_ONE}/review": prod.Production,

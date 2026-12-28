@@ -98,7 +98,7 @@ whole flow, the render and the screening room without spending anything.
    asks you to **Make new versions** or to pick a version and **Film with the picked picture**. Then it generates the shots, runs Creative QC and redos, adds the
    sound pass, renders the masters and stops at the screening room. Spend is shown live.
    If clips still fail after their retakes, the run stops and the page shows a plan with its price
-   before **Carry on** films them again. **Watch the draft** shows what there is so far.
+   before **Carry on** makes them again. Add notes, or keep, change or leave out single clips. **Watch the draft** shows what there is so far.
 8. In **Screening**, read the **Studio notes** from the Director and the Mix Reviewer (advice
    only) and watch each master. Change the cut yourself under **Edit the cut**, which is free, or
    **Send back with notes**. **Approve** it when it is right.

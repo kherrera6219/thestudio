@@ -41,7 +41,7 @@ their APIs, with your own keys.
 | Pitch and brief | Producer, Line Producer, Legal | The Producer asks questions until the brief is complete; Legal checks it; the Line Producer estimates the cost from the runtime | Lock the brief, the estimate and the cap together |
 | Script and storyboard | Head Writer, Script Editor, Legal, Storyboard Artist | Script and shot list, review, rights check, one frame per shot, a shot-list estimate | Approve the estimate if it is over the cap; rewrite with notes; change or redraw single shots |
 | Shots | Director of Photography, Shot Specialists | Each shot generated on the model that suits it, with character and location references; spend reserved per job | |
-| QC and redos | Creative QC, Technical QC | Each shot scored against the brief, then the draft watched as a whole; failed shots regenerated within a redo budget | Agree to the priced plan for shots QC could not pass |
+| QC and redos | Creative QC, Technical QC | Each shot scored against the brief, then the draft watched as a whole; failed shots regenerated within a redo budget | Agree to the priced plan for shots QC could not pass; keep, change, film new or leave out each |
 | Narration and sound | Voice, Composer, Sound Effects | Narration lines, effects under each shot, an original score | |
 | Render | Render Wrangler, Platform Packager | FFmpeg cut, one master per platform shape, captions, chapters, thumbnail | |
 | Screening | You | Watch each master | Approve, edit the cut yourself, or send back with notes |

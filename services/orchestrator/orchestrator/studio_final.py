@@ -75,6 +75,8 @@ async def review_mix(
     measurements: dict[str, Any],
     frames: list[dict[str, Any]],
     audio_b64: str,
+    *,
+    draft: bool = False,
 ) -> dict[str, Any] | None:
     """The Mix Reviewer's notes on a cut or a draft; None when no model answered."""
     # Only Gemini takes sound; another provider reviews the picture alone.
@@ -82,7 +84,9 @@ async def review_mix(
     audio = audio_b64 if recommendation.get("provider") == "gemini" else ""
     raw, model = await studio_intake._call_json(
         MIX_REVIEWER_AGENT_ID,
-        rules.build_mix_prompt(brief, plan, measurements, frames=frames, audio_b64=audio),
+        rules.build_mix_prompt(
+            brief, plan, measurements, frames=frames, audio_b64=audio, draft=draft
+        ),
         "studio mix review",
     )
     return rules.parse_mix(raw, heard=bool(audio) and model.startswith("gemini/"), model=model)

@@ -38,7 +38,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -101,6 +101,11 @@ class KeyframeRequest(BaseModel):
     count: int = Field(default=3, ge=1, le=measure.MAX_KEYFRAMES)
     max_width: int = Field(default=512, ge=64, le=1920)
     audio: bool = Field(default=False, description="also return the sound as a small MP3")
+    at_s: list[Annotated[float, Field(ge=0)]] = Field(
+        default_factory=list,
+        max_length=measure.MAX_KEYFRAMES,
+        description="exact times in place of evenly spread ones; past the end, the last picture",
+    )
 
 
 class RenderRequest(BaseModel):
@@ -442,7 +447,10 @@ def _keyframes(payload: KeyframeRequest) -> dict[str, Any]:
         if not probe["has_video"]:
             raise HTTPException(status_code=422, detail=f"input {name} has no picture")
         frames = []
-        for index, at in enumerate(measure.keyframe_times(probe["duration_s"], payload.count)):
+        times = measure.frames_at(probe["duration_s"], payload.at_s) or measure.keyframe_times(
+            probe["duration_s"], payload.count
+        )
+        for index, at in enumerate(times):
             out = Path(folder) / f"frame{index}.jpg"
             tools.run_tool(
                 measure.frame_command(

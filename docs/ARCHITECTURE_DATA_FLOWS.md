@@ -75,7 +75,7 @@ flowchart TB
   ends: released if nothing was sent, otherwise settled at the reserved amount.
 - Every take, asset and spend change is written in the same transaction as its charge.
 - A person's own picture goes to Legal's model before it is stored, without the data hidden in the
-  file. Without an answer it is refused. Changing a clip sends that clip to Google.
+  file. Without an answer it is refused. Changing a clip sends that clip to Google, also when the studio repairs a rejected one.
 - Dry runs (`STUDIO_MEDIA_PROVIDER=dry-run`) make placeholders and skip the prompt and QC
   holds.
 

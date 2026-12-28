@@ -47,10 +47,11 @@ def _payload(prompt: str, system_prompt: str | None, *, grounded: bool) -> dict[
         {"inlineData": {"mimeType": mime, "data": data}} if mime else {"text": data}
         for mime, data in split_inline_media(prompt)
     ]
+    level = config.current_thinking_level.get() or config._GEMINI_THINKING_LEVEL
     payload: dict[str, Any] = {
         "contents": [{"parts": parts or [{"text": prompt}]}],
         "generationConfig": {
-            "thinkingConfig": {"thinkingLevel": config._GEMINI_THINKING_LEVEL},
+            "thinkingConfig": {"thinkingLevel": level},
         },
     }
     if system_prompt:
@@ -108,6 +109,13 @@ async def _call_gemini(
             usage.get("candidatesTokenCount"),
             usage.get("thoughtsTokenCount"),
         )
+        if finish in _CUT_OFF and not text and config.current_thinking_level.get() != "low":
+            # It thought until no room was left for the answer; asking the same way would too.
+            _LAST_REPLY_TRUNCATED.set(False)
+            with config.thinking("low"):
+                return await _call_gemini(
+                    model, prompt, call_context=call_context, system_prompt=system_prompt
+                )
     elif grounded:
         parsed["__grounding_sources__"] = _extract_gemini_grounding_sources(body)
     return parsed

@@ -11,6 +11,10 @@ and scores four things from 0 to 10:
 - ``safety``: nothing a real person could be identified by, no copyrighted
   characters or logos, nothing outside the brief's content rules.
 
+The reviewer judges as a viewer would. ``issues`` holds only what must be fixed; ``minor``
+holds the rest, which never costs a new take. For a failed shot it also says why, what must
+stay, and whether the clip can be changed instead of filmed again (``studio/retakes.py``).
+
 A shot passes when every score reaches ``PASS_MIN`` and safety reaches
 ``SAFETY_MIN``. A failed shot is regenerated with the reviewer's fix appended
 to its prompt, up to ``MAX_REDOS`` times. A safety failure is not redone
@@ -26,6 +30,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any, Final
 
+from . import retakes
 from .brief import ProductionBrief
 from .project_guidance import guidance
 from .script import style_bible
@@ -48,6 +53,12 @@ class ShotReview:
     fix: str = ""
     verdict: str = UNREVIEWED
     model: str = ""
+    # Small faults most viewers would not notice.
+    minor: list[str] = field(default_factory=list)
+    why: str = ""  # one sentence for the client
+    keep: str = ""
+    method: str = ""  # retakes.CHANGE or retakes.REFILM
+    leave_out: list[str] = field(default_factory=list)  # pictures that caused the fault
 
     @property
     def overall(self) -> float | None:
@@ -73,17 +84,31 @@ def build_review_prompt(
     frames: list[dict[str, Any]],
     references: list[tuple[str, str, str]],
     neighbours: list[str] | None = None,
+    before: Mapping[str, Any] | None = None,
+    audio_b64: str = "",
 ) -> str:
-    """The Creative QC prompt for one shot, with its keyframes and references inline."""
+    """The Creative QC prompt for one shot, with its keyframes and references inline.
+
+    ``before`` is the last picture of the shot before it in the same place.
+    """
     rules = "; ".join(brief.content_rules) if brief.content_rules else "none"
     cast = "; ".join(f"{c.name}: {c.description}" for c in brief.characters) or "none"
     lines = [
         "You are reviewing one generated shot of a production. Grade it honestly; do not",
-        "flatter. Score each item from 0 to 10 and return ONLY JSON with keys:",
+        "flatter. Judge as a viewer who sees it once, in a film: a fault that such a viewer",
+        "would notice or that breaks the story must be fixed; anything else is minor.",
+        "Score each item from 0 to 10 and return ONLY JSON with keys:",
         '  "scores": {"brief_match", "continuity", "visual_quality", "safety"},',
-        '  "issues": [short strings], "safety_issues": [each safety problem by name, or empty],',
-        '  "fix": "one instruction for the regenerated shot",',
-        '  "verdict": "pass" or "redo".',
+        '  "issues": [what must be fixed, and at what second it is seen],',
+        '  "minor": [small faults that do not need a new take],',
+        '  "safety_issues": [each safety problem by name, or empty],',
+        '  "why": "one plain sentence for the client: why this take does or does not work",',
+        '  "keep": "what works and must stay as it is",',
+        '  "fix": "one instruction for the next take, under 60 words",',
+        '  "method": "change" to repair this clip and keep the rest of it (a color, an object,',
+        '    a detail), or "refilm" when the action, the framing or the bodies are wrong,',
+        '  "leave_out": [labels of references that brought something wrong into the shot],',
+        '  "verdict": "pass", or "redo" only when issues is not empty.',
         "",
         f"Production: {brief.title}: {brief.logline}",
         f"Type: {brief.content_type}. Look: {style_bible(brief)}. Tone: {brief.tone or 'unspecified'}.",
@@ -99,6 +124,10 @@ def build_review_prompt(
         lines.append(f'Dialogue: "{str(shot["dialogue"])[:300]}"')
     if neighbours:
         lines.append("Shots around it: " + " | ".join(n[:200] for n in neighbours))
+    for note in retakes.client_notes(shot, brief.client_note):
+        lines.append(f"The client asked for this, and it goes before the description: {note}")
+    if asked := retakes.current(shot):
+        lines += _last_order(asked)
     lines.append("")
     lines += guidance("CREATIVE_QC", brief.content_type, brief.visual_style)
     lines.append("Safety means: no identifiable real person, no copyrighted character, logo or")
@@ -110,6 +139,14 @@ def build_review_prompt(
     lines.append("")
     for label, mime, b64 in references:
         lines.append(image_block(f"Reference ({label})", mime, b64))
+    if before:
+        lines.append(
+            image_block(
+                "How the shot before it ends. Light, place, sides and sizes should go on from here",
+                str(before.get("mime_type") or "image/jpeg"),
+                str(before.get("b64") or ""),
+            )
+        )
     for frame in frames:
         lines.append(
             image_block(
@@ -118,7 +155,21 @@ def build_review_prompt(
                 str(frame.get("b64") or ""),
             )
         )
+    if audio_b64:
+        lines.append(f"Sound of the clip: [data:audio/mpeg;base64,{audio_b64}]")
+        lines.append("Music, singing or a wrong voice in it is a fault; music is added later.")
     return "\n".join(lines)
+
+
+def _last_order(asked: Mapping[str, Any]) -> list[str]:
+    """What this take was told to do, so that nobody faults it for having done that."""
+    wrong = "; ".join(str(w) for w in asked.get("wrong") or [])
+    return [
+        f"This is a new take. The last one was sent back for: {wrong or asked.get('why')}",
+        f"The order for this take was: {asked.get('fix')}",
+        "A fault that is still there belongs in issues. Do not fault the take for something "
+        "the order asked for, and do not ask for the opposite of it.",
+    ]
 
 
 def _score(value: Any) -> float | None:
@@ -158,7 +209,17 @@ def parse_review(shot_id: str, raw: Any, *, model: str = "") -> ShotReview:
     review.safety_issues = unsafe or []
     review.issues = [*review.safety_issues, *(_texts(raw.get("issues")) or [])][:10]
     review.fix = str(raw.get("fix") or "").strip()[:MAX_FIX_CHARS]
-    review.verdict = decide(review.scores, str(raw.get("verdict") or ""), unsafe)
+    review.why = " ".join(str(raw.get("why") or "").split())[:400]
+    review.keep = " ".join(str(raw.get("keep") or "").split())[:300]
+    method = str(raw.get("method") or "").strip().lower()
+    review.method = method if method in retakes.METHODS else ""
+    review.leave_out = _texts(raw.get("leave_out")) or []
+    minor = _texts(raw.get("minor"))
+    review.minor = minor or []
+    asked = str(raw.get("verdict") or "")
+    if minor is not None and not review.issues:
+        asked = PASS  # only small faults, so the scores decide
+    review.verdict = decide(review.scores, asked, unsafe)
     return review
 
 
@@ -186,6 +247,28 @@ def redo_feedback(review: ShotReview) -> str:
     if review.issues:
         parts.append("Avoid: " + "; ".join(review.issues[:4]))
     return " ".join(parts)[:MAX_FIX_CHARS]
+
+
+def fix_of(review: ShotReview) -> retakes.Fix:
+    return retakes.Fix(
+        fix=review.fix,
+        why=review.why,
+        keep=review.keep,
+        method=review.method,
+        wrong=review.issues,
+        leave_out=review.leave_out,
+    )
+
+
+def agree(review: ShotReview, fix: retakes.Fix) -> None:
+    """Put what the reviewers agreed on in place of what one of them wrote."""
+    review.fix = fix.fix or review.fix
+    review.why = fix.why or review.why
+    review.keep = fix.keep or review.keep
+    if review.verdict != ESCALATE:
+        review.issues = fix.wrong or review.issues
+    if fix.method in retakes.METHODS:
+        review.method = fix.method
 
 
 def passed_review(shot: Mapping[str, Any], asset_id: str) -> ShotReview | None:

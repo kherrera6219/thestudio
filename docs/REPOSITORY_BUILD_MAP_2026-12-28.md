@@ -1,7 +1,7 @@
 # Repository Build Map
 
 Document version: 2026.12.28
-Generated at: 2026-12-28T18:55:44+00:00
+Generated at: 2026-12-28T20:01:57+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
@@ -15,7 +15,7 @@ This map is generated from the current filesystem so it can be reproduced and re
 ## Summary
 
 - Directories included: `111`
-- Files included: `1234`
+- Files included: `1245`
 
 ## Tree
 
@@ -79,6 +79,7 @@ thestudio
 │       │   │   │   │   ├── asset-library.tsx
 │       │   │   │   │   ├── brief-panel.tsx
 │       │   │   │   │   ├── camera-picker.tsx
+│       │   │   │   │   ├── clip-choice.tsx
 │       │   │   │   │   ├── creative-plan.tsx
 │       │   │   │   │   ├── draft-film.tsx
 │       │   │   │   │   ├── fix-plan.tsx
@@ -94,6 +95,7 @@ thestudio
 │       │   │   │   │   ├── producer-update.tsx
 │       │   │   │   │   ├── producing.test.tsx
 │       │   │   │   │   ├── rejected-references.tsx
+│       │   │   │   │   ├── retake-reason.tsx
 │       │   │   │   │   ├── script-step.tsx
 │       │   │   │   │   ├── shot-board.tsx
 │       │   │   │   │   ├── shot-player.tsx
@@ -318,6 +320,7 @@ thestudio
 │       │   │   ├── panels-and-forms.css
 │       │   │   ├── productions.css
 │       │   │   ├── progress.css
+│       │   │   ├── retakes.css
 │       │   │   ├── shell.css
 │       │   │   └── status.css
 │       │   ├── unlock
@@ -878,6 +881,7 @@ thestudio
 │   │   │   │   ├── provenance.py
 │   │   │   │   ├── publishing.py
 │   │   │   │   ├── qc.py
+│   │   │   │   ├── retakes.py
 │   │   │   │   ├── rights.py
 │   │   │   │   ├── roster.py
 │   │   │   │   ├── routing.py
@@ -889,6 +893,7 @@ thestudio
 │   │   │   │   ├── sound.py
 │   │   │   │   ├── status_sheet.py
 │   │   │   │   ├── storage_policy.py
+│   │   │   │   ├── story_length.py
 │   │   │   │   ├── timeline.py
 │   │   │   │   ├── translate.py
 │   │   │   │   └── workload.py
@@ -952,6 +957,7 @@ thestudio
 │   │   │   ├── studio_backup.py
 │   │   │   ├── studio_benchmark.py
 │   │   │   ├── studio_changes.py
+│   │   │   ├── studio_clip_choice.py
 │   │   │   ├── studio_context.py
 │   │   │   ├── studio_dailies.py
 │   │   │   ├── studio_deletion.py
@@ -961,6 +967,7 @@ thestudio
 │   │   │   ├── studio_files.py
 │   │   │   ├── studio_final.py
 │   │   │   ├── studio_fix_plan.py
+│   │   │   ├── studio_frames.py
 │   │   │   ├── studio_generation.py
 │   │   │   ├── studio_health.py
 │   │   │   ├── studio_intake.py
@@ -1007,6 +1014,7 @@ thestudio
 │       │   ├── __init__.py
 │       │   ├── assemble.py
 │       │   ├── c2pa_sign.py
+│       │   ├── clip_sound.py
 │       │   ├── color.py
 │       │   ├── main.py
 │       │   ├── measure.py
@@ -1119,6 +1127,7 @@ thestudio
 │   │   ├── post_v1_productions_production_id_delete_for_good.json
 │   │   ├── post_v1_productions_production_id_draft.json
 │   │   ├── post_v1_productions_production_id_edit_shot.json
+│   │   ├── post_v1_productions_production_id_film_note.json
 │   │   ├── post_v1_productions_production_id_fix_plan.json
 │   │   ├── post_v1_productions_production_id_language.json
 │   │   ├── post_v1_productions_production_id_lock_brief.json
@@ -1133,6 +1142,7 @@ thestudio
 │   │   ├── post_v1_productions_production_id_rights_review.json
 │   │   ├── post_v1_productions_production_id_script.json
 │   │   ├── post_v1_productions_production_id_series.json
+│   │   ├── post_v1_productions_production_id_shots_shot_id_choice.json
 │   │   ├── post_v1_productions_production_id_stop.json
 │   │   ├── post_v1_productions_production_id_storyboard_generate.json
 │   │   ├── post_v1_productions_production_id_timeline.json
@@ -1282,6 +1292,7 @@ thestudio
 │   │   ├── test_repair.py
 │   │   ├── test_repeats.py
 │   │   ├── test_request_log.py
+│   │   ├── test_retakes.py
 │   │   ├── test_safe_updates.py
 │   │   ├── test_sample_mode.py
 │   │   ├── test_seedance.py

@@ -61,7 +61,8 @@ holds the shot description and the reference pictures. The studio deletes it as 
 clip is here; when that fails, or the clip never came, Google keeps it for the time set in
 your Google AI Studio account (55 days unless you change it, 1 day on the free tier). Its
 [usage policy](https://ai.google.dev/gemini-api/docs/usage-policies) keeps the 55 days anyway.
-**Fix something in shot…** sends the clip itself to Google's file store. The studio deletes it there
+Changing a clip, whether you ask for it or the studio repairs a rejected one, sends the clip itself to
+Google's file store. The studio deletes it there
 after the order; when that fails, Google drops it after two days.
 The desktop app's first setup says what the providers it asks for get.
 

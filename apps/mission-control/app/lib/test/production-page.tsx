@@ -27,6 +27,8 @@ export function open(over: Partial<StudioProductionDetail>, routes: Parameters<t
 export const fixPlan = (over: Partial<StudioFixPlan> = {}): StudioFixPlan => ({
   production_id: "prod-1",
   shots: [],
+  reviews_usd: 0,
+  finishing_usd: 0,
   total_usd: 0,
   left_usd: 10,
   monthly_left_usd: null,
@@ -34,7 +36,10 @@ export const fixPlan = (over: Partial<StudioFixPlan> = {}): StudioFixPlan => ({
   summary: "",
   between_shots: [],
   film_notes: [],
+  compare_problem: "",
   draft: null,
+  client_note: "",
+  left_out: [],
   ...over,
 });
 

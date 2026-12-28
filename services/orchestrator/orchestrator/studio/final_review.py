@@ -56,6 +56,7 @@ def build_mix_prompt(
     frames: Sequence[Mapping[str, Any]],
     audio_b64: str = "",
     audio_mime: str = "audio/mpeg",
+    draft: bool = False,
 ) -> str:
     keys = [*PICTURE_KEYS, *(SOUND_KEYS if audio_b64 else ())]
     facts = {
@@ -69,6 +70,15 @@ def build_mix_prompt(
                 ", whether speech is clear over music and effects, and whether the music fits."
                 if audio_b64
                 else ". You have no sound, so say nothing about it."
+            ),
+            *(
+                [
+                    "This is a draft: the clips in a row, before narration, effects and music "
+                    "are added. Say nothing about what is still missing; judge how the pictures "
+                    "and the clips' own sound go on from one shot to the next."
+                ]
+                if draft
+                else []
             ),
             f"Production: {brief.title}: {brief.logline} Tone: {brief.tone or 'unspecified'}.",
             f"Measured: {json.dumps(facts)}",

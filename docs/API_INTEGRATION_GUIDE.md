@@ -146,7 +146,8 @@ Notes:
 - Before step 5, `edit-shot`, `own-picture`, `cast` and `look` change what is filmed; `series` works
   only while the production is a draft. After a cut, `timeline`, `repair-shot`, `language` and
   `export/editors` work on it, and `publishing` suggests titles and hashtags.
-- When a run stops on rejected clips, `fix-plan` says what the next `/produce` films and costs, and
+- When a run stops on rejected clips, `fix-plan` says what the next `/produce` films and costs,
+  `shots/{shot_id}/choice` and `film-note` take your word on it, and
   `draft` joins the clips there are into one video.
 - Features: approve each act with `POST /v1/productions/{id}/acts/{act}/review` first.
 

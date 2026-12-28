@@ -33,8 +33,8 @@ them were drawn for this page, not by an AI model.</sub>
 
 > [!IMPORTANT]
 > **Status: built, with a first real film under way.** Paid AI models have written its script and
-> made its pictures and clips. Those clips did not pass the quality check, and the faults they
-> showed in the studio are fixed. No film has been finished with paid models yet, so the quality and
+> made its pictures and clips. The clips were made twice and did not pass the quality check. The
+> faults they showed in the studio have fixes that no paid clip has tested yet. No film has been finished with paid models yet, so the quality and
 > true cost of a whole film are still unknown.
 > [What is proven and what isn't](docs/IMPLEMENTATION_STATUS.md)
 
@@ -49,7 +49,7 @@ that work around the models:
 - **It keeps things consistent.** Reference images of characters and places go with the shots that
   need them.
 - **It checks its own work.** Creative QC scores every shot against the brief, then the reviewers
-  watch the shots together as a draft. A shot that fails is filmed again on its own.
+  watch the shots together as a draft. A clip that fails is changed, or filmed again, on its own.
 - **It stays within your budget.** You set a cap for each production, and the studio stops and
   asks before going over it.
 - **It changes only what you ask for.** Notes on a cut become a priced list of changes. Shots that
@@ -92,7 +92,8 @@ works on its own and stops only when it needs an answer. The page always shows t
 working on what and about how long it takes.
 
 1. **Brief.** Say what you want to make. The Producer asks about the choices that matter and
-   suggests an answer to each; "You decide the rest" is an answer too. If you like, pick a
+   suggests an answer to each; "You decide the rest" is an answer too. When the story
+   needs more time than you gave it, the Producer offers lengths with their prices. If you like, pick a
    ready-made look, add your own pictures or bring back a character from an earlier film. After a
    rights check, you lock the brief together with its estimate and your spending cap.
 2. **Script and storyboard.** The Director sets the vision, the Head Writer writes the script and
@@ -100,9 +101,10 @@ working on what and about how long it takes.
    single shots, or press **Start filming**.
 3. **Filming.** One clip is made first to check its shape. Then each shot is generated separately by
    the video model that suits it. You can watch each one as soon as it is ready.
-4. **Quality check.** Failed shots are filmed again within a set limit. If some still don't pass, the
-   studio stops with a plan: what was wrong, what changes and what it costs. You can watch a draft of
-   the unfinished film at any time.
+4. **Quality check.** A failed clip is changed where that can repair it, or filmed again, within a set
+   limit. If some still don't pass, or most fail at once, the studio stops with a plan: why, what
+   changes and what it costs. For each clip you can add notes and keep it, change it, film it new or
+   leave it out. You can watch a draft of the unfinished film at any time.
 5. **Sound and edit.** Narration, sound effects and an original score are added, then the cut is
    rendered in the shape each platform needs, with captions.
 6. **Screening.** Watch the cut. Approve it, edit it yourself, or write notes and choose which of the
@@ -151,7 +153,7 @@ subscriptions such as Gemini Ultra or ChatGPT Pro don't include API use.
 
 - **An estimate comes first.** With the default planning rates, a 75-second video with one
   character and one location is estimated at about $20, most of it for video, and a 15-second one at
-  about $7. No finished film has tested these figures yet.
+  about $6. No finished film has tested these figures yet.
 - **Two caps limit spending.** One is for each production, and an optional one covers all
   productions in a calendar month. Each job reserves its cost against both before it starts.
 - **Practice is nearly free.** A dry run goes through every step with placeholder pictures and

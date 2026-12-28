@@ -7,9 +7,26 @@ import { StatusBadge } from "../../../components/status";
 import type { StudioAsset, StudioScene } from "../../../lib/api-client";
 import { plainName } from "../../../lib/producer";
 import { shotVerdictTone, takesByShot } from "../../../lib/studio";
+import { RetakeReason } from "./retake-reason";
 import { ShotPlayer } from "./shot-player";
 
-const VERDICTS: Record<string, string> = { pass: "Passed", redo: "Redo", escalate: "Needs you" };
+const VERDICTS: Record<string, string> = {
+  pass: "Passed",
+  redo: "Redo",
+  escalate: "Needs you",
+};
+
+type Order = NonNullable<StudioScene["shots"][number]["metadata"]["retake"]>;
+
+/** Why there is, or will be, a new take of a shot. */
+function NewTake({ order }: { order: Order }) {
+  return (
+    <details open>
+      <summary>{order.by === "client" ? "A new take, as you asked" : "Why it gets a new take"}</summary>
+      <RetakeReason why={order.why} wrong={order.wrong} fix={order.fix} keep={order.keep} method={order.method} />
+    </details>
+  );
+}
 
 export function ShotBoard({
   productionId,
@@ -56,6 +73,7 @@ export function ShotBoard({
                         {shot.description}
                         {shot.dialogue && <em> &ldquo;{shot.dialogue}&rdquo;</em>}
                         {shot.narration && <em> Narrator: &ldquo;{shot.narration}&rdquo;</em>}
+                        {shot.metadata.retake && <NewTake order={shot.metadata.retake} />}
                       </td>
                       <td>{shot.duration_s ? `${shot.duration_s} s` : ""}</td>
                       <td>{plainName(shot.status)}</td>

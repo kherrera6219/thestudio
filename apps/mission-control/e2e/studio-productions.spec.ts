@@ -80,7 +80,9 @@ test("a production goes from idea to a running shoot in the console", async ({ p
   });
   await page.reload();
   await expect(page.getByRole("progressbar", { name: "Script progress" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "What the crew is doing" })).toContainText("Head Writer is writing the script");
+  await expect(page.getByRole("list", { name: "What the crew is doing" })).toContainText(
+    "Head Writer is writing the script",
+  );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   setJob(null);
   await page.reload();
@@ -97,7 +99,10 @@ test("a production goes from idea to a running shoot in the console", async ({ p
   await page.getByRole("button", { name: "Watch shot s1" }).click();
   const shot = page.getByRole("group", { name: "Shot s1", exact: true });
   await expect(shot.locator("video")).toHaveAttribute("src", /\/assets\/asset-1\/content$/);
-  await expect(shot.getByRole("link", { name: "Save video" })).toHaveAttribute("download", "Paper Boat - shot s1 take 1");
+  await expect(shot.getByRole("link", { name: "Save video" })).toHaveAttribute(
+    "download",
+    "Paper Boat - shot s1 take 1",
+  );
   // Only the desktop app can open another program.
   await expect(shot.getByRole("button", { name: "Open in my player" })).toHaveCount(0);
   await page.getByRole("button", { name: "Close shot s1" }).click();
@@ -160,7 +165,12 @@ test("nothing is filmed without a reference picture until a person says so", asy
           status: "needs_decision",
           decisions: [
             { reference: "character:mara", missing: true, remake: false, reason: "The image service did not answer." },
-            { reference: "location:workshop", missing: true, remake: true, reason: "Its picture is no longer in storage." },
+            {
+              reference: "location:workshop",
+              missing: true,
+              remake: true,
+              reason: "Its picture is no longer in storage.",
+            },
           ],
         },
       },
@@ -179,7 +189,9 @@ test("nothing is filmed without a reference picture until a person says so", asy
 
   await page.goto(`/productions/detail?id=${PID}`);
   await expect(page.getByText("Some reference pictures are missing")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Missing references" })).toContainText("The image service did not answer.");
+  await expect(page.getByRole("list", { name: "Missing references" })).toContainText(
+    "The image service did not answer.",
+  );
   // "Carry on" would only stop here again.
   await expect(page.getByRole("button", { name: "Carry on" })).toHaveCount(0);
 
@@ -191,4 +203,62 @@ test("nothing is filmed without a reference picture until a person says so", asy
     { redo_references: ["location:workshop"] },
     { film_without: ["character:mara", "location:workshop"] },
   ]);
+});
+
+test("the client reads why clips failed and says what happens with each one", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  const order = {
+    why: "The black ant is brown here, so it looks like the other one.",
+    keep: "the arena, the light and how they walk",
+    fix: "Make the armor of the ant on the left coal black with a red crest.",
+    method: "change",
+  };
+  const shot = (id: string, over: object = {}) => ({
+    ...{ shot_id: id, description: "Two ants meet", reason: "review", issues: ["the left ant is brown."] },
+    ...{ ...order, note: "", has_clip: true, usd: 0.71, ...over },
+  });
+  const filmed = {
+    id: "sc001-sh001",
+    scene_id: "sc001",
+    description: "Two ants meet",
+    duration_s: 4,
+    status: "rejected",
+  };
+  const scene = { id: "sc001", title: "Arena", shots: [{ ...filmed, dialogue: "", characters: [], metadata: {} }] };
+  const plan = {
+    ...{ production_id: PID, total_usd: 2.6, reviews_usd: 0.5, finishing_usd: 0.68, left_usd: 3, draft: null },
+    ...{ monthly_left_usd: null, suggested_cap_usd: null, summary: "The ants change color between shots." },
+    ...{ between_shots: [], film_notes: [], compare_problem: "", client_note: "" },
+    left_out: [{ shot_id: "sc009-sh001", description: "A parade" }],
+    shots: [
+      shot("sc001-sh001"),
+      shot("sc002-sh001", { reason: "new", issues: [], why: "", keep: "", fix: "", has_clip: false }),
+    ],
+  };
+  await answerStudio(page, {
+    [`GET /v1/productions/${PID}`]: { ...baseProduction("in_production"), cost_cap_usd: 12, scenes: [scene] },
+    [`GET /v1/productions/${PID}/produce`]: NOT_RUNNING,
+    [`GET /v1/productions/${PID}/assets`]: { assets: [] },
+    [`POST /v1/productions/${PID}/fix-plan`]: plan,
+    [`POST /v1/productions/${PID}/film-note`]: (request) => {
+      sent.push(request.postDataJSON());
+      return {};
+    },
+    [`POST /v1/productions/${PID}/shots/sc001-sh001/choice`]: (request) => {
+      sent.push(request.postDataJSON());
+      return {};
+    },
+  });
+
+  await page.goto(`/productions/detail?id=${PID}`);
+  const first = page.getByRole("list", { name: "Shots to film" }).getByRole("listitem").first();
+  await expect(first).toContainText(order.why);
+  await expect(first).toContainText(order.fix);
+  const { violations } = await new AxeBuilder({ page }).exclude("nextjs-portal").analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
+  await page.getByLabel("Your notes for shot sc001-sh001").fill("no brown at all");
+  await first.getByRole("button", { name: "Change this clip" }).click();
+  await page.getByLabel("Your notes for the whole film").fill("More rain");
+  await page.getByRole("button", { name: "Save notes" }).click();
+  await expect.poll(() => sent).toEqual([{ choice: "change", note: "no brown at all" }, { text: "More rain" }]);
 });

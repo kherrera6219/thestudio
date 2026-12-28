@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -32,6 +32,7 @@ from . import (
     storage_takes,
     studio_dailies,
     studio_final,
+    studio_frames,
     studio_media,
     studio_narration,
     studio_package,
@@ -42,12 +43,13 @@ from . import (
     studio_sound,
 )
 from . import storage_productions as sp
-from .studio import activity, edit, episode, progress, routing
+from .studio import activity, edit, episode, progress, retakes, routing
 from .studio import qc as rules
 from .studio.brief import normalize_brief
 from .studio.direction import directed_brief
 from .studio.media_providers import MediaProviderRegistry
 from .studio.production_records import ProductionError
+from .studio.timeline import MAX_REPAIR_S
 
 LOGGER = logging.getLogger(__name__)
 
@@ -56,6 +58,8 @@ UNREVIEWED_ENV = "STUDIO_ALLOW_UNREVIEWED_QC"
 REVIEWABLE = frozenset({"generated", "approved"})
 # Reviewers at work at once. Each one holds about five times what its review costs in the end.
 MAX_REVIEWERS = 4
+STILL_FAILING = "still failing after a redo"
+MOST_FAILED = "most clips failed, so none is made again before you have read why"
 
 
 def unreviewed_allowed() -> bool:
@@ -143,6 +147,7 @@ class _Round:
     clips: dict[str, dict[str, Any]]
     assets_by_id: dict[str, dict[str, Any]]
     references: Any
+    before: dict[str, str]  # each shot that goes on in the place of the one before it
 
     @classmethod
     async def load(cls, settings: Any, production_id: str, brief: Any, client: Any) -> _Round:
@@ -162,7 +167,15 @@ class _Round:
             clips=_clips_by_shot(plan, assets, selected),
             assets_by_id={a["asset_id"]: a for a in assets},
             references=studio_references.existing_references(assets),
+            before=retakes.follows(plan),
         )
+
+    async def _end_of_the_one_before(self, sid: str) -> dict[str, Any] | None:
+        earlier = self.before.get(sid, "")
+        if earlier not in self.clips:
+            return None
+        shot = next(s for s in self.shots if str(s["id"]) == earlier)
+        return await studio_frames.last_frame(self.settings, self.clips[earlier], shot, self.client)
 
     async def review(self, index: int, found: _Findings) -> rules.ShotReview | None:
         """Review one shot's clip, or pick the best of its takes; None when it can't be read."""
@@ -174,6 +187,7 @@ class _Round:
             "references": self.references,
             "neighbours": [str(s.get("description") or "") for s in around],
             "client": self.client,
+            "before": await self._end_of_the_one_before(sid),
         }
         if not (shot.get("metadata") or {}).get("model_comparison"):
             takes = await asyncio.to_thread(
@@ -262,7 +276,7 @@ class _Round:
                     {"shot_id": sid, "reason": "safety", "issues": review.issues}
                 )
                 # If a person carries on, the shot is filmed again and told what to avoid.
-                await _send_back(self.settings, self.production_id, sid, "rejected", review)
+                await self.send_back(shot, "rejected", review)
             elif review.verdict == rules.REDO:
                 # A take a person chose stays chosen: the notes are kept, the clip is too.
                 if not shot.get("selected_take_id"):
@@ -278,57 +292,75 @@ class _Round:
                 )
         return to_redo
 
-
-async def _send_back(
-    settings: Any,
-    production_id: str,
-    shot_id: str,
-    status: str,
-    review: rules.ShotReview,
-    **metadata: Any,
-) -> None:
-    """Give a shot its new status and the notes its next take is filmed with."""
-    patch = {"qc_feedback": rules.redo_feedback(review), **metadata}
-    await asyncio.to_thread(
-        storage_shots.merge_shot_metadata, settings, production_id, shot_id, patch
-    )
-    await asyncio.to_thread(storage_shots.set_shot_status, settings, production_id, shot_id, status)
+    async def send_back(
+        self, shot: dict[str, Any], status: str, review: rules.ShotReview, **metadata: Any
+    ) -> None:
+        """Give a shot its new status and the order for its next take."""
+        sid = str(shot["id"])
+        clip = self.clips.get(sid)
+        fix = rules.fix_of(review)
+        order = retakes.order(
+            shot,
+            str((clip or {}).get("asset_id") or ""),
+            replace(fix, method=retakes.method_for(fix.method, clip, longest_s=MAX_REPAIR_S)),
+            by="review",
+            at=datetime.now(UTC).isoformat(),
+        )
+        patch = {"qc_feedback": rules.redo_feedback(review), retakes.RETAKE: order, **metadata}
+        await asyncio.to_thread(
+            storage_shots.merge_shot_metadata, self.settings, self.production_id, sid, patch
+        )
+        await asyncio.to_thread(
+            storage_shots.set_shot_status, self.settings, self.production_id, sid, status
+        )
 
 
 async def _agree_on_fixes(
-    settings: Any,
-    production_id: str,
-    brief: Any,
+    this_round: _Round,
     found: _Findings,
     to_redo: list[tuple[dict[str, Any], rules.ShotReview]],
-    client: render_client.RenderClient,
 ) -> None:
     """Let the reviewers watch the draft together and put what they agree on into the fixes."""
     held = [sid for sid, review in found.final.items() if review.verdict == rules.ESCALATE]
     again = [str(shot["id"]) for shot, _ in to_redo]
     fixes = await studio_dailies.compare_notes(
-        settings,
-        production_id,
-        brief,
+        this_round.settings,
+        this_round.production_id,
+        this_round.brief,
         [review for review in found.final.values() if review.scores],
         again + held,
-        client=client,
+        client=this_round.client,
     )
+    shots = {str(shot["id"]): shot for shot in this_round.shots}
     for sid, fix in fixes.items():
-        found.final[sid].fix = fix
+        rules.agree(found.final[sid], fix)
         if sid in held:
-            await _send_back(settings, production_id, sid, "rejected", found.final[sid])
+            await this_round.send_back(shots[sid], "rejected", found.final[sid])
+
+
+async def _ask_first(
+    this_round: _Round,
+    to_redo: list[tuple[dict[str, Any], rules.ShotReview]],
+    found: _Findings,
+    reason: str,
+) -> None:
+    """Leave the failed shots to a person, each with its order for the next take."""
+    for shot, review in to_redo:
+        await this_round.send_back(shot, "rejected", review)
+        found.decisions.append(
+            {"shot_id": str(shot["id"]), "reason": reason, "issues": review.issues}
+        )
 
 
 async def _film_again(
-    settings: Any,
-    production_id: str,
+    this_round: _Round,
     vault: dict[str, str],
     registry: MediaProviderRegistry | None,
     to_redo: list[tuple[dict[str, Any], rules.ShotReview]],
     found: _Findings,
 ) -> bool:
     """Film the failed shots again; False when the money ran out."""
+    settings, production_id = this_round.settings, this_round.production_id
     for shot, review in to_redo:
         sid = str(shot["id"])
         found.redos[sid] = found.redos.get(sid, 0) + 1
@@ -337,7 +369,7 @@ async def _film_again(
         if isinstance(earlier, dict) and earlier.get("winner_asset_id"):
             # The redo replaces the winning clip; the winning model stays.
             metadata["model_comparison"] = {**earlier, "winner_asset_id": None}
-        await _send_back(settings, production_id, sid, "planned", review, **metadata)
+        await this_round.send_back(shot, "planned", review, **metadata)
     shoot = await studio_shoot.run_shoot(settings, production_id, vault, registry=registry)
     found.shoots.append({k: shoot.get(k) for k in ("status", "shots_generated", "stop_reason")})
     found.decisions.extend(
@@ -373,20 +405,16 @@ async def run_qc(
     for round_number in range(max_redos + 1):
         this_round = await _Round.load(settings, production_id, brief, client)
         to_redo = await this_round.review_all(pending, found)
-        await _agree_on_fixes(settings, production_id, brief, found, to_redo, client)
+        await _agree_on_fixes(this_round, found, to_redo)
         if not to_redo:
             break
         if round_number >= max_redos:
-            found.decisions.extend(
-                {
-                    "shot_id": str(shot["id"]),
-                    "reason": "still failing after a redo",
-                    "issues": review.issues,
-                }
-                for shot, review in to_redo
-            )
+            await _ask_first(this_round, to_redo, found, STILL_FAILING)
             break
-        if not await _film_again(settings, production_id, vault, registry, to_redo, found):
+        if retakes.most_failed(len(to_redo), len(found.final)):
+            await _ask_first(this_round, to_redo, found, MOST_FAILED)
+            break
+        if not await _film_again(this_round, vault, registry, to_redo, found):
             break
         pending = {str(shot["id"]) for shot, _ in to_redo}
     report = {

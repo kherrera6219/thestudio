@@ -61,11 +61,17 @@ monthly cap. The same figures are at `GET /v1/studio/spend` and
 
 ## When clips are rejected
 
-The studio films a failed shot again by itself, within its limit. When some still fail, the run stops
-and the page shows a plan before anything more is paid:
+A failed clip is repaired by itself, within a limit. A small fault, such as a color, is changed in the
+clip. The shot is filmed new when the action or the framing is wrong, when the clip is longer than 10
+seconds, or when a changed clip fails again. When some still fail, or when three or more and over half
+of the clips fail at once, the run stops and the page shows a plan before anything more is paid:
 
-- which shots **Carry on** films again, what the reviewer found and what the new take is told
+- which shots **Carry on** makes again, why, what did not work, the fix and what stays
 - the price of each shot and of all together, and a higher cap when the one you set is too low
+
+For each clip in the plan you can write notes and choose **Keep this clip**, **Change this clip**,
+**Film it new** or **Leave it out**. A shot you left out can be put back. **Your notes for the whole
+film** go to everyone who films or checks from then on. None of this pays anything; the next run does.
 
 **Watch the draft** joins all clips there are into one video, the rejected ones too. It is made after
 every run that stops, or when you ask, and costs nothing. A draft can't be approved or delivered.

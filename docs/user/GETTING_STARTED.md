@@ -55,7 +55,8 @@ The local console starts unlocked. `/unlock` only redirects to **Settings**.
    how far it is and what is being done. You can close the page while it writes.
 6. Click **Start filming**. The Producer's message, **Progress** and **Cost** update as the studio
    works. **Stop** ends the run and keeps what is finished; **Carry on** makes the rest. When clips
-   were rejected, the page first shows which shots it would film again, why and for how much.
+   were rejected, the page first shows which shots it would make again, why and for how much, and you
+   can keep, change, film new or leave out each clip.
    **Watch the draft** plays what there is so far.
 7. Open **Screening**, play each master, change the cut under **Edit the cut** if you like, and click
    **Approve** or **Send back with notes**.

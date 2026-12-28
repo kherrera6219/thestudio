@@ -93,6 +93,8 @@ reviewer, `specialist`, `support`), `specialties` and `runtime_class`. Plus
 | `OwnPictureRequest` | `/own-picture` | `kind` (`character`, `location`, `product`, `style`), `name`, `picture_base64` (4 MB at most), `rights_confirmed`, `vault` |
 | `CastRequest`, `SeriesRequest`, `LookRequest` | `/cast`, `/series`, `/look` | `asset_id` and `name`; `series`; `look_id` |
 | `FixPlanRequest` | `/fix-plan` | `vault` |
+| `FilmNoteRequest` | `/film-note` | `text` (1,000 characters at most) |
+| `ClipChoiceRequest` | `/shots/{shot_id}/choice` | `choice` (`accept`, `change`, `refilm`, `leave_out`, `put_back`), `note` |
 | `TimelineRequest` | `/timeline` | `items` (`shot_id`, `asset_id` of the take, `in_s`, `duration_s`, `enter` = `cut`, `fade` or `black`, `enter_s`; none brings the studio's cut back), `music` (`level_db`, `duck`), `wait` |
 | `RepairRequest` | `/repair-shot` | `shot_id`, `instruction`, `vault` |
 | `LanguageRequest` | `/language` | `language` (two letters), `dub`, `vault` |

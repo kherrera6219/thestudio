@@ -9,6 +9,8 @@ from typing import Any
 
 # Twelve frames are enough to judge the pacing of a finished cut.
 MAX_KEYFRAMES = 16
+# The last instants of a file may hold no picture of their own.
+LAST_PICTURE_S = 0.1
 
 _LUFS = re.compile(r"I:\s+(-?\d+(?:\.\d+)?)\s+LUFS")
 _PEAK = re.compile(r"Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS")
@@ -206,6 +208,12 @@ def audio_command(
         "mp3",
         out,
     ]
+
+
+def frames_at(duration_s: float | None, wanted: list[float]) -> list[float]:
+    """The asked times, moved back to where the clip still has a picture."""
+    last = max(0.0, float(duration_s or 0) - LAST_PICTURE_S)
+    return [round(min(at, last), 3) for at in wanted[:MAX_KEYFRAMES]]
 
 
 def keyframe_times(duration_s: float | None, count: int) -> list[float]:

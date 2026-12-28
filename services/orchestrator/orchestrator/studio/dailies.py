@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from . import retakes
 from .brief import ProductionBrief
 from .edit import Cut
 from .qc import MAX_FIX_CHARS, ShotReview, image_block
@@ -28,7 +29,7 @@ class Notes:
     """What the reviewers agreed on."""
 
     summary: str = ""
-    fixes: dict[str, str] = field(default_factory=dict)
+    fixes: dict[str, retakes.Fix] = field(default_factory=dict)
     between_shots: list[str] = field(default_factory=list)
 
 
@@ -53,7 +54,8 @@ def running_order(cut: Cut) -> list[tuple[str, float]]:
 def _review_line(review: ShotReview, description: str) -> str:
     said = "; ".join(review.issues) or "nothing to fix"
     fix = f" | proposed fix: {review.fix}" if review.fix else ""
-    return f"[{review.shot_id}] {review.verdict} | {description[:200]} | found: {said}{fix}"
+    keep = f" | works: {review.keep}" if review.keep else ""
+    return f"[{review.shot_id}] {review.verdict} | {description[:200]} | found: {said}{fix}{keep}"
 
 
 def build_prompt(
@@ -73,9 +75,14 @@ def build_prompt(
             "frames of the whole draft in order. Compare the reviewers' notes with each other",
             "and with the frames: what differs between shots (a character's color, a prop, the",
             "light, the place), and what do several shots get wrong in the same way?",
-            "Then word one fix for each shot that is filmed again, so that the new clips fit",
-            "each other and the shots that stay. A fix is an instruction to the video model,",
-            "under 60 words, that says what must be seen and does not name other shots.",
+            "Then write one order for each shot that is made again, so that the new clips fit",
+            "each other and the shots that stay. Look at its frames first. An order says why the",
+            "clip fails, what in it is right and must stay, and the fix: an instruction to the",
+            "video model, under 60 words, that says what must be seen, corrects only what is",
+            "wrong, and does not name other shots. Orders must not contradict each other.",
+            "Its method is change when the clip can be repaired (a color, an object, a detail):",
+            "the model then keeps the rest of the clip. It is refilm when the action, the framing",
+            "or the bodies are wrong.",
             f"Film: {brief.title}: {brief.logline}",
             f"Characters: {cast}.",
             f"Filmed again: {', '.join(failed)}. The other shots stay as they are.",
@@ -95,8 +102,26 @@ def build_prompt(
             "",
             'Return only JSON: {"summary": "two plain sentences for the client: what is wrong '
             'and what the new takes will change", "between_shots": [differences between shots, '
-            'naming the shot ids], "fixes": [{"shot_id", "fix"}]}. No markdown.',
+            'naming the shot ids], "fixes": [{"shot_id", "why": "one plain sentence for the client", '
+            '"wrong": [short strings], "keep", "fix", "method": "change" or "refilm"}]}. '
+            "No markdown.",
         ]
+    )
+
+
+def _order(item: Mapping[str, Any], fix: str) -> retakes.Fix:
+    def text(key: str, most: int) -> str:
+        return " ".join(str(item.get(key) or "").split())[:most]
+
+    wrong = item.get("wrong")
+    return retakes.Fix(
+        fix=fix[:MAX_FIX_CHARS],
+        why=text("why", 400),
+        keep=text("keep", 300),
+        method=text("method", 10).lower(),
+        wrong=[str(w).strip()[:300] for w in wrong if str(w).strip()][:6]
+        if isinstance(wrong, list)
+        else [],
     )
 
 
@@ -106,7 +131,7 @@ def parse(raw: Any, failed: Sequence[str]) -> Notes | None:
         return None
     given = raw.get("fixes")
     fixes = {
-        str(item.get("shot_id")): text[:MAX_FIX_CHARS]
+        str(item.get("shot_id")): _order(item, text)
         for item in (given if isinstance(given, list) else [])
         if isinstance(item, dict)
         and str(item.get("shot_id")) in failed

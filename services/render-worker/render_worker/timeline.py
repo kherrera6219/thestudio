@@ -24,9 +24,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
-from statistics import median
 from typing import Any
 
+from .clip_sound import SAMPLE_RATE, clip_sound, mix_tails, sound_tails
 from .color import NO_SHIFT, Shift
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$")
@@ -34,7 +34,6 @@ TAG_KEY = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 MAX_TAGS = 12
 MAX_CHAPTERS = 200
 MAX_CHAPTER_TITLE = 100
-SAMPLE_RATE = 48000
 MIN_SLOT_S = 0.2
 TRANSITIONS = ("cut", "fade", "black")
 MIN_TRANSITION_S = 0.08
@@ -44,12 +43,6 @@ MAX_QUIET = 400
 # YouTube asks for 384 kbit/s stereo; FFmpeg's AAC encoder gains nothing past 320.
 AUDIO_BITRATE = "320k"
 LOUDNESS_RANGE = 11
-# Sound rises and falls this fast at a cut, so that no cut clicks.
-CUT_FADE_S = 0.03
-# Clips are moved toward the middle one by at most this much: a quiet scene stays quiet.
-MAX_LEVEL_DB = 6.0
-# Below this a clip is as good as silent, and lifting it would only lift its noise.
-QUIET_LUFS = -45.0
 
 
 class SpecError(ValueError):
@@ -72,6 +65,8 @@ class Clip:
     enter_s: float = 0.0
     # Brings the clip's sound to the level of the others; 0 leaves it as it is.
     gain_db: float = 0.0
+    # Footage after the part that is shown.
+    spare_s: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,13 +156,15 @@ def parse_spec(raw: dict[str, Any], probes: dict[str, dict[str, Any]] | None = N
         enter = str(item.get("enter") or "cut")
         if enter not in TRANSITIONS:
             raise SpecError(f"clip {index} enter must be one of {', '.join(TRANSITIONS)}")
+        seconds = _num(item.get("duration_s"), f"clip {index} duration_s", low=MIN_SLOT_S, high=600)
+        in_s = _num(item.get("in_s", 0), f"clip {index} in_s", low=0, high=3600)
+        length = float((probes.get(name) or {}).get("duration_s") or 0)
         clips.append(
             Clip(
                 name=name,
-                duration_s=_num(
-                    item.get("duration_s"), f"clip {index} duration_s", low=MIN_SLOT_S, high=600
-                ),
-                in_s=_num(item.get("in_s", 0), f"clip {index} in_s", low=0, high=3600),
+                duration_s=seconds,
+                in_s=in_s,
+                spare_s=round(max(0.0, length - in_s - seconds), 3),
                 still=bool(item.get("still")),
                 has_audio=bool((probes.get(name) or {}).get("has_audio")),
                 look_group=str(item.get("look_group") or "")[:200],
@@ -335,43 +332,6 @@ def is_silent(spec: RenderSpec) -> bool:
     )
 
 
-def level_clips(spec: RenderSpec, loudness: dict[int, float]) -> RenderSpec:
-    """Bring the clips' own sound to one level. ``loudness`` is what was measured, by index.
-
-    Each clip is made by itself, so one can be twice as loud as the next. The middle one
-    sets the level; the whole film gets its loudness later.
-    """
-    heard = {n: value for n, value in loudness.items() if value > QUIET_LUFS}
-    if len(heard) < 2:
-        return spec
-    level = median(heard.values())
-    return replace(
-        spec,
-        clips=tuple(
-            replace(
-                clip,
-                gain_db=round(max(-MAX_LEVEL_DB, min(MAX_LEVEL_DB, level - heard[n])), 1),
-            )
-            if n in heard
-            else clip
-            for n, clip in enumerate(spec.clips)
-        ),
-    )
-
-
-def _clip_sound(clip: Clip, src: int, n: int) -> str:
-    if clip.has_audio and not clip.still:
-        gain = f"volume={clip.gain_db:g}dB," if clip.gain_db else ""
-        fade_out = max(0.0, clip.duration_s - CUT_FADE_S)
-        return (
-            f"[{src}:a]atrim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f},"
-            f"asetpts=PTS-STARTPTS,aresample={SAMPLE_RATE},{gain}"
-            f"aformat=channel_layouts=stereo,apad=whole_dur={clip.duration_s:.3f},"
-            f"afade=t=in:d={CUT_FADE_S:g},afade=t=out:st={fade_out:.3f}:d={CUT_FADE_S:g}[a{n}]"
-        )
-    return f"anullsrc=r={SAMPLE_RATE}:cl=stereo,atrim=duration={clip.duration_s:.3f}[a{n}]"
-
-
 def _clip_picture(
     clip: Clip, src: int, n: int, spec: RenderSpec, *, tail: float = 0.0, to_black: float = 0.0
 ) -> str:
@@ -402,6 +362,9 @@ def _add_clips(graph: _Graph, spec: RenderSpec, *, picture: bool) -> None:
     the one before it runs on, so every clip starts at the same time as without a fade.
     """
     runs: list[list[int]] = []
+    tails = sound_tails(spec.clips)
+    sources: dict[int, int] = {}
+    joined = "ajoined" if tails else "acat"
     for n, planned in enumerate(spec.clips):
         after = spec.clips[n + 1] if n + 1 < len(spec.clips) else None
         tail = after.enter_s if after is not None and after.enter == "fade" else 0.0
@@ -411,18 +374,23 @@ def _add_clips(graph: _Graph, spec: RenderSpec, *, picture: bool) -> None:
         src = -1
         if picture or sound:
             src = graph.add_input(clip.name, loop_s=clip.duration_s if clip.still else None)
+        sources[n] = src
         if picture:
             graph.filters.append(_clip_picture(clip, src, n, spec, tail=tail, to_black=to_black))
-        graph.filters.append(_clip_sound(clip, src, n))
+        graph.filters.append(
+            clip_sound(clip, src, n, after_tail=n - 1 in tails, has_tail=n in tails)
+        )
         if planned.enter == "fade" or not runs:
             runs.append([])
         runs[-1].append(n)
     if len(runs) == 1:
-        _join(graph, runs[0], picture, "vcat", "acat")
-        return
-    for r, run in enumerate(runs):
-        _join(graph, run, picture, f"vrun{r}", f"arun{r}")
-    _cross_fade(graph, spec, runs, picture)
+        _join(graph, runs[0], picture, "vcat", joined)
+    else:
+        for r, run in enumerate(runs):
+            _join(graph, run, picture, f"vrun{r}", f"arun{r}")
+        _cross_fade(graph, spec, runs, picture, joined)
+    if tails:
+        graph.filters += mix_tails(spec, sources)
 
 
 def _join(graph: _Graph, run: list[int], picture: bool, video: str, audio: str) -> None:
@@ -432,8 +400,10 @@ def _join(graph: _Graph, run: list[int], picture: bool, video: str, audio: str) 
     graph.filters.append(f"{pairs}concat=n={len(run)}:v={int(picture)}:a=1{outputs}")
 
 
-def _cross_fade(graph: _Graph, spec: RenderSpec, runs: list[list[int]], picture: bool) -> None:
-    """The runs over each other, into [acat] and [vcat]."""
+def _cross_fade(
+    graph: _Graph, spec: RenderSpec, runs: list[list[int]], picture: bool, sound: str
+) -> None:
+    """The runs over each other, into [vcat] and the stream named ``sound``."""
     last = len(runs) - 1
     if picture:  # xfade wants one frame rate and one clock
         graph.filters += [f"[vrun{r}]fps={spec.fps},settb=AVTB[vr{r}]" for r in range(len(runs))]
@@ -448,7 +418,7 @@ def _cross_fade(graph: _Graph, spec: RenderSpec, runs: list[list[int]], picture:
                 f":offset={start:.3f}[{joined}]"
             )
             video = joined
-        joined = "acat" if r == last else f"ax{r}"
+        joined = sound if r == last else f"ax{r}"
         graph.filters.append(
             f"[{audio}][arun{r}]acrossfade=d={seconds:.3f}:c1=tri:c2=tri[{joined}]"
         )

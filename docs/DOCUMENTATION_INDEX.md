@@ -125,7 +125,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-5.08 | [Incident Runbook — Protocol Bus](runbooks/protocol_bus_incident_runbook.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-5.09 | [Qualification Matrix Runbook](runbooks/qualification_matrix_runbook.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-5.10 | [C2PA signer](../deploy/c2pa/README.md) | 2.2 | 2026-12-25 | Canonical |
-| TS-5.11 | [Paid Smoke Runbook](runbooks/paid_smoke_runbook.md) | 2.1 | 2026-12-28 | Canonical |
+| TS-5.11 | [Paid Smoke Runbook](runbooks/paid_smoke_runbook.md) | 2.2 | 2026-12-28 | Canonical |
 
 ### 6. Development and quality
 

@@ -453,8 +453,11 @@ async def gather_references(
         if subject not in without
     }
     wanted = [job for job in plan.reference_jobs(brief, shot_plan) if job.subject not in without]
+    to_film = bool(plan.shots_to_generate(shot_plan))
     begun = {
-        name: references.pop(name) for name in [*references] if art.unfinished(references[name])
+        name: references.pop(name)
+        for name in [*references]
+        if art.unfinished(references[name]) or (to_film and art.unseen(references[name]))
     }
     jobs = [job for job in wanted if job.subject not in references]
     report.references_existing += len(wanted) - len(jobs)

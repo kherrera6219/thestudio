@@ -798,6 +798,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/film-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Film Note
+         * @description Keep the client's note for every clip that is filmed or reviewed from now on.
+         */
+        post: operations["film_note_v1_productions__production_id__film_note_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/fix-plan": {
         parameters: {
             query?: never;
@@ -1086,6 +1106,26 @@ export interface paths {
          * @description Make the film an episode of a series, or start one. Only while it is a draft.
          */
         post: operations["set_series_v1_productions__production_id__series_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/productions/{production_id}/shots/{shot_id}/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clip Choice
+         * @description Accept a clip, order a change or a new take, or leave the shot out. Pays nothing.
+         */
+        post: operations["clip_choice_v1_productions__production_id__shots__shot_id__choice_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2064,6 +2104,38 @@ export interface components {
             waiting: number;
         };
         /**
+         * ClientNote
+         * @description What the client asked for in every clip.
+         */
+        ClientNote: {
+            /** At */
+            at: string;
+            /** Text */
+            text: string;
+        };
+        /** ClipChoice */
+        ClipChoice: {
+            /** Choice */
+            choice: string;
+            /** Production Id */
+            production_id: string;
+            /** Shot Id */
+            shot_id: string;
+        };
+        /** ClipChoiceBody */
+        ClipChoiceBody: {
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "accept" | "change" | "refilm" | "leave_out" | "put_back";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /**
          * CostHold
          * @description The shot list costs more than the cap: a person has to agree first.
          */
@@ -2709,6 +2781,23 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** FilmNote */
+        FilmNote: {
+            /** At */
+            at: string;
+            /** Production Id */
+            production_id: string;
+            /** Text */
+            text: string;
+        };
+        /** FilmNoteBody */
+        FilmNoteBody: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
         /**
          * FinalReview
          * @description What the Mix Reviewer and the Director made of the newest cut. Advice only.
@@ -2729,15 +2818,37 @@ export interface components {
         FixPlan: {
             /** Between Shots */
             between_shots: string[];
+            /**
+             * Client Note
+             * @description The client's note for every clip.
+             */
+            client_note: string;
+            /**
+             * Compare Problem
+             * @description Why the reviewers could not compare notes; empty when they did.
+             */
+            compare_problem: string;
             draft: components["schemas"]["Draft"] | null;
             /** Film Notes */
             film_notes: string[];
+            /**
+             * Finishing Usd
+             * @description Narration, music and the last reviews, once every clip is good.
+             */
+            finishing_usd: number;
+            /** Left Out */
+            left_out: components["schemas"]["LeftOutShot"][];
             /** Left Usd */
             left_usd: number | null;
             /** Monthly Left Usd */
             monthly_left_usd: number | null;
             /** Production Id */
             production_id: string;
+            /**
+             * Reviews Usd
+             * @description Watching the draft together.
+             */
+            reviews_usd: number;
             /** Shots */
             shots: components["schemas"]["PlannedShot"][];
             /**
@@ -3041,6 +3152,13 @@ export interface components {
             problems: unknown[];
             /** Subtitles Asset Id */
             subtitles_asset_id: string;
+        };
+        /** LeftOutShot */
+        LeftOutShot: {
+            /** Description */
+            description: string;
+            /** Shot Id */
+            shot_id: string;
         };
         /** LegalFinding */
         LegalFinding: {
@@ -3475,11 +3593,31 @@ export interface components {
              * @description What the new take is told.
              */
             fix: string;
-            /** Issues */
+            /** Has Clip */
+            has_clip: boolean;
+            /**
+             * Issues
+             * @description What did not work in the last take.
+             */
             issues: string[];
             /**
+             * Keep
+             * @description What works and stays.
+             */
+            keep: string;
+            /**
+             * Method
+             * @description `change` the clip there is, or `refilm` the shot.
+             */
+            method: string;
+            /**
+             * Note
+             * @description What the client asked for in this shot.
+             */
+            note: string;
+            /**
              * Reason
-             * @description `review`, `shape`, `refused`, or `new` for one never filmed.
+             * @description `review`, `client`, `shape`, `refused`, or `new` for one never filmed.
              */
             reason: string;
             /** Shot Id */
@@ -3489,6 +3627,11 @@ export interface components {
              * @description With its sound, rights check and review.
              */
             usd: number;
+            /**
+             * Why
+             * @description One sentence from the reviewers.
+             */
+            why: string;
         };
         /**
          * PostIdea
@@ -3760,6 +3903,7 @@ export interface components {
             /** Brief Locked By */
             brief_locked_by?: string;
             changes?: components["schemas"]["ChangePlan"];
+            client_note?: components["schemas"]["ClientNote"];
             cost_hold?: components["schemas"]["CostHold"] | null;
             dailies?: components["schemas"]["DailiesReport"];
             direction?: components["schemas"]["Direction"];
@@ -4087,6 +4231,11 @@ export interface components {
         };
         /** QcReview */
         QcReview: {
+            /**
+             * Accepted
+             * @description The client kept a clip that failed review.
+             */
+            accepted?: boolean;
             /** Asset Id */
             asset_id?: string | null;
             /** At */
@@ -4097,6 +4246,17 @@ export interface components {
             has_audio?: boolean | null;
             /** Issues */
             issues?: string[];
+            /** Keep */
+            keep?: string;
+            /** Leave Out */
+            leave_out?: string[];
+            /** Method */
+            method?: string;
+            /**
+             * Minor
+             * @description Small faults that need no new take.
+             */
+            minor?: string[];
             /** Model */
             model?: string | null;
             /** Overall */
@@ -4111,6 +4271,8 @@ export interface components {
             shot_id?: string;
             /** Verdict */
             verdict?: string;
+            /** Why */
+            why?: string;
         };
         /** ReferenceHit */
         ReferenceHit: {
@@ -4286,6 +4448,39 @@ export interface components {
         RestoreRequest: {
             /** Name */
             name: string;
+        };
+        /**
+         * RetakeOrder
+         * @description Why a shot gets a new take, and what that take has to do.
+         */
+        RetakeOrder: {
+            /**
+             * Asset Id
+             * @description The clip it is about.
+             */
+            asset_id?: string;
+            /** At */
+            at?: string;
+            /**
+             * By
+             * @description `review` or `client`.
+             */
+            by?: string;
+            /** Fix */
+            fix?: string;
+            /** Keep */
+            keep?: string;
+            /** Leave Out */
+            leave_out?: string[];
+            /**
+             * Method
+             * @description `change` the clip there is, or `refilm` the shot.
+             */
+            method?: string;
+            /** Why */
+            why?: string;
+            /** Wrong */
+            wrong?: string[];
         };
         /** ReviewBody */
         ReviewBody: {
@@ -4840,6 +5035,8 @@ export interface components {
         };
         /** ShotMetadata */
         ShotMetadata: {
+            /** Client Note */
+            client_note?: string;
             /** Left Out */
             left_out?: boolean;
             /** Narration */
@@ -4849,6 +5046,7 @@ export interface components {
             qc_feedback?: string;
             /** Qc Redos */
             qc_redos?: number;
+            retake?: components["schemas"]["RetakeOrder"] | null;
             /** Revisions */
             revisions?: unknown[];
             route?: components["schemas"]["ShotRoute"];
@@ -8322,6 +8520,73 @@ export interface operations {
             };
         };
     };
+    film_note_v1_productions__production_id__film_note_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilmNoteBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilmNote"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
     fix_plan_v1_productions__production_id__fix_plan_post: {
         parameters: {
             query?: never;
@@ -9477,6 +9742,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeriesSet"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    clip_choice_v1_productions__production_id__shots__shot_id__choice_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                production_id: string;
+                shot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClipChoiceBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipChoice"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */

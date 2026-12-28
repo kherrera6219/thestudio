@@ -40,10 +40,12 @@ project. Nothing syncs back to theFactory.
 - PR #174 added storyboard and timeline editing, own pictures, cast and series, looks, changing a
   clip, Seedance, other languages and the export for editors. PR #175 added titles, descriptions and
   hashtags.
+- PR #177 repairs rejected clips instead of filming them from nothing, makes shots go on from each
+  other, and takes the client's notes and choice for every clip.
 - The documentation has been rewritten for theStudio; theFactory-era documents are in
   `docs/archive/factory-era/`
 in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
-- The first real film has paid clips, but they were rejected and no film is finished yet. What is
+- The first real film has paid clips, but they were rejected twice and no film is finished yet. What is
   proven is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); the first-run guide is
   [setup/05-first-production.md](setup/05-first-production.md).
 

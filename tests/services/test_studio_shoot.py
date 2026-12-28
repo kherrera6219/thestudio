@@ -417,7 +417,7 @@ def test_one_order_that_is_not_accepted_does_not_end_the_shoot(db, storage, lega
 def test_shoot_failures_and_decisions(db, storage, legal_clear) -> None:
     pid = _locked(db)
     provider = _Provider(
-        always_fail=["Pip shot 1", "workshop, no people"], refuse=["Pip shot 3", "Mara, a girl"]
+        always_fail=["Pip shot 1", "plate of workshop"], refuse=["Pip shot 3", "Mara, a girl"]
     )
     held = _shoot(pid, provider)
     # Neither a refused nor a failed reference may be left out without asking.

@@ -150,11 +150,27 @@ class ShotRoute(TypedDict, total=False):
     specialist_id: str
 
 
+class RetakeOrder(TypedDict, total=False):
+    """Why a shot gets a new take, and what that take has to do."""
+
+    asset_id: Annotated[str, Field(description="The clip it is about.")]
+    method: Annotated[str, Field(description="`change` the clip there is, or `refilm` the shot.")]
+    why: str
+    wrong: list[str]
+    keep: str
+    fix: str
+    leave_out: list[str]
+    by: Annotated[str, Field(description="`review` or `client`.")]
+    at: str
+
+
 class ShotMetadata(TypedDict, total=False):
     narration: str
     qc: QcReview
     qc_redos: int
     qc_feedback: str
+    retake: RetakeOrder | None
+    client_note: str
     left_out: bool
     route: ShotRoute
     revisions: list[Any]
@@ -208,16 +224,43 @@ class PlannedShot(TypedDict):
     shot_id: str
     description: str
     reason: Annotated[
-        str, Field(description="`review`, `shape`, `refused`, or `new` for one never filmed.")
+        str,
+        Field(description="`review`, `client`, `shape`, `refused`, or `new` for one never filmed."),
     ]
-    issues: list[str]
+    issues: Annotated[list[str], Field(description="What did not work in the last take.")]
+    why: Annotated[str, Field(description="One sentence from the reviewers.")]
     fix: Annotated[str, Field(description="What the new take is told.")]
+    keep: Annotated[str, Field(description="What works and stays.")]
+    method: Annotated[str, Field(description="`change` the clip there is, or `refilm` the shot.")]
+    note: Annotated[str, Field(description="What the client asked for in this shot.")]
+    has_clip: bool
     usd: Annotated[float, Field(description="With its sound, rights check and review.")]
+
+
+class LeftOutShot(TypedDict):
+    shot_id: str
+    description: str
+
+
+class FilmNote(TypedDict):
+    production_id: str
+    text: str
+    at: str
+
+
+class ClipChoice(TypedDict):
+    production_id: str
+    shot_id: str
+    choice: str
 
 
 class FixPlan(TypedDict):
     production_id: str
     shots: list[PlannedShot]
+    reviews_usd: Annotated[float, Field(description="Watching the draft together.")]
+    finishing_usd: Annotated[
+        float, Field(description="Narration, music and the last reviews, once every clip is good.")
+    ]
     total_usd: float
     left_usd: float | None
     monthly_left_usd: float | None
@@ -227,7 +270,12 @@ class FixPlan(TypedDict):
     summary: str
     between_shots: list[str]
     film_notes: list[str]
+    compare_problem: Annotated[
+        str, Field(description="Why the reviewers could not compare notes; empty when they did.")
+    ]
     draft: Draft | None
+    client_note: Annotated[str, Field(description="The client's note for every clip.")]
+    left_out: list[LeftOutShot]
 
 
 class ProductionEntry(ProductionBase):

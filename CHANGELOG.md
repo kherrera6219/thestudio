@@ -16,6 +16,20 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The README shows the app as it is now: editing the storyboard and the cut, own pictures, other languages, titles and hashtags, what each costs and what is not proven yet. It has new screenshots.
 - The guides, the status page, the to-do list and the diagrams follow the changes since 2026-12-27.
 
+### New takes that repair the old one, and your word on every clip (2026-12-28)
+
+- **A rejected clip is changed instead of filmed from nothing.** The reviewers look at the clip and write an order: why it fails, what did not work, what works and stays, and the fix. A fault that can be repaired (a color, an object, a detail) is changed in the clip itself. The shot is filmed new when the action, the framing or the bodies are wrong, when the clip is longer than 10 seconds, when the video model does not take the change, or when a changed clip fails again.
+- **Shots go on from each other.** Shots that follow each other in one place are filmed in order, and Google's model sees how the one before ended, in place of the empty picture of the location. The quality check sees it too. A film in one place therefore takes longer to shoot. At a cut the sound of a clip runs on for up to 0.3 seconds under the next one, and clips are brought to one level by up to 12 dB instead of 6.
+- **Characters are kept apart.** Each picture is tagged at the character's name in the order, with their looks, and the model is told not to mix them. Location pictures show the empty place. A picture that caused a fault stays out of the next take.
+- **Notes at every stop.** The production page has a box for notes on the whole film, and for each clip your notes with Keep this clip, Change this clip, Film it new and Leave it out. None of these pays anything; the next run does.
+- **You read why before a new take is paid for.** The plan and the shot board show why, what did not work, the fix and what stays. When three or more clips fail, and more than half of them, the studio stops and asks you instead of making them all again.
+- **The Producer says when a story does not fit its length** and offers lengths with their prices.
+- **The quality check tells faults a viewer would notice from small ones,** hears the clip, sees five pictures instead of three, and is told what the last order asked for, so that it does not fault a clip for following it.
+- **Comparing notes costs less.** Gemini thinks briefly for it. An answer that was lost to thinking is asked for once more, with less of it. The page says when the reviewers could not compare.
+- **Prices count more of the reviews.** The plan includes watching the draft together, the music and the last reviews; the planning rate `llm_flat` is now 1.6. A short film is planned with shots of three seconds or more, because a shorter clip costs the same.
+- A reference picture that nobody could check is looked at again before more shots copy it. The status sheet no longer says "script approved" when the Script Editor did not answer.
+- New routes: `POST /v1/productions/{production_id}/film-note` and `POST /v1/productions/{production_id}/shots/{shot_id}/choice`.
+
 ### Titles, descriptions and hashtags for a finished film (2026-12-28)
 
 - **The screening room suggests what to publish a finished film with:** five titles, and a description with hashtags for each platform the film fits, within what that platform takes. Copy buttons put them in the post; nothing is posted for you.

@@ -225,7 +225,8 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
    - **QC:** Creative QC scores each take against the brief and decides redos within a
      budget; unreviewed shots stop the run for a person. The clips are then joined into a draft that
      the reviewers watch as a whole (`studio_dailies.py`). When a run stops on rejected clips,
-     `POST .../fix-plan` prices what carrying on would film (`studio_fix_plan.py`).
+     `POST .../fix-plan` prices what carrying on would film (`studio_fix_plan.py`), and the client
+     can decide clip by clip (`studio_clip_choice.py`).
    - **Narration and sound:** voice lines, effects and a score.
    - **Thumbnail** (episodes) and **render:** the render worker makes the masters, which
      are stored in the object store and recorded in `production_assets`.

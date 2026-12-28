@@ -82,19 +82,29 @@
    "content_type": "application/json",
    "body": {
     "between_shots": [],
+    "client_note": "string",
+    "compare_problem": "string",
     "draft": "null",
     "film_notes": [],
+    "finishing_usd": "number",
+    "left_out": [],
     "left_usd": "number",
     "monthly_left_usd": "null",
     "production_id": "string",
+    "reviews_usd": "number",
     "shots": [
      {
       "description": "string",
       "fix": "string",
+      "has_clip": "boolean",
       "issues": [],
+      "keep": "string",
+      "method": "string",
+      "note": "string",
       "reason": "string",
       "shot_id": "string",
-      "usd": "number"
+      "usd": "number",
+      "why": "string"
      }
     ],
     "suggested_cap_usd": "null",

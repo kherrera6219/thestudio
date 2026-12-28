@@ -61,7 +61,8 @@ GATEWAY: dict[str, str] = {
         POST /v1/operations/alerts/{{alert_id}}/state
         POST /v1/productions   POST {P}/producer   POST {P}/rights-review   POST {P}/lock-brief
         POST {P}/script   POST {P}/approve-estimate   POST {P}/changes   POST {P}/apply-changes
-        POST {P}/draft   POST {P}/fix-plan
+        POST {P}/draft   POST {P}/fix-plan   POST {P}/film-note
+        POST {P}/shots/{{shot_id}}/choice
         POST {P}/produce   POST {P}/stop   POST {P}/review   POST {P}/acts/{{act}}/review
         POST {P}/cleanup   POST /v1/studio/benchmark
         POST {P}/edit-shot   POST {P}/own-picture   POST {P}/repair-shot   POST {P}/language
@@ -106,7 +107,8 @@ ORCHESTRATOR: dict[str, str] = {
         POST {Q}/producer   POST {Q}/rights-review   POST {Q}/lock-brief   POST {Q}/script
         POST {Q}/approve-estimate   POST {Q}/generate   POST {Q}/storyboard/generate
         POST {Q}/shoot   POST {Q}/qc   POST {Q}/produce   POST {Q}/stop   POST {Q}/render
-        POST {Q}/draft   POST {Q}/fix-plan
+        POST {Q}/draft   POST {Q}/fix-plan   POST {Q}/film-note
+        POST {Q}/shots/{{shot_id}}/choice
         POST {Q}/review   POST {Q}/changes   POST {Q}/apply-changes
         POST {Q}/own-picture   POST {Q}/repair-shot   POST {Q}/language
         POST {Q}/publishing
@@ -232,6 +234,7 @@ BODIES: dict[str, Any] = {
     f"{P}/edit-shot": {"shot_id": "s1"},
     f"{P}/own-picture": {"kind": "style", "picture_base64": "AAAA"},
     f"{P}/cast": {"asset_id": "a1"},
+    f"{P}/shots/{{shot_id}}/choice": {"choice": "refilm"},
     f"{P}/language": {"language": "es"},
     f"{P}/repair-shot": {"shot_id": "s1", "instruction": "make it blue"},
     f"{P}/apply-changes": {"plan_id": "c1"},

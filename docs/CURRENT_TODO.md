@@ -13,10 +13,9 @@ Current state is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## Now
 
-- [ ] Finish the first real film: film the rejected clips again in vertical and take it to a master.
+- [ ] Finish the first real film: repair or film again the rejected clips and take it to a master.
       Record cost and quality.
 - [ ] Do a paid production of 65 s to 2 min with a spend cap.
-- [ ] Update the installed desktop app to a version with titles and hashtags (PR #175).
 
 ## Next
 

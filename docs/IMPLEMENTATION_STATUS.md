@@ -16,8 +16,8 @@ in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-
 theStudio is built out in code: all 13 build-out PRs and their four milestones are merged
 on `main`, plus the work after them. **No film has been finished with paid models yet.** A first
 real film is under way: paid models wrote its script and made its reference pictures and all of its
-clips. The clips came out in the wrong shape and did not pass the quality check; the faults behind
-that are fixed (PRs #171 to #173), and the clips have not been filmed again yet. Whole films from
+clips. The clips were made twice and rejected by the quality check. The faults behind that have fixes
+(PRs #171 to #173 and #177), which no paid clip has tested yet. Whole films from
 idea to master have only been made with free stand-ins (`dry-run` placeholders and `sample` test
 patterns).
 
@@ -39,6 +39,8 @@ patterns).
 | Shot engine, spend reservations (media and text calls), monthly cap | Done | `studio/shoot.py`, `studio_shoot.py`, `storage_spend.py`, `studio_text_spend.py` |
 | Creative QC with redos | Done, fail closed unless `STUDIO_ALLOW_UNREVIEWED_QC` | `studio/qc.py`, `studio_qc.py` |
 | Draft of an unfinished film, comparing notes on it, the priced plan for rejected clips | Done | `studio_dailies.py`, `studio_fix_plan.py` |
+| Repair orders for rejected clips, shots that go on from each other, the client's notes and choice for each clip | Done; no paid order yet | `studio/retakes.py`, `studio_takes.py`, `studio_frames.py`, `studio_clip_choice.py` |
+| A longer film offered when the story does not fit | Done | `studio/story_length.py` |
 | Agents that ask to watch a shot, the draft or the film | Done | `studio_viewing.py` |
 | Editing and redrawing single shots, script rewrites from notes | Done | `studio_plan.py`, `studio/board.py` |
 | Own pictures, cast of earlier films, ready-made looks | Done; Legal's model has not judged a real upload yet | `studio_own_pictures.py`, `studio/looks.py` |
@@ -66,8 +68,8 @@ patterns).
 - **No finished paid film yet.** The next step is to film the rejected clips of the first real film
   again and take it to a master, then a 65 second to 2 minute production with a spend cap. See
   [setup/05-first-production.md](setup/05-first-production.md).
-- **Vertical video orders to Google are not proven.** The fix is tested with mocks; the first real
-  film's clips were made before it.
+- **Repairing a rejected clip is not proven.** Whether Google's model changes a clip as asked, and
+  whether characters stay apart, needs a paid clip.
 - **The effect of the film playbooks has not been judged.** They and the status sheet are tested up to
   the prompt, not on the result.
 - **Seedance's terms have not been read,** and its address and price are not confirmed by an order.

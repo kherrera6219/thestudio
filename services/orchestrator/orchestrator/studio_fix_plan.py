@@ -14,6 +14,7 @@ from typing import Any
 
 from . import storage_assets, storage_shots, storage_spend, studio_changes, studio_intake
 from . import storage_productions as sp
+from .studio import cost, retakes
 from .studio import shoot as rules
 from .studio.direction import directed_brief
 from .studio.media_providers import MediaProviderRegistry
@@ -22,6 +23,8 @@ from .studio.media_providers import MediaProviderRegistry
 def _why(shot: dict[str, Any], misshapen: bool, decision: str) -> tuple[str, list[str]]:
     """In one word why the shot is filmed, and what the reviewers found."""
     metadata = shot.get("metadata") or {}
+    if (retakes.current(shot) or {}).get("by") == "client":
+        return "client", [str(i) for i in (metadata.get("qc") or {}).get("issues") or []]
     review = metadata.get("qc") or {}
     issues = [str(i) for i in review.get("issues") or []]
     if misshapen:
@@ -31,6 +34,21 @@ def _why(shot: dict[str, Any], misshapen: bool, decision: str) -> tuple[str, lis
     if shot.get("status") == "rejected":
         return "refused", [decision] if decision else []
     return "new", []
+
+
+def _told(shot: dict[str, Any]) -> dict[str, Any]:
+    """Why there is a new take, what in the last one stays, and what is done about the rest."""
+    metadata = shot.get("metadata") or {}
+    order = retakes.current(shot) or {}
+    has_clip = bool((metadata.get("qc") or {}).get("asset_id") or order.get("asset_id"))
+    return {
+        "why": str(order.get("why") or ""),
+        "fix": str(order.get("fix") or metadata.get("qc_feedback") or ""),
+        "keep": str(order.get("keep") or ""),
+        "method": str(order.get("method") or retakes.REFILM),
+        "note": str(metadata.get(retakes.CLIENT_NOTE) or ""),
+        "has_clip": has_clip,
+    }
 
 
 async def fix_plan(
@@ -72,7 +90,7 @@ async def fix_plan(
                 "description": str(shot.get("description") or ""),
                 "reason": reason,
                 "issues": issues,
-                "fix": str((shot.get("metadata") or {}).get("qc_feedback") or ""),
+                **_told(shot),
                 # The clip, its sound, the rights check of its order and its review.
                 "usd": round(
                     pricer.shot(shot)
@@ -82,7 +100,12 @@ async def fix_plan(
                 ),
             }
         )
-    total = round(sum(float(s["usd"]) for s in shots), 2)
+    # Shots waiting only for a cap or a first take fail less often than every time, but the
+    # reviewers watch the whole draft together as soon as one does.
+    reviews = cost.DRAFT_REVIEW_USD if shots and rates.llm_flat else 0.0
+    stay = [s for scene in plan for s in scene.get("shots") or [] if not rules.left_out(s)]
+    after = 0.0 if any(a["kind"] == "master" for a in assets) else cost.finishing_cost(stay, rates)
+    total = round(sum(float(s["usd"]) for s in shots) + reviews + after, 2)
     budget = await asyncio.to_thread(
         functools.partial(storage_spend.production_budget, settings, production_id)
     )
@@ -91,6 +114,8 @@ async def fix_plan(
     return {
         "production_id": production_id,
         "shots": shots,
+        "reviews_usd": reviews,
+        "finishing_usd": after,
         "total_usd": total,
         "left_usd": left,
         "monthly_left_usd": month,
@@ -99,7 +124,15 @@ async def fix_plan(
         "summary": str(notes.get("summary") or ""),
         "between_shots": list(notes.get("between_shots") or []),
         "film_notes": list(notes.get("film_notes") or []),
+        "compare_problem": str(notes.get("reason") or ""),
         "draft": metadata.get("draft"),
+        "client_note": str((metadata.get(retakes.CLIENT_NOTE) or {}).get("text") or ""),
+        "left_out": [
+            {"shot_id": str(s["id"]), "description": str(s.get("description") or "")}
+            for scene in plan
+            for s in scene.get("shots") or []
+            if rules.left_out(s)
+        ],
     }
 
 
