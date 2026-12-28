@@ -170,6 +170,8 @@ def printed(monkeypatch, capsys):
     kept = [(log, log.handlers[:], log.level, log.propagate) for log in logs]
 
     def start(log_format: str) -> Any:
+        for log in logs[1:]:
+            log.setLevel(logging.NOTSET)  # another test's server may have silenced its own lines
         monkeypatch.setenv("LOG_FORMAT", log_format)
         logging_config.configure_logging("a-service")
         capsys.readouterr()
