@@ -56,8 +56,13 @@ class Network:
             block = {"uri": FILE_URI} if wanted == "video" else MADE
             steps = [{"type": "model_output", "content": [{"type": wanted, **block}]}]
             return httpx.Response(200, json={"id": "i-1", "status": "completed", "steps": steps})
+        if url.endswith("/contents/generations/tasks"):
+            return httpx.Response(200, json={"id": "t-1"})
+        if url.endswith("/tasks/t-1"):
+            clip = {"video_url": "https://files.example/clip.mp4"}
+            return httpx.Response(200, json={"status": "succeeded", "content": clip})
         if url.endswith("/videos/generations"):
-            return httpx.Response(200, json={"request_id": "v-1", "id": "v-1"})
+            return httpx.Response(200, json={"request_id": "v-1"})
         if "/videos/" in url:
             video = {"url": "https://files.x.ai/clip.mp4", "duration": 5}
             return httpx.Response(200, json={"status": "done", "video": video})

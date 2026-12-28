@@ -1,7 +1,7 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.18
+Document version: 2.19
 Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
@@ -398,6 +398,12 @@ PR 10 removes the software factory in three slices.
   registered next to Gemini when a key arrives in the vault (`xai_api_key`, console slot
   `XAI-API-KEY`) or in `XAI_API_KEY`. The registry now holds several providers per kind;
   the first is the default and a request can name another.
+- **Third video model.** `studio/providers/seedance.py` adds ByteDance Seedance 2.6 through
+  BytePlus ModelArk (vault `seedance_api_key`, console slot `SEEDANCE-API-KEY`, or
+  `SEEDANCE_API_KEY`): clips of 4 to 15 s in 720p, up to nine reference images without real
+  faces, billed by tokens (about $0.25 for a second). It takes Grok Imagine's shots while there
+  is no xAI key, and `STUDIO_VIDEO_ROUTES` can name it. BytePlus wants a balance above $30 for
+  this model. Only mocked calls have been made, and its terms have not been read yet.
 - **Routing.** `studio/routing.py` sends each shot to a model by type: dialogue to Gemini
   (Omni generates the speech), clips over 8 s, visual effects and animation to Grok Imagine,
   photoreal and stylized to Gemini. `STUDIO_VIDEO_ROUTES` overrides the table, and a
@@ -504,6 +510,31 @@ Seven roles had instructions but no job. They now work on every production:
 
 Still not separate jobs: the five roles covered by the Head Writer or Creative QC, and a
 Songwriter for music videos, which is not on the roster yet.
+
+## What a person changes by hand
+
+- **Before filming.** `studio_plan.py` and `studio/board.py` hold the storyboard with a picture
+  per shot; `edit-shot` changes one shot after a rights check of its new words and prices the
+  film again. The script is rewritten from a person's notes.
+- **Own pictures and earlier films.** `studio_own_pictures.py` keeps a person's picture as the
+  reference of a character, place, product or look. Legal's model looks at it first
+  (`studio/own_pictures.py`), and without an answer nothing is stored: it fails closed. `cast`
+  uses a character or place of an earlier film again; `studio/looks.py` has the ready-made
+  looks. A look is stored as `own_look` and goes first in every prompt.
+- **The cut.** `studio/timeline.py` lays a person's order, trims, takes, transitions and music
+  level over the studio's own cut. A shot that was filmed or changed since then plays as the
+  studio cut it. `studio_editor_export.py` writes the same cut as a Final Cut Pro 7 XML, the
+  format that both Premiere Pro and DaVinci Resolve import. Neither has opened one yet.
+- **Repair.** `studio_repair.py` has Gemini Omni change a clip of up to 10 seconds. It costs
+  what filming its seconds costs. The new clip is a take of its own and is not reviewed by the
+  crew, so the person should watch it. Google does not change uploaded clips in the EEA,
+  Switzerland and the UK.
+- **Other languages.** `studio_translate.py` translates the spoken lines, keeps them, and stores
+  an SRT file per language. With a dub the narrator speaks them in masters of their own
+  (`metadata.language`). Dialogue inside clips is not dubbed. A script the render worker's font
+  lacks (Hindi, Korean, Japanese, Chinese) is never drawn into the picture.
+- **Which render.** Every master carries `metadata.revision`, one more with each render; a dub
+  has the number of the cut it was made from.
 
 ## Who approved what
 

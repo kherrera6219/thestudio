@@ -1,8 +1,8 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.17
-Last updated: 2026-12-26
+Document version: 2.18
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
 
@@ -184,7 +184,9 @@ network.
 | `activity.py` | Which roles have a step running right now, for heartbeats and the Agents page |
 | `workload.py` | Work per role, the operator's waiting list and activity events |
 | `media_providers.py` | The `MediaProvider` interface, registry and the dry-run provider |
-| `providers/` | Gemini (Omni, Nano Banana, TTS, Lyria), xAI (Grok Imagine), ElevenLabs adapters |
+| `providers/` | Gemini (Omni, Nano Banana, TTS, Lyria), xAI (Grok Imagine), BytePlus (Seedance), ElevenLabs adapters |
+| `timeline.py`, `editor_xml.py` | A person's own cut; the same cut as XML for Premiere and Resolve |
+| `own_pictures.py`, `looks.py`, `translate.py` | Checks of uploaded references; ready-made looks; translation, subtitles and dubbing rules |
 
 Around it, orchestrator modules do the I/O: `studio_context.py` (the status sheet and guides
 put ahead of each model prompt), `studio_intake.py` (Producer chat, rights
@@ -194,7 +196,8 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
 `studio_references.py`, `studio_takes.py` and `studio_jobs.py`),
 `studio_qc.py` (QC, redos and the whole production run, with `studio_shot_review.py`), `studio_narration.py`,
 `studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (the masters, with
-`render_client.py` and `studio_media.py`), `studio_screening.py` (review, act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`.
+`render_client.py` and `studio_media.py`), `studio_screening.py` (review, act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`. What a person changes by hand is in `studio_timeline.py`,
+`studio_editor_export.py`, `studio_repair.py`, `studio_own_pictures.py` and `studio_translate.py`.
 
 ## A production, end to end
 

@@ -1,0 +1,114 @@
+{
+ "operation": "POST /v1/productions/{production_id}/look",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ],
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such look": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "picked": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "look": {
+     "label": "string",
+     "look": "string",
+     "preset": "string"
+    },
+    "production_id": "string"
+   }
+  },
+  "the studio's own again": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "look": "null",
+    "production_id": "string"
+   }
+  }
+ }
+}

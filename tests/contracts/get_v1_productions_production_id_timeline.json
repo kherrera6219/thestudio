@@ -1,0 +1,109 @@
+{
+ "operation": "GET /v1/productions/{production_id}/timeline",
+ "cases": {
+  "a finished cut": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "changed": "boolean",
+    "duration_s": "number",
+    "editable": "boolean",
+    "gaps": [],
+    "items": [
+     {
+      "asset_id": "string",
+      "description": "string",
+      "duration_s": "number",
+      "enter": "string",
+      "enter_s": "number",
+      "in_s": "number",
+      "length_s": "number",
+      "part": "string",
+      "repair_usd": "number",
+      "shot_id": "string",
+      "spoken": "string",
+      "still": "boolean",
+      "takes": [
+       {
+        "asset_id": "string",
+        "length_s": "number"
+       }
+      ]
+     }
+    ],
+    "music": {
+     "duck": "boolean",
+     "level_db": "number",
+     "there": "boolean"
+    },
+    "production_id": "string",
+    "warnings": []
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "refused before the first cut": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  }
+ }
+}

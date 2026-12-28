@@ -29,14 +29,14 @@
       "kind": "string",
       "metadata": {
        "art_review?": {
-        "at": "string",
-        "fix": "string",
+        "at?": "string",
+        "fix?": "string",
         "issues": [],
         "model": "string",
         "scores": {
-         "image_quality": "number",
-         "matches_description": "number",
-         "matches_style": "number"
+         "image_quality?": "number",
+         "matches_description?": "number",
+         "matches_style?": "number"
         },
         "verdict": "string"
        },
@@ -47,8 +47,10 @@
        "captions_too_fast?": [],
        "color_matched_shots?": "number",
        "cue?": "string",
+       "description?": "string",
        "final_prompt?": "string",
        "gain_db?": "number",
+       "language?": "string",
        "measurements?": {
         "chapters": [],
         "duration_s": "number",
@@ -64,6 +66,10 @@
         },
         "true_peak_db": "number",
         "width": "number"
+       },
+       "own_picture?": {
+        "at": "string",
+        "confirmed_by": "string"
        },
        "platform?": "string",
        "prompt?": "string",
@@ -108,6 +114,8 @@
        },
        "refusals?": [],
        "render_seconds?": "null",
+       "repair_of?": "string",
+       "revision?": "number",
        "rewritten?": "boolean",
        "rights_reviews?": [
         {
@@ -133,9 +141,9 @@
        "terms_url?": "string"
       },
       "mime_type": "string",
-      "model": "string",
+      "model": "null|string",
       "production_id": "string",
-      "provider": "string",
+      "provider": "null|string",
       "role": "string",
       "shot_id": "null|string",
       "uri": "string",
@@ -245,6 +253,7 @@
         "manifest_uri": "string"
        },
        "render_seconds?": "null",
+       "revision?": "number",
        "shot_seconds?": [
         "number"
        ],
@@ -295,14 +304,14 @@
       "kind": "string",
       "metadata": {
        "art_review?": {
-        "at": "string",
-        "fix": "string",
+        "at?": "string",
+        "fix?": "string",
         "issues": [],
         "model": "string",
         "scores": {
-         "image_quality": "number",
-         "matches_description": "number",
-         "matches_style": "number"
+         "image_quality?": "number",
+         "matches_description?": "number",
+         "matches_style?": "number"
         },
         "verdict": "string"
        },
@@ -313,6 +322,7 @@
        "captions_too_fast?": [],
        "color_matched_shots?": "number",
        "cue?": "string",
+       "description?": "string",
        "final_prompt?": "string",
        "gain_db?": "number",
        "measurements?": {
@@ -330,6 +340,10 @@
         },
         "true_peak_db": "number",
         "width": "number"
+       },
+       "own_picture?": {
+        "at": "string",
+        "confirmed_by": "string"
        },
        "platform?": "string",
        "prompt?": "string",
@@ -374,6 +388,7 @@
        },
        "refusals?": [],
        "render_seconds?": "null",
+       "revision?": "number",
        "rewritten?": "boolean",
        "rights_reviews?": [
         {
@@ -398,7 +413,7 @@
        "terms_url?": "string"
       },
       "mime_type": "string",
-      "model": "string",
+      "model": "null|string",
       "production_id": "string",
       "provider": "string",
       "role": "string",
@@ -555,6 +570,7 @@
         "manifest_uri": "string"
        },
        "render_seconds": "null",
+       "revision": "number",
        "shot_seconds": [
         "number"
        ],

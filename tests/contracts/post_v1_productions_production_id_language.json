@@ -1,0 +1,171 @@
+{
+ "operation": "POST /v1/productions/{production_id}/language",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ],
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "in the background": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "kind": "string",
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such language": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "subtitles": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "made": {
+     "at": "string",
+     "in_the_clips": "number",
+     "language": "string",
+     "lines": {
+      "sc001-sh001": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh002": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh003": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh004": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh005": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh006": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh007": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh008": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh009": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh010": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh011": {
+       "source": "string",
+       "text": "string"
+      },
+      "sc001-sh012": {
+       "source": "string",
+       "text": "string"
+      }
+     },
+     "long_lines": [],
+     "masters": [],
+     "name": "string",
+     "problems": [],
+     "subtitles_asset_id": "string"
+    },
+    "production_id": "string"
+   }
+  }
+ }
+}

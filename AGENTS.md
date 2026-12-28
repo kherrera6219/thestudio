@@ -1,8 +1,8 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.16
-Last updated: 2026-12-26
+Document version: 2.17
+Last updated: 2026-12-28
 Status: Canonical
 
 > Last validated: 2026-12-24 (documentation refresh). theStudio is an AI movie studio: a user
@@ -179,12 +179,18 @@ PR 10e.
   in `studio/sample_script.py`, a new route that asks a model needs `ONE_MODE_DEP`, and
   `tests/services/test_idea_to_master.py` runs the whole path. The Gemini
   adapters (Omni, Nano Banana, Gemini TTS, Lyria) need a key. xAI Grok Imagine is a second video
-  model when an xAI key is present (vault `xai_api_key` or `XAI_API_KEY`).
+  model when an xAI key is present (vault `xai_api_key` or `XAI_API_KEY`), Seedance a third with
+  a BytePlus key (`seedance_api_key` or `SEEDANCE_API_KEY`).
   `studio/routing.py` routes shots by type (`STUDIO_VIDEO_ROUTES`), and
   `STUDIO_COMPARE_TAKES` adds alternate takes that Creative QC compares. ElevenLabs makes
   sound effects when a key is present (vault `elevenlabs_api_key` or `ELEVENLABS_API_KEY`);
   `studio_sound.py` adds effects and a score after QC. Live media tests
   need `STUDIO_LIVE_MEDIA_TESTS=1`.
+- **By hand:** `studio/timeline.py` (a person's cut), `studio_repair.py` (one thing changed in a
+  clip), `studio_own_pictures.py` (own references, cast of earlier films, looks),
+  `studio_translate.py` (subtitles, dubbed narrator), `studio_editor_export.py` (Premiere,
+  Resolve). Assets and masters in another language carry `metadata.language`; leave them out
+  wherever the film itself is meant.
 - **Episodes:** `studio/episode.py` (outline, chapters, cutdowns, thumbnail rules);
   `studio_package.py` makes the thumbnail. Scene chapters live in scene `metadata_json`.
 - **Screening notes:** notes change shots only through `studio/changes.py`: a priced plan, then

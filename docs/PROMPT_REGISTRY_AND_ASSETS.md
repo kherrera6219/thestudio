@@ -39,12 +39,11 @@ class PromptAsset:
     created_at: str
     sha256: str = field(init=False)  # computed in __post_init__
 
-    def render(self, **kwargs: Any) -> str: ...  # raises ValueError on missing variables
+    def render(self, **kwargs: Any) -> str: ...   # raises ValueError on missing variables
     def to_record(self) -> dict[str, Any]: ...
 
-
 def register(asset: PromptAsset) -> None: ...
-def get(prompt_id: str) -> PromptAsset: ...  # raises KeyError if not registered
+def get(prompt_id: str) -> PromptAsset: ...       # raises KeyError if not registered
 def list_prompts() -> list[dict[str, Any]]: ...
 def load_prompt_assets(directory: Path | None = None) -> int: ...
 ```

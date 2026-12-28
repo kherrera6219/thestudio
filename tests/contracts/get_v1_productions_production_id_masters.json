@@ -106,6 +106,7 @@
         "manifest_uri": "string"
        },
        "render_seconds": "null",
+       "revision": "number",
        "shot_seconds": [
         "number"
        ],
@@ -257,6 +258,7 @@
         "manifest_uri": "string"
        },
        "render_seconds": "null",
+       "revision": "number",
        "shot_seconds": [
         "number"
        ],
@@ -473,6 +475,7 @@
         "manifest_uri": "string"
        },
        "render_seconds": "null",
+       "revision": "number",
        "shot_seconds": [
         "number"
        ],

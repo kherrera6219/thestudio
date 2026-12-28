@@ -1,8 +1,8 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 3.2
-Last updated: 2026-12-26
+Document version: 3.3
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators and developers
 

@@ -1,8 +1,8 @@
 # Step 05 — First Production
 
 Document number: TS-1.06  
-Document version: 2.5  
-Last updated: 2026-12-26  
+Document version: 2.6  
+Last updated: 2026-12-28  
 Status: Canonical  
 Audience: Operators
 
@@ -21,6 +21,7 @@ use. Each provider bills API calls separately, so create API keys with billing t
 |---|---|---|---|
 | Google Gemini API | Writing and review, Omni video, Nano Banana frames, Gemini TTS voices, Lyria music | Google AI Studio, API keys (billing on the project) | Yes |
 | xAI | Grok Imagine, the second video model (long, VFX and animation shots) | xAI console, API keys | Optional |
+| BytePlus | Seedance, the third video model (the same shots, without an xAI key) | BytePlus console, ModelArk, API keys | Optional |
 | ElevenLabs | Sound effects and ambience under each shot | ElevenLabs, Developers, API keys (starts with `sk_`) | Optional |
 
 Set a monthly budget alert in each provider's console as well. The studio's own caps

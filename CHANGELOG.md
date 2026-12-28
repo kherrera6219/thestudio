@@ -11,6 +11,25 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### A film in your own hands (2026-12-28)
+
+From the comparison with other AI film apps.
+
+- **The storyboard shows pictures, and each shot can be changed before it is filmed:** its description, camera, words and length, or a new picture of it. A change goes through the rights check, and the price follows.
+- **The script can be rewritten with your notes,** and says what it changed.
+- **A timeline under the finished cut:** change the order, trim, swap takes, add fades, set the music's level. A new cut is free. Clips can't be split or put on more than one track.
+- **Export for Premiere and Resolve:** one zip with the timeline (Final Cut Pro 7 XML), every file and the subtitles. Not opened in either program yet.
+- **Your own pictures** of a character, place, product or look are followed in every shot. Legal looks at each one first; without that check it is not used. The data hidden in a photo, such as where it was taken, is removed before it is sent.
+- **The cast and places of earlier films can be used again,** with their pictures and voices, and films can belong to a series.
+- **Ready-made looks and camera moves** to pick from.
+- **Fix something in a shot instead of filming it again:** Google's video model changes the clip you have (up to 10 seconds). The clip before stays as a take.
+- **A third video model:** Seedance 2.6, with a BytePlus key. It films the shots that would go to Grok Imagine when there is no xAI key.
+- **Subtitles in 15 languages, and the narrator dubbed** in a version of its own. What characters say inside the clips stays as it was filmed. Hindi, Korean, Japanese and Chinese come as a subtitle file only.
+- The music is lower only while somebody speaks, not under the whole film.
+- **Fixed: after a second render the screening room opened the oldest cut** instead of the new one. Cuts now carry the number of their render.
+- Clip repair, Seedance and dubbing were tested with stand-ins for the providers; no paid order has been placed.
+- New routes: `edit-shot`, `storyboard/generate`, `timeline`, `export/editors`, `own-picture`, `look`, `cast`, `series`, `repair-shot` and `language` under `/v1/productions/{production_id}`, and `GET /v1/studio/looks`.
+
 ### A plan to fix rejected clips, and a draft to watch at any time (2026-12-28)
 
 - **When clips are rejected, the page shows a plan before anything is paid:** which shots Carry on films again, what the reviewer found, what the new take is told, the price of each and of all together, and a cap that fits when the one there is does not.

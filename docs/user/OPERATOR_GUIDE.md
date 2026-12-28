@@ -1,8 +1,8 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.11
-Last updated: 2026-12-26
+Document version: 2.12
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators, reviewers, and technical users
 
@@ -107,6 +107,21 @@ together stops at once and costs nothing to cut again.
   open notes. A production that stopped during the shoot takes notes the same way.
 - The page shows the AI label to set when you upload (TikTok "AI-generated content",
   YouTube "AI use", Meta "AI info"). Set it every time.
+
+## Changing the film yourself
+
+- **Storyboard:** open a shot to change its words, camera or length, or to draw its picture
+  again. Changes are possible until filming starts.
+- **Timeline** (Screening, under the cut): change the order, trim, swap takes, add fades and set
+  the music's level. A new cut costs nothing.
+- **Fix something in this shot** changes one thing in the clip you have, such as the color of a
+  lamp. It costs what filming those seconds costs. Watch the new clip: the crew does not review
+  it. The clip before stays under **Take**. Clips over 10 seconds can't be changed.
+- **Look and cast:** use your own pictures of a character, place, product or look, or a character
+  of an earlier film. Only use pictures that are yours and show no real person.
+- **Other languages:** make subtitles, and a version with the narrator dubbed. What characters say
+  inside the clips stays as it was filmed. Dub before you approve the film.
+- **Export for Premiere and Resolve** gives one zip with the timeline and all files.
 
 ## Episodes and series
 
@@ -215,7 +230,7 @@ console key". Choose a production to see only its own.
 - Keys live in the console vault, encrypted on disk with `MISSION_CONTROL_ADMIN_KEY`. Each
   request carries them only for its own model calls; they are never stored with a
   production.
-- Every role has a key of its own, such as **Producer key**. Media keys are **xAI video key** and
+- Every role has a key of its own, such as **Producer key**. Media keys are **xAI video key**, **Seedance video key** and
   **ElevenLabs sound effects key**.
 - The studio stores them under codes such as `STUDIO-01-PRODUCER-API-KEY`. If someone who helps
   you asks for those, tick **Settings → Appearance → Show technical names**. The codes then stand

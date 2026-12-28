@@ -135,12 +135,13 @@ def as_result(asset: Mapping[str, Any], value: float | None = None) -> dict[str,
 
 def newest_of_each(assets: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """Each picture once: a series uses one again in every episode. Newest first."""
-    seen: set[str] = set()
+    seen: set[tuple[str, str]] = set()
     kept = []
     for asset in assets:
-        uri = str(asset.get("uri") or "")
-        if uri not in seen:
-            seen.add(uri)
+        subject = (asset.get("metadata") or {}).get("subject")
+        picture = (str(asset.get("uri") or ""), str(subject or ""))
+        if picture not in seen:
+            seen.add(picture)
             kept.append(asset)
     return kept
 

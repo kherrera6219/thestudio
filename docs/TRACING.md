@@ -125,7 +125,7 @@ logger.info(
         "production_id": production_id,
         "pass": pass_name,
         "trace_id": current_trace_id(),
-    },
+    }
 )
 ```
 

@@ -1,8 +1,8 @@
 # Model Promotion Governance
 
 Document number: TS-6.11
-Document version: 2.2
-Last updated: 2026-12-26
+Document version: 2.3
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Maintainers, AI operators, and release reviewers
 
@@ -37,6 +37,7 @@ reads. None of today's defaults is a preview model:
 | Voice | `gemini-3.8-flash-tts` | `STUDIO_GEMINI_VOICE_MODEL` |
 | Music | `lyria-3.5` | `STUDIO_GEMINI_MUSIC_MODEL` |
 | Video (xAI) | `grok-imagine-video-1.5` | `STUDIO_XAI_VIDEO_MODEL` |
+| Video (BytePlus) | `dreamina-seedance-2-6-261215` | `STUDIO_SEEDANCE_VIDEO_MODEL` |
 | Sound effects | `eleven_text_to_sound_v3` | `STUDIO_ELEVENLABS_SFX_MODEL` |
 
 Settings warns when a variable still names a model Google has shut down, and nothing is sent

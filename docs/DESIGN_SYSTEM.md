@@ -1,8 +1,8 @@
 # Console Design System
 
 Document number: TS-1.13
-Document version: 1.2
-Last updated: 2026-12-26
+Document version: 1.3
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Anyone changing the console's look or words
 

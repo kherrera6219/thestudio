@@ -48,41 +48,20 @@ and run it from the repository root:
 import secrets
 from pathlib import Path
 
-fam = {
-    k: secrets.token_hex(32)
-    for k in [
-        "pg",
-        "pg_app",
-        "redis",
-        "obj",
-        "grafana",
-        "internal",
-        "mc_admin",
-        "mc_session",
-        "vault",
-        "orch_admin",
-        "orch_ro",
-        "mcp",
-        "operator",
-        "approval",
-        "rate",
-        "render",
-    ]
-}
-pg_url = (
-    "postgresql://{}@postgres:5432/ulr"
-    "?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt"
-)
+fam = {k: secrets.token_hex(32) for k in [
+    "pg", "pg_app", "redis", "obj", "grafana", "internal", "mc_admin", "mc_session",
+    "vault", "orch_admin", "orch_ro", "mcp", "operator", "approval", "rate", "render",
+]}
+pg_url = ("postgresql://{}@postgres:5432/ulr"
+          "?sslmode=verify-full&sslrootcert=deploy/.local/postgres-certs/ca.crt")
 overrides = {
     "POSTGRES_PASSWORD": fam["pg"],
     "POSTGRES_APP_PASSWORD": fam["pg_app"],
     "POSTGRES_URL": pg_url.format(f"studio_app:{fam['pg_app']}"),
     "MIGRATION_POSTGRES_URL": pg_url.format(f"postgres:{fam['pg']}"),
     "REDIS_PASSWORD": fam["redis"],
-    "REDIS_URL": (
-        f"rediss://:{fam['redis']}@redis:6380/0"
-        "?ssl_cert_reqs=required&ssl_ca_certs=deploy/.local/redis-certs/ca.crt"
-    ),
+    "REDIS_URL": (f"rediss://:{fam['redis']}@redis:6380/0"
+                  "?ssl_cert_reqs=required&ssl_ca_certs=deploy/.local/redis-certs/ca.crt"),
     "OBJECT_STORAGE_SECRET_KEY": fam["obj"],
     "GRAFANA_ADMIN_USER": "studio-admin",
     "GRAFANA_ADMIN_PASSWORD": fam["grafana"],

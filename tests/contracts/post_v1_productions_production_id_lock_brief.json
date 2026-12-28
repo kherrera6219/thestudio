@@ -67,6 +67,7 @@
       "string"
      ],
      "logline": "string",
+     "series": "string",
      "target_runtime_s": "number",
      "tier": "string",
      "title": "string",
@@ -97,6 +98,7 @@
       "runtime_s": "number",
       "total_usd": "number"
      },
+     "own_look": "null",
      "producer": {
       "chat": [
        {
