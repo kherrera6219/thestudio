@@ -16,6 +16,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The Producer offers a longer film when the story does not fit, also when the length was picked on a card. Before, only a typed length counted.
 - A character or location picture that the Art Reviewer turns down is made again from the picture there is, and the order names every fault, not only one fix. **Make new versions** does the same.
 - Storyboard pictures are told what each character and place looks like. A rule of the style guide is no longer cut in the middle, which once put the wrong number on a shirt.
+- Small lettering on a place, such as yard numbers, no longer turns its picture down. The notes box says when what you typed is not saved yet.
 - Up to three of these pictures are made and reviewed at the same time, and their reviews think for less long.
 
 ### Documentation brought up to date (2026-12-28)

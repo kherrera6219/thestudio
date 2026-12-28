@@ -33,7 +33,9 @@ def build_review_prompt(job: ReferenceJob, brief: ProductionBrief, *, mime: str,
     usage = (
         "It must show one character with a clear, repeatable face and costume."
         if job.subject_kind == "character"
-        else "It must show the place clearly, with no people in it."
+        else "It must show the place clearly, with no people in it. Small lettering that belongs "
+        "to the place, such as numbers on a sports field or far signs, never comes out right: "
+        "list it as an issue, but do not reject the picture for it alone."
     )
     return "\n".join(
         [
