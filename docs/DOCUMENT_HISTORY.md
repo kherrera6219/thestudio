@@ -20,6 +20,10 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.09 | 2.18 | 2026-12-28 | docs/STUDIO_FOUNDATION.md | Dailies: reviews side by side, the draft, the fix plan, the pilot clip, agents that watch |
+| TS-3.03 | 2.15 | 2026-12-28 | docs/ROUTES_REFERENCE.md | Draft and fix plan routes |
+| TS-6.05 | 2.10 | 2026-12-28 | docs/TESTING_QUALITY_GATES.md | The paid smoke makes a 12-second film |
+| TS-5.11 | 2.1 | 2026-12-28 | docs/runbooks/paid_smoke_runbook.md | A 12-second film, about $5.19 |
 | TS-8.01 | 2.7 | 2026-12-28 | docs/PRIVACY_POLICY.md | Video requests are stored at Google until the clip is here |
 | TS-6.10 | 2.4 | 2026-12-27 | docs/RELEASE_TRUST_PROMOTION_GATE.md | Phase 9: evidence with every release |
 | TS-7.09 | 1.0 | 2026-12-27 | docs/OUTSIDE_PROOF.md | Phase 9: evidence with every release, and what needs people |

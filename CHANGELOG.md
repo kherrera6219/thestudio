@@ -11,6 +11,18 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### A plan to fix rejected clips, and a draft to watch at any time (2026-12-28)
+
+- **When clips are rejected, the page shows a plan before anything is paid:** which shots Carry on films again, what the reviewer found, what the new take is told, the price of each and of all together, and a cap that fits when the one there is does not.
+- **You can watch an unfinished film.** The clips there are, rejected ones too, are joined into one draft after every run that stops, or on request. It costs nothing and is no finished film: it can't be approved or delivered.
+- **The quality agents check clips side by side, then watch the draft together and compare notes.** Up to four clips are reviewed at once. After that one review looks at the whole draft, with the notes on cut and sound, for what differs between shots, and words the fixes so that the new clips fit each other. This takes two more AI calls in each round with a failed clip.
+- **Any agent can watch what was filmed when its job needs it,** such as the Director reading your notes. An agent asks for a shot, the draft or the film; it pays for one more AI call only then.
+- **One clip is filmed first.** When nothing is filmed yet and there are three shots or more, the first clip is made alone and its shape is measured before the others are ordered.
+- **The first price expects as many shots as a short film really has.** A 15-second film is priced with 7 shots instead of 2. The paid smoke test makes a 12-second film now, so that it stays under its $6 cap.
+- **The sound of the clips is brought to one level,** by at most 6 dB, with a very short fade at each cut.
+- The page says when nobody checked a reference picture because the Art Reviewer did not answer. While a run goes on, Progress no longer shows what an earlier run said.
+- New routes: `POST /v1/productions/{production_id}/draft` and `POST /v1/productions/{production_id}/fix-plan`.
+
 ### Updates of an app that has been used (2026-12-28)
 
 - **Fixed: an update of an app that had been used could stop with "exit code 2".** The console's web server kept pages in the program folder, some with paths longer than the 260 characters that the Windows installer can delete, so the old version could not be removed. Found at the first update on a real PC, where no data was lost. The new version keeps these pages in memory, and its installer clears those of the older version first. The uninstaller does the same.

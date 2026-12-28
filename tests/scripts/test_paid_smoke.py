@@ -27,7 +27,7 @@ RATES = {
     "sfx_per_second": 0.009,
 }
 CLIP = {"asset_id": "a1", "kind": "video", "role": "clip", "shot_id": "s1", "provider": "gemini"}
-MASTER = {"asset_id": "m1", "kind": "master", "provider": "render-worker", "duration_s": 15.0}
+MASTER = {"asset_id": "m1", "kind": "master", "provider": "render-worker", "duration_s": 12.0}
 
 
 class Gateway:
@@ -45,7 +45,7 @@ class Gateway:
             "producer": {
                 "source": "model",
                 "brief_issues": [],
-                "brief": {"target_runtime_s": 15},
+                "brief": {"target_runtime_s": 12},
                 "estimate": {"total_usd": 4.66},
             },
             "rights-review": {"clear": True},
@@ -124,7 +124,7 @@ def test_a_good_run_makes_one_film_and_accounts_for_every_dollar(
         *("productions", "producer", "rights-review", "lock-brief", "script", "produce"),
     ]
     assert report["estimates_usd"] == {
-        "before the first call": 4.66,
+        "before the first call": 5.19,
         "brief": 4.66,
         "shot list": 4.9,
     }
@@ -135,7 +135,7 @@ def test_a_good_run_makes_one_film_and_accounts_for_every_dollar(
     ]
     assert (tmp_path / "master.mp4").read_bytes() == b"film"
     printed = capsys.readouterr().out
-    assert "Estimate (before the first call): $4.66. Cap: $6.00." in printed
+    assert "Estimate (before the first call): $5.19. Cap: $6.00." in printed
     assert "**Actual: $3.50**" in (tmp_path / "spend-report.md").read_text()
 
 

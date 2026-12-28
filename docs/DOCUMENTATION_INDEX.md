@@ -50,7 +50,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.7 | 2026-12-26 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.9 | 2026-12-26 | Canonical |
-| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.17 | 2026-12-26 | Canonical |
+| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.18 | 2026-12-28 | Canonical |
 | TS-0.10 | [Changelog](../CHANGELOG.md) | 2.25 | 2026-12-26 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
@@ -88,7 +88,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-3.01 | [API Integration Guide](API_INTEGRATION_GUIDE.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-3.02 | [API Reference](api/README.md) | 2.3 | 2026-12-26 | Canonical |
-| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.14 | 2026-12-26 | Canonical |
+| TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.15 | 2026-12-28 | Canonical |
 | TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 3.2 | 2026-12-26 | Canonical |
 | TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.5 | 2026-12-26 | Canonical |
 | TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.3 | 2026-12-26 | Canonical |
@@ -125,7 +125,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-5.08 | [Incident Runbook — Protocol Bus](runbooks/protocol_bus_incident_runbook.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-5.09 | [Qualification Matrix Runbook](runbooks/qualification_matrix_runbook.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-5.10 | [C2PA signer](../deploy/c2pa/README.md) | 2.2 | 2026-12-25 | Canonical |
-| TS-5.11 | [Paid Smoke Runbook](runbooks/paid_smoke_runbook.md) | 2.0 | 2026-12-26 | Canonical |
+| TS-5.11 | [Paid Smoke Runbook](runbooks/paid_smoke_runbook.md) | 2.1 | 2026-12-28 | Canonical |
 
 ### 6. Development and quality
 
@@ -135,7 +135,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-6.02 | [AGENTS.md — theStudio](../AGENTS.md) | 2.16 | 2026-12-26 | Canonical |
 | TS-6.03 | [Developer Guide](DEVELOPER_GUIDE.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-6.04 | [Developer Onboarding Guide](DEVELOPER_ONBOARDING_GUIDE.md) | 2.2 | 2026-12-26 | Canonical |
-| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.9 | 2026-12-26 | Canonical |
+| TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.10 | 2026-12-28 | Canonical |
 | TS-6.06 | [Documentation Standards](DOCUMENTATION_STANDARDS.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-6.07 | [Diagram Standards](DIAGRAM_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.08 | [Definition of Done — theStudio](codex/DEFINITION_OF_DONE.md) | 2.1 | 2026-12-26 | Canonical |

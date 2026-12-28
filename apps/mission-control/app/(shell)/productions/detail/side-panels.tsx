@@ -9,6 +9,7 @@ import {
   getStudioCreativeRecord,
   studioExportUrl,
   type StudioProductionDetail,
+  type StudioRunningJob,
   type StudioRunState,
   type StudioStatusSheet,
   trashStudioProduction,
@@ -37,21 +38,36 @@ export function CostPanel({ production }: { production: StudioProductionDetail }
   );
 }
 
-export function RunPanel({ run }: { run: StudioRunState }) {
+/** How a step stands. While a run goes on, what an earlier run said about it is old. */
+function stepWords(status: string | undefined, at: string | undefined, since: string | null): string {
+  if (since && (!at || at < since)) return "Not done yet";
+  return status ? plainName(status) : "Not started";
+}
+
+export function RunPanel({ run, job }: { run: StudioRunState; job: StudioRunningJob | null }) {
+  const { pipeline, qc, render } = run;
   const steps = [
-    { label: "Filming", report: run.pipeline },
-    { label: "Quality check", report: run.qc },
-    { label: "Edit and render", report: run.render },
+    // The status of the pipeline is the one of the whole run.
+    { label: "Filming", report: pipeline, status: pipeline.shoot?.status ?? pipeline.status, at: pipeline.finished_at },
+    { label: "Quality check", report: qc, status: qc.status, at: qc.reviewed_at },
+    { label: "Edit and render", report: render, status: render.status, at: render.rendered_at },
   ];
+  const since = run.running ? (job?.started_at ?? null) : null;
   // One failure is often in the report of its own step and in the one of the whole run.
   const failure = run.running ? undefined : steps.find(({ report }) => report.status === "failed" && report.error)?.report;
   return (
     <Panel title="Progress">
       <dl className="brief-list" aria-live="polite">
-        {steps.map(({ label, report: { status } }) => (
+        {since && job?.step && (
+          <div>
+            <dt>Now</dt>
+            <dd>{plainName(job.step)}</dd>
+          </div>
+        )}
+        {steps.map(({ label, status, at }) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{status ? plainName(status) : "Not started"}</dd>
+            <dd>{stepWords(status, at, since)}</dd>
           </div>
         ))}
       </dl>

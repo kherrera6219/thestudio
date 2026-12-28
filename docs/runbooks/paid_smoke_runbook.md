@@ -1,15 +1,15 @@
 # Paid Smoke Runbook
 
 Document number: TS-5.11
-Document version: 2.0
-Last updated: 2026-12-26
+Document version: 2.1
+Last updated: 2026-12-28
 Status: Canonical
 Audience: The owner
 
-The paid smoke makes one real 15-second film with the real AI providers and shows what it
+The paid smoke makes one real 12-second film with the real AI providers and shows what it
 cost. It proves what the free tests can't: that the keys, the models and the prices work.
 
-**It spends real money: $6 at most by the studio's own caps, about $4.66 by its estimate.**
+**It spends real money: $6 at most by the studio's own caps, about $5.19 by its estimate.**
 It has not been run yet. Nothing starts it except a person: no push, pull request or timer.
 
 ## Once, before the first run
@@ -61,7 +61,7 @@ days, has `master.mp4`, `spend-report.md` and `spend-report.json`.
 - **Items**: each picture, clip, voice line, music cue and effect with its provider, model
   and cost. Text calls are one line, because the studio records them as money only.
 
-Green means that a finished film of about 15 seconds came out for $6 or less. Watch it
+Green means that a finished film of about 12 seconds came out for $6 or less. Watch it
 yourself: the smoke can't judge whether it is good, and it does not approve or deliver it.
 
 ## When it is red

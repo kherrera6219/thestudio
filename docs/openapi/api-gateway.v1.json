@@ -2847,6 +2847,52 @@
         "title": "CrewWork",
         "type": "object"
       },
+      "DailiesReport": {
+        "description": "What the reviewers agreed on when they watched the draft together.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "between_shots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Between Shots",
+            "type": "array"
+          },
+          "draft_asset_id": {
+            "title": "Draft Asset Id",
+            "type": "string"
+          },
+          "film_notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Film Notes",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "description": "`compared` or `not_compared`.",
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "title": "DailiesReport",
+        "type": "object"
+      },
       "DataSystem": {
         "properties": {
           "name": {
@@ -3345,6 +3391,56 @@
         "title": "Disclosure",
         "type": "object"
       },
+      "Draft": {
+        "description": "The clips there are, joined into one video to watch. Not a finished cut.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "missing": {
+            "description": "Shots with nothing to show yet.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "parts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "rejected": {
+            "description": "Shots in it whose clip failed review.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
+          "stills": {
+            "description": "Shots shown as their storyboard picture.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Stills",
+            "type": "array"
+          }
+        },
+        "title": "Draft",
+        "type": "object"
+      },
       "EarlierPicture": {
         "properties": {
           "asset_id": {
@@ -3552,6 +3648,101 @@
           }
         },
         "title": "FinalReview",
+        "type": "object"
+      },
+      "FixPlan": {
+        "properties": {
+          "between_shots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Between Shots",
+            "type": "array"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Draft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "film_notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Film Notes",
+            "type": "array"
+          },
+          "left_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Usd"
+          },
+          "monthly_left_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Left Usd"
+          },
+          "production_id": {
+            "title": "Production Id",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedShot"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "suggested_cap_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the plan fits under the cap there is.",
+            "title": "Suggested Cap Usd"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "production_id",
+          "shots",
+          "total_usd",
+          "left_usd",
+          "monthly_left_usd",
+          "suggested_cap_usd",
+          "summary",
+          "between_shots",
+          "film_notes",
+          "draft"
+        ],
+        "title": "FixPlan",
         "type": "object"
       },
       "GatewayHealth": {
@@ -5079,6 +5270,51 @@
         "title": "PlanBeat",
         "type": "object"
       },
+      "PlannedShot": {
+        "description": "A shot that carrying on films.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fix": {
+            "description": "What the new take is told.",
+            "title": "Fix",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "reason": {
+            "description": "`review`, `shape`, `refused`, or `new` for one never filmed.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "usd": {
+            "description": "With its sound, rights check and review.",
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "shot_id",
+          "description",
+          "reason",
+          "issues",
+          "fix",
+          "usd"
+        ],
+        "title": "PlannedShot",
+        "type": "object"
+      },
       "ProduceBody": {
         "properties": {
           "film_without": {
@@ -5862,8 +6098,14 @@
               }
             ]
           },
+          "dailies": {
+            "$ref": "#/components/schemas/DailiesReport"
+          },
           "direction": {
             "$ref": "#/components/schemas/Direction"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/Draft"
           },
           "estimate_approval": {
             "additionalProperties": true,
@@ -14135,6 +14377,145 @@
         ]
       }
     },
+    "/v1/productions/{production_id}/draft": {
+      "post": {
+        "description": "Join the clips there are, rejected ones too, into one video to watch. Costs nothing.",
+        "operationId": "draft_v1_productions__production_id__draft_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "description": "One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "`respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes.",
+            "in": "header",
+            "name": "Prefer",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Missing or invalid X-API-Key header."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "API key lacks the required role for this operation."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Draft",
+        "tags": [
+          "productions"
+        ]
+      }
+    },
     "/v1/productions/{production_id}/export": {
       "get": {
         "description": "The film with its script, records and costs as one zip, made while it is sent.",
@@ -14241,6 +14622,136 @@
           }
         ],
         "summary": "Export Production",
+        "tags": [
+          "productions"
+        ]
+      }
+    },
+    "/v1/productions/{production_id}/fix-plan": {
+      "post": {
+        "description": "What carrying on films, why, and what it costs. Changes and pays nothing.",
+        "operationId": "fix_plan_v1_productions__production_id__fix_plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "description": "One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaultBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Missing or invalid X-API-Key header."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "API key lacks the required role for this operation."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Fix Plan",
         "tags": [
           "productions"
         ]

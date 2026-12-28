@@ -52,6 +52,10 @@ class CostEstimate:
 
 # Planning assumptions for an estimate made before a shot list exists.
 SHOT_SECONDS = 6.0  # typical generated clip length
+# Short films are cut much faster: the first real one had 7 shots in 15 seconds.
+SHORT_FILM_SECONDS = 30.0
+SHORT_SHOT_SECONDS = 2.2
+LONG_FILM_SECONDS = 90.0  # from here on shots have their typical length
 DIALOGUE_SHARE = 0.5  # share of runtime with voice
 REFERENCE_IMAGES_PER_CHARACTER = 3  # front, side and expression sheet
 REFERENCE_IMAGES_PER_LOCATION = 2
@@ -65,6 +69,13 @@ def billed_clip_seconds(duration_s: float) -> float:
     """The seconds the default video model bills for one shot's clip."""
     wanted = math.ceil(max(0.0, float(duration_s or 0)))
     return float(min(MAX_CLIP_SECONDS, max(MIN_CLIP_SECONDS, wanted)))
+
+
+def expected_shot_seconds(runtime_s: float) -> float:
+    """How long the shots of a film this long are, on average."""
+    way = (runtime_s - SHORT_FILM_SECONDS) / (LONG_FILM_SECONDS - SHORT_FILM_SECONDS)
+    share = min(1.0, max(0.0, way))
+    return SHORT_SHOT_SECONDS + share * (SHOT_SECONDS - SHORT_SHOT_SECONDS)
 
 
 def _music_cost(runtime_s: float, rates: Rates) -> float:
@@ -88,13 +99,15 @@ def estimate_from_runtime(
     stops for approval if that exceeds the cap.
     """
     runtime = max(0.0, float(target_runtime_s))
-    shots = max(1, round(runtime / SHOT_SECONDS)) if runtime else 0
+    shot_s = expected_shot_seconds(runtime)
+    shots = max(1, round(runtime / shot_s)) if runtime else 0
     references = (
         max(0, characters) * REFERENCE_IMAGES_PER_CHARACTER
         + max(0, locations) * REFERENCE_IMAGES_PER_LOCATION
     )
     # Shots seldom end on a whole second, so about half a second per clip is cut away.
-    video_s = runtime + shots * 0.5
+    # A short shot is billed as the shortest clip the model makes.
+    video_s = shots * max(float(MIN_CLIP_SECONDS), shot_s + 0.5) if shots else 0.0
     lines = {
         "video": video_s * rates.video_per_second * rates.retake_factor,
         "reference_images": references * rates.image_per_item,

@@ -25,6 +25,7 @@ shoot_plan = importlib.import_module("orchestrator.studio.shoot")
 shots_mod = importlib.import_module("orchestrator.studio.shots")
 brief_mod = importlib.import_module("orchestrator.studio.brief")
 sp = importlib.import_module("orchestrator.storage_productions")
+storage_assets = importlib.import_module("orchestrator.storage_assets")
 storage_takes = importlib.import_module("orchestrator.storage_takes")
 storage_shots = importlib.import_module("orchestrator.storage_shots")
 studio_qc = importlib.import_module("orchestrator.studio_qc")
@@ -306,9 +307,10 @@ class _Studio:
         self.verdicts = verdicts or {}
         self.reviews: dict[str, int] = {}
         self.renders = 0
+        self.specs: list[dict] = []
 
     async def keyframes(self, payload):
-        assert payload["data"] and payload["count"] in (3, 12)
+        assert payload["data"] and payload["count"] in (1, 3, 8, 12)
         return {
             "frames": [{"at_s": 1.0, "mime_type": "image/jpeg", "b64": "AAAA"}],
             "measurements": {"has_audio": True},
@@ -317,6 +319,7 @@ class _Studio:
     async def render(self, payload):
         self.renders += 1
         spec = payload["spec"]
+        self.specs.append(spec)
         return {
             "master_b64": base64.b64encode(b"....ftypmaster").decode(),
             "captions_srt": "",
@@ -392,14 +395,16 @@ def test_one_unreadable_clip_does_not_stop_the_review(db, storage, monkeypatch) 
     registry = _registry(_Provider())
     asyncio.run(studio_qc.studio_shoot.run_shoot(None, pid, {}, registry=registry))
     read = studio.keyframes
-    answers: list[Exception | None] = [
-        None,
-        render_client.UnreadableMedia("no picture"),
-        render_client.RenderFailed("render worker answered 504"),
-    ]
+    clips = {
+        a["shot_id"]: a["asset_id"] for a in storage_assets.list_assets(None, pid, kind="video")
+    }
+    broken = {
+        clips["s1"]: render_client.UnreadableMedia("no picture"),
+        clips["s2"]: render_client.RenderFailed("render worker answered 504"),
+    }
 
     async def keyframes(payload):
-        if answers and (error := answers.pop(0)):
+        if error := broken.get(payload["name"].rsplit(".", 1)[0]):
             raise error
         return await read(payload)
 
@@ -460,7 +465,8 @@ def test_production_run_end_to_end(db, storage, monkeypatch) -> None:
     )
     assert report["status"] == "in_review", report
     assert report["shoot"]["shots_generated"] == 4 and report["qc"]["redos"] == {"s0": 1}
-    assert report["render"]["masters"][0]["passed"] and studio.renders == 1
+    assert report["render"]["masters"][0]["passed"]
+    assert studio.renders == 2  # the draft that the reviewers watched, and the film
     production = sp.get_production(None, pid)
     assert production["status"] == "in_review"
     assert production["metadata"]["pipeline"]["status"] == "in_review"
@@ -473,7 +479,9 @@ def test_production_run_stops_for_people(db, storage, monkeypatch) -> None:
     report = asyncio.run(
         studio_qc.run_production(None, pid, {}, registry=_registry(_Provider()), client=studio)
     )
-    assert report["status"] == "needs_decision" and studio.renders == 0
+    assert report["status"] == "needs_decision"
+    assert studio.renders == 1  # only the draft; no film
+    assert sp.get_production(None, pid)["metadata"]["draft"]["rejected"] == ["s1"]
     capped = _locked(db, cap=1.0)
     stopped = asyncio.run(
         studio_qc.run_production(None, capped, {}, registry=_registry(_Provider()), client=studio)

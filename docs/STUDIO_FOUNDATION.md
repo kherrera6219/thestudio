@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.17
-Last updated: 2026-12-26
+Document version: 2.18
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -281,6 +281,15 @@ returns the master, its SRT captions and its measurements.
 
 ## Creative QC and the production run (build-out PR 8, Milestone 1)
 
+- **Dailies** (`studio/dailies.py`, `studio_dailies.py`): up to four clips are reviewed at
+  once. If any fails, every clip there is, rejected ones too, is joined into a draft (a
+  `video` asset with the role `draft`, never a master). The Mix Reviewer and Creative QC look
+  at it as a whole and agree on one fix per failed shot. `studio_fix_plan.py` prices what
+  carrying on would film.
+- **Watching** (`studio_viewing.py`): an agent whose task holds no pictures may answer
+  `{"watch": [...]}` with shot ids, `draft` or `film`; it then gets its task again with frames.
+- **Pilot** (`studio_takes.py`): a film without any clip starts with its first shot alone, and
+  its shape is measured before the other shots are ordered.
 - **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker samples three
   keyframes per clip (`POST /keyframes`), and the Creative QC role reviews them with the
   brief, the shot and up to three character and location references inline. It scores

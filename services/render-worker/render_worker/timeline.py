@@ -7,6 +7,7 @@ The graph:
 - every clip is trimmed to its slot, scaled to cover the frame, cropped to the
   exact size, set to the master's frame rate and given an audio track (silence
   when the clip has none), then all clips are concatenated in order;
+- the clips' own sound is brought to one level, with a very short fade at each cut;
 - stills (a missing shot's storyboard frame) are looped for their slot;
 - voice lines and sound effects are delayed to their start time, music is
   repeated if it is short and trimmed to the cut,
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
+from statistics import median
 from typing import Any
 
 from .color import NO_SHIFT, Shift
@@ -35,6 +37,12 @@ MIN_SLOT_S = 0.2
 # YouTube asks for 384 kbit/s stereo; FFmpeg's AAC encoder gains nothing past 320.
 AUDIO_BITRATE = "320k"
 LOUDNESS_RANGE = 11
+# Sound rises and falls this fast at a cut, so that no cut clicks.
+CUT_FADE_S = 0.03
+# Clips are moved toward the middle one by at most this much: a quiet scene stays quiet.
+MAX_LEVEL_DB = 6.0
+# Below this a clip is as good as silent, and lifting it would only lift its noise.
+QUIET_LUFS = -45.0
 
 
 class SpecError(ValueError):
@@ -51,6 +59,8 @@ class Clip:
     # Clips with the same non-empty value are color matched to each other.
     look_group: str = ""
     shift: Shift = NO_SHIFT
+    # Brings the clip's sound to the level of the others; 0 leaves it as it is.
+    gain_db: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -318,12 +328,39 @@ def is_silent(spec: RenderSpec) -> bool:
     )
 
 
+def level_clips(spec: RenderSpec, loudness: dict[int, float]) -> RenderSpec:
+    """Bring the clips' own sound to one level. ``loudness`` is what was measured, by index.
+
+    Each clip is made by itself, so one can be twice as loud as the next. The middle one
+    sets the level; the whole film gets its loudness later.
+    """
+    heard = {n: value for n, value in loudness.items() if value > QUIET_LUFS}
+    if len(heard) < 2:
+        return spec
+    level = median(heard.values())
+    return replace(
+        spec,
+        clips=tuple(
+            replace(
+                clip,
+                gain_db=round(max(-MAX_LEVEL_DB, min(MAX_LEVEL_DB, level - heard[n])), 1),
+            )
+            if n in heard
+            else clip
+            for n, clip in enumerate(spec.clips)
+        ),
+    )
+
+
 def _clip_sound(clip: Clip, src: int, n: int) -> str:
     if clip.has_audio and not clip.still:
+        gain = f"volume={clip.gain_db:g}dB," if clip.gain_db else ""
+        fade_out = max(0.0, clip.duration_s - CUT_FADE_S)
         return (
             f"[{src}:a]atrim=start={clip.in_s:.3f}:duration={clip.duration_s:.3f},"
-            f"asetpts=PTS-STARTPTS,aresample={SAMPLE_RATE},"
-            f"aformat=channel_layouts=stereo,apad=whole_dur={clip.duration_s:.3f}[a{n}]"
+            f"asetpts=PTS-STARTPTS,aresample={SAMPLE_RATE},{gain}"
+            f"aformat=channel_layouts=stereo,apad=whole_dur={clip.duration_s:.3f},"
+            f"afade=t=in:d={CUT_FADE_S:g},afade=t=out:st={fade_out:.3f}:d={CUT_FADE_S:g}[a{n}]"
         )
     return f"anullsrc=r={SAMPLE_RATE}:cl=stereo,atrim=duration={clip.duration_s:.3f}[a{n}]"
 

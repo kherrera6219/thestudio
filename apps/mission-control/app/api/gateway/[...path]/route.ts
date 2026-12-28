@@ -41,7 +41,7 @@ function targetUrl(segments: string[], requestUrl: string): string {
   return target.toString();
 }
 
-const STUDIO_VAULT_STEPS = new Set(["producer", "rights-review", "script", "produce", "changes", "apply-changes"]);
+const STUDIO_VAULT_STEPS = new Set(["producer", "rights-review", "script", "produce", "fix-plan", "changes", "apply-changes"]);
 
 /** Production steps that call models and so need the operator's provider keys. */
 function isStudioVaultRoute(path: string[]): boolean {

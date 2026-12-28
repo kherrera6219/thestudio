@@ -240,6 +240,15 @@ def _creative_qc(_prompt: str) -> dict[str, Any]:
     return {"scores": scores, "issues": [], "fix": "", "verdict": "pass"}
 
 
+def _compare_notes(_prompt: str) -> dict[str, Any]:
+    """The reviewers agree with each other, so their own fixes stand."""
+    return {
+        "summary": "Every clip was compared with the others. The pictures are test patterns.",
+        "between_shots": [],
+        "fixes": [],
+    }
+
+
 def _mix_review(_prompt: str) -> dict[str, Any]:
     return {"scores": {"edit": 8, "captions": 8}, "notes": []}
 
@@ -310,6 +319,7 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio prompt rewrite": ("STUDIO-14-DP", _rewrite),
     "studio art review": ("STUDIO-10-ART-REVIEWER", _art_review),
     "studio creative qc": ("STUDIO-36-CREATIVE-QC", _creative_qc),
+    "studio compare notes": ("STUDIO-36-CREATIVE-QC", _compare_notes),
     "studio mix review": ("STUDIO-22-MIX-REVIEWER", _mix_review),
     "studio director review": ("STUDIO-02-DIRECTOR", _final_review),
     "studio change plan": ("STUDIO-02-DIRECTOR", _change_plan),

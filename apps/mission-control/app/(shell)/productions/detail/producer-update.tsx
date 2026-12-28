@@ -11,6 +11,7 @@ import {
 import { formatDateTime } from "../../../lib/format";
 import { producerUpdate, scriptStatus } from "../../../lib/producer";
 import { usd } from "../../../lib/studio";
+import { FixPlan, useFixPlan } from "./fix-plan";
 import { JobProgress } from "./job-progress";
 import { type Produce, referenceName, RejectedReferences } from "./rejected-references";
 import { ChatTranscript, ProducerMessage } from "./producer-chat";
@@ -22,12 +23,12 @@ const SCRIPT_DECISIONS: Record<string, string> = {
   rights_blocked: "The rights check flagged the script. Rewrite it before we shoot.",
 };
 
-
 /** After the brief is locked, the Producer says where things are and what to press next. */
 export function ProducerUpdate({
   production,
   busy,
   situation,
+  unchecked = [],
   cap,
   onCapChange,
   onScript,
@@ -38,6 +39,8 @@ export function ProducerUpdate({
   production: StudioProductionDetail;
   busy: string | null;
   situation: Situation;
+  /** Reference pictures no model has looked at. */
+  unchecked?: string[];
   cap: string;
   onCapChange: (value: string) => void;
   onScript: () => void;
@@ -47,7 +50,10 @@ export function ProducerUpdate({
   onStop: () => unknown;
 }) {
   const { status } = production;
-  const { running, stoppedBy } = situation;
+  const carryOn = canCarryOn(production, situation);
+  const next = useFixPlan(production.production_id, production.updated_at, carryOn && situation.refusal === null);
+  const newCap = next.plan?.suggested_cap_usd ?? null;
+  const raiseCap = canRaiseCap(production, situation) || newCap !== null;
   const shots = production.scenes.reduce((count, scene) => count + scene.shots.length, 0);
 
   return (
@@ -60,48 +66,76 @@ export function ProducerUpdate({
           <ScriptStep production={production} busy={busy} shots={shots} onScript={onScript} onProduce={onProduce} />
         )}
         <LastRun production={production} situation={situation} />
-        {canRaiseCap(production, situation) && (
-          <CapField
+        {status === "in_production" && unchecked.length > 0 && <UncheckedPictures subjects={unchecked} />}
+        <FixPlan {...next} />
+        {raiseCap && (
+          <CapStep
+            production={production}
             cap={cap}
-            above={stoppedBy ? (production.cost_cap_usd ?? 0) : 0}
-            label={stoppedBy ? "Raise the cap" : "Approve estimate"}
+            suggested={newCap}
             busy={busy}
             onCapChange={onCapChange}
             onApprove={onApprove}
           />
         )}
         <References productionId={production.production_id} situation={situation} busy={busy} onProduce={onProduce} />
-        {canCarryOn(production, situation) && (
-          <div className="inline-actions">
-            <button
-              type="button"
-              className={situation.refusal ? "secondary-button" : "primary-button"}
-              disabled={busy !== null}
-              onClick={() => onProduce()}
-            >
-              {carryOnWords(busy, situation.refusal)}
-            </button>
-          </div>
-        )}
-        {(running || production.running_job) && (
-          <StopRun
-            productionId={production.production_id}
-            job={production.running_job ?? null}
-            kind={production.running_job?.kind}
-            onChange={onStop}
-          />
-        )}
-        {canScreen(status, situation) && (
-          <div className="inline-actions">
-            <Link href="/screening" className="primary-button shell-link-button">
-              Open the screening room
-            </Link>
-          </div>
-        )}
+        {carryOn && <CarryOn busy={busy} refusal={situation.refusal} onProduce={onProduce} />}
+        <RunOrScreen production={production} situation={situation} onStop={onStop} />
       </ProducerMessage>
 
       <BriefHistory production={production} />
     </section>
+  );
+}
+
+function CarryOn({ busy, refusal, onProduce }: { busy: string | null; refusal: string | null; onProduce: Produce }) {
+  return (
+    <div className="inline-actions">
+      <button
+        type="button"
+        className={refusal ? "secondary-button" : "primary-button"}
+        disabled={busy !== null}
+        onClick={() => onProduce()}
+      >
+        {carryOnWords(busy, refusal)}
+      </button>
+    </div>
+  );
+}
+
+/** Stop what runs, or watch what is finished. */
+function RunOrScreen({
+  production,
+  situation,
+  onStop,
+}: {
+  production: StudioProductionDetail;
+  situation: Situation;
+  onStop: () => unknown;
+}) {
+  const job = production.running_job ?? null;
+  return (
+    <>
+      {(situation.running || job) && (
+        <StopRun productionId={production.production_id} job={job} kind={job?.kind} onChange={onStop} />
+      )}
+      {canScreen(production.status, situation) && (
+        <div className="inline-actions">
+          <Link href="/screening" className="primary-button shell-link-button">
+            Open the screening room
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}
+
+function UncheckedPictures({ subjects }: { subjects: string[] }) {
+  return (
+    <SystemMessage tone="warning" title="Nobody checked some reference pictures">
+      The Art Reviewer did not answer about {subjects.map(referenceName).join(", ")}, so the film uses the first picture
+      made. Look at it under Made so far: every shot copies it.
+    </SystemMessage>
   );
 }
 
@@ -249,10 +283,43 @@ function givenUp(orders: number): string {
   return ` ${jobs} given up and counted at the estimated price.`;
 }
 
+/** Approve the estimate, or raise the cap while filming, with a cap that fits the plan. */
+function CapStep({
+  production,
+  suggested,
+  ...field
+}: {
+  production: StudioProductionDetail;
+  cap: string;
+  suggested: number | null;
+  busy: string | null;
+  onCapChange: (value: string) => void;
+  onApprove: (capUsd: number) => void;
+}) {
+  const filming = production.status === "in_production";
+  return (
+    <>
+      {suggested !== null && (
+        <p>
+          The plan does not fit under the {usd(production.cost_cap_usd)} cap with room for a retake. A cap of{" "}
+          {usd(suggested)} does. The studio spends only what it needs, and stops at the cap you set.
+        </p>
+      )}
+      <CapField
+        {...field}
+        suggested={suggested}
+        above={filming ? (production.cost_cap_usd ?? 0) : 0}
+        label={filming ? "Raise the cap" : "Approve estimate"}
+      />
+    </>
+  );
+}
+
 function CapField({
   cap,
   above,
   label,
+  suggested,
   busy,
   onCapChange,
   onApprove,
@@ -261,6 +328,8 @@ function CapField({
   /** The new cap has to be higher than this. */
   above: number;
   label: string;
+  /** A cap that fits the plan, to take with one press. */
+  suggested: number | null;
   busy: string | null;
   onCapChange: (value: string) => void;
   onApprove: (capUsd: number) => void;
@@ -287,6 +356,19 @@ function CapField({
       >
         {label}
       </button>
+      {suggested !== null && (
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={busy !== null}
+          onClick={() => {
+            onCapChange(String(suggested));
+            onApprove(suggested);
+          }}
+        >
+          Raise it to {usd(suggested)}
+        </button>
+      )}
     </div>
   );
 }
