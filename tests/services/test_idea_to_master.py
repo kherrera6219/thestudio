@@ -247,9 +247,11 @@ def test_a_failed_shot_is_filmed_again(studio, monkeypatch) -> None:
     )
     assert studio.post("shoot", 202, wait=True)["status"] == "complete"
     report = studio.post("qc", 202, wait=True)
-    first = studio.shot_ids()[0]
-    assert report["status"] == "passed" and report["redos"] == {first: 1}
-    assert len(reviewed) == 4  # three shots, then the first one again
+    assert report["status"] == "passed"
+    # The shots are reviewed at once, so any of them can be the one that fails.
+    [(first, redos)] = report["redos"].items()
+    assert redos == 1 and first in studio.shot_ids()
+    assert len(reviewed) == 4  # three shots, then the failed one again
     takes = studio.get(f"shots/{first}/takes")["takes"]
     assert len(takes) == 2
     newest = max(takes, key=lambda t: t["take_number"])

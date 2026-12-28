@@ -210,7 +210,8 @@ def test_production_run_stops_when_narration_is_missing(db, storage, monkeypatch
             None, pid, {}, registry=_registry(_Provider(refuse=["Line 2"])), client=studio
         )
     )
-    assert report["status"] == "needs_decision" and studio.renders == 0, report
+    assert report["status"] == "needs_decision" and "render" not in report, report
+    assert studio.renders == 1, "only the draft to watch, no master"
     assert report["narration"]["lines_made"] == 2
     fixed = asyncio.run(
         studio_qc.run_production(None, pid, {}, registry=_registry(_Provider()), client=studio)

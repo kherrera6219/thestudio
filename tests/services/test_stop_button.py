@@ -236,7 +236,9 @@ def test_one_film_stopped_in_every_phase(studio, provider) -> None:
     assert _count("production_assets", "kind = 'master'") == 1
 
 
-def test_stop_now_gives_up_on_what_is_out(studio, provider) -> None:
+def test_stop_now_gives_up_on_what_is_out(studio, provider, monkeypatch) -> None:
+    monkeypatch.setattr(takes, "PILOT_FROM_SHOTS", 99)  # every clip is ordered at once
+
     async def test(desk: Desk) -> None:
         provider.hold(KIND.VIDEO)
         await desk.ask("POST", "produce", 202)
@@ -471,6 +473,7 @@ def test_a_stop_ends_the_wait_for_another_try(db, storage, monkeypatch) -> None:
 
     monkeypatch.setattr(llm, "_call_with_agent_system", agrees)
     monkeypatch.setattr(takes, "RETRY_PAUSE_S", 0.0)
+    monkeypatch.setattr(takes, "PILOT_FROM_SHOTS", 99)  # every clip is ordered at once
     pid = _locked(db)
     provider = _Provider()
     make, tried = provider.generate, []
