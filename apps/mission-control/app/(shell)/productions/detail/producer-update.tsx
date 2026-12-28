@@ -13,6 +13,7 @@ import {
 import { formatDateTime } from "../../../lib/format";
 import { plainName, producerUpdate, scriptStatus } from "../../../lib/producer";
 import { usd } from "../../../lib/studio";
+import { JobProgress } from "./job-progress";
 import { ChatTranscript, ProducerMessage } from "./producer-chat";
 import type { Situation } from "./situation";
 
@@ -59,6 +60,7 @@ export function ProducerUpdate({
       <ProducerMessage>
         <p aria-live="polite">{wordsFor(production, situation, shots)}</p>
 
+        {production.running_job && <JobProgress job={production.running_job} />}
         {status === "brief_locked" && (
           <ScriptStep production={production} busy={busy} shots={shots} onScript={onScript} onProduce={onProduce} />
         )}
@@ -169,7 +171,7 @@ function ScriptStep({
       <div className="inline-actions">
         {shots > 0 && (
           <button type="button" className="primary-button" disabled={busy !== null} onClick={() => onProduce()}>
-            {busy === "produce" ? "Starting..." : "Make it"}
+            {busy === "produce" ? "Starting..." : "Start filming"}
           </button>
         )}
         <button

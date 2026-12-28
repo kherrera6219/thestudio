@@ -44,11 +44,14 @@ The local console starts unlocked. `/unlock` only redirects to **Settings**.
 3. Talk it through. The Producer asks about the choices that matter, with a suggestion for
    each; pick one, type your own or click **You decide the rest**. The brief beside the
    conversation fills in as you talk.
-4. Click **Run rights check**, set the cap, and click **Lock brief and cap**.
+4. When the brief is complete, the Producer shows a button for each next step: **Next: check
+   the brief**, then **Next: lock it**. The same steps are in the **Brief** panel, where you can
+   also change the cap: **Run rights check** and **Lock brief and cap**.
 5. Click **Write script and storyboard**. Read the script and the shot board; use
    **Rewrite script** if needed. If the shot-list estimate is over the cap,
-   raise the cap and click **Approve estimate**. You can close the page while it writes.
-6. Click **Make it**. The Producer's message, **Progress** and **Cost** update as the studio
+   raise the cap and click **Approve estimate**. A bar shows about
+   how far it is and what is being done. You can close the page while it writes.
+6. Click **Start filming**. The Producer's message, **Progress** and **Cost** update as the studio
    works. **Stop** ends the run and keeps what is finished; **Carry on** makes the rest.
 7. Open **Screening**, play each master and click **Approve** or **Send back with notes**.
 

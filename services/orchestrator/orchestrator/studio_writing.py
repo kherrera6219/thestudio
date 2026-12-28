@@ -18,7 +18,7 @@ from typing import Any
 
 from . import studio_direction, studio_intake
 from .studio import direction as creative
-from .studio import episode, feature, rights
+from .studio import episode, feature, progress, rights
 from .studio import script as sc
 from .studio.brief import ProductionBrief, normalize_brief, screen_text_for_rights
 from .studio.production_records import ProductionError, parse_shot_plan
@@ -202,6 +202,29 @@ async def _review(brief: ProductionBrief, scenes: list[Scene]) -> sc.EditorRevie
     return sc.combine_review(rules, sc.parse_editor_response(parsed), used)
 
 
+def expected_calls(brief_dict: dict[str, Any], *, planned: bool) -> list[str]:
+    """The model calls that a script takes when the first draft is approved.
+
+    ``planned``: the creative plan is there already. Chapters are added once they are known.
+    """
+    brief, _issues = normalize_brief(brief_dict or {})
+    narrated = sc.is_narrated(brief)
+    calls = [] if planned else [progress.PLAN, progress.LOOK, progress.AUDIENCE]
+    if not planned:
+        calls += [progress.RESEARCH] if narrated else []
+        calls.append(progress.PLAN_RIGHTS)
+    if feature.uses_acts(brief):
+        calls.append(progress.ACTS)
+    elif episode.uses_chapters(brief):
+        calls.append(progress.CHAPTERS)
+    return [*calls, progress.WRITE, *_checks(brief), progress.SCRIPT_RIGHTS]
+
+
+def _checks(brief: ProductionBrief) -> list[str]:
+    """What follows each draft."""
+    return [progress.REVIEW, *([progress.FACTS] if sc.is_narrated(brief) else [])]
+
+
 async def write_script(
     brief_dict: dict[str, Any], direction: dict[str, Any] | None = None
 ) -> ScriptResult:
@@ -227,7 +250,12 @@ async def write_script(
         acts, outline_source = await _act_outline(brief, context)
     elif episode.uses_chapters(brief):
         outline, outline_source = await _outline(brief, context)
+    # One call for each chapter or sequence; a short is written in one.
+    writing = [progress.WRITE] * (sum(len(act.sequences) for act in acts) or len(outline) or 1)
+    progress.expect(*writing[1:])
     for _ in range(sc.MAX_REVISIONS + 1):
+        if drafts:
+            progress.expect(*writing, *_checks(brief), rewriting=True)
         if acts:
             scenes, source, writer_model = await _draft_feature(brief, acts, notes, context)
         elif outline:

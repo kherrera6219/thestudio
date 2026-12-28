@@ -58,7 +58,7 @@ The PostgreSQL and Redis TLS certificates are in its `tls` folder, passed to Com
 `FACTORY_POSTGRES_CERTS` and `FACTORY_REDIS_CERTS`, so nothing is written to the install
 folder. If the console page fails to load or crashes, the app records the incident in
 `Diagnostics\crash-report.json` and offers to reload.
-The embedded console server listens on `127.0.0.1:47731`.
+The embedded console server listens on `localhost:47731`.
 
 **Certificates.** They last 825 days and renew by themselves 60 days before the end
 (`electron/tls-renewal.ts`): five minutes after a start or within the hour, when no production is

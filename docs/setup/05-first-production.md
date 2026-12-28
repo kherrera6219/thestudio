@@ -83,13 +83,14 @@ whole flow, the render and the screening room without spending anything.
    before we can start** is gone.
 3. Click **Run rights check**. Everything must be generated: no real people, no real
    footage, no copyrighted characters, music or logos.
+   The Producer offers this and the next step as buttons in the conversation too.
 4. Set the production cap and click **Lock brief and cap**. The estimate and a suggested cap are shown next to it.
 5. Click **Write script and storyboard**. The **Creative plan** panel shows the Director's
    vision and the Production Designer's look. Read the script and the shot board. Use
    **Rewrite script** if it is not right.
 6. If the shot-list estimate is over the cap, the production waits: raise the cap and
    click **Approve estimate**, or rewrite for fewer shots.
-7. Click **Make it**. The studio makes the reference images first, and the Art Reviewer
+7. Click **Start filming**. The studio makes the reference images first, and the Art Reviewer
    checks them. If one is turned down twice, the run stops before any video and the page
    asks you to **Make new versions** or **Continue with these**. Then it generates the shots, runs Creative QC and redos, adds the
    sound pass, renders the masters and stops at the screening room. Spend is shown live.

@@ -16,7 +16,7 @@ from shared_runtime import config
 
 from . import job_stop, sample_mode, studio_context, studio_text_spend
 from .storage_spend import SpendRefused
-from .studio import activity, rights
+from .studio import activity, progress, rights
 from .studio import producer as prod
 from .studio.brief import normalize_brief, screen_brief_for_rights
 from .studio.cost import Rates
@@ -95,7 +95,10 @@ async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any
     llm = _delegation()
     recommendation = llm._agent_recommendation(agent_id)
     try:
-        with activity.working(STUDIO_ROSTER_BY_ID[agent_id].short_code):
+        with (
+            progress.part(call_context),
+            activity.working(STUDIO_ROSTER_BY_ID[agent_id].short_code),
+        ):
             async with studio_text_spend.counted(recommendation, prompt, purpose=call_context):
                 parsed, provider, model, _route = await llm._call_with_agent_system(
                     recommendation=recommendation,

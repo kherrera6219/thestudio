@@ -403,7 +403,7 @@ describe("changes from the notes", () => {
   it("stops the studio while it works on the changes", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const job = { kind: "changes", step: "filming the shots", started_at: AT, asked: { text: "", picked: false } };
+    const job = { kind: "changes", step: "filming the shots", started_at: AT, asked: { text: "", picked: false }, progress: null, crew: [] };
     const server = room("in_production", sentBack, {
       [`GET ${PATH}/changes`]: changes({ busy: "changes" }),
       [`POST ${PATH}/stop`]: { ...job, stop_requested_at: AT, stop_now: false, waiting_for: 1 },

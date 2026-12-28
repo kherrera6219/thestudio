@@ -72,7 +72,7 @@ export function BriefPanel({
 }
 
 const rightsOf = (production: StudioProductionDetail) =>
-  production.metadata.rights_review as RightsReview | undefined;
+  (production.metadata.rights_review ?? undefined) as RightsReview | undefined;
 
 function RightsFound({ review }: { review: RightsReview | undefined }) {
   if (!review) {
@@ -132,6 +132,15 @@ function RightsStep({
       )}
     </section>
   );
+}
+
+function lockHint(checked: boolean, capped: boolean): string {
+  if (!checked) {
+    return "Run the rights check first. Then you can lock the brief.";
+  }
+  return capped
+    ? "The studio stops and asks you before it goes over the cap. Locking opens the next step, the script."
+    : "Fill in a spend cap to lock the brief.";
 }
 
 function BudgetStep({
@@ -197,12 +206,15 @@ function BudgetStep({
       <button
         type="button"
         className="primary-button"
-        disabled={busy !== null || !capValid}
+        disabled={busy !== null || !rights || !capValid}
+        aria-describedby="lock-hint"
         onClick={() => onLock(capValue, note.trim())}
       >
         {busy === "lock" ? "Locking..." : "Lock brief and cap"}
       </button>
-      <p className="muted">The studio stops and asks you before it goes over the cap.</p>
+      <p id="lock-hint" className="muted">
+        {lockHint(rights !== undefined, capValid)}
+      </p>
     </section>
   );
 }

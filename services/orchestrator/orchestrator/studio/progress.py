@@ -1,0 +1,144 @@
+"""How far a script is, for the person who waits for it.
+
+A script is a handful of model calls, some of them minutes long, and their number grows with
+rewrites and chapters. Each kind of call has a usual length. The share that is done moves a
+little while a call runs, as far as its usual length allows, and never goes back: work that
+is added later only makes the rest of the way longer.
+
+This is a record of one process, like ``activity``. Nothing depends on it but the page.
+"""
+
+from __future__ import annotations
+
+import math
+import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any, Final
+
+from . import activity
+
+PLAN: Final[str] = "studio creative plan"
+LOOK: Final[str] = "studio style guide"
+AUDIENCE: Final[str] = "studio audience advice"
+RESEARCH: Final[str] = "studio research"
+PLAN_RIGHTS: Final[str] = "studio creative plan rights review"
+CHAPTERS: Final[str] = "studio episode outline"
+ACTS: Final[str] = "studio feature outline"
+WRITE: Final[str] = "studio script writing"
+REVIEW: Final[str] = "studio script review"
+FACTS: Final[str] = "studio fact check"
+SCRIPT_RIGHTS: Final[str] = "studio script rights review"
+
+# Call -> its usual seconds, and what it does in words that fit after "while". The seconds
+# are from the first real film; only their proportions matter.
+PARTS: Final[dict[str, tuple[float, str]]] = {
+    PLAN: (120, "planning the film"),
+    LOOK: (40, "choosing the look"),
+    AUDIENCE: (15, "thinking about the audience"),
+    RESEARCH: (60, "looking up the facts"),
+    PLAN_RIGHTS: (15, "checking the plan for real people and brands"),
+    CHAPTERS: (60, "outlining the chapters"),
+    ACTS: (60, "outlining the acts"),
+    WRITE: (120, "writing the script"),
+    REVIEW: (40, "reviewing the script"),
+    FACTS: (40, "checking the facts in the script"),
+    SCRIPT_RIGHTS: (15, "checking the script for real people and brands"),
+}
+REWRITING: Final[str] = "rewriting the script on the editor's notes"
+
+clock: Callable[[], float] = time.monotonic
+
+
+@dataclass(slots=True)
+class _Way:
+    """The way of one job. ``left`` is in usual seconds, without what is done."""
+
+    done: float = 0.0
+    left: float = 0.0
+    rewriting: bool = False
+    # Running calls: when each began, and its usual seconds.
+    open: dict[object, tuple[float, float]] = field(default_factory=dict)
+    since: str = ""
+    # The most that was ever said.
+    shown: float = 0.0
+
+    def share(self) -> float:
+        now = clock()
+        moved = sum(
+            usual * 0.9 * (1 - math.exp(-(now - began) / usual))
+            for began, usual in self.open.values()
+        )
+        share = self.done + (1 - self.done) * moved / max(self.left, moved, 1.0)
+        self.shown = max(self.shown, share)
+        return self.shown
+
+    def finish(self, usual: float) -> None:
+        """A call is over. One that nobody expected does not count."""
+        self.share()
+        if self.left > usual:
+            self.done += (1 - self.done) * usual / self.left
+            self.left -= usual
+
+
+_lock = threading.Lock()
+_ways: dict[str, _Way] = {}
+
+
+@contextmanager
+def measured(*parts: str) -> Iterator[None]:
+    """Measure the current production's job, which is expected to make these calls."""
+    pid = activity.current_production.get()
+    with _lock:
+        _ways[pid] = _Way(left=sum(PARTS[part][0] for part in parts))
+    try:
+        yield
+    finally:
+        with _lock:
+            _ways.pop(pid, None)
+
+
+def expect(*parts: str, rewriting: bool = False) -> None:
+    """There is more to do than was known at the start."""
+    with _lock:
+        if way := _ways.get(activity.current_production.get()):
+            way.left += sum(PARTS[part][0] for part in parts)
+            way.rewriting = way.rewriting or rewriting
+
+
+@contextmanager
+def part(call_context: str) -> Iterator[None]:
+    """One model call, when it is part of a measured job."""
+    pid = activity.current_production.get()
+    usual, words = PARTS.get(call_context, (0.0, ""))
+    with _lock:
+        way = _ways.get(pid) if words else None
+        if way is not None:
+            key = object()
+            way.open[key] = (clock(), usual)
+            way.since = datetime.now(UTC).isoformat()
+            if way.rewriting and call_context == WRITE:
+                words = REWRITING
+    if way is None:
+        yield
+        return
+    try:
+        with activity.saying(words):
+            yield
+    finally:
+        with _lock:
+            way.open.pop(key, None)
+            way.finish(usual)
+
+
+def of(production_id: str) -> dict[str, Any] | None:
+    """``percent`` done and ``since`` when the newest call runs; None when nothing is measured."""
+    with _lock:
+        way = _ways.get(production_id)
+        if way is None:
+            return None
+        # The end is said by the job itself.
+        return {"percent": min(99, int(way.share() * 100)), "since": way.since or None}

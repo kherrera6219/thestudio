@@ -338,7 +338,7 @@ returns the master, its SRT captions and its measurements.
   questions and what the brief still lacks; the brief; the rights check and an optional
   sign-off note; locking the brief with a spend cap; writing the script and storyboard;
   the shot board (scene, description, length, status, Creative QC verdict and score);
-  approving the estimate; starting the run ("Make it") and watching its progress every
+  approving the estimate; starting the run ("Start filming") and watching its progress every
   five seconds; a cost meter (estimate, cap, spent); and the asset library.
 - **Screening** gains a shot timeline under the player: a click on a shot seeks the cut.
 - **Settings** shows the media provider, its models, estimate rates, commercial-use terms

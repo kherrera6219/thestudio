@@ -11,6 +11,20 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### The next step is always in sight (2026-12-28)
+
+Found while a first real film was being made.
+
+- **The Producer shows a button for the next step** when the brief is complete: first the check for real people, brands and copyrighted work, then locking the brief with a spend cap. Before, those buttons were only at the bottom of the Brief panel.
+- **While the script is written, a bar shows about how far it is**, which agent is working on what, and what the others have finished, with the time each took. The list goes on during the shoot. It was one unchanging sentence for up to several minutes. The percentage is an estimate from the usual length of each AI call; it never goes back, and it slows down when the editor asks for a rewrite.
+- A line under **Brief, Script, Shoot, Screen, Delivered** says how to reach the next stage.
+- **Make it** is now called **Start filming**, and the Producer says that this is when most of the money is spent.
+- The lock button stays off until the rights check has run and a cap is filled in, and says so.
+- Fixed: after a change to the brief, the page still showed the old rights check as "Clear", and locking was refused.
+- Fixed: the desktop app tested its port on another address than the one it listens on.
+- Fixed: the studio set aside too little for an AI writing call before it made one, so a long answer could take a film a little over its cap. The first real plan cost $0.34 with $0.17 set aside. It now sets aside about twice that.
+- An installed app without the optional tracing service no longer logs a warning about it.
+
 ### Proof with every release (2026-12-27)
 
 - **Each release says what proves it:** `release-evidence-<version>.json` names, for each control, the checks that passed in that very run, and the fingerprint of every file and image. A missing or failed check stops the release. It replaces evidence that was written about theFactory.

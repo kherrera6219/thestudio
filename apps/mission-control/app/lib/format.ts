@@ -27,6 +27,12 @@ export function formatAge(value: string, now: number): string {
   return `${count} ${unit}${count === 1 ? "" : "s"} ago`;
 }
 
+/** How long something has taken: `2 min 5 s`. */
+export function formatElapsed(since: string, now: number): string {
+  const seconds = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
+
 /** A file size in the largest unit that keeps it readable, e.g. `1.4 GB`. */
 export function formatFileSize(bytes: number): string {
   const units = ["bytes", "KB", "MB", "GB", "TB"];

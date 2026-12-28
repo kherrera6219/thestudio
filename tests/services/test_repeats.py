@@ -185,6 +185,28 @@ async def _clear(pid: str) -> None:
     sp.update_production(None, pid, metadata={"rights_review": review.to_dict()})
 
 
+def test_a_changed_brief_needs_a_new_rights_check(client, db, monkeypatch) -> None:
+    async def same(**_kwargs: Any) -> Any:
+        return {"reply": "Yes.", "brief_updates": {"logline": "A boat"}}, "gemini", "m", "r"
+
+    monkeypatch.setattr(llm, "_call_with_agent_system", same)
+    pid = client.post(NEW, json={"title": "Once"}).json()["production_id"]
+    talk = f"{NEW}/{pid}/producer"
+
+    def checked() -> Any:
+        return sp.get_production(None, pid)["metadata"].get("rights_review")
+
+    assert client.post(talk, json={"message": "A boat"}, headers=_key()).status_code == 200
+    asyncio.run(_clear(pid))
+    # The same brief again: the check still holds.
+    assert client.post(talk, json={"message": "Hello"}, headers=_key()).status_code == 200
+    assert checked()["clear"] is True
+    brief = {**sp.get_production(None, pid)["brief"], "tone": "A real celebrity sails"}
+    sp.update_production(None, pid, brief=brief)
+    assert client.post(talk, json={"message": "Hello"}, headers=_key()).status_code == 200
+    assert checked() is None
+
+
 def test_the_second_waits_for_the_first(client, db, model) -> None:
     pid = client.post(NEW, json={"title": "Once"}).json()["production_id"]
     key, talk = _key(), f"{NEW}/{pid}/producer"

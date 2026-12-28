@@ -25,6 +25,7 @@ import { productionStatusLabel, productionStatusTone } from "../../../lib/studio
 import { AssetLibrary } from "./asset-library";
 import { BriefList, BriefPanel } from "./brief-panel";
 import { CreativePlan } from "./creative-plan";
+import { NextStep } from "./next-step";
 import { ProducerChat } from "./producer-chat";
 import { ProducerUpdate } from "./producer-update";
 import { ShotBoard } from "./shot-board";
@@ -122,6 +123,8 @@ type PartProps = {
 function Briefing({ state, production, act, busy, problem }: PartProps & { problem: StudioStepProblem | null }) {
   const { production_id: productionId } = production;
   const job = production.running_job ?? null;
+  const onRights = () => act("rights", () => reviewStudioRights(productionId));
+  const onLock = (capUsd: number, note: string) => act("lock", () => lockStudioBrief(productionId, capUsd, note));
   return (
     <>
       <div className="production-workspace draft">
@@ -132,14 +135,17 @@ function Briefing({ state, production, act, busy, problem }: PartProps & { probl
           problem={problem}
           disabled={busy !== null}
           onTurn={state.reload}
+          nextStep={
+            <NextStep production={production} busy={busy} cap={state.cap} onRights={onRights} onLock={onLock} />
+          }
         />
         <BriefPanel
           production={production}
           busy={busy}
           cap={state.cap}
           onCapChange={state.setCap}
-          onRights={() => act("rights", () => reviewStudioRights(productionId))}
-          onLock={(capUsd, note) => act("lock", () => lockStudioBrief(productionId, capUsd, note))}
+          onRights={onRights}
+          onLock={onLock}
           onStop={state.reload}
         />
       </div>

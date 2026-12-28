@@ -41,6 +41,8 @@ export const step = (kind: string, text = "", over: object = {}) => ({
   stop_requested_at: null,
   stop_now: false,
   waiting_for: 0,
+  progress: null,
+  crew: [],
   asked: { text, picked: false },
   ...over,
 });

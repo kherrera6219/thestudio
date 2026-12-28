@@ -240,7 +240,7 @@ describe("files and folders", () => {
 
   it("makes the second copy where the person chose, and lets a page name no folder", async () => {
     const shell = await installed();
-    await vi.waitFor(() => expect(shell.consoleWindow()).toBeDefined());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toMatch(/^http:/));
     const ask = (action: unknown) => shell.invoke(IPC_CHANNELS.BACKUP_SECOND_COPY, action);
     expect(await ask("status")).toMatchObject({ state: "none", folder: null });
     for (const action of ["constructor", "", { choose: "C:\\" }]) await expect(ask(action)).rejects.toThrow("unknown request");

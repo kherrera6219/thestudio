@@ -144,6 +144,22 @@ export function stageIndex(status: string): number {
   return ["draft", "brief_locked", "in_production", "in_review", "delivered"].indexOf(status);
 }
 
+/** What moves a production on to the next stage, for the people who look for it in the stage bar. */
+export function stageHint(status: string): string | null {
+  switch (status) {
+    case "draft":
+      return "To reach Script, finish the brief with the Producer, check it and lock it.";
+    case "brief_locked":
+      return "To reach Shoot, have the script written, read it and press Start filming.";
+    case "in_production":
+      return "Screen opens by itself when the cut is ready.";
+    case "in_review":
+      return "To reach Delivered, approve the cut in the screening room.";
+    default:
+      return null;
+  }
+}
+
 /** How the last script attempt ended, as stored on the production. */
 export function scriptStatus(metadata: Record<string, unknown>): string {
   const script = metadata.script as { status?: unknown } | null | undefined;
@@ -177,7 +193,7 @@ function whileWriting(budget: Budget, { stopping, writing, shots }: Progress): s
   if (shots === 0) {
     return `The brief is locked and I'll keep us under ${cap}. Next, the writers turn it into a script and a storyboard, and I'll bring you the shot list before anything is filmed.`;
   }
-  return `The script is in: ${shots} ${shots === 1 ? "shot" : "shots"}, about ${usd(budget.cost_estimate_usd)} against your ${cap} cap. Read it through below. If it feels right, say the word and we start shooting.`;
+  return `The script is in: ${shots} ${shots === 1 ? "shot" : "shots"}, about ${usd(budget.cost_estimate_usd)} against your ${cap} cap. Read it through below. If it feels right, press Start filming. That is when most of the money is spent.`;
 }
 
 function askForEyes(count: number): string {

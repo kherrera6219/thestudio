@@ -15,6 +15,10 @@ import { consoleLog, logLine, masker } from "./logs";
 import { secretValues } from "./redact";
 import { readBackendEnv } from "./secrets";
 
+// "localhost", not "127.0.0.1": the window's link checks only trust http://localhost. A port
+// is tried on the same name, because on Windows it can mean ::1.
+const SERVER_HOST = "localhost";
+
 let embeddedServerProcess: ChildProcess | null = null;
 
 // Electron previously loaded a static export (`out/index.html`), which
@@ -30,7 +34,7 @@ function findFreePort(): Promise<number> {
     const probe = createServer();
     probe.unref();
     probe.on("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
+    probe.listen(0, SERVER_HOST, () => {
       const address = probe.address();
       if (address && typeof address === "object") {
         const { port } = address;
@@ -47,7 +51,7 @@ function canListenOn(port: number): Promise<boolean> {
     const probe = createServer();
     probe.unref();
     probe.once("error", () => resolve(false));
-    probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+    probe.listen(port, SERVER_HOST, () => probe.close(() => resolve(true)));
   });
 }
 
@@ -131,9 +135,7 @@ export async function startEmbeddedServer(): Promise<string> {
       ...embeddedServerConfig(desktopAuthToken),
       MISSION_CONTROL_DESKTOP_TOKEN: desktopAuthToken,
       PORT: String(port),
-      // "localhost", not "127.0.0.1" -- matches the setWindowOpenHandler /
-      // will-navigate origin checks below, which only trust http://localhost.
-      HOSTNAME: "localhost",
+      HOSTNAME: SERVER_HOST,
       NODE_ENV: "production",
       // Runs the packaged Electron binary as a plain Node.js process -- no
       // separate Node.js installation required on the user's machine.

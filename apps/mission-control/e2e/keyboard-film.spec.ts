@@ -72,7 +72,7 @@ test("a film can be made from idea to delivery with the keyboard alone", async (
 
   await press(page, button("Write script and storyboard"));
   await expect(page.getByRole("cell", { name: "The boat on a gutter stream" })).toBeVisible();
-  await press(page, button("Make it"));
+  await press(page, button("Start filming"));
   await expect(page.getByText("In production", { exact: true })).toBeVisible();
 
   // Stop asks first; Escape says no, and the focus is back on Stop.

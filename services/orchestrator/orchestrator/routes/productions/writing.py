@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from ... import storage_assets, storage_shots, studio_direction, studio_intake, studio_writing
 from ... import storage_productions as sp
 from ...auth import AuthContext
-from ...studio import activity, rights
+from ...studio import activity, progress, rights
 from ...studio import script as sc
 from ...studio.direction import directed_brief
 from .._deps import MUTATION_AUTH_DEP
@@ -66,6 +66,13 @@ async def write_script(
     return await run_step(request, pid, "script", no_wait, write)
 
 
+def _stored_plan(current: dict[str, Any], digest: str) -> dict[str, Any] | None:
+    stored = (current.get("metadata") or {}).get("direction")
+    if isinstance(stored, dict) and stored.get("plan") and stored.get("brief_digest") == digest:
+        return stored
+    return None
+
+
 async def _creative_plan(
     request: Request,
     pid: str,
@@ -75,8 +82,7 @@ async def _creative_plan(
 ) -> dict[str, Any]:
     """The production's creative plan: the stored one, or a new one for this brief."""
     digest = rights.text_digest(brief_dict)
-    stored = (current.get("metadata") or {}).get("direction")
-    if isinstance(stored, dict) and stored.get("plan") and stored.get("brief_digest") == digest:
+    if stored := _stored_plan(current, digest):
         return stored
     series = str(brief_dict.get("series") or "")
     guide = await call(request, storage_assets.series_style_guide, series, pid) if series else None
@@ -89,6 +95,18 @@ async def _creative_plan(
 
 
 async def _write_script(
+    request: Request,
+    pid: str,
+    payload: ScriptRequest,
+    current: dict[str, Any],
+    brief_dict: dict[str, Any],
+) -> dict[str, Any]:
+    planned = _stored_plan(current, rights.text_digest(brief_dict)) is not None
+    with progress.measured(*studio_writing.expected_calls(brief_dict, planned=planned)):
+        return await _plan_and_write(request, pid, payload, current, brief_dict)
+
+
+async def _plan_and_write(
     request: Request,
     pid: str,
     payload: ScriptRequest,

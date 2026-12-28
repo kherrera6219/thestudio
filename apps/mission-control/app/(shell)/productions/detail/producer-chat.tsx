@@ -235,6 +235,7 @@ export function ProducerChat({
   problem,
   disabled,
   onTurn,
+  nextStep,
 }: {
   productionId: string;
   conversation: StudioProducerConversation;
@@ -245,6 +246,8 @@ export function ProducerChat({
   disabled: boolean;
   /** Called once a message is on its way, so the page can follow it. */
   onTurn: () => Promise<void>;
+  /** What to press when the conversation has nothing left to ask. */
+  nextStep?: React.ReactNode;
 }) {
   const chat = conversation.chat ?? [];
   const questions = conversation.questions ?? [];
@@ -267,6 +270,7 @@ export function ProducerChat({
             />
           </div>
         )}
+        {thinking === null && nextStep}
       </ChatLog>
 
       {job && (

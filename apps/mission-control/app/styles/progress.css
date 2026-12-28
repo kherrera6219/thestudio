@@ -1,0 +1,61 @@
+/* What is next on a production, how far it is and who works on it. */
+
+.stages {
+  display: grid;
+  gap: 8px;
+}
+
+.stages > p {
+  margin: 0;
+}
+
+.job-progress {
+  display: grid;
+  gap: 10px;
+}
+
+.job-progress > p {
+  margin: 0;
+}
+
+.next-step button {
+  margin-top: 10px;
+}
+
+.job-progress-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.job-progress-line > progress {
+  flex: 1;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.crew-work {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-work li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.crew-work .done .stage-dot {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.crew-work .current .stage-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}

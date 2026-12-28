@@ -155,7 +155,7 @@ async def _producer_turn(request: Request, pid: str, payload: ProducerMessage) -
             "target_runtime_s": new_runtime or current.get("target_runtime_s"),
         }
     )
-    await call(
+    updated = await call(
         request,
         sp.update_production,
         pid,
@@ -175,6 +175,10 @@ async def _producer_turn(request: Request, pid: str, payload: ProducerMessage) -
             }
         },
     )
+    checked = rights.review_from_dict(updated["metadata"].get("rights_review"))
+    if checked and checked.digest != rights.text_digest(updated["brief"]):
+        # The check was of the brief before this turn. The page must ask for a new one.
+        await call(request, sp.update_production, pid, metadata={"rights_review": None})
     return {
         "production_id": pid,
         **turn.to_dict(),
