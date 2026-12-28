@@ -254,8 +254,8 @@ test("the client reads why clips failed and says what happens with each one", as
   const first = page.getByRole("list", { name: "Shots to film" }).getByRole("listitem").first();
   await expect(first).toContainText(order.why);
   await expect(first).toContainText(order.fix);
-  const { violations } = await new AxeBuilder({ page }).include(".producer-update").analyze();
-  expect(violations.map((violation) => violation.id)).toEqual([]);
+  const { violations } = await new AxeBuilder({ page }).exclude("nextjs-portal").analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
   await page.getByLabel("Your notes for shot sc001-sh001").fill("no brown at all");
   await first.getByRole("button", { name: "Change this clip" }).click();
   await page.getByLabel("Your notes for the whole film").fill("More rain");
