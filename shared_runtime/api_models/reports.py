@@ -453,6 +453,49 @@ class LanguageReport(TypedDict):
     in_the_clips: Annotated[int, Field(description="Lines that stay as they were filmed.")]
 
 
+class TitleIdea(TypedDict):
+    title: str
+    why: str
+
+
+class PostIdea(TypedDict):
+    """What to post on one platform, within what it takes."""
+
+    platform: str
+    name: str
+    description: str
+    hashtags: Annotated[list[str], Field(description="Each with its `#`.")]
+
+
+class WebPage(TypedDict):
+    title: str
+    uri: str
+
+
+class LegalFinding(TypedDict):
+    name: str
+    reason: str
+
+
+class LegalReading(TypedDict):
+    read: Annotated[bool, Field(description="False: no model could look, only the word list.")]
+    found: list[LegalFinding]
+
+
+class PublishingReport(TypedDict):
+    """Suggestions to publish the film with. Nothing is posted."""
+
+    at: str
+    model: str
+    wish: Annotated[str, Field(description="What the person asked for, if anything.")]
+    audience: Annotated[str, Field(description="Who would watch and follow, and why.")]
+    titles: Annotated[list[TitleIdea], Field(description="The best first.")]
+    posts: list[PostIdea]
+    searches: Annotated[list[str], Field(description="What people type to find such a video.")]
+    sources: Annotated[list[WebPage], Field(description="Pages found by the web search.")]
+    legal: LegalReading
+
+
 class ProductionMetadata(TypedDict, total=False):
     """What the steps of a production stored about it. More may be here than is described."""
 
@@ -476,6 +519,7 @@ class ProductionMetadata(TypedDict, total=False):
     draft: Draft
     own_look: OwnLook | None
     languages: Annotated[dict[str, LanguageReport], Field(description="By its code.")]
+    publishing: PublishingReport
     dailies: DailiesReport
     reviews: list[ReviewEntry]
     act_reviews: list[ReviewEntry]

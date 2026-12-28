@@ -25,6 +25,15 @@ export async function makeStudioLanguage(
   return startStep(productionId, "/language", { language, dub });
 }
 
+export type StudioPublishing = ApiSchemas["PublishingReport"];
+
+export type StudioPost = ApiSchemas["PostIdea"];
+
+/** Suggest titles, descriptions and hashtags. Nothing is posted. */
+export async function suggestStudioPublishing(productionId: string, wish: string): Promise<StudioStepStarted> {
+  return startStep(productionId, "/publishing", { wish });
+}
+
 /** Wait until nothing works on the film any more. Null when the page was left. */
 export async function untilIdle(productionId: string, open: () => boolean) {
   while (open()) {

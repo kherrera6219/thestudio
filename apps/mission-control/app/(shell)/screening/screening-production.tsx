@@ -9,10 +9,14 @@ import { firstCut } from "../../lib/studio";
 import { ChangePlan } from "./change-plan";
 import { CutPlayer } from "./cut-player";
 import { OtherLanguages } from "./other-languages";
+import { Publishing } from "./publishing";
 import { ActScreenings, ReviewHistory } from "./review-lists";
 import { StudioNotes } from "./studio-notes";
 import { TimelineEditor } from "./timeline-editor";
 import { useScreening, type Screening } from "./use-screening";
+
+/** The film is whole, so it can be given its title. */
+const FINISHED = new Set(["in_review", "delivered"]);
 
 /**
  * One production in the screening room: its cuts, the notes, and the decision.
@@ -80,11 +84,35 @@ export function ScreeningProduction({
         {masters.reviews.length > 0 && <ReviewHistory reviews={masters.reviews} />}
       </Panel>
       {newest && (
-        <TimelineEditor key={newest} productionId={productionId} title={title} onCut={screening.showNewCut} />
+        <WithTheCut
+          key={newest}
+          productionId={productionId}
+          title={title}
+          finished={FINISHED.has(masters.status)}
+          onCut={screening.showNewCut}
+        />
       )}
-      {newest && (
-        <OtherLanguages key={`languages-${newest}`} productionId={productionId} title={title} onMade={screening.showNewCut} />
-      )}
+    </>
+  );
+}
+
+/** What a person can do with the cut besides deciding on it. */
+function WithTheCut({
+  productionId,
+  title,
+  finished,
+  onCut,
+}: {
+  productionId: string;
+  title: string;
+  finished: boolean;
+  onCut: () => Promise<void>;
+}) {
+  return (
+    <>
+      {finished && <Publishing productionId={productionId} />}
+      <TimelineEditor productionId={productionId} title={title} onCut={onCut} />
+      <OtherLanguages productionId={productionId} title={title} onMade={onCut} />
     </>
   );
 }

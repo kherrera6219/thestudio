@@ -442,7 +442,7 @@ STUDIO_ROSTER: Final[tuple[AgentDefinition, ...]] = (
         "Platform Packager",
         "Support Ring",
         "Support Ring",
-        "Builds platform masters, thumbnails, titles and descriptions",
+        "Builds platform masters and thumbnails",
         "support",
     ),
     _agent(
@@ -452,7 +452,7 @@ STUDIO_ROSTER: Final[tuple[AgentDefinition, ...]] = (
         "Audience Analyst",
         "Support Ring",
         "Support Ring",
-        "Advises on hooks, pacing and format per platform",
+        "Advises on hooks and pacing, and writes titles, descriptions and hashtags",
         "support",
     ),
 )

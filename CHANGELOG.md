@@ -11,6 +11,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Titles, descriptions and hashtags for a finished film (2026-12-28)
+
+- **The screening room suggests what to publish a finished film with:** five titles, and a description with hashtags for each platform the film fits, within what that platform takes. Copy buttons put them in the post; nothing is posted for you.
+- The Audience Analyst reads the brief and the script and searches the web for how people title and look for such videos now (with a Gemini key; the page says when no search was used). Ask again with a wish, such as "funnier".
+- Legal reads the suggestions, and the page names what should be left out.
+- It runs when you ask, for a few cents under the film's cap. No live model has been asked yet.
+- New route: `POST /v1/productions/{production_id}/publishing`.
+
 ### A film in your own hands (2026-12-28)
 
 From the comparison with other AI film apps.

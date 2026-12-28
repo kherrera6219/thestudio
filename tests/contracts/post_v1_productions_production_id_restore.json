@@ -413,6 +413,36 @@
       "questions": [],
       "source": "string"
      },
+     "publishing": {
+      "at": "string",
+      "audience": "string",
+      "legal": {
+       "found": [],
+       "read": "boolean"
+      },
+      "model": "string",
+      "posts": [
+       {
+        "description": "string",
+        "hashtags": [
+         "string"
+        ],
+        "name": "string",
+        "platform": "string"
+       }
+      ],
+      "searches": [
+       "string"
+      ],
+      "sources": [],
+      "titles": [
+       {
+        "title": "string",
+        "why": "string"
+       }
+      ],
+      "wish": "string"
+     },
      "qc": {
       "averages": {
        "brief_match": "number",

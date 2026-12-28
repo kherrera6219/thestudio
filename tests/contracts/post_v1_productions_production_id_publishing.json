@@ -1,0 +1,128 @@
+{
+ "operation": "POST /v1/productions/{production_id}/publishing",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ],
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "in the background": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "kind": "string",
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "suggested": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "production_id": "string",
+    "publishing": {
+     "at": "string",
+     "audience": "string",
+     "legal": {
+      "found": [],
+      "read": "boolean"
+     },
+     "model": "string",
+     "posts": [
+      {
+       "description": "string",
+       "hashtags": [
+        "string"
+       ],
+       "name": "string",
+       "platform": "string"
+      }
+     ],
+     "searches": [
+      "string"
+     ],
+     "sources": [],
+     "titles": [
+      {
+       "title": "string",
+       "why": "string"
+      }
+     ],
+     "wish": "string"
+    }
+   }
+  }
+ }
+}

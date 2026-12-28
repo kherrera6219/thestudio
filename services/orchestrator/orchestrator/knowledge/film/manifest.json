@@ -1,6 +1,6 @@
 {
   "pack_id": "film",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "reviewed": "2026-12-23",
   "review_due": "2027-03-23",
   "entries": [
@@ -429,7 +429,7 @@
       "title": "Give the video a clear promise",
       "file": "guides/thumbnail-title.md",
       "summary": "One promise for title, picture and opening.",
-      "keywords": "title thumbnail promise audience advice producer intake",
+      "keywords": "title thumbnail promise audience advice publishing producer intake",
       "roles": [
         "PRODUCER",
         "AUDIENCE"

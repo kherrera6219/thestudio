@@ -143,6 +143,23 @@ def _audience(_prompt: str) -> dict[str, Any]:
     }
 
 
+def _publishing(prompt: str) -> dict[str, Any]:
+    listed = _between(prompt, "\nPLATFORMS:\n", "\n\nBRIEF: ")
+    text = "A sample film made of test patterns. Follow for the next one."
+    return {
+        "audience": "People who try out the studio.",
+        "titles": [
+            {"title": "A Film of Test Patterns", "why": "It says what it is."},
+            {"title": "What Is Behind These Colors?", "why": "It makes people curious."},
+        ],
+        "posts": [
+            {"platform": key, "description": text, "hashtags": ["#testpattern", "#samplefilm"]}
+            for key in re.findall(r"^- (\w+) \(", listed, re.MULTILINE)
+        ],
+        "searches": ["test pattern film"],
+    }
+
+
 def _research(_prompt: str) -> dict[str, Any]:
     return {
         "facts": [{"fact": "Water covers most of the Earth.", "source": "theStudio sample"}],
@@ -327,6 +344,8 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio creative plan": ("STUDIO-02-DIRECTOR", _creative_plan),
     "studio style guide": ("STUDIO-09-PRODUCTION-DESIGNER", _style_guide),
     "studio audience advice": ("STUDIO-38-AUDIENCE", _audience),
+    "studio publishing advice": ("STUDIO-38-AUDIENCE", _publishing),
+    "studio publishing rights review": ("STUDIO-30-LEGAL", _legal),
     "studio research": ("STUDIO-08-RESEARCHER", _research),
     "studio fact check": ("STUDIO-08-RESEARCHER", _fact_check),
     "studio script writing": ("STUDIO-03-HEAD-WRITER", _writer),

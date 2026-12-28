@@ -65,6 +65,7 @@ GATEWAY: dict[str, str] = {
         POST {P}/produce   POST {P}/stop   POST {P}/review   POST {P}/acts/{{act}}/review
         POST {P}/cleanup   POST /v1/studio/benchmark
         POST {P}/edit-shot   POST {P}/own-picture   POST {P}/repair-shot   POST {P}/language
+        POST {P}/publishing
         POST {P}/cast   POST {P}/series   POST {P}/look   POST {P}/storyboard/generate   POST {P}/timeline
         POST /v1/studio/benchmark/stop
         DELETE {P}   POST {P}/restore   POST {P}/delete-for-good
@@ -108,6 +109,7 @@ ORCHESTRATOR: dict[str, str] = {
         POST {Q}/draft   POST {Q}/fix-plan
         POST {Q}/review   POST {Q}/changes   POST {Q}/apply-changes
         POST {Q}/own-picture   POST {Q}/repair-shot   POST {Q}/language
+        POST {Q}/publishing
         POST {Q}/cast   POST {Q}/series   POST {Q}/look
         POST {Q}/edit-shot   POST {Q}/timeline
         POST {Q}/acts/{{act}}/review   POST {Q}/cleanup   POST /internal/studio/benchmark

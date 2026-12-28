@@ -155,6 +155,8 @@ export function stageHint(status: string): string | null {
       return "Screen opens by itself when the cut is ready.";
     case "in_review":
       return "To reach Delivered, approve the cut in the screening room.";
+    case "delivered":
+      return "To publish it, get titles, descriptions and hashtags in the screening room.";
     default:
       return null;
   }

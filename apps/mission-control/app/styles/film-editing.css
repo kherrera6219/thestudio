@@ -137,3 +137,37 @@
   width: 48px;
   height: 32px;
 }
+
+/* What to publish a finished film with. */
+.title-ideas {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.title-ideas > li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title-ideas p,
+.post-idea p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.post-idea {
+  margin: 0 0 16px;
+}
+
+.post-idea .inline-actions {
+  margin-top: 8px;
+}
+
+.post-text {
+  white-space: pre-line;
+}

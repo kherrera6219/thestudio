@@ -186,6 +186,7 @@ network.
 | `media_providers.py` | The `MediaProvider` interface, registry and the dry-run provider |
 | `providers/` | Gemini (Omni, Nano Banana, TTS, Lyria), xAI (Grok Imagine), BytePlus (Seedance), ElevenLabs adapters |
 | `timeline.py`, `editor_xml.py` | A person's own cut; the same cut as XML for Premiere and Resolve |
+| `publishing.py` | What to publish a film with: each platform's limits, and the titles, descriptions and hashtags cut to them |
 | `own_pictures.py`, `looks.py`, `translate.py` | Checks of uploaded references; ready-made looks; translation, subtitles and dubbing rules |
 
 Around it, orchestrator modules do the I/O: `studio_context.py` (the status sheet and guides
@@ -197,7 +198,7 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
 `studio_qc.py` (QC, redos and the whole production run, with `studio_shot_review.py`), `studio_narration.py`,
 `studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (the masters, with
 `render_client.py` and `studio_media.py`), `studio_screening.py` (review, act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`. What a person changes by hand is in `studio_timeline.py`,
-`studio_editor_export.py`, `studio_repair.py`, `studio_own_pictures.py` and `studio_translate.py`.
+`studio_editor_export.py`, `studio_repair.py`, `studio_own_pictures.py` and `studio_translate.py`. `studio_publishing.py` suggests titles, descriptions and hashtags.
 
 ## A production, end to end
 

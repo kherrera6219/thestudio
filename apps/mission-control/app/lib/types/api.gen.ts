@@ -964,6 +964,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/publishing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Publishing
+         * @description Suggest titles, descriptions and hashtags for a finished film. Nothing is posted.
+         */
+        post: operations["suggest_publishing_v1_productions__production_id__publishing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/repair-shot": {
         parameters: {
             query?: never;
@@ -3022,6 +3042,23 @@ export interface components {
             /** Subtitles Asset Id */
             subtitles_asset_id: string;
         };
+        /** LegalFinding */
+        LegalFinding: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+        };
+        /** LegalReading */
+        LegalReading: {
+            /** Found */
+            found: components["schemas"]["LegalFinding"][];
+            /**
+             * Read
+             * @description False: no model could look, only the word list.
+             */
+            read: boolean;
+        };
         /** LockBody */
         LockBody: {
             /** Cost Cap Usd */
@@ -3453,6 +3490,23 @@ export interface components {
              */
             usd: number;
         };
+        /**
+         * PostIdea
+         * @description What to post on one platform, within what it takes.
+         */
+        PostIdea: {
+            /** Description */
+            description: string;
+            /**
+             * Hashtags
+             * @description Each with its `#`.
+             */
+            hashtags: string[];
+            /** Name */
+            name: string;
+            /** Platform */
+            platform: string;
+        };
         /** ProduceBody */
         ProduceBody: {
             /** Film Without */
@@ -3733,6 +3787,7 @@ export interface components {
             own_look?: components["schemas"]["OwnLook"] | null;
             pipeline?: components["schemas"]["PipelineReport"];
             producer?: components["schemas"]["ProducerConversation"];
+            publishing?: components["schemas"]["PublishingReport"];
             qc?: components["schemas"]["QcReport"];
             render?: components["schemas"]["RenderReport"];
             /** Reviews */
@@ -3917,6 +3972,62 @@ export interface components {
             rows_deleted: number;
             /** Table Name */
             table_name: string;
+        };
+        /** PublishingBody */
+        PublishingBody: {
+            /** Vault */
+            vault?: {
+                [key: string]: string;
+            };
+            /**
+             * Wish
+             * @default
+             */
+            wish: string;
+        };
+        /**
+         * PublishingReport
+         * @description Suggestions to publish the film with. Nothing is posted.
+         */
+        PublishingReport: {
+            /** At */
+            at: string;
+            /**
+             * Audience
+             * @description Who would watch and follow, and why.
+             */
+            audience: string;
+            legal: components["schemas"]["LegalReading"];
+            /** Model */
+            model: string;
+            /** Posts */
+            posts: components["schemas"]["PostIdea"][];
+            /**
+             * Searches
+             * @description What people type to find such a video.
+             */
+            searches: string[];
+            /**
+             * Sources
+             * @description Pages found by the web search.
+             */
+            sources: components["schemas"]["WebPage"][];
+            /**
+             * Titles
+             * @description The best first.
+             */
+            titles: components["schemas"]["TitleIdea"][];
+            /**
+             * Wish
+             * @description What the person asked for, if anything.
+             */
+            wish: string;
+        };
+        /** PublishingSuggested */
+        PublishingSuggested: {
+            /** Production Id */
+            production_id: string;
+            publishing: components["schemas"]["PublishingReport"];
         };
         /** PurgedFile */
         PurgedFile: {
@@ -5255,6 +5366,13 @@ export interface components {
             /** Length S */
             length_s: number;
         };
+        /** TitleIdea */
+        TitleIdea: {
+            /** Title */
+            title: string;
+            /** Why */
+            why: string;
+        };
         /** TranslatedLine */
         TranslatedLine: {
             /** Source */
@@ -5336,6 +5454,13 @@ export interface components {
             since: string;
             /** Title */
             title: string;
+        };
+        /** WebPage */
+        WebPage: {
+            /** Title */
+            title: string;
+            /** Uri */
+            uri: string;
         };
     };
     responses: never;
@@ -8834,6 +8959,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProducerTurn"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    suggest_publishing_v1_productions__production_id__publishing_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishingBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishingSuggested"];
                 };
             };
             /** @description Started; it was not waited for (`Prefer: respond-async`). */
