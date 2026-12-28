@@ -57,7 +57,7 @@ def test_backup_script_dry_run_creates_sql_artifact() -> None:
         assert backup_path.exists()
         content = backup_path.read_text(encoding="utf-8")
         assert "dry-run backup artifact" in content
-        assert "INSERT INTO missions" in content
+        assert "INSERT INTO productions" in content
     finally:
         _cleanup_backup_artifacts(backup_path, backups_dir)
 
@@ -77,7 +77,7 @@ def test_dr_drill_dry_run_executes_without_runtime_dependencies() -> None:
 
         assert result.returncode == 0, combined_output
         assert "Dry-run mode enabled. Skipping readiness HTTP checks." in combined_output
-        assert "Dry-run mode enabled. Skipping postgres mission-count query." in combined_output
+        assert "Dry-run mode enabled. Skipping postgres production-count query." in combined_output
         assert "DR drill complete." in combined_output
         assert backup_path.exists()
     finally:
