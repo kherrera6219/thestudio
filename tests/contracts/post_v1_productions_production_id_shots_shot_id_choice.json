@@ -1,0 +1,103 @@
+{
+ "operation": "POST /v1/productions/{production_id}/shots/{shot_id}/choice",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ],
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "filmed anew": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "choice": "string",
+    "production_id": "string",
+    "shot_id": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "refused without a clip": {
+   "status": 409,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  }
+ }
+}

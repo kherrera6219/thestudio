@@ -266,6 +266,16 @@ def test_worker_keyframes(tmp_path) -> None:
     assert [f["at_s"] for f in body["frames"]] == pytest.approx([0.667, 1.333], abs=0.01)
     assert base64.b64decode(body["frames"][0]["b64"])[:2] == b"\xff\xd8"
     assert body["measurements"]["has_audio"] and body["measurements"]["integrated_lufs"] is not None
+    # The last picture: a time past the end is moved back to where there still is one.
+    last = api.post(
+        "/keyframes",
+        json={
+            "name": "c.mp4",
+            "data": base64.b64encode(clip.read_bytes()).decode(),
+            "at_s": [1.0, 60],
+        },
+    ).json()["frames"]
+    assert [f["at_s"] for f in last] == pytest.approx([1.0, 1.9], abs=0.05)
     audio = api.post(
         "/keyframes", json={"name": "t.wav", "data": base64.b64encode(tone.read_bytes()).decode()}
     )
@@ -310,7 +320,7 @@ class _Studio:
         self.specs: list[dict] = []
 
     async def keyframes(self, payload):
-        assert payload["data"] and payload["count"] in (1, 3, 8, 12)
+        assert payload["data"] and payload["count"] in (1, 3, 5, 8, 12)
         return {
             "frames": [{"at_s": 1.0, "mime_type": "image/jpeg", "b64": "AAAA"}],
             "measurements": {"has_audio": True},

@@ -115,7 +115,9 @@ def build_writer_prompt(
         "brief below as scenes made of shots. Every shot is one generated video clip.",
         f"Target runtime: {target} seconds. The shot durations must add up to within "
         f"{int(RUNTIME_TOLERANCE * 100)}% of it.",
-        f"Each shot lasts {MIN_SHOT_S:g} to {MAX_SHOT_S:g} seconds. Dialogue must be "
+        f"Each shot lasts {MIN_SHOT_S:g} to {MAX_SHOT_S:g} seconds, best 3 or more: a viewer "
+        "needs that long to follow it, and a shorter clip costs the same. Use fewer shots "
+        "rather than shorter ones. Dialogue must be "
         f"speakable inside its shot (about {WORDS_PER_SECOND:g} words a second).",
         "For short-form platforms, the first shot is the hook: the strongest image or "
         "question, inside the first 2 seconds.",
@@ -127,6 +129,10 @@ def build_writer_prompt(
             else 'Use "narration" (voice-over) only where a narrator helps; leave it empty '
             "otherwise."
         ),
+        "Each shot goes on from the one before it: the same light and place, and characters "
+        "who stay on their side unless a move is shown. Describe one clear action a shot.",
+        'A location is the bare place ("courtyard at dawn"), without the characters or things '
+        "of the action; use the same words for it in every shot.",
         "Describe what the camera sees, not what characters think. Use only the brief's "
         "original characters and locations. No real people, existing characters, brands, "
         "logos or song lyrics.",

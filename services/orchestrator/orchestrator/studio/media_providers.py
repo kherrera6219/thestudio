@@ -47,6 +47,9 @@ class MediaRequest:
 # In ``MediaRequest.options``: the bytes of an MP4 that the prompt changes. Without it the
 # clip is made new.
 EDIT_VIDEO: Final[str] = "edit_video"
+# In ``MediaRequest.options``: how the shot before this one ends, as a picture in the shape of
+# ``reference_images``. A model that can't be told what the picture is for leaves it out.
+PREVIOUS_FRAME: Final[str] = "previous_frame"
 
 
 @dataclass(frozen=True, slots=True)

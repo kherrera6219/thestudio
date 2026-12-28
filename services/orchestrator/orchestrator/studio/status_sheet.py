@@ -124,8 +124,15 @@ def _script_done(meta: Mapping[str, Any], progress: Mapping[str, Any]) -> list[s
         return [f"Head Writer: {drafts} written, none approved yet"]
     shots = progress["shots"]
     seconds = sum(float(s.get("duration_s") or 0) for s in shots)
+    # The editor may not have answered; then only the studio's own rules read the script.
+    read = _dict(script.get("review")).get("checked_by") != "rules"
+    who = (
+        f"Head Writer and Script Editor: script approved after {drafts}"
+        if read
+        else f"Head Writer: {drafts} written, not read by the Script Editor"
+    )
     line = (
-        f"Head Writer and Script Editor: script approved after {drafts}, "
+        f"{who}, "
         f"{_count(progress['scenes'], 'scene')}, {_count(len(shots), 'shot')}, {seconds:.0f}s"
     )
     checked = _dict(script.get("fact_check"))

@@ -2283,6 +2283,74 @@
         "title": "CleanupRequest",
         "type": "object"
       },
+      "ClientNote": {
+        "description": "What the client asked for in every clip.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "at"
+        ],
+        "title": "ClientNote",
+        "type": "object"
+      },
+      "ClipChoice": {
+        "properties": {
+          "choice": {
+            "title": "Choice",
+            "type": "string"
+          },
+          "production_id": {
+            "title": "Production Id",
+            "type": "string"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "production_id",
+          "shot_id",
+          "choice"
+        ],
+        "title": "ClipChoice",
+        "type": "object"
+      },
+      "ClipChoiceRequest": {
+        "properties": {
+          "choice": {
+            "enum": [
+              "accept",
+              "change",
+              "refilm",
+              "leave_out",
+              "put_back"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "ClipChoiceRequest",
+        "type": "object"
+      },
       "CostHold": {
         "description": "The shot list costs more than the cap: a person has to agree first.",
         "properties": {
@@ -3893,6 +3961,41 @@
         "title": "EvidenceSource",
         "type": "object"
       },
+      "FilmNote": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "production_id": {
+            "title": "Production Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "production_id",
+          "text",
+          "at"
+        ],
+        "title": "FilmNote",
+        "type": "object"
+      },
+      "FilmNoteRequest": {
+        "properties": {
+          "text": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "FilmNoteRequest",
+        "type": "object"
+      },
       "FinalReview": {
         "description": "What the Mix Reviewer and the Director made of the newest cut. Advice only.",
         "properties": {
@@ -3963,6 +4066,16 @@
             "title": "Between Shots",
             "type": "array"
           },
+          "client_note": {
+            "description": "The client's note for every clip.",
+            "title": "Client Note",
+            "type": "string"
+          },
+          "compare_problem": {
+            "description": "Why the reviewers could not compare notes; empty when they did.",
+            "title": "Compare Problem",
+            "type": "string"
+          },
           "draft": {
             "anyOf": [
               {
@@ -3978,6 +4091,18 @@
               "type": "string"
             },
             "title": "Film Notes",
+            "type": "array"
+          },
+          "finishing_usd": {
+            "description": "Narration, music and the last reviews, once every clip is good.",
+            "title": "Finishing Usd",
+            "type": "number"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOutShot"
+            },
+            "title": "Left Out",
             "type": "array"
           },
           "left_usd": {
@@ -4005,6 +4130,11 @@
           "production_id": {
             "title": "Production Id",
             "type": "string"
+          },
+          "reviews_usd": {
+            "description": "Watching the draft together.",
+            "title": "Reviews Usd",
+            "type": "number"
           },
           "shots": {
             "items": {
@@ -4037,6 +4167,8 @@
         "required": [
           "production_id",
           "shots",
+          "reviews_usd",
+          "finishing_usd",
           "total_usd",
           "left_usd",
           "monthly_left_usd",
@@ -4044,7 +4176,10 @@
           "summary",
           "between_shots",
           "film_notes",
-          "draft"
+          "compare_problem",
+          "draft",
+          "client_note",
+          "left_out"
         ],
         "title": "FixPlan",
         "type": "object"
@@ -4706,6 +4841,24 @@
           "language"
         ],
         "title": "LanguageRequest",
+        "type": "object"
+      },
+      "LeftOutShot": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_id",
+          "description"
+        ],
+        "title": "LeftOutShot",
         "type": "object"
       },
       "LegalFinding": {
@@ -5856,15 +6009,35 @@
             "title": "Fix",
             "type": "string"
           },
+          "has_clip": {
+            "title": "Has Clip",
+            "type": "boolean"
+          },
           "issues": {
+            "description": "What did not work in the last take.",
             "items": {
               "type": "string"
             },
             "title": "Issues",
             "type": "array"
           },
+          "keep": {
+            "description": "What works and stays.",
+            "title": "Keep",
+            "type": "string"
+          },
+          "method": {
+            "description": "`change` the clip there is, or `refilm` the shot.",
+            "title": "Method",
+            "type": "string"
+          },
+          "note": {
+            "description": "What the client asked for in this shot.",
+            "title": "Note",
+            "type": "string"
+          },
           "reason": {
-            "description": "`review`, `shape`, `refused`, or `new` for one never filmed.",
+            "description": "`review`, `client`, `shape`, `refused`, or `new` for one never filmed.",
             "title": "Reason",
             "type": "string"
           },
@@ -5876,6 +6049,11 @@
             "description": "With its sound, rights check and review.",
             "title": "Usd",
             "type": "number"
+          },
+          "why": {
+            "description": "One sentence from the reviewers.",
+            "title": "Why",
+            "type": "string"
           }
         },
         "required": [
@@ -5883,7 +6061,12 @@
           "description",
           "reason",
           "issues",
+          "why",
           "fix",
+          "keep",
+          "method",
+          "note",
+          "has_clip",
           "usd"
         ],
         "title": "PlannedShot",
@@ -6769,6 +6952,9 @@
           "changes": {
             "$ref": "#/components/schemas/ChangePlan"
           },
+          "client_note": {
+            "$ref": "#/components/schemas/ClientNote"
+          },
           "cost_hold": {
             "anyOf": [
               {
@@ -7611,6 +7797,11 @@
       },
       "QcReview": {
         "properties": {
+          "accepted": {
+            "description": "The client kept a clip that failed review.",
+            "title": "Accepted",
+            "type": "boolean"
+          },
           "asset_id": {
             "anyOf": [
               {
@@ -7646,6 +7837,29 @@
               "type": "string"
             },
             "title": "Issues",
+            "type": "array"
+          },
+          "keep": {
+            "title": "Keep",
+            "type": "string"
+          },
+          "leave_out": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Leave Out",
+            "type": "array"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "minor": {
+            "description": "Small faults that need no new take.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Minor",
             "type": "array"
           },
           "model": {
@@ -7697,6 +7911,10 @@
           },
           "verdict": {
             "title": "Verdict",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
             "type": "string"
           }
         },
@@ -8192,6 +8410,58 @@
           "name"
         ],
         "title": "RestoreRequest",
+        "type": "object"
+      },
+      "RetakeOrder": {
+        "description": "Why a shot gets a new take, and what that take has to do.",
+        "properties": {
+          "asset_id": {
+            "description": "The clip it is about.",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "description": "`review` or `client`.",
+            "title": "By",
+            "type": "string"
+          },
+          "fix": {
+            "title": "Fix",
+            "type": "string"
+          },
+          "keep": {
+            "title": "Keep",
+            "type": "string"
+          },
+          "leave_out": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Leave Out",
+            "type": "array"
+          },
+          "method": {
+            "description": "`change` the clip there is, or `refilm` the shot.",
+            "title": "Method",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          },
+          "wrong": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Wrong",
+            "type": "array"
+          }
+        },
+        "title": "RetakeOrder",
         "type": "object"
       },
       "ReviewEntry": {
@@ -9717,6 +9987,10 @@
       },
       "ShotMetadata": {
         "properties": {
+          "client_note": {
+            "title": "Client Note",
+            "type": "string"
+          },
           "left_out": {
             "title": "Left Out",
             "type": "boolean"
@@ -9735,6 +10009,16 @@
           "qc_redos": {
             "title": "Qc Redos",
             "type": "integer"
+          },
+          "retake": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetakeOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revisions": {
             "items": {},
@@ -14900,6 +15184,82 @@
         "summary": "Export For Editors"
       }
     },
+    "/internal/productions/{production_id}/film-note": {
+      "post": {
+        "description": "Keep the client's note for every clip that is filmed or reviewed from now on.",
+        "operationId": "set_film_note_internal_productions__production_id__film_note_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilmNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmNote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "summary": "Set Film Note"
+      }
+    },
     "/internal/productions/{production_id}/fix-plan": {
       "post": {
         "description": "What carrying on films, why, and what it costs. Changes and pays nothing.\n\nA POST, because the price depends on the models the given keys open.",
@@ -16834,6 +17194,91 @@
           }
         },
         "summary": "Put Shot Plan"
+      }
+    },
+    "/internal/productions/{production_id}/shots/{shot_id}/choice": {
+      "post": {
+        "description": "Accept a clip, order a change or a new take, or leave the shot out. Pays nothing.",
+        "operationId": "choose_clip_internal_productions__production_id__shots__shot_id__choice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "shot_id",
+            "required": true,
+            "schema": {
+              "title": "Shot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipChoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "summary": "Choose Clip"
       }
     },
     "/internal/productions/{production_id}/shots/{shot_id}/takes": {

@@ -76,7 +76,8 @@ class _Talking(_Studio):
 
 def test_only_failed_shots_get_an_agreed_fix() -> None:
     notes = dailies.parse(AGREED, ["s1"])
-    assert notes.fixes == {"s1": "Pip is white paper"} and notes.between_shots
+    assert notes.fixes["s1"].fix == "Pip is white paper" and notes.between_shots
+    assert list(notes.fixes) == ["s1"]
     for raw in (None, "x", {}, {"fixes": "x", "between_shots": 3}, {"fixes": [None, {}]}):
         assert dailies.parse(raw, ["s1"]) is None
     order = [("s0", 2.0), ("s1", 3.0)]
@@ -248,7 +249,12 @@ def test_the_plan_says_what_is_filmed_again_and_for_how_much(db, storage, monkey
     assert shot["shot_id"] == "s1" and shot["reason"] == "review"
     assert shot["issues"] == ["a real logo"] and shot["fix"].startswith("no logo")
     # One clip and one sound at $0.50 each, the rights check and the review of 22.5 seconds.
-    assert plan["total_usd"] == shot["usd"] == pytest.approx(1.0 + 0.15 + 0.23, abs=0.011)
+    assert shot["usd"] == pytest.approx(1.0 + 0.15 + 0.23, abs=0.011)
+    # And what comes after it: the reviewers' look at the draft, the music and the last reviews.
+    assert plan["reviews_usd"] == 0.5 and plan["finishing_usd"] > 0.5
+    assert plan["total_usd"] == pytest.approx(
+        shot["usd"] + plan["reviews_usd"] + plan["finishing_usd"]
+    )
     assert plan["draft"]["rejected"] == ["s1"]
     storage_shots.merge_shot_metadata(None, pid, "s1", {"qc_feedback": ""})
     refused = asyncio.run(studio_fix_plan.fix_plan(None, pid, registry))
@@ -363,10 +369,10 @@ def test_an_unmeasured_first_clip_does_not_hold_the_others(db, storage, monkeypa
 def test_the_first_price_counts_the_shots_a_short_film_really_has() -> None:
     rates = cost.Rates(video_per_second=0.1, retake_factor=1.0)
     first = cost.estimate_from_runtime(15, rates)
-    # The first real film: 15 seconds in 7 shots, each billed as 3 seconds.
-    assert first.shots == 7 and first.lines["video"] == 2.1
+    # Shots of three seconds, each with the half second that is cut away.
+    assert first.shots == 5 and first.lines["video"] == 1.75
     counts = [cost.estimate_from_runtime(s, rates).shots for s in (30, 60, 90, 180)]
-    assert counts == [14, 15, 15, 30]
+    assert counts == [10, 13, 15, 30]
 
 
 # ---------------------------------------------------------------------------

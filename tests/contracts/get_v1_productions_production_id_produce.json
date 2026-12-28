@@ -69,6 +69,10 @@
       {
        "fix": "string",
        "issues": [],
+       "keep": "string",
+       "leave_out": [],
+       "method": "string",
+       "minor": [],
        "model": "string",
        "overall": "number",
        "safety_issues": [],
@@ -79,7 +83,8 @@
         "visual_quality": "number"
        },
        "shot_id": "string",
-       "verdict": "string"
+       "verdict": "string",
+       "why": "string"
       }
      ],
      "shots": "number",
@@ -196,6 +201,10 @@
        "issues": [
         "string"
        ],
+       "keep": "string",
+       "leave_out": [],
+       "method": "string",
+       "minor": [],
        "model": "string",
        "overall": "number",
        "safety_issues": [],
@@ -206,7 +215,8 @@
         "visual_quality": "number"
        },
        "shot_id": "string",
-       "verdict": "string"
+       "verdict": "string",
+       "why": "string"
       }
      ],
      "shots": "number",
@@ -328,6 +338,10 @@
        "issues": [
         "string"
        ],
+       "keep": "string",
+       "leave_out": [],
+       "method": "string",
+       "minor": [],
        "model": "string",
        "overall": "number",
        "safety_issues": [],
@@ -338,7 +352,8 @@
         "visual_quality": "number"
        },
        "shot_id": "string",
-       "verdict": "string"
+       "verdict": "string",
+       "why": "string"
       }
      ],
      "shots": "number",

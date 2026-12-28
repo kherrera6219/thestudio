@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import story_length
 from .brief import CONTENT_TYPES, VISUAL_STYLES, normalize_brief
 from .production_tiers import (
     PRODUCTION_TIERS,
@@ -164,6 +165,8 @@ def _runtime_answer(value: str) -> dict[str, Any]:
     for tier in PRODUCTION_TIERS:
         if text.startswith(tier):
             return {"tier": tier, "target_runtime_s": TIER_START_RUNTIME_S[tier]}
+    # A priced option reads "30 seconds (about $12)".
+    text = re.split(r"\s*[(,]", text, maxsplit=1)[0]
     match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(s|sec|secs|seconds?|m|min|mins|minutes?)?", text)
     if match is None:
         return {}
@@ -289,6 +292,9 @@ def build_producer_prompt(
         "cannot be made without it.\n"
         "- If the title is only the opening words of the idea, propose a better one in "
         "brief_updates.title and mention it.\n"
+        "- Count the story's moments (each thing that must be seen to follow it) in moments. "
+        "The studio compares them with the length, tells the person when they do not fit, and "
+        "asks about a better length with prices, so do not write about that yourself.\n"
         "- When nothing is missing, return no questions and say the brief is ready to check "
         "and lock.\n"
         "Studio rules you must keep: everything is generated (no real footage), no "
@@ -308,8 +314,22 @@ def build_producer_prompt(
         "brief_updates (object with any of: "
         + ", ".join(EDITABLE_BRIEF_FIELDS)
         + "; characters is a list of {name, description, voice}), questions (list of "
-        "{id, question, recommended_default, options, impact}). No markdown."
+        "{id, question, recommended_default, options, impact}), moments (whole number). "
+        "No markdown."
     )
+
+
+def fit_length(
+    turn: ProducerTurn, count: int, before: Any, price: story_length.Price
+) -> ProducerTurn:
+    """Offer a length the story fits in, once: in the turn in which a tight one is named."""
+    asked = _seconds(turn.brief.get("target_runtime_s"))
+    if asked == _seconds(before) or not story_length.is_tight(asked, count):
+        return turn
+    others = [q for q in turn.questions if q.get("id") != story_length.QUESTION_ID]
+    turn.questions = [story_length.question(asked, count, price), *others][:4]
+    turn.reply = f"{turn.reply} {story_length.sentence(asked, count)}"
+    return turn
 
 
 def parse_producer_response(parsed: Any) -> tuple[str, dict[str, Any], list[dict[str, Any]]] | None:

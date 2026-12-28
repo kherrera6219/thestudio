@@ -53,11 +53,15 @@ class CostEstimate:
 
 # Planning assumptions for an estimate made before a shot list exists.
 SHOT_SECONDS = 6.0  # typical generated clip length
-# Short films are cut much faster: the first real one had 7 shots in 15 seconds.
+# Short films are cut faster. Below three seconds a shot costs as much as one of three.
 SHORT_FILM_SECONDS = 30.0
-SHORT_SHOT_SECONDS = 2.2
+SHORT_SHOT_SECONDS = 3.0
 LONG_FILM_SECONDS = 90.0  # from here on shots have their typical length
 DIALOGUE_SHARE = 0.5  # share of runtime with voice
+# What watching a draft together costs: the Mix Reviewer's notes, then the compared ones.
+DRAFT_REVIEW_USD = 0.5
+# The Mix Reviewer and the Director screening the finished cut.
+FINAL_REVIEW_USD = 0.5
 REFERENCE_IMAGES_PER_CHARACTER = 3  # front, side and expression sheet
 REFERENCE_IMAGES_PER_LOCATION = 2
 SFX_PER_SHOT = 1
@@ -123,6 +127,17 @@ def estimate_from_runtime(
     lines = {k: round(v, 2) for k, v in lines.items()}
     return CostEstimate(
         total_usd=round(sum(lines.values()), 2), lines=lines, shots=shots, runtime_s=runtime
+    )
+
+
+def finishing_cost(shots: list[dict[str, Any]], rates: Rates) -> float:
+    """What is still to pay once every clip is good: narration, music and the last reviews."""
+    if not shots or rates == Rates():
+        return 0.0
+    runtime = sum(float(s.get("duration_s") or 0) for s in shots)
+    spoken = sum(float(s.get("duration_s") or 0) for s in shots if s.get("narration"))
+    return round(
+        spoken * rates.voice_per_second + _music_cost(runtime, rates) + FINAL_REVIEW_USD, 2
     )
 
 

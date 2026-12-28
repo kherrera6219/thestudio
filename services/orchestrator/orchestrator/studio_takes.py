@@ -21,19 +21,24 @@ from shared_runtime import config
 from . import (
     job_stop,
     render_client,
+    storage_assets,
     storage_shots,
     storage_spend,
     storage_takes,
+    studio_frames,
     studio_generation,
     studio_jobs,
     studio_media,
     studio_references,
+    studio_repair,
     work_pools,
 )
-from .studio import activity, edit, routing
+from .studio import activity, edit, retakes, routing
 from .studio import shoot as plan
 from .studio.direction import directed_brief
 from .studio.media_providers import (
+    EDIT_VIDEO,
+    PREVIOUS_FRAME,
     MediaKind,
     MediaProviderRegistry,
     MediaRequest,
@@ -42,6 +47,7 @@ from .studio.media_providers import (
     ProviderRejected,
 )
 from .studio.roster import STUDIO_ROSTER_BY_ID
+from .studio.shots import slug
 
 LOGGER = logging.getLogger(__name__)
 
@@ -98,7 +104,18 @@ class _Shot:
     route: routing.ShotRoute
     media: MediaRequest
     references: list[dict[str, Any]]
+    # What the take changes, and the shot it goes on from, for the person to read.
+    order: dict[str, Any] = dataclasses.field(default_factory=dict)
+    changes_clip: bool = False
     retry_after_s: float | None = None  # what the provider asked for when it last failed
+
+
+# What a take keeps of its order.
+_TOLD: Final[tuple[str, ...]] = ("why", "wrong", "keep", "fix", "by", "follows")
+
+
+def _changed(shot: _Shot) -> dict[str, Any]:
+    return {"repair_of": shot.order["asset_id"]} if shot.changes_clip else {}
 
 
 async def stopped_within(stop: asyncio.Event, seconds: float) -> bool:
@@ -144,6 +161,11 @@ class TakeRunner:
         self._refused: set[str] = set()
         # The first clip of this run.
         self._pilot: dict[str, Any] | None = None
+        self._shots = {str(s["id"]): s for scene in shot_plan for s in scene.get("shots") or []}
+        self._plan = shot_plan
+        self._before = retakes.follows(shot_plan)
+        # The clip of each shot that is filmed: from earlier, then from this run.
+        self._clips: dict[str, dict[str, Any]] = {}
         self._first_in_scene = {
             str(shots[0]["id"]) for scene in shot_plan if (shots := scene.get("shots") or [])
         }
@@ -154,6 +176,7 @@ class TakeRunner:
         A person's Stop does the same. With ``pilot`` the first shot is filmed alone: what is
         wrong with every order shows on one clip, before the others are paid for.
         """
+        self._clips = await self._filmed_before({str(shot["id"]) for shot in shots})
         signal = job_stop.current_stop.get()
         watch = asyncio.create_task(self._stop_with(signal)) if signal else None
         try:
@@ -161,10 +184,38 @@ class TakeRunner:
                 await self._guarded(shots[0])
                 await self._check_pilot(str(shots[0]["id"]))
                 shots = shots[1:]
-            await job_stop.all_done(*(self._guarded(shot) for shot in shots))
+            await job_stop.all_done(
+                *(self._in_order(chain) for chain in retakes.chains(shots, self._before))
+            )
         finally:
             if watch is not None:
                 watch.cancel()
+
+    async def _in_order(self, chain: list[dict[str, Any]]) -> None:
+        for shot in chain:
+            await self._guarded(shot)
+
+    async def _filmed_before(self, again: set[str]) -> dict[str, dict[str, Any]]:
+        """The clips that stay in the film, for the shots that go on from them."""
+        if not any(self._before.get(sid, sid) not in again for sid in again):
+            return {}
+        assets = await asyncio.to_thread(
+            functools.partial(
+                storage_assets.list_assets, self._settings, self._production_id, limit=None
+            )
+        )
+        chosen = await asyncio.to_thread(
+            storage_takes.selected_assets, self._settings, self._production_id, self._plan
+        )
+        by_id = {a["asset_id"]: a for a in assets}
+        cut = edit.build_cut(self._plan, assets, selected_assets=chosen)
+        return {
+            item.shot_id: by_id[item.asset_id]
+            for item in cut.items
+            if not item.still
+            and item.shot_id not in again
+            and self._shots[item.shot_id].get("status") in plan.FILMED
+        }
 
     async def _stop_with(self, signal: job_stop.StopSignal) -> None:
         await signal.wait()
@@ -239,6 +290,14 @@ class TakeRunner:
             {"route": shot.route.to_dict()},
         )
         await self._set_status(shot.shot_id, "generating")
+        changed = await self._change_clip(shot)
+        if changed == "ok":
+            await self._set_status(shot.shot_id, "generated")
+            self._report.shots_generated += 1
+            return
+        if changed in {"stop", "decision"}:
+            await self._set_status(shot.shot_id, "rejected" if changed == "decision" else "planned")
+            return
         outcomes = [await self._attempts(shot, shot.route.provider)]
         second = shot.route.alternate
         if outcomes[0] == "failed" and not second:
@@ -253,6 +312,39 @@ class TakeRunner:
                 self._report.shots_compared += 1
             return
         await self._set_status(shot.shot_id, "rejected" if "decision" in outcomes else "planned")
+
+    async def _change_clip(self, shot: _Shot) -> Outcome:
+        """Change the last clip when its order says so. "failed": film the shot instead."""
+        editor = studio_repair.editor_in(self._registry)
+        if shot.order.get("method") != retakes.CHANGE or not editor or self._stop.is_set():
+            return "failed"
+        clip = await asyncio.to_thread(
+            storage_assets.get_asset, self._settings, self._production_id, shot.order["asset_id"]
+        )
+        meta = (clip or {}).get("metadata") or {}
+        shape = str((meta.get("provider_metadata") or {}).get("aspect_ratio") or self._aspect)
+        method = retakes.method_for(retakes.CHANGE, clip, longest_s=studio_repair.MAX_REPAIR_S)
+        if clip is None or method != retakes.CHANGE or shape != self._aspect:
+            return "failed"
+        try:
+            data = await work_pools.media(studio_media.load_bytes, self._settings, clip["uri"])
+        except Exception:
+            LOGGER.warning("clip %s could not be loaded to change it", clip["asset_id"])
+            return "failed"
+        notes = retakes.client_notes(self._shots[shot.shot_id], self._brief.client_note)
+        change = dataclasses.replace(
+            shot,
+            media=MediaRequest(
+                kind=MediaKind.VIDEO,
+                prompt=retakes.change_prompt(shot.order, notes),
+                duration_s=float(clip["duration_s"]),
+                aspect_ratio=self._aspect,
+                options={EDIT_VIDEO: data},
+            ),
+            references=[],
+            changes_clip=True,
+        )
+        return await self._attempts(change, editor)
 
     async def _set_status(self, shot_id: str, status: str) -> None:
         await asyncio.to_thread(
@@ -278,15 +370,36 @@ class TakeRunner:
             self._stop.set()
             await self._ask_about(lost)
             return None
+        options: dict[str, Any] = {}
+        if loaded:
+            options["reference_images"] = [self._named(image) for _asset, image in loaded]
+        earlier = self._before.get(shot_id, "")
+        if clip := self._clips.get(earlier):
+            frame = await studio_frames.last_frame(self._settings, clip, self._shots[earlier])
+            if frame:
+                options[PREVIOUS_FRAME] = {
+                    "bytesBase64Encoded": frame["b64"],
+                    "mimeType": str(frame.get("mime_type") or "image/jpeg"),
+                }
         media = MediaRequest(
             kind=MediaKind.VIDEO,
             prompt=plan.shot_prompt(raw, self._brief),
             duration_s=float(raw["duration_s"]),
             aspect_ratio=self._aspect,
             style=str(raw.get("style") or ""),
-            options={"reference_images": [image for _asset, image in loaded]} if loaded else {},
+            options=options,
         )
-        return _Shot(shot_id=shot_id, route=route, media=media, references=refs)
+        order = dict(retakes.current(raw) or {})
+        if PREVIOUS_FRAME in options:
+            order["follows"] = earlier
+        return _Shot(shot_id=shot_id, route=route, media=media, references=refs, order=order)
+
+    def _named(self, image: dict[str, Any]) -> dict[str, Any]:
+        """The picture with the character's name as the script writes it, and their looks."""
+        for person in self._brief.characters:
+            if image.get("subject") == f"character:{slug(person.name)}":
+                return {**image, "name": person.name, "about": person.description[:200]}
+        return image
 
     async def _ask_about(self, lost: list[dict[str, Any]]) -> None:
         for asset in lost:
@@ -334,7 +447,7 @@ class TakeRunner:
                 self._vault,
                 role="clip",
                 shot_id=shot.shot_id,
-                metadata={"take_id": take["take_id"]},
+                metadata={"take_id": take["take_id"], **_changed(shot)},
                 owner=STUDIO_ROSTER_BY_ID[shot.route.specialist_id].short_code,
             )
         except job_stop.StopRequested:
@@ -351,6 +464,9 @@ class TakeRunner:
             studio_generation.GenerationEscalated,
         ) as exc:
             await self._fail_take(take, str(exc))
+            if shot.changes_clip:
+                self._note_failure(shot, provider, attempt, f"the change was refused: {exc}")
+                return "failed"
             if alternate:
                 # The shot still has its main take; a refusing alternate is just a loss.
                 self._note_failure(shot, provider, attempt, f"alternate refused: {exc}")
@@ -376,6 +492,7 @@ class TakeRunner:
             )
         )
         self._pilot = self._pilot or asset
+        self._clips[shot.shot_id] = asset
         self._report.spent_usd += float(asset.get("cost_usd") or 0)
         made = self._report.takes_by_provider
         made[provider] = made.get(provider, 0) + 1
@@ -390,6 +507,8 @@ class TakeRunner:
             self._stop.set()
             return "failed"
         if isinstance(exc, ProviderRejected):
+            if shot.changes_clip:
+                return "failed"  # it may still take an order for a new clip
             self._turned_down(provider, str(exc))
             return "failed"
         if not isinstance(exc, ProviderCharged):
@@ -434,6 +553,8 @@ class TakeRunner:
                     "references": [r.get("asset_id") for r in shot.references],
                     "specialist": shot.route.specialist_id,
                     "compared": bool(shot.route.alternate),
+                    **_changed(shot),
+                    **{k: shot.order[k] for k in _TOLD if shot.order.get(k)},
                 },
             )
         )

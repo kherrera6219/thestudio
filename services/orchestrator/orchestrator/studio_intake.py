@@ -8,6 +8,7 @@ deterministic fallback, so intake works with no provider key configured.
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 from typing import Any
@@ -16,7 +17,7 @@ from shared_runtime import config
 
 from . import job_stop, sample_mode, studio_context, studio_text_spend, studio_viewing
 from .storage_spend import SpendRefused
-from .studio import activity, progress, rights
+from .studio import activity, cost, progress, rights, story_length
 from .studio import producer as prod
 from .studio.brief import normalize_brief, screen_brief_for_rights
 from .studio.cost import Rates
@@ -51,7 +52,7 @@ DEFAULT_STUDIO_RATES: dict[str, float] = {
     "sfx_per_item": 0.06,
     "sfx_per_second": 0.009,
     "qc_per_second": 0.01,
-    "llm_flat": 1.0,
+    "llm_flat": 1.6,
     "llm_per_shot": 0.15,
     "retake_factor": 1.5,
 }
@@ -132,6 +133,16 @@ async def _ask(agent_id: str, prompt: str, call_context: str) -> tuple[Any, str]
     return parsed, f"{provider}/{model}" if parsed is not None else ""
 
 
+def _price_of(brief: dict[str, Any], seconds: float) -> float:
+    """What a film of this story costs at another length."""
+    return cost.estimate_from_runtime(
+        seconds,
+        studio_rates(),
+        characters=len(brief.get("characters") or []) or 1,
+        locations=len(brief.get("locations") or []) or 1,
+    ).total_usd
+
+
 async def producer_turn(
     *,
     brief: dict[str, Any],
@@ -157,8 +168,14 @@ async def producer_turn(
         result = prod.parse_producer_response(parsed)
         if result is not None:
             reply, updates, questions = result
-            return prod.finish_turn(
+            turn = prod.finish_turn(
                 current=brief, updates=updates, reply=reply, questions=questions, source="model"
+            )
+            return prod.fit_length(
+                turn,
+                story_length.moments(parsed.get("moments")),
+                (brief or {}).get("target_runtime_s"),
+                functools.partial(_price_of, turn.brief),
             )
     return prod.finish_turn(
         current=brief,

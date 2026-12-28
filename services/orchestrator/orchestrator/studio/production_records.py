@@ -63,6 +63,7 @@ RESERVED_METADATA_KEYS = frozenset(
         "agreed_changes",
         "brief_locked_by",
         "changes",
+        "client_note",
         "cost_hold",
         "direction",
         "estimate_approval",

@@ -95,6 +95,10 @@
       "total_usd": "number",
       "waiting": []
      },
+     "client_note": {
+      "at": "string",
+      "text": "string"
+     },
      "direction": {
       "audience": {
        "hook": "string",
@@ -427,6 +431,10 @@
         "issues": [
          "string"
         ],
+        "keep": "string",
+        "leave_out": [],
+        "method": "string",
+        "minor": [],
         "model": "string",
         "overall": "number",
         "safety_issues": [],
@@ -437,7 +445,8 @@
          "visual_quality": "number"
         },
         "shot_id": "string",
-        "verdict": "string"
+        "verdict": "string",
+        "why": "string"
        }
       ],
       "shots": "number",
@@ -728,6 +737,10 @@
     "created_by": "string",
     "metadata": {
      "brief_locked_by": "string",
+     "client_note": {
+      "at": "string",
+      "text": "string"
+     },
      "direction": {
       "audience": {
        "hook": "string",
@@ -1052,6 +1065,10 @@
         "issues": [
          "string"
         ],
+        "keep": "string",
+        "leave_out": [],
+        "method": "string",
+        "minor": [],
         "model": "string",
         "overall": "number",
         "safety_issues": [],
@@ -1062,7 +1079,8 @@
          "visual_quality": "number"
         },
         "shot_id": "string",
-        "verdict": "string"
+        "verdict": "string",
+        "why": "string"
        }
       ],
       "shots": "number",

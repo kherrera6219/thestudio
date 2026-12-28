@@ -94,6 +94,13 @@ def unfinished(asset: Mapping[str, Any]) -> bool:
     return review.get("verdict") == PENDING or bool(review.get(REDO))
 
 
+def unseen(asset: Mapping[str, Any]) -> bool:
+    """No model could look at it when it was made. Every shot copies it, so it gets another
+    look before more shots do."""
+    review = (asset.get("metadata") or {}).get("art_review") or {}
+    return review.get("verdict") == UNREVIEWED and str(asset.get("uri")).startswith("s3://")
+
+
 def is_replaced(asset: Mapping[str, Any]) -> bool:
     review = (asset.get("metadata") or {}).get("art_review") or {}
     return review.get("verdict") == REPLACED

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
@@ -26,6 +28,8 @@ current_vault_secrets: ContextVar[dict[str, str] | None] = ContextVar(
     "current_vault_secrets",
     default=None,
 )
+# How long Gemini thinks in the calls of one step; empty for the setting.
+current_thinking_level: ContextVar[str] = ContextVar("current_thinking_level", default="")
 # On only for the calls that look facts up. Every other role works from what it is given,
 # so text from the web cannot reach it.
 current_grounding_enabled: ContextVar[bool] = ContextVar(
@@ -42,6 +46,16 @@ current_billed_usage: ContextVar[list[dict[str, Any]] | None] = ContextVar(
 
 # The provider and model being asked, for a call that never says what it used.
 current_route: ContextVar[tuple[str, str]] = ContextVar("llm_current_route", default=("", ""))
+
+
+@contextmanager
+def thinking(level: str) -> Iterator[None]:
+    """Let Gemini think this long (minimal, low, medium or high) in the calls made here."""
+    token = current_thinking_level.set(level)
+    try:
+        yield
+    finally:
+        current_thinking_level.reset(token)
 
 
 def note_unanswered_call() -> None:

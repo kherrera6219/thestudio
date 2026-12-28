@@ -20,7 +20,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 ENDLESS = {"/v1/stream/state"}
-EXAMPLES = {"asset_id": "asset-1", "alert_id": "alert-1", "act": 1}
+EXAMPLES = {"asset_id": "asset-1", "shot_id": "s1", "alert_id": "alert-1", "act": 1}
 
 
 def _call(url: str, key: str, body: dict[str, Any] | None = None) -> Any:

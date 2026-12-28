@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from . import c2pa_sign, color, measure, sidecars, timeline, tools
+from . import c2pa_sign, clip_sound, color, measure, sidecars, timeline, tools
 
 
 def _referenced(spec: dict[str, Any]) -> set[str]:
@@ -76,7 +76,7 @@ def _level_sound(
         found = measure.parse_loudness(done.stderr) if done.returncode == 0 else {}
         if (value := found.get("integrated_lufs")) is not None:
             loudness[index] = value
-    levelled = timeline.level_clips(spec, loudness)
+    levelled = clip_sound.level_clips(spec, loudness)
     return levelled, sum(1 for clip in levelled.clips if clip.gain_db)
 
 

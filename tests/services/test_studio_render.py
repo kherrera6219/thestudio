@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 timeline = importlib.import_module("render_worker.timeline")
+clip_sound = importlib.import_module("render_worker.clip_sound")
 sidecars = importlib.import_module("render_worker.sidecars")
 measure = importlib.import_module("render_worker.measure")
 worker = importlib.import_module("render_worker.main")
@@ -197,13 +198,31 @@ def test_clips_are_brought_to_one_level_with_a_fade_at_each_cut() -> None:
         {"width": 640, "height": 360, "clips": clips},
         {f"{n}.mp4": {"has_audio": True} for n in range(5)},
     )
-    even = timeline.level_clips(spec, {0: -20.0, 1: -32.5, 2: -23.0, 3: -60.0})
-    # The middle one sets the level, a far one moves by 6 dB, silence and the unmeasured stay.
-    assert [c.gain_db for c in even.clips] == [-3.0, 6.0, 0.0, 0.0, 0.0]
-    assert timeline.level_clips(spec, {0: -20.0, 3: -60.0}) == spec
+    even = clip_sound.level_clips(spec, {0: -20.0, 1: -38.5, 2: -23.0, 3: -60.0})
+    # The middle one sets the level, a far one moves by 12 dB, silence and the unmeasured stay.
+    assert [c.gain_db for c in even.clips] == [-3.0, 12.0, 0.0, 0.0, 0.0]
+    assert clip_sound.level_clips(spec, {0: -20.0, 3: -60.0}) == spec
     graph = " ".join(timeline.loudness_pass_command(even, inputs_dir="i"))
     assert graph.count("afade=t=in:d=0.03,afade=t=out:st=1.970:d=0.03") == 5
-    assert "volume=-3dB" in graph and "volume=6dB" in graph and graph.count("volume=") == 2
+    assert "volume=-3dB" in graph and "volume=12dB" in graph and graph.count("volume=") == 2
+
+
+def test_the_sound_of_a_clip_runs_on_under_the_next_one() -> None:
+    clips = [
+        {"name": "a.mp4", "duration_s": 2, "in_s": 0.5},
+        {"name": "b.mp4", "duration_s": 2},
+        {"name": "c.mp4", "duration_s": 2, "enter": "fade"},
+    ]
+    seen = {name: {"has_audio": True, "duration_s": 4} for name in ("a.mp4", "b.mp4", "c.mp4")}
+    spec = timeline.parse_spec({"width": 640, "height": 360, "clips": clips}, seen)
+    # The second one runs on into a cross-fade already, and nothing follows the third.
+    assert clip_sound.sound_tails(spec.clips) == {0: 0.3}
+    graph = " ".join(timeline.loudness_pass_command(spec, inputs_dir="i"))
+    assert "atrim=start=2.500:duration=0.300" in graph and "adelay=2000:all=1[t0]" in graph
+    assert "[ajoined][t0]amix=inputs=2:duration=first:normalize=0[acat]" in graph
+    seen["a.mp4"]["duration_s"] = 2.5  # every second of it is shown
+    spec = timeline.parse_spec({"width": 640, "height": 360, "clips": clips}, seen)
+    assert clip_sound.sound_tails(spec.clips) == {}
     part = measure.loudness_command("x", in_s=1, duration_s=2.5)
     assert part[part.index("-ss") : part.index("-i")] == ["-ss", "1.000", "-t", "2.500"]
 
