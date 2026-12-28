@@ -36,6 +36,7 @@ from .studio.media_providers import (
     MediaRequest,
     ProviderCharged,
     ProviderError,
+    ProviderRejected,
 )
 from .studio.roster import STUDIO_ROSTER_BY_ID
 
@@ -132,6 +133,8 @@ class TakeRunner:
         self._available = registry.provider_names(MediaKind.VIDEO)
         self._routes = routing.parse_routes(config.text(ROUTES_ENV))
         self._compare = comparison_mode(production)
+        # Models that turned down an order for its form, before they made anything.
+        self._refused: set[str] = set()
         self._first_in_scene = {
             str(shots[0]["id"]) for scene in shot_plan if (shots := scene.get("shots") or [])
         }
@@ -245,6 +248,8 @@ class TakeRunner:
 
     async def _attempts(self, shot: _Shot, provider: str, *, alternate: bool = False) -> Outcome:
         """Run one model's attempts for a shot."""
+        if provider in self._refused:
+            return "failed"  # each try would pay for a rights check first
         for attempt in range(1, self._max_attempts + 1):
             outcome = await self._one_take(shot, provider, attempt, alternate=alternate)
             if outcome is not None:
@@ -331,6 +336,9 @@ class TakeRunner:
             # The clip was paid for and could not be kept; so would the next one be.
             self._stop.set()
             return "failed"
+        if isinstance(exc, ProviderRejected):
+            self._turned_down(provider, str(exc))
+            return "failed"
         if not isinstance(exc, ProviderCharged):
             return None
         # Another try could buy the same clip twice, so a person decides.
@@ -344,6 +352,18 @@ class TakeRunner:
             }
         )
         return "decision"
+
+    def _turned_down(self, provider: str, reason: str) -> None:
+        """An order was not accepted. When no model takes any, the shoot ends and says why.
+
+        A model that already made a clip in this run takes orders, so then it is this shot.
+        """
+        if self._report.takes_by_provider.get(provider):
+            return
+        self._refused.add(provider)
+        if self._refused.issuperset(self._available):
+            self._report.refusal = reason[:300]
+            self._stop.set()
 
     async def _start_take(self, shot: _Shot, provider: str, attempt: int) -> dict[str, Any]:
         take = await asyncio.to_thread(

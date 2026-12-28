@@ -186,7 +186,8 @@ edit with `PUT .../shot-plan`.
 Gemini API is the first real provider (`studio/providers/gemini.py`): Nano Banana
 2.1 for images, Omni 1.2 Flash for video (whole seconds, 3 to 15; speech and sound included),
 Gemini 3.8 Flash TTS for voice (WAV) and Lyria 3.5 for music, all through the Interactions
-API with `store: false`. Model ids are settings (`STUDIO_GEMINI_*_MODEL`). A setting that
+API with `store: false`; a video request is stored, because Google asks for that, and deleted
+once the clip is here. Model ids are settings (`STUDIO_GEMINI_*_MODEL`). A setting that
 names a model Google has shut down shows a warning in Settings and is never called.
 Clips are asked for in 1080p; Omni enlarges them to that size itself, and Grok Imagine films
 1080p natively but stops at 720p for shots with reference images. `STUDIO_MEDIA_PROVIDER=dry-run`
@@ -338,7 +339,7 @@ returns the master, its SRT captions and its measurements.
   questions and what the brief still lacks; the brief; the rights check and an optional
   sign-off note; locking the brief with a spend cap; writing the script and storyboard;
   the shot board (scene, description, length, status, Creative QC verdict and score);
-  approving the estimate; starting the run ("Make it") and watching its progress every
+  approving the estimate; starting the run ("Start filming") and watching its progress every
   five seconds; a cost meter (estimate, cap, spent); and the asset library.
 - **Screening** gains a shot timeline under the player: a click on a shot seeks the cut.
 - **Settings** shows the media provider, its models, estimate rates, commercial-use terms

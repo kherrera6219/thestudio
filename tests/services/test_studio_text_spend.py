@@ -144,7 +144,7 @@ def test_the_benchmark_counts_toward_the_month_alone(client, db, pg_dsn, monkeyp
 def test_reservations_price_attachments_by_content() -> None:
     clip = "data:video/mp4;base64," + "QUJD" * 1_000_000
     plain = text_spend.reservation_usd("gemini", "gemini-4-carbon", "Look.")
-    assert plain == pytest.approx(8192 * 20 / 1e6, abs=0.001)
+    assert plain == pytest.approx(20_480 * 20 / 1e6, abs=0.001)
     with_clip = text_spend.reservation_usd("gemini", "gemini-4-carbon", f"Look. {clip}")
     assert with_clip == pytest.approx(plain + 5000 * 4 / 1e6, abs=0.001)
     assert text_spend.reservation_usd("ollama", "local-model", "Look.") == 0

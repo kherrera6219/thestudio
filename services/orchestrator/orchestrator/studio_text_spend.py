@@ -31,7 +31,8 @@ LOGGER = logging.getLogger(__name__)
 _ATTACHMENT: Final[re.Pattern[str]] = re.compile(r"data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=]+")
 ATTACHMENT_TOKENS: Final[int] = 5_000
 # Room for the answer and the model's thinking, which is billed as output.
-RESERVED_OUTPUT_TOKENS: Final[int] = 8_192
+# The first real film: a creative plan came to about 16,000.
+RESERVED_OUTPUT_TOKENS: Final[int] = 20_480
 # Models that run here, or no model at all: nobody bills these calls.
 LOCAL_PROVIDERS: Final[frozenset[str]] = frozenset({"ollama", "vllm", "local", "sample"})
 

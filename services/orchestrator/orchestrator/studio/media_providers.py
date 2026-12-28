@@ -95,6 +95,13 @@ class ProviderNotCharged(ProviderError):
     """The order never arrived, or was turned down at the door (a 4xx, a rate limit)."""
 
 
+class ProviderRejected(ProviderNotCharged):
+    """The provider does not accept the order as it is sent: a wrong field, key or model.
+
+    Sending the same order again gets the same answer, so nobody retries it.
+    """
+
+
 class ProviderCharged(ProviderError):
     """The provider took the job and may bill it, but no usable result came back.
 

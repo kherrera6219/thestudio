@@ -92,8 +92,9 @@ Separately, the Producer chat screens the user's own message with
 
 ## Timeouts
 
-`GEMINI_TIMEOUT_SECONDS`, `OPENAI_TIMEOUT_SECONDS` and `ANTHROPIC_TIMEOUT_SECONDS` default
-to 180 s, `OLLAMA_TIMEOUT_SECONDS` to 60 s.
+`GEMINI_TIMEOUT_SECONDS` defaults to 300 s, because a plan or a picture review can take close
+to three minutes. `OPENAI_TIMEOUT_SECONDS` and `ANTHROPIC_TIMEOUT_SECONDS` default to 180 s,
+`OLLAMA_TIMEOUT_SECONDS` to 60 s.
 
 ## Circuit breaker and health
 

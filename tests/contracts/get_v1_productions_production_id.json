@@ -1096,7 +1096,9 @@
       "picked": "boolean",
       "text": "string"
      },
+     "crew": [],
      "kind": "string",
+     "progress": "null",
      "started_at": "string",
      "step": "string",
      "stop_now": "boolean",
@@ -1355,7 +1357,9 @@
       "picked": "boolean",
       "text": "string"
      },
+     "crew": [],
      "kind": "string",
+     "progress": "null",
      "started_at": "string",
      "step": "string",
      "stop_now": "boolean",
@@ -1614,7 +1618,9 @@
       "picked": "boolean",
       "text": "string"
      },
+     "crew": [],
      "kind": "string",
+     "progress": "null",
      "started_at": "string",
      "step": "null",
      "stop_now": "boolean",
@@ -3566,6 +3572,12 @@
         {
          "art_review": "boolean",
          "asset_id": "string",
+         "earlier": {
+          "asset_id": "string",
+          "issues": [
+           "string"
+          ]
+         },
          "issues": [
           "string"
          ],
@@ -3585,6 +3597,12 @@
        {
         "art_review": "boolean",
         "asset_id": "string",
+        "earlier": {
+         "asset_id": "string",
+         "issues": [
+          "string"
+         ]
+        },
         "issues": [
          "string"
         ],

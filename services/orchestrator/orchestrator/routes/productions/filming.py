@@ -38,6 +38,8 @@ class ProduceRequest(BaseModel):
     redo_references: list[str] = Field(default_factory=list, max_length=50)
     # References to film without, after they could not be made.
     film_without: list[str] = Field(default_factory=list, max_length=50)
+    # Reference pictures (asset ids) to film with instead of the newest version.
+    use_pictures: list[str] = Field(default_factory=list, max_length=50)
     vault: dict[str, str] = Field(
         default_factory=dict, description="per-request provider keys; never stored"
     )
@@ -51,6 +53,8 @@ class ShootRequest(BaseModel):
     redo_references: list[str] = Field(default_factory=list, max_length=50)
     # References to film without, after they could not be made.
     film_without: list[str] = Field(default_factory=list, max_length=50)
+    # Reference pictures (asset ids) to film with instead of the newest version.
+    use_pictures: list[str] = Field(default_factory=list, max_length=50)
     vault: dict[str, str] = Field(default_factory=dict)
 
 
@@ -89,6 +93,7 @@ async def start_shoot(
             max_parallel=payload.max_parallel,
             redo_references=payload.redo_references,
             film_without=payload.film_without,
+            use_pictures=payload.use_pictures,
             retry_rejected=True,
         )
 
@@ -194,6 +199,7 @@ async def start_production_run(
                 client=client,
                 redo_references=payload.redo_references,
                 film_without=payload.film_without,
+                use_pictures=payload.use_pictures,
             ),
         ),
     )

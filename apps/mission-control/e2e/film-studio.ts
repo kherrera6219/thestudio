@@ -185,6 +185,8 @@ export async function filmStudio(page: Page) {
   await answerStudio(page, answers);
   return {
     posted,
+    /** What runs on the film; null when nothing does. */
+    setJob: (job: object | null) => void (production = { ...production, running_job: job }),
     failNextTurn: () => void (failNextTurn = true),
     /** The last clip is in and the cut is put together. */
     finishTheCut: () => void (production = { ...production, status: "in_review", cost_actual_usd: 9 }),

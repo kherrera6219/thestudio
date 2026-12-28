@@ -40,7 +40,7 @@ from . import (
     studio_sound,
 )
 from . import storage_productions as sp
-from .studio import activity, edit, episode, routing
+from .studio import activity, edit, episode, progress, routing
 from .studio import qc as rules
 from .studio.brief import normalize_brief
 from .studio.direction import directed_brief
@@ -353,6 +353,7 @@ async def run_production(
     client: render_client.RenderClient | None = None,
     redo_references: list[str] | None = None,
     film_without: list[str] | None = None,
+    use_pictures: list[str] | None = None,
 ) -> dict[str, Any]:
     """Shoot, review with redos, render, screen. Stops when it needs a person."""
     client = client or render_client.default_client()
@@ -366,8 +367,8 @@ async def run_production(
         return report
 
     try:
-        return await finish(
-            await _run_steps(
+        with progress.measured(*progress.AFTER_THE_SHOTS):
+            status = await _run_steps(
                 settings,
                 production_id,
                 vault,
@@ -376,8 +377,9 @@ async def run_production(
                 client=client,
                 redo_references=redo_references,
                 film_without=film_without,
+                use_pictures=use_pictures,
             )
-        )
+        return await finish(status)
     except job_stop.StopRequested, asyncio.CancelledError:
         # A shutdown leaves no report: the job's record says that it was interrupted.
         if job_stop.asked():
@@ -395,6 +397,7 @@ async def _run_steps(
     client: render_client.RenderClient,
     redo_references: list[str] | None,
     film_without: list[str] | None,
+    use_pictures: list[str] | None,
 ) -> str:
     """The steps of a production run, each one's outcome in ``steps``. Returns the status."""
     shoot = await studio_shoot.run_shoot(
@@ -404,11 +407,19 @@ async def _run_steps(
         registry=registry,
         redo_references=redo_references,
         film_without=film_without,
+        use_pictures=use_pictures,
         retry_rejected=True,
     )
     steps["shoot"] = {
         k: shoot.get(k)
-        for k in ("status", "shots_generated", "references_made", "decisions", "stop_reason")
+        for k in (
+            "status",
+            "shots_generated",
+            "references_made",
+            "decisions",
+            "stop_reason",
+            "refusal",
+        )
     }
     if shoot.get("status") != "complete":
         return f"shoot_{shoot.get('status')}"
@@ -443,7 +454,8 @@ async def _run_steps(
         steps["thumbnail"] = await studio_package.make_thumbnail(
             settings, production_id, vault, registry=registry
         )
-    render_report = await studio_render.run_render(settings, production_id, client=client)
+    with progress.part(progress.RENDER):
+        render_report = await studio_render.run_render(settings, production_id, client=client)
     steps["render"] = {
         k: render_report.get(k)
         for k in (

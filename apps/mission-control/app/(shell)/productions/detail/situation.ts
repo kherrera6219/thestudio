@@ -1,6 +1,6 @@
 /** What a locked production waits for, worked out from its record and its last run. */
 import type { StudioProductionDetail, StudioRunState } from "../../../lib/api-client";
-import { artDecisions, capStop, missingReferences } from "../../../lib/studio";
+import { artDecisions, capStop, missingReferences, orderRefusal } from "../../../lib/studio";
 
 export function situationOf(production: StudioProductionDetail, run: StudioRunState | null, starting: boolean) {
   const running = run?.running === true || starting;
@@ -23,6 +23,8 @@ function whatWaits(production: StudioProductionDetail, waiting: boolean, stopped
     stoppedRun,
     waitingArt: deciding ? artDecisions(pipeline) : [],
     missing: deciding ? missingReferences(pipeline) : [],
+    /** What the video service said when it accepted none of the orders. */
+    refusal: deciding && stopped ? orderRefusal(pipeline) : null,
     /** Which cap stopped the shoot, if one did. */
     stoppedBy: deciding && stopped ? capStop(production) : null,
   };

@@ -20,7 +20,13 @@ MAY_WAIT: Final[tuple[str, ...]] = ("in_production", "in_review")
 
 # Production-run outcomes (``metadata.pipeline.status``) that stop for a person.
 _WAITING_RUN_STATUSES: Final[frozenset[str]] = frozenset(
-    {"needs_decision", "shoot_needs_decision", "shoot_stopped_at_cap", "shoot_partial"}
+    {
+        "needs_decision",
+        "shoot_needs_decision",
+        "shoot_stopped_at_cap",
+        "shoot_refused",
+        "shoot_partial",
+    }
 )
 
 

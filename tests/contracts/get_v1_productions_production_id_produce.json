@@ -459,6 +459,12 @@
        {
         "art_review": "boolean",
         "asset_id": "string",
+        "earlier": {
+         "asset_id": "string",
+         "issues": [
+          "string"
+         ]
+        },
         "issues": [
          "string"
         ],

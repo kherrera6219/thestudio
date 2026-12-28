@@ -120,7 +120,7 @@ def _gemini(kind):
 
 MEDIA = {
     "gemini image": (lambda: _gemini(mp.MediaKind.IMAGE), mp.MediaKind.IMAGE, 1),
-    "gemini video": (lambda: _gemini(mp.MediaKind.VIDEO), mp.MediaKind.VIDEO, 3),
+    "gemini video": (lambda: _gemini(mp.MediaKind.VIDEO), mp.MediaKind.VIDEO, 4),
     "gemini voice": (lambda: _gemini(mp.MediaKind.VOICE), mp.MediaKind.VOICE, 1),
     "gemini music": (lambda: _gemini(mp.MediaKind.MUSIC), mp.MediaKind.MUSIC, 1),
     "xai video": (
@@ -142,7 +142,7 @@ MEDIA = {
 def test_a_media_provider_gets_no_trace_and_no_reference(client, network, trace_id) -> None:
     make, kind, calls = MEDIA[client]
     asyncio.run(make().generate(mp.MediaRequest(kind=kind, prompt="a paper boat", duration_s=5)))
-    assert len(network.sent) == calls  # the order, its polls and its download
+    assert len(network.sent) == calls  # the order, its polls, its download and its deletion
     for request in network.sent:
         assert_nothing_of_ours(request, trace_id)
 

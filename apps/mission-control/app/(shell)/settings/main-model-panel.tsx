@@ -59,7 +59,7 @@ export function MainModelPanel({ current, onChanged }: { current: SavedKey | nul
       </p>
       <p className="help-text">
         Google keeps prompts, their context and its answers for 55 days to look for misuse, also
-        when the studio asks it not to store them.
+        when the studio asks it not to store them or deletes a video request.
       </p>
       {GROUPS.map(({ label, options }, index) => (
         <div

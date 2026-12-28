@@ -216,7 +216,8 @@ class _Provider:
     model = "test"
     kinds = frozenset(mp.MediaKind)
 
-    def __init__(self, *, fail_once=(), always_fail=(), refuse=(), cost=0.5):
+    def __init__(self, *, fail_once=(), always_fail=(), refuse=(), reject=(), cost=0.5):
+        self.reject = set(reject)
         self.fail_once = set(fail_once)
         self.always_fail = set(always_fail)
         self.refuse = set(refuse)
@@ -234,6 +235,8 @@ class _Provider:
                 raise mp.ProviderError("transient")
         if any(m in request.prompt for m in self.always_fail):
             raise mp.ProviderError("broken")
+        if request.kind is mp.MediaKind.VIDEO and any(m in request.prompt for m in self.reject):
+            raise mp.ProviderRejected("Gemini answered 400: wrong field")
         if any(m in request.prompt for m in self.refuse):
             raise mp.ProviderRefusal("blocked by safety")
         mime = "image/png" if request.kind is mp.MediaKind.IMAGE else "video/mp4"
@@ -317,12 +320,12 @@ def test_shoot_makes_references_then_clips(db, storage, legal_clear) -> None:
 
 def test_shoot_stops_at_the_cap(db, storage, legal_clear, monkeypatch) -> None:
     monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
-    pid = _locked(db, cap=3.3)  # Legal's calls hold a little of it too
+    pid = _locked(db, cap=3.45)  # Legal's calls hold a little of it too
     report = _shoot(pid, _Provider(cost=0.5), max_parallel=1)
     assert report["status"] == "stopped_at_cap" and "cap" in report["stop_reason"]
     assert report["references_made"] == 4 and report["shots_generated"] == 2
     production = sp.get_production(None, pid)
-    assert production["cost_actual_usd"] <= 3.3
+    assert production["cost_actual_usd"] <= 3.45
     statuses = [s["status"] for s in storage_shots.get_shot_plan(None, pid)[0]["shots"]]
     assert statuses.count("generated") == 2 and statuses.count("planned") == 2
 
@@ -331,6 +334,30 @@ def test_shoot_stops_in_references_at_the_cap(db, storage, legal_clear) -> None:
     pid = _locked(db, cap=1.0)
     report = _shoot(pid, _Provider(cost=0.5))
     assert report["status"] == "stopped_at_cap" and report["shots_generated"] == 0
+
+
+def _clips_ordered(provider) -> int:
+    return len([r for r in provider.requests if r.kind is mp.MediaKind.VIDEO])
+
+
+def test_shoot_ends_when_the_provider_accepts_no_order(db, storage, legal_clear) -> None:
+    pid = _locked(db)
+    provider = _Provider(reject=["Pip shot"])
+    report = _shoot(pid, provider, max_parallel=1)
+    assert report["status"] == "refused" and "wrong field" in report["refusal"]
+    assert _clips_ordered(provider) == 1 and report["shots_skipped"] == 3
+    statuses = [s["status"] for s in storage_shots.get_shot_plan(None, pid)[0]["shots"]]
+    assert statuses == ["planned"] * 4
+    # Once orders are accepted again, the same shoot goes on.
+    assert _shoot(pid, _Provider())["status"] == "complete"
+
+
+def test_one_order_that_is_not_accepted_does_not_end_the_shoot(db, storage, legal_clear) -> None:
+    pid = _locked(db)
+    provider = _Provider(reject=["Pip shot 2"])
+    report = _shoot(pid, provider, max_parallel=1)
+    assert report["status"] == "partial" and report["shots_generated"] == 3
+    assert _clips_ordered(provider) == 4  # the same order is not sent twice
 
 
 def test_shoot_failures_and_decisions(db, storage, legal_clear) -> None:
@@ -557,6 +584,16 @@ def test_shoot_fails_over_to_the_other_model(db, storage, legal_clear, monkeypat
     assert {f["provider"] for f in report["failures"]} == {"xai"}
     takes = storage_takes.list_takes(None, pid, "s2")
     assert takes[-1]["provider"] == "gemini" and takes[-1]["status"] == "succeeded"
+
+
+def test_shoot_leaves_a_model_that_accepts_no_order(db, storage, legal_clear, monkeypatch) -> None:
+    monkeypatch.setenv(take_runner.COMPARE_ENV, "off")
+    monkeypatch.setenv(take_runner.ROUTES_ENV, "animation=xai")
+    pid = _locked(db)
+    grok = _Grok(reject=["Pip shot"])
+    report = _shoot_two(pid, _Provider(), grok, max_parallel=1)
+    assert report["status"] == "complete" and not report["refusal"]
+    assert _clips_ordered(grok) == 1
 
 
 def test_a_refusing_alternate_is_only_a_loss(db, storage, legal_clear, monkeypatch) -> None:

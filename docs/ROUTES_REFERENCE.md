@@ -120,7 +120,7 @@ Route modules: `routes/productions/` (the studio), `routes/operations.py` (conso
 operations), `routes/internal.py` (heartbeats, maintenance, prompt registry) and `routes/probes.py`
 (health). Routes without a gateway twin (`/generate`, `/shoot`, `/qc`, `/render`,
 `/storyboard/generate`, `/shot-plan`, `/estimate`, takes) are step-by-step controls for
-tools, tests and debugging; the console uses the gateway routes, and **Make it** runs the
+tools, tests and debugging; the console uses the gateway routes, and **Start filming** runs the
 whole chain through `/produce`.
 
 | Method | Path | Module | Auth | What it does |

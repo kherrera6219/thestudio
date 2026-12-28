@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("a production goes from idea to a running shoot in the console", async ({ page }) => {
-  const { posted, failNextTurn } = await filmStudio(page);
+  const { posted, failNextTurn, setJob } = await filmStudio(page);
 
   await page.goto("/productions");
   await expect(page.getByRole("heading", { name: "Productions", exact: true })).toBeVisible();
@@ -52,19 +52,43 @@ test("a production goes from idea to a running shoot in the console", async ({ p
   const talkA11y = await new AxeBuilder({ page }).analyze();
   expect(talkA11y.violations).toEqual([]);
 
-  await page.getByRole("button", { name: "Run rights check" }).click();
+  await page.getByRole("button", { name: "Next: check the brief" }).click();
   await expect(page.getByText(/No real people, brands or copyrighted work found/)).toBeVisible();
 
   await page.getByLabel("Spend cap (USD)").fill("20");
-  await page.getByRole("button", { name: "Lock brief and cap" }).click();
+  await expect(page.getByRole("button", { name: "Lock brief and cap" })).toBeEnabled();
+  await page.getByRole("button", { name: "Next: lock it with a $20.00 cap" }).click();
   await expect(page.getByText("Brief locked", { exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Decided" })).toContainText("spend cap of $20.00");
   await expect(page.getByRole("list", { name: "Open notes" })).toContainText("Script Editor: The ending");
 
+  // While the writers work, the page says how far they are and who does what.
+  const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
+  setJob({
+    kind: "script",
+    step: "writing the script",
+    started_at: ago(200),
+    stop_requested_at: null,
+    stop_now: false,
+    waiting_for: 0,
+    asked: { text: "", picked: false },
+    progress: { percent: 47, since: ago(30) },
+    crew: [
+      { agents: ["Director"], doing: "planning the film", started_at: ago(200), finished_at: ago(41) },
+      { agents: ["Head Writer"], doing: "writing the script", started_at: ago(30), finished_at: null },
+    ],
+  });
+  await page.reload();
+  await expect(page.getByRole("progressbar", { name: "Script progress" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "What the crew is doing" })).toContainText("Head Writer is writing the script");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  setJob(null);
+  await page.reload();
+
   await page.getByRole("button", { name: "Write script and storyboard" }).click();
   await expect(page.getByRole("cell", { name: "The boat on a gutter stream" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Make it" }).click();
+  await page.getByRole("button", { name: "Start filming" }).click();
   await expect(page.getByText("In production", { exact: true })).toBeVisible();
   await expect(page.getByText("Shooting", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Video take (shot s1)" })).toBeVisible();

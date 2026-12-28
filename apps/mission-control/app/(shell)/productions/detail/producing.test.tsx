@@ -25,7 +25,7 @@ describe("after the brief is locked", () => {
       },
     });
     expect(await screen.findByText(/No shots yet/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Make it" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start filming" })).not.toBeInTheDocument();
     await userEvent.click(await button("Write script and storyboard"));
     expect(await button("Writing...")).toBeDisabled();
     cleanup();
@@ -34,9 +34,51 @@ describe("after the brief is locked", () => {
     expect(await producer()).toHaveTextContent("Right now: writing the script.");
     server.set(`GET ${PATH}`, production({ ...locked, cost_estimate_usd: 9, scenes }));
     await act(() => vi.advanceTimersByTimeAsync(2_000));
-    expect(await button("Make it")).toBeEnabled();
+    expect(await button("Start filming")).toBeEnabled();
     expect(await producer()).toHaveTextContent("The script is in: 2 shots, about $9.00 against your $20.00 cap");
     expect(server.sent(`POST ${PATH}/script`)).toHaveLength(1);
+  });
+
+  it("shows how far the writers are, with a clock that ticks", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime("2026-12-28T06:00:00Z");
+    const job = {
+      ...writing,
+      started_at: "2026-12-28T05:57:55Z",
+      progress: { percent: 42, since: "2026-12-28T05:59:30Z" },
+      crew: [
+        {
+          agents: ["Director"],
+          doing: "planning the film",
+          started_at: "2026-12-28T05:57:55Z",
+          finished_at: "2026-12-28T05:59:30Z",
+          usual_s: 120,
+        },
+        {
+          agents: ["Head Writer"],
+          doing: "writing the script",
+          started_at: "2026-12-28T05:59:30Z",
+          finished_at: null,
+          usual_s: 90,
+        },
+      ],
+    };
+    open({ ...locked, running_job: job });
+    expect(await screen.findByRole("progressbar", { name: "Script progress" })).toHaveValue(42);
+    expect(screen.getByText("About 42%")).toBeVisible();
+    expect(screen.getByText(/^Working for 2 min \d s\.$/)).toBeVisible();
+    const crew = within(screen.getByRole("list", { name: "What the crew is doing" })).getAllByRole("listitem");
+    expect(crew[0]).toHaveTextContent("Director finished planning the film (1 min 35 s)");
+    expect(crew[1]).toHaveTextContent(/^Head Writer is writing the script \(3\d s so far, usually about 1.5 min\)$/);
+    expect(screen.queryByText(/longer than usual/)).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
+    expect(screen.getByText(/longer than usual/)).toBeVisible();
+  });
+
+  it("shows the time alone when the studio can't say how far it is", async () => {
+    open({ ...locked, running_job: writing });
+    expect(await screen.findByText(/^Working for /)).toBeVisible();
+    expect(screen.queryByRole("progressbar", { name: "Script progress" })).not.toBeInTheDocument();
   });
 
   it("stops the writing when asked, and does not call that a failure", async () => {
@@ -79,7 +121,7 @@ describe("after the brief is locked", () => {
         [`GET ${PATH}/produce`]: run({ running: true }),
       },
     );
-    await userEvent.click(await button("Make it"));
+    await userEvent.click(await button("Start filming"));
     expect(await screen.findByText(/We're shooting/)).toBeVisible();
     expect(server.sent(`POST ${PATH}/produce`)).toEqual([{}]);
     expect(screen.getByText("Shooting")).toBeVisible();
@@ -173,7 +215,7 @@ describe("while it is in production", () => {
     expect(screen.queryByText("The last run was interrupted")).not.toBeInTheDocument();
   });
 
-  const job = { kind: "pipeline", step: "filming the shots", started_at: AT };
+  const job = { kind: "pipeline", step: "filming the shots", started_at: AT, progress: null, crew: [] };
   const stopAsked = { ...job, stop_requested_at: AT, stop_now: false, waiting_for: 2 };
   const stoppedRun = {
     kind: "pipeline",
@@ -266,6 +308,33 @@ describe("while it is in production", () => {
     expect(await screen.findByRole("link", { name: "Open the screening room" })).toHaveAttribute("href", "/screening");
   });
 
+  it("says when nobody but the rules looked at the script", async () => {
+    const metadata = { script: { status: "ready", review: { approved: true, notes: [], checked_by: "rules" } } };
+    open({ status: "brief_locked", cost_cap_usd: 20, scenes, metadata: metadata as never });
+    expect(await screen.findByText("The Script Editor did not answer")).toBeVisible();
+    expect(await button("Start filming")).toBeEnabled();
+  });
+
+  it("films with the first version of a picture when a person picks it", async () => {
+    const earlier = { asset_id: "img 0", issues: ["Too few legs"] };
+    const server = open(
+      shooting(
+        decisions({ reference: "character:Mara", asset_id: "img 1", art_review: true, reason: "", issues: ["Helmet floats"], earlier }),
+      ),
+      stopped,
+    );
+    const first = await screen.findByRole("radio", { name: "First version" });
+    expect(screen.getByRole("radio", { name: "Second version" })).toBeChecked();
+    expect(screen.getByRole("img", { name: "Character: Mara, first version" })).toHaveAttribute(
+      "src",
+      `/api/gateway${PATH}/assets/img%200/content`,
+    );
+    await userEvent.click(first);
+    expect(first).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Film with the picked picture" }));
+    await waitFor(() => expect(server.sent(`POST ${PATH}/produce`)).toEqual([{ use_pictures: ["img 0"] }]));
+  });
+
   it("films again only what the person asks for when references were rejected", async () => {
     const server = open(
       shooting(
@@ -275,7 +344,7 @@ describe("while it is in production", () => {
     );
     const rejected = await screen.findByRole("list", { name: "Rejected references" });
     expect(rejected).toHaveTextContent("Six fingers");
-    expect(within(rejected).getByRole("link", { name: "Character: Mara" })).toHaveAttribute(
+    expect(within(rejected).getByRole("link", { name: "Character: Mara, this picture" })).toHaveAttribute(
       "href",
       `/api/gateway${PATH}/assets/img%201/content`,
     );
@@ -323,6 +392,15 @@ describe("while it is in production", () => {
     await userEvent.type(cap, "15");
     await userEvent.click(raise);
     await waitFor(() => expect(server.sent(`POST ${PATH}/approve-estimate`)).toEqual([{ cost_cap_usd: 15 }]));
+  });
+
+  it("says why when the video service accepts no order", async () => {
+    const said = "Gemini answered 400: store=true is required";
+    open(shooting({ pipeline: { status: "shoot_refused", shoot: { status: "refused", refusal: said } } }), stopped);
+    expect(await screen.findByText(said)).toBeVisible();
+    expect(screen.getByText(/We can't film right now/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Carry on" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
   it("does not offer to raise this cap when the monthly one stopped it", async () => {

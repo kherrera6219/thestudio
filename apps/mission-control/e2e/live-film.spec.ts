@@ -33,7 +33,7 @@ test("an idea typed in the console becomes a film that plays and is delivered", 
   await page.close();
   page = await context.newPage();
   await page.goto(address);
-  await page.getByRole("button", { name: "Make it" }).click();
+  await page.getByRole("button", { name: "Start filming" }).click();
 
   const screeningLink = page.getByRole("link", { name: "Open the screening room" });
   await expect(screeningLink).toBeVisible({ timeout: FILM_TIMEOUT_MS });

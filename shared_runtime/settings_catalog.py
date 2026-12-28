@@ -552,7 +552,7 @@ _ALL: Final[tuple[tuple[Setting, ...], ...]] = (
         _s(
             "GEMINI_TIMEOUT_SECONDS",
             "number",
-            "180",
+            "300",
             "Gemini call timeout",
             ORCHESTRATOR,
             least=1,

@@ -148,6 +148,7 @@ class _Takes(studio_takes.TakeRunner):
     def __init__(self, asked: float | None, *, attempts: int = 2) -> None:
         self._max_attempts = attempts
         self._stop = asyncio.Event()
+        self._refused = set()
         self._report = SimpleNamespace(failures=[])
         self.asked = asked
         self.takes = 0

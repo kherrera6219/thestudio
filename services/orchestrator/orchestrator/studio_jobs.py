@@ -13,9 +13,10 @@ from typing import Any, Final
 
 from . import storage_assets, storage_spend, studio_generation, work_pools
 from .spend_settling import finish, hold
-from .studio import activity
+from .studio import activity, progress
 from .studio import shoot as plan
 from .studio.media_providers import (
+    MediaKind,
     MediaProviderRegistry,
     MediaRequest,
     PaidJob,
@@ -43,6 +44,19 @@ class StorageUnavailable(RuntimeError):
     api_code = "media_store_unavailable"
 
 
+def _words(kind: MediaKind, shot_id: str | None, subject: str) -> str:
+    """What the job makes, in words that fit after "while"."""
+    if kind is MediaKind.IMAGE and subject:
+        return f"making the picture of {subject.partition(':')[2].replace('-', ' ') or subject}"
+    if kind is MediaKind.VIDEO and shot_id:
+        return f"filming shot {shot_id}"
+    if kind is MediaKind.VOICE and shot_id:
+        return f"recording the narration of shot {shot_id}"
+    if kind is MediaKind.SFX and shot_id:
+        return f"making the sound of shot {shot_id}"
+    return progress.words_for(kind.value)
+
+
 async def run_job(
     settings: Any,
     registry: MediaProviderRegistry,
@@ -58,7 +72,13 @@ async def run_job(
     """One generation job, recorded as the work of the role that owns it."""
     with (
         activity.for_production(production_id),
-        activity.working(owner or ROLE_OWNERS.get(role, ""), "LINE_PRODUCER"),
+        progress.part(media.kind.value),
+        activity.working(
+            owner or ROLE_OWNERS.get(role, ""),
+            "LINE_PRODUCER",
+            doing=_words(media.kind, shot_id, str((metadata or {}).get("subject") or "")),
+            usual_s=progress.usual_s(media.kind.value),
+        ),
     ):
         return await _run_job(
             settings,

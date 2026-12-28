@@ -12,9 +12,12 @@ from __future__ import annotations
 import functools
 import threading
 import time
+from collections import deque
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Final
 
 # A finished step still counts for this long, so short model calls are not missed
@@ -30,6 +33,24 @@ _running: dict[tuple[str, str], int] = {}
 _finished: dict[tuple[str, str], float] = {}
 # Production -> the steps it is in, outermost first, in words for a person.
 _steps: dict[str, list[str]] = {}
+
+
+@dataclass(slots=True)
+class Work:
+    """One piece of work of one or more roles, for the page that shows it as it happens."""
+
+    short_codes: tuple[str, ...]
+    doing: str
+    started_at: str
+    # How long it usually takes, when that is known.
+    usual_s: float | None = None
+    finished_at: str | None = None
+
+
+# Production -> its newest pieces of work, oldest first. Of the productions, the newest.
+WORK_KEPT: Final[int] = 60
+_PRODUCTIONS_KEPT: Final[int] = 50
+_work: dict[str, deque[Work]] = {}
 
 
 @contextmanager
@@ -53,13 +74,18 @@ def studio_work() -> Iterator[None]:
 
 
 @contextmanager
-def working(*short_codes: str) -> Iterator[None]:
-    """Mark roles as working on the current production; no production, no record."""
+def working(*short_codes: str, doing: str = "", usual_s: float | None = None) -> Iterator[None]:
+    """Mark roles as working on the current production; no production, no record.
+
+    ``doing`` is what they do when it is less than the whole step, such as one shot.
+    """
     production_id = current_production.get()
     keys = [(code, production_id) for code in short_codes if code and production_id]
     with _lock:
         for key in keys:
             _running[key] = _running.get(key, 0) + 1
+        codes = tuple(code for code, _ in keys)
+        work = _begin(production_id, codes, doing, usual_s) if keys else None
     try:
         yield
     finally:
@@ -72,6 +98,36 @@ def working(*short_codes: str) -> Iterator[None]:
                 else:
                     _running.pop(key, None)
                 _finished[key] = now
+            if work is not None:
+                work.finished_at = datetime.now(UTC).isoformat()
+
+
+def _begin(
+    production_id: str, short_codes: tuple[str, ...], doing: str, usual_s: float | None
+) -> Work:
+    """Note a piece of work. The caller holds the lock."""
+    steps = _steps.get(production_id)
+    words = doing or (steps[-1] if steps else "")
+    work = Work(short_codes, words, datetime.now(UTC).isoformat(), usual_s)
+    kept = _work.pop(production_id, None) or deque(maxlen=WORK_KEPT)
+    kept.append(work)
+    _work[production_id] = kept  # now the newest production
+    while len(_work) > _PRODUCTIONS_KEPT:
+        del _work[next(iter(_work))]
+    return work
+
+
+def work_since(production_id: str, since: datetime, limit: int) -> list[Work]:
+    """What was done for a production from ``since`` on: all that runs, and the newest rest."""
+    with _lock:
+        found = [
+            work
+            for work in _work.get(production_id, ())
+            if datetime.fromisoformat(work.started_at) >= since
+        ]
+    ended = [work for work in found if work.finished_at]
+    dropped = {id(work) for work in ended[: max(0, len(found) - limit)]}
+    return [work for work in found if id(work) not in dropped]
 
 
 def snapshot(*, linger_s: float = LINGER_S) -> dict[str, set[str]]:
@@ -122,6 +178,7 @@ def reset() -> None:
     """Forget everything (tests)."""
     with _lock:
         _steps.clear()
+        _work.clear()
         _running.clear()
         _finished.clear()
 
@@ -129,6 +186,7 @@ def reset() -> None:
 def step[**P, T](
     *short_codes: str,
     doing: str = "",
+    usual_s: float | None = None,
 ) -> Callable[[Callable[P, Awaitable[T]]], Callable[P, Awaitable[T]]]:
     """Decorate a production step ``(settings, production_id, ...)`` with who does it.
 
@@ -141,8 +199,8 @@ def step[**P, T](
             production_id: Any = args[1] if len(args) > 1 else kwargs.get("production_id", "")
             with (
                 for_production(str(production_id)),
-                working(*short_codes),
                 _in_step(str(production_id), doing),
+                working(*short_codes, usual_s=usual_s),
             ):
                 return await func(*args, **kwargs)
 

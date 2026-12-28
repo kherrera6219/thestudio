@@ -18,6 +18,7 @@ import {
 } from "../../../lib/api-client";
 import { operatorRecoveryMessage } from "../../../lib/operator-auth-error";
 import { answersMessage, optionParts, questionOptions, suggestedOption, takeIdea } from "../../../lib/producer";
+import { JobProgress } from "./job-progress";
 
 const WELCOME =
   "Hi, I'm your Producer. Tell me the idea in your own words, even if it's half formed. I'll ask about the choices that matter, write the brief as we talk, and tell you what it should cost before anything is made.";
@@ -235,6 +236,7 @@ export function ProducerChat({
   problem,
   disabled,
   onTurn,
+  nextStep,
 }: {
   productionId: string;
   conversation: StudioProducerConversation;
@@ -245,6 +247,8 @@ export function ProducerChat({
   disabled: boolean;
   /** Called once a message is on its way, so the page can follow it. */
   onTurn: () => Promise<void>;
+  /** What to press when the conversation has nothing left to ask. */
+  nextStep?: React.ReactNode;
 }) {
   const chat = conversation.chat ?? [];
   const questions = conversation.questions ?? [];
@@ -267,10 +271,14 @@ export function ProducerChat({
             />
           </div>
         )}
+        {thinking === null && nextStep}
       </ChatLog>
 
       {job && (
-        <StopRun productionId={productionId} job={job} kind="producer" onChange={onTurn} />
+        <>
+          <JobProgress job={job} />
+          <StopRun productionId={productionId} job={job} kind="producer" onChange={onTurn} />
+        </>
       )}
       <TurnNotices
         fallback={conversation.source === "fallback"}

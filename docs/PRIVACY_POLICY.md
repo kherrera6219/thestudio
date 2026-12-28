@@ -1,8 +1,8 @@
 # Privacy Policy — theStudio
 
 Document number: TS-8.01
-Document version: 2.6
-Last updated: 2026-12-26
+Document version: 2.7
+Last updated: 2026-12-28
 Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers
 
@@ -45,7 +45,7 @@ theStudio calls the AI providers whose keys the operator adds:
 
 | Provider | Used for | What it gets | How long it keeps that |
 |---|---|---|---|
-| Google Gemini | Writing and reviews, web research, and by default pictures, video, voices and music | Your idea and talks with the Producer, the script, shot descriptions, reference pictures, frames and sound of the film for review, and the words to speak or search for | Google keeps what it gets, and its answers, for 55 days to look for misuse, also when the studio asks it not to store them ([terms](https://ai.google.dev/gemini-api/terms)) |
+| Google Gemini | Writing and reviews, web research, and by default pictures, video, voices and music | Your idea and talks with the Producer, the script, shot descriptions, reference pictures, frames and sound of the film for review, and the words to speak or search for | Google keeps what it gets, and its answers, for 55 days to look for misuse, also when the studio asks it not to store them or deletes a video request ([terms](https://ai.google.dev/gemini-api/terms)) |
 | OpenAI | Writing and reviews, only when you choose it as a language model | Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review | As long as its own terms say ([terms](https://openai.com/policies/)) |
 | Anthropic | Writing and reviews, only when you choose it as a language model | Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review | As long as its own terms say ([terms](https://www.anthropic.com/legal)) |
 | xAI (Grok Imagine) | Video, only when you add its key | Shot descriptions and reference pictures | As long as its own terms say ([terms](https://x.ai/legal/terms-of-service-enterprise)) |
@@ -54,7 +54,11 @@ theStudio calls the AI providers whose keys the operator adds:
 
 To stop sending anything to a provider, clear its key in Settings, API keys. What a provider already has can't be taken back from here: ask it, or delete it in your account there. Deleting a production in the studio does not reach the providers.
 
-Media requests to Google ask it not to store them (`store: false`); its
+Requests to Google for pictures, voices and music ask it not to store them (`store: false`).
+A video request has to be stored (`store: true`), or Google does not hand the clip out. It
+holds the shot description and the reference pictures. The studio deletes it as soon as the
+clip is here; when that fails, or the clip never came, Google keeps it for the time set in
+your Google AI Studio account (55 days unless you change it, 1 day on the free tier). Its
 [usage policy](https://ai.google.dev/gemini-api/docs/usage-policies) keeps the 55 days anyway.
 The desktop app's first setup says what the providers it asks for get.
 

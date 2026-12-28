@@ -8,6 +8,7 @@ import { StopRun } from "../../../components/stop-run";
 import type { StudioProductionDetail } from "../../../lib/api-client";
 import { briefLines, suggestedCap } from "../../../lib/producer";
 import { usd } from "../../../lib/studio";
+import { JobProgress } from "./job-progress";
 
 type RightsReview = {
   clear?: boolean;
@@ -72,7 +73,7 @@ export function BriefPanel({
 }
 
 const rightsOf = (production: StudioProductionDetail) =>
-  production.metadata.rights_review as RightsReview | undefined;
+  (production.metadata.rights_review ?? undefined) as RightsReview | undefined;
 
 function RightsFound({ review }: { review: RightsReview | undefined }) {
   if (!review) {
@@ -121,6 +122,7 @@ function RightsStep({
       </button>
       {production.running_job?.kind === "rights" && (
         <>
+          <JobProgress job={production.running_job} />
           <p className="muted">The check goes on if you close the page.</p>
           <StopRun
             productionId={production.production_id}
@@ -132,6 +134,15 @@ function RightsStep({
       )}
     </section>
   );
+}
+
+function lockHint(checked: boolean, capped: boolean): string {
+  if (!checked) {
+    return "Run the rights check first. Then you can lock the brief.";
+  }
+  return capped
+    ? "The studio stops and asks you before it goes over the cap. Locking opens the next step, the script."
+    : "Fill in a spend cap to lock the brief.";
 }
 
 function BudgetStep({
@@ -197,12 +208,15 @@ function BudgetStep({
       <button
         type="button"
         className="primary-button"
-        disabled={busy !== null || !capValid}
+        disabled={busy !== null || !rights || !capValid}
+        aria-describedby="lock-hint"
         onClick={() => onLock(capValue, note.trim())}
       >
         {busy === "lock" ? "Locking..." : "Lock brief and cap"}
       </button>
-      <p className="muted">The studio stops and asks you before it goes over the cap.</p>
+      <p id="lock-hint" className="muted">
+        {lockHint(rights !== undefined, capValid)}
+      </p>
     </section>
   );
 }

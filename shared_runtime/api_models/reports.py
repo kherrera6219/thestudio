@@ -163,6 +163,11 @@ class ScriptReport(TypedDict, total=False):
     estimate: EstimateReport
 
 
+class EarlierPicture(TypedDict):
+    asset_id: str
+    issues: list[str]
+
+
 class ShootDecision(TypedDict, total=False):
     """Something that waits for a person: a rejected or missing picture, or a refused shot."""
 
@@ -174,6 +179,10 @@ class ShootDecision(TypedDict, total=False):
     remake: Annotated[bool, Field(description="The stored picture is gone.")]
     reason: str
     issues: list[str]
+    earlier: Annotated[
+        EarlierPicture | None,
+        Field(description="The first version, which `use_pictures` can still pick."),
+    ]
 
 
 class ShootReport(TypedDict, total=False):
@@ -191,6 +200,7 @@ class ShootReport(TypedDict, total=False):
     failures: list[Any]
     decisions: list[ShootDecision] | None
     stop_reason: str | None
+    refusal: str | None
     error: str
     request_id: str
     finished_at: str

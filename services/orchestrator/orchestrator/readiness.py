@@ -85,12 +85,15 @@ async def run_bounded_probe(
     *args: Any,
     timeout_seconds: float,
     default: Any = False,
+    optional: bool = False,
 ) -> Any:
+    """What ``fn`` finds, or ``default``. An ``optional`` service may be missing: no warning."""
     bound = max(1.0, float(timeout_seconds or 3.0) + 0.5)
     try:
         return await asyncio.wait_for(asyncio.to_thread(fn, *args), timeout=bound)
     except TimeoutError:
-        LOGGER.warning("readiness probe %s timed out after %.2fs", name, bound)
+        level = logging.DEBUG if optional else logging.WARNING
+        LOGGER.log(level, "readiness probe %s timed out after %.2fs", name, bound)
         return default
     except Exception as exc:
         LOGGER.debug("readiness probe %s failed: %s", name, exc)
@@ -108,7 +111,7 @@ async def probe_jaeger_ready() -> bool | None:
     if not config.flag("OTEL_TRACING_ENABLED"):
         return None
     ready: bool | None = await run_bounded_probe(
-        "jaeger", _probe_jaeger, timeout_seconds=0.5, default=None
+        "jaeger", _probe_jaeger, timeout_seconds=0.5, default=None, optional=True
     )
     return ready
 

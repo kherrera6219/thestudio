@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from datetime import datetime
+from typing import Any, Final
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
@@ -19,13 +20,19 @@ from ... import (
 )
 from ... import storage_productions as sp
 from ...auth import AuthContext
+from ...studio import activity, progress
 from ...studio import production_records as pr
+from ...studio.roster import STUDIO_ROSTER
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 from ._jobs import asked_of, step_problem
 from ._shared import call, route_id
 from .briefing import brief_review
 
 router = APIRouter()
+
+# How many pieces of the agents' work the page of a production lists.
+CREW_SHOWN: Final[int] = 12
+_ROLE_NAMES: Final[dict[str, str]] = {a.short_code: a.name for a in STUDIO_ROSTER}
 
 
 def _refuse[**P](rule: Callable[P, None], *args: P.args, **kwargs: P.kwargs) -> None:
@@ -184,6 +191,21 @@ async def get_production(
     }
 
 
+def _crew(job: dict[str, Any]) -> list[dict[str, Any]]:
+    """Which agents work on the job and what they did, as far as this process knows."""
+    began = datetime.fromisoformat(job["started_at"])
+    return [
+        {
+            "agents": [_ROLE_NAMES.get(code, code) for code in work.short_codes],
+            "doing": work.doing,
+            "started_at": work.started_at,
+            "finished_at": work.finished_at,
+            "usual_s": work.usual_s,
+        }
+        for work in activity.work_since(str(job["production_id"]), began, CREW_SHOWN)
+    ]
+
+
 async def _running(request: Request, job: dict[str, Any]) -> dict[str, Any]:
     """What is running, and how a stop that was asked for stands."""
     asked = job["stop_requested_at"]
@@ -191,6 +213,8 @@ async def _running(request: Request, job: dict[str, Any]) -> dict[str, Any]:
         **{k: job[k] for k in ("kind", "step", "started_at", "stop_requested_at", "stop_now")},
         # What a step was asked: the words that the Producer is thinking about.
         "asked": asked_of(job),
+        "progress": progress.of(str(job["production_id"])),
+        "crew": _crew(job),
         "waiting_for": await call(request, storage_jobs.open_orders, job["job_id"]) if asked else 0,
     }
 

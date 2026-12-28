@@ -3021,6 +3021,61 @@
         "title": "CrewMember",
         "type": "object"
       },
+      "CrewWork": {
+        "description": "One piece of work, by one or more of the AI agents.",
+        "properties": {
+          "agents": {
+            "description": "The names on the Crew page.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "doing": {
+            "description": "In words that fit after `while`; can be empty.",
+            "title": "Doing",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it is being done.",
+            "title": "Finished At"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "usual_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long it usually takes, when that is known.",
+            "title": "Usual S"
+          }
+        },
+        "required": [
+          "agents",
+          "doing",
+          "started_at",
+          "finished_at",
+          "usual_s"
+        ],
+        "title": "CrewWork",
+        "type": "object"
+      },
       "DataSystem": {
         "properties": {
           "name": {
@@ -3517,6 +3572,27 @@
           }
         },
         "title": "Disclosure",
+        "type": "object"
+      },
+      "EarlierPicture": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset_id",
+          "issues"
+        ],
+        "title": "EarlierPicture",
         "type": "object"
       },
       "ErrorAnswer": {
@@ -4077,6 +4153,34 @@
           "request_id"
         ],
         "title": "InterruptedRun",
+        "type": "object"
+      },
+      "JobProgress": {
+        "description": "How far a script is. An estimate from the usual length of each AI call.",
+        "properties": {
+          "percent": {
+            "description": "0 to 99, and never less than before.",
+            "title": "Percent",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the AI call that runs now began.",
+            "title": "Since"
+          }
+        },
+        "required": [
+          "percent",
+          "since"
+        ],
+        "title": "JobProgress",
         "type": "object"
       },
       "JobRole": {
@@ -5170,6 +5274,14 @@
             },
             "maxItems": 50,
             "title": "Redo References",
+            "type": "array"
+          },
+          "use_pictures": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Use Pictures",
             "type": "array"
           },
           "vault": {
@@ -7672,9 +7784,28 @@
           "asked": {
             "$ref": "#/components/schemas/Asked"
           },
+          "crew": {
+            "description": "Who works on it and what was done, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/CrewWork"
+            },
+            "title": "Crew",
+            "type": "array"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While a script is written; else null."
           },
           "started_at": {
             "title": "Started At",
@@ -7720,7 +7851,9 @@
           "stop_requested_at",
           "stop_now",
           "waiting_for",
-          "asked"
+          "asked",
+          "progress",
+          "crew"
         ],
         "title": "RunningJob",
         "type": "object"
@@ -8222,6 +8355,17 @@
             ],
             "title": "Asset Id"
           },
+          "earlier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EarlierPicture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first version, which `use_pictures` can still pick."
+          },
           "issues": {
             "items": {
               "type": "string"
@@ -8299,6 +8443,17 @@
             "title": "References Reused",
             "type": "integer"
           },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
           "request_id": {
             "title": "Request Id",
             "type": "string"
@@ -8372,6 +8527,14 @@
             },
             "maxItems": 50,
             "title": "Redo References",
+            "type": "array"
+          },
+          "use_pictures": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Use Pictures",
             "type": "array"
           },
           "vault": {

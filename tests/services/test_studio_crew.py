@@ -8,7 +8,9 @@ import importlib
 import shutil
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,6 +25,8 @@ art = importlib.import_module("orchestrator.studio.art")
 direction = importlib.import_module("orchestrator.studio.direction")
 final_rules = importlib.import_module("orchestrator.studio.final_review")
 edit = importlib.import_module("orchestrator.studio.edit")
+progress = importlib.import_module("orchestrator.studio.progress")
+records = importlib.import_module("orchestrator.studio.production_records")
 roster = importlib.import_module("orchestrator.studio.roster")
 script = importlib.import_module("orchestrator.studio.script")
 shoot_plan = importlib.import_module("orchestrator.studio.shoot")
@@ -304,6 +308,34 @@ def test_continuing_accepts_the_held_reference(db, storage, monkeypatch) -> None
     assert kept["status"] == "complete" and kept["references_made"] == 0
 
 
+def test_a_person_can_film_with_the_first_version(db, storage, monkeypatch) -> None:
+    _use(monkeypatch, {ART: [ART_BAD, {**ART_BAD, "issues": ["helmet floats"]}, ART_GOOD]})
+    pid = _locked(db)
+    (decision,) = _shoot(pid, _Provider())["decisions"]
+    first = decision["earlier"]
+    assert first["issues"] == ["six fingers"] and decision["issues"] == ["helmet floats"]
+    with pytest.raises(records.ProductionError, match="not a reference of this production"):
+        _shoot(pid, _Provider(), use_pictures=["another film's"])
+    filmed = _shoot(pid, _Provider(), use_pictures=[first["asset_id"]])
+    assert filmed["status"] == "complete" and filmed["references_made"] == 0
+    current = {a["asset_id"] for a in _references(pid) if not art.is_replaced(a)}
+    assert first["asset_id"] in current and decision["asset_id"] not in current
+
+
+def test_a_shoot_says_who_makes_what(db, storage, monkeypatch) -> None:
+    _use(monkeypatch, {ART: ART_GOOD})
+    began = datetime.now(UTC)
+    pid = _locked(db)
+    assert _shoot(pid, _Provider())["status"] == "complete"
+    work = activity.work_since(pid, began, 60)
+    said = {w.doing for w in work}
+    assert "filming the shots" in said and "checking a picture" in said
+    assert any(w.startswith("filming shot ") for w in said)
+    assert any(w.startswith("making the picture of ") for w in said)
+    assert all(w.finished_at for w in work)
+    assert all(w.usual_s for w in work if w.doing.startswith("filming shot "))
+
+
 # ---------------------------------------------------------------------------
 # The finished cut
 # ---------------------------------------------------------------------------
@@ -330,6 +362,21 @@ def _run(db, monkeypatch, answers: dict) -> tuple[str, dict, _Models]:
         studio_qc.run_production(None, pid, {}, registry=_registry(_Provider()), client=studio)
     )
     return pid, report, models
+
+
+def test_the_percentage_of_a_whole_run_only_grows(db, storage, monkeypatch) -> None:
+    seen: list[int] = []
+    finish = progress._Way.finish
+
+    def look(way: Any, usual: float) -> None:
+        finish(way, usual)
+        seen.append(int(way.share() * 100))
+
+    monkeypatch.setattr(progress._Way, "finish", look)
+    pid, report, _models = _run(db, monkeypatch, {MIX: MIX_ANSWER, DIRECTOR: VERDICT})
+    assert report["status"] == "in_review"
+    assert seen == sorted(seen) and seen[0] < 20 and seen[-1] >= 80, seen
+    assert progress.of(pid) is None
 
 
 def test_the_cut_is_reviewed_before_the_screening(db, storage, monkeypatch) -> None:

@@ -24,7 +24,7 @@ from . import (
     studio_jobs,
 )
 from . import storage_productions as sp
-from .studio import activity, art, bible
+from .studio import activity, art, bible, progress
 from .studio import shoot as plan
 from .studio.direction import directed_brief
 from .studio.media_providers import (
@@ -33,6 +33,7 @@ from .studio.media_providers import (
     MediaRequest,
     ProviderCharged,
     ProviderError,
+    ProviderRejected,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -222,6 +223,7 @@ async def _make_reference(
     """
     prompt = job.prompt
     rejected: dict[str, Any] | None = None
+    first: dict[str, Any] | None = None
     attempts = [0, 1]
     if begun is not None and (review := begun["metadata"]["art_review"]).pop(art.REDO, False):
         await studio_art.mark(settings, production_id, begun, review)
@@ -239,6 +241,7 @@ async def _make_reference(
             report.references_made += 1
             report.spent_usd += float(asset.get("cost_usd") or 0)
         if rejected is not None:
+            first = rejected
             await studio_art.mark(
                 settings,
                 production_id,
@@ -260,6 +263,7 @@ async def _make_reference(
         rejected = asset
         if attempt == 0:
             report.references_redone += 1
+            progress.expect(progress.PICTURE, progress.ART)
             prompt = art.redo_prompt(job, review)
     report.decisions.append(
         {
@@ -268,6 +272,12 @@ async def _make_reference(
             "art_review": True,
             "reason": f"the Art Reviewer rejected the {job.subject_kind} reference for {job.name}",
             "issues": asset["metadata"]["art_review"]["issues"],
+            # The redo is not always the better one, so a person can still pick the first.
+            "earlier": first
+            and {
+                "asset_id": first["asset_id"],
+                "issues": first["metadata"]["art_review"]["issues"],
+            },
         }
     )
     return asset
@@ -285,6 +295,11 @@ def reference_missing(
     report.decisions.append(
         {"reference": subject, "missing": True, "remake": remake, "reason": reason[:300]}
     )
+
+
+# A lost picture was paid for, so a person decides about paying again; an order that the
+# provider does not accept gets the same answer again.
+_NO_SECOND_TRY = (studio_jobs.StorageUnavailable, ProviderCharged, ProviderRejected)
 
 
 async def _reference_or_none(
@@ -313,8 +328,8 @@ async def _reference_or_none(
             report.failures.append(
                 {"reference": job.subject, "attempt": attempt, "error": reason[:300]}
             )
-            if isinstance(exc, (studio_jobs.StorageUnavailable, ProviderCharged)):
-                break  # it was paid for and is lost: a person decides about paying again
+            if isinstance(exc, _NO_SECOND_TRY):
+                break
     reference_missing(report, job.subject, reason)
     return None
 
@@ -357,6 +372,31 @@ async def _retire_references(
             await studio_art.mark(settings, production_id, asset, review)
 
 
+async def _use_pictures(
+    settings: Any, production_id: str, assets: list[dict[str, Any]], chosen: set[str]
+) -> None:
+    """Take the versions a person picked, and set the other ones of the same subjects aside.
+
+    A picked picture keeps what the Art Reviewer said about it. Ids that are not pictures of
+    this production are refused: nothing may be filmed with another picture than was meant.
+    """
+    picked = {
+        str((asset.get("metadata") or {}).get("subject")): asset
+        for asset in assets
+        if asset["asset_id"] in chosen and asset.get("role") in plan.REFERENCE_ROLES
+    }
+    if len(picked) != len(chosen):
+        raise sp.pr.ProductionError("a chosen picture is not a reference of this production")
+    others = [asset for asset in assets if asset["asset_id"] not in chosen]
+    await _retire_references(settings, production_id, others, set(picked))
+    for asset in picked.values():
+        review = {**((asset.get("metadata") or {}).get("art_review") or {})}
+        if review.get("verdict") == art.REPLACED:
+            await studio_art.mark(
+                settings, production_id, asset, {**review, "verdict": art.REJECT, "picked": True}
+            )
+
+
 async def gather_references(
     settings: Any,
     registry: MediaProviderRegistry,
@@ -368,6 +408,7 @@ async def gather_references(
     max_attempts: int,
     redo: list[str] | None = None,
     film_without: list[str] | None = None,
+    use: list[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """The picture for every subject of the film: kept, taken from an earlier episode or made.
 
@@ -381,6 +422,8 @@ async def gather_references(
             storage_assets.list_assets, settings, production_id, kind="image", limit=None
         )
     )
+    if use:
+        await _use_pictures(settings, production_id, assets, set(use))
     if redo:
         await _retire_references(settings, production_id, assets, set(redo))
     without = await _filmed_without(settings, production, film_without, redo)
@@ -395,6 +438,7 @@ async def gather_references(
     }
     jobs = [job for job in wanted if job.subject not in references]
     report.references_existing += len(wanted) - len(jobs)
+    progress.expect(*(progress.PICTURE, progress.ART) * len(jobs))
     earlier = (
         await asyncio.to_thread(_series_references, settings, brief, production_id) if jobs else []
     )

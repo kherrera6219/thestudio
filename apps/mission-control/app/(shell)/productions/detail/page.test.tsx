@@ -223,6 +223,68 @@ describe("a draft: talking to the Producer", () => {
   });
 });
 
+describe("a draft: the next step in the conversation", () => {
+  const talked = {
+    chat: [{ role: "producer" as const, content: "The brief is ready." }],
+    questions: [],
+    issues: [],
+    estimate: { total_usd: 4.9, planned_shots: 2 },
+  };
+
+  it("offers the check, then the lock with the suggested cap", async () => {
+    const server = open(
+      { metadata: { producer: talked } },
+      {
+        [`POST ${PATH}/rights-review`]: () => {
+          server.set(`GET ${PATH}`, production({ metadata: { producer: talked, rights_review: { clear: true } } }));
+          return {};
+        },
+        [`POST ${PATH}/lock-brief`]: () => {
+          server.set(`GET ${PATH}`, production({ status: "brief_locked", cost_cap_usd: 6 }));
+          return {};
+        },
+      },
+    );
+    expect(await screen.findByText(/^To reach Script/)).toBeVisible();
+    expect(screen.getByText("Run the rights check first. Then you can lock the brief.")).toBeVisible();
+    await userEvent.click(await button("Next: check the brief"));
+    await userEvent.click(await button("Next: lock it with a $6.00 cap"));
+    expect(await button("Write script and storyboard")).toBeEnabled();
+    expect(server.sent(`POST ${PATH}/lock-brief`)).toEqual([{ cost_cap_usd: 6 }]);
+  });
+
+  it("uses the cap that was typed", async () => {
+    open({ metadata: { producer: talked, rights_review: { clear: true } } });
+    expect(await screen.findByText("Fill in a spend cap to lock the brief.")).toBeVisible();
+    await userEvent.type(screen.getByLabelText("Spend cap (USD)"), "9");
+    expect(await button("Next: lock it with a $9.00 cap")).toBeEnabled();
+  });
+
+  it("asks for a cap when there is no estimate to suggest one from", async () => {
+    open({ metadata: { producer: { ...talked, estimate: undefined }, rights_review: { clear: true } } });
+    expect(await screen.findByText(/Set a spend cap under Budget/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Next/ })).not.toBeInTheDocument();
+  });
+
+  it("offers nothing to press while something is open, and says what", async () => {
+    open({ metadata: { producer: { ...talked, issues: ["Pick a length"] } } });
+    expect(await within(await screen.findByRole("log")).findByText("Pick a length")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Next/ })).not.toBeInTheDocument();
+  });
+
+  it("sends the person to the sign-off note when the check found something", async () => {
+    open({ metadata: { producer: talked, rights_review: { clear: false, flags: [] } } });
+    expect(await screen.findByText(/The check found something in the brief/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Next/ })).not.toBeInTheDocument();
+  });
+
+  it("asks for a new check when the brief changed after the last one", async () => {
+    open({ metadata: { producer: talked, rights_review: null as never } });
+    expect(await button("Next: check the brief")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Lock brief and cap" })).toBeDisabled();
+  });
+});
+
 describe("a draft: the brief", () => {
   it("shows what is still open and what is needed", async () => {
     open({ metadata: { producer: { issues: ["Pick a length"] } } });

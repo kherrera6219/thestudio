@@ -24,7 +24,7 @@ sequenceDiagram
     opt estimate over the cap
         User->>Console: Approve estimate
     end
-    User->>Console: Make it
+    User->>Console: Start filming
     Console->>Gateway: POST /produce
     loop each shot (in waves)
         Orch->>DB: reserve spend

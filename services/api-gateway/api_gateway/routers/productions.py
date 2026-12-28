@@ -36,6 +36,8 @@ class ProduceBody(VaultBody):
     redo_references: list[str] = Field(default_factory=list, max_length=50)
     # References to film without, after they could not be made.
     film_without: list[str] = Field(default_factory=list, max_length=50)
+    # Reference pictures (asset ids) to film with instead of the newest version.
+    use_pictures: list[str] = Field(default_factory=list, max_length=50)
 
 
 class StopBody(BaseModel):

@@ -2046,6 +2046,34 @@ export interface components {
             /** Workload Pct */
             workload_pct: number;
         };
+        /**
+         * CrewWork
+         * @description One piece of work, by one or more of the AI agents.
+         */
+        CrewWork: {
+            /**
+             * Agents
+             * @description The names on the Crew page.
+             */
+            agents: string[];
+            /**
+             * Doing
+             * @description In words that fit after `while`; can be empty.
+             */
+            doing: string;
+            /**
+             * Finished At
+             * @description Null while it is being done.
+             */
+            finished_at: string | null;
+            /** Started At */
+            started_at: string;
+            /**
+             * Usual S
+             * @description How long it usually takes, when that is known.
+             */
+            usual_s: number | null;
+        };
         /** DataSystem */
         DataSystem: {
             /** Name */
@@ -2234,6 +2262,13 @@ export interface components {
             label?: string;
             /** Platform */
             platform?: string;
+        };
+        /** EarlierPicture */
+        EarlierPicture: {
+            /** Asset Id */
+            asset_id: string;
+            /** Issues */
+            issues: string[];
         };
         /**
          * ErrorAnswer
@@ -2474,6 +2509,22 @@ export interface components {
             request_id: string;
             /** Step */
             step: string | null;
+        };
+        /**
+         * JobProgress
+         * @description How far a script is. An estimate from the usual length of each AI call.
+         */
+        JobProgress: {
+            /**
+             * Percent
+             * @description 0 to 99, and never less than before.
+             */
+            percent: number;
+            /**
+             * Since
+             * @description When the AI call that runs now began.
+             */
+            since: string | null;
         };
         /** JobRole */
         JobRole: {
@@ -2863,6 +2914,8 @@ export interface components {
             film_without?: string[];
             /** Redo References */
             redo_references?: string[];
+            /** Use Pictures */
+            use_pictures?: string[];
             /** Vault */
             vault?: {
                 [key: string]: string;
@@ -3710,8 +3763,15 @@ export interface components {
         /** RunningJob */
         RunningJob: {
             asked: components["schemas"]["Asked"];
+            /**
+             * Crew
+             * @description Who works on it and what was done, oldest first.
+             */
+            crew: components["schemas"]["CrewWork"][];
             /** Kind */
             kind: string;
+            /** @description While a script is written; else null. */
+            progress: components["schemas"]["JobProgress"] | null;
             /** Started At */
             started_at: string;
             /**
@@ -3923,6 +3983,8 @@ export interface components {
             art_review?: boolean;
             /** Asset Id */
             asset_id?: string | null;
+            /** @description The first version, which `use_pictures` can still pick. */
+            earlier?: components["schemas"]["EarlierPicture"] | null;
             /** Issues */
             issues?: string[];
             /** Missing */
@@ -3957,6 +4019,8 @@ export interface components {
             references_redone?: number;
             /** References Reused */
             references_reused?: number;
+            /** Refusal */
+            refusal?: string | null;
             /** Request Id */
             request_id?: string;
             /** Shots Compared */

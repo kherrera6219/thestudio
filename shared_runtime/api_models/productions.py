@@ -79,6 +79,25 @@ class StepProblem(TypedDict):
     request_id: Annotated[str, Field(description="Finds the step in the logs.")]
 
 
+class JobProgress(TypedDict):
+    """How far a script is. An estimate from the usual length of each AI call."""
+
+    percent: Annotated[int, Field(description="0 to 99, and never less than before.")]
+    since: Annotated[str | None, Field(description="When the AI call that runs now began.")]
+
+
+class CrewWork(TypedDict):
+    """One piece of work, by one or more of the AI agents."""
+
+    agents: Annotated[list[str], Field(description="The names on the Crew page.")]
+    doing: Annotated[str, Field(description="In words that fit after `while`; can be empty.")]
+    started_at: str
+    finished_at: Annotated[str | None, Field(description="Null while it is being done.")]
+    usual_s: Annotated[
+        float | None, Field(description="How long it usually takes, when that is known.")
+    ]
+
+
 class RunningJob(TypedDict):
     kind: str
     step: Annotated[str | None, Field(description="In words that fit after `while`.")]
@@ -87,6 +106,12 @@ class RunningJob(TypedDict):
     stop_now: bool
     waiting_for: Annotated[int, Field(description="While stopping: jobs still at a provider.")]
     asked: Asked
+    progress: Annotated[
+        JobProgress | None, Field(description="While a script is written; else null.")
+    ]
+    crew: Annotated[
+        list[CrewWork], Field(description="Who works on it and what was done, oldest first.")
+    ]
 
 
 class InterruptedRun(TypedDict):
