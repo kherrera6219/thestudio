@@ -1,6 +1,6 @@
 <!--
 Document number: TS-0.01
-Document version: 4.0
+Document version: 4.1
 Last updated: 2026-12-28
 Status: Canonical
 Audience: Everyone
@@ -28,8 +28,8 @@ Everything on screen and on the soundtrack is generated: no camera, no actors, n
 
 ![The Producer asks what the video should look like and who it is for, beside a brief that fills in as you talk and an estimated price](docs/images/producer.png)
 
-<sub>The screenshots on this page show the real console with sample data. The storyboard pictures in
-them were drawn for this page, not by an AI model.</sub>
+<sub>The screenshots on this page show the real console. Those of the film "Fourth and Fur" (storyboard, look
+and cast, filming) come from a real production; the others show sample data.</sub>
 
 > [!IMPORTANT]
 > **Status: built, with a first real film under way.** Paid AI models have written its script and
@@ -113,13 +113,20 @@ working on what and about how long it takes.
    AI-generated, and the console shows which AI label to set on each platform. The studio suggests
    titles, descriptions and hashtags; it posts nothing.
 
-**Before it films,** every shot is a picture that you can change, and the price follows:
+**Before it films,** every shot is a picture. You can change it or have it drawn again, and the price
+follows:
 
-![The storyboard: three shots as pictures, each with its description and camera, and buttons to edit it or draw it again for $0.04](docs/images/storyboard.png)
+![The storyboard of "Fourth and Fur": three shots as AI-made pictures of cats playing football, each with its length and description](docs/images/storyboard.png)
 
-**While it films,** the production page shows who is working on what, the spend and what comes next:
+**So that everyone looks the same in every shot,** the studio first makes a picture of each character
+and place, and all shots follow them. You can pick a look and add pictures of your own:
 
-![A production being filmed: about 38% done, the picture and one shot are finished, shot 5 is being filmed, and $7.90 of a $26.00 cap is spent](docs/images/shoot.png)
+![Look and cast: ten ready-made looks, and the pictures the film follows, a tuxedo cat with number 88, a stadium at night and an orange tabby with number 12](docs/images/cast.png)
+
+**While it films,** the production page shows how far it is, who is working on what and for how long, and
+beside that what it has cost so far:
+
+!["Fourth and Fur" being made: about 32% done, with a list of the crew's finished steps and their times, the Art Reviewer checking a picture, and a Stop button](docs/images/shoot.png)
 
 **After you send a cut back,** your notes become changes with a price, and nothing is filmed until
 you agree:

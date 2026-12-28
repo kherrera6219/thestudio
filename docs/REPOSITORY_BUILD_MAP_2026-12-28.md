@@ -1,7 +1,7 @@
 # Repository Build Map
 
 Document version: 2026.12.28
-Generated at: 2026-12-28T20:01:57+00:00
+Generated at: 2026-12-28T22:37:44+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
@@ -15,7 +15,7 @@ This map is generated from the current filesystem so it can be reproduced and re
 ## Summary
 
 - Directories included: `111`
-- Files included: `1245`
+- Files included: `1246`
 
 ## Tree
 
@@ -540,6 +540,7 @@ thestudio
 │   │   ├── operator_route_oidc_matrix_history.jsonl
 │   │   └── operator_route_oidc_matrix_latest.json
 │   ├── images
+│   │   ├── cast.png
 │   │   ├── changes.png
 │   │   ├── producer.png
 │   │   ├── publishing.png
