@@ -188,6 +188,7 @@ PR 10e.
   need `STUDIO_LIVE_MEDIA_TESTS=1`.
 - **By hand:** `studio/timeline.py` (a person's cut), `studio_repair.py` (one thing changed in a
   clip), `studio_own_pictures.py` (own references, cast of earlier films, looks),
+  `studio_publishing.py` (titles, descriptions, hashtags; limits in `studio/publishing.py`),
   `studio_translate.py` (subtitles, dubbed narrator), `studio_editor_export.py` (Premiere,
   Resolve). Assets and masters in another language carry `metadata.language`; leave them out
   wherever the film itself is meant.

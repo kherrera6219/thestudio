@@ -71,6 +71,11 @@ class LanguageBody(VaultBody):
     dub: bool = False
 
 
+class PublishingBody(VaultBody):
+    # What should be different from the last suggestions, such as "funnier".
+    wish: str = Field(default="", max_length=500)
+
+
 async def _forward(production_id: str, step: str, body: BaseModel, *, slow: bool = False) -> Any:
     path = f"/internal/productions/{_safe(production_id)}/{step}"
     return await _post(path, body.model_dump(exclude_none=True), slow=slow)
@@ -145,6 +150,18 @@ async def make_language(
     """Subtitles in another language and, if asked, the film with its narrator speaking it."""
     _mutate(x_api_key, authorization)
     return await _forward(production_id, "language", body, slow=True)
+
+
+@router.post("/v1/productions/{production_id}/publishing")
+async def suggest_publishing(
+    production_id: str,
+    body: PublishingBody,
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> Any:
+    """Suggest titles, descriptions and hashtags for a finished film. Nothing is posted."""
+    _mutate(x_api_key, authorization)
+    return await _forward(production_id, "publishing", body, slow=True)
 
 
 @router.get("/v1/productions/{production_id}/export/editors")

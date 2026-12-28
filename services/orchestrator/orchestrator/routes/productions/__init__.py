@@ -19,6 +19,7 @@ from . import (
     generation,
     languages,
     library,
+    publishing,
     records,
     screening,
     writing,
@@ -41,6 +42,7 @@ for stage in (
     cutting,
     languages,
     library,
+    publishing,
 ):
     router.include_router(stage.router, dependencies=[DELETED_DEP])
 router.include_router(export, dependencies=[DELETED_DEP])

@@ -96,6 +96,7 @@ reason and `Retry-After`.
 | `POST` | `/v1/productions/{production_id}/language` | Subtitles in another language and, if asked, the film with its narrator speaking it. |
 | `POST` | `/v1/productions/{production_id}/look` | Follow a ready-made look from the next picture on. It costs nothing. |
 | `POST` | `/v1/productions/{production_id}/own-picture` | Take a person's own picture as a reference, once Legal has looked at it. |
+| `POST` | `/v1/productions/{production_id}/publishing` | Suggest titles, descriptions and hashtags for a finished film. Nothing is posted. |
 | `POST` | `/v1/productions/{production_id}/repair-shot` | Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays. |
 | `POST` | `/v1/productions/{production_id}/series` | Make the film an episode of a series, or start one. Only while it is a draft. |
 | `POST` | `/v1/productions/{production_id}/storyboard/generate` | Draw the storyboard, one paid picture for each shot that has none yet. |
@@ -194,6 +195,7 @@ whole chain through `/produce`.
 | `POST` | `/internal/productions/{production_id}/language` | `productions/languages.py` | mutation | Subtitles in another language and, if asked, the film with its narrator speaking it. |
 | `POST` | `/internal/productions/{production_id}/look` | `productions/casting.py` | mutation | Follow a ready-made look from the next picture on. It costs nothing. |
 | `POST` | `/internal/productions/{production_id}/own-picture` | `productions/casting.py` | mutation | Take a person's own picture as a reference, once Legal has looked at it. |
+| `POST` | `/internal/productions/{production_id}/publishing` | `productions/publishing.py` | mutation | Suggest titles, descriptions and hashtags for a finished film. Nothing is posted. |
 | `POST` | `/internal/productions/{production_id}/repair-shot` | `productions/cutting.py` | mutation | Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays. |
 | `POST` | `/internal/productions/{production_id}/series` | `productions/casting.py` | mutation | Make the film an episode of a series, or start one. Only while it is a draft. |
 | `GET` | `/internal/productions/{production_id}/timeline` | `productions/cutting.py` | internal | The shots of the cut in order, with their takes and trims, and the music's level. |

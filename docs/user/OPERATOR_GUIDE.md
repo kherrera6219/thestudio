@@ -123,6 +123,13 @@ together stops at once and costs nothing to cut again.
   inside the clips stays as it was filmed. Dub before you approve the film.
 - **Export for Premiere and Resolve** gives one zip with the timeline and all files.
 
+## Publishing the film
+
+**Titles and hashtags** (Screening, under a finished cut) suggests five titles, and a description
+with hashtags for each platform the film fits. Copy them into your post; the studio posts nothing.
+It costs a few cents, counted under the film's cap. Ask again with a wish, such as "funnier". When
+Legal names something in them, leave that out. Nobody can promise views.
+
 ## Episodes and series
 
 - Give the brief a `series` name when you create the production through the API

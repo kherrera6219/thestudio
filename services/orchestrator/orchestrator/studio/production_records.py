@@ -76,6 +76,7 @@ RESERVED_METADATA_KEYS = frozenset(
         "own_look",
         "pipeline",
         "producer",
+        "publishing",
         "qc",
         "render",
         "reviews",

@@ -157,6 +157,8 @@ class _Studio(_ChapterStudio):
         answer = self.answers.get(about, {"flags": []} if "rights review" in about else None)
         if about == "studio translation":
             answer = sample_script.answer("STUDIO-28-TITLES", about, kwargs["prompt"])
+        if about == "studio publishing advice":
+            answer = sample_script.answer("STUDIO-38-AUDIENCE", about, kwargs["prompt"])
         return answer, "gemini", "test", "r"
 
     async def version(self, _timeout_s: float) -> str:
@@ -540,6 +542,10 @@ async def _by_hand(api: _Api, pid: str) -> None:
     await on(language, "in the background", json={"language": "es"}, **LATER)
     await api.step_ends(pid)
     await on(language, "no such language", status=404, json={"language": "xx"})
+    publishing = f"POST {PRODUCTION}/publishing"
+    await on(publishing, "suggested", json={"wish": "funnier"})
+    await on(publishing, "in the background", json={}, **LATER)
+    await api.step_ends(pid)
     await on(f"POST {timeline}", "missing shots", status=409, json={"items": rows[:1]})
     await on(f"POST {timeline}", "the studio's own cut", status=202, json={})
     await api.run_ends(pid)

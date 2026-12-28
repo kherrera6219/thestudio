@@ -67,6 +67,8 @@ PARTS: Final[dict[str, tuple[float, str]]] = {
     BRIEF_RIGHTS: (15, "checking the brief for real people and brands"),
     "studio own picture review": (20, "looking at your picture"),
     "studio translation": (30, "translating the lines"),
+    "studio publishing advice": (60, "finding titles and hashtags"),
+    "studio publishing rights review": (15, "checking the titles for real people and brands"),
     PRODUCER: (25, "thinking about your message"),
     ART: (150, "checking a picture"),
     PROMPT_RIGHTS: (15, "checking what a shot asks for"),

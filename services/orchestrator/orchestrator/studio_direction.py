@@ -24,13 +24,13 @@ DESIGNER_AGENT_ID = "STUDIO-09-PRODUCTION-DESIGNER"
 AUDIENCE_AGENT_ID = "STUDIO-38-AUDIENCE"
 
 
-async def _searching_call(prompt: str, call_context: str) -> tuple[Any, str]:
-    """A Researcher call with web search on (Gemini only; others answer from memory)."""
+async def searching_call(agent_id: str, prompt: str, call_context: str) -> tuple[Any, str]:
+    """A role's call with web search on (Gemini only; others answer from memory)."""
     from .llm_delegation.config import current_grounding_enabled
 
     token = current_grounding_enabled.set(True)
     try:
-        return await studio_intake._call_json(RESEARCHER_AGENT_ID, prompt, call_context)
+        return await studio_intake._call_json(agent_id, prompt, call_context)
     finally:
         current_grounding_enabled.reset(token)
 
@@ -54,7 +54,9 @@ async def _advise(brief: ProductionBrief) -> tuple[dict[str, Any] | None, str]:
 async def _research(brief: ProductionBrief) -> tuple[dict[str, Any] | None, str]:
     if not sc.is_narrated(brief):
         return None, ""
-    raw, used = await _searching_call(rules.build_research_prompt(brief), "studio research")
+    raw, used = await searching_call(
+        RESEARCHER_AGENT_ID, rules.build_research_prompt(brief), "studio research"
+    )
     return rules.parse_research(raw), used
 
 
@@ -121,8 +123,10 @@ async def fact_check(
     """The Researcher's check of a narrated script; None when it does not apply."""
     if not sc.is_narrated(brief):
         return None
-    raw, used = await _searching_call(
-        rules.build_fact_check_prompt(script_text, research), "studio fact check"
+    raw, used = await searching_call(
+        RESEARCHER_AGENT_ID,
+        rules.build_fact_check_prompt(script_text, research),
+        "studio fact check",
     )
     found = rules.parse_fact_check(raw)
     if found is None:

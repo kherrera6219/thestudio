@@ -533,6 +533,11 @@ Songwriter for music videos, which is not on the roster yet.
   an SRT file per language. With a dub the narrator speaks them in masters of their own
   (`metadata.language`). Dialogue inside clips is not dubbed. A script the render worker's font
   lacks (Hindi, Korean, Japanese, Chinese) is never drawn into the picture.
+- **What to publish it with.** `studio_publishing.py` has the Audience Analyst, with web search on,
+  suggest titles, and a description with hashtags for each platform of the film's shape.
+  `studio/publishing.py` holds each platform's limits and cuts every answer to them. Legal's
+  findings are shown beside them (`metadata.publishing.legal`) and block nothing, because a
+  person posts by hand.
 - **Which render.** Every master carries `metadata.revision`, one more with each render; a dub
   has the number of the cut it was made from.
 

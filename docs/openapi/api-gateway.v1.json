@@ -4490,6 +4490,46 @@
         "title": "LanguageReport",
         "type": "object"
       },
+      "LegalFinding": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "LegalFinding",
+        "type": "object"
+      },
+      "LegalReading": {
+        "properties": {
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/LegalFinding"
+            },
+            "title": "Found",
+            "type": "array"
+          },
+          "read": {
+            "description": "False: no model could look, only the word list.",
+            "title": "Read",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read",
+          "found"
+        ],
+        "title": "LegalReading",
+        "type": "object"
+      },
       "LockBody": {
         "properties": {
           "cost_cap_usd": {
@@ -5656,6 +5696,39 @@
         "title": "PlannedShot",
         "type": "object"
       },
+      "PostIdea": {
+        "description": "What to post on one platform, within what it takes.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "hashtags": {
+            "description": "Each with its `#`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "name",
+          "description",
+          "hashtags"
+        ],
+        "title": "PostIdea",
+        "type": "object"
+      },
       "ProduceBody": {
         "properties": {
           "film_without": {
@@ -6495,6 +6568,9 @@
           "producer": {
             "$ref": "#/components/schemas/ProducerConversation"
           },
+          "publishing": {
+            "$ref": "#/components/schemas/PublishingReport"
+          },
           "qc": {
             "$ref": "#/components/schemas/QcReport"
           },
@@ -6913,6 +6989,112 @@
           "rows_deleted"
         ],
         "title": "PrunedTable",
+        "type": "object"
+      },
+      "PublishingBody": {
+        "properties": {
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Vault",
+            "type": "object"
+          },
+          "wish": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Wish",
+            "type": "string"
+          }
+        },
+        "title": "PublishingBody",
+        "type": "object"
+      },
+      "PublishingReport": {
+        "description": "Suggestions to publish the film with. Nothing is posted.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "audience": {
+            "description": "Who would watch and follow, and why.",
+            "title": "Audience",
+            "type": "string"
+          },
+          "legal": {
+            "$ref": "#/components/schemas/LegalReading"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/PostIdea"
+            },
+            "title": "Posts",
+            "type": "array"
+          },
+          "searches": {
+            "description": "What people type to find such a video.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Searches",
+            "type": "array"
+          },
+          "sources": {
+            "description": "Pages found by the web search.",
+            "items": {
+              "$ref": "#/components/schemas/WebPage"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "titles": {
+            "description": "The best first.",
+            "items": {
+              "$ref": "#/components/schemas/TitleIdea"
+            },
+            "title": "Titles",
+            "type": "array"
+          },
+          "wish": {
+            "description": "What the person asked for, if anything.",
+            "title": "Wish",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "model",
+          "wish",
+          "audience",
+          "titles",
+          "posts",
+          "searches",
+          "sources",
+          "legal"
+        ],
+        "title": "PublishingReport",
+        "type": "object"
+      },
+      "PublishingSuggested": {
+        "properties": {
+          "production_id": {
+            "title": "Production Id",
+            "type": "string"
+          },
+          "publishing": {
+            "$ref": "#/components/schemas/PublishingReport"
+          }
+        },
+        "required": [
+          "production_id",
+          "publishing"
+        ],
+        "title": "PublishingSuggested",
         "type": "object"
       },
       "PurgedFile": {
@@ -10435,6 +10617,24 @@
         "title": "TimelineTake",
         "type": "object"
       },
+      "TitleIdea": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "why"
+        ],
+        "title": "TitleIdea",
+        "type": "object"
+      },
       "TranslatedLine": {
         "properties": {
           "source": {
@@ -10662,6 +10862,24 @@
           "since"
         ],
         "title": "WaitingProduction",
+        "type": "object"
+      },
+      "WebPage": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "uri"
+        ],
+        "title": "WebPage",
         "type": "object"
       }
     },
@@ -17288,6 +17506,155 @@
           }
         ],
         "summary": "Producer",
+        "tags": [
+          "productions"
+        ]
+      }
+    },
+    "/v1/productions/{production_id}/publishing": {
+      "post": {
+        "description": "Suggest titles, descriptions and hashtags for a finished film. Nothing is posted.",
+        "operationId": "suggest_publishing_v1_productions__production_id__publishing_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "description": "One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "`respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes.",
+            "in": "header",
+            "name": "Prefer",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingSuggested"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Missing or invalid X-API-Key header."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "API key lacks the required role for this operation."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Suggest Publishing",
         "tags": [
           "productions"
         ]

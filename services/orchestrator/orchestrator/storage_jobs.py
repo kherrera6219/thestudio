@@ -58,6 +58,7 @@ STEP_KINDS: Final[tuple[str, ...]] = (
     "picture",
     "repair",
     "language",
+    "publishing",
     "notes",
     "generate",
     "draft",

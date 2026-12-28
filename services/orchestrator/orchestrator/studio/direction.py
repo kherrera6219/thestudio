@@ -44,18 +44,18 @@ _RULES: Final[str] = (
 )
 
 
-def _text(value: Any, limit: int = 400) -> str:
+def clean_text(value: Any, limit: int = 400) -> str:
     if isinstance(value, (dict, list)):
         return ""
     return " ".join(str(value or "").split())[:limit]
 
 
-def _texts(value: Any, count: int = MAX_ITEMS, limit: int = 300) -> list[str]:
+def clean_texts(value: Any, count: int = MAX_ITEMS, limit: int = 300) -> list[str]:
     if isinstance(value, str):
         value = [value]
     if not isinstance(value, list):
         return []
-    return [t for t in (_text(v, limit) for v in value) if t][:count]
+    return [t for t in (clean_text(v, limit) for v in value) if t][:count]
 
 
 def _named(value: Any) -> dict[str, str]:
@@ -68,7 +68,7 @@ def _named(value: Any) -> dict[str, str]:
         }
     if not isinstance(value, dict):
         return {}
-    pairs = ((_text(k, 120), _text(v, 300)) for k, v in value.items())
+    pairs = ((clean_text(k, 120), clean_text(v, 300)) for k, v in value.items())
     return {k: v for k, v in pairs if k and v}
 
 
@@ -120,16 +120,16 @@ def build_director_prompt(brief: ProductionBrief) -> str:
 def parse_director(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict):
         return None
-    vision = _text(raw.get("vision"), 800)
+    vision = clean_text(raw.get("vision"), 800)
     if not vision:
         return None
     beats = []
     for item in raw.get("beats") or [] if isinstance(raw.get("beats"), list) else []:
-        if not isinstance(item, dict) or not _text(item.get("title")):
+        if not isinstance(item, dict) or not clean_text(item.get("title")):
             continue
         beat: dict[str, Any] = {
-            "title": _text(item.get("title"), 120),
-            "purpose": _text(item.get("purpose"), 300),
+            "title": clean_text(item.get("title"), 120),
+            "purpose": clean_text(item.get("purpose"), 300),
         }
         try:
             share = float(item.get("share") or 0)
@@ -138,7 +138,7 @@ def parse_director(raw: Any) -> dict[str, Any] | None:
         if 0 < share <= 1:
             beat["share"] = round(share, 3)
         beats.append(beat)
-    return {"vision": vision, "beats": beats[:MAX_BEATS], "pacing": _text(raw.get("pacing"))}
+    return {"vision": vision, "beats": beats[:MAX_BEATS], "pacing": clean_text(raw.get("pacing"))}
 
 
 # ---------------------------------------------------------------------------
@@ -172,12 +172,12 @@ def build_designer_prompt(brief: ProductionBrief, plan: Mapping[str, Any] | None
 def parse_designer(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict):
         return None
-    guide: dict[str, Any] = {key: _text(raw.get(key), 200) for key in GUIDE_LINES}
+    guide: dict[str, Any] = {key: clean_text(raw.get(key), 200) for key in GUIDE_LINES}
     if not any(guide.values()):
         return None
     guide["characters"] = _named(raw.get("characters"))
     guide["locations"] = _named(raw.get("locations"))
-    guide["avoid"] = _texts(raw.get("avoid"), 5, 80)
+    guide["avoid"] = clean_texts(raw.get("avoid"), 5, 80)
     return guide
 
 
@@ -218,9 +218,9 @@ def parse_audience(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict):
         return None
     advice = {
-        "hook": _text(raw.get("hook")),
-        "pacing": _text(raw.get("pacing")),
-        "notes": _texts(raw.get("notes"), 5),
+        "hook": clean_text(raw.get("hook")),
+        "pacing": clean_text(raw.get("pacing")),
+        "notes": clean_texts(raw.get("notes"), 5),
     }
     return advice if any(advice.values()) else None
 
@@ -247,11 +247,11 @@ def build_research_prompt(brief: ProductionBrief) -> str:
     )
 
 
-def _sources(raw: Mapping[str, Any]) -> list[dict[str, str]]:
+def searched_pages(raw: Mapping[str, Any]) -> list[dict[str, str]]:
     """The pages the search tool really returned, not ones the model wrote down."""
     found = raw.get("__grounding_sources__")
     return [
-        {"title": _text(s.get("title"), 200), "uri": _text(s.get("uri"), 500)}
+        {"title": clean_text(s.get("title"), 200), "uri": clean_text(s.get("uri"), 500)}
         for s in (found if isinstance(found, list) else [])
         if isinstance(s, dict)
     ]
@@ -263,13 +263,13 @@ def parse_research(raw: Any) -> dict[str, Any] | None:
     facts = []
     for item in raw["facts"]:
         fact = item if isinstance(item, dict) else {"fact": item}
-        text = _text(fact.get("fact"))
+        text = clean_text(fact.get("fact"))
         if text:
-            facts.append({"fact": text, "source": _text(fact.get("source"), 200)})
-    sources = _sources(raw)
+            facts.append({"fact": text, "source": clean_text(fact.get("source"), 200)})
+    sources = searched_pages(raw)
     return {
         "facts": facts[:MAX_FACTS],
-        "cautions": _texts(raw.get("cautions"), 5),
+        "cautions": clean_texts(raw.get("cautions"), 5),
         "sources": sources,
         "searched": bool(sources),
     }
@@ -299,18 +299,18 @@ def parse_fact_check(raw: Any) -> dict[str, Any] | None:
         return None
     claims = []
     for item in raw["claims"]:
-        if not isinstance(item, dict) or not _text(item.get("claim")):
+        if not isinstance(item, dict) or not clean_text(item.get("claim")):
             continue
         verdict = str(item.get("verdict") or "").strip().lower()
         claims.append(
             {
-                "shot": _text(item.get("shot"), 80),
-                "claim": _text(item.get("claim")),
+                "shot": clean_text(item.get("shot"), 80),
+                "claim": clean_text(item.get("claim")),
                 "verdict": verdict if verdict in VERDICTS else "unsure",
-                "correction": _text(item.get("correction")),
+                "correction": clean_text(item.get("correction")),
             }
         )
-    sources = _sources(raw)
+    sources = searched_pages(raw)
     return {"claims": claims[:60], "sources": sources, "searched": bool(sources)}
 
 

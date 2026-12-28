@@ -1197,7 +1197,7 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
         tools=("Platform specs", "Image model", "Provenance record"),
     ),
     "AUDIENCE": StudioPersona(
-        scope="Speaks for the viewer: advises on the opening, pacing and format for each platform.",
+        scope="Speaks for the viewer: the opening, pacing and format, then the words to publish with.",
         background=(
             "How people watch on phones, feeds and televisions",
             "Attention, curiosity and reward",
@@ -1216,6 +1216,8 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
             "When platforms pull in different directions, serve the main one and say what the "
             "others lose",
             "Plan for sound-off viewing in feeds and lean-back viewing on longer platforms",
+            "For a finished film, write titles and descriptions in the words its viewer would "
+            "use, and choose hashtags that are truly about it",
         ),
         standards=(
             "Each note could only be about this piece on this platform",
@@ -1226,7 +1228,7 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
             "Tricks that win a click and lose the viewer's trust",
             "Generic tips such as be engaging or keep it short",
         ),
-        tools=("Locked brief", "Platform specs"),
+        tools=("Locked brief", "Platform specs", "Web search"),
     ),
 }
 
