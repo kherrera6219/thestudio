@@ -11,6 +11,11 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Updates of an app that has been used (2026-12-28)
+
+- **Fixed: an update of an app that had been used could stop with "exit code 2".** The console's web server kept pages in the program folder, some with paths longer than the 260 characters that the Windows installer can delete, so the old version could not be removed. Found at the first update on a real PC, where no data was lost. The new version keeps these pages in memory, and its installer clears those of the older version first. The uninstaller does the same.
+- The installer check on GitHub's Windows machine now updates and uninstalls an app with such files.
+
 ### The next step is always in sight (2026-12-28)
 
 Found while a first real film was being made.

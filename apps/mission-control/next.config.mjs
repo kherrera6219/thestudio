@@ -44,6 +44,9 @@ const nextConfig = {
 
 if (isElectronBuild) {
   nextConfig.output = "standalone";
+  // Next writes the pages it made into its own folder, which is the program folder here, under
+  // names too long for the Windows installer: an update then could not remove the old version.
+  nextConfig.experimental = { isrFlushToDisk: false };
 }
 
 export default nextConfig;
