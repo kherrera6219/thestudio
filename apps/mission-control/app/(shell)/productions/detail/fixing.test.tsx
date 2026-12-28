@@ -66,7 +66,7 @@ describe("the plan to fix rejected clips", () => {
     expect(first).toHaveTextContent("WhyThe ant has the wrong color.");
     expect(first).toHaveTextContent("What did not workthe ant is brown; a bent spear.");
     expect(first).toHaveTextContent("What staysthe arena");
-    expect(first).toHaveTextContent("The clip there is gets changed");
+    expect(first).toHaveTextContent("This clip is changed");
     expect(first).toHaveTextContent("The ant is bright red.");
     expect(second).toHaveTextContent("Its picture has the wrong shape for this film.");
     expect(await producer()).toHaveTextContent("The ants change color. The new takes keep them red.");
