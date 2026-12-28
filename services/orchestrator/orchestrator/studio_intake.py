@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from typing import Any
+
+from shared_runtime import config
 
 from . import job_stop, sample_mode, studio_context, studio_text_spend
 from .storage_spend import SpendRefused
@@ -60,7 +61,7 @@ def studio_rates() -> Rates:
     if sample_mode.active():
         return Rates()
     values = dict(DEFAULT_STUDIO_RATES)
-    raw = os.getenv("STUDIO_RATES_JSON", "").strip()
+    raw = config.text("STUDIO_RATES_JSON")
     if raw:
         try:
             override = json.loads(raw)

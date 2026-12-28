@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import hmac
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from fastapi import Header, HTTPException
 
 from shared_runtime import audit_identity as identity
+from shared_runtime.api_error_answers import ApiProblem
 
 from . import storage_audit
 from .settings import Settings
@@ -56,6 +57,24 @@ def _actor(settings: Settings, api_key: str, named: identity.Actor | None) -> id
     return identity.Actor(name, identity.key_id(api_key))
 
 
+@dataclass(frozen=True)
+class Caller:
+    actor: identity.Actor
+    roles: set[str]
+
+
+def who_asks(settings: Settings, headers: Mapping[str, str]) -> Caller | None:
+    """The caller of a request that is not at its route yet; None without a known key."""
+    api_key = headers.get("x-api-key", "")
+    roles = _match_api_key(api_key, settings.api_key_roles) if api_key else None
+    if roles is None:
+        return None
+    named = identity.actor_from_headers(
+        headers.get(identity.ACTOR_HEADER), headers.get(identity.KEY_ID_HEADER)
+    )
+    return Caller(_actor(settings, api_key, named), roles)
+
+
 def require_roles(
     settings: Settings, allowed_roles: set[str]
 ) -> Callable[..., Awaitable[AuthContext]]:
@@ -74,7 +93,7 @@ def require_roles(
         ),
     ) -> AuthContext:
         if not x_api_key:
-            raise HTTPException(status_code=401, detail="x-api-key header is required")
+            raise ApiProblem(401, "x-api-key header is required", code="key_missing")
 
         roles = _match_api_key(x_api_key, api_key_roles)
         if roles is None:

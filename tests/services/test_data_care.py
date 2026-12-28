@@ -29,7 +29,7 @@ def test_every_address_the_studio_calls_belongs_to_one_of_them() -> None:
     """A new provider needs a line, also when it is called from an unusual place."""
     called = {
         host
-        for path in CODE.rglob("*.py")
+        for path in (*CODE.rglob("*.py"), ROOT / "shared_runtime" / "settings_catalog.py")
         for host in re.findall(r"https://([\w.-]+\.[a-z]+)", path.read_text("utf-8"))
     }
     api = {host for provider in PROVIDERS.values() for host in provider["hosts"]}

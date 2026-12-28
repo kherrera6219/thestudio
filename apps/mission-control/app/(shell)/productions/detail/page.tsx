@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { OperatorAuthErrorAction } from "../../../components/operator-auth-error-action";
 import { PageHeader } from "../../../components/page-header";
 import { Panel } from "../../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../../components/status";
+import { StepProblem } from "../../../components/step-problem";
 import {
   approveStudioEstimate,
+  errorWords,
   getStudioProduction,
   getStudioRunState,
   getStudioStatusSheet,
@@ -18,17 +20,18 @@ import {
   lockStudioBrief,
   reviewStudioRights,
   startStudioProduction,
-  writeStudioScript,
   type StudioAsset,
   type StudioAssetList,
   type StudioCreativePlan,
   type StudioProductionDetail,
   type StudioRunState,
   type StudioStatusSheet,
+  writeStudioScript,
 } from "../../../lib/api-client";
 import { operatorRecoveryMessage } from "../../../lib/operator-auth-error";
 import { artDecisions, missingReferences, productionStatusLabel, productionStatusTone } from "../../../lib/studio";
 import { useLoadData } from "../../../lib/use-load-data";
+import { IDLE_POLL_MS, STEP_POLL_MS, useWatch } from "../../../lib/use-watch";
 import { AssetLibrary } from "./asset-library";
 import { BriefList, BriefPanel } from "./brief-panel";
 import { CreativePlan } from "./creative-plan";
@@ -42,11 +45,11 @@ const RUN_POLL_MS = 5_000;
 const FILES_STEP = 200;
 // Somebody is waiting for it to stop.
 const STOP_POLL_MS = 1_500;
-// How the server answers a request whose work a person stopped.
-const STOPPED_ANSWER = "stopped, as you asked";
+// One slow step before or between the runs. Its page follows it; nothing is filmed yet.
+const STEPS = new Set(["producer", "rights", "script", "storyboard", "notes"]);
 
 function errorText(error: unknown, fallback: string): string {
-  return operatorRecoveryMessage(error instanceof Error ? error.message : fallback);
+  return operatorRecoveryMessage(errorWords(error, fallback));
 }
 
 function ProductionDetail({ productionId }: { productionId: string }) {
@@ -62,19 +65,29 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   const [cap, setCap] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  // The script was being written when Stop was pressed.
-  const [stopNote, setStopNote] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+
+  // Answers can overtake each other; an older one must not bring back what is over.
+  const asked = useRef(0);
+  const shown = useRef(0);
+  const look = useCallback(async () => {
+    const turn = ++asked.current;
+    const detail = await getStudioProduction(productionId);
+    if (turn > shown.current) {
+      shown.current = turn;
+      setProduction(detail);
+    }
+    return detail;
+  }, [productionId]);
 
   const reload = useCallback(async () => {
     try {
       const [detail, made, clips, status] = await Promise.all([
-        getStudioProduction(productionId),
+        look(),
         listStudioAssets(productionId, filesShown).catch(() => null),
         listStudioTakes(productionId).catch(() => null),
         getStudioStatusSheet(productionId).catch(() => null),
       ]);
-      setProduction(detail);
       // A list that failed to load keeps what is on screen, and so a shot that is playing.
       setFiles((current) => made ?? current);
       setTakes((current) => clips ?? current);
@@ -82,15 +95,16 @@ function ProductionDetail({ productionId }: { productionId: string }) {
       setLoadError(null);
       setCap((current) => current ?? (detail.cost_cap_usd ? String(detail.cost_cap_usd) : null));
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Unable to load the production.");
+      setLoadError(errorWords(error, "Unable to load the production."));
     }
-  }, [productionId, filesShown]);
+  }, [productionId, filesShown, look]);
 
   useLoadData(reload, { key: `${productionId} ${filesShown}` });
 
   const status = production?.status ?? "";
   const job = production?.running_job ?? null;
-  const watching = status === "in_production" || run?.running === true || job !== null;
+  const step = job && STEPS.has(job.kind) ? job.kind : null;
+  const watching = status === "in_production" || run?.running === true || (job !== null && !step);
   const stopping = Boolean(job?.stop_requested_at);
 
   useEffect(() => {
@@ -119,21 +133,30 @@ function ProductionDetail({ productionId }: { productionId: string }) {
     };
   }, [productionId, watching, stopping, reload]);
 
+  // A slow step may have been started here, before a reload, or in another window.
+  useWatch(
+    async () => {
+      try {
+        const detail = await look();
+        const over = step !== null && !detail.running_job;
+        if (over || detail.updated_at !== production?.updated_at || detail.status !== status) {
+          await reload();
+        }
+      } catch {
+        // A missed look is made up for by the next one.
+      }
+    },
+    step ? STEP_POLL_MS : IDLE_POLL_MS,
+  );
+
   async function act(label: string, work: () => Promise<unknown>) {
     setBusy(label);
     setActionError(null);
-    setStopNote(false);
     try {
       await work();
       await reload();
     } catch (error) {
-      const problem = errorText(error, "That step failed.");
-      if (problem.includes(STOPPED_ANSWER)) {
-        setStopNote(true);
-        await reload();
-      } else {
-        setActionError(problem);
-      }
+      setActionError(errorText(error, "That step failed."));
     } finally {
       setBusy(null);
     }
@@ -153,6 +176,8 @@ function ProductionDetail({ productionId }: { productionId: string }) {
   }
 
   const inDraft = status === "draft";
+  const occupied = busy ?? step;
+  const problem = busy || job ? null : (production.step_problem ?? null);
   const running = run?.running === true || busy === "produce";
   const creative = production.metadata.direction as StudioCreativePlan | undefined;
   const notesWaiting = status === "in_production" && run?.notes_waiting === true;
@@ -191,27 +216,26 @@ function ProductionDetail({ productionId }: { productionId: string }) {
         </SystemMessage>
       )}
 
-      {stopNote && (
-        <SystemMessage tone="info" title="Stopped">
-          The unfinished script was not kept. Write it again when you are ready.
-        </SystemMessage>
-      )}
+      {problem && !actionError && problem.kind !== "producer" && <StepProblem problem={problem} />}
 
       {inDraft ? (
         <div className="production-workspace draft">
           <ProducerChat
             productionId={productionId}
             conversation={production.metadata.producer ?? {}}
-            disabled={busy !== null}
+            job={step === "producer" ? job : null}
+            problem={problem?.kind === "producer" ? problem : null}
+            disabled={occupied !== null}
             onTurn={reload}
           />
           <BriefPanel
             production={production}
-            busy={busy}
+            busy={occupied}
             cap={cap ?? ""}
             onCapChange={setCap}
             onRights={() => void act("rights", () => reviewStudioRights(productionId))}
             onLock={(capUsd, note) => void act("lock", () => lockStudioBrief(productionId, capUsd, note))}
+            onStop={reload}
           />
         </div>
       ) : (
@@ -219,7 +243,7 @@ function ProductionDetail({ productionId }: { productionId: string }) {
           <div className="production-main">
             <ProducerUpdate
               production={production}
-              busy={busy}
+              busy={occupied}
               running={running}
               stopped={run !== null && !running}
               notesWaiting={notesWaiting}

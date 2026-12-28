@@ -2,24 +2,26 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import time
 import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from shared_runtime.body_limit import BodyLimitMiddleware, bytes_setting
+from shared_runtime import api_answers, api_error_answers, config
+from shared_runtime.api_error_answers import ApiProblem
+from shared_runtime.api_models import internal_operation
+from shared_runtime.body_limit import BodyLimitMiddleware
 from shared_runtime.cut_off import CutOffMiddleware
 from shared_runtime.errors import ErrorSeverity, FactoryError
-from shared_runtime.logging_config import configure_logging
+from shared_runtime.logging_config import audit_log, configure_logging
 from shared_runtime.version import VERSION
 
-from . import job_keeper, object_store, storage, studio_maintenance, work_pools
+from . import idempotency, job_keeper, object_store, storage, studio_maintenance, work_pools
 from .agent_registry import AgentDefinition, active_roster
 from .auth import AuthContext, require_roles
 
@@ -54,6 +56,7 @@ from .storage_spend import SpendRefused
 from .tracing import configure_tracing, current_trace_id
 
 configure_logging("orchestrator")
+config.check_at_start("orchestrator")
 LOGGER = logging.getLogger(__name__)
 
 SETTINGS = load_settings()
@@ -124,7 +127,6 @@ def _initialize_app_state(app: FastAPI) -> None:
             LOGGER.error("failed to load envelope validator at startup: %s", exc)
 
 
-UNSTORABLE_TEXT = "The text has a character that can't be saved. Remove it and try again."
 DATABASE_AWAY = "The studio's database is not answering. Try again shortly."
 DATABASE_AWAY_WHILE_SAVING = (
     "The studio's database stopped answering, so this may not have been saved. "
@@ -138,9 +140,10 @@ async def _ensure_db_ready(app: FastAPI) -> tuple[bool, bool]:
     redis_ready, db_ready = await ensure_runtime_ready(app)
     if not db_ready:
         message = getattr(app.state, "db_message", None)
-        raise HTTPException(
-            status_code=503,
-            detail=message or DATABASE_AWAY,
+        raise ApiProblem(
+            503,
+            message or DATABASE_AWAY,
+            code="database_unavailable",
             headers={"Retry-After": DATABASE_RETRY_AFTER},
         )
     return redis_ready, db_ready
@@ -175,7 +178,7 @@ def _probe_jaeger() -> bool:
 
 
 async def probe_jaeger_ready() -> bool | None:
-    if os.getenv("OTEL_TRACING_ENABLED", "true").lower() not in {"1", "true", "yes", "on"}:
+    if not config.flag("OTEL_TRACING_ENABLED"):
         return None
     return bool(
         await _run_bounded_probe("jaeger", _probe_jaeger, timeout_seconds=0.5, default=False)
@@ -359,18 +362,20 @@ app = FastAPI(title="theStudio Orchestrator", version=VERSION, lifespan=lifespan
 configure_tracing(app, service_name="orchestrator")
 # A shot plan is the one large request. The longest film the studio takes (10 hours in 8-second
 # shots) is about 3.4 MB; a plan with the most shots allowed (5,000), richly described, 5.3 MB.
-# Added first, so it runs last: a refusal shows in the metrics like any answer.
+# Added early, so it runs late: a refusal shows in the metrics like any answer.
+app.add_middleware(idempotency.IdempotencyMiddleware, settings=lambda: SETTINGS)
 app.add_middleware(
     BodyLimitMiddleware,
     larger=(
         (
             r"/internal/productions/[^/]+/shot-plan",
-            bytes_setting("STUDIO_MAX_SHOT_PLAN_BYTES", 8 * 1024 * 1024),
+            config.integer("STUDIO_MAX_SHOT_PLAN_BYTES"),
         ),
     ),
 )
 app.add_middleware(CutOffMiddleware)
 _initialize_app_state(app)
+api_error_answers.install(app)
 
 
 # Map standard-error severities to HTTP status codes (Local-First Error Handling Standard).
@@ -384,7 +389,7 @@ _SEVERITY_STATUS = {
 
 
 @app.exception_handler(FactoryError)
-async def _factory_error_handler(request: Request, exc: FactoryError) -> JSONResponse:
+async def _factory_error_handler(request: Request, exc: FactoryError) -> Response:
     """Render a FactoryError as the secret-free user payload; log the full object.
 
     The user payload ({user_message, recovery_action, error_code}) is what Mission
@@ -395,36 +400,40 @@ async def _factory_error_handler(request: Request, exc: FactoryError) -> JSONRes
         exc.correlation_id = _request_correlation_id(request)
     LOGGER.warning("FactoryError %s: %s", exc.error_code, exc.to_dict())
     status = _SEVERITY_STATUS.get(exc.severity, 500)
-    return JSONResponse(status_code=status, content={"detail": exc.to_user_payload()})
+    return api_error_answers.answer(
+        request, status, exc.to_user_payload(), next_step=exc.recovery_action
+    )
 
 
 @app.exception_handler(SpendRefused)
-async def _spend_refused_handler(_request: Request, exc: SpendRefused) -> JSONResponse:
+async def _spend_refused_handler(request: Request, exc: SpendRefused) -> Response:
     """A writing or review call that would pass a spending cap: say which one."""
-    return JSONResponse(status_code=409, content={"detail": str(exc)})
+    return api_error_answers.answer(request, 409, str(exc), code=exc.api_code)
 
 
 @app.exception_handler(DatabaseFailure)
-async def _database_failure_handler(request: Request, exc: Exception) -> JSONResponse:
+async def _database_failure_handler(request: Request, exc: Exception) -> Response:
     """The database went away during a request: say so, and never repeat the request here."""
     if not is_passing_failure(exc):
         raise exc
     LOGGER.warning("%s ended by a database failure: %s", request.url.path, type(exc).__name__)
     reading = request.method in {"GET", "HEAD", "OPTIONS"}
-    return JSONResponse(
-        status_code=503,
-        content={"detail": DATABASE_AWAY if reading else DATABASE_AWAY_WHILE_SAVING},
+    return api_error_answers.answer(
+        request,
+        503,
+        DATABASE_AWAY if reading else DATABASE_AWAY_WHILE_SAVING,
+        code="database_unavailable",
         headers={"Retry-After": DATABASE_RETRY_AFTER},
     )
 
 
 @app.exception_handler(UnicodeEncodeError)
 @app.exception_handler(UnstorableText)
-async def _unstorable_text_handler(_request: Request, exc: Exception) -> JSONResponse:
+async def _unstorable_text_handler(request: Request, exc: Exception) -> Response:
     """The caller's text has a character that can't be saved: their mistake, not a failure."""
     if not is_unstorable_text(exc):
         raise exc
-    return JSONResponse(status_code=400, content={"detail": UNSTORABLE_TEXT})
+    return api_error_answers.unstorable_text(request)
 
 
 def _request_correlation_id(request) -> str:
@@ -448,6 +457,11 @@ async def _request_metrics(request, call_next):
         response = await call_next(request)
         status_code = str(response.status_code)
         return response
+    except Exception:
+        # What the person was told to look for. Other loggers take a request id for a key.
+        route = getattr(request.scope.get("route"), "path", "")
+        audit_log("request_failed", request_id=correlation_id, method=method, route=route)
+        raise
     finally:
         route = request.scope.get("route")
         path = route.path if route is not None else request.url.path
@@ -577,8 +591,9 @@ async def readyz() -> dict[str, Any]:
     if app.state.settings.object_storage_enabled:
         ready = ready and bool(object_storage_ready)
     if not ready:
-        raise HTTPException(
-            status_code=503,
+        raise ApiProblem(
+            503,
+            code="not_ready",
             detail={
                 "ready": False,
                 "service": "orchestrator",
@@ -620,6 +635,17 @@ from .routes.internal import router as internal_router  # noqa: E402
 from .routes.operations import router as operations_router  # noqa: E402
 from .routes.productions import router as productions_router  # noqa: E402
 
+
+def _described() -> dict[str, Any]:
+    """The API description, with the answers that the gateway passes on."""
+    if app.openapi_schema is None:
+        schema = FastAPI.openapi(app)
+        api_answers.describe(schema, internal_operation)
+        app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = _described  # type: ignore[method-assign]  # FastAPI's documented override
 app.include_router(audit_router)
 app.include_router(internal_router)
 app.include_router(operations_router)

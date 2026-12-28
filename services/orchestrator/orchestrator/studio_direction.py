@@ -11,8 +11,8 @@ import logging
 from typing import Any
 
 from . import job_stop, studio_intake
+from .studio import activity, rights
 from .studio import direction as rules
-from .studio import rights
 from .studio import script as sc
 from .studio.brief import ProductionBrief, normalize_brief, screen_text_for_rights
 
@@ -66,6 +66,13 @@ async def prepare(
     brief_dict: dict[str, Any], *, series_guide: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """The production's creative plan. ``series_guide`` keeps a series on one look."""
+    with activity.saying("making the creative plan"):
+        return await _prepare(brief_dict, series_guide)
+
+
+async def _prepare(
+    brief_dict: dict[str, Any], series_guide: dict[str, Any] | None
+) -> dict[str, Any]:
     brief, _issues = normalize_brief(brief_dict or {})
     raw, used = await studio_intake._call_json(
         DIRECTOR_AGENT_ID, rules.build_director_prompt(brief), "studio creative plan"

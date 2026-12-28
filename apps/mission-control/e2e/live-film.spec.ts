@@ -6,7 +6,8 @@ import { expect, test } from "@playwright/test";
 
 const FILM_TIMEOUT_MS = 12 * 60_000;
 
-test("an idea typed in the console becomes a film that plays and is delivered", async ({ page }) => {
+test("an idea typed in the console becomes a film that plays and is delivered", async ({ page: first, context }) => {
+  let page = first;
   const title = `Console film ${Date.now()}`;
 
   await page.goto("/");
@@ -27,6 +28,11 @@ test("an idea typed in the console becomes a film that plays and is delivered", 
   await page.getByLabel("Spend cap (USD)").fill("0");
   await page.getByRole("button", { name: "Lock brief and cap" }).click();
   await page.getByRole("button", { name: "Write script and storyboard" }).click();
+  // The writers go on when nobody looks.
+  const address = page.url();
+  await page.close();
+  page = await context.newPage();
+  await page.goto(address);
   await page.getByRole("button", { name: "Make it" }).click();
 
   const screeningLink = page.getByRole("link", { name: "Open the screening room" });

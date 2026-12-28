@@ -30,11 +30,11 @@ export function ActScreenings({ acts }: { acts: StudioActs["acts"] }) {
 export function ReviewHistory({ reviews }: { reviews: StudioMasters["reviews"] }) {
   return (
     <ul className="card-list" aria-label="Review history">
-      {[...reviews].reverse().map((review) => (
-        <li key={review.at} className="info-card">
+      {[...reviews].reverse().map((review, index) => (
+        <li key={review.at ?? `undated-${index}`} className="info-card">
           <div className="panel-title-row">
             <h3>{review.decision === "approve" ? "Approved" : "Sent back"}</h3>
-            <span className="muted">{formatDateTime(review.at)}</span>
+            <span className="muted">{formatDateTime(review.at ?? "")}</span>
           </div>
           {review.notes && <p>{review.notes}</p>}
         </li>

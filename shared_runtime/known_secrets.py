@@ -1,18 +1,21 @@
 """known_secrets.py: refuse to start with a password that anyone can look up.
 
-The examples and the local-development defaults are in the public repository, so outside
-development a service that finds one of them in its settings stops with a clear message.
+The examples and the local-development defaults are in the public repository, so in staging
+and production a service that finds one of them in its settings stops with a clear message.
 The desktop app replaces them by itself (``electron/service-passwords.ts``).
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Mapping
 from typing import Final
 from urllib.parse import unquote, urlsplit
 
-DEVELOPMENT: Final[frozenset[str]] = frozenset({"", "development", "dev", "local", "test"})
+from . import environments
+
+LOGGER = logging.getLogger(__name__)
 
 # Compared without upper and lower case. electron/service-passwords.ts has the same list.
 KNOWN_PASSWORDS: Final[frozenset[str]] = frozenset(
@@ -52,18 +55,25 @@ def list_keys(extra_keys: str) -> list[str]:
     return [entry.split("=", 1)[0].strip() for entry in extra_keys.split(";") if entry.strip()]
 
 
-def refuse_known(environment: str, secrets: Mapping[str, str | list[str]]) -> None:
-    """Stop the service outside development when a setting holds a known password.
+def refuse_known(environment: str, settings: Mapping[str, str | list[str]]) -> None:
+    """Stop the service in staging and production when a setting holds a known password.
 
-    The message names the settings, never their values.
+    The desktop app is only told about it: a refusal would lock the person out, and the app
+    replaces such a password by itself. The message names the settings, never their values.
     """
-    if environment.strip().lower() in DEVELOPMENT:
+    if environments.canonical(environment) == environments.DEVELOPMENT:
         return
     known = sorted(
         name
-        for name, value in secrets.items()
+        for name, value in settings.items()
         if any(is_known(item) for item in ([value] if isinstance(value, str) else value))
     )
+    if known and not environments.is_strict(environment):
+        LOGGER.warning(
+            "well-known passwords in %s; the desktop app makes new ones when it starts",
+            ", ".join(known),
+        )
+        return
     if known:
         raise RuntimeError(
             f"ENVIRONMENT={environment.strip()} must not use default or well-known passwords. "

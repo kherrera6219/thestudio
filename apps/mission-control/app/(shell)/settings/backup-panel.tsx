@@ -6,15 +6,16 @@ import { useConfirm } from "../../components/dialog-provider";
 import { Panel } from "../../components/panel";
 import { StatusBadge, SystemMessage } from "../../components/status";
 import {
+  errorWords,
   getUpkeep,
   listBackups,
-  restoreBackup,
-  triggerBackup,
-  triggerRestoreTest,
   type MaintenanceJob,
+  restoreBackup,
   type StudioBackup,
   type StudioBackups,
   type StudioUpkeep,
+  triggerBackup,
+  triggerRestoreTest,
   type UpkeepTask,
 } from "../../lib/api-client";
 import { shellOpenArtifactDir } from "../../lib/electron-bridge";
@@ -99,7 +100,7 @@ export function BackupPanel({ title }: { title: string }) {
     const [backups, known] = await Promise.allSettled([listBackups(), getUpkeep()]);
     if (backups.status === "rejected") {
       const reason: unknown = backups.reason;
-      setError(reason instanceof Error ? reason.message : "Unable to load the backups.");
+      setError(errorWords(reason, "Unable to load the backups."));
       return;
     }
     if (backups.value.job?.status === "running") setWatched(true);
@@ -116,7 +117,7 @@ export function BackupPanel({ title }: { title: string }) {
       await run();
       await load();
     } catch (startError) {
-      setRefused(startError instanceof Error ? startError.message : "That did not start.");
+      setRefused(errorWords(startError, "That did not start."));
     } finally {
       setStarting(false);
     }

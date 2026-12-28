@@ -1,9 +1,8 @@
-const DEFAULT_MAX_REQUEST_BYTES = 2 * 1024 * 1024;
+import { number } from "./config";
 
 /** What a request to the console may hold: the backend's own setting and default. */
 export function maxRequestBytes(): number {
-  const set = Number(process.env.STUDIO_MAX_REQUEST_BYTES);
-  return Number.isInteger(set) && set > 0 ? set : DEFAULT_MAX_REQUEST_BYTES;
+  return number("STUDIO_MAX_REQUEST_BYTES");
 }
 
 function shownSize(size: number): string {

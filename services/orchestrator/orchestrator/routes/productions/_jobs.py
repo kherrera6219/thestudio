@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from typing import Any, cast
+from typing import Any, Final, cast
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from shared_runtime.api_error_answers import ApiProblem
 
 from ... import (
     job_keeper,
@@ -37,7 +40,7 @@ def refuse_when_closing(app: Any) -> None:
 
 
 async def claim(
-    app: Any, pid: str, kind: str, request: dict[str, Any] | None = None
+    app: Any, pid: str | None, kind: str, request: dict[str, Any] | None = None
 ) -> job_keeper.Held:
     """Hold the production for one job, or answer 409 if another job holds it.
 
@@ -61,14 +64,16 @@ def working(app: Any, held: job_keeper.Held) -> AbstractAsyncContextManager[job_
 
 
 @asynccontextmanager
-async def holding(app: Any, pid: str, kind: str) -> AsyncIterator[job_keeper.Held]:
+async def holding(
+    app: Any, pid: str | None, kind: str, request: dict[str, Any] | None = None
+) -> AsyncIterator[job_keeper.Held]:
     """Claim the production, and hold it while the block runs. 409 when a person stops it."""
     try:
-        async with working(app, await claim(app, pid, kind)) as held:
+        async with working(app, await claim(app, pid, kind, request)) as held:
             yield held
     except job_stop.StopRequested:
-        raise HTTPException(
-            status_code=409, detail="stopped, as you asked; start it again when you are ready"
+        raise ApiProblem(
+            409, "stopped, as you asked; start it again when you are ready", code="stopped"
         ) from None
 
 
@@ -76,6 +81,87 @@ async def running_kind(request: Request, pid: str) -> str | None:
     """Which job holds the production right now, in this process or another."""
     job = await call(request, storage_jobs.running_job, pid)
     return job["kind"] if job else None
+
+
+async def _wants_no_wait(prefer: str = Header(default="", max_length=200)) -> bool:
+    """``Prefer: respond-async`` (RFC 7240)."""
+    wishes = {wish.split(";")[0].strip().lower() for wish in prefer.split(",")}
+    return "respond-async" in wishes
+
+
+# On the slow steps: whether the caller goes on without waiting for the end.
+NO_WAIT_DEP: Any = Depends(_wants_no_wait)
+# In ``run_tasks``: the job that works for no production.
+STUDIO: Final[str] = "studio"
+
+
+async def run_step(
+    request: Request,
+    pid: str | None,
+    kind: str,
+    no_wait: bool,
+    work: Callable[[], Awaitable[Any]],
+    asked: dict[str, Any] | None = None,
+) -> Any:
+    """Do one slow step as a job: to its end, or with ``no_wait`` in the background.
+
+    In the background it goes on when the page is closed. It keeps its result on the
+    production itself, and when it breaks off ``storage_jobs.broken_step`` says why, with
+    ``asked``. Never put keys in ``asked``.
+    """
+    app = request.app
+    if not no_wait:
+        async with holding(app, pid, kind, asked):
+            return await work()
+    held = await claim(app, pid, kind, asked)
+
+    async def _to_its_end() -> dict[str, Any]:
+        try:
+            async with working(app, held):
+                await work()
+        except job_stop.StopRequested:
+            return {"status": "stopped"}
+        except Exception as exc:
+            LOGGER.exception("the %s step of %s failed", kind, pid or "the studio")
+            return {"status": "failed", "error": failure_message(exc)}
+        return {"status": "finished"}
+
+    # From here on a shutdown ends this task, not the request that started it.
+    held.task = asyncio.create_task(_to_its_end(), name=f"studio-{kind}-{pid or STUDIO}")
+    run_tasks(app)[pid or STUDIO] = held.task
+    started = {"production_id": pid, "kind": kind, "running": True, "status": "started"}
+    return JSONResponse(started, status_code=202)
+
+
+# While a production is in one of these, the end of such a step still matters.
+_STEP_OF: Final[dict[str, frozenset[str]]] = {
+    "producer": frozenset({"draft"}),
+    "rights": frozenset({"draft"}),
+    "script": frozenset({"brief_locked"}),
+    "storyboard": frozenset({"brief_locked", "in_production"}),
+    "notes": frozenset({"in_production"}),
+}
+
+
+def asked_of(job: dict[str, Any]) -> dict[str, Any]:
+    """What a step was asked, in the person's words. ``picked``: from the question cards."""
+    given = job["request"] if job["kind"] in _STEP_OF else {}
+    text = str(given.get("message") or given.get("notes") or "")
+    return {"text": text, "picked": bool(given.get("answers"))}
+
+
+def step_problem(status: str, job: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Why the last step did not get to its end, and what it was asked, for the person who
+    comes back to the page. ``job`` is ``storage_jobs.broken_step``."""
+    if job is None or status not in _STEP_OF.get(job["kind"], {status}):
+        return None
+    return {
+        "kind": job["kind"],
+        "how": job["status"],
+        "error": job["error"] or "",
+        "at": job["finished_at"],
+        "asked": asked_of(job),
+    }
 
 
 def failure_message(exc: Exception) -> str:
@@ -86,8 +172,10 @@ def failure_message(exc: Exception) -> str:
     """
     if isinstance(exc, _Reported):
         return str(exc)
-    if isinstance(exc, HTTPException) and isinstance(exc.detail, str):
-        return exc.detail[:500]
+    if isinstance(exc, HTTPException):
+        detail = exc.detail.get("message") if isinstance(exc.detail, dict) else exc.detail
+        if isinstance(detail, str):
+            return detail[:500]
     ours = type(exc).__module__.startswith("orchestrator.")
     if (ours or type(exc) in {LookupError, RuntimeError, ValueError}) and str(exc).strip():
         return str(exc)[:500]

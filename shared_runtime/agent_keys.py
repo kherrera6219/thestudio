@@ -9,6 +9,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from . import environments
+
 AGENT_SERVICE_KEY_ENV_PATTERN = re.compile(r"^(STUDIO|AGENT)_(\d{2})_([A-Z0-9_]+)_SERVICE_API_KEY$")
 
 LOGGER = logging.getLogger(__name__)
@@ -16,7 +18,6 @@ LOGGER = logging.getLogger(__name__)
 # 2026 best practice: minimum key entropy and length to guard against weak keys
 _MIN_KEY_LENGTH = 16
 _MIN_KEY_ENTROPY = 3.0
-PRODUCTION_ENVIRONMENTS = {"prod", "production"}
 PLACEHOLDER_SERVICE_API_KEYS = {
     "",
     "change-me",
@@ -219,8 +220,7 @@ def enforce_production_service_auth_config(
     callers must use strict per-agent keys and a non-placeholder fallback for
     any legacy or unassigned internal calls.
     """
-    normalized_environment = environment.strip().lower()
-    if normalized_environment not in PRODUCTION_ENVIRONMENTS:
+    if not environments.is_strict(environment):
         return
 
     normalized_mode = key_mode.strip().lower() or "shared"
@@ -230,10 +230,12 @@ def enforce_production_service_auth_config(
     normalized_fallback = service_api_key.strip()
     if normalized_fallback.lower() in PLACEHOLDER_SERVICE_API_KEYS:
         raise RuntimeError(
-            f"{service_name} requires a non-placeholder SERVICE_API_KEY in production"
+            f"{service_name} requires a non-placeholder INTERNAL_SERVICE_API_KEY in production"
         )
     if not validate_key_strength(normalized_fallback, "fallback"):
-        raise RuntimeError(f"{service_name} requires a strong SERVICE_API_KEY in production")
+        raise RuntimeError(
+            f"{service_name} requires a strong INTERNAL_SERVICE_API_KEY in production"
+        )
 
     for required_agent_id in required_agent_ids:
         normalized_agent_id = normalize_agent_id(required_agent_id)

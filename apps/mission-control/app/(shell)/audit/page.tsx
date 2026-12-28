@@ -9,6 +9,7 @@ import { Panel } from "../../components/panel";
 import { EmptyState, SystemMessage } from "../../components/status";
 import { useLastRefreshed } from "../../lib/use-last-refreshed";
 import {
+  errorWords,
   listOperationsAlerts,
   listOperationsEvents,
   listStudioProductions,
@@ -163,9 +164,7 @@ export default function AuditPage() {
       }
     } catch (loadError) {
       setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Unable to load audit log.",
+        errorWords(loadError, "Unable to load audit log."),
       );
     } finally {
       setLoading(false);

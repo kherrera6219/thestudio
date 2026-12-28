@@ -69,6 +69,7 @@ def lines(monkeypatch, capsys):
         logging.getLogger(name).setLevel(level)
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_every_answer_has_one_full_line(ask, lines, monkeypatch) -> None:
     said = lines("json")
     lock = "/v1/productions/film-7/lock-brief"
@@ -131,6 +132,7 @@ def test_a_crash_is_logged_too(ask, lines, monkeypatch) -> None:
     assert [json.loads(line)["status"] for line in said()] == [500]
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_the_plain_format_says_the_same(ask, lines) -> None:
     said = lines("plain")
     ask.get("/v1/productions?q=secret", headers={"x-api-key": READER, "x-request-id": "r-1"})

@@ -15,6 +15,8 @@ def _base_env(monkeypatch) -> None:
     # sensitive to whatever those variables happen to be in the ambient
     # environment.
     monkeypatch.setenv("ORCHESTRATOR_ADMIN_API_KEY", "admin-key-with-entropy-1234")
+    monkeypatch.setenv("APPROVAL_HMAC_SECRET", "a-real-production-seal")
+    monkeypatch.setenv("RENDER_WORKER_API_KEY", "a-real-production-worker-key")
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY", "a-real-production-access-key")
     monkeypatch.setenv("POSTGRES_URL", "postgresql://studio_app:its-own-value@postgres:5432/ulr")
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_KEY", "a-real-production-secret")
@@ -32,18 +34,6 @@ def test_strict_mode_is_read(monkeypatch) -> None:
     monkeypatch.setenv("AGENT_SERVICE_KEY_MODE", "STRICT")
     settings = load_settings()
     assert settings.agent_service_key_mode == "strict"
-
-
-def test_event_driven_control_plane_flag_defaults_off(monkeypatch) -> None:
-    monkeypatch.delenv("EVENT_DRIVEN_CONTROL_PLANE_ENABLED", raising=False)
-    settings = load_settings()
-    assert settings.event_driven_control_plane_enabled is False
-
-
-def test_event_driven_control_plane_flag_reads_env(monkeypatch) -> None:
-    monkeypatch.setenv("EVENT_DRIVEN_CONTROL_PLANE_ENABLED", "true")
-    settings = load_settings()
-    assert settings.event_driven_control_plane_enabled is True
 
 
 def test_warns_when_shared_in_production(monkeypatch, caplog) -> None:

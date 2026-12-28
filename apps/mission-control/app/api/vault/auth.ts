@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 
+import { text } from "../../lib/server/config";
 import { hasOperatorSession } from "../../lib/server/operator-session";
 
 function safeEqual(left: string, right: string): boolean {
@@ -12,7 +13,7 @@ function safeEqual(left: string, right: string): boolean {
 }
 
 function hasValidVaultAdminHeader(request: Request): boolean {
-  const adminKey = process.env.VAULT_ADMIN_KEY?.trim() ?? "";
+  const adminKey = text("VAULT_ADMIN_KEY");
   const headerValue = request.headers.get("x-vault-admin-key")?.trim() ?? "";
   if (!adminKey || !headerValue) {
     return false;

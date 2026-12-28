@@ -13,6 +13,12 @@
      "redis_healthy": "boolean",
      "service": "string",
      "version": "string"
+    },
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
     }
    }
   },

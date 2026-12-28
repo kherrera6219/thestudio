@@ -152,6 +152,7 @@ def test_require_operator_access_hybrid_rejects_unknown_api_key(monkeypatch) -> 
         raise AssertionError("expected HTTPException for unknown api key in hybrid mode")
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_operations_summary_requires_oidc_operator_role(monkeypatch) -> None:
     async def _fake_proxy_get_internal(_path: str, *, params: dict[str, Any] | None = None) -> Any:
         assert params is None
@@ -256,6 +257,7 @@ def test_validate_startup_auth_config_allows_admin_bypass_outside_production(mon
     gateway_auth.validate_startup_auth_config()
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_maintenance_routes_proxy_call_signatures(monkeypatch) -> None:
     # H-3: diagnostics passed params=, backup omitted json_body — both raised TypeError.
     captured: list[tuple[str, dict[str, Any] | None, dict[str, Any] | None]] = []
@@ -333,6 +335,7 @@ def test_validate_startup_auth_config_rejects_disabled_oidc_operator_routes_in_p
     monkeypatch.setattr(gateway_settings, "CORS_ALLOW_ORIGINS", "https://app.example")
     monkeypatch.setattr(gateway_settings, "GATEWAY_ADMIN_BYPASS", False)
     monkeypatch.setattr(gateway_settings, "OIDC_ISSUER_URL", "https://issuer.example")
+    monkeypatch.setattr(gateway_settings, "OIDC_AUDIENCE", "thestudio")
     monkeypatch.setattr(gateway_settings, "OIDC_ENFORCE_OPERATOR_ROUTES", False)
 
     for mode in ("hybrid", "oidc"):

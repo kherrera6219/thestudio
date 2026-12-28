@@ -2,8 +2,9 @@
 
 Only two things are not real: object storage is a folder (``LIVE_MEDIA_DIR``), which like a
 real store outlives the process, and the render worker answers inside this process. With
-``LIVE_SLOW_JOB_S`` each generation job takes at least that long, so a test can stop the
-process in the middle of one. A clip is priced at $1, so lost work shows in the spending.
+``LIVE_SLOW_JOB_S`` each generation job takes at least that long, and with ``LIVE_SLOW_MODEL_S``
+each answer of a writing model, so a test can stop the process in the middle of one. A clip is
+priced at $1, so lost work shows in the spending.
 """
 
 from __future__ import annotations
@@ -65,5 +66,16 @@ def _priced(_self, request) -> float:
 
 media_providers.SampleProvider.generate = _slowly
 media_providers.SampleProvider.estimate_cost = _priced
+
+llm = importlib.import_module("orchestrator.llm_delegation")
+_answer = llm._call_with_agent_system
+
+
+async def _thinking(**kwargs):
+    await asyncio.sleep(float(os.getenv("LIVE_SLOW_MODEL_S", "0")))
+    return await _answer(**kwargs)
+
+
+llm._call_with_agent_system = _thinking
 
 app = importlib.import_module("orchestrator.main").app

@@ -22,6 +22,8 @@ def _base_env(monkeypatch) -> None:
     # whatever OBJECT_STORAGE_* happen to already be
     # set to in the ambient environment this test runs in.
     monkeypatch.setenv("ORCHESTRATOR_ADMIN_API_KEY", "admin-key-with-entropy-1234")
+    monkeypatch.setenv("APPROVAL_HMAC_SECRET", "a-real-production-seal")
+    monkeypatch.setenv("RENDER_WORKER_API_KEY", "a-real-production-worker-key")
     monkeypatch.setenv("POSTGRES_URL", "postgresql://studio_app:its-own-value@postgres:5432/ulr")
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY", "a-real-production-access-key")
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_KEY", "a-real-production-secret")

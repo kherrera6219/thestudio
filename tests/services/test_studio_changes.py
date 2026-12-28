@@ -468,7 +468,8 @@ def test_sql_in_a_note_is_only_text(client, studio) -> None:
 
     def answers(body) -> set[tuple[int, str]]:
         replies = [client.post(f"{url}/changes", json=body(text)) for text in _SQL_IN_TEXT]
-        return {(reply.status_code, reply.text) for reply in replies}
+        # Every answer has a request number of its own.
+        return {(reply.status_code, reply.json()["detail"]) for reply in replies}
 
     assert len(answers(lambda text: {"notes": text})) == 1
     assert len(answers(lambda text: {"notes": "x", "vault": {text: "x"}})) == 1

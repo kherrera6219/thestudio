@@ -289,6 +289,9 @@ export function embeddedServerEnv(
         }),
     MISSION_CONTROL_SESSION_SECURE: "false",
     VAULT_DATA_PATH: vaultDataPath,
+    ENVIRONMENT: backend.ENVIRONMENT || "desktop",
+    STUDIO_STRICT_SETTINGS: backend.STUDIO_STRICT_SETTINGS || "",
+    STUDIO_MAX_REQUEST_BYTES: backend.STUDIO_MAX_REQUEST_BYTES || "",
   };
   // Same host folder the orchestrator delivers into (see configureBackend).
   if (backend.MISSION_OUTPUT_HOST_ROOT) env.MISSION_OUTPUT_ROOT = backend.MISSION_OUTPUT_HOST_ROOT;

@@ -1,5 +1,4 @@
 import logging
-import os
 from typing import Any
 
 import httpx
@@ -8,15 +7,17 @@ from fastapi.responses import HTMLResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
 
+from shared_runtime import config
 from shared_runtime.logging_config import configure_logging
 from shared_runtime.version import VERSION
 
 from .tracing import configure_tracing
 
 configure_logging("dashboard")
+config.check_at_start("dashboard")
 LOGGER = logging.getLogger(__name__)
 
-API_GATEWAY_URL = os.getenv("API_GATEWAY_URL", "http://api-gateway:8000")
+API_GATEWAY_URL = config.text("API_GATEWAY_URL")
 
 
 class HealthResponse(BaseModel):

@@ -5,9 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { OperatorAuthErrorAction } from "../../components/operator-auth-error-action";
 import { Panel } from "../../components/panel";
 import { EmptyState, SystemMessage } from "../../components/status";
+import { StepProblem } from "../../components/step-problem";
 import {
   applyStudioChanges,
   approveStudioEstimate,
+  errorWords,
   getStudioActs,
   getStudioChanges,
   getStudioMasters,
@@ -15,16 +17,17 @@ import {
   planStudioChanges,
   reviewStudioAct,
   reviewStudioProduction,
-  studioAssetUrl,
-  studioMasterLabel,
   type StudioActs,
+  studioAssetUrl,
   type StudioChanges,
+  studioMasterLabel,
   type StudioMasters,
   type StudioRunningJob,
   type StudioShot,
 } from "../../lib/api-client";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
 import { firstCut } from "../../lib/studio";
+import { IDLE_POLL_MS, STEP_POLL_MS, useWatch } from "../../lib/use-watch";
 import { ChangePlan } from "./change-plan";
 import { CutPlayer } from "./cut-player";
 import { ActScreenings, ReviewHistory } from "./review-lists";
@@ -33,15 +36,12 @@ import { StudioNotes } from "./studio-notes";
 const CHANGES_POLL_MS = 5_000;
 
 function errorText(cause: unknown, fallback: string): string {
-  return cause instanceof Error ? cause.message : fallback;
+  return errorWords(cause, fallback);
 }
 
 type ScreeningProductionProps = {
   productionId: string;
   title: string;
-  /** The Director is reading this production's notes. The page keeps it, so leaving and coming back shows it. */
-  planning: boolean;
-  onPlanning: (planning: boolean) => void;
   /** A decision or a new cut may have moved the production to another status. */
   onStatusChange: () => Promise<void>;
 };
@@ -55,8 +55,6 @@ type ScreeningProductionProps = {
 export function ScreeningProduction({
   productionId,
   title,
-  planning,
-  onPlanning,
   onStatusChange,
 }: ScreeningProductionProps) {
   const [masters, setMasters] = useState<StudioMasters | null>(null);
@@ -70,6 +68,19 @@ export function ScreeningProduction({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // The notes are on their way to the Director; from then on the studio says that they are read.
+  const [asking, setAsking] = useState(false);
+  const planning = asking || changes?.busy === "notes";
+  const problem = planning ? null : (changes?.step_problem ?? null);
+
+  // A note that was not saved before its reading broke off goes back in the box.
+  const [returned, setReturned] = useState<string | null>(null);
+  if (problem && problem.at !== returned) {
+    setReturned(problem.at);
+    if (!changes?.open_notes.some((note) => note.notes === problem.asked.text)) {
+      setNotes((current) => current || problem.asked.text);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -104,12 +115,7 @@ export function ScreeningProduction({
     };
   }, [productionId]);
 
-  // Also when the Director is done reading: the reading may have been started before this
-  // production was closed and opened again.
   useEffect(() => {
-    if (planning) {
-      return;
-    }
     let cancelled = false;
     getStudioChanges(productionId)
       .then((payload) => {
@@ -121,7 +127,7 @@ export function ScreeningProduction({
     return () => {
       cancelled = true;
     };
-  }, [productionId, planning]);
+  }, [productionId]);
 
   const lookAtJob = useCallback(async () => {
     try {
@@ -133,6 +139,7 @@ export function ScreeningProduction({
 
   // While the studio works on the changes, watch for the new cut.
   const working = changes?.status === "in_production" && changes.busy !== null;
+  const reading = working && changes.busy === "notes";
   useEffect(() => {
     if (!working) {
       return;
@@ -162,12 +169,31 @@ export function ScreeningProduction({
           // A missed poll is retried on the next tick.
         }
       })();
-    }, CHANGES_POLL_MS);
+    }, reading ? STEP_POLL_MS : CHANGES_POLL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [productionId, working, onStatusChange, lookAtJob]);
+  }, [productionId, working, reading, onStatusChange, lookAtJob]);
+
+  // Work may also be started, and a decision made, in another window.
+  useWatch(async () => {
+    if (working || asking || pending || !masters) {
+      return;
+    }
+    try {
+      const latest = await getStudioChanges(productionId);
+      if (latest.busy) {
+        await lookAtJob();
+      }
+      setChanges(latest);
+      if (latest.status !== masters.status) {
+        setMasters(await getStudioMasters(productionId));
+      }
+    } catch {
+      // The next look asks again.
+    }
+  }, IDLE_POLL_MS);
 
   function showChangesError(cause: unknown) {
     setError(operatorRecoveryMessage(errorText(cause, "Unable to work out the changes.")));
@@ -175,18 +201,22 @@ export function ScreeningProduction({
 
   /** Have the Director read the open notes. The notes are saved whatever happens here. */
   async function planChanges(note = "") {
-    onPlanning(true);
+    setAsking(true);
     setError(null);
     try {
-      setChanges(await planStudioChanges(productionId, note));
+      await planStudioChanges(productionId, note);
       if (note) {
         setNotes("");
       }
     } catch (planError) {
       showChangesError(planError);
-      setChanges(await getStudioChanges(productionId).catch(() => null));
     } finally {
-      onPlanning(false);
+      const latest = await getStudioChanges(productionId).catch(() => null);
+      if (latest?.busy) {
+        await lookAtJob();
+      }
+      setChanges((current) => latest ?? current);
+      setAsking(false);
     }
   }
 
@@ -337,6 +367,7 @@ export function ScreeningProduction({
         placeholder="What should change? Name a shot or a time if you can, such as 0:12. Required to send the cut back."
         disabled={!(inReview || canAddNote) || pending}
       />
+      {!error && problem && <StepProblem problem={problem} />}
       {error && (
         <SystemMessage tone="critical" title="That did not work">
           {error}

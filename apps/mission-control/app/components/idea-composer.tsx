@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { createStudioProduction } from "../lib/api-client";
+import { createStudioProduction, errorWords } from "../lib/api-client";
 import { operatorRecoveryMessage } from "../lib/operator-auth-error";
 import { keepIdea, workingTitle } from "../lib/producer";
 import { OperatorAuthErrorAction } from "./operator-auth-error-action";
@@ -35,7 +35,7 @@ export function IdeaComposer() {
       router.push(`/productions/detail?id=${encodeURIComponent(created.production_id)}`);
     } catch (createError) {
       setError(
-        operatorRecoveryMessage(createError instanceof Error ? createError.message : "Unable to start the production."),
+        operatorRecoveryMessage(errorWords(createError, "Unable to start the production.")),
       );
       setCreating(false);
     }

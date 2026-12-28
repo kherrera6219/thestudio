@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 import api_contract as contract
+import error_format
 from test_studio_changes import NIGHT
 from test_studio_crew import ADVICE, ART_BAD, ART_GOOD, GUIDE, MIX_ANSWER, PLAN, VERDICT
 from test_studio_feature import _ChapterStudio, _feature
@@ -74,6 +75,8 @@ OUTSIDE = ("STUDIO_", "LLM_", "GEMINI_", "OPENAI_", "ANTHROPIC_", "XAI_", "ELEVE
 # Headers a player or a client that has to wait depends on.
 HEADERS = ("accept-ranges", "content-range", "retry-after")
 PRODUCTION = "/v1/productions/{production_id}"
+# A slow step that is not waited for.
+LATER = {"status": 202, "headers": {"Prefer": "respond-async"}}
 
 
 class _Redis:
@@ -178,10 +181,17 @@ class _Api:
             f"{operation} ({case}) answered {response.status_code}, not {status}: "
             f"{response.text[:500]}"
         )
+        if status >= 400:
+            assert (wrong := error_format.problems(response)) == [], (operation, case, wrong)
         cases = self.seen.setdefault(operation, {})
         assert case not in cases, f"{operation} already has a case named {case}"
         cases[case] = _sample(response)
         return response.json() if _is_json(response) else response.content
+
+    async def step_ends(self, pid: str) -> None:
+        """Wait for the step that the last call started, and see that it worked."""
+        ended = await orchestrator.app.state.studio_tasks[pid]
+        assert ended == {"status": "finished"}, ended
 
     async def run_ends(self, pid: str) -> None:
         """Wait for the production run that the last call started."""
@@ -373,6 +383,8 @@ async def _from_idea_to_master(api: _Api) -> str:
         "reply": "90 seconds it is.",
         "brief_updates": {"target_runtime_s": 90},
     }
+    await on(talk, "in the background", json={"message": "90 seconds"}, **LATER)
+    await api.step_ends(pid)
     ready = await on(talk, "nothing left to ask", json={"message": "90 seconds"})
     assert ready["brief_issues"] == []
     check = f"POST {PRODUCTION}/rights-review"
@@ -381,6 +393,8 @@ async def _from_idea_to_master(api: _Api) -> str:
     }
     await on(check, "flagged", json={})
     del api.studio.answers["studio rights review"]
+    await on(check, "in the background", json={}, **LATER)
+    await api.step_ends(pid)
     await on(check, "clear", json={})
     await on(lock, "refused under the estimate", status=409, json={"cost_cap_usd": 1})
     locked = await on(lock, "locked", json={"cost_cap_usd": 60, "rights_override_note": "Mine."})
@@ -404,6 +418,14 @@ async def _from_idea_to_master(api: _Api) -> str:
     approve = f"POST {PRODUCTION}/approve-estimate"
     await on(approve, "refused under the estimate", status=409, json={"cost_cap_usd": 1})
     await on(approve, "raised", json={"cost_cap_usd": locked["cost_cap_usd"]})
+    broken = storage_jobs.claim(
+        orchestrator.SETTINGS, pid, "script", owner="another process", request={}
+    )
+    await on(f"GET {PRODUCTION}", "being written")
+    storage_jobs.finish(orchestrator.SETTINGS, broken, "failed", error="The writer is ill.")
+    await on(f"GET {PRODUCTION}", "a step that failed")
+    await on(write, "in the background", json={}, **LATER)
+    await api.step_ends(pid)
     assert (await on(write, "ready", json={}))["status"] == "ready"
 
     progress = f"GET {PRODUCTION}/produce"
@@ -496,6 +518,8 @@ async def _notes(api: _Api, pid: str) -> None:
         ],
         "not_possible": [{"note": "Add a dragon", "reason": "New shots cannot be added"}],
     }
+    await on(plan, "in the background", json={}, **LATER)
+    await api.step_ends(pid)
     planned = await on(plan, "planned", json={"notes": "And calmer music", "vault": {"k": "v"}})
     apply = f"POST {PRODUCTION}/apply-changes"
     await on(apply, "refused for an old plan", status=409, json={"plan_id": "chg-old"})
@@ -670,6 +694,13 @@ async def _studio_wide(api: _Api) -> None:
     await api("GET /v1/studio/benchmark", "no runs")
     await api("POST /v1/studio/benchmark", "first run", json={"label": "one"})
     await api("POST /v1/studio/benchmark", "compared with the last", json={"label": "two"})
+    await api("POST /v1/studio/benchmark", "in the background", json={}, **LATER)
+    await api.step_ends("studio")
+    stop = "POST /v1/studio/benchmark/stop"
+    await api(stop, "refused when none runs", status=409)
+    going = storage_jobs.claim(orchestrator.SETTINGS, None, "benchmark", owner="another process")
+    await api(stop, "asked to stop")
+    storage_jobs.finish(orchestrator.SETTINGS, going, "stopped", error="it was stopped")
     await api("GET /v1/studio/benchmark", "two runs")
 
 
@@ -731,8 +762,19 @@ async def _operations(api: _Api) -> None:
             emit_stream_event=True,
         )
     ops = "GET /v1/operations"
-    for part in ("agent-events", "agent-integrations", "agents", "alerts", "events", "summary"):
+    for part in (
+        "agent-events",
+        "agent-integrations",
+        "agents",
+        "alerts",
+        "events",
+        "summary",
+    ):
         await api(f"{ops}/{part}", "running")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("STUDIO_COMPARE_TAKES", "sometimes")  # not a choice it has
+        patch.setenv("STUDIO_COMPARE_TAKE", "all")  # not a setting
+        await api(f"{ops}/settings", "two problems")
     await api(f"{ops}/events", "limit out of range", status=422, params={"limit": 0})
     state = "POST /v1/operations/alerts/{alert_id}/state"
     waiting = "productions-waiting-on-you"
@@ -836,6 +878,7 @@ BODIES: dict[str, Any] = {
 # The list of an unknown production's files is empty instead of a 404.
 MISSING_IS = {f"GET {PRODUCTION}/assets": 200}
 NO_BODY = {
+    "POST /v1/studio/benchmark/stop",
     "POST /v1/maintenance/backup",
     "POST /v1/maintenance/diagnostics",
     "POST /v1/maintenance/prune-audit",
@@ -890,6 +933,7 @@ async def _errors(api: _Api) -> None:
         ("no such method", "DELETE", "/v1/productions"),
     ):
         answer = await api.client.request(method, path, headers={"x-api-key": ADMIN})
+        assert error_format.problems(answer) == []
         api.unknown[case] = _sample(answer)
 
 

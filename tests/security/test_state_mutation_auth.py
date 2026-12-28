@@ -2,6 +2,7 @@ import importlib
 import sys
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +33,7 @@ def test_gateway_operations_require_auth_in_api_key_mode(monkeypatch) -> None:
         assert response.status_code == 401, path
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_gateway_operations_allow_valid_read_key(monkeypatch) -> None:
     # C-2: a configured key with the read role is accepted.
     monkeypatch.setattr(gateway_settings, "AUTH_MODE", "api_key")

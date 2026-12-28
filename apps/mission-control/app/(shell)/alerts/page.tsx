@@ -7,7 +7,7 @@ import { OperatorAuthErrorAction } from "../../components/operator-auth-error-ac
 import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
-import { listOperationsAlerts, updateAlertState } from "../../lib/api-client";
+import { errorWords, listOperationsAlerts, updateAlertState } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { plainName } from "../../lib/producer";
 import { operatorRecoveryMessage } from "../../lib/operator-auth-error";
@@ -56,9 +56,7 @@ export default function AlertsPage() {
       } catch (loadError) {
         if (!cancelled) {
           setError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Unable to load live alert signals.",
+            errorWords(loadError, "Unable to load live alert signals."),
           );
           setAlerts([]);
         }
@@ -99,9 +97,7 @@ export default function AlertsPage() {
     } catch (advanceError) {
       setActionError(
         operatorRecoveryMessage(
-          advanceError instanceof Error
-            ? advanceError.message
-            : "Unable to update this alert. Try again.",
+          errorWords(advanceError, "Unable to update this alert. Try again."),
         ),
       );
     } finally {

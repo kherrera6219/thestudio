@@ -7,6 +7,7 @@ import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
+  errorWords,
   getOperationsAgents,
   missionStateStreamUrl,
   parseLiveStateStreamMessage,
@@ -93,7 +94,7 @@ export default function AgentsPage() {
       }));
       setAgentLogs((current) => [...heartbeatLogs, ...current].slice(0, MAX_AGENT_LOG_ENTRIES));
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load agent telemetry.");
+      setError(errorWords(loadError, "Unable to load agent telemetry."));
     } finally {
       setLoading(false);
     }
@@ -495,11 +496,6 @@ export default function AgentsPage() {
         <Panel title="Services">
         {!error && snapshot && (
           <div role="alert" aria-live="polite">
-            {!snapshot.runtime.consumer_running && (
-              <p className="warning-box">
-                The message bus listener is not running. Productions still run, but the activity feed may be out of date.
-              </p>
-            )}
             {!snapshot.runtime.protocol_ready && (
               <p className="warning-box">
                 Message checks are unavailable, so messages between services are not validated.
@@ -535,12 +531,6 @@ export default function AgentsPage() {
               <strong>Protocol validation</strong>
               <StatusBadge tone={snapshot?.runtime.protocol_ready ? "healthy" : "warning"}>
                 {snapshot?.runtime.protocol_ready ? "Ready" : "Unavailable"}
-              </StatusBadge>
-            </li>
-            <li>
-              <strong>Message bus listener</strong>
-              <StatusBadge tone={snapshot?.runtime.consumer_running ? "healthy" : "warning"}>
-                {snapshot?.runtime.consumer_running ? "Running" : "Not running"}
               </StatusBadge>
             </li>
             <li>

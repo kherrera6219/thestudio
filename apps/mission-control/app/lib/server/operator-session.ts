@@ -2,6 +2,8 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
+import { flag, flagIfSet, number, runsOnServer, text } from "./config";
+
 export const OPERATOR_SESSION_COOKIE_NAME = "mission-control-operator-session";
 export const DESKTOP_AUTH_HEADER = "x-desktop-auth";
 
@@ -12,36 +14,8 @@ type OperatorSessionPayload = {
   exp: number;
 };
 
-function getConfiguredSessionTtlSeconds(): number {
-  const raw = process.env.MISSION_CONTROL_SESSION_TTL_SECONDS?.trim() ?? "28800";
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return 28_800;
-  }
-  return Math.min(parsed, 604_800);
-}
-
-function getExplicitSecureCookieFlag(): boolean | null {
-  const raw = process.env.MISSION_CONTROL_SESSION_SECURE?.trim().toLowerCase();
-  if (!raw) {
-    return null;
-  }
-  if (["1", "true", "yes", "on"].includes(raw)) {
-    return true;
-  }
-  if (["0", "false", "no", "off"].includes(raw)) {
-    return false;
-  }
-  return null;
-}
-
 function shouldUseSecureCookies(): boolean {
-  const explicit = getExplicitSecureCookieFlag();
-  if (explicit !== null) {
-    return explicit;
-  }
-  const environment = process.env.ENVIRONMENT?.trim().toLowerCase() ?? "";
-  return process.env.NODE_ENV === "production" || environment === "production";
+  return flagIfSet("MISSION_CONTROL_SESSION_SECURE") ?? (process.env.NODE_ENV === "production" || runsOnServer());
 }
 
 function base64UrlEncode(value: string): string {
@@ -128,28 +102,21 @@ function parsePayload(token: string): OperatorSessionPayload | null {
 }
 
 export function getMissionControlAdminKey(): string {
-  return (
-    // `||`, not `??`: compose passes unset keys as "", which must fall through.
-    process.env.MISSION_CONTROL_ADMIN_KEY?.trim() ||
-    process.env.VAULT_ADMIN_KEY?.trim() ||
-    ""
-  );
+  return text("MISSION_CONTROL_ADMIN_KEY") || text("VAULT_ADMIN_KEY");
 }
 
 /**
  * Returns true when local Mission Control session bypass is enabled.
  * Intended for local development where no admin key setup has been completed.
- * Never set this in production.
+ * Staging and production do not start with it (config.ts), and it never counts there.
  */
 export function isOperatorSessionBypassed(): boolean {
-  return (
-    process.env.MISSION_CONTROL_BYPASS_AUTH === "true" ||
-    process.env.OPERATOR_SESSION_BYPASS === "true"
-  );
+  if (runsOnServer()) return false;
+  return flag("MISSION_CONTROL_BYPASS_AUTH") || flag("OPERATOR_SESSION_BYPASS");
 }
 
 export function getOperatorSessionSecret(): string {
-  return process.env.MISSION_CONTROL_SESSION_SECRET?.trim() || getMissionControlAdminKey();
+  return text("MISSION_CONTROL_SESSION_SECRET") || getMissionControlAdminKey();
 }
 
 export function isOperatorSessionConfigured(): boolean {
@@ -177,7 +144,7 @@ export function createOperatorSessionToken(nowMs = Date.now()): string {
     v: 1,
     sid: randomUUID(),
     iat: issuedAt,
-    exp: issuedAt + getConfiguredSessionTtlSeconds(),
+    exp: issuedAt + getOperatorSessionTtlSeconds(),
   };
   const encodedPayload = base64UrlEncode(JSON.stringify(payload));
   const signature = hmacDigest(encodedPayload, secret);
@@ -199,7 +166,7 @@ export function getOperatorSessionFromRequest(request: Request): OperatorSession
 }
 
 export function getDesktopAuthToken(): string {
-  return process.env.MISSION_CONTROL_DESKTOP_TOKEN?.trim() || "";
+  return text("MISSION_CONTROL_DESKTOP_TOKEN");
 }
 
 export function hasValidDesktopAuthHeader(request: Request): boolean {
@@ -244,7 +211,7 @@ export function attachOperatorSessionCookie(response: NextResponse, nowMs = Date
     httpOnly: true,
     sameSite: "strict",
     secure: shouldUseSecureCookies(),
-    maxAge: getConfiguredSessionTtlSeconds(),
+    maxAge: getOperatorSessionTtlSeconds(),
     path: "/",
   });
 }
@@ -263,5 +230,5 @@ export function clearOperatorSessionCookie(response: NextResponse): void {
 }
 
 export function getOperatorSessionTtlSeconds(): number {
-  return getConfiguredSessionTtlSeconds();
+  return number("MISSION_CONTROL_SESSION_TTL_SECONDS");
 }

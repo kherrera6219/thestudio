@@ -2,7 +2,7 @@
 //
 // `api.gen.ts` is generated from docs/openapi/api-gateway.v1.json by
 // `npm run gen:api` and must not be edited by hand. This module re-exports the
-// generated component schemas and adds the error shapes the spec does not describe.
+// generated component schemas and adds the older error shapes the spec does not describe.
 
 import type { components } from "./api.gen";
 
@@ -21,8 +21,12 @@ export type FactoryErrorPayload = {
   error_code?: string;
 };
 
+/** What went wrong and what to do about it: the same in every error answer. */
+export type ErrorInfo = ApiSchemas["ErrorInfo"];
+
 /** Body shape returned by an error response from the backend or gateway. */
 export type ErrorResponseBody = {
+  error?: ErrorInfo;
   detail?: string | FactoryErrorPayload | { message?: string } | unknown;
   user_message?: string;
 };

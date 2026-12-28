@@ -1,4 +1,5 @@
-import type { Decision } from "./decisions";
+import { keyFor, settle, stillRunning } from "./action-keys";
+import type { SettingProblem } from "./settings-check";
 import { plainName } from "./producer";
 import type {
   GatewayHealth,
@@ -10,11 +11,15 @@ import type {
   OperationsSummary,
 } from "./types";
 import type {
+  ApiSchemas,
+  ErrorInfo,
   ErrorResponseBody,
   FactoryErrorPayload,
 } from "./types/api";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
+// A lost connection is tried once more by itself; after that the person decides.
+const RECONNECT_MS = 500;
 
 // Browser and Electron both go through the Next.js /api/gateway proxy so the
 // session cookie can inject x-api-key. Talking to :8200 directly 401s because
@@ -30,20 +35,22 @@ const missionApiBase = getMissionApiBase();
 
 export class ApiError extends Error {
   statusCode: number;
-  // Populated when the backend sends a Local-First standard error payload
-  // ({ user_message, recovery_action, error_code }). Absent for plain errors.
+  // From the answer's `error` (docs/ERROR_CODES.md), or from what the console itself knows.
   errorCode?: string;
   recoveryAction?: string;
+  /** Finds the request in the logs of the services. */
+  requestId?: string;
 
   constructor(
     message: string,
     statusCode: number,
-    extra?: { errorCode?: string; recoveryAction?: string },
+    extra?: Omit<ParsedError, "message">,
   ) {
     super(message);
     this.statusCode = statusCode;
     this.errorCode = extra?.errorCode;
     this.recoveryAction = extra?.recoveryAction;
+    this.requestId = extra?.requestId;
   }
 }
 
@@ -51,6 +58,7 @@ type ParsedError = {
   message: string;
   errorCode?: string;
   recoveryAction?: string;
+  requestId?: string;
 };
 
 function normalizeApiErrorMessage(message: string): ParsedError {
@@ -144,37 +152,47 @@ function _extractFastApiValidationErrors(detail: unknown): ParsedError | null {
   };
 }
 
-async function parseError(response: Response): Promise<ParsedError> {
-  try {
-    const payload = (await response.json()) as ErrorResponseBody;
-    // Structured FactoryError payload may arrive under `detail` or at the top level.
-    const structured =
-      _extractFactoryUserPayload(payload.detail) ?? _extractFactoryUserPayload(payload);
-    if (structured) {
-      return structured;
-    }
-    const validation = _extractFastApiValidationErrors(payload.detail);
-    if (validation) {
-      return validation;
-    }
-    if (typeof payload.detail === "string" && payload.detail.trim().length > 0) {
-      return normalizeApiErrorMessage(payload.detail);
-    }
-    if (
-      payload.detail &&
-      typeof payload.detail === "object" &&
-      "message" in payload.detail &&
-      typeof (payload.detail as { message?: unknown }).message === "string"
-    ) {
-      const { message, ...rest } = payload.detail as { message: string } & Record<string, unknown>;
+/** The words that belong to one error: its own, or better ones that the console has. */
+function wordsOf(detail: unknown, info: ErrorInfo | null): ParsedError | null {
+  const known = _extractFactoryUserPayload(detail) ?? _extractFastApiValidationErrors(detail);
+  if (known) {
+    return known;
+  }
+  if (typeof detail === "string" && detail.trim().length > 0) {
+    // What the console says about this text goes before the general words of the answer.
+    const own = normalizeApiErrorMessage(detail);
+    // Other errors can speak of an API key too, such as one a media provider needs.
+    const aboutOurKey = !info || info.code.startsWith("key_") || own.errorCode !== "MISSION_CONTROL_API_KEY_REQUIRED";
+    return !info || (own.errorCode && aboutOurKey) ? own : { message: info.message };
+  }
+  if (detail && typeof detail === "object") {
+    const { message, brief_issues, rights_issues } = detail as Record<string, unknown>;
+    if (typeof message === "string") {
       // A refused brief lists what to fix next to its message.
-      const issues = [rest.brief_issues, rest.rights_issues]
+      const issues = [brief_issues, rights_issues]
         .flatMap((list) => (Array.isArray(list) ? list : []))
         .filter((issue): issue is string => typeof issue === "string");
       return normalizeApiErrorMessage(issues.length > 0 ? `${message}: ${issues.join("; ")}` : message);
     }
+  }
+  return info && { message: info.message };
+}
+
+async function parseError(response: Response): Promise<ParsedError> {
+  try {
+    const payload = (await response.json()) as ErrorResponseBody;
+    const info = typeof payload.error?.message === "string" ? payload.error : null;
+    const words = _extractFactoryUserPayload(payload) ?? wordsOf(payload.detail, info);
+    if (words) {
+      return {
+        message: words.message,
+        errorCode: words.errorCode ?? info?.code,
+        recoveryAction: words.recoveryAction ?? info?.next_step,
+        requestId: info?.request_id,
+      };
+    }
   } catch {
-    // ignore
+    // Not JSON: something other than the studio answered.
   }
 
   if (response.status === 429) {
@@ -186,6 +204,11 @@ async function parseError(response: Response): Promise<ParsedError> {
   return { message: `Request failed with status ${response.status}` };
 }
 
+async function apiError(response: Response): Promise<ApiError> {
+  const { message, ...extra } = await parseError(response);
+  return new ApiError(message, response.status, extra);
+}
+
 function isAbortOrTimeoutError(error: unknown): boolean {
   if (!error || typeof error !== "object") {
     return false;
@@ -195,26 +218,55 @@ function isAbortOrTimeoutError(error: unknown): boolean {
   return marker.includes("abort") || marker.includes("timeout") || marker.includes("timed out");
 }
 
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(new DOMException("aborted", "AbortError"));
+    });
+  });
+}
+
+/** Send a request that changes something, with its key, until its answer is known. */
+async function fetchOnce(input: string, init: RequestInit & { signal: AbortSignal }): Promise<Response> {
+  const action = `${init.method} ${input} ${String(init.body ?? "")}`;
+  const key = keyFor(action);
+  const send = () => fetch(input, { ...init, headers: { ...init.headers, "Idempotency-Key": key } });
+  let response: Response;
+  try {
+    response = await send();
+  } catch (error) {
+    if (isAbortOrTimeoutError(error)) throw error;
+    await pause(RECONNECT_MS, init.signal);
+    response = await send();
+  }
+  while (stillRunning(response)) {
+    await pause((Number(response.headers.get("Retry-After")) || 1) * 1000, init.signal);
+    response = await send();
+  }
+  settle(action, key, response);
+  return response;
+}
+
 export async function fetchJson<T>(input: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const { timeoutMs = DEFAULT_TIMEOUT_MS, ...requestInit } = init ?? {};
   const { signal, cleanup } = withTimeout(timeoutMs);
   try {
-    const response = await fetch(input, {
+    const request = {
       ...requestInit,
-      cache: "no-store",
+      cache: "no-store" as const,
       signal: requestInit.signal ?? signal,
       headers: {
         "Content-Type": "application/json",
         ...(requestInit.headers ?? {}),
       },
-    });
+    };
+    const reads = (requestInit.method ?? "GET") === "GET";
+    const response = await (reads ? fetch(input, request) : fetchOnce(input, request));
 
     if (!response.ok) {
-      const parsed = await parseError(response);
-      throw new ApiError(parsed.message, response.status, {
-        errorCode: parsed.errorCode,
-        recoveryAction: parsed.recoveryAction,
-      });
+      throw await apiError(response);
     }
     return (await response.json()) as T;
   } catch (error) {
@@ -260,6 +312,18 @@ export function toDisplayError(err: unknown): DisplayError {
     whatHappened: typeof err === "string" && err ? err : "An unexpected error occurred.",
     whatYouCanDo: "Try again. If the problem persists, retry shortly.",
   };
+}
+
+/** An error in one or two sentences for the place it is shown: what happened, then what to do. */
+export function errorWords(error: unknown, fallback: string): string {
+  if (!(error instanceof Error)) {
+    return fallback;
+  }
+  const next = error instanceof ApiError ? error.recoveryAction : undefined;
+  if (!next || error.message.includes(next)) {
+    return error.message;
+  }
+  return `${/[.!?…]$/.test(error.message) ? error.message : `${error.message}.`} ${next}`;
 }
 
 export function missionApiUrl(path: string): string {
@@ -340,8 +404,8 @@ export async function listOperationsAlerts(limit: number): Promise<OperationsAle
 export async function updateAlertState(
   alertId: string,
   state: "acknowledged" | "resolved",
-): Promise<{ alert_id: string; state: string }> {
-  return fetchJson<{ alert_id: string; state: string }>(
+): Promise<ApiSchemas["AlertState"]> {
+  return fetchJson<ApiSchemas["AlertState"]>(
     missionApiUrl(`/v1/operations/alerts/${encodeURIComponent(alertId)}/state`),
     {
       method: "POST",
@@ -350,12 +414,7 @@ export async function updateAlertState(
   );
 }
 
-export type PruneAuditResult = {
-  generated_at: string;
-  retention_days: number;
-  total_rows_deleted: number;
-  tables: Array<{ table_name: string; rows_deleted: number }>;
-};
+export type PruneAuditResult = ApiSchemas["PruneResult"];
 
 export async function pruneAuditTables(retentionDays?: number): Promise<PruneAuditResult> {
   const query = typeof retentionDays === "number" ? `?retention_days=${retentionDays}` : "";
@@ -365,23 +424,16 @@ export async function pruneAuditTables(retentionDays?: number): Promise<PruneAud
 }
 
 /** The studio's settings and state for support, without secrets. */
-export async function createDiagnosticReport(): Promise<{ name: string }> {
+export async function createDiagnosticReport(): Promise<ApiSchemas["DiagnosticReport"]> {
   return fetchJson(missionApiUrl("/v1/maintenance/diagnostics"), { method: "POST" });
 }
 
 /** Whether the log of decisions is whole and unchanged. */
-export type DecisionCheck = {
-  state: "verified" | "not_verified" | "empty";
-  entries: number;
-  /** The short name of the key that signs exports: the same on every export of this studio. */
-  seal_id: string;
-  problems: string[];
-  notes: string[];
-};
+export type DecisionCheck = ApiSchemas["DecisionCheck"];
 
 export async function listDecisions(
   given: { productionId?: string; before?: number } = {},
-): Promise<{ entries: Decision[]; next_before: number | null }> {
+): Promise<ApiSchemas["DecisionPage"]> {
   const query = new URLSearchParams({ limit: "20" });
   if (given.productionId) query.set("production_id", given.productionId);
   if (given.before) query.set("before", String(given.before));
@@ -395,65 +447,41 @@ export async function checkDecisions(): Promise<DecisionCheck> {
 /** The signed log, byte for byte: a changed byte breaks its signature. */
 export async function exportDecisions(): Promise<Blob> {
   const response = await fetch(missionApiUrl("/v1/audit/export"), { cache: "no-store" });
-  if (!response.ok) throw new ApiError((await parseError(response)).message, response.status);
+  if (!response.ok) throw await apiError(response);
   return response.blob();
 }
 
-export type StudioBackup = {
-  name: string;
-  kind: "scheduled" | "manual" | "before_update" | "before_restore";
-  created_at: string;
-  with_media: boolean;
-  productions: number;
-  media_files: number;
-  bytes: number;
-  /** What it took on the disk; media that earlier backups have is not stored again. */
-  added_bytes: number;
-};
+export type StudioBackup = ApiSchemas["Backup"];
 
-export type MaintenanceJob = {
-  kind: "backup" | "restore" | "restore_test";
-  status: "running" | "finished" | "failed";
-  error: string | null;
-};
+export type MaintenanceJob = ApiSchemas["MaintenanceJob"];
 
-export type StudioBackups = { folder: string; backups: StudioBackup[]; job: MaintenanceJob | null };
+export type StudioBackups = ApiSchemas["Backups"];
 
 /** One thing the studio does by itself. */
-export type UpkeepTask = {
-  task: "backup" | "restore_test" | "trash" | "history" | "media_cleanup";
-  running: boolean;
-  last_ok_at: string | null;
-  error: string | null;
-  failed_at: string | null;
-  next_run_at: string | null;
-  result: Record<string, unknown> | null;
-};
+export type UpkeepTask = ApiSchemas["UpkeepTask"];
 
-export type MediaCleanupChoice = { enabled: boolean; days: number };
+export type MediaCleanupChoice = ApiSchemas["MediaCleanupChoice"];
 
-export type StudioUpkeep = {
-  /** False when STUDIO_UPKEEP switches all of it off. */
-  on: boolean;
-  /** A film is being worked on, so nothing starts now. */
-  waiting: boolean;
-  tasks: UpkeepTask[];
-  media_cleanup: MediaCleanupChoice;
-};
+export type StudioUpkeep = ApiSchemas["Upkeep"];
 
-export type MediaCleanupPreview = {
-  days: number;
-  films: {
-    production_id: string;
-    title: string;
-    delivered_at: string;
-    files: { asset_id: string; kind: string; shot_id: string | null; reason: string; bytes: number }[];
-    bytes: number;
-  }[];
-  files: number;
-  bytes: number;
-  problems: string[];
-};
+export type MediaCleanupPreview = ApiSchemas["MediaCleanupPreview"];
+
+export type SettingsCheck = ApiSchemas["SettingsReport"];
+
+/** The services' settings that are not used as they were written, and the console's own. */
+export async function getSettingsCheck(): Promise<SettingsCheck> {
+  const [check, own] = await Promise.all([
+    fetchJson<SettingsCheck>(missionApiUrl("/v1/operations/settings")),
+    fetchJson<{ problems: SettingProblem[] }>("/api/settings", { method: "GET" }),
+  ]);
+  const problems = check.problems.map((problem) => ({ ...problem, services: [...problem.services] }));
+  for (const { name, value, problem, used } of own.problems) {
+    const known = problems.find((found) => found.name === name);
+    if (known) known.services.push("console");
+    else problems.push({ name, value, problem, used, services: ["console"] });
+  }
+  return { ...check, problems };
+}
 
 export async function getUpkeep(): Promise<StudioUpkeep> {
   return fetchJson<StudioUpkeep>(missionApiUrl("/v1/maintenance/upkeep"));
@@ -493,79 +521,13 @@ export async function restoreBackup(name: string): Promise<MaintenanceJob> {
 // Studio productions: screening (build-out PR 7)
 // ---------------------------------------------------------------------------
 
-export type StudioProduction = {
-  production_id: string;
-  title: string;
-  status: string;
-  tier: string;
-  target_runtime_s: number | null;
-  cost_actual_usd: number | null;
-  cost_cap_usd: number | null;
-  updated_at: string;
-};
+export type StudioProduction = ApiSchemas["Production"];
 
-export type StudioMaster = {
-  asset_id: string;
-  role: string;
-  duration_s: number | null;
-  width: number | null;
-  height: number | null;
-  created_at: string;
-  metadata: {
-    platform?: string;
-    /** Which render of the film this cut is from. */
-    revision?: number;
-    aspect_ratio?: string;
-    technical_issues?: string[];
-    captions_too_fast?: string[];
-    measurements?: { integrated_lufs?: number | null; true_peak_db?: number | null };
-    stills?: string[];
-    /** The shots in this cut, in order, and how long each one runs in it. */
-    shots?: string[];
-    shot_seconds?: number[];
-    /** Episodes: chapter markers embedded in the master (build-out PR 12). */
-    chapters?: { start_s: number; title: string }[];
-    /** Episodes: set on a vertical cutdown master. */
-    cutdown?: { key: string; label: string; duration_s: number; shot_ids: string[] };
-    /** Features: set on an act master (build-out PR 13). */
-    act?: { number: number; title: string; duration_s: number; shot_ids: string[] };
-    /** Features: set on the trailer master. */
-    trailer?: { label: string; duration_s: number; shot_ids: string[]; acts: number[] };
-    provenance?: {
-      manifest_sha256?: string;
-      ai_generated?: boolean;
-      disclosure?: { platform: string; label: string; how: string };
-    };
-  };
-};
+export type StudioMaster = ApiSchemas["Asset"];
 
-export type StudioReview = {
-  decision: "approve" | "changes";
-  notes: string;
-  reviewer: string;
-  at: string;
-  master_asset_id: string | null;
-};
+export type StudioMasters = ApiSchemas["Masters"];
 
-export type StudioMasters = {
-  production_id: string;
-  status: string;
-  masters: StudioMaster[];
-  reviews: StudioReview[];
-  /** Episodes: the newest thumbnail image, when one was made. */
-  thumbnail?: { asset_id: string; metadata?: { source?: string } } | null;
-  render?: { chapter_lines?: string; chapter_issues?: string[] };
-  /** What the Mix Reviewer and the Director made of the newest cut. Advice only. */
-  final_review?: StudioFinalReview | null;
-};
-
-export type StudioFinalReview = {
-  master_asset_id: string;
-  status: "reviewed" | "not_reviewed";
-  reason?: string;
-  mix?: { scores: Record<string, number>; notes: string[]; heard: boolean } | null;
-  director?: { verdict: "ready" | "needs_changes"; summary: string; notes: string[] } | null;
-};
+export type StudioFinalReview = ApiSchemas["FinalReview"];
 
 /** The tab label for a master: a cutdown's own label, else its platform and shape. */
 export function studioMasterLabel(master: StudioMaster): string {
@@ -592,21 +554,9 @@ export function chapterTimestamp(seconds: number): string {
 }
 
 /** A production as a list shows it: without its brief and reports. */
-export type StudioProductionEntry = StudioProduction & {
-  /** Only in the trash: when it was deleted, and how long it can still be put back. */
-  deleted_at?: string;
-  removed_after?: string | null;
-  days_left?: number | null;
-};
+export type StudioProductionEntry = ApiSchemas["ProductionEntry"];
 
-export type ProductionPage = {
-  productions: StudioProductionEntry[];
-  /** How many match in all, not only on this page. */
-  total: number;
-  /** Every production by its status, whatever the filters are. */
-  status_counts: Record<string, number>;
-  next_cursor: string | null;
-};
+export type ProductionPage = Omit<ApiSchemas["ProductionPage"], "count">;
 
 export type ProductionFilters = {
   /** One status, or several with commas. */
@@ -640,8 +590,8 @@ export async function listStudioProductions({
 }
 
 /** Move a production to the trash. Refused while the studio works on it. */
-export async function trashStudioProduction(productionId: string): Promise<{ days_left: number | null }> {
-  return fetchJson<{ days_left: number | null }>(productionPath(productionId), { method: "DELETE" });
+export async function trashStudioProduction(productionId: string): Promise<ApiSchemas["TrashedProduction"]> {
+  return fetchJson<ApiSchemas["TrashedProduction"]>(productionPath(productionId), { method: "DELETE" });
 }
 
 /** Take a production out of the trash, as it was. */
@@ -696,175 +646,53 @@ export async function reviewStudioProduction(
 // Studio console: running a production (build-out PR 9)
 // ---------------------------------------------------------------------------
 
-export type StudioShot = {
-  id: string;
-  scene_id: string;
-  description: string;
-  duration_s: number | null;
-  status: string;
-  dialogue: string;
-  /** Voice-over spoken by the narrator over this shot (explainers, faceless videos). */
-  narration?: string;
-  characters: string[];
-  metadata: { qc?: { verdict?: string; overall?: number | null; issues?: string[] }; qc_redos?: number };
-};
+export type StudioShot = ApiSchemas["Shot"];
 
-export type StudioScene = { id: string; title: string; summary?: string; shots: StudioShot[] };
+export type StudioScene = ApiSchemas["Scene"];
+
+/** What one slow step was asked, in the person's words. */
+export type StudioAsked = ApiSchemas["Asked"];
+
+/** The last slow step did not get to its end, and nothing has run since. */
+export type StudioStepProblem = ApiSchemas["StepProblem"];
 
 /** The last run broke off because the studio stopped, and nothing has run since. */
-export type StudioInterruptedRun = {
-  kind: string;
-  /** What it was doing, in words that fit after "while". */
-  step: string | null;
-  at: string;
-  reason: string;
-  message: string;
-};
+export type StudioInterruptedRun = ApiSchemas["InterruptedRun"];
 
 /** The last run ended because a person pressed Stop, and nothing has run since. */
-export type StudioStoppedRun = {
-  kind: string;
-  /** What it was doing, in words that fit after "while". */
-  step: string | null;
-  at: string;
-  by: string | null;
-  /** It did not wait for the jobs that were out, so those are lost. */
-  now: boolean;
-  /** Jobs that were at a provider when Stop was pressed. */
-  open_orders: number;
-  message: string;
-};
+export type StudioStoppedRun = ApiSchemas["StoppedRun"];
 
-export type StudioRunningJob = {
-  kind: string;
-  step: string | null;
-  started_at: string;
-  stop_requested_at?: string | null;
-  stop_now?: boolean;
-  /** While stopping: jobs still at a provider. */
-  waiting_for?: number;
-};
+export type StudioRunningJob = ApiSchemas["RunningJob"];
 
-export type StudioProductionDetail = StudioProduction & {
-  running_job?: StudioRunningJob | null;
-  interrupted_run?: StudioInterruptedRun | null;
-  stopped_run?: StudioStoppedRun | null;
-  brief: Record<string, unknown>;
-  cost_estimate_usd: number | null;
-  cost_remaining_usd: number | null;
-  metadata: Record<string, unknown> & { producer?: StudioProducerConversation };
-  scenes: StudioScene[];
-};
+export type StudioProductionDetail = ApiSchemas["ProductionDetail"];
 
 /** One decision the Producer asks for, shown as a card with options to pick. */
-export type StudioProducerQuestion = {
-  id: string;
-  question: string;
-  options?: string[];
-  recommended_default?: string | null;
-  impact?: string;
-};
-
-export type StudioEstimate = { total_usd?: number; planned_shots?: number; runtime_s?: number };
+export type StudioProducerQuestion = ApiSchemas["ProducerQuestion"];
 
 /** The conversation saved on the production: `metadata.producer`. */
-export type StudioProducerConversation = {
-  chat?: Array<{ role: "user" | "producer"; content: string; at?: string }>;
-  questions?: StudioProducerQuestion[];
-  issues?: string[];
-  /** "fallback" when no language model answered. */
-  source?: string;
-  estimate?: StudioEstimate | null;
-};
+export type StudioProducerConversation = ApiSchemas["ProducerConversation"];
 
-export type StudioProducerTurn = {
-  reply: string;
-  questions: StudioProducerQuestion[];
-  brief: Record<string, unknown>;
-  brief_issues: string[];
-  source: string;
-  estimate?: StudioEstimate | null;
-};
-
-export type StudioAsset = {
-  asset_id: string;
-  kind: string;
-  role: string;
-  shot_id: string | null;
-  uri: string;
-  mime_type: string | null;
-  duration_s: number | null;
-  provider: string | null;
-  model: string | null;
-  cost_usd: number;
-  created_at: string;
-};
+export type StudioAsset = ApiSchemas["Asset"];
 
 /** The plan made before the script: `metadata.direction`. */
-export type StudioCreativePlan = {
-  plan?: { vision: string; beats: Array<{ title: string; purpose: string }>; pacing: string };
-  style_guide?: { palette?: string; lighting?: string; camera?: string; texture?: string };
-  audience?: { hook: string; pacing: string; notes: string[] };
-  research?: { facts: Array<{ fact: string; source: string }>; searched: boolean };
-  set_aside?: string;
-};
+export type StudioCreativePlan = ApiSchemas["Direction"];
 
 /** A reference image the Art Reviewer rejected twice; the shoot waits for a person. */
-export type StudioArtDecision = {
+export type StudioArtDecision = ApiSchemas["ShootDecision"] & {
   reference: string;
   asset_id: string;
   art_review: true;
-  reason: string;
   issues: string[];
 };
 
 /** A reference with no picture, after trying; nothing is filmed until a person decides. */
-export type StudioMissingReference = {
-  reference: string;
-  missing: true;
-  /** The stored picture is gone, so it has to be made again. */
-  remake?: boolean;
-  reason: string;
-};
+export type StudioMissingReference = ApiSchemas["ShootDecision"] & { reference: string; missing: true };
 
-export type StudioRunState = {
-  production_id: string;
-  status: string;
-  running: boolean;
-  /** Notes were sent back and nobody has agreed to what they change yet. */
-  notes_waiting?: boolean;
-  pipeline: Record<string, unknown> & { status?: string };
-  qc: Record<string, unknown> & { status?: string; counts?: Record<string, number> };
-  render: Record<string, unknown> & { status?: string };
-};
+export type StudioRunState = ApiSchemas["RunState"];
 
-export type StudioSpend = {
-  period: string;
-  settled_usd: number;
-  reserved_usd: number;
-  open_jobs: number;
-  monthly_cap_usd: number | null;
-  remaining_usd: number | null;
-};
+export type StudioSpend = ApiSchemas["Spend"];
 
-export interface StudioStoragePolicy {
-  limits_mb: Record<string, number>;
-  retention_days: number;
-  /** One line per mistake in the storage settings. Nothing is deleted while there are any. */
-  problems?: string[];
-}
-
-export type StudioProviders = {
-  provider: string;
-  models: Record<string, string>;
-  /** One line per model setting that names a model its provider shut down. */
-  model_warnings?: string[];
-  unconfigured_kinds: string[];
-  key_in_environment: boolean;
-  rates: Record<string, number>;
-  terms: { label?: string; commercial_use?: string; terms_url?: string; checked_on?: string };
-  storage_policy?: StudioStoragePolicy;
-};
+export type StudioProviders = ApiSchemas["Providers"];
 
 function productionPath(productionId: string, suffix = ""): string {
   return missionApiUrl(`/v1/productions/${encodeURIComponent(productionId)}${suffix}`);
@@ -872,6 +700,20 @@ function productionPath(productionId: string, suffix = ""): string {
 
 function postJson<T>(url: string, body: unknown, timeoutMs = 600_000): Promise<T> {
   return fetchJson<T>(url, { method: "POST", body: JSON.stringify(body), timeoutMs });
+}
+
+/** The studio took a slow step on. It goes on when the page is closed; the production shows how it goes. */
+export type StudioStepStarted = ApiSchemas["StepStarted"];
+
+function startStep(productionId: string, suffix: string, body: unknown): Promise<StudioStepStarted> {
+  return fetchJson<StudioStepStarted>(productionPath(productionId, suffix), {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { Prefer: "respond-async" },
+    // It reaches the studio also when the page is closed right after the press.
+    keepalive: true,
+    timeoutMs: 30_000,
+  });
 }
 
 export async function createStudioProduction(title: string): Promise<StudioProduction> {
@@ -886,12 +728,12 @@ export async function sendProducerMessage(
   productionId: string,
   message: string,
   answers: Record<string, string> = {},
-): Promise<StudioProducerTurn> {
-  return postJson<StudioProducerTurn>(productionPath(productionId, "/producer"), { message, answers });
+): Promise<StudioStepStarted> {
+  return startStep(productionId, "/producer", { message, answers });
 }
 
-export async function reviewStudioRights(productionId: string): Promise<Record<string, unknown>> {
-  return postJson(productionPath(productionId, "/rights-review"), {});
+export async function reviewStudioRights(productionId: string): Promise<StudioStepStarted> {
+  return startStep(productionId, "/rights-review", {});
 }
 
 export async function lockStudioBrief(
@@ -905,8 +747,8 @@ export async function lockStudioBrief(
   }, 30_000);
 }
 
-export async function writeStudioScript(productionId: string): Promise<Record<string, unknown> & { status?: string }> {
-  return postJson(productionPath(productionId, "/script"), {});
+export async function writeStudioScript(productionId: string): Promise<StudioStepStarted> {
+  return startStep(productionId, "/script", {});
 }
 
 export async function approveStudioEstimate(productionId: string, costCapUsd: number): Promise<StudioProduction> {
@@ -921,7 +763,7 @@ export async function startStudioProduction(
   productionId: string,
   redoReferences: string[] = [],
   filmWithout: string[] = [],
-): Promise<{ running: boolean; status: string }> {
+): Promise<ApiSchemas["RunStarted"]> {
   return postJson(
     productionPath(productionId, "/produce"),
     {
@@ -933,7 +775,7 @@ export async function startStudioProduction(
 }
 
 /** Start nothing new. `now` also gives up on what was already sent. */
-export async function stopStudioRun(productionId: string, now = false): Promise<StudioRunningJob> {
+export async function stopStudioRun(productionId: string, now = false): Promise<ApiSchemas["StopAccepted"]> {
   return postJson(productionPath(productionId, "/stop"), { now });
 }
 
@@ -950,7 +792,7 @@ async function readAssets(productionId: string, query: string, atMost: number): 
   do {
     const limit = Math.min(1000, atMost - assets.length);
     const from = cursor && `&cursor=${encodeURIComponent(cursor)}`;
-    const page = await fetchJson<{ assets?: StudioAsset[]; total?: number; next_cursor?: string | null }>(
+    const page = await fetchJson<ApiSchemas["AssetPage"]>(
       productionPath(productionId, `/assets?limit=${limit}${query}${from}`),
     );
     assets.push(...(page.assets ?? []));
@@ -978,61 +820,13 @@ export async function getStudioProviders(): Promise<StudioProviders> {
   return fetchJson<StudioProviders>(missionApiUrl("/v1/studio/providers"));
 }
 
-export interface StudioBibleEntry {
-  name: string;
-  subject: string;
-  description?: string;
-  voice?: string;
-  reference_asset_ids: string[];
-  from_production: string;
-}
+export type StudioBible = ApiSchemas["StoryBible"];
 
-export interface StudioBible {
-  production_id: string;
-  title: string;
-  series: string;
-  logline: string;
-  look: string;
-  characters: StudioBibleEntry[];
-  locations: StudioBibleEntry[];
-  chapters: string[];
-  content_rules: string[];
-  missing_references: string[];
-}
+export type StudioReferenceHit = ApiSchemas["ReferenceHit"];
 
-export interface StudioReferenceHit {
-  asset_id: string;
-  production_id: string;
-  production_title: string;
-  series: string;
-  subject: string;
-  uri: string;
-  created_at: string;
-  score: number | null;
-}
+export type StudioCleanupReport = ApiSchemas["CleanupReport"];
 
-export interface StudioCleanupReport {
-  production_id: string;
-  dry_run: boolean;
-  policy: StudioStoragePolicy;
-  purge: Array<{ asset_id: string; kind: string; role: string; reason: string; bytes: number }>;
-  purge_count: number;
-  purge_bytes: number;
-  kept: number;
-  waiting: number;
-  purged?: string[];
-  errors?: Array<{ asset_id: string; error: string }>;
-}
-
-export interface StudioStatusSheet {
-  production_id: string;
-  title: string;
-  stage: string;
-  decided: string[];
-  done: string[];
-  open: Array<{ by: string; note: string }>;
-  next: string[];
-}
+export type StudioStatusSheet = ApiSchemas["StatusSheet"];
 
 export async function getStudioStatusSheet(productionId: string): Promise<StudioStatusSheet> {
   return fetchJson<StudioStatusSheet>(productionPath(productionId, "/status-sheet"));
@@ -1041,7 +835,7 @@ export async function getStudioStatusSheet(productionId: string): Promise<Studio
 /** What the person decided about a film, as a text they can keep. */
 export async function getStudioCreativeRecord(
   productionId: string,
-): Promise<{ title: string; text: string }> {
+): Promise<ApiSchemas["CreativeRecord"]> {
   return fetchJson(productionPath(productionId, "/creative-record"));
 }
 
@@ -1059,7 +853,7 @@ export async function searchStudioReferences(
   if (options.kind) params.set("kind", options.kind);
   if (options.limit) params.set("limit", String(options.limit));
   const suffix = params.toString() ? `?${params.toString()}` : "";
-  const payload = await fetchJson<{ results: StudioReferenceHit[] }>(
+  const payload = await fetchJson<ApiSchemas["ReferenceResults"]>(
     missionApiUrl(`/v1/studio/references${suffix}`),
   );
   return payload.results ?? [];
@@ -1074,21 +868,7 @@ export async function cleanupStudioMedia(productionId: string, dryRun = true): P
 // Features: per-act screenings (build-out PR 13)
 // ---------------------------------------------------------------------------
 
-export type StudioActScreening = {
-  act: number;
-  title: string;
-  master_asset_id: string;
-  decision: "pending" | "approved" | "changes";
-  notes: string;
-  at: string | null;
-};
-
-export type StudioActs = {
-  production_id: string;
-  acts: StudioActScreening[];
-  waiting_on: number[];
-  trailer?: { duration_s: number; acts: number[]; asset_id?: string } | null;
-};
+export type StudioActs = ApiSchemas["ActScreenings"];
 
 export async function getStudioActs(productionId: string): Promise<StudioActs> {
   return fetchJson<StudioActs>(productionPath(productionId, "/acts"));
@@ -1099,7 +879,7 @@ export async function reviewStudioAct(
   act: number,
   decision: "approve" | "changes",
   notes: string,
-): Promise<StudioProduction & { acts: StudioActScreening[] }> {
+): Promise<ApiSchemas["ReviewedProduction"]> {
   return postJson(productionPath(productionId, `/acts/${act}/review`), { decision, notes }, 30_000);
 }
 
@@ -1107,62 +887,27 @@ export async function reviewStudioAct(
 // Changes from the screening notes
 // ---------------------------------------------------------------------------
 
-export type StudioChangeKind = "film" | "retime" | "narration" | "leave_out" | "bring_back" | "look" | "music";
+export type StudioChangeKind = StudioChange["kind"];
 
-export type StudioChange = {
-  id: string;
-  kind: StudioChangeKind;
-  shot_id: string | null;
-  /** The shots this change films or touches. */
-  shots: string[];
-  change: string;
-  fields: Record<string, string | number>;
-  /** What it costs besides filming shots. */
-  other_usd: number;
-  /** A shot coming back to the cut that has no clip yet. */
-  never_filmed?: boolean;
-};
+export type StudioChange = ApiSchemas["ChangeItem"];
 
-export type StudioChangePlan = {
-  id: string;
-  read_by: string;
-  items: StudioChange[];
-  not_done: Array<{ note: string; reason: string }>;
-  /** Shots that still need a clip whatever is chosen. */
-  waiting: string[];
-  shot_costs: Record<string, number>;
-  total_usd: number;
-};
+export type StudioChangePlan = ApiSchemas["ChangePlan"];
 
-export type StudioChanges = {
-  production_id: string;
-  status: string;
-  open_notes: Array<{ at: string; notes: string; act?: number }>;
-  plan: StudioChangePlan | null;
-  budget: {
-    cost_cap_usd: number | null;
-    spent_usd: number;
-    reserved_usd: number;
-    left_usd: number | null;
-    monthly_left_usd: number | null;
-  };
-  /** The job that holds the production now, if any. */
-  busy: string | null;
-};
+export type StudioChanges = ApiSchemas["ChangeState"];
 
 export async function getStudioChanges(productionId: string): Promise<StudioChanges> {
   return fetchJson<StudioChanges>(productionPath(productionId, "/changes"));
 }
 
 /** Have the Director turn the open notes, and `notes` if given, into a priced plan. */
-export async function planStudioChanges(productionId: string, notes = ""): Promise<StudioChanges> {
-  return postJson<StudioChanges>(productionPath(productionId, "/changes"), { notes });
+export async function planStudioChanges(productionId: string, notes = ""): Promise<StudioStepStarted> {
+  return startStep(productionId, "/changes", { notes });
 }
 
 export async function applyStudioChanges(
   productionId: string,
   planId: string,
   items: string[],
-): Promise<{ running: boolean }> {
+): Promise<ApiSchemas["ChangesStarted"]> {
   return postJson(productionPath(productionId, "/apply-changes"), { plan_id: planId, items }, 30_000);
 }

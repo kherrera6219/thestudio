@@ -70,6 +70,12 @@ class ProviderRefusal(RuntimeError):
         self.cost_usd = max(0.0, float(cost_usd or 0))
 
 
+class ProviderMissing(LookupError):
+    """No provider can do this: a key or a setting is missing."""
+
+    api_code = "provider_not_set_up"
+
+
 class ProviderError(RuntimeError):
     """The provider failed for another reason (network, quota, bad answer).
 
@@ -77,6 +83,8 @@ class ProviderError(RuntimeError):
     order counts at its estimate. Raise ``ProviderNotCharged`` when it certainly does not.
     ``retry_after_s`` is how long the provider asks to be left alone, when it says so.
     """
+
+    api_code = "provider_failed"
 
     def __init__(self, message: str, *, retry_after_s: float | None = None) -> None:
         super().__init__(message)
@@ -309,13 +317,15 @@ class MediaProviderRegistry:
     def provider_for(self, kind: MediaKind, name: str = "") -> MediaProvider:
         entries = self._by_kind.get(kind) or []
         if not entries:
-            raise LookupError(f"No provider is configured for {kind.value}; set one in Settings.")
+            raise ProviderMissing(
+                f"No provider is configured for {kind.value}; set one in Settings."
+            )
         if not name:
             return entries[0]
         for provider in entries:
             if provider.name == name:
                 return provider
-        raise LookupError(f"{name} is not configured for {kind.value}.")
+        raise ProviderMissing(f"{name} is not configured for {kind.value}.")
 
     def configured_kinds(self) -> list[MediaKind]:
         return sorted(self._by_kind)

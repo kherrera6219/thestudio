@@ -8,10 +8,11 @@ that lost the job, however deep in the call stack the work starts.
 from __future__ import annotations
 
 import logging
-import os
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
+
+from shared_runtime import config
 
 from . import job_stop
 from .studio import production_records as pr
@@ -19,17 +20,9 @@ from .studio import production_records as pr
 LOGGER = logging.getLogger(__name__)
 
 
-def seconds(name: str, default: float, least: float) -> float:
-    try:
-        return max(least, float(os.getenv(name, "").strip() or default))
-    except ValueError:
-        LOGGER.warning("%s is not a number of seconds; using %g", name, default)
-        return default
-
-
 def lease_s() -> float:
     """How long a job stays held without a word from its process."""
-    return seconds("STUDIO_JOB_LEASE_SECONDS", 60, 1)
+    return config.number("STUDIO_JOB_LEASE_SECONDS")
 
 
 class JobLost(pr.ProductionError):

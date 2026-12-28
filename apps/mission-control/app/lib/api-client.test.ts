@@ -1,6 +1,7 @@
 import {
   ApiError,
   chapterTimestamp,
+  createStudioProduction,
   cleanupStudioMedia,
   getStudioActs,
   reviewStudioAct,
@@ -9,6 +10,7 @@ import {
   searchStudioReferences,
   studioMasterLabel,
   type StudioMaster,
+  errorWords,
   fetchJson,
   getGatewayReadyState,
   missionStateStreamUrl,
@@ -18,6 +20,7 @@ import {
   updateAlertState,
   pruneAuditTables,
 } from "./api-client";
+import { master as anyMaster } from "./test/fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("api-client", () => {
@@ -157,6 +160,68 @@ describe("api-client", () => {
     expect(result).toEqual({ alert_id: "productions-waiting-on-you", state: "acknowledged" });
   });
 
+  describe("the key of an action", () => {
+    const keys = () => fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"));
+    const answer = (status: number, headers: Record<string, string> = {}) =>
+      Response.json(status < 300 ? { production_id: "p1" } : { detail: "no" }, { status, headers });
+    const make = () => createStudioProduction("Boat");
+    const lost = () => fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    beforeEach(() => {
+      fetchMock.mockReset();
+      vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+    });
+    afterEach(() => void vi.useRealTimers());
+
+    it("is new for each action, and not sent when only reading", async () => {
+      fetchMock.mockImplementation(async () => answer(201));
+      await make();
+      await make();
+      await createStudioProduction("Kite");
+      const [first, second, other] = keys();
+      expect(first).toMatch(/^[0-9a-f]{32}$/);
+      expect(new Set([first, second, other]).size).toBe(3);
+      await fetchJson("/api/gateway/health");
+      expect(keys()[3]).toBeNull();
+    });
+
+    it("stays the same after a lost connection, by itself and when the person tries again", async () => {
+      lost();
+      lost();
+      await expect(make()).rejects.toThrow("Failed to fetch");
+      fetchMock.mockResolvedValueOnce(answer(201)).mockResolvedValueOnce(answer(201));
+      await make();
+      await make();
+      const [first, again, retried, next] = keys();
+      expect([again, retried]).toEqual([first, first]);
+      expect(next).not.toBe(first);
+    });
+
+    it("waits for the answer when the first request still runs", async () => {
+      fetchMock
+        .mockResolvedValueOnce(answer(409, { "Retry-After": "3" }))
+        .mockResolvedValueOnce(answer(201, { "Idempotency-Replayed": "true" }));
+      await expect(make()).resolves.toEqual({ production_id: "p1" });
+      const [first, second] = keys();
+      expect(second).toBe(first);
+    });
+
+    it.each([
+      ["a refusal", 409, {}, false],
+      ["a failure that spent nothing", 502, {}, true],
+      ["a failure after money may have been spent", 502, { "Idempotency-Replayed": "false" }, false],
+    ])("after %s", async (_, status, headers, kept) => {
+      fetchMock.mockImplementation(async () => answer(status, headers));
+      await expect(make()).rejects.toThrow("no");
+      await expect(make()).rejects.toThrow("no");
+      const [first, second] = keys();
+      expect(second === first).toBe(kept);
+      // Nothing of this is left for the next test.
+      fetchMock.mockImplementation(async () => answer(201));
+      await make();
+    });
+  });
+
   it("maps 429 responses to friendly ApiError messages", async () => {
     fetchMock.mockResolvedValueOnce(
       new Response("{}", {
@@ -197,6 +262,62 @@ describe("api-client", () => {
         recoveryAction: "Restore a trusted backup.",
       }),
     );
+  });
+
+  describe("the error format of the services", () => {
+    const refused = async (status: number, detail: unknown, error: object): Promise<ApiError> => {
+      const body = JSON.stringify({ detail, error: { request_id: "req-1", ...error } });
+      fetchMock.mockResolvedValueOnce(new Response(body, { status }));
+      return fetchJson("http://example.com/x").then(
+        () => expect.unreachable("it was refused"),
+        (cause: ApiError) => cause,
+      );
+    };
+
+    it("gives the message, the next step, the code and the request id", async () => {
+      const error = await refused(409, "script is running", {
+        code: "production_busy",
+        message: "script is running",
+        next_step: "Wait until that work is done, or stop it first.",
+      });
+      expect(error).toMatchObject({
+        message: "script is running",
+        statusCode: 409,
+        errorCode: "production_busy",
+        recoveryAction: "Wait until that work is done, or stop it first.",
+        requestId: "req-1",
+      });
+      expect(errorWords(error, "no")).toBe("script is running. Wait until that work is done, or stop it first.");
+    });
+
+    it("keeps the better words the console already had", async () => {
+      const step = { code: "x", message: "General words.", next_step: "Settle them, then lock it." };
+      const brief = await refused(409, { message: "The brief is not ready", brief_issues: ["No length", "No idea"] }, step);
+      expect(errorWords(brief, "no")).toBe("The brief is not ready: No length; No idea. Settle them, then lock it.");
+      const away = await refused(503, "orchestrator unavailable", { ...step, code: "service_unavailable" });
+      expect(away).toMatchObject({ errorCode: "ORCHESTRATOR_UNREACHABLE", requestId: "req-1" });
+      const fields = await refused(422, [{ loc: ["body", "title"], msg: "too short" }], step);
+      expect(fields).toMatchObject({ message: "Validation failed: body.title: too short" });
+      const key = await refused(401, "missing x-api-key", { ...step, code: "key_missing" });
+      expect(key.errorCode).toBe("MISSION_CONTROL_API_KEY_REQUIRED");
+    });
+
+    it("does not take a provider's missing key for one of its own", async () => {
+      const message = "xAI needs an API key";
+      const error = await refused(503, message, { code: "provider_not_set_up", message, next_step: "Add it in Settings." });
+      expect(errorWords(error, "no")).toBe("xAI needs an API key. Add it in Settings.");
+    });
+
+    it("uses the answer's words when the detail has none", async () => {
+      const error = await refused(500, null, { code: "unexpected", message: "Something broke.", next_step: "Try again." });
+      expect(errorWords(error, "no")).toBe("Something broke. Try again.");
+    });
+
+    it("says each thing once, and nothing made up", () => {
+      expect(errorWords(new ApiError("Try again.", 500, { recoveryAction: "Try again." }), "no")).toBe("Try again.");
+      expect(errorWords(new Error("boom"), "no")).toBe("boom");
+      expect(errorWords("text", "no")).toBe("no");
+    });
   });
 
   it("toDisplayError renders structured ApiError into the four-line shape", () => {
@@ -297,10 +418,7 @@ describe("api-client", () => {
 });
 
 describe("episode screening helpers", () => {
-  const master = (metadata: StudioMaster["metadata"]): StudioMaster => ({
-    asset_id: "a1", role: "youtube", duration_s: 60, width: 1920, height: 1080,
-    created_at: "2026-12-20T00:00:00Z", metadata,
-  });
+  const master = (metadata: StudioMaster["metadata"]) => anyMaster("a1", {}, { role: "youtube", metadata });
 
   it("labels cutdowns by their own label and masters by platform", () => {
     expect(studioMasterLabel(master({ platform: "youtube", aspect_ratio: "16:9" }))).toBe("YouTube 16:9");

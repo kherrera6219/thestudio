@@ -20,8 +20,12 @@ at `make up` instead.
 **A password that is missing gets a public default** from the compose file. With `--fill`
 (`make up` and `start_app.bat` use it) each missing service password is added to the `.env`
 with a random value. An existing database takes over a new password at its next start
-(`deploy/postgres/owner-password.sh`). Outside development a missing or well-known password
+(`deploy/postgres/owner-password.sh`). In staging and production a missing or well-known password
 is an error.
+
+**A value a service can't use, or a name nobody reads,** is told with what is used instead
+(``shared_runtime/settings_catalog.py`` has every setting). In staging and production, and with
+``STUDIO_STRICT_SETTINGS=on``, such a value is an error.
 """
 
 from __future__ import annotations
@@ -34,7 +38,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from shared_runtime import known_secrets
+from shared_runtime import config, environments, known_secrets
+from shared_runtime.settings_catalog import RETIRED, SETTINGS
 
 # Passwords between the services. The compose file has a public default for each.
 _SERVICE_SETTINGS = (
@@ -121,7 +126,7 @@ def _unset_names(text: str) -> list[str]:
 
 
 def _weak_settings(path: Path, text: str) -> tuple[list[str], list[str]]:
-    """Missing or well-known passwords: errors outside development, warnings in it."""
+    """Missing or well-known passwords: errors in staging and production, warnings elsewhere."""
     values = {key: value.strip().strip("\"'") for _, key, value in _assignments(text)}
     names = [f"{name} is not set" for name in _unset_names(text)]
     names += [
@@ -130,8 +135,32 @@ def _weak_settings(path: Path, text: str) -> tuple[list[str], list[str]]:
         if key.endswith(("_KEY", "_KEYS", "_PASSWORD", "_SECRET")) and known_secrets.is_known(value)
     ]
     found = [f"{path.name}: {name} (openssl rand -hex 32 makes one)" for name in names]
-    development = values.get("ENVIRONMENT", "").lower() in known_secrets.DEVELOPMENT
-    return ([], found) if development else (found, [])
+    strict = environments.is_strict(values.get("ENVIRONMENT", ""))
+    return (found, []) if strict else ([], found)
+
+
+def _setting_problems(path: Path, text: str) -> tuple[list[str], list[str]]:
+    """Values a service can't use, and names nobody reads. Compose passes on only the names
+    it knows, so a typing mistake in a name is seen here or nowhere."""
+    values = {key: value.strip().strip("\"'") for _, key, value in _assignments(text)}
+    bad = [
+        f"{path.name}: {problem}"
+        for key, value in values.items()
+        if key in SETTINGS and (problem := config.check_value(key, value))
+    ]
+    names = [
+        f"{path.name}: {problem}"
+        for key in values
+        if key not in RETIRED and (problem := config.unknown_name(key))
+    ]
+    if retired := sorted(set(values) & set(RETIRED)):
+        names.append(f"{path.name}: nothing reads these any more: {', '.join(retired)}")
+    switch = config.check_value(config.STRICT_SWITCH, values.get(config.STRICT_SWITCH, ""))
+    strict = environments.is_strict(values.get("ENVIRONMENT", "")) or (
+        switch is None
+        and values.get(config.STRICT_SWITCH, "").lower() in {"1", "true", "yes", "on"}
+    )
+    return (bad, names) if strict else ([], bad + names)
 
 
 def _fill_missing(path: Path) -> list[str]:
@@ -188,6 +217,9 @@ def check_env(*, fill: bool = False) -> int:
         known_errors, known_warnings = _weak_settings(path, text)
         errors.extend(known_errors)
         warnings.extend(known_warnings)
+        setting_errors, setting_warnings = _setting_problems(path, text)
+        errors.extend(setting_errors)
+        warnings.extend(setting_warnings)
 
     for warning in warnings:
         print(f"WARNING: {warning}")

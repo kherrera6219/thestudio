@@ -108,7 +108,7 @@ def test_the_gateway_says_which_build_it_is(monkeypatch: pytest.MonkeyPatch) -> 
     from api_gateway.main import app
 
     async def _ready(_app: object) -> dict[str, bool]:
-        return {"orchestrator_healthy": True, "redis_healthy": True}
+        return dict.fromkeys(("orchestrator_healthy", "database_healthy", "redis_healthy"), True)
 
     monkeypatch.setattr(health, "dependency_status", _ready)
     monkeypatch.setenv("APP_COMMIT", "abc1234")

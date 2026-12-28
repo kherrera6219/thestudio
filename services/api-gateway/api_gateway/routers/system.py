@@ -5,9 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from shared_runtime.api_answers import CheckedRoute
+from shared_runtime.api_error_answers import ApiProblem
 from shared_runtime.version import build_info
 
 
@@ -16,7 +18,7 @@ def build_system_router(
     dependency_status_fn: Callable[[], Coroutine[Any, Any, dict[str, bool]]],
     health_payload_fn: Callable[[dict[str, bool]], dict[str, Any]],
 ) -> APIRouter:
-    router = APIRouter(tags=["system"])
+    router = APIRouter(tags=["system"], route_class=CheckedRoute)
 
     @router.get("/health")
     async def health() -> dict[str, Any]:
@@ -28,8 +30,9 @@ def build_system_router(
         dependency_status = await dependency_status_fn()
         ready = all(dependency_status.values())
         if not ready:
-            raise HTTPException(
-                status_code=503,
+            raise ApiProblem(
+                503,
+                code="not_ready",
                 detail={
                     "ready": False,
                     "service": "api-gateway",

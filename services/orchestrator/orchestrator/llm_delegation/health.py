@@ -6,6 +6,8 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
+from shared_runtime import config
+
 from .text import _clean_text
 
 LOGGER = logging.getLogger(__name__)
@@ -222,18 +224,13 @@ def get_provider_preflight_status() -> dict:
 
 
 def _probe_specs() -> list[tuple[str, str, str, dict[str, str]]]:
-    import os
+    gemini_key = config.text("GEMINI_API_KEY") or config.text("GOOGLE_API_KEY")
+    openai_key = config.text("OPENAI_API_KEY")
+    anthropic_key = config.text("ANTHROPIC_API_KEY")
 
-    gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-    openai_key = (os.getenv("OPENAI_API_KEY") or "").strip()
-    anthropic_key = (os.getenv("ANTHROPIC_API_KEY") or "").strip()
-
-    gemini_base = os.getenv(
-        "GEMINI_API_BASE",
-        "https://generativelanguage.googleapis.com/v1beta",
-    ).rstrip("/")
-    openai_base = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    anthropic_base = os.getenv("ANTHROPIC_BASE_URL", "https://api.anthropic.com/v1").rstrip("/")
+    gemini_base = config.text("GEMINI_API_BASE").rstrip("/")
+    openai_base = config.text("OPENAI_BASE_URL").rstrip("/")
+    anthropic_base = config.text("ANTHROPIC_BASE_URL").rstrip("/")
 
     return [
         (

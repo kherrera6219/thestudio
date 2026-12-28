@@ -1,5 +1,5 @@
 /** Made-up records in the shapes the services answer with. */
-import type { StudioAsset, StudioMaster, StudioProduction, StudioProductionDetail, StudioShot } from "../api-client";
+import type { StudioAsset, StudioMaster, StudioProduction, StudioProductionDetail, StudioScene, StudioShot } from "../api-client";
 import type { OperationsAgentRecord, OperationsAgentsSnapshot, OperationsSummary } from "../types";
 
 export const AT = "2026-12-20T10:00:00.000Z";
@@ -15,10 +15,19 @@ export function production(over: Partial<StudioProductionDetail> = {}): StudioPr
     cost_cap_usd: null,
     cost_estimate_usd: null,
     cost_remaining_usd: null,
+    created_at: AT,
     updated_at: AT,
+    created_by: "me",
+    project_id: null,
+    mission_id: null,
+    brief_locked_at: null,
     brief: { logline: "A paper boat crosses a rainy city.", content_type: "narrative" },
     metadata: {},
     scenes: [],
+    running_job: null,
+    interrupted_run: null,
+    stopped_run: null,
+    step_problem: null,
     ...over,
   };
 }
@@ -48,19 +57,33 @@ export function shot(id: string, over: Partial<StudioShot> = {}): StudioShot {
   return {
     id,
     scene_id: "scene-1",
+    ordinal: 0,
     description: `What happens in ${id}`,
     duration_s: 4,
     status: "planned",
     dialogue: "",
+    narration: "",
     characters: [],
+    location: null,
+    camera: null,
+    style: null,
+    vfx: false,
+    selected_take_id: null,
     metadata: {},
+    created_at: AT,
+    updated_at: AT,
     ...over,
   };
+}
+
+export function scene(id: string, title: string, shots: StudioShot[]): StudioScene {
+  return { id, title, shots, ordinal: 0, summary: null, act: "", chapter: "" };
 }
 
 export function asset(id: string, over: Partial<StudioAsset> = {}): StudioAsset {
   return {
     asset_id: id,
+    production_id: "prod-1",
     kind: "video",
     role: "take",
     shot_id: "S1",
@@ -70,6 +93,10 @@ export function asset(id: string, over: Partial<StudioAsset> = {}): StudioAsset 
     provider: "gemini",
     model: "omni",
     cost_usd: 1.2,
+    width: 1080,
+    height: 1920,
+    content_digest: null,
+    metadata: {},
     created_at: AT,
     ...over,
   };
@@ -80,16 +107,16 @@ export function master(
   metadata: StudioMaster["metadata"] = {},
   over: Partial<StudioMaster> = {},
 ): StudioMaster {
-  return {
-    asset_id: id,
+  return asset(id, {
     role: "master",
+    shot_id: null,
     duration_s: 12,
-    width: 1080,
-    height: 1920,
-    created_at: AT,
+    cost_usd: 0,
+    provider: null,
+    model: null,
     metadata: { platform: "tiktok", aspect_ratio: "9:16", revision: 1, ...metadata },
     ...over,
-  };
+  });
 }
 
 export function summary(over: Partial<OperationsSummary> = {}): OperationsSummary {
@@ -101,12 +128,11 @@ export function summary(over: Partial<OperationsSummary> = {}): OperationsSummar
       object_storage_ready: true,
       jaeger_ready: null,
       protocol_ready: true,
-      consumer_running: true,
     },
     production_status_counts: {},
     waiting_production_ids: [],
-    active_lifecycle_tasks: 0,
     lane_activity: null,
+    database_diagnostics: null,
     ...over,
   };
 }
@@ -127,6 +153,15 @@ export function agent(id: string, name: string, over: Partial<OperationsAgentRec
     category: "creative",
     specialties: ["Pacing"],
     state: "IDLE",
+    heartbeat_age_seconds: null,
+    heartbeat_source: "live",
+    live_health_probe: false,
+    latency_ms: null,
+    rss_bytes: null,
+    model_tier: "economy",
+    online: true,
+    online_in_build_pr: 0,
+    done_by: null,
     queue_depth: 0,
     workload_pct: 0,
     last_heartbeat_iso: AT,
@@ -181,7 +216,8 @@ export function crew(agents: OperationsAgentRecord[], over: Partial<OperationsAg
   return {
     generated_at: AT,
     total_agents: agents.length,
-    runtime: { redis_ready: true, db_ready: true, protocol_ready: true, consumer_running: true },
+    roster: "movie-studio",
+    runtime: { redis_ready: true, db_ready: true, protocol_ready: true, object_storage_ready: null },
     production_backlog: { status_counts: { delivered: 4 }, active: 2, waiting_on_you: [] },
     tier_counts: {},
     pod_counts: { story: 1, camera: 2 },

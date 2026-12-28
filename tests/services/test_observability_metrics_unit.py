@@ -244,7 +244,7 @@ def test_auth_failure_handler_increments_on_401_and_403(monkeypatch) -> None:
 
     # Response behavior is unchanged.
     assert r401.status_code == 401
-    assert r401.json() == {"detail": "authorization bearer token is required"}
+    assert r401.json()["detail"] == "authorization bearer token is required"
     assert r403.status_code == 403
 
     assert (

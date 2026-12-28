@@ -46,6 +46,11 @@ for _helper_root in _TEST_HELPER_ROOTS:
     if _helper_root.is_dir() and str(_helper_root) not in sys.path:
         sys.path.insert(0, str(_helper_root))
 
+# An answer that is not what the API description says is served and logged; here it fails.
+from shared_runtime import api_answers  # noqa: E402
+
+api_answers.FAIL_ON_MISFIT = True
+
 # In CI, a test that skips for a reason nobody listed fails the run.
 pytest_plugins = ("ci_skip_gate",)
 
@@ -105,6 +110,12 @@ def pytest_sessionfinish(session, exitstatus: int) -> None:
         raise RuntimeError(
             f"Test root pollution detected: tests created files/directories directly in repository root: {sorted(leaked)}"
         )
+
+
+@pytest.fixture
+def stand_in_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For a test whose orchestrator is made up and answers only what the test looks at."""
+    monkeypatch.setattr(api_answers, "FAIL_ON_MISFIT", False)
 
 
 @pytest.fixture(autouse=True)

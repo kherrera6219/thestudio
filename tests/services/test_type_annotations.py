@@ -4,7 +4,6 @@ test_type_annotations.py
 Regression guard for type annotation correctness in critical modules.
 
 Verifies:
-- _as_bool accepts None without raising TypeError
 - MissionEvent.event_type is validated against the EventType Literal
 - EventType covers all values emitted by the runtime
 """
@@ -18,32 +17,6 @@ from services.orchestrator.orchestrator.models import (
     MissionEvent,
     MissionState,
 )
-from services.orchestrator.orchestrator.settings import _as_bool
-
-# ---------------------------------------------------------------------------
-# _as_bool: must accept None (previously annotated as str, not str | None)
-# ---------------------------------------------------------------------------
-
-
-class TestAsBool:
-    def test_none_returns_default_false(self):
-        assert _as_bool(None, False) is False
-
-    def test_none_returns_default_true(self):
-        assert _as_bool(None, True) is True
-
-    def test_true_strings(self):
-        for val in ("1", "true", "True", "TRUE", "yes", "YES", "on", "ON"):
-            assert _as_bool(val, False) is True, f"_as_bool({val!r}) should be True"
-
-    def test_false_strings(self):
-        for val in ("0", "false", "no", "off", ""):
-            assert _as_bool(val, True) is False, f"_as_bool({val!r}) should be False"
-
-    def test_empty_string_returns_default(self):
-        # Empty string is falsy — should not be in TRUTHY_VALUES
-        assert _as_bool("", True) is False
-
 
 # ---------------------------------------------------------------------------
 # MissionEvent: event_type Literal validation

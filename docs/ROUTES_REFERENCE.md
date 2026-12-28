@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.11
+Document version: 2.12
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and integrators
@@ -35,6 +35,8 @@ request only (`gemini_api_key`, `xai_api_key`, `elevenlabs_api_key`, ...). They 
 Public routes. Each forwards to the orchestrator route with the same path under `/internal`
 unless noted.
 
+Answers are described in `shared_runtime/api_models/`, errors in [ERROR_CODES.md](ERROR_CODES.md).
+
 A 503 from the orchestrator (a store is away, no render worker, no key) is passed on with its
 reason and `Retry-After`.
 
@@ -63,6 +65,7 @@ reason and `Retry-After`.
 | `GET` | `/v1/operations/alerts` | Alerts: productions that need a person and system health. |
 | `POST` | `/v1/operations/alerts/{alert_id}/state` | Persist an operator's acknowledge/resolve action on a synthetic alert. |
 | `GET` | `/v1/operations/events` | Studio events, newest first; `cursor` (the last answer's `next_cursor`) gets older ones. |
+| `GET` | `/v1/operations/settings` | Settings that are not used as they were written, and the temporary switches. |
 | `GET` | `/v1/operations/summary` | Counts and health for Home. |
 | `GET` | `/v1/productions` | List productions, newest first: `status` (one or several with commas), `q` (title or idea), `trash`, `summary` (short entries for a list), `limit` and `cursor` (the last answer's `next_cursor`). `total` counts all that match. |
 | `POST` | `/v1/productions` | Create a production (title, tier, optional brief and runtime). |
@@ -96,6 +99,7 @@ reason and `Retry-After`.
 | `GET` | `/v1/stream/state` | Server-sent events: heartbeats and studio events from the Redis state stream. |
 | `GET` | `/v1/studio/benchmark` | Recent benchmark runs, newest first. |
 | `POST` | `/v1/studio/benchmark` | Write and score the fixed test briefs, store the run, compare with the last one. |
+| `POST` | `/v1/studio/benchmark/stop` | Stop the benchmark that runs. 409 when none does. |
 | `GET` | `/v1/studio/providers` | The configured media provider, its models, prices, commercial-use terms and the media storage policy with any mistakes in it. |
 | `GET` | `/v1/studio/references` | Search earlier character and location references by name and description. |
 | `GET` | `/v1/studio/spend` | This month's settled and reserved generation spend against the monthly cap. |
@@ -103,6 +107,11 @@ reason and `Retry-After`.
 Model-backed steps (Producer, rights review, script, benchmark) wait up to
 `GATEWAY_STUDIO_TIMEOUT_SECONDS` (default 600). Asset content streams with
 `GATEWAY_MEDIA_TIMEOUT_SECONDS` (default 120).
+
+With `Prefer: respond-async` the Producer, rights review, script, change plan and benchmark answer
+202 at once, and `running_job` and then `step_problem` on the production say how it goes. Every
+`POST`, `PATCH` and `DELETE` takes an `Idempotency-Key`. Both are explained in
+[API_INTEGRATION_GUIDE.md](API_INTEGRATION_GUIDE.md#repeating-a-request-safely).
 
 ## Orchestrator (`:8201`)
 
@@ -136,6 +145,7 @@ whole chain through `/produce`.
 | `GET` | `/internal/operations/alerts` | `operations.py` | internal | Alerts: productions that need a person and system health. |
 | `POST` | `/internal/operations/alerts/{alert_id}/state` | `operations.py` | mutation | Persist an operator's acknowledge/resolve action on a synthetic alert. |
 | `GET` | `/internal/operations/events` | `operations.py` | internal | Recent studio events for the console feed. |
+| `GET` | `/internal/operations/settings` | `operations.py` | internal | Settings that are not used as they were written, and the temporary switches. |
 | `GET` | `/internal/operations/summary` | `operations.py` | internal | Counts and health for Home. |
 | `GET` | `/internal/productions` | `productions/records.py` | internal | List productions (`status`, `q`, `trash`, `summary`, `limit`, `cursor`; `total` counts all that match). |
 | `POST` | `/internal/productions` | `productions/records.py` | mutation | Create a production (title, tier, optional brief and runtime). |

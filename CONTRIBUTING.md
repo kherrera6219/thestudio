@@ -1,7 +1,7 @@
 # Contributing to theStudio
 
 Document number: TS-6.01  
-Document version: 2.1  
+Document version: 2.2  
 Last updated: 2026-12-26  
 Status: Canonical
 
@@ -140,7 +140,7 @@ BREAKING CHANGE: /api/vault now requires x-vault-admin-key header
 
 - [ ] All CI checks pass (lint, tests, build, security scan)
 - [ ] Coverage does not regress below line 90%, branch 70%, mixed 90%, or module thresholds
-- [ ] New environment variables added to `.env.example` with `CHANGE_ME_` placeholders
+- [ ] New settings defined in `shared_runtime/settings_catalog.py`, and in `.env.example` (secrets as `CHANGE_ME_` placeholders)
 - [ ] Any new API endpoints have auth guards and are tested
 - [ ] Secrets removed or replaced with env variable references
 - [ ] Breaking API contract changes documented in PR description, with `tests/contracts/` rewritten

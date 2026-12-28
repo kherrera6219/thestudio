@@ -15,7 +15,7 @@ from typing import Any
 
 from psycopg import sql
 
-from . import sample_mode, storage_audit, storage_paging, studio_files
+from . import idempotency, sample_mode, storage_audit, storage_paging, studio_files
 from .orchestrator_metrics import record_production_transition
 from .settings import Settings
 from .storage_core import _json_to_dict, _json_to_list, _to_iso, get_connection
@@ -77,8 +77,14 @@ def create_production(
     target_runtime_s: float | None = None,
     metadata: dict[str, Any] | None = None,
     production_id: str | None = None,
+    answer_extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Create a draft production. Raises ``ProductionError`` on bad input."""
+    """Create a draft production. Raises ``ProductionError`` on bad input.
+
+    ``answer_extra``: what the answer to the request holds besides the production. It is kept
+    with the request's ``Idempotency-Key`` in the same transaction, so a request that is sent
+    twice makes one production.
+    """
     pid = pr.clean_id(production_id or pr.new_id("prod"), "production id")
     clean_title = pr.clean_text(title, pr.MAX_TITLE_LEN)
     if not clean_title:
@@ -108,8 +114,9 @@ def create_production(
                 storage_audit.acting_as(),
             ),
         )
-        row = cur.fetchone()
-    return row_to_production(row)
+        made = row_to_production(cur.fetchone())
+        idempotency.keep_answer(cur, 201, {**made, **(answer_extra or {})}, pid)
+    return made
 
 
 def get_production(settings: Settings, production_id: str) -> dict[str, Any] | None:

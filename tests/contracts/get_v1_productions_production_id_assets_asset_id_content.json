@@ -12,53 +12,97 @@
   },
   "a range past the end": {
    "status": 416,
-   "content_type": "application/octet-stream",
+   "content_type": "application/json",
    "headers": [
     "accept-ranges",
     "content-range"
    ],
-   "body": "empty"
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
   },
   "bad production id": {
    "status": 400,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "file is gone": {
    "status": 404,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "key without the role": {
    "status": 403,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "no key": {
    "status": 401,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "no such production": {
    "status": 404,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "orchestrator away": {
    "status": 502,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "whole file": {

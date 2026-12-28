@@ -406,6 +406,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operations/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Operations Settings
+         * @description The environment, settings that can't be used, and the temporary switches.
+         */
+        get: operations["get_operations_settings_v1_operations_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operations/summary": {
         parameters: {
             query?: never;
@@ -902,6 +922,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/benchmark/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Benchmark
+         * @description Make no more calls for the benchmark that runs. It is not scored.
+         */
+        post: operations["stop_benchmark_v1_studio_benchmark_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/providers": {
         parameters: {
             query?: never;
@@ -957,6 +997,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActPart */
+        ActPart: {
+            /** Acts */
+            acts?: number[];
+            /** Duration S */
+            duration_s?: number;
+            /** Key */
+            key?: string;
+            /** Label */
+            label?: string;
+            /** Number */
+            number: number;
+            /** Role */
+            role?: string;
+            /** Shot Ids */
+            shot_ids?: string[];
+            /** Start S */
+            start_s?: number;
+            /** Timestamp */
+            timestamp?: string;
+            /** Title */
+            title?: string;
+        };
         /** ActReviewBody */
         ActReviewBody: {
             /** Decision */
@@ -967,10 +1030,107 @@ export interface components {
              */
             notes: string;
         };
+        /** ActScreening */
+        ActScreening: {
+            /** Act */
+            act: number;
+            /** At */
+            at: string | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "pending" | "approved" | "changes";
+            /** Master Asset Id */
+            master_asset_id: string;
+            /** Notes */
+            notes: string;
+            /** Title */
+            title: string;
+        };
+        /** ActScreenings */
+        ActScreenings: {
+            /** Acts */
+            acts: components["schemas"]["ActScreening"][];
+            /** Production Id */
+            production_id: string;
+            trailer: components["schemas"]["RenderedTrailer"] | null;
+            /** Waiting On */
+            waiting_on: number[];
+        };
+        /**
+         * ActivityEvent
+         * @description The newest change of one production.
+         */
+        ActivityEvent: {
+            /**
+             * Cursor
+             * @description Where the next older changes start.
+             */
+            cursor: string;
+            /** Event Type */
+            event_type: string;
+            /** New State */
+            new_state: string;
+            /** Previous State */
+            previous_state: string | null;
+            /** Production Id */
+            production_id: string;
+            /** Run Status */
+            run_status: string | null;
+            /** Title */
+            title: string;
+            /** Ts */
+            ts: string;
+        };
+        /** Alert */
+        Alert: {
+            /** Alert Id */
+            alert_id: string;
+            /** Created At */
+            created_at: string;
+            /** Production Ids */
+            production_ids?: string[];
+            /** Recommendation */
+            recommendation: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "critical" | "high" | "medium" | "low";
+            /** Source */
+            source: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "acknowledged" | "resolved";
+            /** Title */
+            title: string;
+        };
+        /** AlertState */
+        AlertState: {
+            /** Alert Id */
+            alert_id: string;
+            /** State */
+            state: string;
+        };
         /** AlertStateUpdate */
         AlertStateUpdate: {
             /** State */
             state: string;
+        };
+        /** ApiConfiguration */
+        ApiConfiguration: {
+            /** Api Key Env Var */
+            api_key_env_var: string;
+            /** Api Slot Id */
+            api_slot_id: string;
+            /** Cached Content */
+            cached_content: string[];
+            /** Context Window Tokens */
+            context_window_tokens: number;
+            model_routing: components["schemas"]["ModelRouting"];
         };
         /** ApplyChangesBody */
         ApplyChangesBody: {
@@ -982,6 +1142,214 @@ export interface components {
             vault?: {
                 [key: string]: string;
             };
+        };
+        /** ArtReview */
+        ArtReview: {
+            /** At */
+            at?: string;
+            /** Fix */
+            fix?: string;
+            /** Issues */
+            issues?: string[];
+            /** Model */
+            model?: string | null;
+            /** Scores */
+            scores?: {
+                [key: string]: number | null;
+            };
+            /** Verdict */
+            verdict?: string;
+        };
+        /**
+         * Asked
+         * @description What a slow step was asked, in the person's words.
+         */
+        Asked: {
+            /**
+             * Picked
+             * @description Put together from the question cards, not typed.
+             */
+            picked: boolean;
+            /** Text */
+            text: string;
+        };
+        /** Asset */
+        Asset: {
+            /** Asset Id */
+            asset_id: string;
+            /** Content Digest */
+            content_digest: string | null;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Created At */
+            created_at: string;
+            /** Duration S */
+            duration_s: number | null;
+            /** Height */
+            height: number | null;
+            /** Kind */
+            kind: string;
+            metadata: components["schemas"]["AssetMetadata"];
+            /** Mime Type */
+            mime_type: string | null;
+            /** Model */
+            model: string | null;
+            /** Production Id */
+            production_id: string;
+            /** Provider */
+            provider: string | null;
+            /** Role */
+            role: string;
+            /** Shot Id */
+            shot_id: string | null;
+            /** Uri */
+            uri: string;
+            /** Width */
+            width: number | null;
+        };
+        /**
+         * AssetMetadata
+         * @description What is known about one file: how it was made, or what a master holds.
+         */
+        AssetMetadata: {
+            /** @description Set on the master of one act. */
+            act?: components["schemas"]["ActPart"];
+            art_review?: components["schemas"]["ArtReview"];
+            /** Aspect Ratio */
+            aspect_ratio?: string;
+            /** Bytes */
+            bytes?: number;
+            /** Captions Asset Id */
+            captions_asset_id?: string | null;
+            /** Captions Burned */
+            captions_burned?: boolean;
+            /** Captions Too Fast */
+            captions_too_fast?: string[];
+            /** Chapters */
+            chapters?: components["schemas"]["Chapter"][];
+            /** Color Matched Shots */
+            color_matched_shots?: number;
+            /** Cue */
+            cue?: string;
+            /** @description Set on a vertical cutdown. */
+            cutdown?: components["schemas"]["MasterPart"];
+            /** Final Prompt */
+            final_prompt?: string;
+            /** Gain Db */
+            gain_db?: number;
+            measurements?: components["schemas"]["Measurements"];
+            /** Platform */
+            platform?: string;
+            /** Prompt */
+            prompt?: string;
+            provenance?: components["schemas"]["Provenance"];
+            /** Provider Metadata */
+            provider_metadata?: {
+                [key: string]: unknown;
+            };
+            /** Refusals */
+            refusals?: string[];
+            /** Render Seconds */
+            render_seconds?: number | null;
+            /**
+             * Revision
+             * @description Which render of the film this cut is from.
+             */
+            revision?: number;
+            /** Rewritten */
+            rewritten?: boolean;
+            /** Rights Reviews */
+            rights_reviews?: components["schemas"]["RightsReview"][];
+            /**
+             * Shot Seconds
+             * @description How long each of `shots` runs.
+             */
+            shot_seconds?: number[];
+            /**
+             * Shots
+             * @description The shots in this cut, in order.
+             */
+            shots?: string[];
+            /** Source */
+            source?: string;
+            /** Stills */
+            stills?: string[];
+            /** Subject */
+            subject?: string;
+            /** Superseded */
+            superseded?: boolean;
+            /** Take Id */
+            take_id?: string;
+            /** Technical Issues */
+            technical_issues?: string[];
+            /** Terms Url */
+            terms_url?: string;
+            /** @description Set on the trailer. */
+            trailer?: components["schemas"]["MasterPart"];
+        };
+        /** AssetPage */
+        AssetPage: {
+            /** Assets */
+            assets: components["schemas"]["Asset"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Production Id */
+            production_id: string;
+            /** Total */
+            total: number;
+        };
+        /** AudienceAdvice */
+        AudienceAdvice: {
+            /** Hook */
+            hook?: string;
+            /** Notes */
+            notes?: string[];
+            /** Pacing */
+            pacing?: string;
+        };
+        /** Backlog */
+        Backlog: {
+            /** Active */
+            active: number;
+            /** Status Counts */
+            status_counts: {
+                [key: string]: number;
+            };
+            /** Waiting On You */
+            waiting_on_you: components["schemas"]["WaitingProduction"][];
+        };
+        /** Backup */
+        Backup: {
+            /**
+             * Added Bytes
+             * @description What it took on the disk: media of earlier backups is shared.
+             */
+            added_bytes: number;
+            /** Bytes */
+            bytes: number;
+            /** Created At */
+            created_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "before_update" | "before_restore";
+            /** Media Files */
+            media_files: number;
+            /** Name */
+            name: string;
+            /** Productions */
+            productions: number;
+            /** With Media */
+            with_media: boolean;
+        };
+        /** Backups */
+        Backups: {
+            /** Backups */
+            backups: components["schemas"]["Backup"][];
+            /** Folder */
+            folder: string;
+            job: components["schemas"]["MaintenanceJob"] | null;
         };
         /** BenchmarkBody */
         BenchmarkBody: {
@@ -995,10 +1363,232 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** BenchmarkComparison */
+        BenchmarkComparison: {
+            /** Average Delta */
+            average_delta: number | null;
+            /** Briefs */
+            briefs: {
+                [key: string]: number;
+            };
+            /** Previous Run Id */
+            previous_run_id: string | null;
+        };
+        /** BenchmarkOutcome */
+        BenchmarkOutcome: {
+            /** Aggregate */
+            aggregate: {
+                [key: string]: unknown;
+            };
+            comparison: components["schemas"]["BenchmarkComparison"];
+            /** Created At */
+            created_at: string;
+            /** Label */
+            label: string;
+            /** Models */
+            models: {
+                [key: string]: unknown;
+            };
+            /** Results */
+            results: components["schemas"]["BenchmarkResult"][];
+            /** Run Id */
+            run_id: string;
+        };
+        /** BenchmarkResult */
+        BenchmarkResult: {
+            /** Checks */
+            checks?: {
+                [key: string]: number | null;
+            };
+            /** Drafts */
+            drafts?: number;
+            /** Editor Model */
+            editor_model?: string | null;
+            /** Key */
+            key?: string;
+            /** Notes */
+            notes?: string[];
+            /** Runtime S */
+            runtime_s?: number;
+            /** Score */
+            score?: number;
+            /** Shots */
+            shots?: number;
+            /** Source */
+            source?: string;
+            /** Writer Model */
+            writer_model?: string | null;
+        };
+        /** BenchmarkRun */
+        BenchmarkRun: {
+            /** Aggregate */
+            aggregate: {
+                [key: string]: unknown;
+            };
+            /** Created At */
+            created_at: string;
+            /** Label */
+            label: string;
+            /** Models */
+            models: {
+                [key: string]: unknown;
+            };
+            /** Results */
+            results: components["schemas"]["BenchmarkResult"][];
+            /** Run Id */
+            run_id: string;
+        };
+        /** BenchmarkRuns */
+        BenchmarkRuns: {
+            last_started: components["schemas"]["BenchmarkStarted"] | null;
+            /** Runs */
+            runs: components["schemas"]["BenchmarkRun"][];
+        };
+        /**
+         * BenchmarkStarted
+         * @description The benchmark that was started last, also when it was never scored.
+         */
+        BenchmarkStarted: {
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Started At */
+            started_at: string;
+            /** Status */
+            status: string;
+        };
+        /** BenchmarkStopping */
+        BenchmarkStopping: {
+            /** Status */
+            status: string;
+            /** Stop Requested At */
+            stop_requested_at: string | null;
+        };
+        /** BibleCharacter */
+        BibleCharacter: {
+            /** Description */
+            description: string;
+            /** From Production */
+            from_production: string;
+            /** Name */
+            name: string;
+            /** Reference Asset Ids */
+            reference_asset_ids: string[];
+            /** Subject */
+            subject: string;
+            /** Voice */
+            voice: string;
+        };
+        /** BiblePlace */
+        BiblePlace: {
+            /** From Production */
+            from_production: string;
+            /** Name */
+            name: string;
+            /** Reference Asset Ids */
+            reference_asset_ids: string[];
+            /** Subject */
+            subject: string;
+        };
+        /** BusTopics */
+        BusTopics: {
+            /** Consume Topics */
+            consume_topics: string[];
+            /** Publish Topics */
+            publish_topics: string[];
+        };
         /** CapBody */
         CapBody: {
             /** Cost Cap Usd */
             cost_cap_usd: number;
+        };
+        /** ChangeBudget */
+        ChangeBudget: {
+            /** Cost Cap Usd */
+            cost_cap_usd: number | null;
+            /** Left Usd */
+            left_usd: number | null;
+            /** Monthly Left Usd */
+            monthly_left_usd: number | null;
+            /** Reserved Usd */
+            reserved_usd: number;
+            /** Spent Usd */
+            spent_usd: number;
+        };
+        /** ChangeItem */
+        ChangeItem: {
+            /** Change */
+            change: string;
+            /** Fields */
+            fields: {
+                [key: string]: string | number;
+            };
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "film" | "retime" | "narration" | "leave_out" | "bring_back" | "look" | "music";
+            /** Name */
+            name?: string;
+            /**
+             * Never Filmed
+             * @description It comes back to the cut without a clip.
+             */
+            never_filmed?: boolean;
+            /**
+             * Other Usd
+             * @description What it costs besides filming shots.
+             */
+            other_usd: number;
+            /** Shot Id */
+            shot_id: string | null;
+            /**
+             * Shots
+             * @description The shots this change films or touches.
+             */
+            shots: string[];
+            /** Subject */
+            subject?: string;
+        };
+        /**
+         * ChangePlan
+         * @description Screening notes as priced changes.
+         */
+        ChangePlan: {
+            /** Agreed Usd */
+            agreed_usd?: number;
+            /** Applied At */
+            applied_at?: string;
+            /** At */
+            at?: string;
+            /** Id */
+            id: string;
+            /** Items */
+            items: components["schemas"]["ChangeItem"][];
+            /** Not Done */
+            not_done: components["schemas"]["NotPossible"][];
+            /** Notes Through */
+            notes_through?: string;
+            /** Read By */
+            read_by?: string;
+            /** Shot Costs */
+            shot_costs: {
+                [key: string]: number;
+            };
+            /** Skipped */
+            skipped?: string[];
+            /** Status */
+            status?: string;
+            /** Total Usd */
+            total_usd: number;
+            /**
+             * Waiting
+             * @description Shots that need a clip whatever is chosen.
+             */
+            waiting: string[];
         };
         /** ChangePlanBody */
         ChangePlanBody: {
@@ -1012,6 +1602,62 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** ChangeState */
+        ChangeState: {
+            budget: components["schemas"]["ChangeBudget"];
+            /**
+             * Busy
+             * @description The job that holds the production now.
+             */
+            busy: string | null;
+            /** Open Notes */
+            open_notes: components["schemas"]["ReviewEntry"][];
+            plan: components["schemas"]["ChangePlan"] | null;
+            /** Production Id */
+            production_id: string;
+            /** Status */
+            status: string;
+            /** @description Why the notes were not read to the end. */
+            step_problem: components["schemas"]["StepProblem"] | null;
+        };
+        /** ChangesStarted */
+        ChangesStarted: {
+            /** Agreed Usd */
+            agreed_usd: number;
+            /** Production Id */
+            production_id: string;
+            /** Running */
+            running: boolean;
+            /** Skipped */
+            skipped: string[];
+            /** Status */
+            status: string;
+        };
+        /** Chapter */
+        Chapter: {
+            /** Duration S */
+            duration_s?: number;
+            /** Shot Ids */
+            shot_ids?: string[];
+            /** Start S */
+            start_s: number;
+            /** Timestamp */
+            timestamp?: string;
+            /** Title */
+            title: string;
+        };
+        /** ChatLine */
+        ChatLine: {
+            /** At */
+            at?: string;
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "producer";
+        };
         /** CleanupBody */
         CleanupBody: {
             /**
@@ -1019,6 +1665,78 @@ export interface components {
              * @default true
              */
             dry_run: boolean;
+        };
+        /** CleanupError */
+        CleanupError: {
+            /** Asset Id */
+            asset_id?: string;
+            /** Error */
+            error?: string;
+        };
+        /** CleanupFile */
+        CleanupFile: {
+            /** Asset Id */
+            asset_id: string;
+            /** Bytes */
+            bytes: number;
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string;
+            /** Shot Id */
+            shot_id: string | null;
+        };
+        /** CleanupFilm */
+        CleanupFilm: {
+            /** Bytes */
+            bytes: number;
+            /** Delivered At */
+            delivered_at: string | null;
+            /** Files */
+            files: components["schemas"]["CleanupFile"][];
+            /** Production Id */
+            production_id: string;
+            /** Title */
+            title: string;
+        };
+        /** CleanupReport */
+        CleanupReport: {
+            /** Cleaned At */
+            cleaned_at?: string;
+            /**
+             * Dry Run
+             * @description A preview: nothing was deleted.
+             */
+            dry_run: boolean;
+            /** Errors */
+            errors?: components["schemas"]["CleanupError"][];
+            /** Kept */
+            kept: number;
+            policy: components["schemas"]["StoragePolicy"];
+            /** Production Id */
+            production_id: string;
+            /** Purge */
+            purge: components["schemas"]["PurgedFile"][];
+            /** Purge Bytes */
+            purge_bytes: number;
+            /** Purge Count */
+            purge_count: number;
+            /** Purged */
+            purged?: string[];
+            /** Status */
+            status: string;
+            /** Waiting */
+            waiting: number;
+        };
+        /**
+         * CostHold
+         * @description The shot list costs more than the cap: a person has to agree first.
+         */
+        CostHold: {
+            /** Cost Cap Usd */
+            cost_cap_usd?: number | null;
+            /** Estimate Usd */
+            estimate_usd?: number;
         };
         /** CreateBody */
         CreateBody: {
@@ -1034,10 +1752,655 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** HTTPValidationError */
-        HTTPValidationError: {
+        /** CreatedProduction */
+        CreatedProduction: {
+            /**
+             * Brief
+             * @description The brief as far as it is decided.
+             */
+            brief: {
+                [key: string]: unknown;
+            };
+            /**
+             * Brief Issues
+             * @description What the brief still needs.
+             */
+            brief_issues: string[];
+            /** Brief Locked At */
+            brief_locked_at: string | null;
+            /** Cost Actual Usd */
+            cost_actual_usd: number;
+            /** Cost Cap Usd */
+            cost_cap_usd: number | null;
+            /** Cost Estimate Usd */
+            cost_estimate_usd: number | null;
+            /** Cost Remaining Usd */
+            cost_remaining_usd: number | null;
+            /** Created At */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            metadata: components["schemas"]["ProductionMetadata"];
+            /** Mission Id */
+            mission_id: string | null;
+            /** Production Id */
+            production_id: string;
+            /** Project Id */
+            project_id: string | null;
+            /**
+             * Status
+             * @description `draft`, `brief_locked`, `in_production`, `in_review`, `delivered` or `cancelled`.
+             */
+            status: string;
+            /** Target Runtime S */
+            target_runtime_s: number | null;
+            /** Tier */
+            tier: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** CreativeEntry */
+        CreativeEntry: {
+            /** At */
+            at: string;
+            /** What */
+            what: string;
+            /** Words */
+            words: string;
+        };
+        /** CreativePlan */
+        CreativePlan: {
+            /** Beats */
+            beats: components["schemas"]["PlanBeat"][];
+            /** Pacing */
+            pacing?: string;
+            /** Vision */
+            vision?: string;
+        };
+        /**
+         * CreativeRecord
+         * @description What a person decided about this film.
+         */
+        CreativeRecord: {
+            /** Entries */
+            entries: components["schemas"]["CreativeEntry"][];
+            /** Left Out Shots */
+            left_out_shots: string[];
+            /** Production Id */
+            production_id: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** Crew */
+        Crew: {
+            /** Agents */
+            agents: components["schemas"]["CrewMember"][];
+            /** Generated At */
+            generated_at: string;
+            /** Pod Counts */
+            pod_counts: {
+                [key: string]: number;
+            };
+            production_backlog: components["schemas"]["Backlog"];
+            /** Roster */
+            roster: string;
+            runtime: components["schemas"]["RuntimeState"];
+            /** Runtime Error */
+            runtime_error?: string;
+            /** State Counts */
+            state_counts: {
+                [key: string]: number;
+            };
+            /** Tier Counts */
+            tier_counts: {
+                [key: string]: number;
+            };
+            /** Total Agents */
+            total_agents: number;
+        };
+        /** CrewEvent */
+        CrewEvent: {
+            /** Agent Id */
+            agent_id: string;
+            /** Created At */
+            created_at: string;
+            /** Event Id */
+            event_id: number;
+            /** Event Type */
+            event_type: string;
+            /** New State */
+            new_state: string | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Previous State */
+            previous_state: string | null;
+        };
+        /** CrewIntegration */
+        CrewIntegration: {
+            /** Agent Id */
+            agent_id: string;
+            /** Category */
+            category: string;
+            /** Data Systems */
+            data_systems: components["schemas"]["DataSystem"][];
+            /** Index */
+            index: number;
+            llm_recommendation: components["schemas"]["ModelChoice"];
+            /** Name */
+            name: string;
+            persona_profile: components["schemas"]["PersonaProfile"];
+            /** Pod */
+            pod: string;
+            protocol_bus: components["schemas"]["BusTopics"];
+            /** Protocols */
+            protocols: string[];
+            /** Role */
+            role: string;
+            /** Short Code */
+            short_code: string;
+            /** Specialties */
+            specialties: string[];
+            /** Tier */
+            tier: string;
+        };
+        /** CrewIntegrations */
+        CrewIntegrations: {
+            /** Agents */
+            agents: components["schemas"]["CrewIntegration"][];
+            /** Data Systems */
+            data_systems: string[];
+            /** Feature Flagged Data Plane */
+            feature_flagged_data_plane: string[];
+            /** Generated At */
+            generated_at: string;
+            /** Implemented Data Plane */
+            implemented_data_plane: string[];
+            /** Llm Model Counts */
+            llm_model_counts: {
+                [key: string]: number;
+            };
+            /** Llm Provider Counts */
+            llm_provider_counts: {
+                [key: string]: number;
+            };
+            /** Llm Strategy Version */
+            llm_strategy_version: string;
+            /** Persona Profile Extensions */
+            persona_profile_extensions: string[];
+            /** Persona Profile Framework */
+            persona_profile_framework: string;
+            /** Persona Profile Sections */
+            persona_profile_sections: string[];
+            /** Planned Data Plane */
+            planned_data_plane: string[];
+            /** Protocols */
+            protocols: string[];
+            /** Reserved Data Plane */
+            reserved_data_plane: string[];
+            /** Standards Evidence Last Verified */
+            standards_evidence_last_verified: string;
+            /** Total Agents */
+            total_agents: number;
+        };
+        /**
+         * CrewMember
+         * @description One of the studio's roles and what it is doing.
+         */
+        CrewMember: {
+            /** Active Production Ids */
+            active_production_ids: string[];
+            /** Agent Id */
+            agent_id: string;
+            /** Category */
+            category: string;
+            /**
+             * Done By
+             * @description The role that covers a shared one.
+             */
+            done_by: string | null;
+            /** Heartbeat Age Seconds */
+            heartbeat_age_seconds: number | null;
+            /**
+             * Heartbeat Source
+             * @enum {string}
+             */
+            heartbeat_source: "live" | "stale" | "heuristic";
+            /** Index */
+            index: number;
+            /** Last Heartbeat Iso */
+            last_heartbeat_iso: string;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Live Health Probe */
+            live_health_probe: boolean;
+            /**
+             * Model Tier
+             * @enum {string}
+             */
+            model_tier: "flagship" | "advanced" | "economy";
+            /** Name */
+            name: string;
+            /** Online */
+            online: boolean;
+            /** Online In Build Pr */
+            online_in_build_pr: number;
+            persona_profile: components["schemas"]["PersonaProfile"];
+            /** Pod */
+            pod: string;
+            /** Queue Depth */
+            queue_depth: number;
+            /** Role */
+            role: string;
+            /** Rss Bytes */
+            rss_bytes: number | null;
+            /**
+             * Runs As
+             * @description Its own model calls, another role's, or a fixed step.
+             * @enum {string}
+             */
+            runs_as: "model" | "shared" | "step";
+            /**
+             * Runtime Class
+             * @enum {string}
+             */
+            runtime_class: "shared_worker" | "synthesized_heartbeat";
+            /** Short Code */
+            short_code: string;
+            /** Specialties */
+            specialties: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "IDLE" | "ACTIVE" | "RUNNING" | "VERIFYING" | "ERROR" | "PAUSED";
+            /** Tier */
+            tier: string;
+            /** Workload Pct */
+            workload_pct: number;
+        };
+        /** DataSystem */
+        DataSystem: {
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+            /** Usage */
+            usage: string[];
+        };
+        /** DatabaseDiagnostics */
+        DatabaseDiagnostics: {
+            /** Latest Migration Version */
+            latest_migration_version: string | null;
+            /** Migration Count */
+            migration_count: number;
+            pool: components["schemas"]["DatabasePool"];
+            /** Retention Days Default */
+            retention_days_default: number;
+            /** Table Counts */
+            table_counts: {
+                [key: string]: number;
+            };
+        };
+        /** DatabasePool */
+        DatabasePool: {
+            /** Initialized */
+            initialized: boolean;
+            /** Max Size */
+            max_size: number;
+            /** Min Size */
+            min_size: number;
+            /** Pool Available */
+            pool_available?: number;
+            /** Pool Size */
+            pool_size?: number;
+            /** Requests Waiting */
+            requests_waiting?: number;
+        };
+        /**
+         * Decision
+         * @description One line of the activity log.
+         */
+        Decision: {
+            /** Action */
+            action: string;
+            /** Actor */
+            actor: string;
+            /** At */
+            at: string;
             /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
+            detail: {
+                [key: string]: unknown;
+            };
+            /** Hash */
+            hash: string;
+            /** Key Id */
+            key_id: string;
+            /** Prev Hash */
+            prev_hash: string;
+            /** Production Id */
+            production_id: string | null;
+            /** Seq */
+            seq: number;
+        };
+        /**
+         * DecisionCheck
+         * @description Whether the log is whole and unchanged.
+         */
+        DecisionCheck: {
+            /** Checked At */
+            checked_at: string;
+            /** Entries */
+            entries: number;
+            /** Last Hash */
+            last_hash: string | null;
+            /** Last Seq */
+            last_seq: number | null;
+            /** Notes */
+            notes: string[];
+            /** Problems */
+            problems: string[];
+            /**
+             * Seal Id
+             * @description The short name of the key that signs exports.
+             */
+            seal_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "verified" | "not_verified" | "empty";
+        };
+        /** DecisionPage */
+        DecisionPage: {
+            /** Entries */
+            entries: components["schemas"]["Decision"][];
+            /**
+             * Next Before
+             * @description Give it back as `before`.
+             */
+            next_before: number | null;
+        };
+        /** DeletedProduction */
+        DeletedProduction: {
+            /** Deleted */
+            deleted: boolean;
+            /** Production Id */
+            production_id: string;
+        };
+        /**
+         * DiagnosticReport
+         * @description The studio's settings and state for support, without secrets.
+         */
+        DiagnosticReport: {
+            /** Created At */
+            created_at: string;
+            /** Database */
+            database: {
+                [key: string]: unknown;
+            } | null;
+            /** Name */
+            name: string;
+            /** Problems */
+            problems?: string[];
+            /** Providers */
+            providers: {
+                [key: string]: unknown;
+            };
+            /** Python */
+            python: string;
+            /** Settings */
+            settings: {
+                [key: string]: unknown;
+            };
+            /** System */
+            system: string;
+        };
+        /**
+         * Direction
+         * @description The plan made before the script.
+         */
+        Direction: {
+            audience?: components["schemas"]["AudienceAdvice"] | null;
+            /** Brief Digest */
+            brief_digest?: string;
+            /** Models */
+            models?: {
+                [key: string]: string | null;
+            };
+            plan?: components["schemas"]["CreativePlan"] | null;
+            research?: components["schemas"]["Research"] | null;
+            rights_review?: components["schemas"]["RightsReview"] | null;
+            /**
+             * Set Aside
+             * @description Why the script follows the brief alone.
+             */
+            set_aside?: string;
+            style_guide?: components["schemas"]["StyleGuide"] | null;
+        };
+        /** DirectorVerdict */
+        DirectorVerdict: {
+            /** Model */
+            model?: string | null;
+            /** Notes */
+            notes: string[];
+            /** Summary */
+            summary: string;
+            /** Verdict */
+            verdict: string;
+        };
+        /**
+         * Disclosure
+         * @description How to say on a platform that the film is made with AI.
+         */
+        Disclosure: {
+            /** How */
+            how?: string;
+            /** Label */
+            label?: string;
+            /** Platform */
+            platform?: string;
+        };
+        /**
+         * ErrorAnswer
+         * @description The body of every error answer.
+         */
+        ErrorAnswer: {
+            /**
+             * Detail
+             * @description A text, or more about this error. For a 422: the wrong fields.
+             */
+            detail: unknown;
+            error: components["schemas"]["ErrorInfo"];
+        };
+        /**
+         * ErrorInfo
+         * @description What went wrong, for a program and for a person. ``docs/ERROR_CODES.md`` has the codes.
+         */
+        ErrorInfo: {
+            /**
+             * Code
+             * @description Stable. Never changes its meaning.
+             */
+            code: string;
+            /** Message */
+            message: string;
+            /**
+             * Next Step
+             * @description What a person can do about it.
+             */
+            next_step: string;
+            /**
+             * Request Id
+             * @description Finds the request in the logs.
+             */
+            request_id: string;
+        };
+        /**
+         * EstimateReport
+         * @description What a film is expected to cost, from its length or from its shot list.
+         */
+        EstimateReport: {
+            /** Basis */
+            basis?: string;
+            /** Lines */
+            lines?: {
+                [key: string]: number;
+            };
+            /** Planned Shots */
+            planned_shots?: number;
+            /** Runtime S */
+            runtime_s?: number;
+            /** Shots */
+            shots?: number;
+            /** Total Usd */
+            total_usd?: number;
+        };
+        /** EvidenceSource */
+        EvidenceSource: {
+            /** Applicability */
+            applicability: string;
+            /** Last Verified */
+            last_verified: string;
+            /** Organization */
+            organization: string;
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * FinalReview
+         * @description What the Mix Reviewer and the Director made of the newest cut. Advice only.
+         */
+        FinalReview: {
+            /** At */
+            at?: string;
+            director?: components["schemas"]["DirectorVerdict"] | null;
+            /** Master Asset Id */
+            master_asset_id?: string;
+            mix?: components["schemas"]["MixReview"] | null;
+            /** Reason */
+            reason?: string | null;
+            /** Status */
+            status?: ("reviewed" | "not_reviewed") | null;
+        };
+        /** GatewayHealth */
+        GatewayHealth: {
+            /** Auth Mode */
+            auth_mode: string;
+            /** Build */
+            build: string;
+            /** Intake Stream */
+            intake_stream: string;
+            /** Intake Topic */
+            intake_topic: string;
+            /** Oidc Enforce Operator Routes */
+            oidc_enforce_operator_routes: boolean;
+            /** Oidc Operator Role Required */
+            oidc_operator_role_required: string | null;
+            /** Oidc Role Required */
+            oidc_role_required: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Orchestrator Healthy */
+            orchestrator_healthy: boolean;
+            /** Orchestrator Url */
+            orchestrator_url: string;
+            /** Redis Healthy */
+            redis_healthy: boolean;
+            /** Redis Url */
+            redis_url: string;
+            /** Service */
+            service: string;
+            /** State Stream */
+            state_stream: string;
+            /** Version */
+            version: string;
+        };
+        /** GatewayReady */
+        GatewayReady: {
+            /** Build */
+            build: string;
+            /** Database Healthy */
+            database_healthy: boolean;
+            /** Orchestrator Healthy */
+            orchestrator_healthy: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Redis Healthy */
+            redis_healthy: boolean;
+            /** Service */
+            service: string;
+            /** Version */
+            version: string;
+        };
+        /** GuidanceNote */
+        GuidanceNote: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "type" | "style";
+            /** Text */
+            text: string;
+        };
+        /** Ingredient */
+        Ingredient: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Content Digest */
+            content_digest?: string | null;
+            /** Kind */
+            kind?: string | null;
+            /** Model */
+            model?: string;
+            /** Provider */
+            provider?: string;
+            /** Role */
+            role?: string | null;
+            /** Shot Id */
+            shot_id?: string | null;
+            /** Terms Checked On */
+            terms_checked_on?: string;
+            /** Terms Url */
+            terms_url?: string;
+        };
+        /**
+         * InterruptedRun
+         * @description The last run broke off because the studio stopped, and nothing has run since.
+         */
+        InterruptedRun: {
+            /** At */
+            at: string;
+            /** Kind */
+            kind: string;
+            /** Message */
+            message: string;
+            /** Reason */
+            reason: string | null;
+            /** Step */
+            step: string | null;
+        };
+        /** JobRole */
+        JobRole: {
+            /** Primary Function */
+            primary_function: string;
+            /** Scope */
+            scope: string;
+            /** Title */
+            title: string;
         };
         /**
          * KeyChangeBody
@@ -1067,6 +2430,35 @@ export interface components {
              */
             stage: "started" | "finished" | "failed";
         };
+        /** KeyChangeNoted */
+        KeyChangeNoted: {
+            /** Seq */
+            seq: number;
+        };
+        /** LaneActivity */
+        LaneActivity: {
+            /** Dlq Depth */
+            dlq_depth: number | null;
+            /** Dlq Writes Total */
+            dlq_writes_total: number;
+            /** Messages Deduplicated Total */
+            messages_deduplicated_total: number;
+            /** Messages Queued Total */
+            messages_queued_total: number;
+            /** Messages Replayed Total */
+            messages_replayed_total: number;
+        };
+        /** LaneSnapshot */
+        LaneSnapshot: {
+            /** Generated At */
+            generated_at: string;
+            /** Lanes */
+            lanes: {
+                [key: string]: components["schemas"]["LaneActivity"];
+            };
+            /** Redis Ready */
+            redis_ready: boolean;
+        };
         /** LockBody */
         LockBody: {
             /** Cost Cap Usd */
@@ -1074,12 +2466,307 @@ export interface components {
             /** Rights Override Note */
             rights_override_note?: string | null;
         };
+        /** MaintenanceJob */
+        MaintenanceJob: {
+            /** Error */
+            error: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "backup" | "restore" | "restore_test";
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "finished" | "failed";
+        };
+        /**
+         * MasterPart
+         * @description Which part of the film a cutdown, an act master or a trailer holds.
+         */
+        MasterPart: {
+            /** Acts */
+            acts?: number[];
+            /** Duration S */
+            duration_s?: number;
+            /** Key */
+            key?: string;
+            /** Label */
+            label?: string;
+            /** Role */
+            role?: string;
+            /** Shot Ids */
+            shot_ids?: string[];
+            /** Start S */
+            start_s?: number;
+            /** Timestamp */
+            timestamp?: string;
+            /** Title */
+            title?: string;
+        };
+        /** MasterProvenance */
+        MasterProvenance: {
+            manifest: components["schemas"]["ProvenanceManifest"];
+            /** Manifest Sha256 */
+            manifest_sha256: string | null;
+        };
+        /**
+         * Masters
+         * @description Rendered masters, newest first, and the decisions on them.
+         */
+        Masters: {
+            final_review: components["schemas"]["FinalReview"] | null;
+            /** Masters */
+            masters: components["schemas"]["Asset"][];
+            /** Production Id */
+            production_id: string;
+            render: components["schemas"]["RenderReport"];
+            /** Reviews */
+            reviews: components["schemas"]["ReviewEntry"][];
+            /** Status */
+            status: string;
+            thumbnail: components["schemas"]["Asset"] | null;
+        };
+        /** Measurements */
+        Measurements: {
+            /** Chapters */
+            chapters?: components["schemas"]["Chapter"][];
+            /** Duration S */
+            duration_s?: number | null;
+            /** Fps */
+            fps?: number | null;
+            /** Has Audio */
+            has_audio?: boolean;
+            /** Height */
+            height?: number | null;
+            /** Integrated Lufs */
+            integrated_lufs?: number | null;
+            /** Tags */
+            tags?: {
+                [key: string]: unknown;
+            };
+            /** True Peak Db */
+            true_peak_db?: number | null;
+            /** Width */
+            width?: number | null;
+        };
+        /** MediaCleanupChoice */
+        MediaCleanupChoice: {
+            /** Days */
+            days: number;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** MediaCleanupPreview */
+        MediaCleanupPreview: {
+            /** Bytes */
+            bytes: number;
+            /** Days */
+            days: number;
+            /** Files */
+            files: number;
+            /** Films */
+            films: components["schemas"]["CleanupFilm"][];
+            /** Problems */
+            problems: string[];
+        };
         /** MediaCleanupRequest */
         MediaCleanupRequest: {
             /** Days */
             days: number;
             /** Enabled */
             enabled: boolean;
+        };
+        /** MixReview */
+        MixReview: {
+            /** Heard */
+            heard?: boolean;
+            /** Model */
+            model?: string | null;
+            /** Notes */
+            notes: string[];
+            /** Scores */
+            scores: {
+                [key: string]: number | null;
+            };
+        };
+        /** ModelChoice */
+        ModelChoice: {
+            /** Fallback Model */
+            fallback_model?: string | null;
+            /** Fallback Provider */
+            fallback_provider?: string | null;
+            /** Mode */
+            mode?: string;
+            /** Model */
+            model?: string;
+            /** Profile */
+            profile?: string;
+            /** Provider */
+            provider?: string;
+            /** Rank */
+            rank?: string;
+            /** Reason */
+            reason?: string;
+            /** Thinking Level */
+            thinking_level?: string | null;
+        };
+        /** ModelRouting */
+        ModelRouting: {
+            /** Fallback Model */
+            fallback_model?: string | null;
+            /** Fallback Provider */
+            fallback_provider?: string | null;
+            /** Mode */
+            mode?: string;
+            /** Model */
+            model?: string;
+            /** Provider */
+            provider?: string;
+            /** Thinking Level */
+            thinking_level?: string | null;
+        };
+        /** NarrationReport */
+        NarrationReport: {
+            /** Lines Existing */
+            lines_existing?: number | null;
+            /** Lines Made */
+            lines_made?: number | null;
+            /** Lines Planned */
+            lines_planned?: number;
+            /** Long Lines */
+            long_lines?: unknown[] | null;
+            /** Problems */
+            problems?: unknown[] | null;
+            /** Spent Usd */
+            spent_usd?: number;
+            /** Status */
+            status?: string;
+            /** Voice */
+            voice?: string | null;
+        };
+        /** NotPossible */
+        NotPossible: {
+            /** Note */
+            note: string;
+            /** Reason */
+            reason: string;
+        };
+        /** OpenPoint */
+        OpenPoint: {
+            /** By */
+            by: string;
+            /** Note */
+            note: string;
+        };
+        /** OperationsSummary */
+        OperationsSummary: {
+            database_diagnostics: components["schemas"]["DatabaseDiagnostics"] | null;
+            /** Generated At */
+            generated_at: string;
+            /** @description Null while the protocol bus is away. */
+            lane_activity: components["schemas"]["LaneSnapshot"] | null;
+            /** Production Status Counts */
+            production_status_counts: {
+                [key: string]: number;
+            };
+            runtime: components["schemas"]["SummaryRuntime"];
+            /**
+             * Waiting Production Ids
+             * @description They wait for a decision or a screening.
+             */
+            waiting_production_ids: string[];
+        };
+        /** OutlinePart */
+        OutlinePart: {
+            /** Act */
+            act?: string;
+            /** Act Number */
+            act_number?: number;
+            /** Runtime S */
+            runtime_s?: number;
+            /** Summary */
+            summary?: string;
+            /** Title */
+            title?: string;
+        };
+        /**
+         * PersonaProfile
+         * @description What a role is asked to be and to do.
+         */
+        PersonaProfile: {
+            api_configuration: components["schemas"]["ApiConfiguration"];
+            /** Avoid */
+            avoid: string[];
+            /** Education Certifications */
+            education_certifications: string[];
+            /** Evidence Sources */
+            evidence_sources: components["schemas"]["EvidenceSource"][];
+            job_role: components["schemas"]["JobRole"];
+            /** Master Instruction */
+            master_instruction: string;
+            /** Methods Procedures */
+            methods_procedures: string[];
+            /** Project Guidance */
+            project_guidance: components["schemas"]["GuidanceNote"][];
+            protocol: components["schemas"]["PersonaProtocol"];
+            /** Quality Standards */
+            quality_standards: string[];
+            /** Standards Alignment */
+            standards_alignment: components["schemas"]["Standard"][];
+            /** Tools */
+            tools: string[];
+            /** Traits Skills */
+            traits_skills: string[];
+        };
+        /** PersonaProtocol */
+        PersonaProtocol: {
+            /** Message Format */
+            message_format: string;
+            /** Primary Code */
+            primary_code: string;
+            /** Primary Name */
+            primary_name: string;
+            /** Primary Purpose */
+            primary_purpose: string;
+            /** Supported Codes */
+            supported_codes: string[];
+            /** Supported Names */
+            supported_names: string[];
+        };
+        /**
+         * PipelineReport
+         * @description Where the last production run ended, with the outcome of each step.
+         */
+        PipelineReport: {
+            /** Error */
+            error?: string;
+            final_review?: components["schemas"]["FinalReview"];
+            /** Finished At */
+            finished_at?: string;
+            narration?: components["schemas"]["NarrationReport"];
+            qc?: components["schemas"]["QcReport"];
+            render?: components["schemas"]["RenderReport"];
+            shoot?: components["schemas"]["ShootReport"];
+            sound?: components["schemas"]["SoundReport"];
+            /** Status */
+            status?: string;
+            /** Thumbnail */
+            thumbnail?: unknown;
+        };
+        /** PlanBeat */
+        PlanBeat: {
+            /** Purpose */
+            purpose: string;
+            /** Share */
+            share?: number;
+            /** Title */
+            title: string;
         };
         /** ProduceBody */
         ProduceBody: {
@@ -1109,6 +2796,661 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** ProducerConversation */
+        ProducerConversation: {
+            /** Chat */
+            chat?: components["schemas"]["ChatLine"][];
+            estimate?: components["schemas"]["EstimateReport"] | null;
+            /** Issues */
+            issues?: string[];
+            /** Questions */
+            questions?: components["schemas"]["ProducerQuestion"][];
+            /** Reply */
+            reply?: string;
+            /**
+             * Source
+             * @description `fallback` when no language model answered.
+             */
+            source?: string;
+        };
+        /**
+         * ProducerQuestion
+         * @description A decision the Producer asks for.
+         */
+        ProducerQuestion: {
+            /** Id */
+            id: string;
+            /** Impact */
+            impact?: string;
+            /** Options */
+            options?: string[];
+            /** Question */
+            question: string;
+            /** Recommended Default */
+            recommended_default?: string | null;
+        };
+        /** ProducerTurn */
+        ProducerTurn: {
+            /** Brief */
+            brief: {
+                [key: string]: unknown;
+            };
+            /** Brief Issues */
+            brief_issues: string[];
+            estimate: components["schemas"]["EstimateReport"] | null;
+            /** Production Id */
+            production_id: string;
+            /** Questions */
+            questions: components["schemas"]["ProducerQuestion"][];
+            /** Reply */
+            reply: string;
+            /** Source */
+            source: string;
+        };
+        /**
+         * Production
+         * @description A production with its brief and everything the studio stored about it.
+         */
+        Production: {
+            /**
+             * Brief
+             * @description The brief as far as it is decided.
+             */
+            brief: {
+                [key: string]: unknown;
+            };
+            /** Brief Locked At */
+            brief_locked_at: string | null;
+            /** Cost Actual Usd */
+            cost_actual_usd: number;
+            /** Cost Cap Usd */
+            cost_cap_usd: number | null;
+            /** Cost Estimate Usd */
+            cost_estimate_usd: number | null;
+            /** Cost Remaining Usd */
+            cost_remaining_usd: number | null;
+            /** Created At */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            metadata: components["schemas"]["ProductionMetadata"];
+            /** Mission Id */
+            mission_id: string | null;
+            /** Production Id */
+            production_id: string;
+            /** Project Id */
+            project_id: string | null;
+            /**
+             * Status
+             * @description `draft`, `brief_locked`, `in_production`, `in_review`, `delivered` or `cancelled`.
+             */
+            status: string;
+            /** Target Runtime S */
+            target_runtime_s: number | null;
+            /** Tier */
+            tier: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * ProductionDetail
+         * @description A production with its scenes and what is running on it.
+         */
+        ProductionDetail: {
+            /**
+             * Brief
+             * @description The brief as far as it is decided.
+             */
+            brief: {
+                [key: string]: unknown;
+            };
+            /** Brief Locked At */
+            brief_locked_at: string | null;
+            /** Cost Actual Usd */
+            cost_actual_usd: number;
+            /** Cost Cap Usd */
+            cost_cap_usd: number | null;
+            /** Cost Estimate Usd */
+            cost_estimate_usd: number | null;
+            /** Cost Remaining Usd */
+            cost_remaining_usd: number | null;
+            /** Created At */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            interrupted_run: components["schemas"]["InterruptedRun"] | null;
+            metadata: components["schemas"]["ProductionMetadata"];
+            /** Mission Id */
+            mission_id: string | null;
+            /** Production Id */
+            production_id: string;
+            /** Project Id */
+            project_id: string | null;
+            running_job: components["schemas"]["RunningJob"] | null;
+            /** Scenes */
+            scenes: components["schemas"]["Scene"][];
+            /**
+             * Status
+             * @description `draft`, `brief_locked`, `in_production`, `in_review`, `delivered` or `cancelled`.
+             */
+            status: string;
+            /** @description Why the last slow step did not get to its end. */
+            step_problem: components["schemas"]["StepProblem"] | null;
+            stopped_run: components["schemas"]["StoppedRun"] | null;
+            /** Target Runtime S */
+            target_runtime_s: number | null;
+            /** Tier */
+            tier: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * ProductionEntry
+         * @description A production in a list. With ``summary`` it has no brief and no reports.
+         */
+        ProductionEntry: {
+            /** Brief */
+            brief?: {
+                [key: string]: unknown;
+            };
+            /** Brief Locked At */
+            brief_locked_at?: string | null;
+            /** Cost Actual Usd */
+            cost_actual_usd: number;
+            /** Cost Cap Usd */
+            cost_cap_usd: number | null;
+            /** Cost Estimate Usd */
+            cost_estimate_usd?: number | null;
+            /** Cost Remaining Usd */
+            cost_remaining_usd?: number | null;
+            /** Created At */
+            created_at: string;
+            /** Created By */
+            created_by?: string;
+            /** Days Left */
+            days_left?: number | null;
+            /** Deleted At */
+            deleted_at?: string;
+            /** Deleted By */
+            deleted_by?: string | null;
+            metadata?: components["schemas"]["ProductionMetadata"];
+            /** Mission Id */
+            mission_id?: string | null;
+            /** Production Id */
+            production_id: string;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Removed After
+             * @description Only in the trash: when it goes for good.
+             */
+            removed_after?: string | null;
+            /** Run Status */
+            run_status?: string | null;
+            /** Sample */
+            sample?: boolean;
+            /**
+             * Status
+             * @description `draft`, `brief_locked`, `in_production`, `in_review`, `delivered` or `cancelled`.
+             */
+            status: string;
+            /** Target Runtime S */
+            target_runtime_s: number | null;
+            /** Tier */
+            tier: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * ProductionMetadata
+         * @description What the steps of a production stored about it. More may be here than is described.
+         */
+        ProductionMetadata: {
+            /** Act Reviews */
+            act_reviews?: components["schemas"]["ReviewEntry"][];
+            /** Agreed Changes */
+            agreed_changes?: unknown[];
+            /** Brief Locked By */
+            brief_locked_by?: string;
+            changes?: components["schemas"]["ChangePlan"];
+            cost_hold?: components["schemas"]["CostHold"] | null;
+            direction?: components["schemas"]["Direction"];
+            /** Estimate Approval */
+            estimate_approval?: {
+                [key: string]: unknown;
+            };
+            estimate_at_lock?: components["schemas"]["EstimateReport"];
+            final_review?: components["schemas"]["FinalReview"];
+            /** Look Changes */
+            look_changes?: {
+                [key: string]: unknown;
+            };
+            narration?: components["schemas"]["NarrationReport"];
+            /** Notes Handled Through */
+            notes_handled_through?: string;
+            pipeline?: components["schemas"]["PipelineReport"];
+            producer?: components["schemas"]["ProducerConversation"];
+            qc?: components["schemas"]["QcReport"];
+            render?: components["schemas"]["RenderReport"];
+            /** Reviews */
+            reviews?: components["schemas"]["ReviewEntry"][];
+            /** Rights Override */
+            rights_override?: {
+                [key: string]: unknown;
+            };
+            rights_review?: components["schemas"]["RightsReview"];
+            /** Sample */
+            sample?: boolean;
+            script?: components["schemas"]["ScriptReport"];
+            shoot?: components["schemas"]["ShootReport"];
+            sound?: components["schemas"]["SoundReport"];
+        };
+        /** ProductionPage */
+        ProductionPage: {
+            /**
+             * Count
+             * @description How many are on this page.
+             */
+            count: number;
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Productions */
+            productions: components["schemas"]["ProductionEntry"][];
+            /**
+             * Status Counts
+             * @description Every production by its status, whatever is asked.
+             */
+            status_counts: {
+                [key: string]: number;
+            };
+            /**
+             * Total
+             * @description How many match in all.
+             */
+            total: number;
+            /** Trash Days */
+            trash_days?: number | null;
+        };
+        /** Provenance */
+        Provenance: {
+            /** Ai Generated */
+            ai_generated?: boolean;
+            /** C2Pa */
+            c2pa?: {
+                [key: string]: unknown;
+            };
+            /** C2Pa Signed */
+            c2pa_signed?: boolean;
+            disclosure?: components["schemas"]["Disclosure"];
+            /** Embedded Tags */
+            embedded_tags?: {
+                [key: string]: string;
+            };
+            /** Generated At */
+            generated_at?: string;
+            /** Ingredients */
+            ingredients?: components["schemas"]["Ingredient"][];
+            /** Manifest Sha256 */
+            manifest_sha256?: string;
+            /** Manifest Uri */
+            manifest_uri?: string;
+            /** Model */
+            model?: string;
+            /** Prompt Sha256 */
+            prompt_sha256?: string;
+            /** Provider */
+            provider?: string;
+            /** Terms Checked On */
+            terms_checked_on?: string;
+            /** Terms Url */
+            terms_url?: string;
+        };
+        /** ProvenanceManifest */
+        ProvenanceManifest: {
+            /** Ai Generated */
+            ai_generated?: boolean;
+            /** C2Pa */
+            c2pa?: {
+                [key: string]: unknown;
+            };
+            /** C2Pa Signed */
+            c2pa_signed?: boolean;
+            /** Claim Generator */
+            claim_generator?: string;
+            /** Contains Real Footage */
+            contains_real_footage?: boolean;
+            /** Created At */
+            created_at?: string;
+            disclosure?: components["schemas"]["Disclosure"];
+            /** Embedded Tags */
+            embedded_tags?: {
+                [key: string]: string;
+            };
+            /** Ingredients */
+            ingredients?: components["schemas"]["Ingredient"][];
+            /** Ingredients Sha256 */
+            ingredients_sha256?: string;
+            /** Master Sha256 */
+            master_sha256?: string;
+            /** Platform */
+            platform?: string;
+            /** Production Id */
+            production_id?: string;
+            /** Sample */
+            sample?: boolean;
+            /** Spec */
+            spec?: string;
+            /** Title */
+            title?: string;
+        };
+        /** ProviderState */
+        ProviderState: {
+            /** Default */
+            default?: boolean;
+            /** Key In Environment */
+            key_in_environment?: boolean;
+            /** Model */
+            model?: string;
+            /** Needs */
+            needs?: string;
+            /** Provider */
+            provider?: string;
+            terms?: components["schemas"]["Terms"];
+        };
+        /**
+         * Providers
+         * @description The media providers with their models, prices and terms.
+         */
+        Providers: {
+            /** Compare Takes */
+            compare_takes: string;
+            /** Key In Environment */
+            key_in_environment: boolean;
+            /**
+             * Model Warnings
+             * @description Settings that name a model its provider shut down.
+             */
+            model_warnings: string[];
+            /** Models */
+            models: {
+                [key: string]: string;
+            };
+            /** Provider */
+            provider: string;
+            /** Rates */
+            rates: {
+                [key: string]: number;
+            };
+            sfx_provider: components["schemas"]["ProviderState"] | null;
+            storage_policy: components["schemas"]["StoragePolicy"];
+            terms: components["schemas"]["Terms"];
+            /** Unconfigured Kinds */
+            unconfigured_kinds: string[];
+            /** Video Providers */
+            video_providers: components["schemas"]["ProviderState"][];
+            /** Video Routes */
+            video_routes: {
+                [key: string]: string;
+            };
+            /** Video Terms */
+            video_terms: {
+                [key: string]: components["schemas"]["Terms"];
+            };
+        };
+        /** PruneResult */
+        PruneResult: {
+            /** Generated At */
+            generated_at: string;
+            /** Retention Days */
+            retention_days: number;
+            /** Tables */
+            tables: components["schemas"]["PrunedTable"][];
+            /** Total Rows Deleted */
+            total_rows_deleted: number;
+        };
+        /** PrunedTable */
+        PrunedTable: {
+            /** Rows Deleted */
+            rows_deleted: number;
+            /** Table Name */
+            table_name: string;
+        };
+        /** PurgedFile */
+        PurgedFile: {
+            /** Asset Id */
+            asset_id: string;
+            /** Bytes */
+            bytes: number;
+            /** Delete Object */
+            delete_object: boolean;
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string;
+            /** Role */
+            role: string;
+            /** Shot Id */
+            shot_id: string | null;
+            /** Uri */
+            uri: string;
+        };
+        /** QcReport */
+        QcReport: {
+            /** Averages */
+            averages?: {
+                [key: string]: number | null;
+            } | null;
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            } | null;
+            /** Decisions */
+            decisions?: components["schemas"]["ShootDecision"][] | null;
+            /** Error */
+            error?: string;
+            /** Model Comparisons */
+            model_comparisons?: unknown[];
+            /** Model Wins */
+            model_wins?: {
+                [key: string]: unknown;
+            };
+            /** Redo Shoots */
+            redo_shoots?: unknown[];
+            /** Redos */
+            redos?: {
+                [key: string]: number;
+            } | null;
+            /** Reviewed At */
+            reviewed_at?: string;
+            /** Reviews */
+            reviews?: components["schemas"]["QcReview"][];
+            /** Shots */
+            shots?: number;
+            /** Status */
+            status?: string;
+        };
+        /** QcReview */
+        QcReview: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** At */
+            at?: string;
+            /** Fix */
+            fix?: string;
+            /** Has Audio */
+            has_audio?: boolean | null;
+            /** Issues */
+            issues?: string[];
+            /** Model */
+            model?: string | null;
+            /** Overall */
+            overall?: number | null;
+            /** Scores */
+            scores?: {
+                [key: string]: number | null;
+            };
+            /** Shot Id */
+            shot_id?: string;
+            /** Verdict */
+            verdict?: string;
+        };
+        /** ReferenceHit */
+        ReferenceHit: {
+            /** Asset Id */
+            asset_id: string;
+            /** Created At */
+            created_at: string;
+            /** Production Id */
+            production_id: string;
+            /** Production Title */
+            production_title: string;
+            /** Score */
+            score: number | null;
+            /** Series */
+            series: string;
+            /** Subject */
+            subject: string | null;
+            /** Uri */
+            uri: string;
+        };
+        /** ReferenceResults */
+        ReferenceResults: {
+            /** Query */
+            query: string;
+            /** Results */
+            results: components["schemas"]["ReferenceHit"][];
+            /** Series */
+            series: string;
+        };
+        /** RenderReport */
+        RenderReport: {
+            /** Acts */
+            acts?: components["schemas"]["RenderedAct"][];
+            /** Chapter Issues */
+            chapter_issues?: string[];
+            /** Chapter Lines */
+            chapter_lines?: string;
+            /** Chapters */
+            chapters?: components["schemas"]["Chapter"][];
+            /** Cutdowns */
+            cutdowns?: components["schemas"]["RenderedMaster"][];
+            /** Duration S */
+            duration_s?: number;
+            /** Error */
+            error?: string;
+            /** Gaps */
+            gaps?: string[];
+            /** Masters */
+            masters?: components["schemas"]["RenderedMaster"][];
+            /** Rendered At */
+            rendered_at?: string;
+            /** Status */
+            status?: string;
+            /** Stills */
+            stills?: string[];
+            trailer?: components["schemas"]["RenderedTrailer"] | null;
+        };
+        /** RenderedAct */
+        RenderedAct: {
+            /** Duration S */
+            duration_s?: number;
+            master?: components["schemas"]["RenderedMaster"] | null;
+            /** Number */
+            number?: number;
+            /** Role */
+            role?: string;
+            /** Shot Ids */
+            shot_ids?: string[];
+            /** Start S */
+            start_s: number;
+            /** Timestamp */
+            timestamp?: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * RenderedMaster
+         * @description A finished cut as the render reports it.
+         */
+        RenderedMaster: {
+            /** Act */
+            act?: number;
+            /** Aspect Ratio */
+            aspect_ratio?: string;
+            /** Asset Id */
+            asset_id?: string;
+            /** Duration S */
+            duration_s?: number;
+            /** Integrated Lufs */
+            integrated_lufs?: number | null;
+            /** Issues */
+            issues?: string[];
+            /** Label */
+            label?: string;
+            /** Passed */
+            passed?: boolean;
+            /** Platform */
+            platform?: string;
+            /** Role */
+            role?: string;
+            /** Title */
+            title?: string;
+        };
+        /** RenderedTrailer */
+        RenderedTrailer: {
+            /** Act */
+            act?: number;
+            /** Acts */
+            acts?: number[];
+            /** Aspect Ratio */
+            aspect_ratio?: string;
+            /** Asset Id */
+            asset_id?: string;
+            /** Duration S */
+            duration_s?: number;
+            /** Integrated Lufs */
+            integrated_lufs?: number | null;
+            /** Issues */
+            issues?: string[];
+            /** Key */
+            key?: string;
+            /** Label */
+            label?: string;
+            /** Passed */
+            passed?: boolean;
+            /** Platform */
+            platform?: string;
+            /** Role */
+            role?: string;
+            /** Shot Ids */
+            shot_ids?: string[];
+            /** Title */
+            title?: string;
+        };
+        /** Research */
+        Research: {
+            /** Cautions */
+            cautions?: string[];
+            /** Facts */
+            facts: components["schemas"]["ResearchFact"][];
+            /** Searched */
+            searched?: boolean;
+            /** Sources */
+            sources?: unknown[];
+        };
+        /** ResearchFact */
+        ResearchFact: {
+            /** Fact */
+            fact: string;
+            /** Source */
+            source?: string;
+        };
         /** RestoreRequest */
         RestoreRequest: {
             /** Name */
@@ -1126,6 +3468,627 @@ export interface components {
              */
             notes: string;
         };
+        /**
+         * ReviewEntry
+         * @description One decision at a screening.
+         */
+        ReviewEntry: {
+            /** Act */
+            act?: number;
+            /**
+             * At
+             * @description Early versions did not note it.
+             */
+            at?: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "changes";
+            /** Master Asset Id */
+            master_asset_id?: string | null;
+            /** Notes */
+            notes: string;
+            /** Reviewer */
+            reviewer?: string;
+        };
+        /** ReviewedProduction */
+        ReviewedProduction: {
+            /** Acts */
+            acts: components["schemas"]["ActScreening"][];
+            /**
+             * Brief
+             * @description The brief as far as it is decided.
+             */
+            brief: {
+                [key: string]: unknown;
+            };
+            /** Brief Locked At */
+            brief_locked_at: string | null;
+            /** Cost Actual Usd */
+            cost_actual_usd: number;
+            /** Cost Cap Usd */
+            cost_cap_usd: number | null;
+            /** Cost Estimate Usd */
+            cost_estimate_usd: number | null;
+            /** Cost Remaining Usd */
+            cost_remaining_usd: number | null;
+            /** Created At */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            metadata: components["schemas"]["ProductionMetadata"];
+            /** Mission Id */
+            mission_id: string | null;
+            /** Production Id */
+            production_id: string;
+            /** Project Id */
+            project_id: string | null;
+            /**
+             * Status
+             * @description `draft`, `brief_locked`, `in_production`, `in_review`, `delivered` or `cancelled`.
+             */
+            status: string;
+            /** Target Runtime S */
+            target_runtime_s: number | null;
+            /** Tier */
+            tier: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** RightsFlag */
+        RightsFlag: {
+            /** Kind */
+            kind?: string;
+            /** Name */
+            name?: string;
+            /** Reason */
+            reason?: string;
+        };
+        /**
+         * RightsReview
+         * @description Legal's verdict on one exact text.
+         */
+        RightsReview: {
+            /** Checked By */
+            checked_by?: string;
+            /** Clear */
+            clear?: boolean;
+            /** Digest */
+            digest?: string;
+            /** Flags */
+            flags?: components["schemas"]["RightsFlag"][];
+            /** Model */
+            model?: string | null;
+            /** Phrase Flags */
+            phrase_flags?: string[];
+        };
+        /** RightsVerdict */
+        RightsVerdict: {
+            /** Checked By */
+            checked_by: string;
+            /** Clear */
+            clear: boolean;
+            /** Digest */
+            digest: string;
+            /** Flags */
+            flags: components["schemas"]["RightsFlag"][];
+            /** Model */
+            model: string | null;
+            /** Phrase Flags */
+            phrase_flags: string[];
+            /** Production Id */
+            production_id: string;
+        };
+        /**
+         * RunStarted
+         * @description Work that goes on in the background.
+         */
+        RunStarted: {
+            /** Production Id */
+            production_id: string;
+            /** Running */
+            running: boolean;
+            /** Status */
+            status: string;
+        };
+        /**
+         * RunState
+         * @description Where the studio's run stands: the last reports of its steps.
+         */
+        RunState: {
+            /**
+             * Notes Waiting
+             * @description Nobody has agreed yet to what the notes change.
+             */
+            notes_waiting: boolean;
+            pipeline: components["schemas"]["PipelineReport"];
+            /** Production Id */
+            production_id: string;
+            qc: components["schemas"]["QcReport"];
+            render: components["schemas"]["RenderReport"];
+            /** Running */
+            running: boolean;
+            /** Status */
+            status: string;
+        };
+        /** RunningJob */
+        RunningJob: {
+            asked: components["schemas"]["Asked"];
+            /** Kind */
+            kind: string;
+            /** Started At */
+            started_at: string;
+            /**
+             * Step
+             * @description In words that fit after `while`.
+             */
+            step: string | null;
+            /** Stop Now */
+            stop_now: boolean;
+            /** Stop Requested At */
+            stop_requested_at: string | null;
+            /**
+             * Waiting For
+             * @description While stopping: jobs still at a provider.
+             */
+            waiting_for: number;
+        };
+        /** RuntimeState */
+        RuntimeState: {
+            /** Db Ready */
+            db_ready: boolean;
+            /** Object Storage Ready */
+            object_storage_ready: boolean | null;
+            /** Protocol Ready */
+            protocol_ready: boolean;
+            /** Redis Ready */
+            redis_ready: boolean;
+        };
+        /** Scene */
+        Scene: {
+            /** Act */
+            act: string;
+            /** Chapter */
+            chapter: string;
+            /** Id */
+            id: string;
+            /** Ordinal */
+            ordinal: number;
+            /** Shots */
+            shots: components["schemas"]["Shot"][];
+            /** Summary */
+            summary: string | null;
+            /** Title */
+            title: string;
+        };
+        /** ScriptAct */
+        ScriptAct: {
+            /** Runtime S */
+            runtime_s?: number;
+            /** Sequences */
+            sequences?: components["schemas"]["OutlinePart"][];
+            /** Summary */
+            summary?: string;
+            /** Title */
+            title?: string;
+        };
+        /**
+         * ScriptOutcome
+         * @description What the Story department made: a stored shot plan, or why there is none.
+         */
+        ScriptOutcome: {
+            /** Acts */
+            acts?: components["schemas"]["ScriptAct"][];
+            /** Brief Digest */
+            brief_digest: string;
+            cost_hold?: components["schemas"]["CostHold"] | null;
+            /** Draft */
+            draft?: unknown[];
+            /** Drafts */
+            drafts: number;
+            estimate?: components["schemas"]["EstimateReport"];
+            /** Fact Check */
+            fact_check?: unknown;
+            /** History */
+            history: components["schemas"]["ScriptReview"][];
+            /** Outline */
+            outline?: components["schemas"]["OutlinePart"][];
+            /** Outline Source */
+            outline_source?: string;
+            plan?: components["schemas"]["ShotPlanStored"];
+            /** Production Id */
+            production_id: string;
+            review: components["schemas"]["ScriptReview"];
+            rights_review?: components["schemas"]["RightsReview"];
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @description `ready`, `needs_approval`, `needs_revision` or `rights_blocked`.
+             */
+            status: string;
+            /** Storyboard */
+            storyboard?: components["schemas"]["StoryboardFrame"][];
+            /** Writer Model */
+            writer_model: string | null;
+        };
+        /** ScriptReport */
+        ScriptReport: {
+            /** Acts */
+            acts?: components["schemas"]["ScriptAct"][];
+            /** Brief Digest */
+            brief_digest?: string;
+            /**
+             * Draft
+             * @description The scenes that were not taken over, when it is not ready.
+             */
+            draft?: unknown[];
+            /** Drafts */
+            drafts?: number;
+            estimate?: components["schemas"]["EstimateReport"];
+            /** Fact Check */
+            fact_check?: unknown;
+            /** History */
+            history?: components["schemas"]["ScriptReview"][];
+            /** Outline */
+            outline?: components["schemas"]["OutlinePart"][];
+            /** Outline Source */
+            outline_source?: string;
+            review?: components["schemas"]["ScriptReview"];
+            rights_review?: components["schemas"]["RightsReview"];
+            /** Source */
+            source?: string;
+            /**
+             * Status
+             * @description `ready`, `needs_approval`, `needs_revision` or `rights_blocked`.
+             */
+            status?: string;
+            /** Storyboard */
+            storyboard?: components["schemas"]["StoryboardFrame"][];
+            /** Writer Model */
+            writer_model?: string | null;
+        };
+        /** ScriptReview */
+        ScriptReview: {
+            /** Approved */
+            approved?: boolean;
+            /** Checked By */
+            checked_by?: string;
+            /** Draft */
+            draft?: number;
+            /** Model */
+            model?: string | null;
+            /** Notes */
+            notes?: string[];
+            /** Source */
+            source?: string;
+        };
+        /** ServiceName */
+        ServiceName: {
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * SettingsProblem
+         * @description A setting that is not used as it was written.
+         */
+        SettingsProblem: {
+            /** Name */
+            name: string;
+            /** Problem */
+            problem: string;
+            /** Services */
+            services: string[];
+            /** Used */
+            used: string;
+            /** Value */
+            value: string | null;
+        };
+        /**
+         * SettingsReport
+         * @description The state of the settings.
+         */
+        SettingsReport: {
+            /** Environment */
+            environment: string;
+            /** Problems */
+            problems: components["schemas"]["SettingsProblem"][];
+            /** Strict */
+            strict: boolean;
+            /** Switches */
+            switches: components["schemas"]["SettingsSwitch"][];
+        };
+        /**
+         * SettingsSwitch
+         * @description One temporary switch.
+         */
+        SettingsSwitch: {
+            /** Default */
+            default: boolean;
+            /** Ends */
+            ends: string;
+            /** Name */
+            name: string;
+            /** On */
+            on: boolean;
+            /** Owner */
+            owner: string;
+            /** Purpose */
+            purpose: string;
+        };
+        /**
+         * ShootDecision
+         * @description Something that waits for a person: a rejected or missing picture, or a refused shot.
+         */
+        ShootDecision: {
+            /** Art Review */
+            art_review?: boolean;
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Issues */
+            issues?: string[];
+            /** Missing */
+            missing?: boolean;
+            /** Reason */
+            reason?: string;
+            /** Reference */
+            reference?: string;
+            /**
+             * Remake
+             * @description The stored picture is gone.
+             */
+            remake?: boolean;
+            /** Shot Id */
+            shot_id?: string;
+        };
+        /** ShootReport */
+        ShootReport: {
+            /** Decisions */
+            decisions?: components["schemas"]["ShootDecision"][] | null;
+            /** Error */
+            error?: string;
+            /** Failures */
+            failures?: unknown[];
+            /** Finished At */
+            finished_at?: string;
+            /** References Existing */
+            references_existing?: number;
+            /** References Made */
+            references_made?: number;
+            /** References Redone */
+            references_redone?: number;
+            /** References Reused */
+            references_reused?: number;
+            /** Shots Compared */
+            shots_compared?: number;
+            /** Shots Generated */
+            shots_generated?: number;
+            /** Shots Skipped */
+            shots_skipped?: number;
+            /** Spent Usd */
+            spent_usd?: number;
+            /** Status */
+            status?: string;
+            /** Stop Reason */
+            stop_reason?: string | null;
+            /** Takes */
+            takes?: number;
+            /** Takes By Provider */
+            takes_by_provider?: {
+                [key: string]: number;
+            };
+        };
+        /** Shot */
+        Shot: {
+            /** Camera */
+            camera: string | null;
+            /** Characters */
+            characters: string[];
+            /** Created At */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Dialogue */
+            dialogue: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Id */
+            id: string;
+            /** Location */
+            location: string | null;
+            metadata: components["schemas"]["ShotMetadata"];
+            /**
+             * Narration
+             * @description Spoken by the narrator over this shot.
+             */
+            narration: string;
+            /** Ordinal */
+            ordinal: number;
+            /** Scene Id */
+            scene_id: string;
+            /** Selected Take Id */
+            selected_take_id: string | null;
+            /** Status */
+            status: string;
+            /** Style */
+            style: string | null;
+            /** Updated At */
+            updated_at: string;
+            /** Vfx */
+            vfx: boolean;
+        };
+        /** ShotMetadata */
+        ShotMetadata: {
+            /** Left Out */
+            left_out?: boolean;
+            /** Narration */
+            narration?: string;
+            qc?: components["schemas"]["QcReview"];
+            /** Qc Feedback */
+            qc_feedback?: string;
+            /** Qc Redos */
+            qc_redos?: number;
+            /** Revisions */
+            revisions?: unknown[];
+            route?: components["schemas"]["ShotRoute"];
+        };
+        /** ShotPlanStored */
+        ShotPlanStored: {
+            /** Production Id */
+            production_id: string;
+            /** Runtime S */
+            runtime_s: number;
+            /** Scene Count */
+            scene_count: number;
+            /** Shot Count */
+            shot_count: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * ShotRoute
+         * @description Which video model films a shot, and why.
+         */
+        ShotRoute: {
+            /** Alternate */
+            alternate?: string | null;
+            /** Provider */
+            provider?: string;
+            /** Reason */
+            reason?: string;
+            /** Shot Id */
+            shot_id?: string;
+            /** Shot Type */
+            shot_type?: string;
+            /** Specialist Id */
+            specialist_id?: string;
+        };
+        /** SoundReport */
+        SoundReport: {
+            /** Effects Existing */
+            effects_existing?: number | null;
+            /** Effects Made */
+            effects_made?: number | null;
+            /** Problems */
+            problems?: unknown[] | null;
+            /** Score */
+            score?: string | null;
+            /** Skipped */
+            skipped?: string[] | null;
+            /** Spent Usd */
+            spent_usd?: number;
+        };
+        /**
+         * Spend
+         * @description This month's settled and reserved spending against the monthly cap.
+         */
+        Spend: {
+            /** Monthly Cap Usd */
+            monthly_cap_usd: number | null;
+            /** Open Jobs */
+            open_jobs: number;
+            /** Period */
+            period: string;
+            /** Remaining Usd */
+            remaining_usd: number | null;
+            /** Reserved Usd */
+            reserved_usd: number;
+            /** Settled Jobs */
+            settled_jobs: number;
+            /** Settled Usd */
+            settled_usd: number;
+        };
+        /** Standard */
+        Standard: {
+            /** Focus Areas */
+            focus_areas: string[];
+            /** Framework */
+            framework: string;
+            /** Role Mapping */
+            role_mapping: string;
+            /** Standard Id */
+            standard_id: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * StatusSheet
+         * @description What the crew reads before each job.
+         */
+        StatusSheet: {
+            /** Decided */
+            decided: string[];
+            /** Done */
+            done: string[];
+            /** Next */
+            next: string[];
+            /** Open */
+            open: components["schemas"]["OpenPoint"][];
+            /** Production Id */
+            production_id: string;
+            /** Stage */
+            stage: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * StepProblem
+         * @description The last slow step did not get to its end, and nothing has run since.
+         */
+        StepProblem: {
+            asked: components["schemas"]["Asked"];
+            /** At */
+            at: string;
+            /** Error */
+            error: string;
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "failed" | "interrupted" | "stopped";
+            /** Kind */
+            kind: string;
+        };
+        /**
+         * StepStarted
+         * @description A slow step that was not waited for. It keeps its result where a read finds it.
+         */
+        StepStarted: {
+            /** Kind */
+            kind: string;
+            /** Production Id */
+            production_id: string | null;
+            /** Running */
+            running: boolean;
+            /** Status */
+            status: string;
+        };
+        /** StopAccepted */
+        StopAccepted: {
+            /** Kind */
+            kind: string;
+            /** Production Id */
+            production_id: string;
+            /** Requested By */
+            requested_by: string | null;
+            /** Started At */
+            started_at: string;
+            /** Status */
+            status: string;
+            /** Step */
+            step: string | null;
+            /** Stop Now */
+            stop_now: boolean;
+            /** Stop Requested At */
+            stop_requested_at: string | null;
+            /** Waiting For */
+            waiting_for: number | null;
+        };
         /** StopBody */
         StopBody: {
             /**
@@ -1134,18 +4097,224 @@ export interface components {
              */
             now: boolean;
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
-            /** Location */
-            loc: (string | number)[];
+        /**
+         * StoppedRun
+         * @description The last run ended because a person pressed Stop, and nothing has run since.
+         */
+        StoppedRun: {
+            /** At */
+            at: string;
+            /** By */
+            by: string | null;
+            /** Kind */
+            kind: string;
             /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
+            message: string;
+            /**
+             * Now
+             * @description It did not wait for the jobs that were out.
+             */
+            now: boolean;
+            /**
+             * Open Orders
+             * @description Jobs at a provider when Stop was pressed.
+             */
+            open_orders: number;
+            /** Requested At */
+            requested_at: string | null;
+            /** Step */
+            step: string | null;
+        };
+        /** StoragePolicy */
+        StoragePolicy: {
+            /** Limits Mb */
+            limits_mb: {
+                [key: string]: number;
+            };
+            /**
+             * Problems
+             * @description Mistakes in the storage settings. Nothing is deleted while any is here.
+             */
+            problems?: string[];
+            /** Retention Days */
+            retention_days: number;
+        };
+        /** StoryBible */
+        StoryBible: {
+            /** Audience */
+            audience: string;
+            /** Chapters */
+            chapters: string[];
+            /** Characters */
+            characters: components["schemas"]["BibleCharacter"][];
+            /** Content Rules */
+            content_rules: string[];
+            /** Content Type */
+            content_type: string;
+            /** Locations */
+            locations: components["schemas"]["BiblePlace"][];
+            /** Logline */
+            logline: string;
+            /** Look */
+            look: string;
+            /** Missing References */
+            missing_references: string[];
+            /** Production Id */
+            production_id: string;
+            /** Series */
+            series: string;
+            /** Synopsis */
+            synopsis: string;
+            /** Title */
+            title: string;
+            /** Tone */
+            tone: string;
+            /** Visual Style */
+            visual_style: string;
+        };
+        /** StoryboardFrame */
+        StoryboardFrame: {
+            /** Asset Id */
+            asset_id?: string;
+            /** Error */
+            error?: unknown;
+            /** Prompt */
+            prompt?: string;
+            /** Scene Id */
+            scene_id?: string;
+            /** Shot Id */
+            shot_id?: string;
+            /** Status */
+            status?: string;
+        };
+        /**
+         * StreamEvent
+         * @description The data of one ``state_event`` on the live stream.
+         */
+        StreamEvent: {
+            /** Created At */
+            created_at: string | null;
+            /** Event Type */
+            event_type: string;
+            /** Mission Id */
+            mission_id: string | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Producer */
+            producer: string | null;
+            /** State */
+            state: string | null;
+            /** Stream Id */
+            stream_id: string;
+            /** Topic */
+            topic: string | null;
+        };
+        /** StyleGuide */
+        StyleGuide: {
+            /** Avoid */
+            avoid?: string[];
+            /** Camera */
+            camera?: string;
+            /** Characters */
+            characters?: {
+                [key: string]: string;
+            };
+            /** Lighting */
+            lighting?: string;
+            /** Locations */
+            locations?: {
+                [key: string]: string;
+            };
+            /** Palette */
+            palette?: string;
+            /** Texture */
+            texture?: string;
+        };
+        /** SummaryRuntime */
+        SummaryRuntime: {
+            /** Db Ready */
+            db_ready: boolean;
+            /**
+             * Jaeger Ready
+             * @description Null when tracing is off.
+             */
+            jaeger_ready: boolean | null;
+            /** Object Storage Ready */
+            object_storage_ready: boolean | null;
+            /** Protocol Ready */
+            protocol_ready: boolean;
+            /** Redis Ready */
+            redis_ready: boolean;
+        };
+        /**
+         * Terms
+         * @description A provider's terms, as they were on the day they were read.
+         */
+        Terms: {
+            /** Checked On */
+            checked_on?: string;
+            /** Commercial Use */
+            commercial_use?: string;
+            /** Label */
+            label?: string;
+            /** Terms Url */
+            terms_url?: string;
+        };
+        /** TrashedProduction */
+        TrashedProduction: {
+            /** Days Left */
+            days_left: number | null;
+            /** Deleted At */
+            deleted_at: string;
+            /** Production Id */
+            production_id: string;
+            /** Removed After */
+            removed_after: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * Upkeep
+         * @description What the studio does by itself.
+         */
+        Upkeep: {
+            media_cleanup: components["schemas"]["MediaCleanupChoice"];
+            /**
+             * On
+             * @description False when STUDIO_UPKEEP switches all of it off.
+             */
+            on: boolean;
+            /** Tasks */
+            tasks: components["schemas"]["UpkeepTask"][];
+            /**
+             * Waiting
+             * @description A film is being worked on: nothing starts now.
+             */
+            waiting: boolean;
+        };
+        /** UpkeepTask */
+        UpkeepTask: {
+            /** Error */
+            error: string | null;
+            /** Failed At */
+            failed_at: string | null;
+            /** Last Ok At */
+            last_ok_at: string | null;
+            /** Next Run At */
+            next_run_at: string | null;
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /** Running */
+            running: boolean;
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "backup" | "restore_test" | "trash" | "history" | "media_cleanup";
         };
         /** VaultBody */
         VaultBody: {
@@ -1153,6 +4322,20 @@ export interface components {
             vault?: {
                 [key: string]: string;
             };
+        };
+        /** WaitingProduction */
+        WaitingProduction: {
+            /** Production Id */
+            production_id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "decision" | "screening";
+            /** Since */
+            since: string;
+            /** Title */
+            title: string;
         };
     };
     responses: never;
@@ -1178,9 +4361,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["ServiceName"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1200,9 +4390,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["GatewayHealth"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1216,13 +4413,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The file. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/plain": string;
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1242,9 +4448,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["GatewayReady"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1272,9 +4485,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["DecisionPage"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1282,14 +4493,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1297,7 +4512,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1314,26 +4538,32 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The file. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/x-ndjson": string;
+                };
             };
             /** @description Missing or invalid X-API-Key header. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1341,7 +4571,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1352,6 +4591,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -1368,9 +4609,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["KeyChangeNoted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1378,14 +4617,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1393,7 +4636,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1416,9 +4668,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["DecisionCheck"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1426,14 +4676,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1441,7 +4695,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1452,6 +4715,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -1464,9 +4729,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MaintenanceJob"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1474,14 +4737,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1489,7 +4756,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1512,9 +4788,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["Backups"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1522,14 +4796,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1537,7 +4815,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1548,6 +4835,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -1560,9 +4849,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["DiagnosticReport"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1570,14 +4857,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1585,7 +4876,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1610,9 +4910,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MediaCleanupPreview"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1620,14 +4918,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1635,7 +4937,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1646,6 +4957,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -1662,9 +4975,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MediaCleanupChoice"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1672,14 +4983,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1687,7 +5002,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1700,6 +5024,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -1712,9 +5038,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PruneResult"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1722,14 +5046,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1737,7 +5065,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1748,6 +5085,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -1764,9 +5103,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MaintenanceJob"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1774,14 +5111,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1789,7 +5130,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1800,6 +5150,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -1812,9 +5164,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MaintenanceJob"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1822,14 +5172,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1837,7 +5191,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1860,9 +5223,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["Upkeep"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1870,14 +5231,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1885,7 +5250,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1910,9 +5284,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["CrewEvent"][];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1920,14 +5292,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1935,7 +5311,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -1958,9 +5343,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CrewIntegrations"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -1968,14 +5351,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1983,7 +5370,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2006,9 +5402,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["Crew"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2016,14 +5410,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2031,7 +5429,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2056,9 +5463,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["Alert"][];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2066,14 +5471,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2081,7 +5490,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2092,6 +5510,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 alert_id: string;
@@ -2110,9 +5530,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AlertState"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2120,14 +5538,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2135,7 +5557,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2161,9 +5592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["ActivityEvent"][];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2171,14 +5600,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2186,7 +5619,75 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_operations_settings_v1_operations_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsReport"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2209,9 +5710,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OperationsSummary"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2219,14 +5718,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2234,7 +5737,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2264,7 +5776,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProductionPage"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2272,14 +5784,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2287,7 +5803,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2298,6 +5823,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
@@ -2314,7 +5841,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CreatedProduction"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2322,14 +5849,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2337,7 +5868,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2362,7 +5902,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProductionDetail"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2370,14 +5910,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2385,7 +5929,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2396,6 +5949,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -2410,7 +5965,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TrashedProduction"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2418,14 +5973,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2433,7 +5992,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2458,7 +6026,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ActScreenings"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2466,14 +6034,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2481,7 +6053,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2492,6 +6073,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -2511,7 +6094,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ReviewedProduction"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2519,14 +6102,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2534,7 +6121,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2545,6 +6141,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -2563,7 +6161,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ChangesStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2571,14 +6169,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2586,7 +6188,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2597,6 +6208,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -2615,7 +6228,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Production"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2623,14 +6236,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2638,7 +6255,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2667,7 +6293,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AssetPage"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2675,14 +6301,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2690,7 +6320,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2711,13 +6350,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The file. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "*/*": string;
+                };
+            };
+            /** @description Part of the file. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2725,14 +6373,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2740,7 +6392,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2765,7 +6426,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StoryBible"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2773,14 +6434,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2788,7 +6453,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2813,7 +6487,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ChangeState"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2821,14 +6495,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2836,7 +6514,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2847,6 +6534,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path: {
                 production_id: string;
@@ -2865,7 +6556,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ChangeState"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2873,14 +6573,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2888,7 +6592,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2899,6 +6612,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -2917,7 +6632,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CleanupReport"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2925,14 +6640,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2940,7 +6659,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2965,7 +6693,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CreativeRecord"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -2973,14 +6701,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2988,7 +6720,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -2999,6 +6740,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -3013,7 +6756,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DeletedProduction"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3021,14 +6764,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3036,7 +6783,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3055,13 +6811,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The file. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/zip": string;
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3069,14 +6825,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3084,7 +6844,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3095,6 +6864,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -3113,7 +6884,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Production"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3121,14 +6892,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3136,7 +6911,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3161,7 +6945,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Masters"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3169,14 +6953,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3184,7 +6972,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3210,7 +7007,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MasterProvenance"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3218,14 +7015,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3233,7 +7034,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3258,7 +7068,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["RunState"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3266,14 +7076,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3281,7 +7095,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3292,6 +7115,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -3310,7 +7135,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["RunStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3318,14 +7143,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3333,7 +7162,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3344,6 +7182,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path: {
                 production_id: string;
@@ -3362,7 +7204,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProducerTurn"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3370,14 +7221,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3385,7 +7240,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3396,6 +7260,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -3410,7 +7276,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Production"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3418,14 +7284,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3433,7 +7303,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3444,6 +7323,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -3462,7 +7343,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Production"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3470,14 +7351,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3485,7 +7370,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3496,6 +7390,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path: {
                 production_id: string;
@@ -3514,7 +7412,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["RightsVerdict"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3522,14 +7429,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3537,7 +7448,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3548,6 +7468,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path: {
                 production_id: string;
@@ -3566,7 +7490,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ScriptOutcome"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3574,14 +7507,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3589,7 +7526,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3614,7 +7560,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StatusSheet"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3622,14 +7568,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3637,7 +7587,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3648,6 +7607,8 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 production_id: string;
@@ -3666,7 +7627,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StopAccepted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3674,14 +7635,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3689,7 +7654,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3710,13 +7684,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The file. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/event-stream": string;
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3724,14 +7698,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3739,7 +7717,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3762,7 +7749,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BenchmarkRuns"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3770,14 +7757,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3785,7 +7776,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3796,6 +7796,10 @@ export interface operations {
             header?: {
                 "x-api-key"?: string | null;
                 Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
             };
             path?: never;
             cookie?: never;
@@ -3812,7 +7816,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BenchmarkOutcome"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3820,14 +7833,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3835,7 +7852,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    stop_benchmark_v1_studio_benchmark_stop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkStopping"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3858,7 +7945,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Providers"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3866,14 +7953,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3881,7 +7972,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3909,7 +8009,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ReferenceResults"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3917,14 +8017,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3932,7 +8036,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };
@@ -3955,7 +8068,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Spend"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */
@@ -3963,14 +8076,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description API key lacks the required role for this operation. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3978,7 +8095,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
                 };
             };
         };

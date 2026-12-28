@@ -60,7 +60,7 @@ export function ProducerUpdate({
 }) {
   const { production_id: productionId, status } = production;
   const job = production.running_job ?? null;
-  const writing = busy === "script" || job?.kind === "script";
+  const writing = job?.kind === "script" || job?.kind === "storyboard";
   const shots = production.scenes.reduce((count, scene) => count + scene.shots.length, 0);
   const chat = production.metadata.producer?.chat ?? [];
   const decision = SCRIPT_DECISIONS[scriptStatus(production.metadata)];
@@ -76,7 +76,7 @@ export function ProducerUpdate({
     <section className="panel producer-update" aria-label="Producer">
       <ProducerMessage>
         <p aria-live="polite">
-          {producerUpdate(production, { shots, running, stopped, artWaiting: waitingArt.length, notesWaiting, interrupted: interrupted !== null, stopping: Boolean(job?.stop_requested_at), stoppedByYou: stoppedRun !== null })}
+          {producerUpdate(production, { shots, running, stopped, artWaiting: waitingArt.length, notesWaiting, interrupted: interrupted !== null, stopping: Boolean(job?.stop_requested_at), stoppedByYou: stoppedRun !== null, writing: writing ? (job?.step ?? "writing the script") : null })}
         </p>
 
         {status === "brief_locked" && decision && (
@@ -221,8 +221,8 @@ export function ProducerUpdate({
             </button>
           </div>
         )}
-        {(running || writing || job) && (
-          <StopRun productionId={productionId} job={job} writing={writing} onChange={onStop} />
+        {(running || job) && (
+          <StopRun productionId={productionId} job={job} kind={job?.kind} onChange={onStop} />
         )}
         {(status === "in_review" || status === "delivered" || (notesWaiting && !running)) && (
           <div className="inline-actions">

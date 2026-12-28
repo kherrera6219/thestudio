@@ -5,22 +5,23 @@ middleware.py — Enterprise OIDC claims validation and mTLS transport security.
 from __future__ import annotations
 
 import logging
-import os
 import ssl
 from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
 
+from shared_runtime import config
+
 LOGGER = logging.getLogger("api_gateway.middleware")
 
-OIDC_STRICT_CLAIMS = os.getenv("OIDC_STRICT_CLAIMS", "false").strip().lower() in ("true", "1")
-OIDC_REQUIRED_TENANT = os.getenv("OIDC_REQUIRED_TENANT", "").strip()
+OIDC_STRICT_CLAIMS = config.flag("OIDC_STRICT_CLAIMS")
+OIDC_REQUIRED_TENANT = config.text("OIDC_REQUIRED_TENANT")
 
-INTERNAL_MTLS_ENABLED = os.getenv("INTERNAL_MTLS_ENABLED", "false").strip().lower() in ("true", "1")
-INTERNAL_MTLS_CA_CERT = os.getenv("INTERNAL_MTLS_CA_CERT", "").strip()
-INTERNAL_MTLS_CLIENT_CERT = os.getenv("INTERNAL_MTLS_CLIENT_CERT", "").strip()
-INTERNAL_MTLS_CLIENT_KEY = os.getenv("INTERNAL_MTLS_CLIENT_KEY", "").strip()
+INTERNAL_MTLS_ENABLED = config.flag("INTERNAL_MTLS_ENABLED")
+INTERNAL_MTLS_CA_CERT = config.text("INTERNAL_MTLS_CA_CERT")
+INTERNAL_MTLS_CLIENT_CERT = config.text("INTERNAL_MTLS_CLIENT_CERT")
+INTERNAL_MTLS_CLIENT_KEY = config.text("INTERNAL_MTLS_CLIENT_KEY")
 
 
 def validate_strict_oidc_claims(

@@ -11,6 +11,8 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from shared_runtime.api_error_answers import ApiProblem
+
 from ... import object_store, studio_deletion, studio_export, work_pools
 from ...auth import AuthContext
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
@@ -88,7 +90,7 @@ async def export_production(
     made = await call(request, studio_export.prepare, pid)
     settings = request.app.state.settings
     if made.media and not await work_pools.media(object_store.object_storage_ready, settings):
-        raise HTTPException(status_code=503, detail="object storage unavailable")
+        raise ApiProblem(503, "object storage unavailable", code="media_store_unavailable")
     name = f"{made.folder}.zip"
     plain = name.encode("ascii", "ignore").decode().strip(". ") or "production.zip"
     return StreamingResponse(

@@ -8,6 +8,7 @@ import { PageHeader } from "../components/page-header";
 import { Panel } from "../components/panel";
 import { EmptyState, MetricCard, StatusBadge, SystemMessage } from "../components/status";
 import {
+  errorWords,
   getGatewayHealth,
   getGatewayReadyState,
   getStudioSpend,
@@ -62,7 +63,7 @@ export default function LaunchPad() {
       setReadyState(ready);
       setLastFetchAt(new Date().toISOString());
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load the studio overview.");
+      setError(errorWords(loadError, "Unable to load the studio overview."));
     } finally {
       setLoading(false);
     }

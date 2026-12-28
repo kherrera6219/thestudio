@@ -1,7 +1,7 @@
 # theStudio Console
 
 Document number: TS-1.12
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -76,6 +76,7 @@ The look and the wording are described in
 | Variable | Purpose |
 |---|---|
 | `NEXT_PUBLIC_API_BASE_URL` | Gateway URL (default `http://localhost:8200`) |
+| `ENVIRONMENT` | `development`, `desktop`, `staging` or `production`. In the last two the console does not start with the bypass, without `MISSION_CONTROL_ADMIN_KEY`, or with a value it can't use |
 | `OPERATOR_SESSION_BYPASS` | `true` in the local profile: console starts unlocked (`MISSION_CONTROL_BYPASS_AUTH` is a legacy alias) |
 | `MISSION_CONTROL_ALLOWED_HOSTS` | Extra hostnames accepted besides loopback; under the bypass any other `Host` gets `421` |
 | `MISSION_CONTROL_ADMIN_KEY` | Vault encryption key (64 hex chars, AES-256-GCM) and admin key for locked profiles |
@@ -84,6 +85,10 @@ The look and the wording are described in
 | `VAULT_DATA_PATH` | Local vault file (default `~/.thestudio/vault.json`; keys are carried over once from the old `~/.thefactory/vault.json`) |
 | `VAULT_SLOT_TTL_DAYS`, `VAULT_SLOT_ROTATION_WARNING_DAYS`, `VAULT_ENFORCE_SLOT_TTL` | Key expiry and rotation warnings |
 | `VAULT_ADDR` with `VAULT_TOKEN` or `VAULT_ROLE_ID` and `VAULT_SECRET_ID`; `VAULT_NAMESPACE`, `VAULT_KV_MOUNT`, `VAULT_KV_PREFIX` | Optional HashiCorp Vault KV backend instead of the local file |
+
+The settings are defined in `shared_runtime/settings_catalog.py`. `app/lib/server/config.ts` is the
+only file that reads them, from the generated `app/lib/settings-catalog.json`; `instrumentation.ts`
+checks them at the start.
 
 ## Security Notes
 

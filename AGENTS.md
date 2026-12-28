@@ -1,7 +1,7 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.13
+Document version: 2.14
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -82,6 +82,13 @@ PR 10e.
 - **Outages:** `runtime.py` and `database_probe.py` keep `app.state.db_ready` and `redis_ready`
   true to what answers now. Let `storage_core.DatabaseFailure` leave a route: `main.py` turns it
   into a 503. Never repeat a write. Container health checks use liveness, never `/readyz`.
+- **Answers and errors:** a new gateway route needs its answer in `shared_runtime/api_models/`
+  (`ANSWERS`; `FILES` for streams and files) and `route_class=CheckedRoute`. The answer is
+  compared, logged when it does not fit, and never changed; tests fail on a misfit. A field that
+  is always written is required, and one that old productions lack is `NotRequired`. An error
+  gets its code from `shared_runtime/api_errors.py`: `ApiProblem(status, detail, code=...)`, or
+  `api_code` on the exception behind it. In the console show errors with `errorWords`, and take
+  types from `ApiSchemas`, never by hand.
 - **Jobs:** all work on a production runs as a row in `studio_jobs` (V022), held by a lease
   (`storage_jobs.py`, `job_keeper.py`). A route that changes a production or spends goes
   through `claim`, `holding` or `start_run` in `routes/productions/_jobs.py`; never keep "is it
@@ -90,6 +97,15 @@ PR 10e.
   work, wait with `job_stop.pause`, use `job_stop.all_done` instead of `asyncio.gather`, and
   never catch `BaseException` without raising it again. A stop never cancels a sent order.
   Never put keys in `request_json`. Lock order: jobs, spend, rows, and the activity log last.
+- **Slow steps** (a call to a writing model or longer) go through `_jobs.run_step`: the caller
+  waits, or gets 202 with `Prefer: respond-async` and the work goes on without the page. Keep the
+  result on the production, name the step with `activity.saying`, and add its kind to
+  `storage_jobs.STEP_KINDS` and `_jobs._STEP_OF`. The console uses the 202 and `useWatch`.
+- **Repeats:** `idempotency.py` (V028) answers a known `Idempotency-Key` for every POST, PATCH and
+  DELETE. A route that creates a paid-for or permanent thing stores its answer in the same
+  transaction with `idempotency.keep_answer`. A reservation marks the key as spent, so a request
+  that broke off after one is never run again. In the console every change goes through `fetchJson`,
+  which sends the key.
 - **Activity log:** every decision about money, films, keys or backups adds one entry with
   `storage_audit.append` in the decision's own transaction, as its last statement (V025). A
   status move by a person passes a `Decision` to `update_production`. Work outside the
@@ -165,6 +181,8 @@ PR 10e.
 - [ ] `make lint`, `make test` (coverage gates), `make test-ui` pass; e2e runs in CI.
 - [ ] Gateway route changes: `python scripts/export_openapi.py`, then
       `cd apps/mission-control && npm run gen:api`, in that order.
+- [ ] No breaking change of `/v1`: `python scripts/check_api_breaks.py`. On purpose only as
+      `docs/api/README.md` says. New error codes: `python scripts/generate_error_codes.py`.
 - [ ] Version changes: `python scripts/sync_version.py --set X.Y.Z` (source: `pyproject.toml`),
       then the two commands above. Never type the version anywhere else; services read
       `shared_runtime/version.py`.
@@ -226,7 +244,15 @@ PR 10e.
 - Request bodies are limited to 2 MB (`shared_runtime/body_limit.py`); a route that needs more
   names its own limit.
 - Start from `.env.example`; never commit secrets or real API keys.
-- Outside development the services refuse default passwords (`shared_runtime/known_secrets.py`).
+- Every setting is defined once, in `shared_runtime/settings_catalog.py`, and read with
+  `shared_runtime/config.py` (the console: `app/lib/server/config.ts`); `os.getenv` or `process.env`
+  elsewhere fails the tests. After a change run `python scripts/generate_settings_docs.py`, and pass
+  the setting on in `deploy/docker-compose.yaml` when it should count in Docker. A setting that goes
+  moves to `RETIRED` there; the desktop app then takes it out of installed files.
+- A temporary on/off switch goes into `shared_runtime/flags.py` with an owner and an end date.
+- Ask `shared_runtime/environments.py` where the code runs; never compare `ENVIRONMENT` yourself.
+- In staging and production the services refuse default passwords (`shared_runtime/known_secrets.py`);
+  in the desktop app, which must never lock the person out, they warn.
   Add a new password setting there, to `.env.example` as `CHANGE_ME_…`, and to `SECRET_FAMILY_BY_VAR`
   (`electron/env-generator.ts`) when it is in more than one setting. The database follows its
   settings at each start (`deploy/postgres/owner-password.sh`).

@@ -1,7 +1,7 @@
 # Step 02 — Environment and Secrets
 
 Document number: TS-1.03
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators and developers
@@ -17,7 +17,8 @@ ElevenLabs) go in the console vault in Step 05, not in `.env`.
 **Never put a `#` comment on the same line as a value.** Docker Compose reads everything
 after `=` as the value, so `ENVIRONMENT=development # local` sets `ENVIRONMENT` to
 `development # local`. Put comments on their own line. `scripts/check_env.py` refuses such
-lines.
+lines. It also names a value that can't be used and a `STUDIO_…` name that does not exist, with the
+one you probably meant.
 
 ## 2. Create `.env` and fill in the secrets
 

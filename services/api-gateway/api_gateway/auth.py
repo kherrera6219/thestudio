@@ -9,6 +9,8 @@ from typing import Any
 from fastapi import HTTPException
 
 from shared_runtime import audit_identity as identity
+from shared_runtime import environments
+from shared_runtime.api_error_answers import ApiProblem
 
 from . import caller, settings
 from .middleware import OIDC_REQUIRED_TENANT, OIDC_STRICT_CLAIMS, validate_strict_oidc_claims
@@ -98,7 +100,7 @@ def _require_api_key_role(x_api_key: str | None, required_role: str) -> None:
     required role.
     """
     if not x_api_key:
-        raise HTTPException(status_code=401, detail="x-api-key header is required")
+        raise ApiProblem(401, "x-api-key header is required", code="key_missing")
     roles = note_api_key(x_api_key)
     if roles is None:
         raise HTTPException(status_code=401, detail="invalid api key")
@@ -143,7 +145,9 @@ def claim_includes_required_role(claims: dict[str, Any], required_role: str) -> 
 
 def decode_oidc_token(token: str) -> dict[str, Any]:
     if jwt is None:
-        raise HTTPException(status_code=503, detail="oidc auth dependencies are unavailable")
+        raise ApiProblem(
+            503, "oidc auth dependencies are unavailable", code="gateway_not_configured"
+        )
 
     decode_kwargs: dict[str, Any] = {
         "algorithms": settings.OIDC_ALLOWED_ALGORITHMS or ["RS256"],
@@ -163,17 +167,15 @@ def decode_oidc_token(token: str) -> dict[str, Any]:
             decoded = jwt.decode(token, settings.OIDC_SHARED_SECRET, **decode_kwargs)
         else:
             if PyJWKClient is None:
-                raise HTTPException(
-                    status_code=503,
-                    detail="oidc jwks validation is unavailable",
+                raise ApiProblem(
+                    503, "oidc jwks validation is unavailable", code="gateway_not_configured"
                 )
             jwks_url = settings.OIDC_JWKS_URL
             if not jwks_url and settings.OIDC_ISSUER_URL:
                 jwks_url = f"{settings.OIDC_ISSUER_URL.rstrip('/')}/.well-known/jwks.json"
             if not jwks_url:
-                raise HTTPException(
-                    status_code=503,
-                    detail="oidc jwks configuration is missing",
+                raise ApiProblem(
+                    503, "oidc jwks configuration is missing", code="gateway_not_configured"
                 )
             global _OIDC_JWKS_CLIENT
             if _OIDC_JWKS_CLIENT is None:
@@ -189,7 +191,7 @@ def decode_oidc_token(token: str) -> dict[str, Any]:
         # Surface expiry distinctly so observability can separate expired tokens
         # from genuinely invalid ones (drives factory_auth_failures_total reason).
         if type(exc).__name__ == "ExpiredSignatureError":
-            raise HTTPException(status_code=401, detail="expired bearer token") from exc
+            raise ApiProblem(401, "expired bearer token", code="sign_in_expired") from exc
         raise HTTPException(status_code=401, detail="invalid bearer token") from exc
 
     if not isinstance(decoded, dict):
@@ -250,14 +252,15 @@ def require_operator_access(
         if x_api_key:
             _require_api_key_role(x_api_key, required_role)
             return
-        raise HTTPException(
-            status_code=401,
-            detail="authorization bearer token or x-api-key header is required",
+        raise ApiProblem(
+            401,
+            "authorization bearer token or x-api-key header is required",
+            code="key_missing",
         )
 
     if mode == "oidc":
         if not bearer_token:
-            raise HTTPException(status_code=401, detail="authorization bearer token is required")
+            raise ApiProblem(401, "authorization bearer token is required", code="key_missing")
         claims = decode_oidc_token(bearer_token)
         _note_signed_in(claims, oidc_role)
         if not claim_includes_required_role(claims, oidc_role):
@@ -287,12 +290,12 @@ def validate_startup_auth_config() -> None:
         allowed = ", ".join(sorted(settings.ALLOWED_AUTH_MODES))
         raise RuntimeError(f"AUTH_MODE must be one of: {allowed}")
 
-    if settings.ENVIRONMENT == "production" and "*" in settings.configured_cors_origins():
-        raise RuntimeError("CORS_ALLOW_ORIGINS cannot include '*' in production")
+    if environments.is_strict(settings.ENVIRONMENT) and "*" in settings.configured_cors_origins():
+        raise RuntimeError(f"CORS_ALLOW_ORIGINS cannot include '*' in {settings.ENVIRONMENT}")
 
-    if settings.GATEWAY_ADMIN_BYPASS and settings.ENVIRONMENT == "production":
+    if settings.GATEWAY_ADMIN_BYPASS and environments.is_strict(settings.ENVIRONMENT):
         raise RuntimeError(
-            "GATEWAY_ADMIN_BYPASS=true in production — ALL operator route "
+            f"GATEWAY_ADMIN_BYPASS=true in {settings.ENVIRONMENT} — ALL operator route "
             "authorization would be DISABLED. Set GATEWAY_ADMIN_BYPASS=false."
         )
 
@@ -304,14 +307,25 @@ def validate_startup_auth_config() -> None:
 
     if settings.AUTH_MODE in {"hybrid", "oidc"}:
         if not settings.OIDC_AUDIENCE:
+            if environments.is_strict(settings.ENVIRONMENT):
+                raise RuntimeError(
+                    f"OIDC_AUDIENCE must be set in {settings.ENVIRONMENT} when AUTH_MODE is hybrid "
+                    "or oidc: without it a token made for another application is accepted"
+                )
             LOGGER.warning("OIDC_AUDIENCE not set — JWT audience verification disabled")
         if settings.AUTH_MODE == "oidc" and not settings.OIDC_ISSUER_URL:
             raise RuntimeError("OIDC_ISSUER_URL required when AUTH_MODE=oidc")
-        if settings.ENVIRONMENT == "production" and not settings.OIDC_ENFORCE_OPERATOR_ROUTES:
+        if (
+            environments.is_strict(settings.ENVIRONMENT)
+            and not settings.OIDC_ENFORCE_OPERATOR_ROUTES
+        ):
             raise RuntimeError(
-                "OIDC_ENFORCE_OPERATOR_ROUTES cannot be disabled in production "
+                f"OIDC_ENFORCE_OPERATOR_ROUTES cannot be disabled in {settings.ENVIRONMENT} "
                 "when AUTH_MODE is hybrid or oidc"
             )
+
+    if environments.is_strict(settings.ENVIRONMENT) and not settings.INTERNAL_SERVICE_API_KEY:
+        raise RuntimeError(f"INTERNAL_SERVICE_API_KEY must be set in {settings.ENVIRONMENT}")
 
 
 def require_mutation_access(

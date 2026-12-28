@@ -25,7 +25,9 @@ from starlette.routing import Route
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / "services" / "api-gateway"))
 sys.path.append(str(ROOT / "services" / "orchestrator"))
+sys.path.append(str(ROOT / "tests" / "services"))
 
+import error_format
 from api_gateway import main as gateway
 from api_gateway import proxy as gateway_proxy
 from api_gateway import settings as gateway_settings
@@ -45,7 +47,7 @@ GATEWAY: dict[str, str] = {
     "public": f"{DOCS} GET /   GET /health   GET /readyz   GET /metrics",
     "read": f"""
         GET /v1/operations/summary   GET /v1/operations/agents   GET /v1/operations/events
-        GET /v1/operations/agent-events   GET /v1/operations/agent-integrations
+        GET /v1/operations/agent-events   GET /v1/operations/agent-integrations   GET /v1/operations/settings
         GET /v1/operations/alerts   GET /v1/stream/state
         GET /v1/productions   GET {P}   GET {P}/masters   GET {P}/masters/{{asset_id}}/provenance
         GET {P}/assets   GET {P}/assets/{{asset_id}}/content   GET {P}/changes   GET {P}/produce
@@ -61,6 +63,7 @@ GATEWAY: dict[str, str] = {
         POST {P}/script   POST {P}/approve-estimate   POST {P}/changes   POST {P}/apply-changes
         POST {P}/produce   POST {P}/stop   POST {P}/review   POST {P}/acts/{{act}}/review
         POST {P}/cleanup   POST /v1/studio/benchmark
+        POST /v1/studio/benchmark/stop
         DELETE {P}   POST {P}/restore   POST {P}/delete-for-good
         POST /v1/audit/key-changes
     """,
@@ -78,7 +81,7 @@ ORCHESTRATOR: dict[str, str] = {
     "internal": f"""
         GET /internal/broker/provider-health   POST /internal/agents/heartbeat
         GET /internal/prompt-registry   GET /internal/operations/summary
-        GET /internal/operations/agents   GET /internal/operations/agent-integrations
+        GET /internal/operations/agents   GET /internal/operations/agent-integrations   GET /internal/operations/settings
         GET /internal/operations/events   GET /internal/operations/agent-events
         GET /internal/operations/alerts
         GET /internal/productions   GET {Q}   GET {Q}/assets   GET {Q}/shots/{{shot_id}}/takes
@@ -99,6 +102,7 @@ ORCHESTRATOR: dict[str, str] = {
         POST {Q}/shoot   POST {Q}/qc   POST {Q}/produce   POST {Q}/stop   POST {Q}/render
         POST {Q}/review   POST {Q}/changes   POST {Q}/apply-changes
         POST {Q}/acts/{{act}}/review   POST {Q}/cleanup   POST /internal/studio/benchmark
+        POST /internal/studio/benchmark/stop
         POST {Q}/trash   POST {Q}/restore   POST {Q}/delete-for-good
         POST /internal/audit/key-changes
     """,
@@ -246,6 +250,8 @@ def _check(
             code = answer.status_code
             # These would mean that the request ended before anyone asked for the key.
             assert code not in {404, 405, 422, 500}, f"{route} as {caller}: {code} {answer.text}"
+            if code >= 400:
+                wrong += [f"{route} as {caller}: {line}" for line in error_format.problems(answer)]
             got = str(code) if code in {401, 403} else IN
             if got != (expected := grants[caller][levels[route]]):
                 wrong.append(f"{route} as {caller}: {got}, expected {expected}")

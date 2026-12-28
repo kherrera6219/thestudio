@@ -299,6 +299,36 @@ describe("starting the installed app", () => {
     expect(shell.log()).not.toContain(password);
   });
 
+  it("brings an older installation's settings up to date, and names the ones it can't use", async () => {
+    const old = fs.readFileSync(path.join(__dirname, "../../../tests/fixtures/installed/backend-2.3.0.env"), "utf-8");
+    const shell = await installed({ configured: `${old}STUDIO_COMPARE_TAKES=x\nSTUDIO_MONTLY_CAP_USD=5\n` });
+    await vi.waitFor(() => expect(shell.dockerCalls.at(-1)).toContain("up"));
+    expect(shell.envFile()).toMatch(/^ENVIRONMENT=desktop$/m);
+    expect(shell.envFile()).toMatch(/^POSTGRES_PASSWORD=invented-postgres-password$/m);
+    expect(shell.log()).toMatch(/new settings with their default: .*STUDIO_JOB_LEASE_SECONDS/);
+    expect(shell.log()).toMatch(/taken out: .*APPROVAL_TTL_SECONDS/);
+    expect(shell.log()).toContain('setting STUDIO_COMPARE_TAKES is "x": it must be one of off, sample, all');
+    expect(shell.log()).toContain("Did you mean STUDIO_MONTHLY_CAP_USD?");
+    // Not in the copy of the old file either.
+    const copy = fs.readFileSync(path.join(shell.data, `backend.env.before-${VERSION}`), "utf-8");
+    expect(copy).toContain("invented-postgres-password");
+    expect(copy + shell.log()).not.toContain("invented-mission-control-admin-key");
+    await vi.waitFor(() => expect(shell.servers[0]?.env.ENVIRONMENT).toBe("desktop"));
+  });
+
+  it("starts with the old settings when they can't be brought up to date, and says so", async () => {
+    const write = fs.writeFileSync;
+    vi.spyOn(fs, "writeFileSync").mockImplementation((file, data, options) => {
+      if (String(file).includes(".before-")) throw new Error("the disk is full");
+      write(file, data, options);
+    });
+    const shell = await installed();
+    await vi.waitFor(() => expect(shell.dockerCalls.at(-1)).toContain("up"));
+    expect(shell.dialogs[0]).toMatchObject({ title: "The settings file was not updated" });
+    expect(shell.log()).toContain("could not bring the settings file up to date: the disk is full");
+    vi.restoreAllMocks();
+  });
+
   it("quits when the person closes the first window without a key", async () => {
     const shell = await launch({ packaged: true });
     await vi.waitFor(() => expect(shell.wizard()).toBeDefined());

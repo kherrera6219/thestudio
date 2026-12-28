@@ -37,6 +37,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
+from shared_runtime import config
 from shared_runtime.atomic_io import atomic_write_json
 
 from . import object_store, storage_audit, storage_jobs, studio_deletion
@@ -68,7 +69,10 @@ _CHUNK: Final[int] = 1024 * 1024
 _SPARE_BYTES: Final[int] = 200_000_000
 _LOCK_TIMEOUT: Final[str] = "30s"
 # Facts about now, not about the films: a restore leaves them as they are.
-_KEPT_TABLES: Final[frozenset[str]] = storage_audit.TABLES | {"studio_upkeep"}
+_KEPT_TABLES: Final[frozenset[str]] = storage_audit.TABLES | {
+    "studio_upkeep",
+    "studio_idempotency",
+}
 
 # Set when the studio shuts down: a copy in a thread can't be cancelled, so it asks.
 stop_signal: ContextVar[threading.Event | None] = ContextVar("backup_stop", default=None)
@@ -86,13 +90,13 @@ def go_on() -> None:
 
 
 def backup_folder() -> Path:
-    return Path(os.getenv("STUDIO_BACKUP_DIR", "").strip() or DEFAULT_FOLDER)
+    return Path(config.text("STUDIO_BACKUP_DIR") or DEFAULT_FOLDER)
 
 
 def shown_folder() -> str:
     """Where the backups are on the PC, for the console."""
-    host = os.getenv("STUDIO_OUTPUT_HOST_ROOT", "").strip()
-    if not host or os.getenv("STUDIO_BACKUP_DIR", "").strip():
+    host = config.text("STUDIO_OUTPUT_HOST_ROOT")
+    if not host or config.text("STUDIO_BACKUP_DIR"):
         return str(backup_folder())
     return f"{host.rstrip('/').rstrip(chr(92))}{chr(92) if chr(92) in host else '/'}backups"
 
@@ -596,7 +600,7 @@ def before_update(settings: Settings, from_version: str, to_version: str) -> str
     migrations never touch it. Without a backup folder (nothing is mounted and none is
     set) there is nowhere to put it, so the update goes ahead without one.
     """
-    set_by_hand = os.getenv("STUDIO_BACKUP_DIR", "").strip()
+    set_by_hand = config.text("STUDIO_BACKUP_DIR")
     if not set_by_hand and not Path(DEFAULT_FOLDER).parent.is_dir():
         LOGGER.warning(
             "no backup folder is set up (STUDIO_BACKUP_DIR); the data is updated without a copy"

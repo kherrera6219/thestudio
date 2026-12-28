@@ -74,6 +74,12 @@ jobs:
           fi
         working-directory: apps/mission-control
 
+      # How to make a breaking change on purpose: docs/api/README.md
+      - name: Check that the API breaks no program that uses it
+        env:
+          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: python scripts/check_api_breaks.py --base "$BASE"
+
       - name: Check that the version is the same everywhere
         run: python scripts/sync_version.py --check
 
@@ -721,7 +727,8 @@ jobs:
           python-version: "3.14"
 
       - name: Install test tools
-        run: pip install -r requirements-dev.txt
+        # conftest.py checks every answer of the API, which needs FastAPI.
+        run: pip install -r requirements-dev.txt -r services/api-gateway/requirements.txt
 
       # On Windows a missing PowerShell is not an expected skip, so it fails the run.
       - name: Test the backup and restore drill scripts

@@ -1,0 +1,41 @@
+import type { StudioStepProblem } from "../lib/api-client";
+import { operatorRecoveryMessage } from "../lib/operator-auth-error";
+import { OperatorAuthErrorAction } from "./operator-auth-error-action";
+import { SystemMessage } from "./status";
+
+const STOPPED: Record<string, string> = {
+  producer: "The Producer stopped, as you asked. Send your message again when you are ready.",
+  rights: "The rights check was not finished. Run it again when you are ready.",
+  script: "The unfinished script was not kept. Write it again when you are ready.",
+  notes: "Your notes were not read to the end. Carry on when you are ready.",
+};
+
+const FAILED: Record<string, string> = {
+  producer: "The Producer did not get that",
+  notes: "Your notes could not be read",
+};
+
+/** How the last slow step broke off, also for a person who was away when it did. */
+export function StepProblem({ problem }: { problem: StudioStepProblem }) {
+  if (problem.how === "stopped") {
+    return (
+      <SystemMessage tone="info" title="Stopped">
+        {STOPPED[problem.kind] ?? "Start it again when you are ready."}
+      </SystemMessage>
+    );
+  }
+  if (problem.how === "interrupted") {
+    return (
+      <SystemMessage tone="warning" title="That step was interrupted">
+        It broke off before it was done{problem.error ? ` (${problem.error})` : ""}. Try it again.
+      </SystemMessage>
+    );
+  }
+  const error = operatorRecoveryMessage(problem.error);
+  return (
+    <SystemMessage tone="critical" title={FAILED[problem.kind] ?? "That step did not finish"}>
+      {error}
+      <OperatorAuthErrorAction error={error} />
+    </SystemMessage>
+  );
+}

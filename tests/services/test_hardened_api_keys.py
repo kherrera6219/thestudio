@@ -34,8 +34,6 @@ class TestOrchestratorApiKeyHardening:
             max_stream_len=100,
             consumer_group="test",
             consumer_name="test-consumer",
-            auto_transition_enabled=False,
-            transition_step_seconds=1.0,
             intake_topic="intake.feature_contract.created",
             default_priority="NORMAL",
             producer_name="test",

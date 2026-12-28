@@ -1,7 +1,7 @@
 # Storage Layer Reference
 
 Document number: TS-4.02
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -90,6 +90,7 @@ against a flawed query, not against someone who controls that process.
 | `studio_audit_head` | V025 | One row: `seq` and `hash` of the newest entry, `seal_id` and `seal`. It only moves forward |
 | `studio_deleted_productions` | V026 | The tombstone of a production deleted for good: `production_id`, `deleted_at`, `files_done_at` (empty until its files are gone). No title, no content |
 | `studio_upkeep` | V027 | One row per task of the upkeep: `task`, `enabled`, `options_json`, `last_started_at`, `last_ok_at`, `last_error`, `failed_at`, `failures`, `next_try_at`, `result_json`. A restore leaves it alone |
+| `studio_idempotency` | V028 | One row per `Idempotency-Key`, operation and API key: a fingerprint of the request (never its content), a lease while it runs, whether money may have been spent, and the answer (at most 1 MiB). Rows go after 24 hours with the upkeep, and with their production when it is deleted for good. A restore leaves the table alone |
 | `studio_benchmark_runs` | V017 | `run_id`, `label`, `average_score`, `results_json`, `models_json` |
 | `knowledge_packs`, `knowledge_revisions`, `knowledge_documents` | V018 | The film playbooks: the active revision per pack, each published revision, and its documents with scopes (`roles`, `content_types`, `visual_styles`, `tiers`) and a full-text `search` column. Written by `storage_knowledge.py` |
 | Agent heartbeats, action events, LLM usage and cost ledger, audit tables | V001–V014 | Carried over from theFactory and still used |

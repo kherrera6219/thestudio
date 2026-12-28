@@ -9,6 +9,7 @@ import { MoreProductions, ProductionFilterBar } from "../../components/productio
 import { EmptyState, StatusBadge, SystemMessage } from "../../components/status";
 import {
   deleteStudioProductionForGood,
+  errorWords,
   restoreStudioProduction,
   type StudioProductionEntry,
 } from "../../lib/api-client";
@@ -40,7 +41,7 @@ export function TrashList() {
       setDone(said);
       await list.reload();
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "That did not work. Try again.");
+      setProblem(errorWords(error, "That did not work. Try again."));
     } finally {
       setWorking(null);
     }

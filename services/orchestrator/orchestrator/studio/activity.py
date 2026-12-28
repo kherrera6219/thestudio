@@ -13,7 +13,7 @@ import functools
 import threading
 import time
 from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from typing import Any, Final
 
@@ -110,6 +110,12 @@ def _in_step(production_id: str, words: str) -> Iterator[None]:
                 steps.remove(words)
             if not steps:
                 _steps.pop(production_id, None)
+
+
+def saying(words: str) -> AbstractContextManager[None]:
+    """What the current production's job does inside, in words that fit after "while"."""
+    production_id = current_production.get()
+    return _in_step(production_id, words if production_id else "")
 
 
 def reset() -> None:

@@ -41,6 +41,7 @@ def api(monkeypatch):
         yield client, calls
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_read_and_review_routes(api) -> None:
     client, calls = api
     assert client.get("/v1/productions?status=in_review&limit=5").status_code == 200
@@ -101,11 +102,12 @@ def test_asset_content_proxy(api, monkeypatch) -> None:
     assert gone.headers["cache-control"] == "no-store"
     assert client.get("/v1/productions/p1/assets/a2/content").status_code == 404
     away = client.get("/v1/productions/p1/assets/a3/content")
-    assert away.status_code == 503 and away.json() == {"detail": "down"}
+    assert away.status_code == 503 and away.json()["detail"] == "down"
     assert away.headers["retry-after"] == "5"
     assert client.get("/v1/productions/p1/assets/a4/content").status_code == 502
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_console_production_steps(api) -> None:
     """Build-out PR 9: every step the console runs goes to the matching orchestrator route."""
     client, calls = api
@@ -171,6 +173,7 @@ def test_console_production_steps(api) -> None:
         assert calls[-1] == ("POST", "/internal/productions/p1/stop", {"now": now})
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_console_read_routes(api) -> None:
     client, calls = api
     client.get("/v1/productions/p1/produce")
@@ -225,6 +228,7 @@ def test_console_read_routes(api) -> None:
     )
 
 
+@pytest.mark.usefixtures("stand_in_answers")
 def test_least_privilege_and_rate_limit(monkeypatch) -> None:
     """A read key can't start model-backed steps, maintenance needs admin, and the
     per-key rate limit still applies to studio routes (moved from the mission tests)."""

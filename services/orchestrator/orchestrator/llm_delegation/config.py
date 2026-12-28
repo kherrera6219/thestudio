@@ -1,35 +1,25 @@
 from __future__ import annotations
 
-import os
 from contextvars import ContextVar
 from typing import Any
 
 import httpx
 
-LLM_SAFETY_BLOCK_ENABLED = os.getenv("LLM_SAFETY_BLOCK_ENABLED", "false").strip().lower() in {
-    "1",
-    "true",
-    "yes",
-}
+from shared_runtime import config as settings
+from shared_runtime import flags
+
+LLM_SAFETY_BLOCK_ENABLED = flags.is_on("LLM_SAFETY_BLOCK_ENABLED")
 
 # OWASP LLM01 (Prompt Injection) defense. When enabled, prompts whose injection
 # risk meets PROMPT_GUARD_BLOCK_LEVEL are blocked before reaching any provider;
 # otherwise the detection is logged and the call proceeds. Default: enabled.
-PROMPT_GUARD_BLOCK_ENABLED = os.getenv("PROMPT_GUARD_BLOCK_ENABLED", "true").strip().lower() in {
-    "1",
-    "true",
-    "yes",
-}
+PROMPT_GUARD_BLOCK_ENABLED = settings.flag("PROMPT_GUARD_BLOCK_ENABLED")
 # Minimum risk level (low < medium < high < critical) that triggers a block.
-PROMPT_GUARD_BLOCK_LEVEL = os.getenv("PROMPT_GUARD_BLOCK_LEVEL", "high").strip().lower()
+PROMPT_GUARD_BLOCK_LEVEL = settings.choice("PROMPT_GUARD_BLOCK_LEVEL")
 
 # Lets a Gemini call look facts up instead of inventing them. A step asks for it with
 # current_grounding_enabled; this switch turns it off everywhere.
-GEMINI_GROUNDING_ENABLED = os.getenv("GEMINI_GROUNDING_ENABLED", "true").strip().lower() in {
-    "1",
-    "true",
-    "yes",
-}
+GEMINI_GROUNDING_ENABLED = settings.flag("GEMINI_GROUNDING_ENABLED")
 
 current_agent_id: ContextVar[str | None] = ContextVar("current_agent_id", default=None)
 current_vault_secrets: ContextVar[dict[str, str] | None] = ContextVar(
@@ -96,36 +86,31 @@ def note_billed_usage(
         )
 
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
-OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-OPENAI_TIMEOUT_SECONDS = float(os.getenv("OPENAI_TIMEOUT_SECONDS", "180"))
+OPENAI_API_KEY = settings.text("OPENAI_API_KEY")
+OPENAI_BASE_URL = settings.text("OPENAI_BASE_URL").rstrip("/")
+OPENAI_TIMEOUT_SECONDS = settings.number("OPENAI_TIMEOUT_SECONDS")
 
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
-OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "60"))
+OLLAMA_BASE_URL = settings.text("OLLAMA_BASE_URL").rstrip("/")
+OLLAMA_TIMEOUT_SECONDS = settings.number("OLLAMA_TIMEOUT_SECONDS")
 
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
-ANTHROPIC_BASE_URL = os.getenv("ANTHROPIC_BASE_URL", "https://api.anthropic.com/v1").rstrip("/")
-ANTHROPIC_TIMEOUT_SECONDS = float(os.getenv("ANTHROPIC_TIMEOUT_SECONDS", "180"))
-ANTHROPIC_VERSION = os.getenv("ANTHROPIC_VERSION", "2023-06-01").strip()
+ANTHROPIC_API_KEY = settings.text("ANTHROPIC_API_KEY")
+ANTHROPIC_BASE_URL = settings.text("ANTHROPIC_BASE_URL").rstrip("/")
+ANTHROPIC_TIMEOUT_SECONDS = settings.number("ANTHROPIC_TIMEOUT_SECONDS")
+ANTHROPIC_VERSION = settings.text("ANTHROPIC_VERSION")
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_BASE_URL = os.getenv(
-    "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
-).rstrip("/")
-GEMINI_TIMEOUT_SECONDS = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "180"))
+GEMINI_API_KEY = settings.text("GEMINI_API_KEY")
+GEMINI_BASE_URL = settings.text("GEMINI_BASE_URL").rstrip("/")
+GEMINI_TIMEOUT_SECONDS = settings.number("GEMINI_TIMEOUT_SECONDS")
 # Gemini 3.5+ thinking level: minimal | low | medium | high (default: high).
 # Replaces the old integer thinking_budget used in Gemini 2.x/3.0.
-_GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", "high").strip().lower()
-_GEMINI_VALID_THINKING_LEVELS = {"minimal", "low", "medium", "high"}
-if _GEMINI_THINKING_LEVEL not in _GEMINI_VALID_THINKING_LEVELS:
-    _GEMINI_THINKING_LEVEL = "high"
+_GEMINI_THINKING_LEVEL = settings.choice("GEMINI_THINKING_LEVEL")
 _PROVIDER_HEALTH_WINDOW_SECONDS = 300.0
 _PROVIDER_HEALTH_MAX_SAMPLES = 200
 
-_LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "3"))
-_LLM_RETRY_BASE_SECONDS = float(os.getenv("LLM_RETRY_BASE_SECONDS", "1.0"))
+_LLM_MAX_RETRIES = settings.integer("LLM_MAX_RETRIES")
+_LLM_RETRY_BASE_SECONDS = settings.number("LLM_RETRY_BASE_SECONDS")
 # No new attempt starts later than this after the first one did.
-_LLM_RETRY_BUDGET_SECONDS = float(os.getenv("LLM_RETRY_BUDGET_SECONDS", "120"))
+_LLM_RETRY_BUDGET_SECONDS = settings.number("LLM_RETRY_BUDGET_SECONDS")
 
 _RETRYABLE_HTTP_ERRORS = (
     httpx.TimeoutException,

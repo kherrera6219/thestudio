@@ -217,7 +217,7 @@ def test_an_answer_says_whether_something_may_be_unsaved() -> None:
     from psycopg import errors
 
     def ask(method: str, exc: Exception):
-        request = SimpleNamespace(method=method, url=SimpleNamespace(path="/x"))
+        request = SimpleNamespace(method=method, url=SimpleNamespace(path="/x"), scope={})
         return asyncio.run(main._database_failure_handler(request, exc))
 
     assert b"may not have been saved" in ask("POST", errors.AdminShutdown("bye")).body

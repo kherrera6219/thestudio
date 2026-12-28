@@ -1,7 +1,7 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.12
+Document version: 2.13
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers and maintainers
@@ -13,7 +13,7 @@ The orchestrator modules outside the studio layer and storage. The studio layer 
 
 ## `migrations.py` and `migrations/`
 
-Plain SQL migrations, `V001_…sql` to `V027_…sql`, applied in version order at startup by
+Plain SQL migrations, `V001_…sql` to `V028_…sql`, applied in version order at startup by
 `apply_migrations(settings, connect=…)` (called from `storage_core.ensure_db_schema`):
 
 1. Connect straight to PostgreSQL (`MIGRATION_POSTGRES_URL`), not through PgBouncer.
@@ -149,3 +149,9 @@ Shared by the Python services: `agent_auth.py` and `agent_keys.py` (per-role ser
 `crypto_keystore.py` and `crypto_signing.py` (signing keys), `errors.py` (`FactoryError`
 and severities), `logging_config.py`, `pii_guard.py`, `prompt_guard.py`, `protocol.py`,
 `atomic_io.py` and `trace_context.py` (carries trace ids inside bus messages).
+
+Settings: `settings_catalog.py` defines every one, `config.py` reads and checks them,
+`environments.py` names the four places the studio runs, `flags.py` lists the temporary switches
+and `settings_report.py` makes what Settings shows. See
+[SETTINGS_REFERENCE.md](SETTINGS_REFERENCE.md), whose tables
+`scripts/generate_settings_docs.py` writes.

@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
+from shared_runtime import config
+
 LOGGER = logging.getLogger(__name__)
-TRUTHY_VALUES = {"1", "true", "yes", "on"}
 
 
 def _enabled() -> bool:
-    return os.getenv("OTEL_TRACING_ENABLED", "true").strip().lower() in TRUTHY_VALUES
+    return config.flag("OTEL_TRACING_ENABLED")
 
 
 def configure_tracing(app: Any, *, service_name: str) -> bool:
@@ -28,10 +28,7 @@ def configure_tracing(app: Any, *, service_name: str) -> bool:
         LOGGER.warning("tracing disabled (dependencies unavailable): %s", exc)
         return False
 
-    endpoint = os.getenv(
-        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-        "http://jaeger:4318/v1/traces",
-    ).strip()
+    endpoint = config.text("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
     resource = Resource.create({"service.name": service_name})
     provider = trace.get_tracer_provider()
     if not isinstance(provider, TracerProvider):

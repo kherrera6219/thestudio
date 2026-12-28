@@ -12,9 +12,10 @@ import asyncio
 import dataclasses
 import functools
 import logging
-import os
 import random
 from typing import Any, Final, Literal
+
+from shared_runtime import config
 
 from . import (
     job_stop,
@@ -54,7 +55,7 @@ Outcome = Literal["ok", "failed", "decision", "stop"]
 def comparison_mode(production: dict[str, Any]) -> str:
     """The production's own setting first, then the studio default."""
     own = (production.get("metadata") or {}).get("compare_models")
-    return routing.compare_mode(own if own else os.getenv(COMPARE_ENV, ""))
+    return routing.compare_mode(own if own else config.choice(COMPARE_ENV))
 
 
 def route_for_shot(
@@ -128,7 +129,7 @@ class TakeRunner:
         self._gate = asyncio.Semaphore(max(1, max_parallel))
         self._stop = asyncio.Event()
         self._available = registry.provider_names(MediaKind.VIDEO)
-        self._routes = routing.parse_routes(os.getenv(ROUTES_ENV, ""))
+        self._routes = routing.parse_routes(config.text(ROUTES_ENV))
         self._compare = comparison_mode(production)
         self._first_in_scene = {
             str(shots[0]["id"]) for scene in shot_plan if (shots := scene.get("shots") or [])

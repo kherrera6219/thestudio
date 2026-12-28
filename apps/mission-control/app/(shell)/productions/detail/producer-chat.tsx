@@ -6,10 +6,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../../../components/icons";
 import { OperatorAuthErrorAction } from "../../../components/operator-auth-error-action";
 import { SystemMessage } from "../../../components/status";
+import { StepProblem } from "../../../components/step-problem";
+import { StopRun } from "../../../components/stop-run";
 import {
+  errorWords,
   sendProducerMessage,
   type StudioProducerConversation,
   type StudioProducerQuestion,
+  type StudioRunningJob,
+  type StudioStepProblem,
 } from "../../../lib/api-client";
 import { operatorRecoveryMessage } from "../../../lib/operator-auth-error";
 import { answersMessage, optionParts, questionOptions, suggestedOption, takeIdea } from "../../../lib/producer";
@@ -155,13 +160,19 @@ function suggestions(questions: StudioProducerQuestion[]): Record<string, string
 export function ProducerChat({
   productionId,
   conversation,
+  job,
+  problem,
   disabled,
   onTurn,
 }: {
   productionId: string;
   conversation: StudioProducerConversation;
+  /** The Producer is thinking about a message, from this page or another. */
+  job: StudioRunningJob | null;
+  /** The last message was not answered. */
+  problem: StudioStepProblem | null;
   disabled: boolean;
-  /** Called after each reply, so the page can load the updated brief. */
+  /** Called once a message is on its way, so the page can follow it. */
   onTurn: () => Promise<void>;
 }) {
   const chat = conversation.chat ?? [];
@@ -172,6 +183,16 @@ export function ProducerChat({
   const logRef = useRef<HTMLDivElement | null>(null);
   const startedRef = useRef(false);
   const isNew = chat.length === 0;
+  const thinking = sending ?? (job ? (job.asked?.text ?? "") : null);
+
+  // Nothing is lost when a turn breaks off: the words go back in the box, also after a reload.
+  const [returned, setReturned] = useState<string | null>(null);
+  if (problem && problem.at !== returned) {
+    setReturned(problem.at);
+    if (!problem.asked.picked) {
+      setMessage((current) => current || problem.asked.text);
+    }
+  }
 
   const send = useCallback(
     async ({ message: text, answers }: SendInput) => {
@@ -183,7 +204,7 @@ export function ProducerChat({
         return true;
       } catch (sendError) {
         setError(
-          operatorRecoveryMessage(sendError instanceof Error ? sendError.message : "The Producer did not answer."),
+          operatorRecoveryMessage(errorWords(sendError, "The Producer did not answer.")),
         );
         return false;
       } finally {
@@ -201,7 +222,7 @@ export function ProducerChat({
       }
       setMessage("");
       if (!(await send({ message: text }))) {
-        // Nothing is lost when a turn fails: the words go back in the box.
+        // It never got to the Producer.
         setMessage((current) => current || text);
       }
     },
@@ -225,9 +246,9 @@ export function ProducerChat({
     if (log) {
       log.scrollTop = log.scrollHeight;
     }
-  }, [chat.length, sending]);
+  }, [chat.length, thinking]);
 
-  const blocked = disabled || sending !== null;
+  const blocked = disabled || thinking !== null;
 
   return (
     <section className="panel chat-panel" aria-label="Producer">
@@ -236,30 +257,37 @@ export function ProducerChat({
           <p>{WELCOME}</p>
         </ProducerMessage>
         <ChatTranscript chat={chat} />
-        {sending !== null && (
+        {thinking !== null && (
           <>
-            <ChatTranscript chat={[{ role: "user", content: sending }]} />
+            {thinking && <ChatTranscript chat={[{ role: "user", content: thinking }]} />}
             <ProducerMessage>
               <p className="chat-thinking">Thinking it through</p>
             </ProducerMessage>
           </>
         )}
-        {sending === null && questions.length > 0 && (
-          <QuestionCards
-            key={chat.length}
-            questions={questions}
-            disabled={blocked}
-            onSend={(input) => void send(input)}
-          />
+        {questions.length > 0 && (
+          // Only hidden while the Producer thinks: a turn that fails keeps what was picked.
+          <div hidden={thinking !== null}>
+            <QuestionCards
+              key={chat.length}
+              questions={questions}
+              disabled={blocked}
+              onSend={(input) => void send(input)}
+            />
+          </div>
         )}
       </div>
 
+      {job && (
+        <StopRun productionId={productionId} job={job} kind="producer" onChange={onTurn} />
+      )}
       {conversation.source === "fallback" && (
         <SystemMessage tone="info" title="The Producer is working from a checklist">
           No language model answered, so these are the standard questions. <Link href="/settings">Add a key in Settings</Link>{" "}
           for a real conversation.
         </SystemMessage>
       )}
+      {!error && thinking === null && problem && <StepProblem problem={problem} />}
       {error && (
         <SystemMessage tone="critical" title="The Producer did not get that">
           {error}

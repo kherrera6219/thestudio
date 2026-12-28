@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useConfirm } from "../../../components/dialog-provider";
 import { Panel } from "../../../components/panel";
 import {
+  errorWords,
   getStudioCreativeRecord,
   studioExportUrl,
-  trashStudioProduction,
   type StudioProductionDetail,
   type StudioRunState,
   type StudioStatusSheet,
+  trashStudioProduction,
 } from "../../../lib/api-client";
 import { electronSaveExport } from "../../../lib/electron-bridge";
 import { downloadText } from "../../../lib/export";
@@ -154,7 +155,7 @@ export function KeepOrDeletePanel({ production }: { production: StudioProduction
       await trashStudioProduction(productionId);
       router.push("/productions");
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "That did not work. Try again.");
+      setProblem(errorWords(error, "That did not work. Try again."));
       setBusy(null);
     }
   }

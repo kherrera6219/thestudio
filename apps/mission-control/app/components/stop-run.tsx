@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 
-import { ApiError, stopStudioRun, type StudioRunningJob } from "../lib/api-client";
+import { ApiError, errorWords, stopStudioRun, type StudioRunningJob } from "../lib/api-client";
 import { operatorRecoveryMessage } from "../lib/operator-auth-error";
 import { useConfirm } from "./dialog-provider";
 import { OperatorAuthErrorAction } from "./operator-auth-error-action";
 import { SystemMessage } from "./status";
 
-type Stopping = Pick<StudioRunningJob, "stop_requested_at" | "stop_now" | "waiting_for">;
+type Stopping = Partial<Pick<StudioRunningJob, "stop_requested_at" | "stop_now">> & { waiting_for?: number | null };
 
 function waitingText({ stop_now: now, waiting_for: waiting }: Stopping): string {
   if (now) {
@@ -19,8 +19,25 @@ function waitingText({ stop_now: now, waiting_for: waiting }: Stopping): string 
     : "Stopping… Finishing the step that is running.";
 }
 
+const CHARGED = "Calls already sent may still be charged.";
+// These are one or two calls long. Waiting for the answer would be waiting for the end.
+const AT_ONCE = new Set(["producer", "rights", "notes"]);
+
+// What the first press asks, by the kind of work that runs.
+const QUESTIONS: Record<string, { title: string; message: string }> = {
+  producer: { title: "Stop the Producer?", message: `Your message comes back to the box. ${CHARGED}` },
+  rights: { title: "Stop the rights check?", message: `Nothing of it is kept. ${CHARGED}` },
+  script: { title: "Stop writing?", message: `The unfinished script is not kept. ${CHARGED}` },
+  notes: { title: "Stop reading your notes?", message: `Your notes are kept. ${CHARGED}` },
+};
+const RUN_QUESTION = {
+  title: "Stop after the current clips?",
+  message: "Finished clips are kept. Clips already sent may still be charged.",
+};
+
 /**
- * Stop what runs on a production. A second press gives up on the work that was already sent.
+ * Stop what runs on a production. A second press gives up on the work that was already sent;
+ * for a step of only a call or two the first one does.
  *
  * Render it only while something runs. It stays one button all along, so the keyboard
  * focus is never lost.
@@ -28,14 +45,14 @@ function waitingText({ stop_now: now, waiting_for: waiting }: Stopping): string 
 export function StopRun({
   productionId,
   job,
-  writing = false,
+  kind,
   onChange,
 }: {
   productionId: string;
   /** What the server says is running; null while the page only knows that something does. */
   job: Partial<Stopping> | null;
-  /** The script is being written: there are no clips yet. */
-  writing?: boolean;
+  /** What runs, as the server names it. */
+  kind?: string;
   onChange: () => unknown;
 }) {
   const confirm = useConfirm();
@@ -61,10 +78,7 @@ export function StopRun({
             dangerous: true,
           }
         : {
-            title: writing ? "Stop writing?" : "Stop after the current clips?",
-            message: writing
-              ? "The unfinished script is not kept. Calls already sent may still be charged."
-              : "Finished clips are kept. Clips already sent may still be charged.",
+            ...(QUESTIONS[kind ?? ""] ?? RUN_QUESTION),
             confirmText: "Stop",
             cancelText: "Keep going",
           },
@@ -75,11 +89,11 @@ export function StopRun({
     setSending(true);
     setError(null);
     try {
-      setAnswer(await stopStudioRun(productionId, stopping !== null));
+      setAnswer(await stopStudioRun(productionId, stopping !== null || AT_ONCE.has(kind ?? "")));
     } catch (cause) {
       // 409: it ended by itself in the meantime, and the page shows how.
       if (!(cause instanceof ApiError && cause.statusCode === 409)) {
-        setError(operatorRecoveryMessage(cause instanceof Error ? cause.message : "It could not be stopped."));
+        setError(operatorRecoveryMessage(errorWords(cause, "It could not be stopped.")));
       }
     } finally {
       setSending(false);

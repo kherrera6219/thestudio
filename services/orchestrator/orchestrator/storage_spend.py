@@ -17,11 +17,12 @@ from __future__ import annotations
 
 import logging
 import math
-import os
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from . import job_stop, sample_mode
+from shared_runtime import config
+
+from . import idempotency, job_stop, sample_mode
 from .job_fence import check_held
 from .settings import Settings
 from .storage_core import get_connection
@@ -39,6 +40,8 @@ RESERVABLE_STATUSES: Final[frozenset[str]] = frozenset(
 class SpendRefused(pr.ProductionError):
     """A reservation would pass the production's cap or the monthly cap."""
 
+    api_code = "spend_cap_reached"
+
     def __init__(self, message: str, *, scope: str) -> None:
         super().__init__(message)
         self.scope = scope  # "production" or "monthly"
@@ -55,7 +58,7 @@ def monthly_cap() -> float | None:
     ``$1,500`` reads as 1500. A value that is not an amount counts as a cap of zero:
     a typing mistake must stop spending, never remove the limit.
     """
-    raw = os.getenv(MONTHLY_CAP_ENV, "").strip()
+    raw = config.text(MONTHLY_CAP_ENV)
     if not raw:
         return None
     try:
@@ -144,6 +147,7 @@ def _reserve(
                     f"(${committed:,.2f} committed in {period}); it is set with {MONTHLY_CAP_ENV}",
                     scope="monthly",
                 )
+        idempotency.mark_spent(cur, job)
         reservation_id = pr.new_id("rsv")
         cur.execute(
             """

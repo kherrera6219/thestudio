@@ -21,11 +21,12 @@ from __future__ import annotations
 
 import asyncio
 import math
-import os
 from collections.abc import Callable
 from typing import Any, Final
 
 import httpx
+
+from shared_runtime import config
 
 from ..media_providers import (
     MediaKind,
@@ -42,8 +43,6 @@ from .polling import patient_get
 
 PROVIDER: Final[str] = "xai"
 # The docs moved from api.x.ai to api.grok.com in 2026; override if that changes again.
-DEFAULT_BASE_URL: Final[str] = "https://api.grok.com/v1"
-DEFAULT_VIDEO_MODEL: Final[str] = "grok-imagine-video-1.5"
 MIN_SECONDS: Final[int] = 1
 MAX_SECONDS: Final[int] = 15
 ASPECTS: Final[frozenset[str]] = frozenset(
@@ -74,11 +73,11 @@ ClientFactory = Callable[[], httpx.AsyncClient]
 
 
 def base_url() -> str:
-    return (os.getenv("STUDIO_XAI_BASE_URL", "").strip() or DEFAULT_BASE_URL).rstrip("/")
+    return config.text("STUDIO_XAI_BASE_URL").rstrip("/")
 
 
 def video_model() -> str:
-    return os.getenv("STUDIO_XAI_VIDEO_MODEL", "").strip() or DEFAULT_VIDEO_MODEL
+    return config.text("STUDIO_XAI_VIDEO_MODEL")
 
 
 def clip_seconds(seconds: float | None) -> int:

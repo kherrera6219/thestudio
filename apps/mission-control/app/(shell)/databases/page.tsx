@@ -6,7 +6,7 @@ import { PageHeader } from "../../components/page-header";
 import { Panel } from "../../components/panel";
 import { StatusBadge, SystemMessage } from "../../components/status";
 import { useConfirm } from "../../components/dialog-provider";
-import { getGatewayHealth, getOperationsSummary, pruneAuditTables } from "../../lib/api-client";
+import { errorWords, getGatewayHealth, getOperationsSummary, pruneAuditTables } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format";
 import { useLastRefreshed } from "../../lib/use-last-refreshed";
 import type { GatewayHealth, OperationsSummary } from "../../lib/types";
@@ -151,7 +151,7 @@ export default function DatabasesPage() {
         summaryResult.status === "rejected" ? summaryResult.reason :
         healthResult.status === "rejected" ? healthResult.reason : null;
 
-      setError(firstError instanceof Error ? firstError.message : firstError ? "Unable to load database health." : null);
+      setError(firstError ? errorWords(firstError, "Unable to load database health.") : null);
       setLastFetchAt(new Date().toISOString());
       setLoading(false);
     };
@@ -192,7 +192,7 @@ export default function DatabasesPage() {
       );
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setPruneResult(`The old records were not deleted: ${err instanceof Error ? err.message : "unexpected error"}`);
+      setPruneResult(`The old records were not deleted: ${errorWords(err, "unexpected error")}`);
     } finally {
       setPruning(false);
     }
@@ -232,12 +232,6 @@ export default function DatabasesPage() {
               <strong>Redis ready</strong>
               <StatusBadge tone={health?.redis_healthy ? "healthy" : "critical"}>
                 {health?.redis_healthy ? "Ready" : "Unavailable"}
-              </StatusBadge>
-            </li>
-            <li>
-              <strong>Protocol consumer running</strong>
-              <StatusBadge tone={summary?.runtime.consumer_running ? "healthy" : "warning"}>
-                {summary?.runtime.consumer_running ? "Running" : "Stopped"}
               </StatusBadge>
             </li>
             <li>

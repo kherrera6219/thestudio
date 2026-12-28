@@ -108,6 +108,10 @@ services:
     volumes:
       - ${ARTIFACT_SIGNING_KEY_FILE:-./.local/secrets/artifact-signing-key.pem}:/run/factory-secrets/artifact-signing-key.pem:ro
 
+  render-worker:
+    environment:
+      ENVIRONMENT: production
+
   # Published ports default to 127.0.0.1 in the base compose file. Internal
   # service-to-service traffic uses the Docker bridge network and does not rely
   # on host-published ports.
@@ -124,15 +128,14 @@ services:
   dashboard:
     environment:
       API_GATEWAY_URL: http://api-gateway:8000
-      DASHBOARD_PORT: 8080
-      HGR_RUNTIME_ENV: production
+      ENVIRONMENT: production
       LOG_LEVEL: WARNING
       LOG_FORMAT: json
 
   mission-control:
     environment:
       NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_GATEWAY_HOST_PORT:-8200}
-      NEXT_PUBLIC_RUNTIME_ENV: production
+      ENVIRONMENT: production
       # --- auth hardening (prod) ---
       # Never bypass operator session auth in production.
       OPERATOR_SESSION_BYPASS: "false"

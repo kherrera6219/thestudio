@@ -1,17 +1,15 @@
 from __future__ import annotations
 
 import logging
-import os
 import socket
 from dataclasses import dataclass
 from pathlib import Path
 
-from shared_runtime import known_secrets
+from shared_runtime import config, environments, known_secrets
 from shared_runtime.agent_keys import configured_agent_service_key_map
 
 from .agent_registry import active_roster
 
-TRUTHY_VALUES = {"1", "true", "yes", "on"}
 _AGENT_REGISTRY_IDS = {agent.agent_id for agent in active_roster()}
 # The object store's access key is a name, not a secret, but production still wants its own:
 # the current default and the one from before 2026-09-27 (MinIO) are refused.
@@ -27,8 +25,6 @@ class Settings:
     max_stream_len: int
     consumer_group: str
     consumer_name: str
-    auto_transition_enabled: bool
-    transition_step_seconds: float
     intake_topic: str
     default_priority: str
     producer_name: str
@@ -56,7 +52,6 @@ class Settings:
     protocol_bus_url: str = "http://protocol-bus-mcp:8090"
     protocol_bus_api_key: str = ""
     protocol_bus_consumer_enabled: bool = True
-    event_driven_control_plane_enabled: bool = False
     db_pool_min_size: int = 2
     db_pool_max_size: int = 10
     # The database owner's address, straight to Postgres: for migrations (their
@@ -114,26 +109,37 @@ class Settings:
     @property
     def agent_service_api_keys(self) -> dict[str, str]:
         return configured_agent_service_key_map(
-            os.getenv("AGENT_SERVICE_API_KEYS", ""),
+            config.text("AGENT_SERVICE_API_KEYS"),
             allowed_agent_ids=_AGENT_REGISTRY_IDS,
         )
 
     def topic_for_state(self, state_value: str) -> str:
         if state_value == "RUNNING":
-            return os.getenv("STATE_TOPIC_RUNNING", "fusion.requested")
+            return config.text("STATE_TOPIC_RUNNING")
         if state_value == "VERIFIED":
-            return os.getenv("STATE_TOPIC_VERIFIED", "artifact.rir.verified")
+            return config.text("STATE_TOPIC_VERIFIED")
         if state_value == "COMPLETE":
-            return os.getenv("STATE_TOPIC_COMPLETE", "mission.state.complete")
+            return config.text("STATE_TOPIC_COMPLETE")
         if state_value == "FAILED":
-            return os.getenv("STATE_TOPIC_FAILED", "incident.runtime.errorlog")
-        return os.getenv("STATE_TOPIC_QUEUED", self.intake_topic)
+            return config.text("STATE_TOPIC_FAILED")
+        return config.text("STATE_TOPIC_QUEUED", default=self.intake_topic)
 
 
-def _as_bool(raw: str | None, default: bool) -> bool:
-    if raw is None:
-        return default
-    return raw.strip().lower() in TRUTHY_VALUES
+def _weak_settings() -> list[str]:
+    """What staging and production do not start with, besides known passwords."""
+    reasons = [
+        f"{name} is not set (openssl rand -hex 32 makes one)"
+        for name in ("APPROVAL_HMAC_SECRET", "RENDER_WORKER_API_KEY")
+        if not config.text(name)
+    ]
+    if config.flag("OBJECT_STORAGE_ENABLED") and not config.text("OBJECT_STORAGE_SECRET_KEY"):
+        reasons.append("OBJECT_STORAGE_SECRET_KEY is not set, but the object store is on")
+    provider = config.choice("STUDIO_MEDIA_PROVIDER")
+    if provider != "gemini":
+        reasons.append(f"STUDIO_MEDIA_PROVIDER={provider} makes stand-ins instead of films")
+    if config.flag("STUDIO_ALLOW_SAMPLE_APPROVAL"):
+        reasons.append("STUDIO_ALLOW_SAMPLE_APPROVAL is for tests only")
+    return reasons
 
 
 def load_settings() -> Settings:
@@ -142,39 +148,38 @@ def load_settings() -> Settings:
     else:
         repo_root = Path(__file__).resolve().parents[3]
 
-    admin_key = os.getenv("ORCHESTRATOR_ADMIN_API_KEY", "")
-    readonly_key = os.getenv("ORCHESTRATOR_READONLY_API_KEY", "")
-    internal_key = os.getenv("INTERNAL_SERVICE_API_KEY", "")
-    extra_keys = os.getenv("ORCHESTRATOR_API_KEYS", "")
-    environment = os.getenv("ENVIRONMENT", "development").strip().lower() or "development"
-    is_production = environment == "production"
-    agent_service_key_mode = (
-        os.getenv("AGENT_SERVICE_KEY_MODE", "shared").strip().lower() or "shared"
-    )
-    if is_production and agent_service_key_mode == "shared":
+    admin_key = config.text("ORCHESTRATOR_ADMIN_API_KEY")
+    readonly_key = config.text("ORCHESTRATOR_READONLY_API_KEY")
+    internal_key = config.text("INTERNAL_SERVICE_API_KEY")
+    extra_keys = config.text("ORCHESTRATOR_API_KEYS")
+    environment = environments.current()
+    is_strict = environments.is_strict(environment)
+    agent_service_key_mode = config.choice("AGENT_SERVICE_KEY_MODE")
+    if is_strict and agent_service_key_mode == "shared":
         logging.getLogger(__name__).warning(
-            "SECURITY: agent_service_key_mode=shared in production — all agents "
+            "SECURITY: agent_service_key_mode=shared in %s — all agents "
             "share one identity. Set AGENT_SERVICE_KEY_MODE=strict so each agent "
-            "authenticates with its own dedicated service key."
+            "authenticates with its own dedicated service key.",
+            environment,
         )
-    if is_production and not any([admin_key, readonly_key, internal_key, extra_keys.strip()]):
+    if is_strict and not any([admin_key, readonly_key, internal_key, extra_keys.strip()]):
         raise RuntimeError(
-            "ENVIRONMENT=production requires at least one of "
+            f"ENVIRONMENT={environment} requires at least one of "
             "ORCHESTRATOR_ADMIN_API_KEY, ORCHESTRATOR_READONLY_API_KEY, "
             "INTERNAL_SERVICE_API_KEY, or ORCHESTRATOR_API_KEYS to be set"
         )
 
-    object_storage_access_key = os.getenv("OBJECT_STORAGE_ACCESS_KEY", "")
-    object_storage_secret_key = os.getenv("OBJECT_STORAGE_SECRET_KEY", "")
-    if is_production and object_storage_access_key in _DEFAULT_OBJECT_STORAGE_ACCESS_KEYS:
+    object_storage_access_key = config.text("OBJECT_STORAGE_ACCESS_KEY")
+    object_storage_secret_key = config.text("OBJECT_STORAGE_SECRET_KEY")
+    if is_strict and object_storage_access_key in _DEFAULT_OBJECT_STORAGE_ACCESS_KEYS:
         raise RuntimeError(
-            "ENVIRONMENT=production must not use the default object-storage "
+            f"ENVIRONMENT={environment} must not use the default object-storage "
             "credentials — set OBJECT_STORAGE_ACCESS_KEY and "
             "OBJECT_STORAGE_SECRET_KEY to real production credentials."
         )
-    redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
-    postgres_url = os.getenv("POSTGRES_URL", "postgresql://postgres:postgres@postgres:5432/ulr")
-    owner_url = os.getenv("MIGRATION_POSTGRES_URL", "").strip()
+    redis_url = config.text("REDIS_URL")
+    postgres_url = config.text("POSTGRES_URL")
+    owner_url = config.text("MIGRATION_POSTGRES_URL")
     known_secrets.refuse_known(
         environment,
         {
@@ -186,11 +191,13 @@ def load_settings() -> Settings:
             "ORCHESTRATOR_READONLY_API_KEY": readonly_key,
             "INTERNAL_SERVICE_API_KEY": internal_key,
             "ORCHESTRATOR_API_KEYS": known_secrets.list_keys(extra_keys),
-            "RENDER_WORKER_API_KEY": os.getenv("RENDER_WORKER_API_KEY", ""),
-            "PROTOCOL_BUS_API_KEY": os.getenv("PROTOCOL_BUS_API_KEY", ""),
-            "MCP_API_KEY": os.getenv("MCP_API_KEY", ""),
+            "RENDER_WORKER_API_KEY": config.text("RENDER_WORKER_API_KEY"),
+            "PROTOCOL_BUS_API_KEY": config.text("PROTOCOL_BUS_API_KEY"),
+            "MCP_API_KEY": config.text("MCP_API_KEY"),
+            "APPROVAL_HMAC_SECRET": config.text("APPROVAL_HMAC_SECRET"),
         },
     )
+    config.refuse(_weak_settings())
 
     return Settings(
         redis_url=redis_url,
@@ -200,70 +207,53 @@ def load_settings() -> Settings:
         # DISCARD ALL) between statements, silently dropping that lock — so point
         # migrations directly at Postgres. Empty falls back to postgres_url.
         migration_postgres_url_override=owner_url,
-        db_pool_min_size=max(0, int(os.getenv("DB_POOL_MIN_SIZE", "2"))),
-        db_pool_max_size=max(1, int(os.getenv("DB_POOL_MAX_SIZE", "10"))),
-        audit_retention_days=max(1, int(os.getenv("AUDIT_RETENTION_DAYS", "90"))),
-        object_storage_endpoint=os.getenv("OBJECT_STORAGE_ENDPOINT", "http://object-store:9000"),
+        db_pool_min_size=config.integer("DB_POOL_MIN_SIZE"),
+        db_pool_max_size=config.integer("DB_POOL_MAX_SIZE"),
+        audit_retention_days=config.integer("AUDIT_RETENTION_DAYS"),
+        object_storage_endpoint=config.text("OBJECT_STORAGE_ENDPOINT"),
         object_storage_access_key=object_storage_access_key,
         object_storage_secret_key=object_storage_secret_key,
-        intake_stream=os.getenv("INTAKE_STREAM", "missions.intake"),
-        state_stream=os.getenv("STATE_STREAM", "missions.state"),
-        max_stream_len=int(os.getenv("MAX_STREAM_LEN", "20000")),
-        consumer_group=os.getenv("MISSION_CONSUMER_GROUP", "orchestrator"),
-        consumer_name=os.getenv("MISSION_CONSUMER_NAME", f"orchestrator-{socket.gethostname()}"),
-        auto_transition_enabled=_as_bool(os.getenv("AUTO_TRANSITION_ENABLED", "true"), True),
-        transition_step_seconds=float(os.getenv("TRANSITION_STEP_SECONDS", "1.0")),
-        intake_topic=os.getenv("INTAKE_TOPIC", "intake.feature_contract.created"),
-        default_priority=os.getenv("DEFAULT_EVENT_PRIORITY", "NORMAL"),
-        producer_name=os.getenv("ORCHESTRATOR_PRODUCER", "orchestrator"),
+        intake_stream=config.text("INTAKE_STREAM"),
+        state_stream=config.text("STATE_STREAM"),
+        max_stream_len=config.integer("MAX_STREAM_LEN"),
+        consumer_group=config.text("MISSION_CONSUMER_GROUP"),
+        consumer_name=config.text(
+            "MISSION_CONSUMER_NAME", default=f"orchestrator-{socket.gethostname()}"
+        ),
+        intake_topic=config.text("INTAKE_TOPIC"),
+        default_priority=config.text("DEFAULT_EVENT_PRIORITY"),
+        producer_name=config.text("ORCHESTRATOR_PRODUCER"),
         event_schema_path=Path(
-            os.getenv(
-                "EVENT_SCHEMA_PATH", str(repo_root / "schemas" / "event.envelope.schema.json")
+            config.text(
+                "EVENT_SCHEMA_PATH",
+                default=str(repo_root / "schemas" / "event.envelope.schema.json"),
             )
         ),
-        topics_path=Path(os.getenv("TOPICS_PATH", str(repo_root / "protocol" / "topics.yaml"))),
+        topics_path=Path(
+            config.text("TOPICS_PATH", default=str(repo_root / "protocol" / "topics.yaml"))
+        ),
         admin_api_key=admin_key,
         internal_service_api_key=internal_key,
         readonly_api_key=readonly_key,
         extra_api_keys=extra_keys,
-        object_storage_enabled=_as_bool(os.getenv("OBJECT_STORAGE_ENABLED", "true"), True)
-        and bool(os.getenv("OBJECT_STORAGE_ENDPOINT", "http://object-store:9000").strip()),
-        object_storage_bucket=os.getenv("OBJECT_STORAGE_BUCKET", "mission-audit-artifacts").strip()
-        or "mission-audit-artifacts",
-        object_storage_prefix=os.getenv("OBJECT_STORAGE_PREFIX", "missions").strip() or "missions",
-        object_storage_region=os.getenv("OBJECT_STORAGE_REGION", "us-east-1").strip()
-        or "us-east-1",
-        object_storage_timeout_seconds=max(
-            1.0, float(os.getenv("OBJECT_STORAGE_TIMEOUT_SECONDS", "5.0"))
-        ),
-        object_storage_retention_days=max(1, int(os.getenv("OBJECT_STORAGE_RETENTION_DAYS", "90"))),
-        object_storage_legal_hold_on_fail=_as_bool(
-            os.getenv("OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL", "true"), True
-        ),
-        object_storage_force_path_style=_as_bool(
-            os.getenv("OBJECT_STORAGE_FORCE_PATH_STYLE", "true"), True
-        ),
-        object_storage_require_tls=_as_bool(
-            os.getenv("OBJECT_STORAGE_REQUIRE_TLS", "false"), False
-        ),
+        object_storage_enabled=config.flag("OBJECT_STORAGE_ENABLED")
+        and bool(config.text("OBJECT_STORAGE_ENDPOINT")),
+        object_storage_bucket=config.text("OBJECT_STORAGE_BUCKET"),
+        object_storage_prefix=config.text("OBJECT_STORAGE_PREFIX"),
+        object_storage_region=config.text("OBJECT_STORAGE_REGION"),
+        object_storage_timeout_seconds=config.number("OBJECT_STORAGE_TIMEOUT_SECONDS"),
+        object_storage_retention_days=config.integer("OBJECT_STORAGE_RETENTION_DAYS"),
+        object_storage_legal_hold_on_fail=config.flag("OBJECT_STORAGE_LEGAL_HOLD_ON_FAIL"),
+        object_storage_force_path_style=config.flag("OBJECT_STORAGE_FORCE_PATH_STYLE"),
+        object_storage_require_tls=config.flag("OBJECT_STORAGE_REQUIRE_TLS"),
         # In-network the bus listens on :8090 (the :8202 in compose is the host
         # port mapping). PROTOCOL_BUS_API_KEY is the canonical name; MCP_API_KEY
         # is accepted as a backward-compatible alias since the bus validates that
         # single shared key.
-        protocol_bus_url=os.getenv("PROTOCOL_BUS_URL", "http://protocol-bus-mcp:8090").strip()
-        or "http://protocol-bus-mcp:8090",
-        protocol_bus_api_key=(
-            os.getenv("PROTOCOL_BUS_API_KEY", "").strip() or os.getenv("MCP_API_KEY", "").strip()
-        ),
-        protocol_bus_consumer_enabled=_as_bool(
-            os.getenv("PROTOCOL_BUS_CONSUMER_ENABLED", "true"), True
-        ),
-        event_driven_control_plane_enabled=_as_bool(
-            os.getenv("EVENT_DRIVEN_CONTROL_PLANE_ENABLED", "false"), False
-        ),
+        protocol_bus_url=config.text("PROTOCOL_BUS_URL"),
+        protocol_bus_api_key=(config.text("PROTOCOL_BUS_API_KEY") or config.text("MCP_API_KEY")),
+        protocol_bus_consumer_enabled=config.flag("PROTOCOL_BUS_CONSUMER_ENABLED"),
         environment=environment,
         agent_service_key_mode=agent_service_key_mode,
-        provider_preflight_required=_as_bool(
-            os.getenv("PROVIDER_PREFLIGHT_REQUIRED", "false"), False
-        ),
+        provider_preflight_required=config.flag("PROVIDER_PREFLIGHT_REQUIRED"),
     )

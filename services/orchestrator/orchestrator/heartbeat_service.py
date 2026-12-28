@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 import sys
 import time
 import uuid
@@ -23,6 +22,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import FastAPI
+
+from shared_runtime import config
 
 from . import storage, storage_jobs, storage_productions
 from .agent_registry import AgentDefinition, active_roster
@@ -33,17 +34,9 @@ from .studio import activity, workload
 
 LOGGER = logging.getLogger(__name__)
 
-AGENT_HEARTBEAT_INTERVAL_SECONDS = max(
-    2.0,
-    float(os.getenv("AGENT_HEARTBEAT_INTERVAL_SECONDS", "5")),
-)
-AGENT_HEARTBEAT_STALE_SECONDS = max(
-    10,
-    int(os.getenv("AGENT_HEARTBEAT_STALE_SECONDS", "45")),
-)
-AGENT_AUTOFILL_NON_POD_HEARTBEATS = os.getenv(
-    "AGENT_AUTOFILL_NON_POD_HEARTBEATS", "true"
-).strip().lower() in {"1", "true", "yes", "on"}
+AGENT_HEARTBEAT_INTERVAL_SECONDS = config.number("AGENT_HEARTBEAT_INTERVAL_SECONDS")
+AGENT_HEARTBEAT_STALE_SECONDS = config.integer("AGENT_HEARTBEAT_STALE_SECONDS")
+AGENT_AUTOFILL_NON_POD_HEARTBEATS = config.flag("AGENT_AUTOFILL_NON_POD_HEARTBEATS")
 
 # The stale threshold must exceed a few heartbeat intervals so a slow loop iteration
 # does not make every role look stale.

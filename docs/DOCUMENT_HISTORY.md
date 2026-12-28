@@ -19,6 +19,28 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-3.02 | 2.2 | 2026-12-26 | docs/api/README.md | Phase 6: What counts as a break, how old ways are retired |
+| TS-3.01 | 2.3 | 2026-12-26 | docs/API_INTEGRATION_GUIDE.md | Phase 6: Error format, what can change; Phase 6: repeated requests (V028) and slow steps that go on without the page |
+| TS-3.03 | 2.12 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 6: Where answers and errors are described; Phase 6: repeated requests (V028) and slow steps that go on without the page; Phase 6: Settings check route |
+| TS-6.05 | 2.7 | 2026-12-26 | docs/TESTING_QUALITY_GATES.md | Phase 6: Check for breaking API changes, the form of answers; Phase 6: Settings check |
+| TS-6.02 | 2.14 | 2026-12-26 | AGENTS.md | Phase 6: Rules for answers, error codes and breaking changes; Phase 6: repeated requests (V028) and slow steps that go on without the page; Phase 6: Settings defined once, temporary switches, environments |
+| TS-0.10 | 2.23 | 2026-12-26 | CHANGELOG.md | Phase 6: One error format, described answers, check for breaks; Phase 6: repeated requests (V028) and slow steps that go on without the page; Phase 6: Settings, environments and switches |
+| TS-3.05 | 2.5 | 2026-12-26 | docs/ERROR_CODES.md | Phase 6: one error format; the list of codes is generated; Phase 6: repeated requests (V028) and slow steps that go on without the page |
+| TS-4.02 | 2.9 | 2026-12-26 | docs/STORAGE_LAYER.md | Phase 6: repeated requests (V028) and slow steps that go on without the page |
+| TS-4.01 | 2.11 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Phase 6: repeated requests (V028) and slow steps that go on without the page |
+| TS-4.03 | 2.13 | 2026-12-26 | docs/SUPPORTING_MODULES.md | Phase 6: repeated requests (V028) and slow steps that go on without the page; Phase 6: The settings modules of `shared_runtime` |
+| TS-2.01 | 2.15 | 2026-12-26 | docs/ARCHITECTURE.md | Phase 6: repeated requests (V028) and slow steps that go on without the page |
+| TS-0.09 | 2.16 | 2026-12-26 | docs/STUDIO_FOUNDATION.md | Phase 6: repeated requests (V028) and slow steps that go on without the page |
+| TS-1.10 | 2.9 | 2026-12-26 | docs/user/OPERATOR_GUIDE.md | Phase 6: repeated requests (V028) and slow steps that go on without the page |
+| TS-1.09 | 2.5 | 2026-12-26 | docs/user/GETTING_STARTED.md | Phase 6: repeated requests (V028) and slow steps that go on without the page |
+| TS-1.11 | 2.9 | 2026-12-26 | docs/ELECTRON_INSTALLER.md | Phase 6: Settings file brought up to date after an update; `ENVIRONMENT=desktop` |
+| TS-1.12 | 2.5 | 2026-12-26 | apps/mission-control/README.md | Phase 6: Settings read in one place and checked at the start |
+| TS-7.01 | 2.4 | 2026-12-26 | SECURITY.md | Phase 6: What staging and production refuse |
+| TS-1.03 | 2.5 | 2026-12-26 | docs/setup/02-environment-and-secrets.md | Phase 6: `check_env.py` names bad values and unknown settings |
+| TS-5.04 | 2.4 | 2026-12-26 | docs/COMPOSE_ENVIRONMENT_PROFILES.md | Phase 6: `ENVIRONMENT` for every service; a locked staging overlay |
+| TS-2.02 | 2.5 | 2026-12-26 | docs/ARCHITECTURE_DATA_FLOWS.md | Phase 6: Console locked in staging |
+| TS-6.01 | 2.2 | 2026-12-26 | CONTRIBUTING.md | Phase 6: New settings go into the catalog |
+| TS-3.04 | 3.0 | 2026-12-26 | docs/SETTINGS_REFERENCE.md | Phase 6: tables made from `settings_catalog.py`; what happens to a value that can't be used; the four environments; temporary switches; settings after an update |
 | TS-3.03 | 2.11 | 2026-12-26 | docs/ROUTES_REFERENCE.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export, prune route in the gateway; Routes of the upkeep: restore test, state, clean-up of finished films |
 | TS-4.02 | 2.8 | 2026-12-26 | docs/STORAGE_LAYER.md | Phase 5: paged and searched lists, trash (V026), deleting for good, export; Upkeep by itself: daily backups with shared media, weekly restore test, second copy, clean-up of finished films (V027) |
 | TS-4.01 | 2.10 | 2026-12-26 | docs/ORCHESTRATOR_MAIN.md | Phase 5: V026, downloads that break off show it; Upkeep by itself: daily backups with shared media, weekly restore test, second copy, clean-up of finished films (V027) |

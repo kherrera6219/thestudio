@@ -9,6 +9,8 @@ import time
 from collections.abc import AsyncIterator
 from typing import Any
 
+from shared_runtime import api_errors
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -84,6 +86,7 @@ async def state_stream_sse_generator(
     live_stream_keepalive_seconds: float,
     live_stream_events: Any,
     live_stream_errors: Any,
+    request_id: str = "",
 ) -> AsyncIterator[str]:
     stream_cursor = last_event_id.strip() if isinstance(last_event_id, str) else ""
     if not stream_cursor:
@@ -137,5 +140,8 @@ async def state_stream_sse_generator(
             # resilience: any unhandled error inside the SSE loop would kill the stream — keep broadcasting
             LOGGER.warning("state stream sse read failure: %s", exc)
             live_stream_errors.labels(reason="read_failure").inc()
-            yield sse_event_block(event_name="stream_error", data={"detail": "stream read failure"})
+            problem = api_errors.error_body(
+                "stream read failure", code="live_updates_unavailable", request_id=request_id
+            )
+            yield sse_event_block(event_name="stream_error", data=problem)
             await asyncio.sleep(1.0)

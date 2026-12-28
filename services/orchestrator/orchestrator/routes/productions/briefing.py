@@ -8,6 +8,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from shared_runtime.api_error_answers import ApiProblem
+
 from ... import (
     storage_audit,
     studio_intake,
@@ -18,6 +20,7 @@ from ...studio import activity, producer, rights
 from ...studio.brief import normalize_brief
 from ...studio.cost import estimate_from_runtime
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
+from ._jobs import NO_WAIT_DEP, run_step
 from ._shared import ONE_MODE_DEP, call, route_id, with_vault
 
 router = APIRouter()
@@ -100,22 +103,37 @@ async def get_estimate(
     return {"production_id": pid, **runtime_estimate(production)}
 
 
-@router.post("/internal/productions/{production_id}/producer", dependencies=[ONE_MODE_DEP])
-async def producer_message(
-    request: Request,
-    production_id: str,
-    payload: ProducerMessage,
-    _: AuthContext = MUTATION_AUTH_DEP,
-) -> dict[str, Any]:
-    """One turn of the Producer chat. Updates the draft brief and returns what is open."""
-    pid = route_id(production_id, "production_id")
+async def _draft(request: Request, pid: str) -> dict[str, Any]:
     current = await call(request, sp.get_production, pid)
     if current is None:
         raise HTTPException(status_code=404, detail="production not found")
     if current["status"] != "draft":
         raise HTTPException(status_code=409, detail="the brief is locked; re-open it to change it")
+    return current
+
+
+@router.post("/internal/productions/{production_id}/producer", dependencies=[ONE_MODE_DEP])
+async def producer_message(
+    request: Request,
+    production_id: str,
+    payload: ProducerMessage,
+    no_wait: bool = NO_WAIT_DEP,
+    _: AuthContext = MUTATION_AUTH_DEP,
+) -> Any:
+    """One turn of the Producer chat. Updates the draft brief and returns what is open."""
+    pid = route_id(production_id, "production_id")
+    await _draft(request, pid)
+    asked = payload.model_dump(include={"message", "answers"}, exclude_defaults=True)
+    return await run_step(
+        request, pid, "producer", no_wait, lambda: _producer_turn(request, pid, payload), asked
+    )
+
+
+async def _producer_turn(request: Request, pid: str, payload: ProducerMessage) -> dict[str, Any]:
+    # Read while the production is held, so the turn before this one is in it.
+    current = await _draft(request, pid)
     saved = producer.stored_conversation(current.get("metadata"))
-    with activity.for_production(pid):
+    with activity.for_production(pid), activity.saying("thinking about your message"):
         turn = await with_vault(
             payload.vault,
             lambda: studio_intake.producer_turn(
@@ -169,19 +187,25 @@ async def rights_review(
     request: Request,
     production_id: str,
     payload: RightsReviewRequest,
+    no_wait: bool = NO_WAIT_DEP,
     _: AuthContext = MUTATION_AUTH_DEP,
-) -> dict[str, Any]:
+) -> Any:
     """Legal and Clearances reviews the current brief; the verdict binds to its digest."""
     pid = route_id(production_id, "production_id")
-    current = await call(request, sp.get_production, pid)
-    if current is None:
-        raise HTTPException(status_code=404, detail="production not found")
-    with activity.for_production(pid):
-        review = await with_vault(
-            payload.vault, lambda: studio_intake.review_rights(current["brief"])
-        )
-    await call(request, sp.update_production, pid, metadata={"rights_review": review.to_dict()})
-    return {"production_id": pid, **review.to_dict()}
+
+    async def review() -> dict[str, Any]:
+        current = await call(request, sp.get_production, pid)
+        if current is None:
+            raise HTTPException(status_code=404, detail="production not found")
+        with activity.for_production(pid), activity.saying("checking the rights"):
+            found = await with_vault(
+                payload.vault, lambda: studio_intake.review_rights(current["brief"])
+            )
+        verdict = found.to_dict()
+        await call(request, sp.update_production, pid, metadata={"rights_review": verdict})
+        return {"production_id": pid, **verdict}
+
+    return await run_step(request, pid, "rights", no_wait, review)
 
 
 @router.post("/internal/productions/{production_id}/lock-brief")
@@ -204,8 +228,9 @@ async def lock_brief(
         override_note=payload.rights_override_note,
     )
     if issues or rights_problems:
-        raise HTTPException(
-            status_code=409,
+        raise ApiProblem(
+            409,
+            code="brief_not_ready",
             detail={
                 "message": "the brief can't lock yet",
                 "brief_issues": issues,

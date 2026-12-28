@@ -19,6 +19,7 @@ ErrorSeverity = errors.ErrorSeverity
 class _FakeRequest:
     def __init__(self, headers: dict[str, str] | None = None) -> None:
         self.headers = headers or {}
+        self.scope: dict = {}
 
 
 def _call_handler(err: FactoryError, headers: dict[str, str] | None = None):

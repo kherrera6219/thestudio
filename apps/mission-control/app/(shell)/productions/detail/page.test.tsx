@@ -1,9 +1,9 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DialogProvider } from "../../../components/dialog-provider";
-import { AT, asset, production, shot } from "../../../lib/test/fixtures";
+import { AT, asset, production, scene, shot } from "../../../lib/test/fixtures";
 import { later, refuse, serve } from "../../../lib/test/gateway";
 import { address, push } from "../../../lib/test/navigation";
 import type { StudioProductionDetail } from "../../../lib/api-client";
@@ -35,7 +35,25 @@ const run = (over: object = {}) => ({
   ...over,
 });
 
-const scenes = [{ id: "scene-1", title: "The harbour", shots: [shot("S1"), shot("S2")] }];
+/** A slow step that runs, as the production shows it. */
+const step = (kind: string, text = "", over: object = {}) => ({
+  kind,
+  step: null,
+  started_at: AT,
+  stop_requested_at: null,
+  stop_now: false,
+  waiting_for: 0,
+  asked: { text, picked: false },
+  ...over,
+});
+const started = (kind: string) => ({ production_id: "prod-1", kind, running: true, status: "started" });
+const broken = (
+  kind: string,
+  how: "failed" | "interrupted" | "stopped",
+  { error = "", text = "", picked = false } = {},
+) => ({ kind, how, error, at: AT, asked: { text, picked } });
+
+const scenes = [scene("scene-1", "The harbour", [shot("S1"), shot("S2")])];
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const producer = () => screen.findByRole("region", { name: "Producer" });
 
@@ -179,7 +197,7 @@ describe("a draft: talking to the Producer", () => {
     );
   });
 
-  it("shows the words while it thinks, and gives them back when it fails", async () => {
+  it("shows the words while it thinks, and gives them back when they never got there", async () => {
     const answer = later<unknown>();
     open({ metadata: { producer: { source: "fallback" } } }, { [`POST ${PATH}/producer`]: () => answer.promise });
     const box = await screen.findByLabelText("Message to the Producer");
@@ -188,9 +206,68 @@ describe("a draft: talking to the Producer", () => {
     expect(screen.getByRole("log")).toHaveTextContent("You: Make it rain");
     expect(screen.getByText("Thinking it through")).toBeVisible();
     expect(box).toHaveValue("");
-    answer.answer(refuse(502, "No model answered"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("No model answered");
+    answer.answer(refuse(409, "The studio is busy"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The studio is busy");
     expect(box).toHaveValue("Make it rain");
+  });
+
+  it("goes on thinking after a reload, and then shows the answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server = open({ running_job: step("producer", "Make it rain") });
+    expect(await screen.findByText("Thinking it through")).toBeVisible();
+    expect(screen.getByRole("log")).toHaveTextContent("You: Make it rain");
+    expect(screen.getByRole("button", { name: "Run rights check" })).toBeDisabled();
+    const chat = [
+      { role: "user" as const, content: "Make it rain" },
+      { role: "producer" as const, content: "Rain it is." },
+    ];
+    server.set(`GET ${PATH}`, production({ metadata: { producer: { chat } } }));
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(await screen.findByText("Rain it is.")).toBeVisible();
+    expect(screen.queryByText("Thinking it through")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run rights check" })).toBeEnabled();
+  });
+
+  it("says to a person who comes back why there is no answer, with their words in the box", async () => {
+    open({ step_problem: broken("producer", "failed", { error: "No model answered", text: "Make it rain" }) });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The Producer did not get that");
+    expect(alert).toHaveTextContent("No model answered");
+    expect(screen.getByLabelText("Message to the Producer")).toHaveValue("Make it rain");
+  });
+
+  it("stops the Producer, and keeps what was picked on the cards", async () => {
+    const saved = { producer: { questions } };
+    const server = open({ metadata: saved }, { [`POST ${PATH}/stop`]: { ...step("producer"), stop_requested_at: AT, stop_now: true } });
+    await userEvent.click(await screen.findByRole("radio", { name: "Long" }));
+    server.set(`POST ${PATH}/producer`, () => {
+      server.set(`GET ${PATH}`, production({ metadata: saved, running_job: step("producer", "How long? Long") }));
+      return started("producer");
+    });
+    await userEvent.click(await button("Send answers"));
+    await userEvent.click(await button("Stop"));
+    expect(screen.queryByRole("form", { name: "Questions from the Producer" })).not.toBeInTheDocument();
+    server.set(
+      `GET ${PATH}`,
+      production({
+        metadata: saved,
+        step_problem: broken("producer", "stopped", { text: "How long? Long", picked: true }),
+      }),
+    );
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Stop the Producer?" })).getByRole("button", { name: "Stop" }));
+    expect(await screen.findByText(/The Producer stopped, as you asked/)).toBeVisible();
+    expect(server.sent(`POST ${PATH}/stop`)).toEqual([{ now: true }]);
+    expect(screen.getByRole("radio", { name: "Long" })).toBeChecked();
+    expect(screen.getByLabelText("Message to the Producer")).toHaveValue("");
+  });
+
+  it("notices what another window started", async () => {
+    const server = open({});
+    await screen.findByLabelText("Message to the Producer");
+    server.set(`GET ${PATH}`, production({ running_job: step("rights") }));
+    act(() => void window.dispatchEvent(new Event("focus")));
+    expect(await button("Checking...")).toBeDisabled();
+    expect(screen.getByText("The check goes on if you close the page.")).toBeVisible();
   });
 });
 
@@ -204,23 +281,27 @@ describe("a draft: the brief", () => {
   });
 
   it("runs the rights check, then locks the brief with the suggested cap", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const draft = { metadata: { producer: { estimate: { total_usd: 10, planned_shots: 6 } } } };
-    const checking = later<unknown>();
     const server = open(draft, {
-      [`POST ${PATH}/rights-review`]: () => checking.promise,
+      [`POST ${PATH}/rights-review`]: () => {
+        server.set(`GET ${PATH}`, production({ ...draft, running_job: step("rights") }));
+        return started("rights");
+      },
       [`POST ${PATH}/lock-brief`]: () => {
         server.set(`GET ${PATH}`, production({ status: "brief_locked", cost_cap_usd: 12 }));
         return {};
       },
     });
     await userEvent.click(await button("Run rights check"));
-    expect(screen.getByRole("button", { name: "Checking..." })).toBeDisabled();
+    expect(await button("Checking...")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Lock brief and cap" })).toBeDisabled();
     server.set(
       `GET ${PATH}`,
       production({ metadata: { ...draft.metadata, rights_review: { clear: true } } }),
     );
-    checking.answer({});
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(await screen.findByRole("status", { name: "Clear" })).toBeVisible();
 
     await userEvent.click(screen.getByRole("button", { name: "Use $12" }));
@@ -257,43 +338,58 @@ describe("a draft: the brief", () => {
 });
 
 describe("after the brief is locked", () => {
-  it("writes the script and says so while it does", async () => {
-    const writing = later<unknown>();
-    const server = open(
-      { status: "brief_locked", cost_cap_usd: 20 },
-      { [`POST ${PATH}/script`]: () => writing.promise },
-    );
+  const locked = { status: "brief_locked", cost_cap_usd: 20 };
+  const writing = step("script", "", { step: "writing the script" });
+
+  it("writes the script and says so while it does, also after a reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server = open(locked, {
+      [`POST ${PATH}/script`]: () => {
+        server.set(`GET ${PATH}`, production({ ...locked, running_job: writing }));
+        return started("script");
+      },
+    });
     expect(await screen.findByText(/No shots yet/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Make it" })).not.toBeInTheDocument();
     await userEvent.click(await button("Write script and storyboard"));
-    expect(screen.getByRole("button", { name: "Writing..." })).toBeDisabled();
-    server.set(`GET ${PATH}`, production({ status: "brief_locked", cost_cap_usd: 20, cost_estimate_usd: 9, scenes }));
-    writing.answer({});
+    expect(await button("Writing...")).toBeDisabled();
+    cleanup();
+    render(<ProductionDetailPage />, { wrapper: DialogProvider });
+    expect(await button("Writing...")).toBeDisabled();
+    expect(await producer()).toHaveTextContent("Right now: writing the script.");
+    server.set(`GET ${PATH}`, production({ ...locked, cost_estimate_usd: 9, scenes }));
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(await button("Make it")).toBeEnabled();
     expect(await producer()).toHaveTextContent("The script is in: 2 shots, about $9.00 against your $20.00 cap");
+    expect(server.sent(`POST ${PATH}/script`)).toHaveLength(1);
   });
 
   it("stops the writing when asked, and does not call that a failure", async () => {
-    const writing = later<unknown>();
-    const job = { kind: "script", step: "writing the script", started_at: AT };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = open(
-      { status: "brief_locked", cost_cap_usd: 20 },
-      {
-        [`POST ${PATH}/script`]: () => writing.promise,
-        [`POST ${PATH}/stop`]: { ...job, stop_requested_at: AT, stop_now: false, waiting_for: 0 },
-      },
+      { ...locked, running_job: writing },
+      { [`POST ${PATH}/stop`]: { ...writing, stop_requested_at: AT, stop_now: false, waiting_for: 0 } },
     );
-    await userEvent.click(await button("Write script and storyboard"));
     await userEvent.click(await button("Stop"));
     const dialog = screen.getByRole("dialog", { name: "Stop writing?" });
     expect(dialog).toHaveTextContent("The unfinished script is not kept");
     await userEvent.click(within(dialog).getByRole("button", { name: "Stop" }));
     expect(await screen.findByText(/Stopping…/)).toBeVisible();
     expect(server.sent(`POST ${PATH}/stop`)).toEqual([{ now: false }]);
-    writing.answer(refuse(409, "stopped, as you asked; start it again when you are ready"));
+    server.set(`GET ${PATH}`, production({ ...locked, step_problem: broken("script", "stopped") }));
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(await screen.findByText(/The unfinished script was not kept/)).toBeVisible();
     expect(screen.queryByText(/That step did not finish/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Stop now" })).not.toBeInTheDocument();
+    expect(await button("Write script and storyboard")).toBeEnabled();
+  });
+
+  it.each([
+    ["failed" as const, "No model answered", /No model answered/],
+    ["interrupted" as const, "theStudio was shut down", /broke off before it was done \(theStudio was shut down\)/],
+  ])("says to a person who comes back that the writing %s", async (how, error, words) => {
+    open({ ...locked, step_problem: broken("script", how, { error }) });
+    expect(await screen.findByText(words)).toBeVisible();
     expect(await button("Write script and storyboard")).toBeEnabled();
   });
 
@@ -321,7 +417,7 @@ describe("after the brief is locked", () => {
         status: "brief_locked",
         cost_cap_usd: 10,
         scenes,
-        metadata: { cost_hold: true, script: { status: "needs_approval" } },
+        metadata: { cost_hold: {}, script: { status: "needs_approval" } },
       },
       { [`POST ${PATH}/approve-estimate`]: {} },
     );
@@ -570,14 +666,10 @@ describe("what was made", () => {
   const made = {
     status: "in_review",
     scenes: [
-      {
-        id: "scene-1",
-        title: "The harbour",
-        shots: [
+      scene("scene-1", "The harbour", [
           shot("S1", { dialogue: "Go!", metadata: { qc: { verdict: "pass", overall: 8.5 } } }),
           shot("S2", { narration: "It sailed.", duration_s: null, metadata: { qc: {} } }),
-        ],
-      },
+        ]),
     ],
   };
   const takes = [asset("t1"), asset("t2", { created_at: "2026-12-21T00:00:00Z", model: "omni-2" })];

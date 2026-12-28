@@ -13,6 +13,7 @@ from ... import storage_productions as sp
 from ...auth import AuthContext
 from ...studio import production_records as pr
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
+from ._jobs import asked_of, step_problem
 from ._shared import call, route_id
 from .briefing import brief_review
 
@@ -147,6 +148,7 @@ async def create_production(
         mission_id=route_id(payload.mission_id, "mission_id") if payload.mission_id else None,
         target_runtime_s=target,
         metadata={**payload.metadata, **({"sample": True} if sample_mode.active() else {})},
+        answer_extra={"brief_issues": issues},
     )
     return {**production, "brief_issues": issues}
 
@@ -163,9 +165,11 @@ async def get_production(
         raise HTTPException(status_code=404, detail="production not found")
     scenes = await call(request, sp.get_shot_plan, pid)
     running, broken = await call(request, storage_jobs.production_jobs, pid)
+    broken_step = None if running else await call(request, storage_jobs.broken_step, pid)
     return {
         **production,
         "scenes": scenes,
+        "step_problem": step_problem(production["status"], broken_step),
         "running_job": running and await _running(request, running),
         "interrupted_run": None if running else _ended(production, broken, "interrupted"),
         "stopped_run": None if running else _ended(production, broken, "stopped"),
@@ -177,6 +181,8 @@ async def _running(request: Request, job: dict[str, Any]) -> dict[str, Any]:
     asked = job["stop_requested_at"]
     return {
         **{k: job[k] for k in ("kind", "step", "started_at", "stop_requested_at", "stop_now")},
+        # What a step was asked: the words that the Producer is thinking about.
+        "asked": asked_of(job),
         "waiting_for": await call(request, storage_jobs.open_orders, job["job_id"]) if asked else 0,
     }
 

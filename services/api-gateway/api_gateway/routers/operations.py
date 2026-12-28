@@ -7,6 +7,9 @@ from typing import Any, cast
 from fastapi import APIRouter, Header, Query
 from pydantic import BaseModel
 
+from shared_runtime.api_answers import CheckedRoute
+from shared_runtime.settings_report import SettingsReport, add_problems, report
+
 from .. import auth, proxy
 
 
@@ -15,7 +18,7 @@ class AlertStateUpdate(BaseModel):
 
 
 def build_operations_router() -> APIRouter:
-    router = APIRouter(tags=["operations"])
+    router = APIRouter(tags=["operations"], route_class=CheckedRoute)
 
     @router.get("/v1/operations/summary")
     async def get_operations_summary(
@@ -71,6 +74,18 @@ def build_operations_router() -> APIRouter:
             "dict[str, Any]",
             await proxy.get_internal("/internal/operations/agent-integrations"),
         )
+
+    @router.get("/v1/operations/settings")
+    async def get_operations_settings(
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> SettingsReport:
+        """The environment, settings that can't be used, and the temporary switches."""
+        auth.require_operator_access(x_api_key=x_api_key, authorization=authorization)
+        studio = SettingsReport.model_validate(
+            await proxy.get_internal("/internal/operations/settings")
+        )
+        return add_problems(studio, report("api-gateway"))
 
     @router.get("/v1/operations/alerts")
     async def get_operations_alerts(

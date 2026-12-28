@@ -5,6 +5,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSyn
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { flag, number, text } from "./config";
+
 type VaultProvider = "openai" | "anthropic" | "gemini" | "xai" | "elevenlabs" | "github" | "operator";
 type VaultModel =
   | "gpt-6.3-astra"
@@ -112,32 +114,29 @@ let localVaultMemory: Map<string, VaultEntry> | null = null;
 let localVaultProblem: string | null = null;
 let cachedVaultToken: CachedToken | null = null;
 
-const VAULT_ADDR = process.env.VAULT_ADDR?.trim() ?? "";
-const VAULT_TOKEN = process.env.VAULT_TOKEN?.trim() ?? "";
-const VAULT_ROLE_ID = process.env.VAULT_ROLE_ID?.trim() ?? "";
-const VAULT_SECRET_ID = process.env.VAULT_SECRET_ID?.trim() ?? "";
-const VAULT_NAMESPACE = process.env.VAULT_NAMESPACE?.trim() ?? "";
-const VAULT_KV_MOUNT = process.env.VAULT_KV_MOUNT?.trim() || "secret";
-const VAULT_KV_PREFIX =
-  process.env.VAULT_KV_PREFIX?.trim().replace(/^\/+|\/+$/g, "") || "thefactory/mission-control";
+const VAULT_ADDR = text("VAULT_ADDR");
+const VAULT_TOKEN = text("VAULT_TOKEN");
+const VAULT_ROLE_ID = text("VAULT_ROLE_ID");
+const VAULT_SECRET_ID = text("VAULT_SECRET_ID");
+const VAULT_NAMESPACE = text("VAULT_NAMESPACE");
+const VAULT_KV_MOUNT = text("VAULT_KV_MOUNT");
+const VAULT_KV_PREFIX = text("VAULT_KV_PREFIX").replace(/^\/+|\/+$/g, "");
 const TOKEN_RENEWAL_WINDOW_MS = 60_000;
 const DEFAULT_SLOT_TTL_SECONDS = Math.max(
   3600,
-  Number(process.env.VAULT_SLOT_TTL_SECONDS?.trim() || "0") ||
-    Math.max(1, Number(process.env.VAULT_SLOT_TTL_DAYS?.trim() || "90")) * 86400,
+  number("VAULT_SLOT_TTL_SECONDS") || number("VAULT_SLOT_TTL_DAYS") * 86400,
 );
 const ROTATION_WARNING_SECONDS = Math.max(
   3600,
-  Number(process.env.VAULT_SLOT_ROTATION_WARNING_SECONDS?.trim() || "0") ||
-    Math.max(1, Number(process.env.VAULT_SLOT_ROTATION_WARNING_DAYS?.trim() || "14")) * 86400,
+  number("VAULT_SLOT_ROTATION_WARNING_SECONDS") || number("VAULT_SLOT_ROTATION_WARNING_DAYS") * 86400,
 );
 // Off by default: a key's age is a reason to change it, not a sign that the provider
 // stopped accepting it.
-const ENFORCE_SLOT_TTL = process.env.VAULT_ENFORCE_SLOT_TTL?.trim().toLowerCase() === "true";
+const ENFORCE_SLOT_TTL = flag("VAULT_ENFORCE_SLOT_TTL");
 
 // Local encrypted file backend — uses MISSION_CONTROL_ADMIN_KEY for AES-256-GCM
-const VAULT_ENCRYPTION_KEY = process.env.MISSION_CONTROL_ADMIN_KEY?.trim() ?? "";
-const CUSTOM_VAULT_FILE = process.env.VAULT_DATA_PATH?.trim() ?? "";
+const VAULT_ENCRYPTION_KEY = text("MISSION_CONTROL_ADMIN_KEY");
+const CUSTOM_VAULT_FILE = text("VAULT_DATA_PATH");
 const VAULT_DATA_FILE =
   CUSTOM_VAULT_FILE || join(/* turbopackIgnore: true */ homedir(), ".thestudio", "vault.json");
 // Earlier versions shared this file with theFactory. It is read once to carry the
@@ -837,7 +836,7 @@ export async function listVaultSlots(): Promise<VaultSlotRecord[]> {
 
   const hasOperatorKey = slots.some((s) => s.slot_id === "OPERATOR-API-KEY");
   if (!hasOperatorKey) {
-    const fallback = process.env.INTERNAL_SERVICE_API_KEY?.trim();
+    const fallback = text("INTERNAL_SERVICE_API_KEY");
     if (fallback) {
       slots.push({
         slot_id: "OPERATOR-API-KEY",
@@ -894,7 +893,7 @@ export async function getVaultSecret(slotId: string): Promise<string | null> {
   else secret = memoryGetVaultSecret(normalizedSlot);
 
   if (!secret && normalizedSlot === "OPERATOR-API-KEY") {
-    const fallback = process.env.INTERNAL_SERVICE_API_KEY?.trim();
+    const fallback = text("INTERNAL_SERVICE_API_KEY");
     if (fallback) {
       return fallback;
     }
@@ -948,10 +947,10 @@ export function testSecret(provider: string, secret: string): { valid: boolean; 
 
 // Base URLs/headers mirror services/orchestrator/orchestrator/llm_delegation/config.py
 // exactly, so a preflight pass/fail reflects what the real mission pipeline will see.
-const OPENAI_BASE_URL = (process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/+$/, "");
-const ANTHROPIC_BASE_URL = (process.env.ANTHROPIC_BASE_URL?.trim() || "https://api.anthropic.com/v1").replace(/\/+$/, "");
-const ANTHROPIC_VERSION = process.env.ANTHROPIC_VERSION?.trim() || "2023-06-01";
-const GEMINI_BASE_URL = (process.env.GEMINI_BASE_URL?.trim() || "https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/, "");
+const OPENAI_BASE_URL = text("OPENAI_BASE_URL").replace(/\/+$/, "");
+const ANTHROPIC_BASE_URL = text("ANTHROPIC_BASE_URL").replace(/\/+$/, "");
+const ANTHROPIC_VERSION = text("ANTHROPIC_VERSION");
+const GEMINI_BASE_URL = text("GEMINI_BASE_URL").replace(/\/+$/, "");
 const PREFLIGHT_TIMEOUT_MS = 8_000;
 
 export type ProviderPreflightResult = {

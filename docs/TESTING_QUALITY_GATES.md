@@ -1,7 +1,7 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.6
+Document version: 2.7
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
@@ -129,6 +129,9 @@ money or ships an unlabelled video.
 | Python types | `mypy` from the repo root |
 | Schemas | `python scripts/validate_schemas.py` |
 | OpenAPI drift | `python scripts/export_openapi.py --check` |
+| Breaking API changes | `python scripts/check_api_breaks.py --base origin/main` ([how to make one on purpose](api/README.md#changing-the-api-without-breaking-programs)) |
+| Error code list | `python scripts/generate_error_codes.py --check` |
+| Settings: defined once, documented, no expired switch | `pytest tests/shared_runtime/test_settings_catalog.py`; rewrite the tables with `python scripts/generate_settings_docs.py` |
 | Documentation | `python scripts/validate_documentation.py` (metadata headers, links, migration guide, public docstrings, diagram drift against the 38-role roster) |
 | Full pre-merge gate | `make validate` |
 
@@ -145,6 +148,13 @@ the job. An exception goes in `.trivyignore` with a reason and an end date at mo
 of key and compares the answers with a reviewed table. The live stack gate runs an OWASP ZAP
 scan of the whole gateway API with an admin key, on a stack without AI keys; a high finding
 fails it, and the report is kept for 14 days (plan: `.github/zap/api-scan.yaml`).
+
+## The form of answers
+
+In the tests, an answer that does not fit its model in `shared_runtime/api_models/` fails
+(`FAIL_ON_MISFIT` in `conftest.py`); a stand-in that answers less can use the `stand_in_answers`
+fixture. `tests/services/test_api_answers.py` checks the models against the recorded answers and
+productions of early versions, `test_error_answers.py` asks every route for its typical errors.
 
 ## Production audit
 

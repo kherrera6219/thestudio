@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { StudioAsset } from "./api-client";
+import { master as anyMaster } from "./test/fixtures";
 import {
   artDecisions,
   capStop,
@@ -80,15 +81,7 @@ describe("studio helpers", () => {
   });
 
   it("screens the whole film first, not the pieces made after it", () => {
-    const master = (asset_id: string, metadata: StudioMaster["metadata"]): StudioMaster => ({
-      asset_id,
-      role: "master",
-      duration_s: 60,
-      width: 1920,
-      height: 1080,
-      created_at: "2026-12-24T09:00:00Z",
-      metadata,
-    });
+    const master = (id: string, metadata: StudioMaster["metadata"]) => anyMaster(id, metadata);
     const piece = { label: "x", duration_s: 5, shot_ids: [] };
     const act = master("act", { revision: 2, act: { ...piece, number: 1, title: "One" } });
     const old = master("old", { revision: 1 });

@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import inspect
 import logging
-import os
 from contextlib import contextmanager
 from typing import Any
 
+from shared_runtime import config
 from shared_runtime.trace_context import (
     extract_envelope_trace_context,
     extract_w3c_trace_context,
@@ -14,11 +14,10 @@ from shared_runtime.trace_context import (
 )
 
 LOGGER = logging.getLogger(__name__)
-TRUTHY_VALUES = {"1", "true", "yes", "on"}
 
 
 def _enabled() -> bool:
-    return os.getenv("OTEL_TRACING_ENABLED", "true").strip().lower() in TRUTHY_VALUES
+    return config.flag("OTEL_TRACING_ENABLED")
 
 
 def _sampling_ratio() -> float:
@@ -28,12 +27,7 @@ def _sampling_ratio() -> float:
     OTEL_SAMPLING_RATIO=1.0 in dev to capture every trace. A ParentBased
     sampler wraps this so child spans honor the parent's sampling decision.
     """
-    try:
-        ratio = float(os.getenv("OTEL_SAMPLING_RATIO", "0.1"))
-    except ValueError:
-        LOGGER.warning("invalid OTEL_SAMPLING_RATIO; falling back to 0.1")
-        return 0.1
-    return min(1.0, max(0.0, ratio))
+    return config.number("OTEL_SAMPLING_RATIO")
 
 
 def configure_tracing(app: Any, *, service_name: str) -> bool:
@@ -52,10 +46,7 @@ def configure_tracing(app: Any, *, service_name: str) -> bool:
         LOGGER.warning("tracing disabled (dependencies unavailable): %s", exc)
         return False
 
-    endpoint = os.getenv(
-        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-        "http://jaeger:4318/v1/traces",
-    ).strip()
+    endpoint = config.text("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
     sampler = ParentBased(root=TraceIdRatioBased(_sampling_ratio()))
     resource = Resource.create({"service.name": service_name})
     provider = trace.get_tracer_provider()

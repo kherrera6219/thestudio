@@ -1,7 +1,7 @@
 # Windows Installer and Desktop App
 
 Document number: TS-1.11
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, release engineers, and console developers
@@ -34,7 +34,7 @@ theStudio Console now* and *Start theStudio when Windows starts (runs in the tra
 | Step | What happens |
 |---|---|
 | Check Docker Desktop | Detects Docker and WSL 2 and guides the user if either is missing. |
-| Prepare configuration | First run: the AI-provider key wizard, then a private `backend.env` with fresh 32-byte secrets. On Windows the API keys move to `backend.secrets`, encrypted with the Windows account. Every run: TLS certificates, the image tag and release model defaults are refreshed without touching secrets or keys. |
+| Prepare configuration | First run: the AI-provider key wizard, then a private `backend.env` with fresh 32-byte secrets. On Windows the API keys move to `backend.secrets`, encrypted with the Windows account. After an update: new settings are added and retired ones taken out, with a copy of the old files. Every run: TLS certificates, the image tag and release model defaults are refreshed without touching secrets or keys. |
 | Download studio images | Pulls the six theStudio images (`orchestrator`, `api-gateway`, `protocol-bus-mcp`, `dashboard`, `render-worker`, `mission-control`) unless images of the same build are on the PC; Compose pulls the data-service images on start. |
 | Start services | `docker compose up -d --no-build` as Compose project **`thestudio-app`**, so it never shares containers, volumes or networks with a developer checkout (`thestudio`) or with theFactory. |
 | Wait for services | Polls health until the stack is ready, then opens the console. |
@@ -114,6 +114,13 @@ Guarded by tests:
   Database, Redis and object store passwords stay in `backend.env`: Docker and the
   uninstaller need them there, and they open only ports on this PC. If Windows can't open `backend.secrets`,
   it is kept as `backend.secrets.locked-<time>` and keys must be entered again.
+- An update never loses a setting (`electron/settings-upgrade.ts`): passwords and own changes stay,
+  the old files are kept as `backend.env.before-<version>` and `backend.secrets.before-<version>`,
+  and each file is replaced in one step. If that fails, the app says so and starts with the old
+  file. To go back to the older app, put the copies back first. The upgrade is tested with the
+  files of 2.3.0 and 2.4.0 (`tests/fixtures/installed/`).
+- The services run with `ENVIRONMENT=desktop`: weak or unusable settings are reported in Settings,
+  never a reason not to start.
 - Every `docker` question has a time limit, so a stuck Docker shows an error, not an endless wait.
 - The desktop functions answer only the console's own page, and pages can't use the camera,
   microphone or location.

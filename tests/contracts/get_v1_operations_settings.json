@@ -1,0 +1,60 @@
+{
+ "operation": "GET /v1/operations/settings",
+ "cases": {
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "two problems": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "environment": "string",
+    "problems": [
+     {
+      "name": "string",
+      "problem": "string",
+      "services": [
+       "string"
+      ],
+      "used": "string",
+      "value": "null|string"
+     }
+    ],
+    "strict": "boolean",
+    "switches": [
+     {
+      "default": "boolean",
+      "ends": "string",
+      "name": "string",
+      "on": "boolean",
+      "owner": "string",
+      "purpose": "string"
+     }
+    ]
+   }
+  }
+ }
+}

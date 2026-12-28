@@ -1,5 +1,6 @@
 import "server-only";
 
+import { text } from "./config";
 import { gatewayFetch } from "./gateway-fetch";
 
 /** What happens to a saved key. The key itself is never sent to the log. */
@@ -14,8 +15,8 @@ export const NOT_LOGGED =
   "Nothing was changed. The studio could not note this change in its activity log, so it did not make it. Start the studio's services, then try again.";
 
 async function note(change: KeyChange, stage: "started" | "finished" | "failed"): Promise<void> {
-  const base = (process.env.MISSION_API_BASE_URL ?? "").trim() || "http://127.0.0.1:8200";
-  const key = (process.env.INTERNAL_SERVICE_API_KEY || process.env.ORCHESTRATOR_ADMIN_API_KEY || "").trim();
+  const base = text("MISSION_API_BASE_URL");
+  const key = text("INTERNAL_SERVICE_API_KEY") || text("ORCHESTRATOR_ADMIN_API_KEY");
   const response = await gatewayFetch(new URL("/v1/audit/key-changes", base).toString(), {
     method: "POST",
     headers: new Headers({ "Content-Type": "application/json", "x-api-key": key }),

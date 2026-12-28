@@ -1,6 +1,6 @@
 """Refuse a request whose body is too large, before anything reads it into memory.
 
-Pure ASGI middleware with no dependencies, so that every service can use it. A declared
+Pure ASGI middleware without other packages, so that every service can use it. A declared
 ``Content-Length`` over the limit is refused at once. Otherwise the bytes are counted as they
 pass, so a chunked request, or one that lies about its length, is cut off at the limit. Nothing
 is kept: what fits goes straight on to the service.
@@ -11,11 +11,12 @@ Most requests are small JSON. A path that takes more names its own limit in ``la
 from __future__ import annotations
 
 import asyncio
-import json
-import os
 import re
 from collections.abc import Awaitable, Callable, MutableMapping, Sequence
 from typing import Any
+
+from . import api_errors, config
+from .settings_catalog import SETTINGS
 
 type Scope = MutableMapping[str, Any]
 type Message = MutableMapping[str, Any]
@@ -23,7 +24,7 @@ type Receive = Callable[[], Awaitable[Message]]
 type Send = Callable[[Message], Awaitable[None]]
 type App = Callable[[Scope, Receive, Send], Awaitable[None]]
 
-DEFAULT_MAX_REQUEST_BYTES = 2 * 1024 * 1024
+DEFAULT_MAX_REQUEST_BYTES = int(SETTINGS["STUDIO_MAX_REQUEST_BYTES"].default)
 # How much of a refused body, and for how long, is still read and thrown away. A client that is
 # cut off while it sends sees a broken connection instead of the answer.
 DRAIN_BYTES = 32 * 1024 * 1024
@@ -34,18 +35,9 @@ class BodyTooLarge(Exception):
     """The body went over the limit while it was being read."""
 
 
-def bytes_setting(name: str, default: int) -> int:
-    """A size from the environment; the default when it is missing, not a number or not above 0."""
-    try:
-        value = int(os.getenv(name, "") or default)
-    except ValueError:
-        return default
-    return value if value > 0 else default
-
-
 def max_request_bytes() -> int:
     """What a request may hold unless its path says otherwise (``STUDIO_MAX_REQUEST_BYTES``)."""
-    return bytes_setting("STUDIO_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES)
+    return config.integer("STUDIO_MAX_REQUEST_BYTES")
 
 
 def shown_size(size: int) -> str:
@@ -86,7 +78,7 @@ class BodyLimitMiddleware:
         if declared > limit:
             # "Expect: 100-continue" means the client waits for this answer before it sends.
             waits = any(name == b"expect" for name, _ in scope.get("headers") or ())
-            await _refuse(receive, send, limit, more=not waits and declared <= DRAIN_BYTES)
+            await _refuse(scope, receive, send, limit, more=not waits and declared <= DRAIN_BYTES)
             return
 
         read = 0
@@ -120,7 +112,7 @@ class BodyLimitMiddleware:
             if not too_large or started:
                 raise
         if too_large and not started:
-            await _refuse(receive, send, limit, more=more)
+            await _refuse(scope, receive, send, limit, more=more)
 
 
 def _declared_length(scope: Scope) -> int:
@@ -133,10 +125,14 @@ def _declared_length(scope: Scope) -> int:
     return 0
 
 
-async def _refuse(receive: Receive, send: Send, limit: int, *, more: bool) -> None:
+async def _refuse(scope: Scope, receive: Receive, send: Send, limit: int, *, more: bool) -> None:
     """Answer 413. ``more``: the client is still sending, so read that before the answer ends."""
     detail = f"This request is too large. The most accepted here is {shown_size(limit)}."
-    body = json.dumps({"detail": detail}).encode()
+    body = api_errors.to_bytes(
+        api_errors.error_body(
+            detail, code="request_too_large", request_id=api_errors.request_id_of(scope)
+        )
+    )
     headers = [
         (b"content-type", b"application/json"),
         (b"content-length", str(len(body)).encode()),

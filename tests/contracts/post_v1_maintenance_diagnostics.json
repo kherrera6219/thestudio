@@ -5,14 +5,26 @@
    "status": 403,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "no key": {
    "status": 401,
    "content_type": "application/json",
    "body": {
-    "detail": "string"
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
    }
   },
   "report": {
@@ -48,6 +60,7 @@
       "studio_spend_reservations": "number"
      }
     },
+    "environment": "string",
     "name": "string",
     "providers": {
      "generated_at": "string",
@@ -72,6 +85,7 @@
     "settings": {
      "$each": "string"
     },
+    "settings_problems": [],
     "system": "string"
    }
   }

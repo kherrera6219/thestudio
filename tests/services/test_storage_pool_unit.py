@@ -33,8 +33,6 @@ def _settings(**overrides) -> Settings:
         "max_stream_len": 1000,
         "consumer_group": "orchestrator",
         "consumer_name": "orchestrator-test",
-        "auto_transition_enabled": True,
-        "transition_step_seconds": 1.0,
         "intake_topic": "intake.feature_contract.created",
         "default_priority": "NORMAL",
         "producer_name": "orchestrator",

@@ -19,7 +19,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
-import os
 import re
 import wave
 from collections.abc import Callable
@@ -27,6 +26,8 @@ from datetime import UTC, date, datetime
 from typing import Any, Final
 
 import httpx
+
+from shared_runtime import config
 
 from ..cost import Rates, billed_clip_seconds
 from ..media_providers import (
@@ -94,7 +95,7 @@ _REFUSAL_WORDS: Final[tuple[str, ...]] = (
 
 def model_for(kind: MediaKind) -> str:
     """The configured Gemini model id for a media kind."""
-    return os.getenv(MODEL_ENV[kind], "").strip() or DEFAULT_MODELS[kind]
+    return config.text(MODEL_ENV[kind])
 
 
 def _looks_like_refusal(text: str) -> bool:

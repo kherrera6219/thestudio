@@ -202,6 +202,14 @@ describe("embedded server environment", () => {
     expect(embeddedServerEnv(backend, "v").POSTGRES_PASSWORD).toBeUndefined();
   });
 
+  it("says that it runs in the desktop app, and passes the console's settings on", () => {
+    expect(embeddedServerEnv(backend, "v").ENVIRONMENT).toBe("desktop");
+    expect(embeddedServerEnv({ ...backend, ENVIRONMENT: "staging", STUDIO_MAX_REQUEST_BYTES: "9" }, "v")).toMatchObject({
+      ENVIRONMENT: "staging",
+      STUDIO_MAX_REQUEST_BYTES: "9",
+    });
+  });
+
   it("uses a per-launch desktop token instead of OPERATOR_SESSION_BYPASS when provided", () => {
     const env = embeddedServerEnv(backend, "v", "launch-secret-123");
     expect(env.MISSION_CONTROL_DESKTOP_TOKEN).toBe("launch-secret-123");

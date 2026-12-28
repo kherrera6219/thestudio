@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.14
+Document version: 2.15
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -85,12 +85,14 @@ orchestrator's `/internal/*` routes with `INTERNAL_SERVICE_API_KEY`. Routers: `p
 (`/v1/productions*`, `/v1/studio/*`), `operations.py` (`/v1/operations/*`) and `system.py`
 (health, metrics, maintenance). It also serves the server-sent event stream
 `/v1/stream/state` from Redis. Model-backed studio steps (Producer, script, benchmark) wait
-up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`.
+up to `GATEWAY_STUDIO_TIMEOUT_SECONDS`; with `Prefer: respond-async` they answer 202 at once and
+run on as a job, which is how the console uses them. The gateway passes `Idempotency-Key` on, and
+the orchestrator keeps the answers (`idempotency.py`).
 
 ### Orchestrator (`services/orchestrator`)
 
 FastAPI app `theStudio Orchestrator` (`orchestrator/main.py`). At startup it opens the
-PostgreSQL pool, applies migrations (`migrations/V001` to `V026`), publishes the film
+PostgreSQL pool, applies migrations (`migrations/V001` to `V028`), publishes the film
 playbooks, checks Redis
 and the object store, runs a provider preflight and loads the prompt registry. Four
 background tasks run for its life: the runtime self-heal loop, the job keeper
@@ -243,7 +245,8 @@ Schema migrations are plain SQL files applied in order at startup
 V017 benchmark runs, V018 the film playbooks, V019 text spending without a production,
 V020 spend records that outlive their production, V021 when a paid job was sent, V022 the
 running jobs, V023 the requests to stop them, V025 the activity log, V026 the trash and the list
-of productions deleted for good, and V027 the state of the upkeep.
+of productions deleted for good, V027 the state of the upkeep, and V028 the answers kept for
+repeated requests.
 Tables from theFactory's mission pipeline are still in V001 to V014 and
 unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 

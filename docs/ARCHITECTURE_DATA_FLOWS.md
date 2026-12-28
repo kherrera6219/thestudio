@@ -1,7 +1,7 @@
 # Architecture Data Flows
 
 Document number: TS-2.02
-Document version: 2.4
+Document version: 2.5
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Developers, operators, and reviewers
@@ -134,7 +134,7 @@ flowchart TB
 - The console's server routes require an operator session (signed cookie from
   `/api/session/unlock` with `MISSION_CONTROL_ADMIN_KEY`), the desktop app's
   `x-desktop-auth` token, or the local bypass. The base Compose file sets
-  `OPERATOR_SESSION_BYPASS=true` for local use; `docker-compose.prod.yaml` sets it to `false`.
+  `OPERATOR_SESSION_BYPASS=true` for local use; the staging and production files set it to `false`.
 - Public mutations go through the gateway under `AUTH_MODE`.
 - Maintenance routes use `ORCHESTRATOR_ADMIN_API_KEY`.
 - The gateway and orchestrator accept `x-request-id` or `x-correlation-id` and echo

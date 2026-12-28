@@ -19,14 +19,15 @@ from __future__ import annotations
 
 import logging
 import math
-import os
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any, Final
 
 import psycopg
 
-from . import object_store, storage_audit, storage_jobs, storage_spend, studio_files
+from shared_runtime import config
+
+from . import idempotency, object_store, storage_audit, storage_jobs, storage_spend, studio_files
 from . import storage_productions as sp
 from .settings import Settings
 from .storage_core import _to_iso, get_connection
@@ -35,8 +36,6 @@ from .studio import production_records as pr
 LOGGER = logging.getLogger(__name__)
 
 TRASH_DAYS_ENV: Final[str] = "STUDIO_TRASH_DAYS"
-DEFAULT_TRASH_DAYS: Final[int] = 30
-MAX_TRASH_DAYS: Final[int] = 3650
 # What one call of ``purge_expired`` does at most, so that it never runs for long.
 PURGE_PRODUCTIONS: Final[int] = 5
 PURGE_FILES: Final[int] = 500
@@ -51,19 +50,12 @@ def trash_days() -> int | None:
     Then nothing is removed by itself: a typing mistake must not delete a film early.
     """
     global _warned
-    raw = os.getenv(TRASH_DAYS_ENV, "").strip()
-    if not raw:
-        return DEFAULT_TRASH_DAYS
-    if raw.isascii() and raw.isdigit() and 1 <= int(raw) <= MAX_TRASH_DAYS:
-        return int(raw)
+    problem = config.check_value(TRASH_DAYS_ENV, config.text(TRASH_DAYS_ENV))
+    if problem is None:
+        return config.integer(TRASH_DAYS_ENV)
     if not _warned:
         _warned = True
-        LOGGER.warning(
-            "%s must be a whole number of days from 1 to %d; until it is, nothing in the trash "
-            "is removed by itself",
-            TRASH_DAYS_ENV,
-            MAX_TRASH_DAYS,
-        )
+        LOGGER.warning("setting %s", problem)
     return None
 
 
@@ -211,6 +203,7 @@ def _remove_rows(cur: Any, production_id: str) -> None:
         """,
         (production_id,),
     )
+    idempotency.forget_production(cur, production_id)
     # Scenes, shots, takes, assets and jobs go along; the spend record stays (V020).
     cur.execute("DELETE FROM productions WHERE production_id = %s", (production_id,))
 

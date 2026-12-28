@@ -20,6 +20,8 @@ import os
 import sys
 from pathlib import Path
 
+from . import config, environments
+
 LOGGER = logging.getLogger(__name__)
 
 _IS_WINDOWS = sys.platform == "win32"
@@ -120,11 +122,11 @@ def unprotect_key(blob: bytes) -> bytes:
 
 
 def _runtime_environment() -> str:
-    return os.getenv("ENVIRONMENT", "development").strip().lower() or "development"
+    return environments.current()
 
 
 def _configured_key_source() -> str:
-    source = os.getenv("ARTIFACT_SIGNING_KEY_SOURCE", "auto").strip().lower() or "auto"
+    source = config.text("ARTIFACT_SIGNING_KEY_SOURCE").lower()
     if source not in _VALID_KEY_SOURCES:
         expected = ", ".join(sorted(_VALID_KEY_SOURCES))
         raise RuntimeError(

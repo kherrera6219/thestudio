@@ -12,25 +12,24 @@ signer; a certificate from a CA on the C2PA trust list removes that warning.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
+
+from shared_runtime import config as settings
 
 try:  # pragma: no cover - exercised by whichever branch is installed
     import c2pa
 except ImportError:  # pragma: no cover
     c2pa = None
 
-DEFAULT_CERT_PATH = "/run/c2pa/chain.pem"
-DEFAULT_KEY_PATH = "/run/c2pa/key.pem"
 _ALGS = ("es256", "es384", "ps256", "ed25519")
 
 
 def config() -> dict[str, Any]:
     """Where the signer lives and whether signing is on."""
-    cert = Path(os.environ.get("RENDER_C2PA_CERT_PATH", DEFAULT_CERT_PATH))
-    key = Path(os.environ.get("RENDER_C2PA_KEY_PATH", DEFAULT_KEY_PATH))
-    alg = os.environ.get("RENDER_C2PA_ALG", "es256").strip().lower()
+    cert = Path(settings.text("RENDER_C2PA_CERT_PATH"))
+    key = Path(settings.text("RENDER_C2PA_KEY_PATH"))
+    alg = settings.text("RENDER_C2PA_ALG").lower()
     reason = ""
     if c2pa is None:
         reason = "c2pa library not installed"

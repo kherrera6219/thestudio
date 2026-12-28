@@ -10,9 +10,10 @@ gets sample work, and a sample film is not delivered.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 from typing import Any, Final
+
+from shared_runtime import config
 
 from .studio import production_records as pr
 
@@ -32,7 +33,7 @@ class SampleScriptMissing(RuntimeError):
 
 def active() -> bool:
     """Whether the studio runs in sample mode."""
-    return os.getenv(PROVIDER_ENV, "").strip().lower() == SAMPLE
+    return config.choice(PROVIDER_ENV) == SAMPLE
 
 
 def is_sample(metadata: Mapping[str, Any] | None) -> bool:
@@ -70,7 +71,7 @@ def check_delivery(metadata: Mapping[str, Any] | None) -> None:
     """Refuse to deliver a sample film, outside tests."""
     if not is_sample(metadata):
         return
-    if os.getenv(APPROVAL_ENV, "").strip().lower() in {"1", "true", "yes", "on"}:
+    if config.flag(APPROVAL_ENV):
         return
     raise pr.ProductionError(
         "this is a sample film made of test patterns, so it cannot be approved or delivered; "

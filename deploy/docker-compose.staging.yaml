@@ -1,18 +1,36 @@
+# docker-compose.staging.yaml: the rehearsal for production.
+#
+# Every service knows that it runs in staging, and refuses what production refuses: known
+# passwords, missing secrets, a console that starts unlocked, sample mode. What differs from
+# production is the login (keys and tokens both work) and that TLS to the object store and a
+# mounted signing key are not asked for.
+
 services:
   api-gateway:
     environment:
+      ENVIRONMENT: staging
       AUTH_MODE: hybrid
       API_RATE_LIMIT_PER_MINUTE: 120
       OIDC_ENFORCE_OPERATOR_ROUTES: "true"
+      OIDC_ALLOWED_ALGORITHMS: "RS256"
   orchestrator:
     environment:
+      ENVIRONMENT: staging
       OBJECT_STORAGE_ENABLED: "true"
+  render-worker:
+    environment:
+      ENVIRONMENT: staging
+  protocol-bus-mcp:
+    environment:
+      ENVIRONMENT: staging
   dashboard:
     environment:
+      ENVIRONMENT: staging
       API_GATEWAY_URL: http://api-gateway:8000
-      DASHBOARD_PORT: 8080
-      HGR_RUNTIME_ENV: staging
   mission-control:
     environment:
+      ENVIRONMENT: staging
       NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_GATEWAY_HOST_PORT:-8200}
-      NEXT_PUBLIC_RUNTIME_ENV: staging
+      # The console asks for its key, as in production.
+      OPERATOR_SESSION_BYPASS: "false"
+      MISSION_CONTROL_SESSION_SECURE: "true"

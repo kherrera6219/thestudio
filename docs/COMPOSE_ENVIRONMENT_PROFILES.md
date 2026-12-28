@@ -1,7 +1,7 @@
 # Compose Environment Profiles
 
 Document number: TS-5.04
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 Audience: Operators, maintainers, and release engineers
@@ -59,7 +59,7 @@ Running the base file alone recreates services without the overlay's settings.
 - Third-party images are pinned to a version and digest (`scripts/check_image_pins.py`).
   PostgreSQL stays on 16.x, because another major version can't open existing data.
 - Compose files carry no live secrets. Keys come from `.env`, the shell, or a secret
-  manager. Outside development the services refuse to start with a default or well-known
+  manager. In staging and production the services refuse to start with a default or well-known
   password, and the production overlay has no defaults for the passwords.
 - The studio works in the database as a limited account; PgBouncer does not know the owner's.
 - Local TLS material comes from `scripts/generate_dev_tls_certs.sh` (or `.ps1`) and
@@ -69,14 +69,18 @@ Running the base file alone recreates services without the overlay's settings.
 
 | Setting | Dev | Staging | Prod |
 |---|---|---|---|
+| `ENVIRONMENT` (every service) | `development` | `staging` | `production` |
 | `AUTH_MODE` (gateway) | `api_key` | `hybrid` | `oidc` (RS256 only) |
 | Gateway rate limit per minute | 240 | 120 | 60 |
 | OTel sampling | 1.0 | base default | 0.1 |
 | `AGENT_SERVICE_KEY_MODE` | base default | base default | `strict` |
 | Object store TLS and explicit credentials | no | no | required |
-| `OPERATOR_SESSION_BYPASS` (console) | `true` (base) | `true` (base) | `false`, secure cookies |
+| `OPERATOR_SESSION_BYPASS` (console) | `true` (base) | `false`, secure cookies | `false`, secure cookies |
 | Logs | text | text | JSON, `WARNING` |
 | Artifact signing key | none | none | mounted from `ARTIFACT_SIGNING_KEY_FILE` |
+
+Every service gets `ENVIRONMENT`; the installed app sends `desktop`. Staging and production refuse the
+same weak settings; the table is in [SETTINGS_REFERENCE.md](SETTINGS_REFERENCE.md#environments).
 
 Studio settings (`STUDIO_MEDIA_PROVIDER`, `STUDIO_MONTHLY_CAP_USD`, `STUDIO_VIDEO_ROUTES`
 and the rest) are the same in every overlay and come from `.env`; see

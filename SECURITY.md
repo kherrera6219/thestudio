@@ -1,7 +1,7 @@
 # Security Policy
 
 Document number: TS-7.01
-Document version: 2.3
+Document version: 2.4
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -63,7 +63,8 @@ Content, rights and spend controls specific to theStudio are listed in
   `X-Desktop-Auth`) into its embedded server.
 - Vault endpoints (`/api/vault`) accept an operator session or an `x-vault-admin-key` header
   for scripted break-glass access.
-- Production refuses empty admin and worker keys at startup.
+- Staging and production refuse weak settings at startup: missing service keys, sample mode, the
+  gateway's and the console's bypass, `*` as CORS origin, and OIDC tokens without an audience.
 
 ### Secret Management
 
@@ -78,8 +79,8 @@ Content, rights and spend controls specific to theStudio are listed in
 - `.env` files, TLS keys and C2PA signing keys are gitignored. `.env.example` contains only
   placeholders.
 
-- Outside development the services refuse to start with a default or well-known password. The
-  desktop app replaces them by itself, also in older installations.
+- In staging and production the services refuse to start with a default or well-known password.
+  The desktop app replaces them by itself, also in older installations.
 
 ### Container Security
 

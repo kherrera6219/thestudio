@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.22
+Document version: 2.23
 Last updated: 2026-12-26
 Status: Canonical
 
@@ -10,6 +10,39 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Errors that say what to do, and an API that is described (2026-12-26)
+
+- **Every error has one format**: a stable code, a plain message, a next step and the request id, beside the `detail` of before. The codes are listed in `docs/ERROR_CODES.md`.
+- **The console shows the next step** with what went wrong, on every page.
+- **Every answer of the API is described**, also in Swagger. An answer that does not fit is served as before and noted in the log, so older productions keep opening.
+- **CI stops a change that would break programs that use the API**, unless it is recorded with a reason. How old ways are retired is written in `docs/api/README.md`.
+- Fixed: a missing key of an AI provider was shown as *Mission Control is not authorized to read live runtime data*. It now says which key to add.
+- Fixed: Crew and Databases always said that the message bus listener was not running. Nothing has reported that since the software pipeline was removed, so the line is gone.
+- Fixed: downloads and exports did not carry the request id to the orchestrator's log.
+- Fixed: a wrong byte range got an answer in plain text without a format.
+
+### Close the page, nothing is lost; press twice, nothing is paid twice (2026-12-26)
+
+- **Slow steps go on when you close the page:** a message to the Producer, the rights check, the script and the reading of your notes. Reload, look at another page or open a second window: the page shows what runs, then the result. If it broke off, the page says why when you come back, and your words are back in the box. **Stop** works on all of them.
+- **The same request twice does the work once.** The studio remembers an `Idempotency-Key` for 24 hours (migration V028) and gives the first answer again, with `Idempotency-Replayed: true`. A key that comes back with other content is refused with 422. While the first request still runs, the second gets its answer or a 409 with `Retry-After`. When the studio stopped after money may have been spent, the request is never repeated by itself.
+- **The console sends a key for each action** and keeps it until the answer is known, so trying again after a lost connection makes one production, not two.
+- API: `Prefer: respond-async` on the Producer, rights review, script, storyboard, single generation, change plan and benchmark answers 202 at once. Without it nothing changes. New: `step_problem`, `running_job.asked` and `POST /v1/studio/benchmark/stop`. One Producer message or rights check runs at a time per production, and no backup or restore runs during a benchmark.
+- Fixed: `Idempotency-Key` was accepted and ignored.
+- Fixed: two Producer messages at the same moment could lose one of them.
+
+### Settings that say what is wrong with them (2026-12-26)
+
+- **Every setting is defined once**, with its default, range and meaning, and the reference is made from that. All services, the console and the desktop app read their settings through it.
+- **A value that can't be used is told**: name, value (never a secret's) and what is used instead, in the logs and in the new **Settings → Settings check**. A misspelled `STUDIO_…` name gets a "did you mean". Staging and production don't start with such a value; from the next release development doesn't either (`STUDIO_STRICT_SETTINGS`). The desktop app always starts.
+- **Four environments: `development`, `desktop`, `staging`, `production`**, and every service hears which one it is in. Staging and production refuse weak login settings, missing or well-known secrets and sample mode. The installed app is `desktop`, also after an update.
+- **An update brings the installed settings file up to date**: new settings are added, retired ones go, passwords and your own changes stay, and the old files are kept beside it.
+- **Temporary switches have an owner and an end date**; the tests fail when one is overdue.
+- Fixed: several settings in `.env.example` had no effect in Docker, because Compose did not pass them on, among them `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS`, `GEMINI_GROUNDING_ENABLED` and `PROMPT_GUARD_BLOCK_ENABLED`.
+- Fixed: `on` or `yes` counted as off for some settings.
+- Fixed: the staging overlay did not tell the services that they were in staging, and left the console unlocked.
+- Fixed: the desktop app's own console ignored `STUDIO_MAX_REQUEST_BYTES`.
+- Removed settings that nothing reads, among them `GEMINI_THINKING_BUDGET` and the `*_PORT` names without `HOST`.
 
 ### Find, export and delete productions; where your data goes (2026-12-26)
 
