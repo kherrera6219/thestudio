@@ -4,6 +4,8 @@ import { expect, vi } from "vitest";
 import { launch, SAME_BUILD, type Options } from "./shell";
 
 export const DEV = "http://localhost:3200";
+/** An installed start makes two RSA keys, which takes seconds on a busy machine. */
+export const SLOW_START = { timeout: 20_000 };
 export const running = () => SAME_BUILD;
 
 /** The app as a developer runs it: a tray, and a studio that is already up. */

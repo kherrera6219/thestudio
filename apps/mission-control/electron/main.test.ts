@@ -6,11 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS, type PcHealth } from "../app/lib/electron-bridge";
 import type { HealthItem, ServiceStates } from "./health-source";
-import { DEV, installed, open, running } from "./test/open-app";
+import { DEV, installed, open, running, SLOW_START } from "./test/open-app";
 import { launch, SAME_BUILD, shutDown, VERSION, type Options } from "./test/shell";
 import { unzipTexts } from "./test/unzip";
 import { TLS_BUNDLES, CERT_DAYS, createTlsBundle, writeBundle } from "./tls-certs";
 import { daysLeft } from "./tls-renewal";
+
+vi.setConfig({ testTimeout: 30_000 });
 
 beforeEach(() => {
   // Only the timers that wait: the rest of Node keeps its own.
@@ -240,7 +242,7 @@ describe("files and folders", () => {
 
   it("makes the second copy where the person chose, and lets a page name no folder", async () => {
     const shell = await installed();
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toMatch(/^http:/));
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toMatch(/^http:/), SLOW_START);
     const ask = (action: unknown) => shell.invoke(IPC_CHANNELS.BACKUP_SECOND_COPY, action);
     expect(await ask("status")).toMatchObject({ state: "none", folder: null });
     for (const action of ["constructor", "", { choose: "C:\\" }]) await expect(ask(action)).rejects.toThrow("unknown request");
@@ -267,7 +269,7 @@ describe("files and folders", () => {
 describe("updates of the app", () => {
   it("answers the page, which cannot name what is installed", async () => {
     const shell = await launch();
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(await shell.invoke(IPC_CHANNELS.UPDATER_ACT, "status")).toMatchObject({ version: VERSION, release: false, check: true });
     await expect(shell.invoke(IPC_CHANNELS.UPDATER_ACT, "https://example.com/x.exe")).rejects.toThrow("unknown request");
   });
@@ -276,7 +278,7 @@ describe("updates of the app", () => {
 describe("the console's own server", () => {
   const start = async (options: Options = {}) => {
     const shell = await installed({ gateway: running, ...options });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     return shell;
   };
 
@@ -331,7 +333,7 @@ describe("the tray", () => {
         return undefined;
       },
     });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     shell.tray().stopFactory();
     await vi.waitFor(() => expect(shell.trayState).toMatchObject({ health: "stopped", busy: null }));
     shell.tray().startFactory();
@@ -383,7 +385,7 @@ describe("the tray", () => {
 
   it("starts with Windows only when the person asks, in the installed app", async () => {
     const shell = await installed({ gateway: running });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.tray().isAutoStartEnabled()).toBe(false);
     shell.tray().setAutoStart(true);
     expect(shell.tray().isAutoStartEnabled()).toBe(true);
@@ -444,7 +446,7 @@ describe("the support file", () => {
       gateway: running,
       docker: (args) => (args.includes("logs") ? { code: 0, output: 'redis-1  | 1:M 26 Dec 2026 # Out Of Memory "The Lantern Keeper"\n' } : undefined),
     });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     const made = (await shell.invoke(IPC_CHANNELS.DIAGNOSTICS_GENERATE)) as { path: string; contents: { name: string; missing: string | null }[] };
     expect(path.dirname(made.path)).toBe(shell.paths.downloads);
     const files = await unzipTexts(fs.readFileSync(made.path));
@@ -472,7 +474,7 @@ describe("Windows notifications", () => {
 
   it("tells of trouble once, and a click opens the page for it", async () => {
     const shell = await installed({ gateway: running, health: () => [disk], services: () => states("running") });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.app.setAppUserModelId).toHaveBeenCalledWith("com.thestudio.console");
     await minutes(8);
     expect(shell.notices.map(({ title }) => title)).toEqual(["The disk is nearly full"]);
@@ -497,7 +499,7 @@ describe("Windows notifications", () => {
         return undefined;
       },
     });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     shell.tray().stopFactory();
     await minutes(15);
     expect(shell.notices).toEqual([]);
@@ -511,7 +513,7 @@ describe("Windows notifications", () => {
 
   it("can be switched off by the console", async () => {
     const shell = await installed({ gateway: running, health: () => [disk] });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(await shell.invoke(IPC_CHANNELS.NOTIFICATIONS)).toBe(true);
     expect(await shell.invoke(IPC_CHANNELS.NOTIFICATIONS, false)).toBe(false);
     expect(await shell.invoke(IPC_CHANNELS.NOTIFICATIONS, "yes")).toBe(false);
@@ -531,7 +533,7 @@ describe("the certificates of the database and the queue", () => {
 
   it("are renewed soon after the start when the studio is idle", async () => {
     const shell = await installed({ gateway: running, agents: agents([]), before: withDaysLeft(40) });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     await vi.advanceTimersByTimeAsync(6 * 60_000);
     await vi.waitFor(() => expect(shell.log()).toContain("the new certificates are in use"));
     expect(left(shell.data)).toBeGreaterThan(800);
@@ -540,7 +542,7 @@ describe("the certificates of the database and the queue", () => {
 
   it("wait while a production is being worked on", async () => {
     const shell = await installed({ gateway: running, agents: agents(["prod-1"]), before: withDaysLeft(40) });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     await vi.advanceTimersByTimeAsync(3 * 60 * 60_000);
     expect(left(shell.data)).toBeLessThan(41);
     expect(shell.dockerCalls.some((args) => args.includes("restart"))).toBe(false);
@@ -548,7 +550,7 @@ describe("the certificates of the database and the queue", () => {
 
   it("are replaced at the start when they ended while the PC was off", async () => {
     const shell = await installed({ before: withDaysLeft(-5) });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     const compose = shell.dockerCalls.filter((args) => args[0] === "compose" && !args.includes("rm")).map((args) => (args.includes("up") ? "up" : args.at(-1)));
     expect(compose).toEqual(["stop", "up"]);
     expect(left(shell.data)).toBeGreaterThan(800);

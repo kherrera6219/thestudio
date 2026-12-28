@@ -5,9 +5,11 @@ import path from "path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { installed, open, running } from "./test/open-app";
+import { installed, open, running, SLOW_START } from "./test/open-app";
 import { COMMIT, launch, SAME_BUILD, shutDown, VERSION } from "./test/shell";
 import { SETUP_WIZARD_CHANNELS, STARTING_WINDOW_ACTIONS } from "./wizard-ipc-channels";
+
+vi.setConfig({ testTimeout: 30_000 });
 
 beforeEach(() => {
   // Only the timers that wait: the rest of Node keeps its own.
@@ -22,7 +24,7 @@ describe("starting the installed app", () => {
     const shell = await launch({ packaged: true });
     await vi.waitFor(() => expect(shell.wizard()).toBeDefined());
     shell.ipcMain.emit(SETUP_WIZARD_CHANNELS.SUBMIT, {}, keys);
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toMatch(/^http:\/\/localhost:\d+$/));
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toMatch(/^http:\/\/localhost:\d+$/), SLOW_START);
 
     expect(shell.wizard()).toBeUndefined();
     expect(shell.statusWindow()).toBeUndefined();
@@ -40,14 +42,14 @@ describe("starting the installed app", () => {
 
   it("keeps the optional services that the settings ask for", async () => {
     const shell = await installed({ configured: "COMPOSE_PROFILES=tracing,dashboard\n" });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.dockerCalls.filter(([command]) => command === "pull")).toHaveLength(6);
     expect(shell.dockerCalls.some((args) => args.includes("rm"))).toBe(false);
   });
 
   it("runs all the same when the optional services can't be removed", async () => {
     const shell = await installed({ docker: (args) => (args.includes("rm") ? { code: 1 } : undefined) });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.trayState).toMatchObject({ health: "running" });
     expect(shell.log()).toContain("the optional services from before could not be removed");
   });
@@ -65,7 +67,7 @@ describe("starting the installed app", () => {
   it("brings an older installation's settings up to date, and names the ones it can't use", async () => {
     const old = fs.readFileSync(path.join(__dirname, "../../../tests/fixtures/installed/backend-2.3.0.env"), "utf-8");
     const shell = await installed({ configured: `${old}STUDIO_COMPARE_TAKES=x\nSTUDIO_MONTLY_CAP_USD=5\n` });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.dockerCalls.some((args) => args.includes("up") && !args.includes("postgres"))).toBe(true);
     expect(shell.envFile()).toMatch(/^ENVIRONMENT=desktop$/m);
     expect(shell.envFile()).toMatch(/^POSTGRES_PASSWORD=invented-postgres-password$/m);
@@ -119,7 +121,7 @@ describe("starting the installed app", () => {
 
     ready = true;
     await vi.advanceTimersByTimeAsync(3000);
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.servers).toHaveLength(1);
   });
 
@@ -154,7 +156,7 @@ describe("starting the installed app", () => {
       docker: (args) =>
         args[1] === "inspect" && args.at(-1)!.endsWith(":latest") ? { code: 0, output: `2026-12-01T00:00:00Z ${labels}` } : undefined,
     });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.dockerCalls.filter(([command]) => command === "pull")).toEqual([]);
     expect(shell.dockerCalls.filter(([command]) => command === "tag")).toHaveLength(5);
   });
@@ -192,7 +194,7 @@ describe("starting the installed app", () => {
           return ref.includes("@") ? { code: pulled.has(ref) ? 0 : 1 } : { code: 0, output: `2026-12-01T00:00:00Z ${labels}` };
         },
       });
-      await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+      await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
       expect(shell.dockerCalls.filter(([command]) => command === "pull")).toEqual([["pull", refs[1]]]);
       const overlay = path.join(shell.data, "images.json");
       expect(shell.dockerCalls.find((args) => args.includes("up"))).toContain(overlay);
@@ -214,7 +216,7 @@ describe("starting the installed app", () => {
       pullLines: ["e387034c44c5: Downloading [=====> ] 10MB/40MB", "Status: Downloaded newer image"],
     });
     const status = shell.statusWindow()!;
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.log()).toContain("Downloaded newer image");
     const updates = status.sent.map(([, update]) => update);
     expect(updates).toContainEqual(expect.objectContaining({
@@ -229,14 +231,14 @@ describe("starting the installed app", () => {
       docker: (args) => (args.includes("up") ? { code: 1, output: "port is already allocated" } : undefined),
       answer: () => 1,
     });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.dialogs.map(({ title }) => title)).toEqual(["theStudio could not start"]);
     expect(shell.trayState.health).toBe("starting");
   });
 
   it("starts in the tray with Windows, with no window", async () => {
     const shell = await installed({ hidden: true, gateway: running });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     shell.consoleWindow()!.emit("ready-to-show");
     expect(shell.consoleWindow()!.visible).toBe(false);
   });
@@ -260,7 +262,7 @@ describe("services from another build", () => {
   it("replaces them without asking when the studio is idle", async () => {
     let answers = 0;
     const shell = await installed({ gateway: () => (answers++ ? SAME_BUILD : old), agents: agents([]) });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.dockerCalls.some((args) => args.includes("up"))).toBe(true);
     expect(shell.dialogs).toEqual([]);
   });
@@ -270,7 +272,7 @@ describe("services from another build", () => {
     ["cannot tell", undefined, "could not tell"],
   ])("leaves them alone until the person agrees when the studio %s", async (_case, answer, words) => {
     const shell = await installed({ gateway: () => old, agents: answer, answer: () => 0 });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.dialogs).toHaveLength(1);
     expect(shell.dialogs[0].message).toContain(words);
     expect(shell.dockerCalls).toEqual([]);
@@ -278,7 +280,7 @@ describe("services from another build", () => {
 
   it("also asks while their database is away", async () => {
     const shell = await installed({ gateway: () => old, waiting: () => true, answer: () => 0 });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.dialogs).toHaveLength(1);
     expect(shell.dockerCalls).toEqual([]);
     expect(shell.trayState.health).toBe("recovering");
@@ -286,7 +288,7 @@ describe("services from another build", () => {
 
   it("warns when an update did not change them", async () => {
     const shell = await installed({ gateway: () => old, answer: () => 1 });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.dialogs.at(-1)).toMatchObject({ title: "The services do not match the app" });
     expect(shell.dialogs.at(-1)!.detail).toContain("2.3.0");
   });
@@ -311,7 +313,7 @@ describe("an update that did not work", () => {
 
   it("stays on the older services without replacing them", async () => {
     const shell = await after({ gateway: older, answer: () => 0 });
-    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy());
+    await vi.waitFor(() => expect(shell.consoleWindow()?.url).toBeTruthy(), SLOW_START);
     expect(shell.dialogs.map(({ title }) => title)).toEqual(["The last update did not work"]);
     expect(shell.dialogs[0].buttons).toEqual(["Stay on 2.3.0", "Try the update again", "Put the 2.3.0 app back"]);
     expect(shell.dockerCalls).toEqual([]);
