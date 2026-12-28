@@ -142,10 +142,10 @@ FunctionEnd
 ; Deletes the pages that Next (the console's web server) kept in the program folder APP. Versions
 ; up to 2.4.0 write them. Their paths can pass Windows' limit of 260 characters, which NSIS can't
 ; delete, and then the old version can't be removed. "\\?\" lifts the limit for cmd's rd.
-!define FACTORY_PAGE_CACHE "resources\app.asar.unpacked\.next\standalone\.next\server\route-cache"
-!macro factoryClearPageCache APP
-  ${If} ${FileExists} "${APP}\${FACTORY_PAGE_CACHE}\*.*"
-    nsExec::Exec '"$SYSDIR\cmd.exe" /d /c rd /s /q "\\?\${APP}\${FACTORY_PAGE_CACHE}"'
+!define STUDIO_PAGE_CACHE "resources\app.asar.unpacked\.next\standalone\.next\server\route-cache"
+!macro studioClearPageCache APP
+  ${If} ${FileExists} "${APP}\${STUDIO_PAGE_CACHE}\*.*"
+    nsExec::Exec '"$SYSDIR\cmd.exe" /d /c rd /s /q "\\?\${APP}\${STUDIO_PAGE_CACHE}"'
     Pop $R9
   ${EndIf}
 !macroend
@@ -160,11 +160,11 @@ FunctionEnd
   ; Also in the elevated copy of the installer: only that one may change an install for everyone.
   ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $0 != ""
-    !insertmacro factoryClearPageCache "$0"
+    !insertmacro studioClearPageCache "$0"
   ${EndIf}
   ReadRegStr $0 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $0 != ""
-    !insertmacro factoryClearPageCache "$0"
+    !insertmacro studioClearPageCache "$0"
   ${EndIf}
   Pop $R9
   Pop $0
@@ -413,7 +413,7 @@ FunctionEnd
 
     ; $R9 still says what to remove below.
     Push $R9
-    !insertmacro factoryClearPageCache "$INSTDIR"
+    !insertmacro studioClearPageCache "$INSTDIR"
     Pop $R9
 
     ; The installer keeps a copy of itself (some 250 MB) that nothing else removes.
