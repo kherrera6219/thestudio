@@ -1,8 +1,8 @@
 # Terms of Service — theStudio
 
 Document number: TS-8.02
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-28
 Status: Draft; legal review required
 Audience: Operators, users, and legal reviewers
 
@@ -41,7 +41,7 @@ rules where content is published.
 
 ## 4. Third-party providers
 
-theStudio calls third-party AI services (for example Google Gemini, xAI and ElevenLabs).
+theStudio calls third-party AI services (for example Google Gemini, xAI, BytePlus and ElevenLabs).
 Their terms, pricing, content policies, output ownership and data handling apply. Check
 that each provider allows your intended commercial use. Provider charges are yours, even
 when theStudio's spend caps are set; caps limit theStudio's own requests, not the

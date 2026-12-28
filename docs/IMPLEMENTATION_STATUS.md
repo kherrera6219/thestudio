@@ -1,8 +1,8 @@
 # Implementation Status
 
 Document number: TS-0.07
-Document version: 2.7
-Last updated: 2026-12-26
+Document version: 2.8
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
@@ -14,13 +14,16 @@ in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-
 ## Summary
 
 theStudio is built out in code: all 13 build-out PRs and their four milestones are merged
-on `main`, plus the gap-closing work after them. It has **not yet made a production with
-real, paid provider calls**. Every end-to-end run so far used the `dry-run` media provider,
-which returns placeholder media at no cost.
+on `main`, plus the work after them. **No film has been finished with paid models yet.** A first
+real film is under way: paid models wrote its script and made its reference pictures and all of its
+clips. The clips came out in the wrong shape and did not pass the quality check; the faults behind
+that are fixed (PRs #171 to #173), and the clips have not been filmed again yet. Whole films from
+idea to master have only been made with free stand-ins (`dry-run` placeholders and `sample` test
+patterns).
 
 | Milestone | What it covers | State |
 |---|---|---|
-| M1, first video | Brief, script, storyboard, shot engine, render, screening, QC (PRs 1 to 8) | In code; no paid run yet |
+| M1, first video | Brief, script, storyboard, shot engine, render, screening, QC (PRs 1 to 8) | In code; paid up to the clips, not yet to a finished film |
 | M2, studio only | Factory pipeline, services, roster and flags removed (PRs 9, 10a to 10e) | Done |
 | M3, episodes | Chapters, cutdowns, thumbnails, story bible, series reuse, storage policy (PRs 11, 12a, 12b) | In code |
 | M4, features | Acts, per-act screenings, trailer, staged long renders (PR 13, #101) | In code |
@@ -31,27 +34,45 @@ which returns placeholder media at no cost.
 |---|---|---|
 | Producer intake and brief lock | Done, with runtime estimate and rights review at lock | `studio/brief.py`, `studio/producer.py`, `studio_intake.py` |
 | Script, Script Editor review, storyboard, shot list re-estimate | Done | `studio/script.py`, `studio_writing.py` |
-| Media providers: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, ElevenLabs sound | Adapters done; live calls only tested with mocks | `studio/providers/`, `studio_generation.py` |
+| Media providers: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, BytePlus Seedance, ElevenLabs sound | Adapters done. Gemini has made pictures and clips for the first real film; xAI, Seedance and ElevenLabs are only tested with mocks | `studio/providers/`, `studio_generation.py` |
 | Prompt rights checks, refusal rewrite | Done, fail closed unless `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS` | `studio/rights.py`, `studio_generation.py` |
 | Shot engine, spend reservations (media and text calls), monthly cap | Done | `studio/shoot.py`, `studio_shoot.py`, `storage_spend.py`, `studio_text_spend.py` |
 | Creative QC with redos | Done, fail closed unless `STUDIO_ALLOW_UNREVIEWED_QC` | `studio/qc.py`, `studio_qc.py` |
+| Draft of an unfinished film, comparing notes on it, the priced plan for rejected clips | Done | `studio_dailies.py`, `studio_fix_plan.py` |
+| Agents that ask to watch a shot, the draft or the film | Done | `studio_viewing.py` |
+| Editing and redrawing single shots, script rewrites from notes | Done | `studio_plan.py`, `studio/board.py` |
+| Own pictures, cast of earlier films, ready-made looks | Done; Legal's model has not judged a real upload yet | `studio_own_pictures.py`, `studio/looks.py` |
+| Timeline editor | Done | `studio/timeline.py`, `studio_timeline.py` |
+| Export for Premiere Pro and DaVinci Resolve | Done; not opened in either program yet | `studio_editor_export.py`, `studio/editor_xml.py` |
+| Changing one thing in a clip | Done; no paid order yet | `studio_repair.py` |
+| Subtitles in 15 languages, dubbed narrator | Done; no paid run yet | `studio_translate.py`, `studio/translate.py` |
+| Titles, descriptions and hashtags | Done; no live model asked yet | `studio_publishing.py`, `studio/publishing.py` |
 | Narration and sound passes | Done | `studio_narration.py`, `studio_sound.py`, `studio/sound.py` |
 | Render worker, masters, cutdowns, chapters, thumbnails | Done; FFmpeg on internal `render-net` | `services/render-worker/`, `studio_render.py`, `studio_package.py` |
 | Provenance manifest, AI labels, C2PA signing | Done; the local test certificate is valid but not trusted by viewers | `studio/provenance.py`, `deploy/c2pa/` |
 | Screening, review, approval, delivery | Done | `studio_screening.py`, console `/screening` |
 | Screening notes to priced shot changes | Done; no paid run yet | `studio/changes.py`, `studio_changes.py`, `storage_changes.py` |
 | Playing single shots, saving videos, opening them in another player | Done; opening in another player is in the desktop app only | console shot board and `/screening`, `apps/mission-control/electron/` |
-| Episodes and series reuse | Done; series is set through the API only | `studio/episode.py`, `studio/bible.py` |
+| Episodes and series reuse | Done; the series is set in the console or the API | `studio/episode.py`, `studio/bible.py` |
 | Features (acts, trailer) | Done | `studio/feature.py` |
 | Console (web and Windows desktop) | Done | `apps/mission-control/` |
+| Work that survives a restart, Stop and Carry on | Done | `job_keeper.py`, `job_stop.py`, `storage_jobs.py` |
+| Trash, export, daily backups with a weekly restore test | Done | `studio_deletion.py`, `studio_export.py`, `studio_backup.py`, `studio_maintenance.py` |
+| Activity log, Health page, support file | Done | `storage_audit.py`, `studio_health.py`, `apps/mission-control/electron/support-file.ts` |
 | Studio metrics and alerts | Done | `orchestrator_metrics.py`, `deploy/monitoring/` |
 
 ## Known gaps and leftovers
 
-- **No paid run yet.** The next step is a dry run on kevin's machine, then a real 65 second
-  to 2 minute production with a spend cap. See [setup/05-first-production.md](setup/05-first-production.md).
-- **The film playbooks have not been tried with a live model.** They and the status sheet are
-  tested up to the prompt, not on the result.
+- **No finished paid film yet.** The next step is to film the rejected clips of the first real film
+  again and take it to a master, then a 65 second to 2 minute production with a spend cap. See
+  [setup/05-first-production.md](setup/05-first-production.md).
+- **Vertical video orders to Google are not proven.** The fix is tested with mocks; the first real
+  film's clips were made before it.
+- **The effect of the film playbooks has not been judged.** They and the status sheet are tested up to
+  the prompt, not on the result.
+- **Seedance's terms have not been read,** and its address and price are not confirmed by an order.
+- **No platform uploads.** Publishing is by hand.
+- What only a real PC, money or another person can show is in [OUTSIDE_PROOF.md](OUTSIDE_PROOF.md).
 - **Search is in PostgreSQL.** Playbooks use its full-text search. Story bible search is token matching on assets
   in PostgreSQL.
 - **Names left from theFactory**, kept because saved data, installed apps or dashboards use

@@ -1,8 +1,8 @@
 # Knowledge Lake
 
 Document number: TS-4.07
-Document version: 2.2
-Last updated: 2026-12-25
+Document version: 2.3
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers, operators
 
@@ -42,6 +42,13 @@ fresh from PostgreSQL (`studio/status_sheet.py`, `storage_productions.production
 labelled as information, not instructions. Creative QC and the Art Reviewer are not shown their
 own earlier verdicts. Legal gets no sheet and no guides. The production page and
 `GET /v1/productions/{production_id}/status-sheet` show the same sheet.
+
+## Watching what was filmed
+
+Facts on a sheet do not show a picture. Every role that works on a production with clips is told which
+shots, and which draft or finished film, it can watch. It asks for them by name when its job needs it,
+and the task comes back once with frames (`studio_viewing.py`). That is one more model call, so nobody
+gets the videos unasked.
 
 ## What was removed
 

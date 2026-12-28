@@ -1,7 +1,7 @@
 # Privacy Policy — theStudio
 
 Document number: TS-8.01
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-28
 Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers
@@ -61,6 +61,8 @@ holds the shot description and the reference pictures. The studio deletes it as 
 clip is here; when that fails, or the clip never came, Google keeps it for the time set in
 your Google AI Studio account (55 days unless you change it, 1 day on the free tier). Its
 [usage policy](https://ai.google.dev/gemini-api/docs/usage-policies) keeps the 55 days anyway.
+**Fix something in shot…** sends the clip itself to Google's file store. The studio deletes it there
+after the order; when that fails, Google drops it after two days.
 The desktop app's first setup says what the providers it asks for get.
 
 Before any text prompt leaves, PII-shaped strings (emails, phone numbers, card numbers,

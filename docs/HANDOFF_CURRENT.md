@@ -1,8 +1,8 @@
 # Current Handoff
 
 Document number: TS-0.06
-Document version: 2.3
-Last updated: 2026-12-26
+Document version: 2.4
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
@@ -20,7 +20,7 @@ project. Nothing syncs back to theFactory.
 - Setting it up: [setup/README.md](setup/README.md)
 - Rules for coding agents: [../AGENTS.md](../AGENTS.md)
 
-## Where things stand (2026-12-24)
+## Where things stand (2026-12-28)
 
 - The 13-PR build-out (#57 to #100) and the gap work after it (#101 to #105) are merged.
 - PR #106 (merged 2026-12-21) moved the runtimes to Python 3.14 and Node 24 and tightened lint and typing.
@@ -30,10 +30,21 @@ project. Nothing syncs back to theFactory.
   shot changes, and videos can be played, saved and opened in another player.
 - PR #133 moved the console to Node 26 and brought the dependencies up to date. Redis 8
   followed: it opens existing 7.2 data as it is, but 7.2 cannot open that data afterwards.
+- PRs #136 to #145 and #167 to #170 made the studio dependable: spending caps that hold, work that
+  survives a restart, Stop, encrypted keys, an activity log, trash, export, backups that test
+  themselves, clear errors, a Health page, updates that go back by themselves, and evidence with
+  every release.
+- PRs #171 to #173 fixed what the first real film showed: refused video orders, the wrong shape,
+  false safety stops and music in single clips. They added the next-step buttons, progress, the draft
+  and the priced plan for rejected clips.
+- PR #174 added storyboard and timeline editing, own pictures, cast and series, looks, changing a
+  clip, Seedance, other languages and the export for editors. PR #175 added titles, descriptions and
+  hashtags.
 - The documentation has been rewritten for theStudio; theFactory-era documents are in
   `docs/archive/factory-era/`
 in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
-- No production has been made with paid provider calls yet. The first-run guide is
+- The first real film has paid clips, but they were rejected and no film is finished yet. What is
+  proven is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); the first-run guide is
   [setup/05-first-production.md](setup/05-first-production.md).
 
 ## Running it side by side with theFactory

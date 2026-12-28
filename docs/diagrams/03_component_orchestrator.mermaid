@@ -10,10 +10,11 @@ flowchart TB
             Sound["studio_narration, studio_sound"]
             RenderSvc["studio_render\nrender, review, acts"]
             Other["studio_package, studio_storage,\nstudio_benchmark"]
+            ByHand["studio_plan, studio_timeline,\nstudio_repair, studio_own_pictures,\nstudio_translate, studio_publishing\nwhat a person changes or asks for"]
         end
         subgraph Domain["studio/ (pure rules)"]
             Rules["roster, brief, producer, rights, cost,\nscript, shots, shoot, routing, qc,\nedit, episode, feature, bible,\nprovenance, platform_specs, workload"]
-            Providers["providers/\nGemini, xAI, ElevenLabs"]
+            Providers["providers/\nGemini, xAI, BytePlus, ElevenLabs"]
         end
         LLM["llm_delegation\ntext model routing"]
         Storage["storage_productions, storage_spend,\nstorage_benchmark, storage_agents\n(on storage_core)"]
@@ -21,7 +22,8 @@ flowchart TB
         Consumer["protocol_bus_consumer"]
     end
 
-    Routes --> Intake & Writing & QC & RenderSvc & Other
+    Routes --> Intake & Writing & QC & RenderSvc & Other & ByHand
+    ByHand --> Gen
     QC --> Shoot --> Gen --> Providers
     QC --> Sound --> Gen
     QC --> RenderSvc

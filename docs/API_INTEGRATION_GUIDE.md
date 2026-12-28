@@ -1,8 +1,8 @@
 # API Integration Guide
 
 Document number: TS-3.01
-Document version: 2.4
-Last updated: 2026-12-26
+Document version: 2.5
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers and integrators
 
@@ -65,15 +65,15 @@ A limited request gets `429` with `Retry-After` and `X-RateLimit-*` headers.
 
 ## Provider keys in requests
 
-Steps that call models (`/producer`, `/rights-review`, `/script`, `/produce`,
-`/v1/studio/benchmark`) take a `vault` object with provider keys for that request only:
+Steps that call models (such as `/producer`, `/rights-review`, `/script`, `/edit-shot`, `/produce`,
+`/repair-shot`, `/language`, `/publishing` and `/v1/studio/benchmark`) take a `vault` object with provider keys for that request only:
 
 ```json
-{ "vault": { "gemini_api_key": "...", "xai_api_key": "...", "elevenlabs_api_key": "..." } }
+{ "vault": { "gemini_api_key": "...", "xai_api_key": "...", "seedance_api_key": "...", "elevenlabs_api_key": "..." } }
 ```
 
 Keys are never stored. Without `vault`, the orchestrator falls back to `GEMINI_API_KEY`,
-`XAI_API_KEY` and `ELEVENLABS_API_KEY` in its environment.
+`XAI_API_KEY`, `SEEDANCE_API_KEY` and `ELEVENLABS_API_KEY` in its environment.
 
 ## Repeating a request safely
 
@@ -93,8 +93,9 @@ keys in `vault` don't count as content.
 
 ## Slow steps without waiting
 
-`/producer`, `/rights-review`, `/script`, `/changes` and `/v1/studio/benchmark` answer when the
-work is done, which can take minutes. With the header `Prefer: respond-async` they answer
+`/producer`, `/rights-review`, `/script`, `/storyboard/generate`, `/edit-shot`, `/own-picture`,
+`/changes`, `/draft`, `/repair-shot`, `/language`, `/publishing` and `/v1/studio/benchmark` answer when
+the work is done, which can take minutes. With the header `Prefer: respond-async` they answer
 **202** at once and go on by themselves, also when the connection closes. Then ask
 `GET /v1/productions/{id}` until `running_job` is empty: the result is on the production, or
 `step_problem` says how it ended (`failed`, `interrupted` or `stopped`) and what was asked. For
@@ -142,6 +143,11 @@ Notes:
   way when a shoot stops at the cap, then `/produce` again.
 - `assets/{asset_id}/content` answers `Range` requests with `206`, so players can seek.
 - `review` with `"decision": "changes"` needs `notes`.
+- Before step 5, `edit-shot`, `own-picture`, `cast` and `look` change what is filmed; `series` works
+  only while the production is a draft. After a cut, `timeline`, `repair-shot`, `language` and
+  `export/editors` work on it, and `publishing` suggests titles and hashtags.
+- When a run stops on rejected clips, `fix-plan` says what the next `/produce` films and costs, and
+  `draft` joins the clips there are into one video.
 - Features: approve each act with `POST /v1/productions/{id}/acts/{act}/review` first.
 
 ## Live events (SSE)

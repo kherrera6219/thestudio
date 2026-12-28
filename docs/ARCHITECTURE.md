@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.18
+Document version: 2.19
 Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -41,7 +41,7 @@ worker with no network route out.
 Console (Next.js, :3200)  ──►  API gateway (:8200)  ──►  Orchestrator (:8201)
                                                          │   ├─ studio domain layer (pure)
                                                          │   ├─ studio services (writing, shoot, QC, sound, render)
-                                                         │   └─ provider adapters ──► Gemini, xAI, ElevenLabs, text LLMs
+                                                         │   └─ provider adapters ──► Gemini, xAI, BytePlus, ElevenLabs, text LLMs
                                                          ├──► Render worker (FFmpeg, render-net only)
                                                          ├──► PostgreSQL (via PgBouncer), Redis, object store
                                                          └──► Object store (SeaweedFS, S3 API)
@@ -198,7 +198,7 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
 `studio_qc.py` (QC, redos and the whole production run, with `studio_shot_review.py`), `studio_narration.py`,
 `studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (the masters, with
 `render_client.py` and `studio_media.py`), `studio_screening.py` (review, act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`. What a person changes by hand is in `studio_timeline.py`,
-`studio_editor_export.py`, `studio_repair.py`, `studio_own_pictures.py` and `studio_translate.py`. `studio_publishing.py` suggests titles, descriptions and hashtags.
+`studio_editor_export.py`, `studio_repair.py`, `studio_own_pictures.py` and `studio_translate.py`. `studio_publishing.py` suggests titles, descriptions and hashtags. `studio_viewing.py` lets any role ask to watch a shot, the draft or the film.
 
 ## A production, end to end
 
@@ -223,7 +223,9 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
      the same with the tokens they used (`studio_text_spend.py`). A prompt reaches a paid
      provider only after Legal's model has read it; a refused prompt is rewritten once.
    - **QC:** Creative QC scores each take against the brief and decides redos within a
-     budget; unreviewed shots stop the run for a person.
+     budget; unreviewed shots stop the run for a person. The clips are then joined into a draft that
+     the reviewers watch as a whole (`studio_dailies.py`). When a run stops on rejected clips,
+     `POST .../fix-plan` prices what carrying on would film (`studio_fix_plan.py`).
    - **Narration and sound:** voice lines, effects and a score.
    - **Thumbnail** (episodes) and **render:** the render worker makes the masters, which
      are stored in the object store and recorded in `production_assets`.
@@ -246,7 +248,7 @@ flagship → `gemini-4-carbon`, advanced → `gemini-4-neon`, economy → `gemin
 (`agent_integrations.py`). See [LLM_DELEGATION.md](LLM_DELEGATION.md).
 
 Media calls go through the `MediaProvider` registry. `STUDIO_MEDIA_PROVIDER` picks `gemini`,
-`dry-run` or `sample` (free test patterns and scripted text answers, `sample_mode.py`); xAI joins as a second video model when its key is present; ElevenLabs makes
+`dry-run` or `sample` (free test patterns and scripted text answers, `sample_mode.py`); xAI joins as a second video model and Seedance as a third when their key is present; ElevenLabs makes
 effects when its key is present.
 
 ## Data plane

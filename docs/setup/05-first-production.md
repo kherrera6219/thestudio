@@ -1,7 +1,7 @@
 # Step 05 — First Production
 
 Document number: TS-1.06  
-Document version: 2.6  
+Document version: 2.7  
 Last updated: 2026-12-28  
 Status: Canonical  
 Audience: Operators
@@ -38,10 +38,11 @@ for its own model calls; they are never stored with a production.
    the Gemini key, tick **Use this key for all 38 roles**, and save. Every role and the media
    generators use it.
 3. **xAI:** paste the key into the **xAI video key** row (optional).
-4. **ElevenLabs:** paste the key into the **ElevenLabs sound effects key** row (optional).
-5. Click **Test** on each row. A green result means the provider accepted the key.
+4. **BytePlus:** paste the key into the **Seedance video key** row (optional).
+5. **ElevenLabs:** paste the key into the **ElevenLabs sound effects key** row (optional).
+6. Click **Test** on each row. A green result means the provider accepted the key.
 
-Without the xAI key every shot stays on Gemini; without the ElevenLabs key the sound pass
+Without an xAI or BytePlus key every shot stays on Gemini; without the ElevenLabs key the sound pass
 skips effects and still makes the score.
 
 ## 3. Set the spend limits
@@ -87,17 +88,22 @@ whole flow, the render and the screening room without spending anything.
    The Producer offers this and the next step as buttons in the conversation too.
 4. Set the production cap and click **Lock brief and cap**. The estimate and a suggested cap are shown next to it.
 5. Click **Write script and storyboard**. The **Creative plan** panel shows the Director's
-   vision and the Production Designer's look. Read the script and the shot board. Use
-   **Rewrite script** if it is not right.
+   vision and the Production Designer's look. Read the script and look at the **Storyboard**: each
+   shot can be edited or redrawn, and the price follows. Use **Rewrite script** if the whole is not
+   right.
 6. If the shot-list estimate is over the cap, the production waits: raise the cap and
    click **Approve estimate**, or rewrite for fewer shots.
 7. Click **Start filming**. The studio makes the reference images first, and the Art Reviewer
    checks them. If one is turned down twice, the run stops before any video and the page
    asks you to **Make new versions** or to pick a version and **Film with the picked picture**. Then it generates the shots, runs Creative QC and redos, adds the
    sound pass, renders the masters and stops at the screening room. Spend is shown live.
+   If clips still fail after their retakes, the run stops and the page shows a plan with its price
+   before **Carry on** films them again. **Watch the draft** shows what there is so far.
 8. In **Screening**, read the **Studio notes** from the Director and the Mix Reviewer (advice
-   only) and watch each master. **Approve** it or **Send back with notes**.
-9. Upload by hand and set the platform's AI label shown on the screening page (TikTok
+   only) and watch each master. Change the cut yourself under **Edit the cut**, which is free, or
+   **Send back with notes**. **Approve** it when it is right.
+9. For the post, **Titles and hashtags** suggests titles, descriptions and hashtags for a few cents.
+10. Upload by hand and set the platform's AI label shown on the screening page (TikTok
    "AI-generated content", YouTube "AI use", Meta "AI info").
 
 ## 6. Optional: signed Content Credentials

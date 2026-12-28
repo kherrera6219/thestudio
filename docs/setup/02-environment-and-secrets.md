@@ -1,8 +1,8 @@
 # Step 02 — Environment and Secrets
 
 Document number: TS-1.03
-Document version: 2.5
-Last updated: 2026-12-26
+Document version: 2.6
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators and developers
 
@@ -154,7 +154,7 @@ These are near the end of `.env.example`; most are commented out until you need 
 | `STUDIO_MONTHLY_CAP_USD` | unset (no monthly cap) | Most the studio may spend in a calendar month, writing and review included |
 | `STUDIO_COMPARE_TAKES` | `off` | `sample` or `all` makes alternate takes on a second video model for Creative QC to compare |
 | `STUDIO_COLOR_MATCH` | `1` | Evens out small color differences between shots of one place in the render; `0` turns it off |
-| `STUDIO_VIDEO_ROUTES` | dialogue, photoreal, stylized on Gemini; long, VFX, animation on xAI | Which video model gets which shot type (xAI only with an xAI key) |
+| `STUDIO_VIDEO_ROUTES` | dialogue, photoreal, stylized on Gemini; long, VFX, animation on xAI | Which video model gets which shot type (xAI only with an xAI key; Seedance takes its shots with only a BytePlus key) |
 | `RENDER_WORKER_API_KEY` | placeholder | Shared by the orchestrator and the render worker (the script above fills it) |
 
 ## 5. Check `.env`

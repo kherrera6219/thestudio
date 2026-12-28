@@ -1,8 +1,8 @@
 # Getting Started with the theStudio Console
 
 Document number: TS-1.09
-Document version: 2.6
-Last updated: 2026-12-26
+Document version: 2.7
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators and new users
 
@@ -38,22 +38,28 @@ The local console starts unlocked. `/unlock` only redirects to **Settings**.
 ## First production
 
 1. Open **Settings** and choose **Configure** beside any role's key, such as the
-   **Producer key**, paste your Gemini API key and tick **Use this key for all 38 roles**. Add xAI and ElevenLabs keys if you have them, and
+   **Producer key**, paste your Gemini API key and tick **Use this key for all 38 roles**. Add xAI, Seedance and ElevenLabs keys if you have them, and
    click **Test** on each row.
 2. On **Home**, say what you want to make and click **Start with the Producer**.
 3. Talk it through. The Producer asks about the choices that matter, with a suggestion for
    each; pick one, type your own or click **You decide the rest**. The brief beside the
    conversation fills in as you talk.
+   Under **Look and cast** you can pick a look, add your own pictures, bring back a character of an
+   earlier film or name a series. All of it is optional.
 4. When the brief is complete, the Producer shows a button for each next step: **Next: check
    the brief**, then **Next: lock it**. The same steps are in the **Brief** panel, where you can
    also change the cap: **Run rights check** and **Lock brief and cap**.
-5. Click **Write script and storyboard**. Read the script and the shot board; use
-   **Rewrite script** if needed. If the shot-list estimate is over the cap,
+5. Click **Write script and storyboard**. Read the script and look at the **Storyboard**, where you can
+   edit or redraw each shot; use **Rewrite script** if needed. If the shot-list estimate is over the cap,
    raise the cap and click **Approve estimate**. A bar shows about
    how far it is and what is being done. You can close the page while it writes.
 6. Click **Start filming**. The Producer's message, **Progress** and **Cost** update as the studio
-   works. **Stop** ends the run and keeps what is finished; **Carry on** makes the rest.
-7. Open **Screening**, play each master and click **Approve** or **Send back with notes**.
+   works. **Stop** ends the run and keeps what is finished; **Carry on** makes the rest. When clips
+   were rejected, the page first shows which shots it would film again, why and for how much.
+   **Watch the draft** plays what there is so far.
+7. Open **Screening**, play each master, change the cut under **Edit the cut** if you like, and click
+   **Approve** or **Send back with notes**.
+8. Under **Titles and hashtags**, ask for what to publish the film with. Then upload it yourself.
 
 The full walk-through, including a no-cost dry run and spend limits, is
 [`../setup/05-first-production.md`](../setup/05-first-production.md).
@@ -63,12 +69,13 @@ The full walk-through, including a no-cost dry run and spend limits, is
 | Group | Screen | What it shows |
 |---|---|---|
 | Studio | **Home** | The box to start a production, what waits for you, productions by stage and system health |
-| Studio | **Productions** | The production list and monthly spend; each production's conversation with the Producer, brief, shot board, progress, cost and everything made so far |
-| Studio | **Screening** | The cut, to play, save or open in your own video app, with its shot timeline, chapters, technical check, provenance and AI label, and the approve or send-back decision; act-by-act review for features |
+| Studio | **Productions** | The production list and monthly spend; each production's conversation with the Producer, brief, look and cast, storyboard, shot board, draft, progress, cost and everything made so far |
+| Studio | **Screening** | The cut, to play, save or open in your own video app, with its shot timeline, chapters, technical check, provenance and AI label, the approve or send-back decision, titles and hashtags, the timeline editor and other languages; act-by-act review for features |
 | Monitor | **Crew** | The 38 studio roles, their model tier, heartbeat and current work |
 | Monitor | **Protocol bus** | Live protocol traffic |
+| Monitor | **Health** | What is wrong and what to do, then every service, disk space, backups, stuck work, spending near a cap and recent errors |
 | Monitor | **Alerts** | Productions that need a person and system health alerts |
-| System | **Databases** | Data-plane health |
+| System | **Databases** | State of the database, live-update store and media store |
 | System | **Activity log** | Every production change and alert |
 | System | **Settings** | Light or dark mode, technical names for support, API keys, main language model, media providers, knowledge search, version and maintenance |
 

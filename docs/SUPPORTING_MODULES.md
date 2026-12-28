@@ -1,8 +1,8 @@
 # Supporting Modules Reference
 
 Document number: TS-4.03
-Document version: 2.15
-Last updated: 2026-12-26
+Document version: 2.16
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -30,8 +30,8 @@ To add one: create the next `V0NN_description.sql`. Never edit an applied file.
 ## `shared_runtime/http_pool.py`: connections that are used again
 
 `shared(name)` gives the transport of a named pool, one per event loop: `studio` and `files` in the
-gateway, `render-worker`, `protocol-bus`, `writing-models`, `gemini-media`, `xai-video` and
-`sound-effects` in the orchestrator. Each call still has an `httpx.AsyncClient` of its own around it,
+gateway, `render-worker`, `protocol-bus`, `writing-models`, `gemini-media`, `xai-video`, `seedance-video`
+and `sound-effects` in the orchestrator. Each call still has an `httpx.AsyncClient` of its own around it,
 with its own time limits, headers and cookies, so nothing leaks from one call to the next. A
 connection rests for at most 4 seconds, because our servers close theirs after 5.
 

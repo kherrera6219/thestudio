@@ -1,8 +1,8 @@
 # Repository Build Map
 
-Document version: 2026.12.27
-Generated at: 2026-12-27T02:36:31+00:00
-Repository root: `p9`
+Document version: 2026.12.28
+Generated at: 2026-12-28T18:55:44+00:00
+Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
 
@@ -14,13 +14,13 @@ This map is generated from the current filesystem so it can be reproduced and re
 
 ## Summary
 
-- Directories included: `113`
-- Files included: `1161`
+- Directories included: `111`
+- Files included: `1234`
 
 ## Tree
 
 ```text
-p9
+thestudio
 ├── .github
 │   ├── ISSUE_TEMPLATE
 │   │   ├── bug_report.md
@@ -41,26 +41,6 @@ p9
 │   ├── CODEOWNERS
 │   ├── dependabot.yml
 │   └── PULL_REQUEST_TEMPLATE.md
-├── .mypy_cache
-│   ├── 3.14
-│   │   ├── cache.0.db
-│   │   ├── cache.1.db
-│   │   ├── cache.10.db
-│   │   ├── cache.11.db
-│   │   ├── cache.12.db
-│   │   ├── cache.13.db
-│   │   ├── cache.14.db
-│   │   ├── cache.15.db
-│   │   ├── cache.2.db
-│   │   ├── cache.3.db
-│   │   ├── cache.4.db
-│   │   ├── cache.5.db
-│   │   ├── cache.6.db
-│   │   ├── cache.7.db
-│   │   ├── cache.8.db
-│   │   └── cache.9.db
-│   ├── .gitignore
-│   └── CACHEDIR.TAG
 ├── apps
 │   └── mission-control
 │       ├── app
@@ -98,17 +78,30 @@ p9
 │       │   │   │   ├── detail
 │       │   │   │   │   ├── asset-library.tsx
 │       │   │   │   │   ├── brief-panel.tsx
+│       │   │   │   │   ├── camera-picker.tsx
 │       │   │   │   │   ├── creative-plan.tsx
+│       │   │   │   │   ├── draft-film.tsx
+│       │   │   │   │   ├── fix-plan.tsx
+│       │   │   │   │   ├── fixing.test.tsx
+│       │   │   │   │   ├── job-progress.tsx
+│       │   │   │   │   ├── look-and-cast.test.tsx
+│       │   │   │   │   ├── look-and-cast.tsx
+│       │   │   │   │   ├── next-step.tsx
+│       │   │   │   │   ├── own-picture-form.tsx
 │       │   │   │   │   ├── page.test.tsx
 │       │   │   │   │   ├── page.tsx
 │       │   │   │   │   ├── producer-chat.tsx
 │       │   │   │   │   ├── producer-update.tsx
 │       │   │   │   │   ├── producing.test.tsx
+│       │   │   │   │   ├── rejected-references.tsx
+│       │   │   │   │   ├── script-step.tsx
 │       │   │   │   │   ├── shot-board.tsx
 │       │   │   │   │   ├── shot-player.tsx
 │       │   │   │   │   ├── side-panels.tsx
 │       │   │   │   │   ├── situation.ts
 │       │   │   │   │   ├── stage-bar.tsx
+│       │   │   │   │   ├── storyboard.test.tsx
+│       │   │   │   │   ├── storyboard.tsx
 │       │   │   │   │   └── use-production.ts
 │       │   │   │   ├── page.test.tsx
 │       │   │   │   ├── page.tsx
@@ -124,11 +117,19 @@ p9
 │       │   │   ├── screening
 │       │   │   │   ├── change-plan.tsx
 │       │   │   │   ├── cut-player.tsx
+│       │   │   │   ├── other-languages.test.tsx
+│       │   │   │   ├── other-languages.tsx
 │       │   │   │   ├── page.test.tsx
 │       │   │   │   ├── page.tsx
+│       │   │   │   ├── publishing.test.tsx
+│       │   │   │   ├── publishing.tsx
+│       │   │   │   ├── repair-form.tsx
 │       │   │   │   ├── review-lists.tsx
 │       │   │   │   ├── screening-production.tsx
 │       │   │   │   ├── studio-notes.tsx
+│       │   │   │   ├── timeline-editor.test.tsx
+│       │   │   │   ├── timeline-editor.tsx
+│       │   │   │   ├── timeline-preview.tsx
 │       │   │   │   └── use-screening.ts
 │       │   │   ├── settings
 │       │   │   │   ├── appearance-panel.tsx
@@ -190,6 +191,7 @@ p9
 │       │   │   ├── dialog-provider.test.tsx
 │       │   │   ├── dialog-provider.tsx
 │       │   │   ├── electron-titlebar.tsx
+│       │   │   ├── export-for-editors.tsx
 │       │   │   ├── guided-tour.tsx
 │       │   │   ├── icons.tsx
 │       │   │   ├── idea-composer.tsx
@@ -211,6 +213,8 @@ p9
 │       │   │   └── video-actions.tsx
 │       │   ├── lib
 │       │   │   ├── api
+│       │   │   │   ├── casting.ts
+│       │   │   │   ├── editing.ts
 │       │   │   │   ├── maintenance.ts
 │       │   │   │   ├── operations.ts
 │       │   │   │   ├── productions.ts
@@ -270,6 +274,7 @@ p9
 │       │   │   ├── format.ts
 │       │   │   ├── health.test.ts
 │       │   │   ├── health.ts
+│       │   │   ├── languages.ts
 │       │   │   ├── model-options.ts
 │       │   │   ├── names.test.ts
 │       │   │   ├── names.ts
@@ -277,6 +282,7 @@ p9
 │       │   │   ├── navigation.ts
 │       │   │   ├── operator-auth-error.test.ts
 │       │   │   ├── operator-auth-error.ts
+│       │   │   ├── picture-file.ts
 │       │   │   ├── producer.test.ts
 │       │   │   ├── producer.ts
 │       │   │   ├── reference.test.ts
@@ -290,6 +296,7 @@ p9
 │       │   │   ├── studio.ts
 │       │   │   ├── theme.test.ts
 │       │   │   ├── theme.ts
+│       │   │   ├── timeline.ts
 │       │   │   ├── types.ts
 │       │   │   ├── use-dialog-focus.ts
 │       │   │   ├── use-is-electron.ts
@@ -303,12 +310,14 @@ p9
 │       │   │   ├── video-files.ts
 │       │   │   └── visible-rows.ts
 │       │   ├── styles
+│       │   │   ├── film-editing.css
 │       │   │   ├── lists-and-tables.css
 │       │   │   ├── notices-and-log.css
 │       │   │   ├── overlays.css
 │       │   │   ├── page-details.css
 │       │   │   ├── panels-and-forms.css
 │       │   │   ├── productions.css
+│       │   │   ├── progress.css
 │       │   │   ├── shell.css
 │       │   │   └── status.css
 │       │   ├── unlock
@@ -442,6 +451,7 @@ p9
 │       ├── .gitignore
 │       ├── .npmrc
 │       ├── .nvmrc
+│       ├── AGENTS.md
 │       ├── Dockerfile
 │       ├── eslint.config.mjs
 │       ├── instrumentation.ts
@@ -529,7 +539,9 @@ p9
 │   ├── images
 │   │   ├── changes.png
 │   │   ├── producer.png
-│   │   └── shoot.png
+│   │   ├── publishing.png
+│   │   ├── shoot.png
+│   │   └── storyboard.png
 │   ├── openapi
 │   │   ├── accepted-breaks.json
 │   │   ├── api-gateway.v1.json
@@ -595,6 +607,7 @@ p9
 │   ├── PROTOCOL_ENVELOPES.md
 │   ├── README.md
 │   ├── RELEASE_TRUST_PROMOTION_GATE.md
+│   ├── REPOSITORY_BUILD_MAP_2026-12-28.md
 │   ├── ROUTES_REFERENCE.md
 │   ├── SCHEMA_REGISTRY_AND_VERSIONING.md
 │   ├── SECURITY_ALERT_REMEDIATION.md
@@ -660,6 +673,7 @@ p9
 │   ├── restore_postgres.ps1
 │   ├── rotate_secrets.sh
 │   ├── run_automated_dr_drill.py
+│   ├── show_zap_findings.py
 │   ├── speed_stack.py
 │   ├── speed_test.py
 │   ├── statement_counter.py
@@ -680,6 +694,9 @@ p9
 │   │   │   ├── routers
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── audit.py
+│   │   │   │   ├── casting.py
+│   │   │   │   ├── dailies.py
+│   │   │   │   ├── editing.py
 │   │   │   │   ├── maintenance.py
 │   │   │   │   ├── operations.py
 │   │   │   │   ├── productions.py
@@ -799,10 +816,16 @@ p9
 │   │   │   │   │   ├── __init__.py
 │   │   │   │   │   ├── _jobs.py
 │   │   │   │   │   ├── _shared.py
+│   │   │   │   │   ├── boards.py
 │   │   │   │   │   ├── briefing.py
+│   │   │   │   │   ├── casting.py
+│   │   │   │   │   ├── cutting.py
+│   │   │   │   │   ├── dailies.py
 │   │   │   │   │   ├── filming.py
 │   │   │   │   │   ├── generation.py
+│   │   │   │   │   ├── languages.py
 │   │   │   │   │   ├── library.py
+│   │   │   │   │   ├── publishing.py
 │   │   │   │   │   ├── records.py
 │   │   │   │   │   ├── screening.py
 │   │   │   │   │   ├── trash.py
@@ -818,33 +841,42 @@ p9
 │   │   │   │   │   ├── __init__.py
 │   │   │   │   │   ├── elevenlabs.py
 │   │   │   │   │   ├── gemini.py
+│   │   │   │   │   ├── gemini_files.py
 │   │   │   │   │   ├── ordering.py
 │   │   │   │   │   ├── polling.py
+│   │   │   │   │   ├── seedance.py
 │   │   │   │   │   └── xai.py
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── activity.py
 │   │   │   │   ├── art.py
 │   │   │   │   ├── benchmark.py
 │   │   │   │   ├── bible.py
+│   │   │   │   ├── board.py
 │   │   │   │   ├── brief.py
 │   │   │   │   ├── changes.py
 │   │   │   │   ├── cost.py
 │   │   │   │   ├── creative_record.py
+│   │   │   │   ├── dailies.py
 │   │   │   │   ├── direction.py
 │   │   │   │   ├── edit.py
+│   │   │   │   ├── editor_xml.py
 │   │   │   │   ├── episode.py
 │   │   │   │   ├── feature.py
 │   │   │   │   ├── final_review.py
+│   │   │   │   ├── looks.py
 │   │   │   │   ├── media_providers.py
 │   │   │   │   ├── narration.py
+│   │   │   │   ├── own_pictures.py
 │   │   │   │   ├── personas.py
 │   │   │   │   ├── platform_specs.py
 │   │   │   │   ├── playbooks.py
 │   │   │   │   ├── producer.py
 │   │   │   │   ├── production_records.py
 │   │   │   │   ├── production_tiers.py
+│   │   │   │   ├── progress.py
 │   │   │   │   ├── project_guidance.py
 │   │   │   │   ├── provenance.py
+│   │   │   │   ├── publishing.py
 │   │   │   │   ├── qc.py
 │   │   │   │   ├── rights.py
 │   │   │   │   ├── roster.py
@@ -857,6 +889,8 @@ p9
 │   │   │   │   ├── sound.py
 │   │   │   │   ├── status_sheet.py
 │   │   │   │   ├── storage_policy.py
+│   │   │   │   ├── timeline.py
+│   │   │   │   ├── translate.py
 │   │   │   │   └── workload.py
 │   │   │   ├── __init__.py
 │   │   │   ├── agent_integrations.py
@@ -919,11 +953,14 @@ p9
 │   │   │   ├── studio_benchmark.py
 │   │   │   ├── studio_changes.py
 │   │   │   ├── studio_context.py
+│   │   │   ├── studio_dailies.py
 │   │   │   ├── studio_deletion.py
 │   │   │   ├── studio_direction.py
+│   │   │   ├── studio_editor_export.py
 │   │   │   ├── studio_export.py
 │   │   │   ├── studio_files.py
 │   │   │   ├── studio_final.py
+│   │   │   ├── studio_fix_plan.py
 │   │   │   ├── studio_generation.py
 │   │   │   ├── studio_health.py
 │   │   │   ├── studio_intake.py
@@ -931,10 +968,14 @@ p9
 │   │   │   ├── studio_maintenance.py
 │   │   │   ├── studio_media.py
 │   │   │   ├── studio_narration.py
+│   │   │   ├── studio_own_pictures.py
 │   │   │   ├── studio_package.py
+│   │   │   ├── studio_plan.py
+│   │   │   ├── studio_publishing.py
 │   │   │   ├── studio_qc.py
 │   │   │   ├── studio_references.py
 │   │   │   ├── studio_render.py
+│   │   │   ├── studio_repair.py
 │   │   │   ├── studio_restore_test.py
 │   │   │   ├── studio_screening.py
 │   │   │   ├── studio_shoot.py
@@ -943,6 +984,9 @@ p9
 │   │   │   ├── studio_storage.py
 │   │   │   ├── studio_takes.py
 │   │   │   ├── studio_text_spend.py
+│   │   │   ├── studio_timeline.py
+│   │   │   ├── studio_translate.py
+│   │   │   ├── studio_viewing.py
 │   │   │   ├── studio_writing.py
 │   │   │   ├── system_maintenance.py
 │   │   │   ├── tracing.py
@@ -967,6 +1011,7 @@ p9
 │       │   ├── main.py
 │       │   ├── measure.py
 │       │   ├── sample_clip.py
+│       │   ├── sidecars.py
 │       │   ├── timeline.py
 │       │   ├── tools.py
 │       │   └── work.py
@@ -975,7 +1020,9 @@ p9
 ├── shared_runtime
 │   ├── api_models
 │   │   ├── __init__.py
+│   │   ├── casting.py
 │   │   ├── common.py
+│   │   ├── editing.py
 │   │   ├── files.py
 │   │   ├── operations.py
 │   │   ├── productions.py
@@ -1042,12 +1089,15 @@ p9
 │   │   ├── get_v1_productions_production_id_changes.json
 │   │   ├── get_v1_productions_production_id_creative_record.json
 │   │   ├── get_v1_productions_production_id_export.json
+│   │   ├── get_v1_productions_production_id_export_editors.json
 │   │   ├── get_v1_productions_production_id_masters.json
 │   │   ├── get_v1_productions_production_id_masters_asset_id_provenance.json
 │   │   ├── get_v1_productions_production_id_produce.json
 │   │   ├── get_v1_productions_production_id_status_sheet.json
+│   │   ├── get_v1_productions_production_id_timeline.json
 │   │   ├── get_v1_stream_state.json
 │   │   ├── get_v1_studio_benchmark.json
+│   │   ├── get_v1_studio_looks.json
 │   │   ├── get_v1_studio_providers.json
 │   │   ├── get_v1_studio_references.json
 │   │   ├── get_v1_studio_spend.json
@@ -1063,17 +1113,29 @@ p9
 │   │   ├── post_v1_productions_production_id_acts_act_review.json
 │   │   ├── post_v1_productions_production_id_apply_changes.json
 │   │   ├── post_v1_productions_production_id_approve_estimate.json
+│   │   ├── post_v1_productions_production_id_cast.json
 │   │   ├── post_v1_productions_production_id_changes.json
 │   │   ├── post_v1_productions_production_id_cleanup.json
 │   │   ├── post_v1_productions_production_id_delete_for_good.json
+│   │   ├── post_v1_productions_production_id_draft.json
+│   │   ├── post_v1_productions_production_id_edit_shot.json
+│   │   ├── post_v1_productions_production_id_fix_plan.json
+│   │   ├── post_v1_productions_production_id_language.json
 │   │   ├── post_v1_productions_production_id_lock_brief.json
+│   │   ├── post_v1_productions_production_id_look.json
+│   │   ├── post_v1_productions_production_id_own_picture.json
 │   │   ├── post_v1_productions_production_id_produce.json
 │   │   ├── post_v1_productions_production_id_producer.json
+│   │   ├── post_v1_productions_production_id_publishing.json
+│   │   ├── post_v1_productions_production_id_repair_shot.json
 │   │   ├── post_v1_productions_production_id_restore.json
 │   │   ├── post_v1_productions_production_id_review.json
 │   │   ├── post_v1_productions_production_id_rights_review.json
 │   │   ├── post_v1_productions_production_id_script.json
+│   │   ├── post_v1_productions_production_id_series.json
 │   │   ├── post_v1_productions_production_id_stop.json
+│   │   ├── post_v1_productions_production_id_storyboard_generate.json
+│   │   ├── post_v1_productions_production_id_timeline.json
 │   │   ├── post_v1_studio_benchmark.json
 │   │   ├── post_v1_studio_benchmark_stop.json
 │   │   └── unknown_route.json
@@ -1155,6 +1217,7 @@ p9
 │   │   ├── test_atomic_io_unit.py
 │   │   ├── test_auth_modes.py
 │   │   ├── test_auth_unit.py
+│   │   ├── test_casting.py
 │   │   ├── test_ci_skip_gate.py
 │   │   ├── test_compose_network_security.py
 │   │   ├── test_crypto_signing_unit.py
@@ -1166,6 +1229,7 @@ p9
 │   │   ├── test_desktop_upgrade.py
 │   │   ├── test_distributed_tracing.py
 │   │   ├── test_durable_jobs.py
+│   │   ├── test_editing.py
 │   │   ├── test_envelope_schema_contract.py
 │   │   ├── test_error_answers.py
 │   │   ├── test_errors_unit.py
@@ -1176,6 +1240,7 @@ p9
 │   │   ├── test_idea_to_master.py
 │   │   ├── test_idle_database_work.py
 │   │   ├── test_installer_overlay.py
+│   │   ├── test_languages.py
 │   │   ├── test_live_backup_integration.py
 │   │   ├── test_live_job_recovery.py
 │   │   ├── test_live_production_flow_integration.py
@@ -1206,16 +1271,20 @@ p9
 │   │   ├── test_protocol_bus_mcp.py
 │   │   ├── test_protocol_bus_producer_unit.py
 │   │   ├── test_provider_retries.py
+│   │   ├── test_publishing.py
 │   │   ├── test_qc_bug_fixes_unit.py
 │   │   ├── test_reference_number.py
 │   │   ├── test_regression_contracts.py
 │   │   ├── test_render_c2pa.py
 │   │   ├── test_render_cancel.py
 │   │   ├── test_render_jobs.py
+│   │   ├── test_render_transitions.py
+│   │   ├── test_repair.py
 │   │   ├── test_repeats.py
 │   │   ├── test_request_log.py
 │   │   ├── test_safe_updates.py
 │   │   ├── test_sample_mode.py
+│   │   ├── test_seedance.py
 │   │   ├── test_slow_steps.py
 │   │   ├── test_spend_after_send.py
 │   │   ├── test_spend_cap_parallel.py
@@ -1227,6 +1296,7 @@ p9
 │   │   ├── test_studio_changes.py
 │   │   ├── test_studio_creative_record.py
 │   │   ├── test_studio_crew.py
+│   │   ├── test_studio_dailies.py
 │   │   ├── test_studio_episode.py
 │   │   ├── test_studio_export.py
 │   │   ├── test_studio_feature.py
@@ -1239,6 +1309,7 @@ p9
 │   │   ├── test_studio_narration.py
 │   │   ├── test_studio_personas.py
 │   │   ├── test_studio_productions.py
+│   │   ├── test_studio_progress.py
 │   │   ├── test_studio_provenance.py
 │   │   ├── test_studio_qc.py
 │   │   ├── test_studio_render.py
@@ -1254,6 +1325,7 @@ p9
 │   │   ├── test_studio_trash.py
 │   │   ├── test_studio_workload.py
 │   │   ├── test_system_maintenance_unit.py
+│   │   ├── test_timeline.py
 │   │   └── test_tracing_wiring_unit.py
 │   ├── shared_runtime
 │   │   ├── test_agent_auth.py
@@ -1271,7 +1343,6 @@ p9
 ├── .editorconfig
 ├── .env.enterprise.example
 ├── .env.example
-├── .git
 ├── .git-blame-ignore-revs
 ├── .gitattributes
 ├── .gitignore

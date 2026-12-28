@@ -1,8 +1,8 @@
 # theStudio Console
 
 Document number: TS-1.12
-Document version: 2.5
-Last updated: 2026-12-26
+Document version: 2.6
+Last updated: 2026-12-28
 Status: Canonical
 
 The console is theStudio's Next.js 16 operator app, also packaged as the Electron desktop
@@ -13,11 +13,14 @@ console.
 ## Responsibilities
 
 - Talk to the Producer, lock the brief and approve the estimate.
-- Show the script and shot board, run the production and watch the cost meter.
+- Edit the storyboard, pick a look, add own pictures and reuse the cast of earlier films.
+- Show the script and shot board, run the production, and watch progress, the draft and the cost.
 - Screen cuts (shot timeline, AI label) and approve or send notes.
+- Edit the cut, change a clip, make other languages, export for editors, and suggest titles and
+  hashtags.
 - Show the 38-role crew, protocol bus activity, alerts, audit log and data-plane status.
 - Store provider keys in the encrypted vault (Gemini, per-role keys, `XAI-API-KEY` for Grok
-  Imagine, `ELEVENLABS-API-KEY` for sound effects).
+  Imagine, `SEEDANCE-API-KEY` for Seedance, `ELEVENLABS-API-KEY` for sound effects).
 
 ## Run Locally
 
@@ -44,17 +47,15 @@ run `npm run gen:api` to regenerate the typed client.
 | `/` | The box to start a production, cuts waiting to be screened, production counts, service health |
 | `/dashboard` | Redirects to `/` |
 | `/productions` | Productions list, monthly spend and a new production |
-| `/productions/detail?id=…` | Conversation with the Producer beside the live brief; after the lock, the Producer's update, shot board, creative plan, progress, cost and assets |
-| `/screening` | Screening room with a shot timeline, AI label, approve or notes |
+| `/productions/detail?id=…` | Conversation with the Producer beside the live brief, look and cast; after the lock, the Producer's update, storyboard, draft, shot board, creative plan, progress, cost and assets |
+| `/screening` | Screening room with a shot timeline, AI label, approve or notes, titles and hashtags, the timeline editor and other languages |
 | `/agents` | The crew, with persona detail |
 | `/protocol-bus` | Protocol and event monitor |
+| `/health` | What is wrong and what to do; services, disk, backups, work, spending and errors |
 | `/alerts` | System alerts |
 | `/audit` | Activity log |
 | `/databases` | Data-plane status |
 | `/settings` | Color mode, runtime, vault slots and media providers |
-
-Series and feature-film options are API-only for now; see
-[docs/API_INTEGRATION_GUIDE.md](../../docs/API_INTEGRATION_GUIDE.md).
 
 ## Design
 

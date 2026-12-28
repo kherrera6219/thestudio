@@ -20,6 +20,35 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-8.01 | 2.9 | 2026-12-28 | docs/PRIVACY_POLICY.md | Clips that go to Google to be changed |
+| TS-0.01 | 4.0 | 2026-12-28 | README.md | The app as it is after PRs 171 to 175: storyboard, own pictures, timeline, languages, publishing help; new screenshots; status and cost |
+| TS-0.05 | 2.3 | 2026-12-28 | docs/00_PRODUCT_OVERVIEW.md | Storyboard editing, timeline, languages, publishing help, series in the console |
+| TS-1.09 | 2.7 | 2026-12-28 | docs/user/GETTING_STARTED.md | Storyboard, look and cast, fix plan, titles; the Health screen |
+| TS-1.10 | 2.13 | 2026-12-28 | docs/user/OPERATOR_GUIDE.md | Series in the console, the plan for rejected clips, the draft, titles and hashtags |
+| TS-1.06 | 2.7 | 2026-12-28 | docs/setup/05-first-production.md | Storyboard, the plan for rejected clips, titles and hashtags, what a dry run and sample mode are for |
+| TS-0.07 | 2.8 | 2026-12-28 | docs/IMPLEMENTATION_STATUS.md | First paid clips, the work of PRs 167 to 175, and what is only tested with stand-ins |
+| TS-0.08 | 2.10 | 2026-12-28 | docs/CURRENT_TODO.md | What is done, and what the first real film and the new tools still need |
+| TS-0.06 | 2.4 | 2026-12-28 | docs/HANDOFF_CURRENT.md | Where things stand after PR 175 |
+| TS-0.04 | 2.4 | 2026-12-28 | docs/README.md | Snapshot of 2026-12-28 |
+| TS-1.12 | 2.6 | 2026-12-28 | apps/mission-control/README.md | Storyboard, timeline, languages, titles; the Health page; series in the console |
+| TS-2.01 | 2.19 | 2026-12-28 | docs/ARCHITECTURE.md | Seedance, drafts, fix plans and viewing, publishing |
+| TS-2.03 | 2.4 | 2026-12-28 | docs/ARCHITECTURE_DIAGRAMS.md | Seedance, storyboard and timeline editing |
+| TS-2.02 | 2.7 | 2026-12-28 | docs/ARCHITECTURE_DATA_FLOWS.md | Seedance; own pictures, clips to change and publishing advice |
+| TS-4.04 | 2.5 | 2026-12-28 | docs/LLM_DELEGATION.md | All callers of the text models |
+| TS-3.06 | 2.4 | 2026-12-28 | docs/MODELS_AND_DOMAIN_SCHEMA.md | Request bodies of the editing routes |
+| TS-4.07 | 2.3 | 2026-12-28 | docs/KNOWLEDGE_LAKE_AND_EMBEDDINGS.md | Agents that watch what was filmed |
+| TS-3.01 | 2.5 | 2026-12-28 | docs/API_INTEGRATION_GUIDE.md | Seedance key, all slow steps, editing and publishing routes |
+| TS-7.02 | 2.5 | 2026-12-28 | docs/SECURITY_COMPLIANCE_MODULE.md | Checks of own pictures, edited shots and publishing texts |
+| TS-4.03 | 2.16 | 2026-12-28 | docs/SUPPORTING_MODULES.md | The Seedance connection pool |
+| TS-4.01 | 2.14 | 2026-12-28 | docs/ORCHESTRATOR_MAIN.md | Slow steps of the editing tools |
+| TS-4.05 | 2.1 | 2026-12-28 | docs/LLM_SAFETY_AND_DOCUMENT_PARSER.md | Seedance |
+| TS-8.02 | 2.1 | 2026-12-28 | docs/TERMS_OF_SERVICE.md | Seedance named among the providers |
+| TS-4.09 | 2.2 | 2026-12-28 | docs/AGENT_SERVICE_KEY_ISOLATION.md | Seedance named among the provider keys |
+| TS-1.03 | 2.6 | 2026-12-28 | docs/setup/02-environment-and-secrets.md | Seedance in the shot routing |
+| TS-0.09 | 2.20 | 2026-12-28 | docs/STUDIO_FOUNDATION.md | Titles, descriptions and hashtags (PR 175) |
+| TS-3.03 | 2.17 | 2026-12-28 | docs/ROUTES_REFERENCE.md | The publishing route (PR 175) |
+| TS-6.02 | 2.18 | 2026-12-28 | AGENTS.md | Publishing advice (PR 175), validation date |
+| TS-0.10 | 2.26 | 2026-12-28 | CHANGELOG.md | Entries of 2026-12-27 and 2026-12-28; the documentation refresh |
 | TS-0.09 | 2.19 | 2026-12-28 | docs/STUDIO_FOUNDATION.md | What a person changes by hand, Seedance |
 | TS-3.03 | 2.16 | 2026-12-28 | docs/ROUTES_REFERENCE.md | Routes for editing, own pictures, repair and languages |
 | TS-3.04 | 3.3 | 2026-12-28 | docs/SETTINGS_REFERENCE.md | Settings for Seedance |

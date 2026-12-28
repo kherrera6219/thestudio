@@ -1,8 +1,8 @@
 # LLM Safety Checks
 
 Document number: TS-4.05
-Document version: 2.0
-Last updated: 2026-12-21
+Document version: 2.1
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers, Security
 
@@ -22,7 +22,7 @@ separate, model-based check in `studio/rights.py`; see
 | Outbound secret scan | `orchestrator/llm_safety.py` (`check_outbound_prompt`, `sanitize_outbound_prompt`) | Every text call, right after redaction |
 | Prompt-injection scan | `shared_runtime/prompt_guard.py`, through `llm_delegation.check_user_input` | The user's message in the Producer chat, before it goes into a prompt |
 
-Media prompts sent to Gemini, xAI or ElevenLabs don't pass through these checks; they go
+Media prompts sent to Gemini, xAI, BytePlus or ElevenLabs don't pass through these checks; they go
 through the rights check and the provider's own safety filters (a refused prompt is
 rewritten, not retried as is).
 

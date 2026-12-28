@@ -1,8 +1,8 @@
 # Architecture Data Flows
 
 Document number: TS-2.02
-Document version: 2.6
-Last updated: 2026-12-26
+Document version: 2.7
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers, operators, and reviewers
 
@@ -58,7 +58,7 @@ flowchart TB
     Reserve -->|refused| Hold["Stop: cap reached"]
     Reserve -->|ok| Screen{"Legal's model read the prompt?"}
     Screen -->|no, and phrase-only not allowed| HoldP["Hold the shot for a person"]
-    Screen -->|yes| Call["Provider call\nOmni, Grok Imagine, Nano Banana"]
+    Screen -->|yes| Call["Provider call\nOmni, Grok Imagine, Seedance, Nano Banana"]
     Call -->|refused by provider| Rewrite["Rewrite once, retry"]
     Call -->|ok| Settle["Store take and asset\nsettle reservation"]
     Call -->|"never sent, or clearly turned down"| Release["Release reservation"]
@@ -74,6 +74,8 @@ flowchart TB
   its order goes out. Reservations left by a crash are closed when the run's lease
   ends: released if nothing was sent, otherwise settled at the reserved amount.
 - Every take, asset and spend change is written in the same transaction as its charge.
+- A person's own picture goes to Legal's model before it is stored, without the data hidden in the
+  file. Without an answer it is refused. Changing a clip sends that clip to Google.
 - Dry runs (`STUDIO_MEDIA_PROVIDER=dry-run`) make placeholders and skip the prompt and QC
   holds.
 
@@ -99,6 +101,10 @@ sequenceDiagram
     O->>O: film, review and render only what changed
 ```
 
+`POST /timeline` renders a person's own cut the same way, without a provider call. `POST /publishing`
+asks the Audience Analyst (with web search) and Legal, and stores the suggestions on the production;
+nothing is sent to a video platform.
+
 The render worker has no route out of `render-net`: it can only answer the orchestrator.
 
 ## Provider keys
@@ -108,7 +114,7 @@ flowchart LR
     Vault["Console vault\nencrypted on disk"] -->|per request| Body["request body: vault {gemini_api_key, xai_api_key, ...}"]
     Body --> Gateway --> Orch["Orchestrator request scope"]
     Orch --> Calls["Provider calls for this request only"]
-    Env["Service env\n(GEMINI_API_KEY, XAI_API_KEY, ELEVENLABS_API_KEY)"] -.->|fallback| Orch
+    Env["Service env\n(GEMINI_API_KEY, XAI_API_KEY, SEEDANCE_API_KEY, ELEVENLABS_API_KEY)"] -.->|fallback| Orch
 ```
 
 Keys are never written to `metadata_json`, Redis streams or logs.

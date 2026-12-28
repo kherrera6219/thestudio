@@ -15,6 +15,7 @@ flowchart TB
         TextLLM["Text models\nGemini, OpenAI, Anthropic"]
         Google["Google media\nOmni, Nano Banana, Gemini TTS, Lyria"]
         XAI["xAI\nGrok Imagine (optional)"]
+        BytePlus["BytePlus\nSeedance (optional)"]
         Eleven["ElevenLabs\nsound effects (optional)"]
     end
 
@@ -30,5 +31,6 @@ flowchart TB
     Orch -->|writing, review, QC| TextLLM
     Orch -->|shots, frames, voice, music| Google
     Orch -->|alternate video model| XAI
+    Orch -->|alternate video model| BytePlus
     Orch -->|effects| Eleven
     Creator -.->|uploads approved masters| Platforms

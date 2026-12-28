@@ -1,8 +1,8 @@
 # LLM Delegation Layer
 
 Document number: TS-4.04
-Document version: 2.4
-Last updated: 2026-12-26
+Document version: 2.5
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers, Architects
 
@@ -21,7 +21,13 @@ prompt, call_context)`, used by:
 | `studio_intake.py` | Producer chat, brief rights review |
 | `studio_writing.py` | Screenwriter drafts, episode and act outlines, Script Editor review |
 | `studio_generation.py` | Prompt rights checks, refusal rewrites |
-| `studio_qc.py` | Creative QC verdicts |
+| `studio_shot_review.py`, `studio_dailies.py` | Creative QC verdicts, comparing notes on the draft |
+| `studio_direction.py` | Director, Production Designer, Audience Analyst, Researcher, fact check |
+| `studio_art.py`, `studio_final.py` | Art Reviewer; Mix Reviewer and Director on the finished cut |
+| `studio_changes.py` | The Director reads the screening notes |
+| `studio_own_pictures.py` | Legal looks at a person's picture |
+| `studio_translate.py` | Subtitles and the lines of a dub |
+| `studio_publishing.py` | Audience Analyst with web search, and Legal, on titles and hashtags |
 
 `_call_json` asks `llm_delegation._agent_recommendation(agent_id)` for the role's provider
 and model, then calls `_call_with_agent_system`. If the call fails or returns nothing it

@@ -1,8 +1,8 @@
 # Role Service Keys
 
 Document number: TS-4.09
-Document version: 2.1
-Last updated: 2026-12-26
+Document version: 2.2
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Maintainers, operators, and security reviewers
 
@@ -14,7 +14,7 @@ review service) can get a scoped identity. theFactory's version of this document
 `docs/archive/factory-era/AGENT_SERVICE_KEY_ISOLATION_FACTORY_2026-04-15.md`
 in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
 
-Not to be confused with **provider keys** (Gemini, xAI, ElevenLabs, OpenAI, Anthropic),
+Not to be confused with **provider keys** (Gemini, xAI, BytePlus, ElevenLabs, OpenAI, Anthropic),
 which are stored per role slot in the console vault as `STUDIO-NN-…-API-KEY`; see
 [setup/02-environment-and-secrets.md](setup/02-environment-and-secrets.md).
 

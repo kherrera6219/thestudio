@@ -1,8 +1,8 @@
 # Product Overview
 
 Document number: TS-0.05
-Document version: 2.2
-Last updated: 2026-12-26
+Document version: 2.3
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators, developers, evaluators, and new contributors
 
@@ -28,8 +28,8 @@ their APIs, with your own keys.
 - **Not a tool for real footage or real people.** Everything is generated. Real
   footage, identifiable real people and copyrighted characters, music or logos are out
   of scope, and the rights check blocks them.
-- **Not an auto-publisher.** The studio hands over finished masters with their AI labels;
-  you upload them yourself.
+- **Not an auto-publisher.** The studio hands over finished masters with their AI labels and
+  suggests titles, descriptions and hashtags; you upload them yourself.
 - **Not theFactory.** theStudio began as a copy of theFactory, an AI software factory, and
   is now a separate project. The software pipeline (missions, code sandboxes, language
   specialists) has been removed.
@@ -39,13 +39,22 @@ their APIs, with your own keys.
 | Step | Who | What happens | Your decision |
 |---|---|---|---|
 | Pitch and brief | Producer, Line Producer, Legal | The Producer asks questions until the brief is complete; Legal checks it; the Line Producer estimates the cost from the runtime | Lock the brief, the estimate and the cap together |
-| Script and storyboard | Head Writer, Script Editor, Legal, Storyboard Artist | Script and shot list, review, rights check, one frame per shot, a shot-list estimate | Approve the estimate if it is over the cap; rewrite with notes |
+| Script and storyboard | Head Writer, Script Editor, Legal, Storyboard Artist | Script and shot list, review, rights check, one frame per shot, a shot-list estimate | Approve the estimate if it is over the cap; rewrite with notes; change or redraw single shots |
 | Shots | Director of Photography, Shot Specialists | Each shot generated on the model that suits it, with character and location references; spend reserved per job | |
-| QC and redos | Creative QC, Technical QC | Each shot scored against the brief; failed shots regenerated within a redo budget | Decide on shots QC could not pass |
+| QC and redos | Creative QC, Technical QC | Each shot scored against the brief, then the draft watched as a whole; failed shots regenerated within a redo budget | Agree to the priced plan for shots QC could not pass |
 | Narration and sound | Voice, Composer, Sound Effects | Narration lines, effects under each shot, an original score | |
 | Render | Render Wrangler, Platform Packager | FFmpeg cut, one master per platform shape, captions, chapters, thumbnail | |
-| Screening | You | Watch each master | Approve, or send back with notes |
-| Delivery | Packager | Provenance manifest, AI-generated tag, optional C2PA signature, the platform's AI label | Upload by hand |
+| Screening | You | Watch each master | Approve, edit the cut yourself, or send back with notes |
+| Delivery | Packager, Audience Analyst | Provenance manifest, AI-generated tag, optional C2PA signature, the platform's AI label; titles, descriptions and hashtags when you ask | Upload by hand |
+
+## What you can change by hand
+
+- **Before filming:** each shot's words, camera, length and picture; a ready-made look; your own
+  reference pictures; characters and places of earlier films; the series a film belongs to.
+- **After the first cut:** order, trims, takes, fades and music level; one thing inside a clip;
+  subtitles in 15 languages and a dubbed narrator; an export for Premiere Pro and DaVinci Resolve.
+
+How each works is in the [operator guide](user/OPERATOR_GUIDE.md#changing-the-film-yourself).
 
 ## Content types and styles
 

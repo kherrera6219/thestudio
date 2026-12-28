@@ -1,8 +1,8 @@
 # Orchestrator Service — `main.py` Reference
 
 Document number: TS-4.01
-Document version: 2.13
-Last updated: 2026-12-26
+Document version: 2.14
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -77,7 +77,8 @@ says that it may not have been saved.
 Studio runs (`/produce`, `/shoot`, `/render`, storyboard) are started per request as
 background tasks inside the route module. Each one holds the production's job in
 `studio_jobs`, so a second start answers 409, in another process as well. The slow steps (a
-Producer turn, the rights review, the script, a change plan, the benchmark) are such jobs too
+Producer turn, the rights review, the script, the storyboard, an edited shot, an own picture, a
+draft, a changed clip, another language, titles and hashtags, a change plan, the benchmark) are such jobs too
 (`_jobs.run_step`). The caller waits for the end, or gets 202 with `Prefer: respond-async`.
 
 `IdempotencyMiddleware` (`idempotency.py`) stands before all routes. It answers a repeated
