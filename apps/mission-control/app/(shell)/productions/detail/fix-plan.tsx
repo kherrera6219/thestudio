@@ -70,9 +70,9 @@ export function FixPlan({
   const notes = [...plan.between_shots, ...plan.film_notes];
   return (
     <section className="fix-plan" aria-label="Plan to fix the film">
-      <h3>
+      <h2>
         Carry on films {shots.length} {shots.length === 1 ? "shot" : "shots"}, for about {usd(plan.total_usd)}
-      </h3>
+      </h2>
       {plan.summary && <p>{plan.summary}</p>}
       <ul aria-label="Shots to film">
         {shots.map((shot) => (
