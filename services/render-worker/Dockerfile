@@ -1,6 +1,6 @@
 # theStudio render worker: FFmpeg behind a small HTTP API (build-out PR 7).
 # Stage 1: install Python dependencies into a virtual environment
-FROM python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS builder
+FROM python:3.15.3-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS builder
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 RUN pip install --no-cache-dir --upgrade "pip>=26.1.2" "setuptools>=83.0.0"
@@ -10,7 +10,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && python -m pip uninstall -y setuptools pip
 
 # Stage 2: runtime with FFmpeg (libx264, libass for captions) and a caption font
-FROM python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+FROM python:3.15.3-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 WORKDIR /app
 ENV PATH=/opt/venv/bin:$PATH
 COPY --from=builder /opt/venv /opt/venv
