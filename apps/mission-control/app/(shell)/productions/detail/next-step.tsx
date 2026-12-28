@@ -23,6 +23,37 @@ function Step({ name, children }: { name: string; children: React.ReactNode }) {
   );
 }
 
+function LockStep({
+  suggested,
+  busy,
+  cap,
+  onLock,
+}: {
+  suggested: number | null;
+  busy: string | null;
+  cap: string;
+  onLock: (capUsd: number, note: string) => void;
+}) {
+  const typed = Number(cap);
+  const capUsd = cap.trim() !== "" && typed >= 0 ? typed : suggested;
+  return (
+    <Step name="lock">
+      <p>
+        The brief is clear.{" "}
+        {capUsd === null
+          ? "Set a spend cap under Budget in the brief and lock it there. "
+          : `I stop and ask you before we spend more than ${usd(capUsd)}. You can change that under Budget in the brief. `}
+        After that the brief can&apos;t be changed, and the writers can start on the script.
+      </p>
+      {capUsd !== null && (
+        <button type="button" className="primary-button" disabled={busy !== null} onClick={() => onLock(capUsd, "")}>
+          {busy === "lock" ? "Locking..." : `Next: lock it with a ${usd(capUsd)} cap`}
+        </button>
+      )}
+    </Step>
+  );
+}
+
 /** What to press once the brief is complete, said where the person is reading: in the conversation. */
 export function NextStep({
   production,
@@ -78,22 +109,5 @@ export function NextStep({
       </Step>
     );
   }
-  const typed = Number(cap);
-  const capUsd = cap.trim() !== "" && typed >= 0 ? typed : suggestedCap(estimate?.total_usd);
-  return (
-    <Step name="lock">
-      <p>
-        The brief is clear.{" "}
-        {capUsd === null
-          ? "Set a spend cap under Budget in the brief and lock it there. "
-          : `I stop and ask you before we spend more than ${usd(capUsd)}. You can change that under Budget in the brief. `}
-        After that the brief can&apos;t be changed, and the writers can start on the script.
-      </p>
-      {capUsd !== null && (
-        <button type="button" className="primary-button" disabled={busy !== null} onClick={() => onLock(capUsd, "")}>
-          {busy === "lock" ? "Locking..." : `Next: lock it with a ${usd(capUsd)} cap`}
-        </button>
-      )}
-    </Step>
-  );
+  return <LockStep suggested={suggestedCap(estimate?.total_usd)} busy={busy} cap={cap} onLock={onLock} />;
 }
