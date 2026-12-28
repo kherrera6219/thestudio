@@ -192,3 +192,48 @@ test("nothing is filmed without a reference picture until a person says so", asy
     { film_without: ["character:mara", "location:workshop"] },
   ]);
 });
+
+test("the client reads why clips failed and says what happens with each one", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  const order = {
+    why: "The black ant is brown here, so it looks like the other one.",
+    keep: "the arena, the light and how they walk",
+    fix: "Make the armor of the ant on the left coal black with a red crest.",
+    method: "change",
+  };
+  const shot = (id: string, over: object = {}) => ({
+    ...{ shot_id: id, description: "Two ants meet", reason: "review", issues: ["the left ant is brown."] },
+    ...{ ...order, note: "", has_clip: true, usd: 0.71, ...over },
+  });
+  const plan = {
+    ...{ production_id: PID, total_usd: 2.6, reviews_usd: 0.5, finishing_usd: 0.68, left_usd: 3, draft: null },
+    ...{ monthly_left_usd: null, suggested_cap_usd: null, summary: "The ants change color between shots." },
+    ...{ between_shots: [], film_notes: [], compare_problem: "", client_note: "" },
+    left_out: [{ shot_id: "sc009-sh001", description: "A parade" }],
+    shots: [shot("sc001-sh001"), shot("sc002-sh001", { reason: "new", issues: [], why: "", keep: "", fix: "", has_clip: false })],
+  };
+  await answerStudio(page, {
+    [`GET /v1/productions/${PID}`]: { ...baseProduction("in_production"), cost_cap_usd: 12 },
+    [`GET /v1/productions/${PID}/produce`]: NOT_RUNNING,
+    [`GET /v1/productions/${PID}/assets`]: { assets: [] },
+    [`POST /v1/productions/${PID}/fix-plan`]: plan,
+    [`POST /v1/productions/${PID}/film-note`]: (request) => {
+      sent.push(request.postDataJSON());
+      return {};
+    },
+    [`POST /v1/productions/${PID}/shots/sc001-sh001/choice`]: (request) => {
+      sent.push(request.postDataJSON());
+      return {};
+    },
+  });
+
+  await page.goto(`/productions/detail?id=${PID}`);
+  const first = page.getByRole("list", { name: "Shots to film" }).getByRole("listitem").first();
+  await expect(first).toContainText(order.why);
+  await expect(first).toContainText(order.fix);
+  await page.getByLabel("Your notes for shot sc001-sh001").fill("no brown at all");
+  await first.getByRole("button", { name: "Change this clip" }).click();
+  await page.getByLabel("Your notes for the whole film").fill("More rain");
+  await page.getByRole("button", { name: "Save notes" }).click();
+  await expect.poll(() => sent).toEqual([{ choice: "change", note: "no brown at all" }, { text: "More rain" }]);
+});

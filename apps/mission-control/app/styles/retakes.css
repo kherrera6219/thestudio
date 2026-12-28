@@ -40,7 +40,7 @@
 }
 
 .retake-reason dt {
-  color: ;
+  color: var(--ink-muted);
 }
 
 .retake-reason dd {
