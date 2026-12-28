@@ -27,6 +27,7 @@ import { AssetLibrary } from "./asset-library";
 import { BriefList, BriefPanel } from "./brief-panel";
 import { CreativePlan } from "./creative-plan";
 import { DraftFilm } from "./draft-film";
+import { LookAndCast } from "./look-and-cast";
 import { NextStep } from "./next-step";
 import { ProducerChat } from "./producer-chat";
 import { ProducerUpdate } from "./producer-update";
@@ -34,6 +35,7 @@ import { ShotBoard } from "./shot-board";
 import { CostPanel, CreativeRecordPanel, KeepOrDeletePanel, RunPanel, StatusSheetPanel } from "./side-panels";
 import { situationOf } from "./situation";
 import { StageBar } from "./stage-bar";
+import { Storyboard } from "./storyboard";
 import { stepOf, useProduction, type ProductionState } from "./use-production";
 
 type Act = (label: string, work: () => Promise<unknown>) => void;
@@ -151,6 +153,7 @@ function Briefing({ state, production, act, busy, problem }: PartProps & { probl
           onStop={state.reload}
         />
       </div>
+      <LookAndCast production={production} assets={state.files.assets} busy={busy} act={act} />
       <KeepOrDeletePanel production={production} />
     </>
   );
@@ -171,7 +174,7 @@ function Making({ state, production, act, busy, starting }: PartProps & { starti
           unchecked={uncheckedPictures(files.assets)}
           cap={state.cap}
           onCapChange={state.setCap}
-          onScript={() => act("script", () => writeStudioScript(productionId))}
+          onScript={(notes) => act("script", () => writeStudioScript(productionId, notes))}
           onApprove={(capUsd) => act("approve", () => approveStudioEstimate(productionId, capUsd))}
           onProduce={(redoReferences = [], filmWithout = [], usePictures = []) =>
             act("produce", async () => {
@@ -181,6 +184,8 @@ function Making({ state, production, act, busy, starting }: PartProps & { starti
           }
           onStop={state.reload}
         />
+        <Storyboard production={production} busy={busy} act={act} />
+        <LookAndCast production={production} assets={files.assets} busy={busy} act={act} />
         <DraftFilm
           production={production}
           takes={state.takes}

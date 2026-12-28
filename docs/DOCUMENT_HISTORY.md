@@ -20,6 +20,16 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.09 | 2.19 | 2026-12-28 | docs/STUDIO_FOUNDATION.md | What a person changes by hand, Seedance |
+| TS-3.03 | 2.16 | 2026-12-28 | docs/ROUTES_REFERENCE.md | Routes for editing, own pictures, repair and languages |
+| TS-3.04 | 3.3 | 2026-12-28 | docs/SETTINGS_REFERENCE.md | Settings for Seedance |
+| TS-1.13 | 1.3 | 2026-12-28 | docs/DESIGN_SYSTEM.md | Styles for editing a film |
+| TS-8.01 | 2.8 | 2026-12-28 | docs/PRIVACY_POLICY.md | BytePlus as a provider |
+| TS-1.06 | 2.6 | 2026-12-28 | docs/setup/05-first-production.md | The BytePlus key |
+| TS-6.11 | 2.3 | 2026-12-28 | docs/MODEL_PROMOTION_GOVERNANCE.md | Seedance |
+| TS-1.10 | 2.12 | 2026-12-28 | docs/user/OPERATOR_GUIDE.md | Changing the film yourself |
+| TS-2.01 | 2.18 | 2026-12-28 | docs/ARCHITECTURE.md | Timeline, repair, own pictures, languages, Seedance |
+| TS-6.02 | 2.17 | 2026-12-28 | AGENTS.md | What a person changes by hand, Seedance |
 | TS-0.09 | 2.18 | 2026-12-28 | docs/STUDIO_FOUNDATION.md | Dailies: reviews side by side, the draft, the fix plan, the pilot clip, agents that watch |
 | TS-3.03 | 2.15 | 2026-12-28 | docs/ROUTES_REFERENCE.md | Draft and fix plan routes |
 | TS-6.05 | 2.10 | 2026-12-28 | docs/TESTING_QUALITY_GATES.md | The paid smoke makes a 12-second film |

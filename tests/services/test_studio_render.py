@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 timeline = importlib.import_module("render_worker.timeline")
+sidecars = importlib.import_module("render_worker.sidecars")
 measure = importlib.import_module("render_worker.measure")
 worker = importlib.import_module("render_worker.main")
 tools = importlib.import_module("render_worker.tools")
@@ -239,7 +240,7 @@ def test_loudness_is_measured_before_the_render() -> None:
 
 
 def test_srt_and_measure_parsers() -> None:
-    text = timeline.srt(
+    text = sidecars.srt(
         [timeline.Caption(0, 1.5, "Hello"), timeline.Caption(3661.25, 3661.25, "Hour")]
     )
     assert "00:00:00,000 --> 00:00:01,500\nHello" in text

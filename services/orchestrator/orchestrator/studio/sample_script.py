@@ -191,6 +191,9 @@ def _writer(prompt: str) -> dict[str, Any]:
     seconds = round(runtime / count, 3)
     names = [c["name"] for c in brief["characters"][:1]]
     narrated = brief["content_type"] in NARRATED_TYPES
+    # A rewrite shows that the notes arrived: they stand in the last shot.
+    noted = re.search(r"^CLIENT NOTES: (.+)$", prompt, re.MULTILINE)
+    wish = str(json.loads(noted[1])) if noted else ""
     shots = []
     for n in range(count):
         line = fit_words(_LINES[n % len(_LINES)], seconds)
@@ -210,6 +213,8 @@ def _writer(prompt: str) -> dict[str, Any]:
                 spoken: line,
             }
         )
+    if wish:
+        shots[-1]["description"] += f" Now with this change: {wish[:300]}"
     return {
         "scenes": [
             {"title": f"Scene {at // 2 + 1}", "shots": shots[at : at + 2]}
@@ -233,6 +238,12 @@ def _rewrite(prompt: str) -> dict[str, Any]:
 def _art_review(_prompt: str) -> dict[str, Any]:
     scores = {"matches_description": 8, "matches_style": 8, "image_quality": 8}
     return {"scores": scores, "issues": [], "fix": "", "verdict": "pass"}
+
+
+def _own_picture(prompt: str) -> dict[str, Any]:
+    style = "as the style reference" in prompt
+    words = "flat shapes and soft blue light" if style else "drawn as in the picture"
+    return {"flags": [], "description": words}
 
 
 def _creative_qc(_prompt: str) -> dict[str, Any]:
@@ -300,6 +311,11 @@ def _named_shot(note: str, shots: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 # Every model call of the studio: what it is for, who makes it and the scripted answer.
+def _translation(prompt: str) -> dict[str, Any]:
+    lines = json.loads(prompt.split("LINES: ", 1)[1].split("\n", 1)[0])
+    return {"lines": [{"id": x["id"], "text": f"[{x['text']}]"} for x in lines]}
+
+
 SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio producer intake": ("STUDIO-01-PRODUCER", _producer),
     "studio rights review": ("STUDIO-30-LEGAL", _legal),
@@ -307,6 +323,7 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio script rights review": ("STUDIO-30-LEGAL", _legal),
     "studio prompt rights review": ("STUDIO-30-LEGAL", _legal),
     "studio change rights review": ("STUDIO-30-LEGAL", _legal),
+    "studio shot rights review": ("STUDIO-30-LEGAL", _legal),
     "studio creative plan": ("STUDIO-02-DIRECTOR", _creative_plan),
     "studio style guide": ("STUDIO-09-PRODUCTION-DESIGNER", _style_guide),
     "studio audience advice": ("STUDIO-38-AUDIENCE", _audience),
@@ -318,6 +335,8 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio script review": ("STUDIO-04-SCRIPT-EDITOR", _script_review),
     "studio prompt rewrite": ("STUDIO-14-DP", _rewrite),
     "studio art review": ("STUDIO-10-ART-REVIEWER", _art_review),
+    "studio own picture review": ("STUDIO-30-LEGAL", _own_picture),
+    "studio translation": ("STUDIO-28-TITLES", _translation),
     "studio creative qc": ("STUDIO-36-CREATIVE-QC", _creative_qc),
     "studio compare notes": ("STUDIO-36-CREATIVE-QC", _compare_notes),
     "studio mix review": ("STUDIO-22-MIX-REVIEWER", _mix_review),

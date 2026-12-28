@@ -15,7 +15,7 @@ import functools
 import json
 import tempfile
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -34,6 +34,7 @@ from . import (
 from . import storage_productions as sp
 from .studio import activity, art, edit, episode, feature, progress, provenance
 from .studio import shoot as shoot_rules
+from .studio import timeline as timeline_rules
 from .studio.brief import ProductionBrief, normalize_brief
 from .studio.platform_specs import get_platform_spec
 from .studio.production_records import ProductionError
@@ -62,8 +63,9 @@ def _audio_beds(
     # The newest voice line and the newest sound effect of each shot in the cut.
     latest: dict[tuple[str, str], dict[str, Any]] = {}
     for asset in real:
-        if (asset.get("metadata") or {}).get("dropped"):
-            continue  # a line the user's notes removed
+        meta = asset.get("metadata") or {}
+        if meta.get("dropped") or meta.get("language"):
+            continue  # a line the user's notes removed, or one in another language
         if asset.get("kind") in {"voice", "sfx"} and asset.get("shot_id") in shots:
             slot = (str(asset["kind"]), str(asset["shot_id"]))
             current = latest.get(slot)
@@ -167,14 +169,27 @@ async def _render_master(
     voice: list[dict[str, Any]],
     chapters: list[dict[str, Any]] | None = None,
     extra_metadata: dict[str, Any] | None = None,
+    style: edit.CaptionStyle = edit.PLAIN_CAPTIONS,
+    drawable: bool = True,
+    revision: int = 1,
 ) -> dict[str, Any]:
     """Render, measure, label and store one master; return its summary."""
     production_id = production["production_id"]
     job_stop.check()
-    cues = edit.caption_cues(cut)
+    cues = edit.caption_cues(cut, style)
+    level = timeline_rules.music_of((production.get("metadata") or {}).get("timeline"))
     spec = edit.render_spec(
-        cut, platform, cues=cues, music=music, voice=voice, color_match=color_match_on()
+        cut,
+        platform,
+        cues=cues,
+        music=music,
+        voice=voice,
+        color_match=color_match_on(),
+        music_level_db=level.level_db,
+        duck=level.duck,
     )
+    # Letters the worker's font does not have would show as boxes.
+    spec["burn_captions"] = spec["burn_captions"] and drawable
     if chapters:
         spec["chapters"] = chapters
     names = {c["name"] for c in spec["clips"]}
@@ -203,7 +218,9 @@ async def _render_master(
         )
     measurements = dict(result.get("measurements") or {})
     captioned = bool(result.get("captions_burned"))
-    issues = edit.technical_check(platform, measurements, captioned=captioned or not cues)
+    issues = edit.technical_check(
+        platform, measurements, captioned=captioned or not cues or not drawable
+    )
     if chapters and len(measurements.get("chapters") or []) != len(chapters):
         issues.append(f"{platform.label}: chapter markers missing from the master")
     manifest = provenance.final_manifest(
@@ -234,11 +251,12 @@ async def _render_master(
             cost_usd=0,
             metadata={
                 "platform": platform.key,
+                "revision": revision,
                 "aspect_ratio": platform.aspect_ratio,
                 "measurements": measurements,
                 "technical_issues": issues,
                 "captions_burned": captioned,
-                "captions_too_fast": edit.hard_to_read(cues),
+                "captions_too_fast": edit.hard_to_read(cues, style),
                 "captions_asset_id": captions_asset_id,
                 "shots": [i.shot_id for i in cut.items],
                 "shot_seconds": [i.duration_s for i in cut.items],
@@ -336,7 +354,7 @@ async def _render_trailer(
 
 
 @dataclass(frozen=True)
-class _Film:
+class Film:
     """What a production's masters are made of."""
 
     brief: ProductionBrief
@@ -373,7 +391,7 @@ class _Made:
         return all(m["passed"] for m in self.masters + self.cutdowns + self.act_masters + trailer)
 
 
-async def _gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool) -> _Film:
+async def gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool) -> Film:
     production_id = production["production_id"]
     plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     assets = await asyncio.to_thread(
@@ -381,6 +399,8 @@ async def _gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool
     )
     selected = await asyncio.to_thread(storage_takes.selected_assets, settings, production_id, plan)
     cut = edit.build_cut(plan, assets, selected_assets=selected)
+    saved = (production.get("metadata") or {}).get("timeline")
+    cut = timeline_rules.apply(cut, saved, plan, assets)
     if not cut.items:
         raise ProductionError("nothing to render: no shot has a stored clip or frame")
     if cut.gaps and not allow_gaps:
@@ -388,7 +408,7 @@ async def _gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool
     asked = production.get("brief") or {}
     brief, _ = normalize_brief({"title": production.get("title"), **asked})
     music, voice = _audio_beds(assets, cut)
-    return _Film(brief, list(asked.get("platforms") or []), plan, assets, cut, music, voice)
+    return Film(brief, list(asked.get("platforms") or []), plan, assets, cut, music, voice)
 
 
 def _input_files(sources: list[tuple[str, str]]) -> dict[str, str]:
@@ -399,7 +419,7 @@ def _input_files(sources: list[tuple[str, str]]) -> dict[str, str]:
     return inputs
 
 
-def _ingredients(film: _Film) -> list[dict[str, Any]]:
+def _ingredients(film: Film) -> list[dict[str, Any]]:
     """Every asset behind the film, for its provenance: what is in it, and its references."""
     by_id = {a["asset_id"]: a for a in film.assets}
     used = [by_id[asset_id] for asset_id, _ in film.sounds_and_pictures if asset_id in by_id]
@@ -411,7 +431,45 @@ def _ingredients(film: _Film) -> list[dict[str, Any]]:
     return list({a["asset_id"]: a for a in used}.values())
 
 
-async def _render_all(render: _Render, film: _Film) -> _Made:
+def last_revision(film: Film) -> int:
+    """Which render the newest masters are from; 0 before the first."""
+    found = [(a.get("metadata") or {}) for a in film.assets if a.get("kind") == "master"]
+    return max((int(meta.get("revision") or 0) for meta in found), default=0)
+
+
+def with_voice(film: Film, cut: edit.Cut, voice: list[dict[str, Any]]) -> Film:
+    """The same film with other lines, spoken by ``voice``."""
+    known = {a["asset_id"] for a in film.assets}
+    assets = film.assets + [a for a in voice if a["asset_id"] not in known]
+    return replace(film, cut=cut, voice=voice, assets=assets)
+
+
+def renderer(
+    settings: Any,
+    production: dict[str, Any],
+    client: render_client.RenderClient,
+    film: Film,
+    style: edit.CaptionStyle = edit.PLAIN_CAPTIONS,
+    drawable: bool = True,
+    revision: int = 1,
+) -> _Render:
+    """Makes any master of one film."""
+    return functools.partial(
+        _render_master,
+        settings,
+        production,
+        client,
+        inputs=_input_files(film.sounds_and_pictures),
+        cache={},
+        ingredients=_ingredients(film),
+        music=film.music,
+        style=style,
+        drawable=drawable,
+        revision=revision,
+    )
+
+
+async def _render_all(render: _Render, film: Film) -> _Made:
     """The masters of every platform first, then what longer films get besides."""
     plan, cut, voice = film.plan, film.cut, film.voice
     chaptered = episode.uses_chapters(film.brief)
@@ -435,7 +493,7 @@ async def _render_all(render: _Render, film: _Film) -> _Made:
     return made
 
 
-def _report(film: _Film, made: _Made) -> dict[str, Any]:
+def _report(film: Film, made: _Made) -> dict[str, Any]:
     """What the production keeps about its newest render."""
     report: dict[str, Any] = {
         "status": "in_review" if made.passed else "failed_technical_check",
@@ -487,17 +545,8 @@ async def run_render(
     if production["status"] not in edit.RENDERABLE_STATUSES:
         raise ProductionError(f"a {production['status']} production cannot be rendered")
     client = client or render_client.default_client()
-    film = await _gather(settings, production, allow_gaps=allow_gaps)
-    render: _Render = functools.partial(
-        _render_master,
-        settings,
-        production,
-        client,
-        inputs=_input_files(film.sounds_and_pictures),
-        cache={},
-        ingredients=_ingredients(film),
-        music=film.music,
-    )
+    film = await gather(settings, production, allow_gaps=allow_gaps)
+    render = renderer(settings, production, client, film, revision=last_revision(film) + 1)
     made = await _render_all(render, film)
     report = _report(film, made)
     target = "in_review" if made.passed and production["status"] == "in_production" else None

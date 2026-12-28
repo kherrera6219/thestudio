@@ -54,7 +54,8 @@ export const IPC_CHANNELS = {
 } as const;
 
 /** A production the desktop app fetches as one zip; `name` is the file name without extension. */
-export type ExportRequest = { productionId: string; name: string };
+/** `editors` asks for the project for Premiere and Resolve in place of the whole production. */
+export type ExportRequest = { productionId: string; name: string; editors?: boolean };
 /** A video the desktop app fetches itself; `name` is the file name without extension. */
 export type VideoFileRequest = { productionId: string; assetId: string; name: string };
 

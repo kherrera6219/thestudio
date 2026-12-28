@@ -1,0 +1,55 @@
+{
+ "operation": "GET /v1/studio/looks",
+ "cases": {
+  "all of them": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "camera": [
+     {
+      "group": "string",
+      "id": "string",
+      "label": "string",
+      "words": "string"
+     }
+    ],
+    "looks": [
+     {
+      "colors": [
+       "string"
+      ],
+      "id": "string",
+      "label": "string",
+      "words": "string"
+     }
+    ]
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  }
+ }
+}

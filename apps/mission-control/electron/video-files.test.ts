@@ -100,6 +100,11 @@ describe("saveExport", () => {
     new Response(body, { status, headers: { "content-type": type } });
   const source = exportSource(CONSOLE, { productionId: "prod_1", name: 'Boat: "1/2"' });
 
+  it("asks for the project for other editors when that is wanted", () => {
+    const wanted = exportSource(CONSOLE, { productionId: "prod_1", name: "Boat", editors: true });
+    expect(wanted.url).toBe(`${CONSOLE}/api/gateway/v1/productions/prod_1/export/editors`);
+  });
+
   it("asks where first and writes the zip there", async () => {
     expect(source).toEqual({ url: `${CONSOLE}/api/gateway/v1/productions/prod_1/export`, name: "Boat 1 2" });
     const ask = vi.fn(async () => path.join(folder, "mine"));

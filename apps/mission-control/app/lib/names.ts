@@ -23,6 +23,7 @@ const PROVIDERS: Record<string, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic Claude",
   xai: "xAI",
+  seedance: "BytePlus Seedance",
   elevenlabs: "ElevenLabs",
   github: "GitHub",
   operator: "theStudio",
@@ -34,6 +35,7 @@ export function providerName(provider: string): string {
 
 const KEYS: Record<string, string> = {
   "XAI-API-KEY": "xAI video key",
+  "SEEDANCE-API-KEY": "Seedance video key",
   "ELEVENLABS-API-KEY": "ElevenLabs sound effects key",
   "GITHUB-TOKEN": "GitHub key",
   "ACTIVE-LLM-ROUTE": "Main language model",
@@ -53,6 +55,7 @@ const MODELS: Record<string, string> = {
   "gpt-6.1-terrea": "GPT-6.1 Terra",
   "gemini-omni-video": "Gemini Omni video",
   "grok-imagine-video-1.5": "Grok Imagine 1.5",
+  "dreamina-seedance-2-6-261215": "Seedance 2.6",
   "eleven_text_to_sound_v3": "ElevenLabs sound effects 3",
   "repo-scope": "Reads and writes code",
 };
@@ -131,6 +134,7 @@ const SETTINGS: Record<string, string> = {
   STUDIO_GEMINI_VOICE_MODEL: "Voice model",
   STUDIO_GEMINI_MUSIC_MODEL: "Music model",
   STUDIO_XAI_VIDEO_MODEL: "xAI video model",
+  STUDIO_SEEDANCE_VIDEO_MODEL: "Seedance video model",
   LLM_PROVIDER: "Language model provider",
   GEMINI_MODEL: "Gemini language model",
   OPENAI_MODEL: "OpenAI language model",

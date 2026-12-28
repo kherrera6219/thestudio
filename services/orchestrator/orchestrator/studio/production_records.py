@@ -69,9 +69,11 @@ RESERVED_METADATA_KEYS = frozenset(
         "estimate_at_lock",
         "filmed_without",
         "final_review",
+        "languages",
         "look_changes",
         "narration",
         "notes_handled_through",
+        "own_look",
         "pipeline",
         "producer",
         "qc",
@@ -85,12 +87,13 @@ RESERVED_METADATA_KEYS = frozenset(
         "shoot",
         "sound",
         "storage",
+        "timeline",
     }
 )
 
 # Asset metadata that says a file passed a check.
 RESERVED_ASSET_METADATA_KEYS = frozenset(
-    {"art_review", "measurements", "provenance", "technical_issues"}
+    {"art_review", "measurements", "own_picture", "provenance", "technical_issues"}
 )
 
 MAX_TITLE_LEN = 300

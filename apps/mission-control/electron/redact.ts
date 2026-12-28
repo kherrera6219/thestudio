@@ -23,7 +23,7 @@ const RULES: ReadonlyArray<[RegExp, string]> = [
     `$1${HIDDEN}`,
   ],
   [/(--?requirepass\s+)\S+/gi, `$1${HIDDEN}`],
-  [/\b(?:sk|pk|rk|xai|gsk|hvs|pat|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abprs])[-_.][\w-]{8,}/g, HIDDEN],
+  [/\b(?:sk|pk|rk|xai|ark|gsk|hvs|pat|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abprs])[-_.][\w-]{8,}/g, HIDDEN],
   [/\bAIza[\w-]{20,}/g, HIDDEN],
   [/\beyJ[\w-]{8,}\.[\w-]+(?:\.[\w-]*)?/g, HIDDEN],
   [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]"],

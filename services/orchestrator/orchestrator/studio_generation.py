@@ -131,6 +131,11 @@ def xai_key(vault: dict[str, str] | None) -> str:
     return str((vault or {}).get("xai_api_key") or config.text("XAI_API_KEY")).strip()
 
 
+def seedance_key(vault: dict[str, str] | None) -> str:
+    """The BytePlus key for Seedance: the vault first, then the environment."""
+    return str((vault or {}).get("seedance_api_key") or config.text("SEEDANCE_API_KEY")).strip()
+
+
 def elevenlabs_key(vault: dict[str, str] | None) -> str:
     """The ElevenLabs key for this request: the vault first, then the environment."""
     return str((vault or {}).get("elevenlabs_api_key") or config.text("ELEVENLABS_API_KEY")).strip()
@@ -150,7 +155,7 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
     """The provider registry for one request. Fails closed without a key.
 
     Gemini covers image, video, voice and music and is the default; an xAI key
-    adds Grok Imagine as a second video model, and an ElevenLabs key adds sound
+    adds Grok Imagine as a second video model, a BytePlus key Seedance as a third, and an ElevenLabs key adds sound
     effects (without one, the sound pass skips effects).
     """
     if provider_name() == "dry-run":
@@ -177,6 +182,15 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
                 video_720p_per_second=rates.xai_video_720p_per_second,
             )
         )
+    third = seedance_key(vault)
+    if third:
+        from .studio.providers.seedance import SeedanceVideoProvider
+
+        registry.register(
+            SeedanceVideoProvider(
+                api_key=third, per_million_tokens=rates.seedance_per_million_tokens
+            )
+        )
     effects = elevenlabs_key(vault)
     if effects:
         from .studio.providers.elevenlabs import ElevenLabsSfxProvider
@@ -190,7 +204,7 @@ def registry_for(vault: dict[str, str] | None) -> MediaProviderRegistry:
 def providers_snapshot() -> dict[str, Any]:
     """What Settings shows: the providers, their models and prices, routing and terms."""
     from .studio import routing
-    from .studio.providers import elevenlabs, xai
+    from .studio.providers import elevenlabs, seedance, xai
     from .studio.providers.gemini import DEFAULT_MODELS, model_for, model_warnings
 
     name = provider_name()
@@ -218,6 +232,13 @@ def providers_snapshot() -> dict[str, Any]:
                     "needs": "an xAI key in the vault (xai_api_key) or XAI_API_KEY",
                     "key_in_environment": xai_ready,
                 },
+                {
+                    "provider": "seedance",
+                    "model": seedance.video_model(),
+                    "default": False,
+                    "needs": "a BytePlus key in the vault (seedance_api_key) or SEEDANCE_API_KEY",
+                    "key_in_environment": bool(config.text("SEEDANCE_API_KEY")),
+                },
             ]
             if name == "gemini"
             else [{"provider": name, "model": stand_in, "default": True}]
@@ -239,6 +260,7 @@ def providers_snapshot() -> dict[str, Any]:
             "video_per_second": rates.video_per_second,
             "xai_video_per_second": rates.xai_video_per_second,
             "xai_video_720p_per_second": rates.xai_video_720p_per_second,
+            "seedance_per_million_tokens": rates.seedance_per_million_tokens,
             "image_per_item": rates.image_per_item,
             "voice_per_second": rates.voice_per_second,
             "music_per_item": rates.music_per_item,
@@ -247,7 +269,9 @@ def providers_snapshot() -> dict[str, Any]:
         },
         "terms": PROVIDER_TERMS.get(name, {}),
         "video_terms": (
-            {p: PROVIDER_TERMS[p] for p in ("gemini", "xai")} if name == "gemini" else {}
+            {p: PROVIDER_TERMS[p] for p in ("gemini", "xai", "seedance")}
+            if name == "gemini"
+            else {}
         ),
     }
 

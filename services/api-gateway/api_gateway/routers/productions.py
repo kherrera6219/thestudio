@@ -31,6 +31,11 @@ class VaultBody(BaseModel):
     vault: dict[str, str] = Field(default_factory=dict)
 
 
+class ScriptBody(VaultBody):
+    # For a rewrite: what to change in the script that is there.
+    notes: str = Field(default="", max_length=2000)
+
+
 class ProduceBody(VaultBody):
     # References to make again before the shoot, such as "character:pip".
     redo_references: list[str] = Field(default_factory=list, max_length=50)
@@ -183,10 +188,13 @@ async def export_production(
 ) -> Response:
     """The film with its script, records and costs as one zip, made while it is sent."""
     _read(x_api_key, authorization)
+    return await zip_answer(f"/internal/productions/{_safe(production_id)}/export")
+
+
+async def zip_answer(path: str) -> Response:
+    """A zip of the orchestrator, passed on while it is made."""
     upstream, body = await files.stream(
-        f"/internal/productions/{_safe(production_id)}/export",
-        missing="production not found",
-        failed="the export could not be made",
+        path, missing="production not found", failed="the export could not be made"
     )
     return StreamingResponse(
         body,
@@ -323,7 +331,7 @@ async def lock_brief(
 @router.post("/v1/productions/{production_id}/script")
 async def script(
     production_id: str,
-    body: VaultBody,
+    body: ScriptBody,
     x_api_key: str | None = Header(default=None),
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> Any:

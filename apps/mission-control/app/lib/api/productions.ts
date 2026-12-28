@@ -1,4 +1,5 @@
 /** The films: the list, one production and its run, the screening and the changes. */
+import { languageName } from "../languages";
 import { plainName } from "../producer";
 import type { ApiSchemas } from "../types/api";
 import { fetchJson, missionApiUrl, postJson } from "./request";
@@ -27,7 +28,8 @@ export function studioMasterLabel(master: StudioMaster): string {
   if (master.metadata.cutdown?.label) {
     return `${master.metadata.cutdown.label} ${master.metadata.aspect_ratio ?? ""}`.trim();
   }
-  return `${plainName(master.metadata.platform ?? master.role)} ${master.metadata.aspect_ratio ?? ""}`.trim();
+  const shape = `${plainName(master.metadata.platform ?? master.role)} ${master.metadata.aspect_ratio ?? ""}`.trim();
+  return master.metadata.language ? `${shape} in ${languageName(master.metadata.language)}` : shape;
 }
 
 /** "m:ss" (or "h:mm:ss") for a chapter start. */
@@ -175,7 +177,7 @@ export type StudioSpend = ApiSchemas["Spend"];
 
 export type StudioProviders = ApiSchemas["Providers"];
 
-function productionPath(productionId: string, suffix = ""): string {
+export function productionPath(productionId: string, suffix = ""): string {
   return missionApiUrl(`/v1/productions/${encodeURIComponent(productionId)}${suffix}`);
 }
 
@@ -183,7 +185,7 @@ function productionPath(productionId: string, suffix = ""): string {
 /** The studio took a slow step on. It goes on when the page is closed; the production shows how it goes. */
 export type StudioStepStarted = ApiSchemas["StepStarted"];
 
-function startStep(productionId: string, suffix: string, body: unknown): Promise<StudioStepStarted> {
+export function startStep(productionId: string, suffix: string, body: unknown): Promise<StudioStepStarted> {
   return fetchJson<StudioStepStarted>(productionPath(productionId, suffix), {
     method: "POST",
     body: JSON.stringify(body),
@@ -225,8 +227,9 @@ export async function lockStudioBrief(
   }, 30_000);
 }
 
-export async function writeStudioScript(productionId: string): Promise<StudioStepStarted> {
-  return startStep(productionId, "/script", {});
+/** With `notes` the script that is there is changed as they say; without, a new one is written. */
+export async function writeStudioScript(productionId: string, notes = ""): Promise<StudioStepStarted> {
+  return startStep(productionId, "/script", notes ? { notes } : {});
 }
 
 export async function approveStudioEstimate(productionId: string, costCapUsd: number): Promise<StudioProduction> {

@@ -200,23 +200,12 @@ async def search_studio_references(
     A text search over what each reference was made from, not a visual search.
     With no query, the newest references (of the series, if given) come back.
     """
-    candidates = await call(request, storage_assets.list_reference_assets, series=series.strip())
+    found = await call(request, storage_assets.list_reference_assets, series=series.strip())
+    candidates = story_bible.newest_of_each(found)
     if q.strip():
         results = story_bible.search_references(q, candidates, kind=kind, limit=limit)
     else:
         results = [
-            {
-                "asset_id": a.get("asset_id"),
-                "production_id": a.get("production_id"),
-                "production_title": a.get("production_title"),
-                "series": a.get("series") or "",
-                "subject": (a.get("metadata") or {}).get("subject"),
-                "uri": a.get("uri"),
-                "created_at": a.get("created_at"),
-                "score": None,
-            }
-            for a in candidates
-            if not kind
-            or str((a.get("metadata") or {}).get("subject") or "").startswith(f"{kind}:")
+            story_bible.as_result(a) for a in candidates if not kind or a.get("kind_of") == kind
         ][:limit]
     return {"query": q, "series": series.strip(), "results": results}

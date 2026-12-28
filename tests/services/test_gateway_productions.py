@@ -147,7 +147,7 @@ def test_console_production_steps(api) -> None:
         client.post("/v1/productions/p1/lock-brief", json={"cost_cap_usd": -1}).status_code == 422
     )
     client.post("/v1/productions/p1/script", json={})
-    assert calls[-1] == ("POST", "/internal/productions/p1/script", {"vault": {}})
+    assert calls[-1] == ("POST", "/internal/productions/p1/script", {"vault": {}, "notes": ""})
     client.post("/v1/productions/p1/approve-estimate", json={"cost_cap_usd": 25})
     assert calls[-1] == (
         "POST",

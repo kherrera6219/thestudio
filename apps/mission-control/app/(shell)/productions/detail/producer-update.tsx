@@ -9,19 +9,14 @@ import {
   type StudioProductionDetail,
 } from "../../../lib/api-client";
 import { formatDateTime } from "../../../lib/format";
-import { producerUpdate, scriptStatus } from "../../../lib/producer";
+import { producerUpdate } from "../../../lib/producer";
 import { usd } from "../../../lib/studio";
 import { FixPlan, useFixPlan } from "./fix-plan";
 import { JobProgress } from "./job-progress";
 import { type Produce, referenceName, RejectedReferences } from "./rejected-references";
 import { ChatTranscript, ProducerMessage } from "./producer-chat";
+import { ScriptStep } from "./script-step";
 import type { Situation } from "./situation";
-
-const SCRIPT_DECISIONS: Record<string, string> = {
-  needs_approval: "The shot list costs more than the cap. Raise the cap or ask for a shorter script.",
-  needs_revision: "The Script Editor sent the script back. Rewrite it before we shoot.",
-  rights_blocked: "The rights check flagged the script. Rewrite it before we shoot.",
-};
 
 /** After the brief is locked, the Producer says where things are and what to press next. */
 export function ProducerUpdate({
@@ -43,7 +38,7 @@ export function ProducerUpdate({
   unchecked?: string[];
   cap: string;
   onCapChange: (value: string) => void;
-  onScript: () => void;
+  onScript: (notes: string) => void;
   onApprove: (capUsd: number) => void;
   onProduce: Produce;
   /** Stop was pressed: look at the production again. */
@@ -151,7 +146,7 @@ function BriefHistory({ production }: { production: StudioProductionDetail }) {
 
 function wordsFor(production: StudioProductionDetail, situation: Situation, shots: number): string {
   const job = production.running_job;
-  const writing = job?.kind === "script" || job?.kind === "storyboard";
+  const writing = ["script", "storyboard", "shot"].includes(job?.kind ?? "");
   return producerUpdate(production, {
     shots,
     running: situation.running,
@@ -162,7 +157,7 @@ function wordsFor(production: StudioProductionDetail, situation: Situation, shot
     interrupted: situation.interrupted !== null,
     stopping: Boolean(job?.stop_requested_at),
     stoppedByYou: situation.stoppedRun !== null,
-    writing: writing ? (job.step ?? "writing the script") : null,
+    writing: writing ? (job?.step ?? "writing the script") : null,
   });
 }
 
@@ -184,54 +179,6 @@ function carryOnWords(busy: string | null, refusal: string | null): string {
 
 function canScreen(status: string, { notesWaiting, running }: Situation): boolean {
   return status === "in_review" || status === "delivered" || (notesWaiting && !running);
-}
-
-function ScriptStep({
-  production,
-  busy,
-  shots,
-  onScript,
-  onProduce,
-}: {
-  production: StudioProductionDetail;
-  busy: string | null;
-  shots: number;
-  onScript: () => void;
-  onProduce: Produce;
-}) {
-  const decision = SCRIPT_DECISIONS[scriptStatus(production.metadata)];
-  const review = (production.metadata.script as { review?: { checked_by?: string } } | null | undefined)?.review;
-  const write = busy === "script" ? "Writing..." : shots > 0 ? "Rewrite script" : "Write script and storyboard";
-  return (
-    <>
-      {decision && (
-        <SystemMessage tone="warning" title="The script needs a decision">
-          {decision}
-        </SystemMessage>
-      )}
-      {shots > 0 && !busy && review?.checked_by === "rules" && (
-        <SystemMessage tone="info" title="The Script Editor did not answer">
-          Only the length and the form of the script were checked. Read it yourself before you start filming, or have it
-          written again.
-        </SystemMessage>
-      )}
-      <div className="inline-actions">
-        {shots > 0 && (
-          <button type="button" className="primary-button" disabled={busy !== null} onClick={() => onProduce()}>
-            {busy === "produce" ? "Starting..." : "Start filming"}
-          </button>
-        )}
-        <button
-          type="button"
-          className={shots > 0 ? "secondary-button" : "primary-button"}
-          disabled={busy !== null}
-          onClick={onScript}
-        >
-          {write}
-        </button>
-      </div>
-    </>
-  );
 }
 
 /** Why the last run ended before the cut was finished. */

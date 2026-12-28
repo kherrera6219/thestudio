@@ -7,69 +7,16 @@ plan they agreed to (``studio/changes.py``). Either every change is written or n
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from . import storage_audit
+from . import storage_audit, storage_shots
 from .settings import Settings
 from .storage_core import get_connection
 from .storage_rows import lock_production
 from .studio import art, changes
 from .studio import production_records as pr
-
-MAX_REVISIONS = 10
-
-
-def _update_shot(
-    cur: Any, production_id: str, sid: str, fields: Mapping[str, Any], at: str
-) -> None:
-    """Write a shot's new text and length, and keep what it said before."""
-    shot_id = pr.scoped_id(production_id, sid)
-    cur.execute(
-        """
-        SELECT description, duration_s, camera, dialogue, metadata_json
-        FROM production_shots WHERE production_id = %s AND shot_id = %s FOR UPDATE
-        """,
-        (production_id, shot_id),
-    )
-    row = cur.fetchone()
-    if not row:
-        raise LookupError(f"shot {sid} not found in this production")
-    meta = row[4] or {}
-    before = {
-        "description": row[0],
-        "duration_s": float(row[1] or 0),
-        "camera": row[2] or "",
-        "dialogue": row[3] or "",
-        "narration": str(meta.get("narration") or ""),
-    }
-    revision = {"at": at, "before": {key: before[key] for key in fields}}
-    patch: dict[str, Any] = {
-        "revisions": [*(meta.get("revisions") or []), revision][-MAX_REVISIONS:]
-    }
-    if "narration" in fields:
-        patch["narration"] = fields["narration"]
-    cur.execute(
-        """
-        UPDATE production_shots SET
-            description = COALESCE(%s, description),
-            duration_s = COALESCE(%s, duration_s),
-            camera = COALESCE(%s, camera),
-            dialogue = COALESCE(%s, dialogue),
-            metadata_json = metadata_json || %s::jsonb,
-            updated_at = NOW()
-        WHERE shot_id = %s
-        """,
-        (
-            fields.get("description"),
-            fields.get("duration_s"),
-            fields.get("camera"),
-            fields.get("dialogue"),
-            json.dumps(patch),
-            shot_id,
-        ),
-    )
 
 
 def _film_again(cur: Any, production_id: str, sid: str) -> None:
@@ -135,7 +82,7 @@ def apply_plan(
         for item in items:
             kind, sid, fields = item["kind"], item["shot_id"], item["fields"]
             if kind in {"film", "retime", "narration"}:
-                _update_shot(cur, production_id, sid, fields, at)
+                storage_shots.write_shot_fields(cur, production_id, sid, fields, at)
             if kind in {"film", "retime"}:
                 # The old effects were made for the old picture and length.
                 _replace_sound(cur, production_id, "sfx", sid)

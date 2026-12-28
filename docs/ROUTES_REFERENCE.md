@@ -1,7 +1,7 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.15
+Document version: 2.16
 Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers and integrators
@@ -90,6 +90,18 @@ reason and `Retry-After`.
 | `POST` | `/v1/productions/{production_id}/cleanup` | Preview, or with ``dry_run: false`` delete, media the production no longer uses. 409, with the reason, while `STUDIO_STORAGE_POLICY_JSON` has a mistake. |
 | `POST` | `/v1/productions/{production_id}/draft` | Join the clips there are, rejected ones too, into one video to watch. Costs nothing. |
 | `POST` | `/v1/productions/{production_id}/fix-plan` | What carrying on films, why, and what it costs. Changes and pays nothing. |
+| `POST` | `/v1/productions/{production_id}/cast` | Use a character or place of an earlier film, with its picture and voice. Free. |
+| `POST` | `/v1/productions/{production_id}/edit-shot` | Change one shot before the filming: Legal reads it and the film is priced again. |
+| `GET` | `/v1/productions/{production_id}/export/editors` | The cut as a timeline for Premiere Pro and DaVinci Resolve, with all its files. |
+| `POST` | `/v1/productions/{production_id}/language` | Subtitles in another language and, if asked, the film with its narrator speaking it. |
+| `POST` | `/v1/productions/{production_id}/look` | Follow a ready-made look from the next picture on. It costs nothing. |
+| `POST` | `/v1/productions/{production_id}/own-picture` | Take a person's own picture as a reference, once Legal has looked at it. |
+| `POST` | `/v1/productions/{production_id}/repair-shot` | Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays. |
+| `POST` | `/v1/productions/{production_id}/series` | Make the film an episode of a series, or start one. Only while it is a draft. |
+| `POST` | `/v1/productions/{production_id}/storyboard/generate` | Draw the storyboard, one paid picture for each shot that has none yet. |
+| `GET` | `/v1/productions/{production_id}/timeline` | The shots of the cut in order, with their takes and trims, and the music's level. |
+| `POST` | `/v1/productions/{production_id}/timeline` | Save the timeline and cut the film that way. Nothing is filmed, so it costs nothing. |
+| `GET` | `/v1/studio/looks` | The ready-made looks, lenses and camera moves. |
 | `POST` | `/v1/productions/{production_id}/lock-brief` | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
 | `GET` | `/v1/productions/{production_id}/masters` | Rendered masters, newest first, with their technical check and the review history. |
 | `GET` | `/v1/productions/{production_id}/masters/{asset_id}/provenance` | A master's provenance manifest: ingredients, digests, AI label and disclosure step. |
@@ -176,6 +188,18 @@ whole chain through `/produce`.
 | `POST` | `/internal/productions/{production_id}/draft` | `productions/dailies.py` | mutation | Join the clips there are, rejected ones too, into one video to watch. Costs nothing. |
 | `GET` | `/internal/productions/{production_id}/estimate` | `productions/briefing.py` | internal | The runtime estimate and, after the script, the shot-list estimate. |
 | `POST` | `/internal/productions/{production_id}/fix-plan` | `productions/dailies.py` | mutation | What carrying on films, why, and what it costs. Changes and pays nothing. |
+| `POST` | `/internal/productions/{production_id}/cast` | `productions/casting.py` | mutation | Use a character or place of an earlier film, with its picture and voice. Free. |
+| `POST` | `/internal/productions/{production_id}/edit-shot` | `productions/boards.py` | mutation | Change one shot of the script. Legal reads the new words and the film is priced again. |
+| `GET` | `/internal/productions/{production_id}/export/editors` | `productions/trash.py` | internal | The cut as a timeline for Premiere Pro and DaVinci Resolve, with all its files. |
+| `POST` | `/internal/productions/{production_id}/language` | `productions/languages.py` | mutation | Subtitles in another language and, if asked, the film with its narrator speaking it. |
+| `POST` | `/internal/productions/{production_id}/look` | `productions/casting.py` | mutation | Follow a ready-made look from the next picture on. It costs nothing. |
+| `POST` | `/internal/productions/{production_id}/own-picture` | `productions/casting.py` | mutation | Take a person's own picture as a reference, once Legal has looked at it. |
+| `POST` | `/internal/productions/{production_id}/repair-shot` | `productions/cutting.py` | mutation | Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays. |
+| `POST` | `/internal/productions/{production_id}/series` | `productions/casting.py` | mutation | Make the film an episode of a series, or start one. Only while it is a draft. |
+| `GET` | `/internal/productions/{production_id}/timeline` | `productions/cutting.py` | internal | The shots of the cut in order, with their takes and trims, and the music's level. |
+| `POST` | `/internal/productions/{production_id}/timeline` | `productions/cutting.py` | mutation | Save the timeline and cut the film that way. Nothing is filmed, so it costs nothing. |
+| `POST` | `/internal/studio/benchmark/stop` | `productions/library.py` | mutation | Make no more calls for the benchmark. It is not scored. 409 when none runs. |
+| `GET` | `/internal/studio/looks` | `productions/casting.py` | internal | The ready-made looks, lenses and camera moves. |
 | `POST` | `/internal/productions/{production_id}/generate` | `productions/generation.py` | mutation | Generate one image, clip, voice line or music cue and record it as an asset. |
 | `POST` | `/internal/productions/{production_id}/lock-brief` | `productions/briefing.py` | mutation | Lock the brief with its estimate and cap; refuses with the open brief and rights issues. |
 | `GET` | `/internal/productions/{production_id}/masters` | `productions/screening.py` | internal | Rendered masters, newest first, with their technical check and the review history. |

@@ -37,6 +37,16 @@ async def call[T](request: Request, fn: Callable[..., T], *args: Any, **kwargs: 
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+async def answered[T](work: Awaitable[T]) -> T:
+    """The rule errors of a step as HTTP answers."""
+    try:
+        return await work
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+    except pr.ProductionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 async def with_vault[T](vault: dict[str, str], coro_fn: Callable[[], Awaitable[T]]) -> T:
     """Make the caller's provider keys visible to this request's model calls only."""
     return await studio_generation.with_vault(vault, coro_fn)
@@ -46,8 +56,12 @@ async def _one_mode(
     request: Request, production_id: str, _: AuthContext = MUTATION_AUTH_DEP
 ) -> None:
     production = await call(request, sp.get_production, route_id(production_id, "production_id"))
-    if production is None:
-        return  # the route itself answers 404
+    if production is not None:  # else the route itself answers 404
+        check_mode(production)
+
+
+def check_mode(production: dict[str, Any]) -> None:
+    """409 when a sample production would get real work, or a real one sample work."""
     try:
         sample_mode.check_same_mode(sample_mode.is_sample(production.get("metadata")))
     except sample_mode.MixedModes as exc:

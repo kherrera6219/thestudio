@@ -31,7 +31,7 @@ from services.orchestrator.orchestrator import (
 from services.orchestrator.orchestrator.llm_delegation import health
 from services.orchestrator.orchestrator.render_client import HttpRenderClient
 from services.orchestrator.orchestrator.studio import media_providers as mp
-from services.orchestrator.orchestrator.studio.providers import elevenlabs, gemini, xai
+from services.orchestrator.orchestrator.studio.providers import elevenlabs, gemini, seedance, xai
 from shared_runtime import reference
 
 ORCHESTRATOR = Path(tracing.__file__).parent
@@ -56,6 +56,11 @@ class Network:
             block = {"uri": FILE_URI} if wanted == "video" else MADE
             steps = [{"type": "model_output", "content": [{"type": wanted, **block}]}]
             return httpx.Response(200, json={"id": "i-1", "status": "completed", "steps": steps})
+        if url.endswith("/contents/generations/tasks"):
+            return httpx.Response(200, json={"id": "t-1"})
+        if url.endswith("/tasks/t-1"):
+            clip = {"video_url": "https://files.example/clip.mp4"}
+            return httpx.Response(200, json={"status": "succeeded", "content": clip})
         if url.endswith("/videos/generations"):
             return httpx.Response(200, json={"request_id": "v-1"})
         if "/videos/" in url:
@@ -126,6 +131,13 @@ MEDIA = {
     "xai video": (
         lambda: xai.XaiVideoProvider(
             api_key="test-key", video_per_second=0.1, video_720p_per_second=0.1, poll_seconds=0
+        ),
+        mp.MediaKind.VIDEO,
+        3,
+    ),
+    "seedance video": (
+        lambda: seedance.SeedanceVideoProvider(
+            api_key="test-key", per_million_tokens=1, poll_seconds=0
         ),
         mp.MediaKind.VIDEO,
         3,
@@ -241,6 +253,7 @@ def test_every_place_that_calls_out_is_known() -> None:
         "llm_delegation/transport.py",
         "studio/providers/elevenlabs.py",
         "studio/providers/gemini.py",
+        "studio/providers/seedance.py",
         "studio/providers/xai.py",
     }
     own = {"protocol_bus_producer.py", "render_client.py"}

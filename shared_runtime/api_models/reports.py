@@ -147,6 +147,7 @@ class ScriptReport(TypedDict, total=False):
     ]
     brief_digest: str
     drafts: int
+    client_notes: Annotated[str, Field(description="What the last rewrite was asked to change.")]
     source: str
     writer_model: str | None
     review: ScriptReview
@@ -424,6 +425,34 @@ class ChangePlan(TypedDict):
     skipped: NotRequired[list[str]]
 
 
+class OwnLook(TypedDict, total=False):
+    """The look a person picked, or the sample of it they brought."""
+
+    look: Annotated[str, Field(description="The look in words.")]
+    preset: Annotated[str, Field(description="The ready-made look it is, if it is one.")]
+    label: str
+    asset_id: Annotated[str, Field(description="The person's own sample, if it is one.")]
+
+
+class TranslatedLine(TypedDict):
+    source: str
+    text: str
+
+
+class LanguageReport(TypedDict):
+    """The film in one more language."""
+
+    language: str
+    name: str
+    at: str
+    lines: Annotated[dict[str, TranslatedLine], Field(description="By shot.")]
+    subtitles_asset_id: str
+    masters: Annotated[list[RenderedMaster], Field(description="With the narrator dubbed.")]
+    problems: list[Any]
+    long_lines: Annotated[list[str], Field(description="Shots whose line runs into the next.")]
+    in_the_clips: Annotated[int, Field(description="Lines that stay as they were filmed.")]
+
+
 class ProductionMetadata(TypedDict, total=False):
     """What the steps of a production stored about it. More may be here than is described."""
 
@@ -445,6 +474,8 @@ class ProductionMetadata(TypedDict, total=False):
     final_review: FinalReview
     pipeline: PipelineReport
     draft: Draft
+    own_look: OwnLook | None
+    languages: Annotated[dict[str, LanguageReport], Field(description="By its code.")]
     dailies: DailiesReport
     reviews: list[ReviewEntry]
     act_reviews: list[ReviewEntry]

@@ -86,6 +86,7 @@ describe("studio helpers", () => {
     const act = master("act", { revision: 2, act: { ...piece, number: 1, title: "One" } });
     const old = master("old", { revision: 1 });
     const newestFirst = [
+      master("dubbed", { revision: 2, language: "es" }),
       master("trailer", { revision: 2, trailer: { ...piece, acts: [1] } }),
       act,
       master("cutdown", { revision: 2, cutdown: { ...piece, key: "c" } }),

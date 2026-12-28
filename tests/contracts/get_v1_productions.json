@@ -24,6 +24,7 @@
        "platforms?": [
         "string"
        ],
+       "series?": "string",
        "synopsis?": "string",
        "target_runtime_s?": "number",
        "tier?": "string",
@@ -221,6 +222,68 @@
         },
         "status": "string"
        },
+       "languages?": {
+        "es": {
+         "at": "string",
+         "in_the_clips": "number",
+         "language": "string",
+         "lines": {
+          "sc001-sh001": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh002": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh003": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh004": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh005": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh006": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh007": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh008": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh009": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh010": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh011": {
+           "source": "string",
+           "text": "string"
+          },
+          "sc001-sh012": {
+           "source": "string",
+           "text": "string"
+          }
+         },
+         "long_lines": [],
+         "masters": [],
+         "name": "string",
+         "problems": [],
+         "subtitles_asset_id": "string"
+        }
+       },
        "look_changes?": {
         "$each": {
          "kind": "string",
@@ -239,6 +302,7 @@
         "voice": "string"
        },
        "notes_handled_through?": "string",
+       "own_look?": "null",
        "pipeline?": {
         "error?": "string",
         "final_review?": {
@@ -585,6 +649,7 @@
         "status": "string",
         "storyboard?": [
          {
+          "asset_id?": "string",
           "prompt": "string",
           "scene_id": "string",
           "shot_id": "string",
@@ -645,7 +710,8 @@
          "string"
         ],
         "waiting": "number"
-       }
+       },
+       "timeline?": {}
       },
       "mission_id": "null",
       "production_id": "string",

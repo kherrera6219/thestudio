@@ -20,6 +20,7 @@
      "image_per_item": "number",
      "music_per_item": "number",
      "music_per_second": "number",
+     "seedance_per_million_tokens": "number",
      "sfx_per_second": "number",
      "video_per_second": "number",
      "voice_per_second": "number",
@@ -96,6 +97,7 @@
      "image_per_item": "number",
      "music_per_item": "number",
      "music_per_second": "number",
+     "seedance_per_million_tokens": "number",
      "sfx_per_second": "number",
      "video_per_second": "number",
      "voice_per_second": "number",
@@ -155,6 +157,12 @@
     },
     "video_terms": {
      "gemini": {
+      "checked_on": "string",
+      "commercial_use": "string",
+      "label": "string",
+      "terms_url": "string"
+     },
+     "seedance": {
       "checked_on": "string",
       "commercial_use": "string",
       "label": "string",

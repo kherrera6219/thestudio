@@ -1,0 +1,138 @@
+{
+ "operation": "POST /v1/productions/{production_id}/edit-shot",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ],
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "changed": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "cost_hold": "null",
+    "estimate": {
+     "basis": "string",
+     "lines": {
+      "music": "number",
+      "quality_review": "number",
+      "reference_images": "number",
+      "sound_effects": "number",
+      "storyboard": "number",
+      "video": "number",
+      "voice": "number",
+      "writing_and_review": "number"
+     },
+     "runtime_s": "number",
+     "shots": "number",
+     "total_usd": "number"
+    },
+    "production_id": "string",
+    "shot_id": "string",
+    "status": "string",
+    "storyboard": [
+     {
+      "prompt": "string",
+      "scene_id": "string",
+      "shot_id": "string",
+      "status": "string"
+     }
+    ]
+   }
+  },
+  "in the background": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "kind": "string",
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such shot": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  }
+ }
+}

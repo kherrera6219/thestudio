@@ -33,6 +33,7 @@ from shared_runtime import config, http_pool
 
 from ..cost import Rates, billed_clip_seconds
 from ..media_providers import (
+    EDIT_VIDEO,
     MediaKind,
     MediaProviderRegistry,
     MediaRequest,
@@ -42,6 +43,7 @@ from ..media_providers import (
     ProviderRefusal,
     order_accepted,
 )
+from . import gemini_files
 from .ordering import error_for, send_order
 from .polling import patient_get
 
@@ -374,6 +376,8 @@ class GeminiMediaProvider:
     async def _video(
         self, client: httpx.AsyncClient, request: MediaRequest
     ) -> tuple[bytes, str, dict[str, Any]]:
+        if request.options.get(EDIT_VIDEO):
+            return await self._changed_video(client, request)
         aspect = request.aspect_ratio if request.aspect_ratio in VIDEO_ASPECTS else "16:9"
         seconds = video_seconds(request)
         resolution = video_resolution(request)
@@ -395,13 +399,7 @@ class GeminiMediaProvider:
         if images:
             # Without this the first picture could be taken as the clip's first frame.
             body["generation_config"] = {"video_config": {"task": "reference_to_video"}}
-        block = await self._interact(client, request, body)
-        content = (
-            base64.b64decode(block["data"])
-            if block.get("data")
-            else await self._download(client, request, str(block["uri"]))
-        )
-        await self._forget(client, block["interaction_id"])
+        content = await self._clip(client, request, body)
         return (
             content,
             "video/mp4",
@@ -412,6 +410,43 @@ class GeminiMediaProvider:
                 "references": len(images),
             },
         )
+
+    async def _clip(
+        self, client: httpx.AsyncClient, request: MediaRequest, body: dict[str, Any]
+    ) -> bytes:
+        """Order a clip, fetch it, and have Google delete the request."""
+        block = await self._interact(client, request, body)
+        content = (
+            base64.b64decode(block["data"])
+            if block.get("data")
+            else await self._download(client, request, str(block["uri"]))
+        )
+        await self._forget(client, block["interaction_id"])
+        return content
+
+    async def _changed_video(
+        self, client: httpx.AsyncClient, request: MediaRequest
+    ) -> tuple[bytes, str, dict[str, Any]]:
+        """Change one clip of up to 10 seconds. Its length and shape stay as they are."""
+        resolution = video_resolution(request)
+        store = gemini_files.GeminiFiles(
+            client, self._headers(), poll_seconds=self._poll_seconds, max_polls=self._max_polls
+        )
+        name = await store.upload(request.options[EDIT_VIDEO])
+        try:
+            body = {
+                "store": True,
+                "input": [
+                    {"type": "video", "mime_type": "video/mp4", "uri": gemini_files.uri_of(name)},
+                    {"type": "text", "text": request.prompt},
+                ],
+                "response_format": {"type": "video", "resolution": resolution, "delivery": "uri"},
+                "generation_config": {"video_config": {"task": "edit"}},
+            }
+            content = await self._clip(client, request, body)
+        finally:
+            await store.delete(name)
+        return content, "video/mp4", {"edited": True, "resolution": resolution}
 
     async def _forget(self, client: httpx.AsyncClient, interaction_id: Any) -> None:
         """Delete a stored request at Google. The clip is here, so a failure is only logged."""

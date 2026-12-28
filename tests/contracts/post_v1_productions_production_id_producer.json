@@ -211,6 +211,7 @@
       "string"
      ],
      "logline": "string",
+     "series": "string",
      "target_runtime_s": "number",
      "tier": "string",
      "title": "string",

@@ -41,7 +41,20 @@ function targetUrl(segments: string[], requestUrl: string): string {
   return target.toString();
 }
 
-const STUDIO_VAULT_STEPS = new Set(["producer", "rights-review", "script", "produce", "fix-plan", "changes", "apply-changes"]);
+const STUDIO_VAULT_STEPS = new Set([
+  "producer",
+  "rights-review",
+  "script",
+  "edit-shot",
+  "storyboard/generate",
+  "own-picture",
+  "repair-shot",
+  "language",
+  "produce",
+  "fix-plan",
+  "changes",
+  "apply-changes",
+]);
 
 /** Production steps that call models and so need the operator's provider keys. */
 function isStudioVaultRoute(path: string[]): boolean {
@@ -51,7 +64,7 @@ function isStudioVaultRoute(path: string[]): boolean {
   if (path.length === 3 && path[1] === "studio" && path[2] === "benchmark") {
     return true;
   }
-  return path.length === 4 && path[1] === "productions" && STUDIO_VAULT_STEPS.has(path[3]);
+  return path[1] === "productions" && STUDIO_VAULT_STEPS.has(path.slice(3).join("/"));
 }
 
 function forwardedHeaders(request: Request): Headers {

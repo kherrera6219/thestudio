@@ -313,6 +313,7 @@ class ScriptOutcome(TypedDict):
     brief_digest: str
     drafts: int
     source: str
+    client_notes: NotRequired[str]
     writer_model: str | None
     review: ScriptReview
     history: list[ScriptReview]

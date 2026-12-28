@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from ..settings_report import SettingsReport
-from . import files, studio
+from . import casting, editing, files, studio
 from . import operations as ops
 from . import productions as prod
 from .common import ErrorAnswer, ErrorInfo, RunStarted, StepStarted
@@ -48,6 +48,16 @@ ANSWERS: Final[dict[str, Any]] = {
     f"POST {_ONE}/lock-brief": prod.Production,
     f"POST {_ONE}/script": prod.ScriptOutcome,
     f"POST {_ONE}/approve-estimate": prod.Production,
+    f"POST {_ONE}/edit-shot": editing.ShotEdited,
+    f"POST {_ONE}/storyboard/generate": editing.StoryboardDrawn,
+    f"GET {_ONE}/timeline": editing.Timeline,
+    f"POST {_ONE}/repair-shot": editing.ShotRepaired,
+    f"POST {_ONE}/language": editing.LanguageMade,
+    f"POST {_ONE}/own-picture": casting.PictureFollowed,
+    f"POST {_ONE}/cast": casting.PictureFollowed,
+    f"POST {_ONE}/series": casting.SeriesSet,
+    f"POST {_ONE}/look": casting.LookSet,
+    f"POST {_ONE}/timeline": RunStarted,
     f"POST {_ONE}/produce": RunStarted,
     f"GET {_ONE}/produce": prod.RunState,
     f"POST {_ONE}/stop": prod.StopAccepted,
@@ -70,6 +80,7 @@ ANSWERS: Final[dict[str, Any]] = {
     "GET /v1/studio/spend": studio.Spend,
     "GET /v1/studio/providers": studio.Providers,
     "GET /v1/studio/references": studio.ReferenceResults,
+    "GET /v1/studio/looks": casting.Looks,
     "GET /v1/studio/benchmark": studio.BenchmarkRuns,
     "POST /v1/studio/benchmark": studio.BenchmarkOutcome,
     "POST /v1/studio/benchmark/stop": studio.BenchmarkStopping,
@@ -105,6 +116,11 @@ STARTED: Final[frozenset[str]] = frozenset(
         f"POST {_ONE}/producer",
         f"POST {_ONE}/rights-review",
         f"POST {_ONE}/script",
+        f"POST {_ONE}/edit-shot",
+        f"POST {_ONE}/own-picture",
+        f"POST {_ONE}/repair-shot",
+        f"POST {_ONE}/language",
+        f"POST {_ONE}/storyboard/generate",
         f"POST {_ONE}/changes",
         f"POST {_ONE}/draft",
         "POST /v1/studio/benchmark",
@@ -116,6 +132,7 @@ FILES: Final[dict[str, dict[int, str]]] = {
     "GET /metrics": {200: "text/plain"},
     "GET /v1/audit/export": {200: "application/x-ndjson"},
     f"GET {_ONE}/export": {200: "application/zip"},
+    f"GET {_ONE}/export/editors": {200: "application/zip"},
     # The type of the file itself, such as video/mp4 or image/png.
     f"GET {_ONE}/assets/{{asset_id}}/content": {200: "*/*", 206: "*/*"},
     "GET /v1/stream/state": {200: "text/event-stream"},

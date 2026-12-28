@@ -1,0 +1,143 @@
+{
+ "operation": "POST /v1/productions/{production_id}/own-picture",
+ "cases": {
+  "added": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "asset": {
+     "asset_id": "string",
+     "content_digest": "string",
+     "cost_usd": "number",
+     "created_at": "string",
+     "duration_s": "null",
+     "height": "null",
+     "kind": "string",
+     "metadata": {
+      "art_review": {
+       "issues": [],
+       "model": "string",
+       "scores": {},
+       "verdict": "string"
+      },
+      "bytes": "number",
+      "description": "string",
+      "own_picture": {
+       "at": "string",
+       "confirmed_by": "string"
+      },
+      "subject": "string"
+     },
+     "mime_type": "string",
+     "model": "null",
+     "production_id": "string",
+     "provider": "string",
+     "role": "string",
+     "shot_id": "null",
+     "uri": "string",
+     "width": "null"
+    },
+    "production_id": "string"
+   }
+  },
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ],
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "in the background": {
+   "status": 202,
+   "content_type": "application/json",
+   "body": {
+    "kind": "string",
+    "production_id": "string",
+    "running": "boolean",
+    "status": "string"
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "refused without the person's word": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  }
+ }
+}

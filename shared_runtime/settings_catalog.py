@@ -155,6 +155,7 @@ _ALL: Final[tuple[tuple[Setting, ...], ...]] = (
             "",
             "Planning rates for estimates. Keys: `video_per_second` (0.11, at 1080p), "
             "`xai_video_per_second` (0.25, at 1080p), `xai_video_720p_per_second` (0.14), "
+            "`seedance_per_million_tokens` (11.70), "
             "`image_per_item` (0.04), `voice_per_second` (0.001), `music_per_item` (0.08), "
             "`music_per_second` (0), `sfx_per_item` (0.06), `sfx_per_second` (0.009), "
             "`qc_per_second` (0.01), `llm_flat` (1.0), `llm_per_shot` (0.15), "
@@ -166,14 +167,15 @@ _ALL: Final[tuple[tuple[Setting, ...], ...]] = (
             "STUDIO_VIDEO_ROUTES",
             "text",
             "",
-            "Shot type to video provider, as `type=provider,...`. xAI routes need an xAI key",
+            "Shot type to video provider, as `type=provider,...`. xAI routes need an "
+            "xAI key, seedance routes a BytePlus key",
             ORCHESTRATOR,
             pattern=rf"{_ROUTE}(,{_ROUTE})*,?",
             expected="pairs like photoreal=gemini,animation=xai with the shot types dialogue, "
             "long, vfx, photoreal, stylized and animation",
             if_bad="the pairs that can't be read are left out",
             default_note="`dialogue`, `photoreal`, `stylized` → gemini; `long`, `vfx`, "
-            "`animation` → xai",
+            "`animation` → xai, or seedance without an xAI key",
         ),
         _s(
             "STUDIO_COMPARE_TAKES",
@@ -290,6 +292,28 @@ _ALL: Final[tuple[tuple[Setting, ...], ...]] = (
             "text",
             "https://api.grok.com/v1",
             "Override the xAI endpoint",
+            ORCHESTRATOR,
+        ),
+        _s(
+            "SEEDANCE_API_KEY",
+            "text",
+            "",
+            "BytePlus ModelArk key for Seedance when no vault key is sent",
+            ORCHESTRATOR,
+            secret=True,
+        ),
+        _s(
+            "STUDIO_SEEDANCE_VIDEO_MODEL",
+            "text",
+            "dreamina-seedance-2-6-261215",
+            "Seedance video model",
+            ORCHESTRATOR,
+        ),
+        _s(
+            "STUDIO_SEEDANCE_BASE_URL",
+            "text",
+            "https://ark.ap-southeast.bytepluses.com/api/v3",
+            "Override the BytePlus ModelArk endpoint",
             ORCHESTRATOR,
         ),
         _s(

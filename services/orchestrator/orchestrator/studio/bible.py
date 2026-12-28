@@ -114,19 +114,36 @@ def search_references(
         if value > 0:
             found.append((value, position, asset))
     found.sort(key=lambda item: (-item[0], item[1]))
-    return [
-        {
-            "asset_id": asset.get("asset_id"),
-            "production_id": asset.get("production_id"),
-            "production_title": asset.get("production_title"),
-            "series": asset.get("series") or "",
-            "subject": (asset.get("metadata") or {}).get("subject"),
-            "uri": asset.get("uri"),
-            "created_at": asset.get("created_at"),
-            "score": value,
-        }
-        for value, _position, asset in found[: max(1, min(limit, MAX_RESULTS))]
-    ]
+    top = found[: max(1, min(limit, MAX_RESULTS))]
+    return [as_result(asset, value) for value, _position, asset in top]
+
+
+def as_result(asset: Mapping[str, Any], value: float | None = None) -> dict[str, Any]:
+    """One character or place of the library, as the search answers it."""
+    return {
+        "asset_id": asset.get("asset_id"),
+        "production_id": asset.get("production_id"),
+        "production_title": asset.get("production_title"),
+        "series": asset.get("series") or "",
+        "subject": (asset.get("metadata") or {}).get("subject"),
+        **{key: asset.get(key) or "" for key in ("name", "description", "voice")},
+        "uri": asset.get("uri"),
+        "created_at": asset.get("created_at"),
+        "score": value,
+    }
+
+
+def newest_of_each(assets: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Each picture once: a series uses one again in every episode. Newest first."""
+    seen: set[tuple[str, str]] = set()
+    kept = []
+    for asset in assets:
+        subject = (asset.get("metadata") or {}).get("subject")
+        picture = (str(asset.get("uri") or ""), str(subject or ""))
+        if picture not in seen:
+            seen.add(picture)
+            kept.append(asset)
+    return kept
 
 
 def recurring_match(

@@ -57,8 +57,14 @@ def check_same_mode(sample_production: bool) -> None:
 
 
 def check_asset(sample_production: bool, provider: str | None) -> None:
-    """Refuse a file made by the other kind of provider. The studio's own renders fit both."""
-    if provider in {None, "", "render-worker"} or (provider == SAMPLE) == sample_production:
+    """Refuse a file made by the other kind of provider.
+
+    The studio's own renders and a person's own pictures fit both.
+    """
+    if (
+        provider in {None, "", "render-worker", "own-picture"}
+        or (provider == SAMPLE) == sample_production
+    ):
         return
     raise MixedModes(
         f"a sample film cannot use a file made by {provider}"

@@ -1,8 +1,8 @@
 # Settings Reference
 
 Document number: TS-3.04
-Document version: 3.2
-Last updated: 2026-12-26
+Document version: 3.3
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Operators and developers
 
@@ -82,8 +82,8 @@ accident. The console lists them under Settings, Settings check. Now there are t
 | `STUDIO_MEDIA_PROVIDER` | `gemini`, `dry-run`, `sample` | `gemini` | `gemini`, `dry-run` (placeholder media, no network, no cost) or `sample` (a finished film of test patterns marked SAMPLE; no key, no cost; needs `RENDER_SAMPLE_CLIPS=1`). See [Sample mode](#sample-mode). Staging and production take `gemini` only | orchestrator | yes | 2.3.0 |
 | `STUDIO_ALLOW_SAMPLE_APPROVAL` | on or off | `off` | `1` lets a sample film be approved and delivered. For tests only | orchestrator | yes | 2.5.0 |
 | `STUDIO_MONTHLY_CAP_USD` | an amount in USD, like 200 | no cap | Most the studio may spend in a calendar month, across productions, writing and review calls included. A bad value: nothing is generated until it is fixed | orchestrator | yes | 2.3.0 |
-| `STUDIO_RATES_JSON` | JSON object | built-in rates | Planning rates for estimates. Keys: `video_per_second` (0.11, at 1080p), `xai_video_per_second` (0.25, at 1080p), `xai_video_720p_per_second` (0.14), `image_per_item` (0.04), `voice_per_second` (0.001), `music_per_item` (0.08), `music_per_second` (0), `sfx_per_item` (0.06), `sfx_per_second` (0.009), `qc_per_second` (0.01), `llm_flat` (1.0), `llm_per_shot` (0.15), `retake_factor` (1.5) | orchestrator | yes | 2.3.0 |
-| `STUDIO_VIDEO_ROUTES` | pairs like photoreal=gemini,animation=xai with the shot types dialogue, long, vfx, photoreal, stylized and animation | `dialogue`, `photoreal`, `stylized` → gemini; `long`, `vfx`, `animation` → xai | Shot type to video provider, as `type=provider,...`. xAI routes need an xAI key. A bad value: the pairs that can't be read are left out | orchestrator | yes | 2.3.0 |
+| `STUDIO_RATES_JSON` | JSON object | built-in rates | Planning rates for estimates. Keys: `video_per_second` (0.11, at 1080p), `xai_video_per_second` (0.25, at 1080p), `xai_video_720p_per_second` (0.14), `seedance_per_million_tokens` (11.70), `image_per_item` (0.04), `voice_per_second` (0.001), `music_per_item` (0.08), `music_per_second` (0), `sfx_per_item` (0.06), `sfx_per_second` (0.009), `qc_per_second` (0.01), `llm_flat` (1.0), `llm_per_shot` (0.15), `retake_factor` (1.5) | orchestrator | yes | 2.3.0 |
+| `STUDIO_VIDEO_ROUTES` | pairs like photoreal=gemini,animation=xai with the shot types dialogue, long, vfx, photoreal, stylized and animation | `dialogue`, `photoreal`, `stylized` → gemini; `long`, `vfx`, `animation` → xai, or seedance without an xAI key | Shot type to video provider, as `type=provider,...`. xAI routes need an xAI key, seedance routes a BytePlus key. A bad value: the pairs that can't be read are left out | orchestrator | yes | 2.3.0 |
 | `STUDIO_COMPARE_TAKES` | `off`, `sample`, `all` | `off` | `off`, `sample` (first shot of each scene) or `all`: alternate takes on the second video model for Creative QC to compare. A production's `metadata.compare_models` wins | orchestrator | yes | 2.3.0 |
 | `STUDIO_COLOR_MATCH` | on or off | `on` | Evens out small color differences between shots of one place in the render | orchestrator | yes | 2.3.0 |
 | `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS` | on or off | `off` | `1` lets a prompt go to a paid provider on the phrase screen alone when no model can review it | orchestrator | yes | 2.3.0 |
@@ -99,6 +99,9 @@ accident. The console lists them under Settings, Settings check. Now there are t
 | `XAI_API_KEY` | secret | empty | xAI key when no vault key is sent | orchestrator | yes | 2.3.0 |
 | `STUDIO_XAI_VIDEO_MODEL` | text | `grok-imagine-video-1.5` | xAI video model | orchestrator | yes | 2.3.0 |
 | `STUDIO_XAI_BASE_URL` | text | `https://api.grok.com/v1` | Override the xAI endpoint | orchestrator | no | 2.3.0 |
+| `SEEDANCE_API_KEY` | secret | empty | BytePlus ModelArk key for Seedance when no vault key is sent | orchestrator | yes | 2.3.0 |
+| `STUDIO_SEEDANCE_VIDEO_MODEL` | text | `dreamina-seedance-2-6-261215` | Seedance video model | orchestrator | yes | 2.3.0 |
+| `STUDIO_SEEDANCE_BASE_URL` | text | `https://ark.ap-southeast.bytepluses.com/api/v3` | Override the BytePlus ModelArk endpoint | orchestrator | no | 2.3.0 |
 | `ELEVENLABS_API_KEY` | secret | empty | ElevenLabs key when no vault key is sent | orchestrator | yes | 2.3.0 |
 | `STUDIO_ELEVENLABS_SFX_MODEL` | text | `eleven_text_to_sound_v3` | Sound-effects model | orchestrator | no | 2.3.0 |
 | `STUDIO_ELEVENLABS_SFX_FORMAT` | text | `mp3_44100_128` | Sound-effects output format | orchestrator | no | 2.3.0 |

@@ -37,6 +37,8 @@ export const isRoleKey = (slotId: string): boolean => ROLE_KEY.test(slotId);
 const SERVICE_KEYS = [
   // Grok Imagine, the studio's second video model (build-out PR 11).
   { slotId: "XAI-API-KEY", provider: "xai", model: "grok-imagine-video-1.5" },
+  // Seedance, the third video model (BytePlus ModelArk).
+  { slotId: "SEEDANCE-API-KEY", provider: "seedance", model: "dreamina-seedance-2-6-261215" },
   // Sound effects under each shot (ElevenLabs).
   { slotId: "ELEVENLABS-API-KEY", provider: "elevenlabs", model: "eleven_text_to_sound_v3" },
 ];

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-from .shoot import REFERENCE_ROLES
+from .shoot import REFERENCE_ROLES, STYLE_REF_ROLE
 
 MB: Final[int] = 1024 * 1024
 DEFAULT_LIMITS_MB: Final[dict[str, int]] = {
@@ -44,7 +44,9 @@ MAX_RETENTION_DAYS: Final[int] = 36_500
 POLICY_ENV: Final[str] = "STUDIO_STORAGE_POLICY_JSON"
 POLICY_KEYS: Final[tuple[str, ...]] = ("limits_mb", "retention_days")
 FINISHED_STATUSES: Final[frozenset[str]] = frozenset({"delivered", "cancelled"})
-ALWAYS_KEPT_ROLES: Final[frozenset[str]] = frozenset({*REFERENCE_ROLES, "storyboard"})
+ALWAYS_KEPT_ROLES: Final[frozenset[str]] = frozenset(
+    {*REFERENCE_ROLES, STYLE_REF_ROLE, "storyboard"}
+)
 # The joined clips of a film that is not finished; only the newest is worth keeping.
 DRAFT_ROLE: Final[str] = "draft"
 PURGED_PREFIX: Final[str] = "purged://"
@@ -231,7 +233,9 @@ def unused_assets(
         elif kind == "video" and role == "clip":
             by_shot.setdefault(str(asset.get("shot_id") or ""), []).append(asset)
         elif kind == "voice":
-            by_role.setdefault(("voice", str(asset.get("shot_id") or "")), []).append(asset)
+            language = str((asset.get("metadata") or {}).get("language") or "")
+            line = f"{asset.get('shot_id') or ''} {language}"
+            by_role.setdefault(("voice", line), []).append(asset)
         elif kind in {"master", "caption", "music"} or role in {"thumbnail", DRAFT_ROLE}:
             by_role.setdefault((kind, role), []).append(asset)
         else:

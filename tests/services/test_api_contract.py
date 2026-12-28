@@ -13,6 +13,7 @@ After an intended change, store the new shapes and review the diff:
 from __future__ import annotations
 
 import asyncio
+import base64
 import dataclasses
 import functools
 import hashlib
@@ -60,6 +61,7 @@ health = importlib.import_module("orchestrator.llm_delegation.health")
 llm = importlib.import_module("orchestrator.llm_delegation")
 media = importlib.import_module("orchestrator.studio_generation")
 models = importlib.import_module("orchestrator.models")
+sample_script = importlib.import_module("orchestrator.studio.sample_script")
 object_store = importlib.import_module("orchestrator.object_store")
 sp = importlib.import_module("orchestrator.storage_productions")
 storage_assets = importlib.import_module("orchestrator.storage_assets")
@@ -143,6 +145,7 @@ class _Studio(_ChapterStudio):
             "studio audience advice": ADVICE,
             "studio script writing": _model_script(dialogue="Home."),
             "studio script review": {"approved": True, "notes": ["Good."]},
+            "studio own picture review": {"flags": [], "description": "A folded paper boat."},
             "studio art review": ART_GOOD,
             "studio creative qc": {"scores": GOOD, "issues": ["tiny flicker"], "fix": ""},
             "studio mix review": MIX_ANSWER,
@@ -152,6 +155,8 @@ class _Studio(_ChapterStudio):
     async def model(self, **kwargs: Any) -> tuple[Any, str, str, str]:
         about = kwargs["call_context"]
         answer = self.answers.get(about, {"flags": []} if "rights review" in about else None)
+        if about == "studio translation":
+            answer = sample_script.answer("STUDIO-28-TITLES", about, kwargs["prompt"])
         return answer, "gemini", "test", "r"
 
     async def version(self, _timeout_s: float) -> str:
@@ -373,6 +378,7 @@ async def _from_idea_to_master(api: _Api) -> str:
     talk = f"POST {PRODUCTION}/producer"
     await on(talk, "answered by a model", json={"message": "A paper boat", "vault": {"k": "v"}})
     await on(talk, "answered with a pick", json={"message": "90 s", "answers": {"runtime": "90 s"}})
+    await _look_and_cast(api, pid)
     lock = f"POST {PRODUCTION}/lock-brief"
     await on(lock, "refused without a rights review", status=409, json={"cost_cap_usd": 60})
     # The Producer's model asked for a length, and the pick may be worded in many ways.
@@ -425,6 +431,7 @@ async def _from_idea_to_master(api: _Api) -> str:
     await api.step_ends(pid)
     assert (await on(write, "ready", json={}))["status"] == "ready"
 
+    await _before_filming(api, pid)
     await on(f"POST {PRODUCTION}/draft", "refused without a clip", status=409)
     plan = await on(f"POST {PRODUCTION}/fix-plan", "nothing filmed yet", json={})
     assert plan["shots"] and plan["draft"] is None
@@ -457,6 +464,7 @@ async def _from_idea_to_master(api: _Api) -> str:
     await on(produce, "refused in review", status=409, json={})
     await _reads(api, pid, "in review")
     await _media(api, pid)
+    await _by_hand(api, pid)
     await _notes(api, pid)
     await on(f"POST {PRODUCTION}/review", "approved", json={"decision": "approve"})
     await _reads(api, pid, "delivered")
@@ -472,6 +480,69 @@ def _set_cap(pid: str, cap: float) -> None:
         conn.execute(
             "UPDATE productions SET cost_cap_usd = %s WHERE production_id = %s", (cap, pid)
         )
+
+
+PICTURE = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"x" * 40).decode()
+
+
+async def _look_and_cast(api: _Api, pid: str) -> None:
+    """A person's own picture, a ready-made look and a series, before the brief is locked."""
+    on = functools.partial(api, production_id=pid)
+    offered = await api("GET /v1/studio/looks", "all of them")
+    look = f"POST {PRODUCTION}/look"
+    await on(look, "picked", json={"look_id": offered["looks"][0]["id"]})
+    await on(look, "no such look", status=404, json={"look_id": "unheard-of"})
+    await on(look, "the studio's own again", json={"look_id": ""})
+    own = f"POST {PRODUCTION}/own-picture"
+    body = {"kind": "product", "name": "Boat", "picture_base64": PICTURE}
+    await on(own, "refused without the person's word", status=400, json=body)
+    await on(own, "added", json={**body, "rights_confirmed": True})
+    await on(own, "in the background", json={**body, "rights_confirmed": True}, **LATER)
+    await api.step_ends(pid)
+    series = f"POST {PRODUCTION}/series"
+    await on(series, "joined", json={"series": "Harbor Tales"})
+    await on(series, "left", json={"series": ""})
+    cast = f"POST {PRODUCTION}/cast"
+    await on(cast, "not in the library", status=404, json={"asset_id": "a1"})
+
+
+async def _before_filming(api: _Api, pid: str) -> None:
+    """A shot changed by hand, and its picture."""
+    on = functools.partial(api, production_id=pid)
+    shot = storage_shots.get_shot_plan(None, pid)[0]["shots"][0]["id"]
+    edit = f"POST {PRODUCTION}/edit-shot"
+    await on(edit, "changed", json={"shot_id": shot, "camera": "close-up"})
+    await on(edit, "in the background", json={"shot_id": shot, "camera": "wide"}, **LATER)
+    await api.step_ends(pid)
+    await on(edit, "no such shot", status=404, json={"shot_id": "x", "camera": "wide"})
+    draw = f"POST {PRODUCTION}/storyboard/generate"
+    await on(draw, "one picture", json={"shot_ids": [shot]})
+    await on(draw, "in the background", json={"shot_ids": [shot], "redraw": True}, **LATER)
+    await api.step_ends(pid)
+    await on(f"GET {PRODUCTION}/timeline", "refused before the first cut", status=409)
+
+
+async def _by_hand(api: _Api, pid: str) -> None:
+    """The finished cut changed by a person, and made in another language."""
+    on = functools.partial(api, production_id=pid)
+    timeline = f"{PRODUCTION}/timeline"
+    rows = (await on(f"GET {timeline}", "a finished cut"))["items"]
+    assert (await on(f"GET {PRODUCTION}/export/editors", "a finished cut")).startswith(b"PK")
+    first = rows[0]["shot_id"]
+    repair = f"POST {PRODUCTION}/repair-shot"
+    wish = {"shot_id": first, "instruction": "make the lamp blue"}
+    await on(repair, "changed", json=wish)
+    await on(repair, "in the background", json=wish, **LATER)
+    await api.step_ends(pid)
+    await on(repair, "no such shot", status=404, json={**wish, "shot_id": "x"})
+    language = f"POST {PRODUCTION}/language"
+    await on(language, "subtitles", json={"language": "es"})
+    await on(language, "in the background", json={"language": "es"}, **LATER)
+    await api.step_ends(pid)
+    await on(language, "no such language", status=404, json={"language": "xx"})
+    await on(f"POST {timeline}", "missing shots", status=409, json={"items": rows[:1]})
+    await on(f"POST {timeline}", "the studio's own cut", status=202, json={})
+    await api.run_ends(pid)
 
 
 async def _reads(api: _Api, pid: str, case: str) -> None:
@@ -685,6 +756,9 @@ async def _studio_wide(api: _Api) -> None:
     await api(refs, "newest")
     found = await api(refs, "search", params={"q": "pip", "kind": "character", "limit": 5})
     assert found["results"]
+    draft = sp.create_production(None, title="Next one", brief=dict(GOOD_BRIEF))["production_id"]
+    body = {"asset_id": found["results"][0]["asset_id"]}
+    await api(f"POST {PRODUCTION}/cast", "used again", production_id=draft, json=body)
     await api(refs, "nothing found", params={"q": "zeppelin"})
     await api(refs, "unknown kind", status=422, params={"kind": "prop"})
     await api("GET /v1/studio/providers", "keys missing")
@@ -876,6 +950,15 @@ BODIES: dict[str, Any] = {
     f"POST {PRODUCTION}/apply-changes": {"plan_id": "chg-1"},
     f"POST {PRODUCTION}/approve-estimate": {"cost_cap_usd": 5},
     f"POST {PRODUCTION}/lock-brief": {"cost_cap_usd": 5},
+    f"POST {PRODUCTION}/cast": {"asset_id": "a1"},
+    f"POST {PRODUCTION}/edit-shot": {"shot_id": "s1", "camera": "wide"},
+    f"POST {PRODUCTION}/language": {"language": "es"},
+    f"POST {PRODUCTION}/own-picture": {
+        "kind": "style",
+        "picture_base64": "eA==",
+        "rights_confirmed": True,
+    },
+    f"POST {PRODUCTION}/repair-shot": {"shot_id": "s1", "instruction": "make it blue"},
     f"POST {PRODUCTION}/producer": {"message": "hi"},
     f"POST {PRODUCTION}/review": {"decision": "approve"},
 }

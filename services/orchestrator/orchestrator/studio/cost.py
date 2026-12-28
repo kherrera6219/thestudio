@@ -21,6 +21,7 @@ class Rates:
     video_per_second: float = 0.0
     xai_video_per_second: float = 0.0  # Grok Imagine, the second video model (PR 11)
     xai_video_720p_per_second: float = 0.0  # its clips with reference images stop at 720p
+    seedance_per_million_tokens: float = 0.0  # Seedance, the third; BytePlus bills tokens
     image_per_item: float = 0.0
     voice_per_second: float = 0.0
     music_per_second: float = 0.0
@@ -60,7 +61,8 @@ DIALOGUE_SHARE = 0.5  # share of runtime with voice
 REFERENCE_IMAGES_PER_CHARACTER = 3  # front, side and expression sheet
 REFERENCE_IMAGES_PER_LOCATION = 2
 SFX_PER_SHOT = 1
-# Video models make and bill whole seconds: Gemini Omni 3 to 15 s, Grok Imagine 1 to 15 s.
+# Video models make and bill whole seconds: Gemini Omni 3 to 15 s, Grok Imagine 1 to 15 s,
+# Seedance 4 to 15 s.
 MIN_CLIP_SECONDS = 3
 MAX_CLIP_SECONDS = 15
 

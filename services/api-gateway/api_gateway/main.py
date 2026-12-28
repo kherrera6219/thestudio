@@ -16,7 +16,7 @@ from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION
 
 from . import auth, caller, health, http_middleware, openapi_schema, settings
-from .routers import audit, dailies, maintenance, operations, productions, stream
+from .routers import audit, casting, dailies, editing, maintenance, operations, productions, stream
 from .routers.system import build_system_router
 from .tracing import configure_tracing
 
@@ -75,7 +75,11 @@ app = FastAPI(
 )
 configure_tracing(app, service_name="api-gateway")
 # First, so it runs last: a refusal is counted, logged and gets the headers like any answer.
-app.add_middleware(BodyLimitMiddleware)
+app.add_middleware(
+    BodyLimitMiddleware,
+    # One picture of 4 MB in base64, and the fields around it.
+    larger=((r"/v1/productions/[^/]+/own-picture", 6_000_000),),
+)
 app.add_middleware(CutOffMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -101,6 +105,8 @@ app.include_router(stream.router)
 for router in (
     operations.router,
     productions.router,
+    editing.router,
+    casting.router,
     dailies.router,
     maintenance.router,
     audit.router,

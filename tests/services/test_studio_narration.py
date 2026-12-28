@@ -134,7 +134,11 @@ def test_render_ducks_the_score_and_captions_narration() -> None:
         "role": "narration",
     }
     narrated = edit.render_spec(cut, platform, cues=[], music=music, voice=[line])
-    assert narrated["music"]["gain_db"] == -22 and narrated["voice"][0]["name"] == "v.wav"
+    # The score is lower only while the narrator speaks.
+    assert narrated["music"]["quiet"] == [{"start_s": 0.0, "end_s": 4.0}]
+    assert narrated["music"]["quiet_db"] == -24 and narrated["voice"][0]["name"] == "v.wav"
+    level = edit.render_spec(cut, platform, cues=[], music=music, voice=[line], duck=False)
+    assert level["music"]["gain_db"] == -22 and "quiet" not in level["music"]
     plain = edit.render_spec(cut, platform, cues=[], music=music, voice=[])
     assert plain["music"]["gain_db"] == -16
 

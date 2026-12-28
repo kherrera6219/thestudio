@@ -17,7 +17,12 @@ from .shots import slug
 
 CHARACTER_REF_ROLE: Final[str] = "character_ref"
 LOCATION_REF_ROLE: Final[str] = "location_ref"
-REFERENCE_ROLES: Final[frozenset[str]] = frozenset({CHARACTER_REF_ROLE, LOCATION_REF_ROLE})
+# Only a person brings these two: a product to show, and a sample of the look.
+PRODUCT_REF_ROLE: Final[str] = "product_ref"
+STYLE_REF_ROLE: Final[str] = "style_ref"
+REFERENCE_ROLES: Final[frozenset[str]] = frozenset(
+    {CHARACTER_REF_ROLE, LOCATION_REF_ROLE, PRODUCT_REF_ROLE}
+)
 # Production metadata: the references a person chose to film without.
 FILMED_WITHOUT: Final[str] = "filmed_without"
 MAX_ATTEMPTS: Final[int] = 2  # the first take plus one retry
@@ -168,6 +173,18 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     return ". ".join(p for p in parts if p)[:4000]
 
 
+def _products_in(
+    shot: dict[str, Any], references: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The products whose name stands in the shot's own words."""
+    words = f"-{slug(str(shot.get('description') or ''))}-"
+    return [
+        asset
+        for subject, asset in references.items()
+        if subject.startswith("product:") and f"-{subject.partition(':')[2]}-" in words
+    ]
+
+
 def shot_references(
     shot: dict[str, Any], references: dict[str, dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -177,6 +194,8 @@ def shot_references(
         asset = references.get(f"character:{slug(name)}")
         if asset:
             picked.append(asset)
+    # Before the place: a product that looks wrong is the worse mistake.
+    picked += _products_in(shot, references)
     if shot.get("location"):
         asset = references.get(f"location:{slug(str(shot['location']))}")
         if asset:

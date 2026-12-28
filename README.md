@@ -199,7 +199,7 @@ prompts are sent to the providers you use. These are the models it uses today:
 | Job | Default provider | Alternatives |
 |---|---|---|
 | Writing, review, QC | Gemini (tiered by role) | OpenAI, Anthropic Claude, local Ollama or vLLM |
-| Video | Google Gemini Omni | xAI Grok Imagine, routed by shot type when an xAI key is present |
+| Video | Google Gemini Omni | xAI Grok Imagine or ByteDance Seedance, routed by shot type when their key is present |
 | Frames and references | Google Nano Banana | |
 | Voice and narration | Gemini TTS | |
 | Music | Google Lyria | |

@@ -231,7 +231,9 @@ async def make_plan(
     selected = await asyncio.to_thread(
         storage_takes.selected_assets, settings, production_id, shot_plan
     )
-    masters = [a for a in assets if a["kind"] == "master"]
+    masters = [
+        a for a in assets if a["kind"] == "master" and not (a.get("metadata") or {}).get("language")
+    ]
     rows = changes.shot_rows(shot_plan, _screened_master(masters, notes))
     clip_seconds = _clip_seconds(shot_plan, assets, selected)
     brief = directed_brief(production)
