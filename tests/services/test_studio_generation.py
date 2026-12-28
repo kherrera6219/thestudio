@@ -203,6 +203,47 @@ def test_video_is_made_in_1080p_and_downloaded() -> None:
     assert result.cost_usd == pytest.approx(5 * RATES.video_per_second)
 
 
+def test_only_a_video_request_is_stored_and_it_is_deleted_afterwards() -> None:
+    """Google refuses ``delivery: uri`` with ``store: false`` (seen with a real key)."""
+
+    def google(calls: list, delete_status: int = 200):
+        films = _video_handler(calls)
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.method == "DELETE":
+                calls.append(req)
+                return httpx.Response(delete_status)
+            if req.method == "POST" and not json.loads(req.content)["store"]:
+                said = "store=true is required when response format has video delivery set to URI."
+                return httpx.Response(400, json={"error": {"message": said}})
+            answer = films(req)
+            if req.method == "POST":
+                return httpx.Response(200, json={**json.loads(answer.content), "id": "int-1"})
+            return answer
+
+        return handler
+
+    for status in (200, 501):  # a failed delete does not lose the clip
+        calls: list = []
+        result = _run(
+            _provider(mp.MediaKind.VIDEO, google(calls, status)), prompt="x", duration_s=4
+        )
+        assert result.content == MP4
+        assert calls[-1].method == "DELETE" and calls[-1].url.path.endswith("/interactions/int-1")
+
+    with pytest.raises(mp.ProviderRejected) as refused:
+        _run(_provider(mp.MediaKind.IMAGE, google([])), prompt="x")
+    assert str(refused.value).startswith("Gemini answered 400: store=true is required")
+
+
+@pytest.mark.parametrize(("status", "again"), [(400, False), (403, False), (429, True)])
+def test_an_order_that_is_not_accepted_is_known_from_one_to_try_again(status, again) -> None:
+    provider = _provider(mp.MediaKind.VIDEO, lambda _r: httpx.Response(status, text="no"))
+    with pytest.raises(mp.ProviderNotCharged) as info:
+        _run(provider, prompt="x", duration_s=4)
+    assert isinstance(info.value, mp.ProviderRejected) is not again
+
+
 def test_video_references_are_named_in_the_prompt() -> None:
     calls: list = []
     refs = [

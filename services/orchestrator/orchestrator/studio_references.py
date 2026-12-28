@@ -33,6 +33,7 @@ from .studio.media_providers import (
     MediaRequest,
     ProviderCharged,
     ProviderError,
+    ProviderRejected,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -296,6 +297,11 @@ def reference_missing(
     )
 
 
+# A lost picture was paid for, so a person decides about paying again; an order that the
+# provider does not accept gets the same answer again.
+_NO_SECOND_TRY = (studio_jobs.StorageUnavailable, ProviderCharged, ProviderRejected)
+
+
 async def _reference_or_none(
     settings: Any,
     registry: MediaProviderRegistry,
@@ -322,8 +328,8 @@ async def _reference_or_none(
             report.failures.append(
                 {"reference": job.subject, "attempt": attempt, "error": reason[:300]}
             )
-            if isinstance(exc, (studio_jobs.StorageUnavailable, ProviderCharged)):
-                break  # it was paid for and is lost: a person decides about paying again
+            if isinstance(exc, _NO_SECOND_TRY):
+                break
     reference_missing(report, job.subject, reason)
     return None
 

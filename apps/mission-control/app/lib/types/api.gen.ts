@@ -4019,6 +4019,8 @@ export interface components {
             references_redone?: number;
             /** References Reused */
             references_reused?: number;
+            /** Refusal */
+            refusal?: string | null;
             /** Request Id */
             request_id?: string;
             /** Shots Compared */

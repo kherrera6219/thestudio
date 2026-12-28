@@ -8081,6 +8081,17 @@
             "title": "References Reused",
             "type": "integer"
           },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
           "request_id": {
             "title": "Request Id",
             "type": "string"

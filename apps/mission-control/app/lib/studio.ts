@@ -121,6 +121,13 @@ export function capStop(
   return raised ? null : "production";
 }
 
+/** What the video service said when it accepted no order at all in the last run, or null. */
+export function orderRefusal(pipeline: unknown): string | null {
+  const run = pipeline as { status?: unknown; shoot?: { refusal?: unknown } | null } | null | undefined;
+  const said = run?.status === "shoot_refused" ? run.shoot?.refusal : null;
+  return typeof said === "string" && said ? said : null;
+}
+
 export function shotVerdictTone(verdict: string | undefined): StudioTone {
   if (verdict === "pass") {
     return "healthy";

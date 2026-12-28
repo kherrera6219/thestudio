@@ -394,6 +394,15 @@ describe("while it is in production", () => {
     await waitFor(() => expect(server.sent(`POST ${PATH}/approve-estimate`)).toEqual([{ cost_cap_usd: 15 }]));
   });
 
+  it("says why when the video service accepts no order", async () => {
+    const said = "Gemini answered 400: store=true is required";
+    open(shooting({ pipeline: { status: "shoot_refused", shoot: { status: "refused", refusal: said } } }), stopped);
+    expect(await screen.findByText(said)).toBeVisible();
+    expect(screen.getByText(/We can't film right now/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Carry on" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+  });
+
   it("does not offer to raise this cap when the monthly one stopped it", async () => {
     open(shooting({ pipeline: { error: "This would pass the $50 monthly cap" } }), stopped);
     expect(await screen.findByText(/STUDIO_MONTHLY_CAP_USD/)).toBeVisible();

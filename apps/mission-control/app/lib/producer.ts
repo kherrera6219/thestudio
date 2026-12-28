@@ -174,6 +174,7 @@ type Progress = {
   stopped: boolean;
   artWaiting: number;
   notesWaiting?: boolean;
+  refused?: boolean;
   interrupted?: boolean;
   stopping?: boolean;
   stoppedByYou?: boolean;
@@ -219,6 +220,9 @@ function whileFilming(state: Progress): string {
   }
   if (state.stoppedByYou) {
     return "The studio has stopped, as you asked. What was made is safe, and we go on whenever you like.";
+  }
+  if (state.refused) {
+    return "We can't film right now. The video service turned our orders down, and the note below says why. The script and the pictures are safe.";
   }
   return state.stopped
     ? "The shoot has stopped before the cut was finished. The open notes on this page say why. Carry on when you're ready and we pick up from what is already made."

@@ -200,6 +200,7 @@ class ShootReport(TypedDict, total=False):
     failures: list[Any]
     decisions: list[ShootDecision] | None
     stop_reason: str | None
+    refusal: str | None
     error: str
     request_id: str
     finished_at: str

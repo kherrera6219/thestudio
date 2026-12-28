@@ -412,7 +412,14 @@ async def _run_steps(
     )
     steps["shoot"] = {
         k: shoot.get(k)
-        for k in ("status", "shots_generated", "references_made", "decisions", "stop_reason")
+        for k in (
+            "status",
+            "shots_generated",
+            "references_made",
+            "decisions",
+            "stop_reason",
+            "refusal",
+        )
     }
     if shoot.get("status") != "complete":
         return f"shoot_{shoot.get('status')}"

@@ -73,8 +73,13 @@ export function ProducerUpdate({
         <References productionId={production.production_id} situation={situation} busy={busy} onProduce={onProduce} />
         {canCarryOn(production, situation) && (
           <div className="inline-actions">
-            <button type="button" className="primary-button" disabled={busy !== null} onClick={() => onProduce()}>
-              {busy === "produce" ? "Starting..." : "Carry on"}
+            <button
+              type="button"
+              className={situation.refusal ? "secondary-button" : "primary-button"}
+              disabled={busy !== null}
+              onClick={() => onProduce()}
+            >
+              {carryOnWords(busy, situation.refusal)}
             </button>
           </div>
         )}
@@ -119,6 +124,7 @@ function wordsFor(production: StudioProductionDetail, situation: Situation, shot
     stopped: situation.stopped,
     artWaiting: situation.waitingArt.length,
     notesWaiting: situation.notesWaiting,
+    refused: situation.refusal !== null,
     interrupted: situation.interrupted !== null,
     stopping: Boolean(job?.stop_requested_at),
     stoppedByYou: situation.stoppedRun !== null,
@@ -135,6 +141,11 @@ function canCarryOn({ status }: StudioProductionDetail, { stopped, notesWaiting,
   return (
     status === "in_production" && stopped && !notesWaiting && waitingArt.length === 0 && missing.length === 0
   );
+}
+
+function carryOnWords(busy: string | null, refusal: string | null): string {
+  if (busy === "produce") return "Starting...";
+  return refusal ? "Try again" : "Carry on";
 }
 
 function canScreen(status: string, { notesWaiting, running }: Situation): boolean {
@@ -192,7 +203,7 @@ function ScriptStep({
 /** Why the last run ended before the cut was finished. */
 function LastRun({
   production,
-  situation: { interrupted, stoppedRun, stoppedBy },
+  situation: { interrupted, stoppedRun, stoppedBy, refusal },
 }: {
   production: StudioProductionDetail;
   situation: Situation;
@@ -209,6 +220,16 @@ function LastRun({
       {stoppedRun && (
         <SystemMessage tone="info" title="Stopped">
           Carry on makes only what is missing.{stoppedRun.now ? givenUp(stoppedRun.open_orders) : ""}
+        </SystemMessage>
+      )}
+      {refusal && (
+        <SystemMessage tone="critical" title="The video service does not accept the orders">
+          <p>It gives this answer to every shot, so the studio stopped after the first ones. No video was charged.</p>
+          <p>{refusal}</p>
+          <p>
+            Trying again helps only after the cause is gone: a key or model setting that was corrected, or a newer
+            version of theStudio.
+          </p>
         </SystemMessage>
       )}
       {stoppedBy && (

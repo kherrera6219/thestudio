@@ -8,7 +8,8 @@ Every kind uses the Interactions API (``POST /v1beta/interactions``), checked ag
 the Gemini API documentation on 2026-12-25. The request names a ``response_format``; the
 media comes back in a ``model_output`` step, as base64 ``data`` or, for video, as the
 ``uri`` of a file to wait for and download. ``store`` is false, so Google does not keep
-the request for later turns.
+the request for later turns, except for video: Google only hands out a ``uri`` for a stored
+request (first seen 2026-12-28), so a clip's request is deleted once the clip is here.
 
 Model ids are configurable (``STUDIO_GEMINI_*_MODEL``). ``RETIRED_MODELS`` lists the ones
 Google has shut down, so an old setting is reported instead of failing shot by shot.
@@ -19,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
+import logging
 import re
 import wave
 from collections.abc import Callable
@@ -42,6 +44,8 @@ from ..media_providers import (
 )
 from .ordering import error_for, send_order
 from .polling import patient_get
+
+LOGGER = logging.getLogger(__name__)
 
 BASE_URL: Final[str] = "https://generativelanguage.googleapis.com/v1beta"
 PROVIDER: Final[str] = "gemini"
@@ -102,6 +106,15 @@ def model_for(kind: MediaKind) -> str:
 def _looks_like_refusal(text: str) -> bool:
     lowered = text.lower()
     return any(word in lowered for word in _REFUSAL_WORDS)
+
+
+def _said(response: httpx.Response) -> str:
+    """The message in an error answer, or the start of the answer when it holds none."""
+    try:
+        message = response.json()["error"]["message"]
+    except ValueError, KeyError, TypeError, IndexError:
+        message = ""
+    return str(message or response.text)[:500]
 
 
 def retired_on(model: str, today: date | None = None) -> date | None:
@@ -253,14 +266,15 @@ class GeminiMediaProvider:
         if response.status_code == 404:
             raise error_for(
                 response,
-                f"Google does not offer {self.model} (404). Check {MODEL_ENV[self.kind]}: {text}",
+                f"Google does not offer {self.model} (404). Check {MODEL_ENV[self.kind]}: "
+                f"{_said(response)}",
             )
-        raise error_for(response, f"Gemini answered {response.status_code}: {text}")
+        raise error_for(response, f"Gemini answered {response.status_code}: {_said(response)}")
 
     async def _interact(
         self, client: httpx.AsyncClient, request: MediaRequest, body: dict[str, Any]
     ) -> dict[str, Any]:
-        """One Interactions call. Returns the media block of the answer."""
+        """One Interactions call. Returns the media block of the answer, with the call's id."""
         response = await send_order(
             client,
             f"{BASE_URL}/interactions",
@@ -273,8 +287,9 @@ class GeminiMediaProvider:
         self._raise_for(response)
         data = response.json()
         # The answer comes when the work is done, so this id only helps to trace the bill.
-        await order_accepted(data.get("id") if isinstance(data, dict) else None)
-        return self._media_block(data)
+        order_id = data.get("id") if isinstance(data, dict) else None
+        await order_accepted(order_id)
+        return {**self._media_block(data), "interaction_id": order_id}
 
     def _media_block(self, data: Any) -> dict[str, Any]:
         data = data if isinstance(data, dict) else {}
@@ -365,6 +380,8 @@ class GeminiMediaProvider:
         images = _reference_images(request)
         text = _with_reference_tags(request.prompt, images)
         body: dict[str, Any] = {
+            # Google refuses ``delivery: uri`` without it.
+            "store": True,
             "input": [*_image_parts(images), {"type": "text", "text": text}],
             "response_format": {
                 "type": "video",
@@ -384,6 +401,7 @@ class GeminiMediaProvider:
             if block.get("data")
             else await self._download(client, request, str(block["uri"]))
         )
+        await self._forget(client, block["interaction_id"])
         return (
             content,
             "video/mp4",
@@ -394,6 +412,18 @@ class GeminiMediaProvider:
                 "references": len(images),
             },
         )
+
+    async def _forget(self, client: httpx.AsyncClient, interaction_id: Any) -> None:
+        """Delete a stored request at Google. The clip is here, so a failure is only logged."""
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", str(interaction_id or "")):
+            return
+        try:
+            answer = await client.delete(
+                f"{BASE_URL}/interactions/{interaction_id}", headers=self._headers(), timeout=30.0
+            )
+            answer.raise_for_status()
+        except httpx.HTTPError as exc:
+            LOGGER.warning("Google still stores video request %s: %s", interaction_id, exc)
 
     async def _download(self, client: httpx.AsyncClient, request: MediaRequest, uri: str) -> bytes:
         """Wait for a finished clip's file and fetch it. The clip is already paid for."""
