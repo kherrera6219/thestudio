@@ -155,6 +155,8 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     elif shot.get("narration"):
         # The narrator is added in post; the clip itself carries no speech.
         parts.append("No one speaks on screen; ambient sound only")
+    # One score runs under the whole film; music inside the clips would change at every cut.
+    parts.append("Sound: only what is heard in the scene. No music, no singing")
     feedback = str((shot.get("metadata") or {}).get("qc_feedback") or "").strip()
     if feedback:
         # Creative QC sent the last take back (build-out PR 8): say what to fix.
