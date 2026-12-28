@@ -10,3 +10,4 @@ export {
 export * from "./api/operations";
 export * from "./api/maintenance";
 export * from "./api/productions";
+export * from "./api/editing";

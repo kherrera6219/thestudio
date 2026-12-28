@@ -48,6 +48,51 @@ class ScriptResult:
     fact_check: dict[str, Any] | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class Rewrite:
+    """What the client wants changed, with the script it is about and its outline."""
+
+    wish: str = ""
+    last: list[Scene] = field(default_factory=list)
+    outline: list[episode.ChapterPlan] = field(default_factory=list)
+    acts: list[feature.ActPlan] = field(default_factory=list)
+
+    def context(self, chapter: str | None = None, act: str = "") -> list[str]:
+        """What the writer is told: the notes and the last script, or its part for a chapter."""
+        part = [
+            s for s in self.last if chapter is None or (s.chapter == chapter and s.act in {"", act})
+        ]
+        return sc.rewrite_context(self.wish, part)
+
+
+NEW_SCRIPT = Rewrite()
+
+
+def rewrite_of(wish: str, scenes: list[dict[str, Any]], record: Any) -> Rewrite:
+    """The rewrite of the stored script ``scenes``. ``record`` is its ``metadata.script``.
+
+    The chapters and acts stay as they are: the notes are about what happens in them.
+    """
+    if not wish.strip() or not scenes:
+        return Rewrite(wish=wish)
+    record = record if isinstance(record, dict) else {}
+
+    def parts(raw: Any) -> list[episode.ChapterPlan]:
+        return [
+            episode.ChapterPlan(str(p["title"]), str(p["summary"]), float(p["runtime_s"]))
+            for p in raw or []
+        ]
+
+    acts = [
+        feature.ActPlan(
+            str(a["title"]), str(a["summary"]), float(a["runtime_s"]), tuple(parts(a["sequences"]))
+        )
+        for a in record.get("acts") or []
+    ]
+    outline = [] if acts else parts(record.get("outline"))
+    return Rewrite(wish, parse_shot_plan(scenes), outline, acts)
+
+
 def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
     return [
         {
@@ -142,6 +187,7 @@ async def _draft_feature(
     acts: list[feature.ActPlan],
     notes: list[str],
     context: list[str] | None = None,
+    rewrite: Rewrite = NEW_SCRIPT,
 ) -> tuple[list[Scene], str, str]:
     """One draft of a whole feature, written sequence by sequence within each act."""
     raw_scenes: list[dict[str, Any]] = []
@@ -152,7 +198,11 @@ async def _draft_feature(
             raw, source, used = await _draft_raw(
                 episode.chapter_brief(brief, plan),
                 notes,
-                context=[*(context or []), *feature.sequence_context(acts, a_index, q_index)],
+                context=[
+                    *(context or []),
+                    *feature.sequence_context(acts, a_index, q_index),
+                    *rewrite.context(plan.title, act.title),
+                ],
             )
             sources.add(source)
             if used:
@@ -170,6 +220,7 @@ async def _draft_episode(
     outline: list[episode.ChapterPlan],
     notes: list[str],
     context: list[str] | None = None,
+    rewrite: Rewrite = NEW_SCRIPT,
 ) -> tuple[list[Scene], str, str]:
     """One draft of a whole episode, written chapter by chapter."""
     raw_scenes: list[dict[str, Any]] = []
@@ -179,7 +230,11 @@ async def _draft_episode(
         raw, source, used = await _draft_raw(
             episode.chapter_brief(brief, plan),
             notes,
-            context=[*(context or []), *episode.chapter_context(outline, index)],
+            context=[
+                *(context or []),
+                *episode.chapter_context(outline, index),
+                *rewrite.context(plan.title),
+            ],
         )
         sources.add(source)
         if used:
@@ -192,20 +247,23 @@ async def _draft_episode(
     return sc.fit_to_runtime(scenes, brief.target_runtime_s), source, models[0] if models else ""
 
 
-async def _review(brief: ProductionBrief, scenes: list[Scene]) -> sc.EditorReview:
+async def _review(brief: ProductionBrief, scenes: list[Scene], wish: str = "") -> sc.EditorReview:
     rules = sc.rule_notes(scenes, brief)
     parsed, used = await studio_intake._call_json(
         SCRIPT_EDITOR_AGENT_ID,
-        sc.build_editor_prompt(brief, scenes, rules),
+        sc.build_editor_prompt(brief, scenes, rules, wish=wish),
         "studio script review",
     )
     return sc.combine_review(rules, sc.parse_editor_response(parsed), used)
 
 
-def expected_calls(brief_dict: dict[str, Any], *, planned: bool) -> list[str]:
+def expected_calls(
+    brief_dict: dict[str, Any], *, planned: bool, outlined: bool = False
+) -> list[str]:
     """The model calls that a script takes when the first draft is approved.
 
-    ``planned``: the creative plan is there already. Chapters are added once they are known.
+    ``planned``: the creative plan is there already, and with ``outlined`` the chapters too.
+    Chapters are added once they are known.
     """
     brief, _issues = normalize_brief(brief_dict or {})
     narrated = sc.is_narrated(brief)
@@ -213,7 +271,9 @@ def expected_calls(brief_dict: dict[str, Any], *, planned: bool) -> list[str]:
     if not planned:
         calls += [progress.RESEARCH] if narrated else []
         calls.append(progress.PLAN_RIGHTS)
-    if feature.uses_acts(brief):
+    if outlined:
+        pass
+    elif feature.uses_acts(brief):
         calls.append(progress.ACTS)
     elif episode.uses_chapters(brief):
         calls.append(progress.CHAPTERS)
@@ -226,12 +286,15 @@ def _checks(brief: ProductionBrief) -> list[str]:
 
 
 async def write_script(
-    brief_dict: dict[str, Any], direction: dict[str, Any] | None = None
+    brief_dict: dict[str, Any],
+    direction: dict[str, Any] | None = None,
+    rewrite: Rewrite = NEW_SCRIPT,
 ) -> ScriptResult:
     """Draft, review and revise until the editor approves or revisions run out.
 
     ``direction`` is the creative plan from ``studio_direction.prepare``; the writer works
-    from it, and the Researcher checks a narrated script against its facts.
+    from it, and the Researcher checks a narrated script against its facts. ``rewrite``
+    holds the client's notes on the last script.
     """
     brief, _issues = normalize_brief(brief_dict or {})
     context = creative.writer_context(direction)
@@ -246,7 +309,9 @@ async def write_script(
     outline: list[episode.ChapterPlan] = []
     acts: list[feature.ActPlan] = []
     outline_source = ""
-    if feature.uses_acts(brief):
+    if rewrite.acts or rewrite.outline:
+        acts, outline, outline_source = rewrite.acts, rewrite.outline, "kept"
+    elif feature.uses_acts(brief):
         acts, outline_source = await _act_outline(brief, context)
     elif episode.uses_chapters(brief):
         outline, outline_source = await _outline(brief, context)
@@ -257,13 +322,19 @@ async def write_script(
         if drafts:
             progress.expect(*writing, *_checks(brief), rewriting=True)
         if acts:
-            scenes, source, writer_model = await _draft_feature(brief, acts, notes, context)
+            scenes, source, writer_model = await _draft_feature(
+                brief, acts, notes, context, rewrite
+            )
         elif outline:
-            scenes, source, writer_model = await _draft_episode(brief, outline, notes, context)
+            scenes, source, writer_model = await _draft_episode(
+                brief, outline, notes, context, rewrite
+            )
         else:
-            scenes, source, writer_model = await _draft(brief, notes, context)
+            scenes, source, writer_model = await _draft(
+                brief, notes, [*context, *rewrite.context()]
+            )
         drafts += 1
-        review = await _review(brief, scenes)
+        review = await _review(brief, scenes, rewrite.wish)
         if source != "fallback":
             checked = await studio_direction.fact_check(
                 brief, sc.script_text(scenes), (direction or {}).get("research")

@@ -46,8 +46,12 @@ async def _one_mode(
     request: Request, production_id: str, _: AuthContext = MUTATION_AUTH_DEP
 ) -> None:
     production = await call(request, sp.get_production, route_id(production_id, "production_id"))
-    if production is None:
-        return  # the route itself answers 404
+    if production is not None:  # else the route itself answers 404
+        check_mode(production)
+
+
+def check_mode(production: dict[str, Any]) -> None:
+    """409 when a sample production would get real work, or a real one sample work."""
     try:
         sample_mode.check_same_mode(sample_mode.is_sample(production.get("metadata")))
     except sample_mode.MixedModes as exc:

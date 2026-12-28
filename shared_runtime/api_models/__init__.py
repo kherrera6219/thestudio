@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from ..settings_report import SettingsReport
-from . import files, studio
+from . import editing, files, studio
 from . import operations as ops
 from . import productions as prod
 from .common import ErrorAnswer, ErrorInfo, RunStarted, StepStarted
@@ -48,6 +48,8 @@ ANSWERS: Final[dict[str, Any]] = {
     f"POST {_ONE}/lock-brief": prod.Production,
     f"POST {_ONE}/script": prod.ScriptOutcome,
     f"POST {_ONE}/approve-estimate": prod.Production,
+    f"POST {_ONE}/edit-shot": editing.ShotEdited,
+    f"POST {_ONE}/storyboard/generate": editing.StoryboardDrawn,
     f"POST {_ONE}/produce": RunStarted,
     f"GET {_ONE}/produce": prod.RunState,
     f"POST {_ONE}/stop": prod.StopAccepted,
@@ -103,6 +105,8 @@ STARTED: Final[frozenset[str]] = frozenset(
         f"POST {_ONE}/producer",
         f"POST {_ONE}/rights-review",
         f"POST {_ONE}/script",
+        f"POST {_ONE}/edit-shot",
+        f"POST {_ONE}/storyboard/generate",
         f"POST {_ONE}/changes",
         "POST /v1/studio/benchmark",
     }

@@ -147,6 +147,7 @@ class ScriptReport(TypedDict, total=False):
     ]
     brief_digest: str
     drafts: int
+    client_notes: Annotated[str, Field(description="What the last rewrite was asked to change.")]
     source: str
     writer_model: str | None
     review: ScriptReview

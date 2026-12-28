@@ -698,6 +698,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/productions/{production_id}/edit-shot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit Shot
+         * @description Change one shot before the filming: Legal reads it and the film is priced again.
+         */
+        post: operations["edit_shot_v1_productions__production_id__edit_shot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/productions/{production_id}/export": {
         parameters: {
             query?: never;
@@ -903,6 +923,26 @@ export interface paths {
          * @description Start nothing new on this production; what was already sent is still kept.
          */
         post: operations["stop_v1_productions__production_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/productions/{production_id}/storyboard/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draw Storyboard
+         * @description Draw the storyboard, one paid picture for each shot that has none yet.
+         */
+        post: operations["draw_storyboard_v1_productions__production_id__storyboard_generate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3830,6 +3870,18 @@ export interface components {
             /** Title */
             title?: string;
         };
+        /** ScriptBody */
+        ScriptBody: {
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Vault */
+            vault?: {
+                [key: string]: string;
+            };
+        };
         /**
          * ScriptOutcome
          * @description What the Story department made: a stored shot plan, or why there is none.
@@ -3839,6 +3891,8 @@ export interface components {
             acts?: components["schemas"]["ScriptAct"][];
             /** Brief Digest */
             brief_digest: string;
+            /** Client Notes */
+            client_notes?: string;
             cost_hold?: components["schemas"]["CostHold"] | null;
             /** Draft */
             draft?: unknown[];
@@ -3876,6 +3930,11 @@ export interface components {
             acts?: components["schemas"]["ScriptAct"][];
             /** Brief Digest */
             brief_digest?: string;
+            /**
+             * Client Notes
+             * @description What the last rewrite was asked to change.
+             */
+            client_notes?: string;
             /**
              * Draft
              * @description The scenes that were not taken over, when it is not ready.
@@ -4082,6 +4141,44 @@ export interface components {
             updated_at: string;
             /** Vfx */
             vfx: boolean;
+        };
+        /** ShotEditBody */
+        ShotEditBody: {
+            /** Camera */
+            camera?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Dialogue */
+            dialogue?: string | null;
+            /** Duration S */
+            duration_s?: number | null;
+            /** Narration */
+            narration?: string | null;
+            /** Shot Id */
+            shot_id: string;
+            /** Vault */
+            vault?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * ShotEdited
+         * @description The film's price and storyboard after one shot was changed.
+         */
+        ShotEdited: {
+            cost_hold: components["schemas"]["CostHold"] | null;
+            estimate: components["schemas"]["EstimateReport"];
+            /** Production Id */
+            production_id: string;
+            /** Shot Id */
+            shot_id: string;
+            /**
+             * Status
+             * @description `ready`, or `needs_approval` over the cap.
+             */
+            status: string;
+            /** Storyboard */
+            storyboard: components["schemas"]["StoryboardFrame"][];
         };
         /** ShotMetadata */
         ShotMetadata: {
@@ -4337,6 +4434,38 @@ export interface components {
             tone: string;
             /** Visual Style */
             visual_style: string;
+        };
+        /** StoryboardBody */
+        StoryboardBody: {
+            /**
+             * Redraw
+             * @default false
+             */
+            redraw: boolean;
+            /** Shot Ids */
+            shot_ids?: string[];
+            /** Vault */
+            vault?: {
+                [key: string]: string;
+            };
+        };
+        /** StoryboardDrawn */
+        StoryboardDrawn: {
+            /** Failed */
+            failed: {
+                [key: string]: unknown;
+            }[];
+            /** Generated */
+            generated: number;
+            /** Production Id */
+            production_id: string;
+            /**
+             * Remaining
+             * @description Shots without a picture.
+             */
+            remaining: number;
+            /** Storyboard */
+            storyboard: components["schemas"]["StoryboardFrame"][];
         };
         /** StoryboardFrame */
         StoryboardFrame: {
@@ -7029,6 +7158,84 @@ export interface operations {
             };
         };
     };
+    edit_shot_v1_productions__production_id__edit_shot_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotEditBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotEdited"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
     export_production_v1_productions__production_id__export_get: {
         parameters: {
             query?: never;
@@ -7712,7 +7919,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VaultBody"];
+                "application/json": components["schemas"]["ScriptBody"];
             };
         };
         responses: {
@@ -7860,6 +8067,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StopAccepted"];
+                };
+            };
+            /** @description Missing or invalid X-API-Key header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description API key lacks the required role for this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Any error, in the one format of the API. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    draw_storyboard_v1_productions__production_id__storyboard_generate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                Authorization?: string | null;
+                /** @description One value per action. Sent again within 24 hours with the same body, it gives the first answer (`Idempotency-Replayed: true`) and does nothing twice. */
+                "Idempotency-Key"?: string;
+                /** @description `respond-async`: do not wait. The step runs on in the studio, and the production (`running_job`, then `step_problem` or the result) says how it goes. */
+                Prefer?: string;
+            };
+            path: {
+                production_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryboardBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardDrawn"];
+                };
+            };
+            /** @description Started; it was not waited for (`Prefer: respond-async`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepStarted"];
                 };
             };
             /** @description Missing or invalid X-API-Key header. */

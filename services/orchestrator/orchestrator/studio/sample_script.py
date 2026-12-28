@@ -191,6 +191,9 @@ def _writer(prompt: str) -> dict[str, Any]:
     seconds = round(runtime / count, 3)
     names = [c["name"] for c in brief["characters"][:1]]
     narrated = brief["content_type"] in NARRATED_TYPES
+    # A rewrite shows that the notes arrived: they stand in the last shot.
+    noted = re.search(r"^CLIENT NOTES: (.+)$", prompt, re.MULTILINE)
+    wish = str(json.loads(noted[1])) if noted else ""
     shots = []
     for n in range(count):
         line = fit_words(_LINES[n % len(_LINES)], seconds)
@@ -210,6 +213,8 @@ def _writer(prompt: str) -> dict[str, Any]:
                 spoken: line,
             }
         )
+    if wish:
+        shots[-1]["description"] += f" Now with this change: {wish[:300]}"
     return {
         "scenes": [
             {"title": f"Scene {at // 2 + 1}", "shots": shots[at : at + 2]}
@@ -298,6 +303,7 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio script rights review": ("STUDIO-30-LEGAL", _legal),
     "studio prompt rights review": ("STUDIO-30-LEGAL", _legal),
     "studio change rights review": ("STUDIO-30-LEGAL", _legal),
+    "studio shot rights review": ("STUDIO-30-LEGAL", _legal),
     "studio creative plan": ("STUDIO-02-DIRECTOR", _creative_plan),
     "studio style guide": ("STUDIO-09-PRODUCTION-DESIGNER", _style_guide),
     "studio audience advice": ("STUDIO-38-AUDIENCE", _audience),

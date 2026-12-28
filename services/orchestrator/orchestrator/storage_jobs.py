@@ -54,6 +54,7 @@ STEP_KINDS: Final[tuple[str, ...]] = (
     "rights",
     "script",
     "storyboard",
+    "shot",
     "notes",
     "generate",
 )

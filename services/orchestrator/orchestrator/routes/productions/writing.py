@@ -7,12 +7,10 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ... import storage_assets, storage_shots, studio_direction, studio_intake, studio_writing
+from ... import storage_assets, storage_shots, studio_direction, studio_plan, studio_writing
 from ... import storage_productions as sp
 from ...auth import AuthContext
 from ...studio import activity, progress, rights
-from ...studio import script as sc
-from ...studio.direction import directed_brief
 from .._deps import MUTATION_AUTH_DEP
 from ._jobs import NO_WAIT_DEP, run_step
 from ._shared import ONE_MODE_DEP, call, route_id, with_vault
@@ -21,6 +19,8 @@ router = APIRouter()
 
 
 class ScriptRequest(BaseModel):
+    # For a rewrite: what to change in the script that is there.
+    notes: str = Field(default="", max_length=2000)
     # Provider keys for this call only; never stored.
     vault: dict[str, str] = Field(default_factory=dict)
 
@@ -48,6 +48,8 @@ async def write_script(
     - ``needs_approval``: the shot plan is stored, but its estimate passes the cap
       and production stays stopped until ``approve-estimate``.
     - ``ready``: the shot plan is stored and within the cap.
+
+    With ``notes`` the script that is there is changed as they say.
     """
     pid = route_id(production_id, "production_id")
     current = await call(request, sp.get_production, pid)
@@ -56,14 +58,20 @@ async def write_script(
     if current["status"] != "brief_locked":
         raise HTTPException(status_code=409, detail="the script is written after the brief locks")
     brief_dict = {"title": current["title"], **(current["brief"] or {})}
+    notes = payload.notes.strip()
+    # Without a script there is nothing to change yet; the notes still reach the writer.
+    scenes = await call(request, storage_shots.get_shot_plan, pid) if notes else []
+    script = (current.get("metadata") or {}).get("script")
+    rewrite = studio_writing.rewrite_of(notes, scenes, script)
 
     # Held like a shoot: two writers would pay twice, and a shoot must not start on a
     # shot plan that is about to be replaced.
     async def write() -> dict[str, Any]:
         with activity.for_production(pid):
-            return await _write_script(request, pid, payload, current, brief_dict)
+            return await _write_script(request, pid, payload, current, brief_dict, rewrite)
 
-    return await run_step(request, pid, "script", no_wait, write)
+    asked = {"notes": notes} if notes else None
+    return await run_step(request, pid, "script", no_wait, write, asked)
 
 
 def _stored_plan(current: dict[str, Any], digest: str) -> dict[str, Any] | None:
@@ -100,10 +108,13 @@ async def _write_script(
     payload: ScriptRequest,
     current: dict[str, Any],
     brief_dict: dict[str, Any],
+    rewrite: studio_writing.Rewrite,
 ) -> dict[str, Any]:
     planned = _stored_plan(current, rights.text_digest(brief_dict)) is not None
-    with progress.measured(*studio_writing.expected_calls(brief_dict, planned=planned)):
-        return await _plan_and_write(request, pid, payload, current, brief_dict)
+    outlined = bool(rewrite.outline or rewrite.acts)
+    calls = studio_writing.expected_calls(brief_dict, planned=planned, outlined=outlined)
+    with progress.measured(*calls):
+        return await _plan_and_write(request, pid, payload, current, brief_dict, rewrite)
 
 
 async def _plan_and_write(
@@ -112,11 +123,12 @@ async def _plan_and_write(
     payload: ScriptRequest,
     current: dict[str, Any],
     brief_dict: dict[str, Any],
+    rewrite: studio_writing.Rewrite,
 ) -> dict[str, Any]:
     direction = await _creative_plan(request, pid, payload, current, brief_dict)
     with activity.saying("writing the script"):
         result = await with_vault(
-            payload.vault, lambda: studio_writing.write_script(brief_dict, direction)
+            payload.vault, lambda: studio_writing.write_script(brief_dict, direction, rewrite)
         )
     record: dict[str, Any] = {
         "brief_digest": direction["brief_digest"],
@@ -126,6 +138,8 @@ async def _plan_and_write(
         "review": result.review.to_dict(),
         "history": result.history,
     }
+    if rewrite.wish:
+        record["client_notes"] = rewrite.wish
     if result.outline:
         record["outline"] = result.outline
         record["outline_source"] = result.outline_source
@@ -153,30 +167,12 @@ async def _plan_and_write(
         return {"production_id": pid, **record}
 
     plan = await call(request, storage_shots.replace_shot_plan, pid, result.raw_scenes)
-    brief = directed_brief({**current, "metadata": {"direction": direction}})
-    estimate = sc.reestimate(result.scenes, brief, studio_intake.studio_rates())
-    cap = current.get("cost_cap_usd")
-    hold = None
-    if sc.over_cap(estimate.total_usd, cap):
-        hold = {"estimate_usd": estimate.total_usd, "cost_cap_usd": cap}
-    record["status"] = "needs_approval" if hold else "ready"
-    record["storyboard"] = sc.storyboard_frames(result.scenes, brief)
-    record["estimate"] = {
-        "basis": "shot_list",
-        "total_usd": estimate.total_usd,
-        "lines": estimate.lines,
-        "shots": estimate.shots,
-        "runtime_s": estimate.runtime_s,
+    production = {
+        **current,
+        "metadata": {**(current.get("metadata") or {}), "direction": direction},
     }
-    await call(
-        request,
-        sp.record_script_outcome,
-        pid,
-        estimate_usd=estimate.total_usd,
-        metadata={"script": record},
-        hold=hold,
-    )
-    return {"production_id": pid, **record, "plan": plan, "cost_hold": hold}
+    stored = await call(request, studio_plan.settle, production, result.scenes, record)
+    return {"production_id": pid, **stored, "plan": plan}
 
 
 @router.post("/internal/productions/{production_id}/approve-estimate")

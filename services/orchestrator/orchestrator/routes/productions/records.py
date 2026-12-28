@@ -17,6 +17,7 @@ from ... import (
     storage_shots,
     storage_takes,
     studio_deletion,
+    studio_plan,
 )
 from ... import storage_productions as sp
 from ...auth import AuthContext
@@ -24,8 +25,9 @@ from ...studio import activity, progress
 from ...studio import production_records as pr
 from ...studio.roster import STUDIO_ROSTER
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
-from ._jobs import asked_of, step_problem
-from ._shared import call, route_id
+from ._jobs import asked_of, run_step, step_problem
+from ._shared import call, check_mode, route_id, with_vault
+from .boards import answered
 from .briefing import brief_review
 
 router = APIRouter()
@@ -64,6 +66,8 @@ class ProductionPatch(BaseModel):
 
 class ShotPlanRequest(BaseModel):
     scenes: list[dict[str, Any]] = Field(min_length=1)
+    # Provider keys for the rights check of a locked production; never stored.
+    vault: dict[str, str] = Field(default_factory=dict)
 
 
 class AssetCreate(BaseModel):
@@ -301,12 +305,26 @@ async def put_shot_plan(
     payload: ShotPlanRequest,
     _: AuthContext = MUTATION_AUTH_DEP,
 ) -> dict[str, Any]:
+    """Replace the shots. Once the brief is locked they need a rights check and a new price."""
     pid = route_id(production_id, "production_id")
     try:
         pr.parse_shot_plan(payload.scenes)
     except pr.ProductionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return await call(request, storage_shots.replace_shot_plan, pid, payload.scenes)
+    current = await call(request, sp.get_production, pid)
+    if current is None or current["status"] != "brief_locked":
+        return await call(request, storage_shots.replace_shot_plan, pid, payload.scenes)
+    check_mode(current)
+    settings = request.app.state.settings
+
+    async def replace() -> dict[str, Any]:
+        with activity.for_production(pid):
+            return await with_vault(
+                payload.vault, lambda: studio_plan.replace_plan(settings, pid, payload.scenes)
+            )
+
+    stored: dict[str, Any] = await answered(run_step(request, pid, "shot", False, replace))
+    return stored
 
 
 @router.get("/internal/productions/{production_id}/assets")

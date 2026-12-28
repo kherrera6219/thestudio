@@ -171,7 +171,7 @@ export type StudioSpend = ApiSchemas["Spend"];
 
 export type StudioProviders = ApiSchemas["Providers"];
 
-function productionPath(productionId: string, suffix = ""): string {
+export function productionPath(productionId: string, suffix = ""): string {
   return missionApiUrl(`/v1/productions/${encodeURIComponent(productionId)}${suffix}`);
 }
 
@@ -179,7 +179,7 @@ function productionPath(productionId: string, suffix = ""): string {
 /** The studio took a slow step on. It goes on when the page is closed; the production shows how it goes. */
 export type StudioStepStarted = ApiSchemas["StepStarted"];
 
-function startStep(productionId: string, suffix: string, body: unknown): Promise<StudioStepStarted> {
+export function startStep(productionId: string, suffix: string, body: unknown): Promise<StudioStepStarted> {
   return fetchJson<StudioStepStarted>(productionPath(productionId, suffix), {
     method: "POST",
     body: JSON.stringify(body),
@@ -221,8 +221,9 @@ export async function lockStudioBrief(
   }, 30_000);
 }
 
-export async function writeStudioScript(productionId: string): Promise<StudioStepStarted> {
-  return startStep(productionId, "/script", {});
+/** With `notes` the script that is there is changed as they say; without, a new one is written. */
+export async function writeStudioScript(productionId: string, notes = ""): Promise<StudioStepStarted> {
+  return startStep(productionId, "/script", notes ? { notes } : {});
 }
 
 export async function approveStudioEstimate(productionId: string, costCapUsd: number): Promise<StudioProduction> {

@@ -7992,6 +7992,10 @@
             "title": "Brief Digest",
             "type": "string"
           },
+          "client_notes": {
+            "title": "Client Notes",
+            "type": "string"
+          },
           "cost_hold": {
             "anyOf": [
               {
@@ -8102,6 +8106,11 @@
             "title": "Brief Digest",
             "type": "string"
           },
+          "client_notes": {
+            "description": "What the last rewrite was asked to change.",
+            "title": "Client Notes",
+            "type": "string"
+          },
           "draft": {
             "description": "The scenes that were not taken over, when it is not ready.",
             "items": {},
@@ -8175,6 +8184,12 @@
       },
       "ScriptRequest": {
         "properties": {
+          "notes": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Notes",
+            "type": "string"
+          },
           "vault": {
             "additionalProperties": {
               "type": "string"
@@ -8698,6 +8713,137 @@
         "title": "Shot",
         "type": "object"
       },
+      "ShotEdit": {
+        "properties": {
+          "camera": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 3000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "dialogue": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dialogue"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 60.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "narration": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Narration"
+          },
+          "shot_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Vault",
+            "type": "object"
+          }
+        },
+        "required": [
+          "shot_id"
+        ],
+        "title": "ShotEdit",
+        "type": "object"
+      },
+      "ShotEdited": {
+        "description": "The film's price and storyboard after one shot was changed.",
+        "properties": {
+          "cost_hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/EstimateReport"
+          },
+          "production_id": {
+            "title": "Production Id",
+            "type": "string"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "status": {
+            "description": "`ready`, or `needs_approval` over the cap.",
+            "title": "Status",
+            "type": "string"
+          },
+          "storyboard": {
+            "items": {
+              "$ref": "#/components/schemas/StoryboardFrame"
+            },
+            "title": "Storyboard",
+            "type": "array"
+          }
+        },
+        "required": [
+          "production_id",
+          "shot_id",
+          "status",
+          "estimate",
+          "storyboard",
+          "cost_hold"
+        ],
+        "title": "ShotEdited",
+        "type": "object"
+      },
       "ShotMetadata": {
         "properties": {
           "left_out": {
@@ -8741,6 +8887,13 @@
             "minItems": 1,
             "title": "Scenes",
             "type": "array"
+          },
+          "vault": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Vault",
+            "type": "object"
           }
         },
         "required": [
@@ -9419,6 +9572,47 @@
         "title": "StoryBible",
         "type": "object"
       },
+      "StoryboardDrawn": {
+        "properties": {
+          "failed": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "integer"
+          },
+          "production_id": {
+            "title": "Production Id",
+            "type": "string"
+          },
+          "remaining": {
+            "description": "Shots without a picture.",
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "storyboard": {
+            "items": {
+              "$ref": "#/components/schemas/StoryboardFrame"
+            },
+            "title": "Storyboard",
+            "type": "array"
+          }
+        },
+        "required": [
+          "production_id",
+          "generated",
+          "remaining",
+          "failed",
+          "storyboard"
+        ],
+        "title": "StoryboardDrawn",
+        "type": "object"
+      },
       "StoryboardFrame": {
         "properties": {
           "asset_id": {
@@ -9456,6 +9650,19 @@
             "minimum": 1.0,
             "title": "Limit",
             "type": "integer"
+          },
+          "redraw": {
+            "default": false,
+            "title": "Redraw",
+            "type": "boolean"
+          },
+          "shot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Shot Ids",
+            "type": "array"
           },
           "vault": {
             "additionalProperties": {
@@ -13001,6 +13208,103 @@
         "summary": "Delete Production For Good"
       }
     },
+    "/internal/productions/{production_id}/edit-shot": {
+      "post": {
+        "description": "Change one shot of the script. Legal reads the new words and the film is priced again.\n\nOver the cap the production waits for ``approve-estimate``, as after a new script.",
+        "operationId": "edit_shot_internal_productions__production_id__edit_shot_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "production_id",
+            "required": true,
+            "schema": {
+              "title": "Production Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Prefer",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotEdited"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorAnswer"
+                }
+              }
+            },
+            "description": "Any error, in the one format of the API."
+          }
+        },
+        "summary": "Edit Shot"
+      }
+    },
     "/internal/productions/{production_id}/estimate": {
       "get": {
         "operationId": "get_estimate_internal_productions__production_id__estimate_get",
@@ -14138,7 +14442,7 @@
     },
     "/internal/productions/{production_id}/script": {
       "post": {
-        "description": "The Story department writes and reviews the script for a locked brief.\n\nThe outcome is one of:\n\n- ``needs_revision``: the Script Editor did not approve; the plan is unchanged.\n- ``rights_blocked``: Legal flagged the script; the plan is unchanged.\n- ``needs_approval``: the shot plan is stored, but its estimate passes the cap\n  and production stays stopped until ``approve-estimate``.\n- ``ready``: the shot plan is stored and within the cap.",
+        "description": "The Story department writes and reviews the script for a locked brief.\n\nThe outcome is one of:\n\n- ``needs_revision``: the Script Editor did not approve; the plan is unchanged.\n- ``rights_blocked``: Legal flagged the script; the plan is unchanged.\n- ``needs_approval``: the shot plan is stored, but its estimate passes the cap\n  and production stays stopped until ``approve-estimate``.\n- ``ready``: the shot plan is stored and within the cap.\n\nWith ``notes`` the script that is there is changed as they say.",
         "operationId": "write_script_internal_productions__production_id__script_post",
         "parameters": [
           {
@@ -14379,6 +14683,7 @@
     },
     "/internal/productions/{production_id}/shot-plan": {
       "put": {
+        "description": "Replace the shots. Once the brief is locked they need a rights check and a new price.",
         "operationId": "put_shot_plan_internal_productions__production_id__shot_plan_put",
         "parameters": [
           {
@@ -14813,11 +15118,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Generate Storyboard Internal Productions  Production Id  Storyboard Generate Post"
+                  "$ref": "#/components/schemas/StoryboardDrawn"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepStarted"
+                }
+              }
+            },
+            "description": "Started; it was not waited for (`Prefer: respond-async`)."
           },
           "422": {
             "content": {

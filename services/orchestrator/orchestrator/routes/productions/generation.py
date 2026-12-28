@@ -42,6 +42,10 @@ class GenerateRequest(BaseModel):
 
 class StoryboardRequest(BaseModel):
     limit: int = Field(default=50, ge=1, le=500)
+    # Only these shots; leave it out for every shot that has no frame yet.
+    shot_ids: list[str] = Field(default_factory=list, max_length=500)
+    # Draw the frames of ``shot_ids`` again although they are there.
+    redraw: bool = False
     vault: dict[str, str] = Field(default_factory=dict)
 
 
@@ -170,6 +174,10 @@ async def generate_storyboard(
     frames = [dict(f) for f in script.get("storyboard") or [] if isinstance(f, dict)]
     if not frames:
         raise HTTPException(status_code=409, detail="write the script before the storyboard")
+    if payload.redraw and not payload.shot_ids:
+        raise HTTPException(status_code=400, detail="say which shots to draw again")
+    if set(payload.shot_ids) - {str(f.get("shot_id")) for f in frames}:
+        raise HTTPException(status_code=404, detail="shot not found in this production")
     return await run_step(
         request,
         pid,
@@ -224,8 +232,11 @@ async def _make_storyboard_frames(
     Frames that failed in an earlier call are tried again.
     """
     made = 0
+    chosen = set(payload.shot_ids)
     for frame in frames:
-        if frame.get("status") == "generated":
+        if chosen and str(frame["shot_id"]) not in chosen:
+            continue
+        if frame.get("status") == "generated" and not payload.redraw:
             continue
         if made >= payload.limit:
             break
@@ -240,7 +251,8 @@ async def _make_storyboard_frames(
                 shot_id=str(frame["shot_id"]),
             )
         except HTTPException as exc:
-            frame["status"] = "failed"
+            if frame.get("status") != "generated":  # one that is drawn again stays as it was
+                frame["status"] = "failed"
             frame["error"] = exc.detail
             failures.append({"shot_id": frame["shot_id"], "status": exc.status_code})
             blocked = isinstance(exc.detail, dict) and exc.detail.get("status") != "over_cap"

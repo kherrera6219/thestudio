@@ -63,6 +63,7 @@ GATEWAY: dict[str, str] = {
         POST {P}/script   POST {P}/approve-estimate   POST {P}/changes   POST {P}/apply-changes
         POST {P}/produce   POST {P}/stop   POST {P}/review   POST {P}/acts/{{act}}/review
         POST {P}/cleanup   POST /v1/studio/benchmark
+        POST {P}/edit-shot   POST {P}/storyboard/generate
         POST /v1/studio/benchmark/stop
         DELETE {P}   POST {P}/restore   POST {P}/delete-for-good
         POST /v1/audit/key-changes
@@ -101,6 +102,7 @@ ORCHESTRATOR: dict[str, str] = {
         POST {Q}/approve-estimate   POST {Q}/generate   POST {Q}/storyboard/generate
         POST {Q}/shoot   POST {Q}/qc   POST {Q}/produce   POST {Q}/stop   POST {Q}/render
         POST {Q}/review   POST {Q}/changes   POST {Q}/apply-changes
+        POST {Q}/edit-shot
         POST {Q}/acts/{{act}}/review   POST {Q}/cleanup   POST /internal/studio/benchmark
         POST /internal/studio/benchmark/stop
         POST {Q}/trash   POST {Q}/restore   POST {Q}/delete-for-good
@@ -218,6 +220,7 @@ BODIES: dict[str, Any] = {
     f"{P}/producer": {"message": "hi"},
     f"{P}/lock-brief": {"cost_cap_usd": 5},
     f"{P}/approve-estimate": {"cost_cap_usd": 5},
+    f"{P}/edit-shot": {"shot_id": "s1"},
     f"{P}/apply-changes": {"plan_id": "c1"},
     f"{P}/review": {"decision": "approve"},
     f"{P}/acts/{{act}}/review": {"decision": "approve"},

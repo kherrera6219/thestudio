@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from . import storage_rows
 from .settings import Settings
 from .storage_core import _json_to_dict, get_connection
 from .studio import production_records as pr
+
+MAX_REVISIONS = 10
 
 
 def replace_shot_plan(
@@ -54,6 +57,67 @@ def replace_shot_plan(
         "runtime_s": round(sum(shot.duration_s for scene in scenes for shot in scene.shots), 3),
         "warnings": pr.plan_warnings(scenes, current.get("target_runtime_s")),
     }
+
+
+def write_shot_fields(
+    cur: Any, production_id: str, sid: str, fields: Mapping[str, Any], at: str
+) -> None:
+    """Write a shot's new text and length, and keep what it said before."""
+    shot_id = pr.scoped_id(production_id, sid)
+    cur.execute(
+        """
+        SELECT description, duration_s, camera, dialogue, metadata_json
+        FROM production_shots WHERE production_id = %s AND shot_id = %s FOR UPDATE
+        """,
+        (production_id, shot_id),
+    )
+    row = cur.fetchone()
+    if not row:
+        raise LookupError(f"shot {sid} not found in this production")
+    meta = row[4] or {}
+    before = {
+        "description": row[0],
+        "duration_s": float(row[1] or 0),
+        "camera": row[2] or "",
+        "dialogue": row[3] or "",
+        "narration": str(meta.get("narration") or ""),
+    }
+    revision = {"at": at, "before": {key: before[key] for key in fields}}
+    patch: dict[str, Any] = {
+        "revisions": [*(meta.get("revisions") or []), revision][-MAX_REVISIONS:]
+    }
+    if "narration" in fields:
+        patch["narration"] = fields["narration"]
+    cur.execute(
+        """
+        UPDATE production_shots SET
+            description = COALESCE(%s, description),
+            duration_s = COALESCE(%s, duration_s),
+            camera = COALESCE(%s, camera),
+            dialogue = COALESCE(%s, dialogue),
+            metadata_json = metadata_json || %s::jsonb,
+            updated_at = NOW()
+        WHERE shot_id = %s
+        """,
+        (
+            fields.get("description"),
+            fields.get("duration_s"),
+            fields.get("camera"),
+            fields.get("dialogue"),
+            json.dumps(patch),
+            shot_id,
+        ),
+    )
+
+
+def edit_planned_shot(
+    settings: Settings, production_id: str, shot_plan_id: str, fields: Mapping[str, Any], at: str
+) -> None:
+    """Change one shot of a plan that is not filmed yet; its files and takes stay with it."""
+    with get_connection() as conn, conn.cursor() as cur:
+        current = storage_rows.lock_production(cur, production_id)
+        pr.check_plan_editable(current["status"])
+        write_shot_fields(cur, production_id, shot_plan_id, fields, at)
 
 
 def get_shot_plan(settings: Settings, production_id: str) -> list[dict[str, Any]]:

@@ -16,7 +16,7 @@ from shared_runtime.reference import ReferenceMiddleware
 from shared_runtime.version import VERSION
 
 from . import auth, caller, health, http_middleware, openapi_schema, settings
-from .routers import audit, maintenance, operations, productions, stream
+from .routers import audit, editing, maintenance, operations, productions, stream
 from .routers.system import build_system_router
 from .tracing import configure_tracing
 
@@ -101,6 +101,7 @@ app.include_router(stream.router)
 for router in (
     operations.router,
     productions.router,
+    editing.router,
     maintenance.router,
     audit.router,
 ):

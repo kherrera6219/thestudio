@@ -575,3 +575,49 @@ input.cleanup-days {
     max-height: 80vh;
   }
 }
+
+/* The film as pictures, before it is filmed. */
+.storyboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.storyboard > li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.storyboard figure,
+.storyboard p {
+  margin: 0;
+}
+
+.storyboard p {
+  overflow-wrap: anywhere;
+}
+
+.storyboard img,
+.storyboard-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--bg-elevated);
+  color: var(--ink-muted);
+}
+
+.shot-form {
+  display: grid;
+  gap: 8px;
+}
+
+.shot-form textarea,
+.script-notes textarea {
+  width: 100%;
+}

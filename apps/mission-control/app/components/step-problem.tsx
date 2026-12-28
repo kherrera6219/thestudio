@@ -8,6 +8,8 @@ const STOPPED: Record<string, string> = {
   producer: "The Producer stopped, as you asked. Send your message again when you are ready.",
   rights: "The rights check was not finished. Run it again when you are ready.",
   script: "The unfinished script was not kept. Write it again when you are ready.",
+  storyboard: "The pictures that were drawn are kept. Draw the rest when you are ready.",
+  shot: "The change was not kept. Save it again when you are ready.",
   notes: "Your notes were not read to the end. Carry on when you are ready.",
 };
 

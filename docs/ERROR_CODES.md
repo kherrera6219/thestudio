@@ -160,11 +160,11 @@ from shared_runtime.errors import FactoryError, ErrorCategory, ErrorSeverity
 
 raise FactoryError(
     category=ErrorCategory.INTEGRITY,
-    code_number=1,                      # → FACTORY-INTEGRITY-001
+    code_number=1,  # → FACTORY-INTEGRITY-001
     component="ArtifactStore",
     operation="LoadArtifact",
     user_message="A file failed its integrity check.",
-    developer_message="sha256 mismatch: expected … got …",   # sanitised, no secrets
+    developer_message="sha256 mismatch: expected … got …",  # sanitised, no secrets
     recovery_action="Restore a trusted backup or import a verified copy.",
     severity=ErrorSeverity.CRITICAL,
 )

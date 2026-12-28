@@ -32,6 +32,7 @@ import { ShotBoard } from "./shot-board";
 import { CostPanel, CreativeRecordPanel, KeepOrDeletePanel, RunPanel, StatusSheetPanel } from "./side-panels";
 import { situationOf } from "./situation";
 import { StageBar } from "./stage-bar";
+import { Storyboard } from "./storyboard";
 import { stepOf, useProduction, type ProductionState } from "./use-production";
 
 type Act = (label: string, work: () => Promise<unknown>) => void;
@@ -168,7 +169,7 @@ function Making({ state, production, act, busy, starting }: PartProps & { starti
           situation={situationOf(production, run, starting)}
           cap={state.cap}
           onCapChange={state.setCap}
-          onScript={() => act("script", () => writeStudioScript(productionId))}
+          onScript={(notes) => act("script", () => writeStudioScript(productionId, notes))}
           onApprove={(capUsd) => act("approve", () => approveStudioEstimate(productionId, capUsd))}
           onProduce={(redoReferences = [], filmWithout = [], usePictures = []) =>
             act("produce", async () => {
@@ -178,6 +179,7 @@ function Making({ state, production, act, busy, starting }: PartProps & { starti
           }
           onStop={state.reload}
         />
+        <Storyboard production={production} busy={busy} act={act} />
         <ShotBoard
           productionId={productionId}
           title={production.title}
