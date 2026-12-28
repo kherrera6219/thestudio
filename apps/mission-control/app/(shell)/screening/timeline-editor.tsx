@@ -18,6 +18,8 @@ import { canMove, filmLength, move, TRANSITIONS, trim } from "../../lib/timeline
 import { TimelinePreview } from "./timeline-preview";
 
 const POLL_MS = 3_000;
+const EDIT_WORDS =
+  "Change the order, the lengths and how the shots follow each other. Nothing is filmed again, so a new cut costs nothing.";
 const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
 /** Wait until nothing works on the film any more; the problem when it could not be cut. */
@@ -103,7 +105,7 @@ export function TimelineEditor({
   return (
     <Panel
       title="Edit the cut"
-      description="Change the order, the lengths and how the shots follow each other. Nothing is filmed again, so a new cut costs nothing."
+      description={editable ? EDIT_WORDS : "The cut of a film that is delivered or stopped stays as it is."}
     >
       <ol className="timeline-rows" aria-label="Shots of the cut">
         {rows.map((row, index) => (
@@ -122,11 +124,7 @@ export function TimelineEditor({
         <MusicFields level={level} duck={duck} locked={locked} onLevel={setLevel} onDuck={setDuck} />
       )}
       <Length rows={rows} before={timeline.items} warnings={touched ? [] : timeline.warnings} />
-      {error && (
-        <SystemMessage tone="critical" title="The new cut did not work">
-          {error}
-        </SystemMessage>
-      )}
+      <CutProblem error={error} />
       <div className="inline-actions">
         <button type="button" className="primary-button" disabled={locked || !touched} onClick={() => void cut(rows)}>
           {cutting ? "Cutting the film..." : "Cut the film again (free)"}
@@ -153,7 +151,6 @@ export function TimelineEditor({
         <ExportForEditors productionId={productionId} title={title} />
       </div>
       {previewing && <TimelinePreview productionId={productionId} rows={rows} />}
-      {!editable && <p className="muted">The cut of a film that is delivered or stopped stays as it is.</p>}
     </Panel>
   );
 }
@@ -182,6 +179,14 @@ function Length({
       )}
     </>
   );
+}
+
+function CutProblem({ error }: { error: string | null }) {
+  return error ? (
+    <SystemMessage tone="critical" title="The new cut did not work">
+      {error}
+    </SystemMessage>
+  ) : null;
 }
 
 function Row({
