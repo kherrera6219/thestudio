@@ -4,7 +4,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackupMirror, copiesToKeep, type MirrorOptions } from "./backup-mirror";
 
@@ -69,6 +69,9 @@ async function chosen(over: Partial<MirrorOptions> = {}): Promise<BackupMirror> 
   await made.copyNow();
   return made;
 }
+
+// These write and read real files, and Windows checks every new one for viruses.
+vi.setConfig({ testTimeout: 20_000 });
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "second-copy-"));
@@ -233,8 +236,7 @@ describe("what stays and what goes", () => {
     now += 30 * DAY;
     await second.copyNow();
     expect((await second.status()).copies).toBe(7 + 8 + 1);
-    // Windows checks every new file for viruses.
-  }, 20_000);
+  });
 
   it("deletes no media while a backup there can't be read", async () => {
     for (let day = 0; day < 100; day += 20) backup(day, [`clip ${day}`]);

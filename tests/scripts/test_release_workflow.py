@@ -133,6 +133,7 @@ class World:
         (self.folder / f"{installer.name}.sha256").write_bytes(
             f"{digest}  {installer.name}\r\n".encode()
         )
+        (self.folder / f"release-evidence-{version}.json").write_text("{}", encoding="utf-8")
         if notice:
             (self.folder / "update.json").write_text("{}", encoding="utf-8")
 
@@ -179,6 +180,7 @@ def test_a_release_becomes_visible_only_after_everything_else(world) -> None:
     steps = [n for n, call in enumerate(world.calls) if call.startswith("gh release")]
     create, edit = (world.calls[n] for n in steps)
     assert "--draft " in create and "--prerelease=false" in create and "update.json" in create
+    assert "release-evidence-2.5.0.json" in create
     assert "--draft=false" in edit and "--latest=true" in edit
     latest = [
         n for n, call in enumerate(world.calls) if "create --tag" in call and ":latest " in call

@@ -11,6 +11,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Proof with every release (2026-12-27)
+
+- **Each release says what proves it:** `release-evidence-<version>.json` names, for each control, the checks that passed in that very run, and the fingerprint of every file and image. A missing or failed check stops the release. It replaces evidence that was written about theFactory.
+- New page [OUTSIDE_PROOF.md](docs/OUTSIDE_PROOF.md): what only a real PC, a paid film or another person can show, how to do it, and a record of the results.
+- The production overlay says plainly that a studio for several people is not supported yet.
+
 ### Tidier code behind the studio (2026-12-26)
 
 Nothing changes on the screens, in the API or in saved data.

@@ -41,7 +41,9 @@ def _check_files(decided: Plan, folder: Path) -> list[str]:
     """The files of the release: exactly those, and the installer is the one that was tested."""
     installer = folder / f"theStudio-Console-Setup-{decided.version}.exe"
     checksum = folder / f"{installer.name}.sha256"
-    expected = {installer.name, checksum.name} | ({"update.json"} if decided.newest else set())
+    expected = {installer.name, checksum.name, f"release-evidence-{decided.version}.json"}
+    if decided.newest:
+        expected.add("update.json")
     found = {path.name for path in folder.iterdir()}
     if found != expected:
         raise PublishError(f"expected {sorted(expected)}, found {sorted(found)}")

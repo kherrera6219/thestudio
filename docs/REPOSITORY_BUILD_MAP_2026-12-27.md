@@ -1,8 +1,8 @@
 # Repository Build Map
 
 Document version: 2026.12.27
-Generated at: 2026-12-27T02:24:47+00:00
-Repository root: `p8`
+Generated at: 2026-12-27T02:36:31+00:00
+Repository root: `p9`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
 
@@ -14,13 +14,13 @@ This map is generated from the current filesystem so it can be reproduced and re
 
 ## Summary
 
-- Directories included: `112`
-- Files included: `1159`
+- Directories included: `113`
+- Files included: `1161`
 
 ## Tree
 
 ```text
-p8
+p9
 ├── .github
 │   ├── ISSUE_TEMPLATE
 │   │   ├── bug_report.md
@@ -456,7 +456,6 @@ p8
 │       ├── proxy.ts
 │       ├── README.md
 │       ├── tsconfig.json
-│       ├── tsconfig.tsbuildinfo
 │       └── vitest.config.mts
 ├── assets
 │   └── design-tokens
@@ -589,13 +588,13 @@ p8
 │   ├── OBSERVABILITY_STACK.md
 │   ├── OPERATIONS_RUNBOOK.md
 │   ├── ORCHESTRATOR_MAIN.md
+│   ├── OUTSIDE_PROOF.md
 │   ├── PRIVACY_POLICY.md
 │   ├── PRODUCTION_STANDARDS_REFERENCES.md
 │   ├── PROMPT_REGISTRY_AND_ASSETS.md
 │   ├── PROTOCOL_ENVELOPES.md
 │   ├── README.md
 │   ├── RELEASE_TRUST_PROMOTION_GATE.md
-│   ├── REPOSITORY_BUILD_MAP_2026-12-27.md
 │   ├── ROUTES_REFERENCE.md
 │   ├── SCHEMA_REGISTRY_AND_VERSIONING.md
 │   ├── SECURITY_ALERT_REMEDIATION.md
@@ -654,6 +653,7 @@ p8
 │   ├── prune_audit_tables.py
 │   ├── publish_release.py
 │   ├── qualification_gate_summary.py
+│   ├── release_evidence.py
 │   ├── release_plan.py
 │   ├── reliability_qualification.ps1
 │   ├── reliability_qualification.py
@@ -1082,6 +1082,8 @@ p8
 │   │   ├── test_prompt_registry_evals.py
 │   │   └── test_safety_evals.py
 │   ├── fixtures
+│   │   ├── backups
+│   │   │   └── studio-2.4.0.json
 │   │   ├── extractors
 │   │   │   ├── java_sample.java
 │   │   │   ├── javascript_sample.js
@@ -1122,6 +1124,7 @@ p8
 │   │   ├── test_production_review_audit.py
 │   │   ├── test_promotion_gate.py
 │   │   ├── test_qualification_gate_summary.py
+│   │   ├── test_release_evidence.py
 │   │   ├── test_release_workflow.py
 │   │   ├── test_reliability_qualification.py
 │   │   ├── test_speed_test.py

@@ -118,7 +118,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-5.01 | [Operations Runbook](OPERATIONS_RUNBOOK.md) | 2.8 | 2026-12-26 | Canonical |
 | TS-5.02 | [Deployment, Backup & Disaster Recovery Playbook](DEPLOYMENT_DR_PLAYBOOK.md) | 2.6 | 2026-12-26 | Canonical |
 | TS-5.03 | [Observability Stack](OBSERVABILITY_STACK.md) | 2.7 | 2026-12-26 | Canonical |
-| TS-5.04 | [Compose Environment Profiles](COMPOSE_ENVIRONMENT_PROFILES.md) | 2.5 | 2026-12-26 | Canonical |
+| TS-5.04 | [Compose Environment Profiles](COMPOSE_ENVIRONMENT_PROFILES.md) | 2.6 | 2026-12-27 | Canonical |
 | TS-5.05 | [Object store: MinIO → SeaweedFS](OBJECT_STORE_MIGRATION.md) | 2.3 | 2026-12-26 | Implemented (compose default); local data migration is an operator step |
 | TS-5.06 | [Disaster Recovery Validation Runbook](runbooks/dr_validation_runbook.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-5.07 | [Incident Runbook: Object Storage](runbooks/optional_data_plane_incident_runbook.md) | 2.3 | 2026-12-26 | Canonical |
@@ -140,7 +140,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-6.07 | [Diagram Standards](DIAGRAM_STANDARDS.md) | 2.0 | 2026-12-21 | Canonical |
 | TS-6.08 | [Definition of Done — theStudio](codex/DEFINITION_OF_DONE.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-6.09 | [PR Review Checklist — theStudio](codex/REVIEW_CHECKLIST.md) | 2.0 | 2026-12-21 | Canonical |
-| TS-6.10 | [Release Trust and Promotion Gate](RELEASE_TRUST_PROMOTION_GATE.md) | 2.3 | 2026-12-26 | Canonical |
+| TS-6.10 | [Release Trust and Promotion Gate](RELEASE_TRUST_PROMOTION_GATE.md) | 2.4 | 2026-12-27 | Canonical |
 | TS-6.11 | [Model Promotion Governance](MODEL_PROMOTION_GOVERNANCE.md) | 2.2 | 2026-12-26 | Canonical |
 
 ### 7. Security and compliance
@@ -151,9 +151,10 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-7.02 | [Security and Compliance Controls](SECURITY_COMPLIANCE_MODULE.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-7.03 | [ADR - Security Model: API Keys vs JWT/OIDC (2026-03-04)](ADR_SECURITY_MODEL_API_KEY_VS_OIDC_2026-03-04.md) | 2.0 | 2026-12-21 | Accepted |
 | TS-7.04 | [Data Classification Policy](DATA_CLASSIFICATION_POLICY.md) | 2.2 | 2026-12-26 | Canonical |
-| TS-7.05 | [Compliance Evidence Mapping](COMPLIANCE_EVIDENCE_MAPPING.md) | 2.2 | 2026-12-26 | Canonical |
+| TS-7.05 | [Compliance Evidence Mapping](COMPLIANCE_EVIDENCE_MAPPING.md) | 2.3 | 2026-12-27 | Canonical |
 | TS-7.06 | [Security alert remediation (2026-08-21)](SECURITY_ALERT_REMEDIATION.md) | 2.0 | 2026-12-21 | Historical |
 | TS-7.07 | [Production Standards References](PRODUCTION_STANDARDS_REFERENCES.md) | 2.2 | 2026-12-25 | Canonical |
+| TS-7.09 | [Outside Proof](OUTSIDE_PROOF.md) | 1.0 | 2026-12-27 | Canonical |
 
 ### 8. Policies and legal
 
