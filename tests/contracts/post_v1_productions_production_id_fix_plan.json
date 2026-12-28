@@ -1,0 +1,106 @@
+{
+ "operation": "POST /v1/productions/{production_id}/fix-plan",
+ "cases": {
+  "bad body": {
+   "status": 422,
+   "content_type": "application/json",
+   "body": {
+    "detail": [
+     {
+      "input": [
+       "string"
+      ],
+      "loc": [
+       "string"
+      ],
+      "msg": "string",
+      "type": "string"
+     }
+    ],
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "bad production id": {
+   "status": 400,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "key without the role": {
+   "status": 403,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no key": {
+   "status": 401,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "no such production": {
+   "status": 404,
+   "content_type": "application/json",
+   "body": {
+    "detail": "string",
+    "error": {
+     "code": "string",
+     "message": "string",
+     "next_step": "string",
+     "request_id": "string"
+    }
+   }
+  },
+  "nothing filmed yet": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "between_shots": [],
+    "draft": "null",
+    "film_notes": [],
+    "left_usd": "number",
+    "monthly_left_usd": "null",
+    "production_id": "string",
+    "shots": [
+     {
+      "description": "string",
+      "fix": "string",
+      "issues": [],
+      "reason": "string",
+      "shot_id": "string",
+      "usd": "number"
+     }
+    ],
+    "suggested_cap_usd": "null",
+    "summary": "string",
+    "total_usd": "number"
+   }
+  }
+ }
+}

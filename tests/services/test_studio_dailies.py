@@ -20,6 +20,9 @@ storage_assets = importlib.import_module("orchestrator.storage_assets")
 storage_shots = importlib.import_module("orchestrator.storage_shots")
 storage_spend = importlib.import_module("orchestrator.storage_spend")
 storage_policy = importlib.import_module("orchestrator.studio.storage_policy")
+activity = importlib.import_module("orchestrator.studio.activity")
+intake = importlib.import_module("orchestrator.studio_intake")
+viewing = importlib.import_module("orchestrator.studio_viewing")
 studio_dailies = importlib.import_module("orchestrator.studio_dailies")
 studio_fix_plan = importlib.import_module("orchestrator.studio_fix_plan")
 studio_qc = importlib.import_module("orchestrator.studio_qc")
@@ -364,3 +367,71 @@ def test_the_first_price_counts_the_shots_a_short_film_really_has() -> None:
     assert first.shots == 7 and first.lines["video"] == 2.1
     counts = [cost.estimate_from_runtime(s, rates).shots for s in (30, 60, 90, 180)]
     assert counts == [14, 15, 15, 30]
+
+
+# ---------------------------------------------------------------------------
+# Any agent can watch
+# ---------------------------------------------------------------------------
+
+
+def _ask_director(pid: str):
+    async def ask():
+        with activity.for_production(pid):
+            return await intake._call_json(
+                "STUDIO-02-DIRECTOR", "Read the notes.", "studio change plan"
+            )
+
+    return asyncio.run(ask())
+
+
+def test_an_agent_watches_a_clip_when_its_job_needs_it(db, storage, monkeypatch) -> None:
+    studio = _Studio()
+    monkeypatch.setattr(render_client, "default_client", lambda: studio)
+    models = _use(monkeypatch, {"STUDIO-02-DIRECTOR": [{"watch": ["s1", "nope"]}, {"items": []}]})
+    pid = _locked(db)
+    assert _ask_director(pid)[0] == {"watch": ["s1", "nope"]}  # nothing was filmed or offered
+    assert "You can watch" not in models.prompts("STUDIO-02-DIRECTOR")[0]
+    _film(pid)
+    asyncio.run(studio_dailies.make_draft(None, pid, client=studio))
+    models.calls.clear()
+    assert _ask_director(pid)[0] == {"items": []}
+    first, second = models.prompts("STUDIO-02-DIRECTOR")
+    assert "You can watch" in first and "draft, " in first and "[data:" not in first
+    assert "s1 at 1.0s: [data:image/jpeg;base64,AAAA]" in second and "You can watch" not in second
+    assert second.endswith("Read the notes.")
+
+
+def test_a_video_that_cannot_be_shown_does_not_stop_the_agent(db, storage, monkeypatch) -> None:
+    studio = _Studio()
+    monkeypatch.setattr(render_client, "default_client", lambda: studio)
+    models = _use(monkeypatch, {"STUDIO-02-DIRECTOR": [{"watch": ["s1"]}, {"items": []}]})
+    pid = _locked(db)
+    _film(pid)
+    storage.clear()
+    models.calls.clear()
+    assert _ask_director(pid)[0] == {"items": []}
+    assert "s1 could not be read" in models.prompts("STUDIO-02-DIRECTOR")[1]
+    models.calls.clear()
+    models.answers["STUDIO-02-DIRECTOR"] = {"items": []}
+    assert _ask_director(pid)[0] == {"items": []}
+    assert len(models.prompts("STUDIO-02-DIRECTOR")) == 1  # one call when nobody asks
+
+    def lost(*_args, **_kwargs):
+        raise OSError("down")
+
+    monkeypatch.setattr(viewing.storage_assets, "list_assets", lost)
+    assert _ask_director(pid)[0] == {"items": []}
+
+
+def test_only_videos_that_exist_are_shown_and_not_too_many() -> None:
+    videos = viewing.Videos({f"s{n}": {} for n in range(6)})
+    assert videos.asked({"watch": ["s1", "s1", "x", "s2", "s3", "s4", "s5"]}) == [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+    ]
+    for answer in (None, {"watch": "s1"}, {"watch": ["s1"], "items": []}, {"items": []}):
+        assert videos.asked(answer) == []
+    long = {"asset_id": "a", "uri": "s3://b/a", "metadata": {"bytes": 10**12}}
+    assert "too long" in asyncio.run(viewing._frames("film", long))[0]

@@ -14,6 +14,7 @@ const STOPPED: Record<string, string> = {
 const FAILED: Record<string, string> = {
   producer: "The Producer did not get that",
   notes: "Your notes could not be read",
+  draft: "The draft could not be made",
 };
 
 /** How the last slow step broke off, also for a person who was away when it did. */

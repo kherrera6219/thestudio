@@ -61,6 +61,7 @@ GATEWAY: dict[str, str] = {
         POST /v1/operations/alerts/{{alert_id}}/state
         POST /v1/productions   POST {P}/producer   POST {P}/rights-review   POST {P}/lock-brief
         POST {P}/script   POST {P}/approve-estimate   POST {P}/changes   POST {P}/apply-changes
+        POST {P}/draft   POST {P}/fix-plan
         POST {P}/produce   POST {P}/stop   POST {P}/review   POST {P}/acts/{{act}}/review
         POST {P}/cleanup   POST /v1/studio/benchmark
         POST /v1/studio/benchmark/stop
@@ -100,6 +101,7 @@ ORCHESTRATOR: dict[str, str] = {
         POST {Q}/producer   POST {Q}/rights-review   POST {Q}/lock-brief   POST {Q}/script
         POST {Q}/approve-estimate   POST {Q}/generate   POST {Q}/storyboard/generate
         POST {Q}/shoot   POST {Q}/qc   POST {Q}/produce   POST {Q}/stop   POST {Q}/render
+        POST {Q}/draft   POST {Q}/fix-plan
         POST {Q}/review   POST {Q}/changes   POST {Q}/apply-changes
         POST {Q}/acts/{{act}}/review   POST {Q}/cleanup   POST /internal/studio/benchmark
         POST /internal/studio/benchmark/stop

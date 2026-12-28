@@ -58,6 +58,8 @@ STEP_OWNED_STATUSES: dict[str, str] = {
 RESERVED_METADATA_KEYS = frozenset(
     {
         "act_reviews",
+        "dailies",
+        "draft",
         "agreed_changes",
         "brief_locked_by",
         "changes",

@@ -239,6 +239,19 @@
     "interrupted_run": "null",
     "metadata": {
      "brief_locked_by": "string",
+     "draft": {
+      "asset_id": "string",
+      "at": "string",
+      "duration_s": "number",
+      "missing": [],
+      "parts": [
+       "string"
+      ],
+      "rejected": [
+       "string"
+      ],
+      "stills": []
+     },
      "pipeline": {
       "finished_at": "string",
       "qc": {
@@ -1816,6 +1829,17 @@
        "texture": "string"
       }
      },
+     "draft": {
+      "asset_id": "string",
+      "at": "string",
+      "duration_s": "number",
+      "missing": [],
+      "parts": [
+       "string"
+      ],
+      "rejected": [],
+      "stills": []
+     },
      "estimate_approval": {
       "approved_by": "string",
       "cost_cap_usd": "number",
@@ -2715,6 +2739,17 @@
        "palette": "string",
        "texture": "string"
       }
+     },
+     "draft": {
+      "asset_id": "string",
+      "at": "string",
+      "duration_s": "number",
+      "missing": [],
+      "parts": [
+       "string"
+      ],
+      "rejected": [],
+      "stills": []
      },
      "estimate_approval": {
       "approved_by": "string",

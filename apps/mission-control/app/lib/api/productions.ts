@@ -167,6 +167,10 @@ export type StudioMissingReference = ApiSchemas["ShootDecision"] & { reference: 
 
 export type StudioRunState = ApiSchemas["RunState"];
 
+export type StudioFixPlan = ApiSchemas["FixPlan"];
+
+export type StudioPlannedShot = ApiSchemas["PlannedShot"];
+
 export type StudioSpend = ApiSchemas["Spend"];
 
 export type StudioProviders = ApiSchemas["Providers"];
@@ -248,6 +252,16 @@ export async function startStudioProduction(
     },
     30_000,
   );
+}
+
+/** Join the clips there are into one video to watch. It costs nothing. */
+export async function makeStudioDraft(productionId: string): Promise<StudioStepStarted> {
+  return startStep(productionId, "/draft", {});
+}
+
+/** What carrying on films, why, and what it costs. Nothing is changed or paid. */
+export async function getStudioFixPlan(productionId: string): Promise<StudioFixPlan> {
+  return postJson<StudioFixPlan>(productionPath(productionId, "/fix-plan"), {}, 30_000);
 }
 
 /** Start nothing new. `now` also gives up on what was already sent. */

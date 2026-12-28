@@ -14,7 +14,7 @@ from typing import Any
 
 from shared_runtime import config
 
-from . import job_stop, sample_mode, studio_context, studio_text_spend
+from . import job_stop, sample_mode, studio_context, studio_text_spend, studio_viewing
 from .storage_spend import SpendRefused
 from .studio import activity, progress, rights
 from .studio import producer as prod
@@ -89,9 +89,21 @@ async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any
 
     The production's status sheet and the guides for the job go ahead of ``prompt``. The
     call's cost counts toward the production's cap and the monthly cap; a call that would
-    pass either raises ``SpendRefused`` and is not made.
+    pass either raises ``SpendRefused`` and is not made. The agent may ask to watch what was
+    filmed first (``studio_viewing``); that is a second call.
     """
     prompt = await studio_context.with_context(agent_id, prompt, call_context)
+    videos = await studio_viewing.videos_for(prompt)
+    if videos is None:
+        return await _ask(agent_id, prompt, call_context)
+    parsed, model = await _ask(agent_id, f"{videos.offer()}\n\n{prompt}", call_context)
+    if isinstance(parsed, dict) and set(parsed) == {"watch"}:
+        prompt = await studio_viewing.with_frames(prompt, videos, videos.asked(parsed))
+        return await _ask(agent_id, prompt, call_context)
+    return parsed, model
+
+
+async def _ask(agent_id: str, prompt: str, call_context: str) -> tuple[Any, str]:
     llm = _delegation()
     recommendation = llm._agent_recommendation(agent_id)
     try:

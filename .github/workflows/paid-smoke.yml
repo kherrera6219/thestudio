@@ -1,4 +1,4 @@
-# SPENDS REAL MONEY: one 15-second film with the real providers, for $6 at most.
+# SPENDS REAL MONEY: one 12-second film with the real providers, for $6 at most.
 # Only a person can start it, from the Actions page: keep workflow_dispatch the only
 # trigger, and never call this file from another workflow
 # (tests/scripts/test_paid_smoke.py checks both). docs/runbooks/paid_smoke_runbook.md
@@ -37,7 +37,7 @@ jobs:
           fi
 
   paid-smoke:
-    name: One Paid 15-Second Film
+    name: One Paid 12-Second Film
     needs: confirm
     runs-on: ubuntu-latest
     environment: paid-smoke
@@ -85,7 +85,7 @@ jobs:
       - name: Wait for stack readiness
         run: sh scripts/wait_for_stack_ready.sh
 
-      - name: Make one 15-second film (spends money)
+      - name: Make one 12-second film (spends money)
         run: |
           INTERNAL_SERVICE_API_KEY="$(sed -n 's/^INTERNAL_SERVICE_API_KEY=//p' .env | tail -n 1)"
           export INTERNAL_SERVICE_API_KEY

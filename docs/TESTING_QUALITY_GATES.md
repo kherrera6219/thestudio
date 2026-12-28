@@ -1,8 +1,8 @@
 # Testing & Quality Gates
 
 Document number: TS-6.05
-Document version: 2.9
-Last updated: 2026-12-26
+Document version: 2.10
+Last updated: 2026-12-28
 Status: Canonical
 Audience: Developers, reviewers, and release engineers
 
@@ -20,7 +20,7 @@ What runs before a change merges or a release ships, and how to run it locally.
 | Console end to end | `apps/mission-control/e2e/` (Playwright) | Idea to finished film, also with the keyboard alone, roster, settings and vault, data plane pages, error states, accessibility of every page and dialog (light, dark, 320 px, 200% zoom); Electron smoke |
 | Live stack | `tests/services/test_live_production_flow_integration.py` | A production through the running stack; skips when no stack is up |
 | Live sample film | `tests/services/test_live_sample_film.py`, `apps/mission-control/e2e/live-film.spec.ts` | A film from idea to delivery on the running stack in sample mode, for $0: through the gateway, through a crash of the orchestrator in the middle of the shoot, and by hand in the real console |
-| Paid smoke | `scripts/paid_smoke.py`, `.github/workflows/paid-smoke.yml` | One real 15-second film for $6 at most; only a person starts it ([runbook](runbooks/paid_smoke_runbook.md)) |
+| Paid smoke | `scripts/paid_smoke.py`, `.github/workflows/paid-smoke.yml` | One real 12-second film for $6 at most; only a person starts it ([runbook](runbooks/paid_smoke_runbook.md)) |
 | Speed | `scripts/speed_test.py`, `tests/services/test_idle_database_work.py` | 1,000 films and 20 people ([below](#speed-test)); how little an idle studio asks its database |
 | Load | `tests/load/locustfile.py`, `scripts/perf_smoke.py` | Gateway latency under load; the second against the real containers |
 
@@ -226,7 +226,7 @@ the threshold, recovery within 60 s. Evidence goes to
 | `codeql.yml` | CodeQL for Python and JavaScript/TypeScript on pull requests, `main` and weekly. GitHub's own default setup for CodeQL must be off |
 | `security.yml` | Python and Node dependency audit, SAST, licences, Trivy, gitleaks |
 | `live-stack-gate.yml` | Starts the stack and runs the live production flow test; the live sample film, in a job of its own; the OWASP ZAP scan of the API, also in its own job; and the spend cap race tests with 10,000 reservations per cap (`STUDIO_SPEND_RACE_ROUNDS=1250`; the ordinary run does 100 rounds); every night, on demand, or called by release |
-| `paid-smoke.yml` | One paid 15-second film. Only by hand, with a typed confirmation, in the `paid-smoke` environment |
+| `paid-smoke.yml` | One paid 12-second film. Only by hand, with a typed confirmation, in the `paid-smoke` environment |
 | `qualification.yml` | Weekly: stack readiness, operator route auth matrix, qualification and DORA summaries |
 | `release.yml` | On signed `v*` tags: runs `ci.yml`, `security.yml` and the live gate, then builds and signs the images without a name, builds the installer, runs `windows-installer.yml` on it, and publishes everything as the last step, behind the `staging` and `production` environments. A candidate (`v2.5.0-rc.1`) is a pre-release and replaces nothing |
 | `windows-installer.yml` | On Windows: install without a window, start, update over the released version, uninstall, remove data; checks files, shortcuts, registry and kept data. By hand, or called by release. With Docker: [WINDOWS_RELEASE_CHECKLIST.md](WINDOWS_RELEASE_CHECKLIST.md) |
