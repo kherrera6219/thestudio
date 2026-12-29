@@ -14,7 +14,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 ### Documentation of the newest changes (2026-12-29)
 
 - The README, the guides, the status page and the diagrams describe the comic, the reviewers who watch the video, the Flow Master, timed sound effects and Legal's look at the finished film, and say that none of these has worked on a paid film yet.
-- The privacy policy says that Google gets the clips, drafts and the finished film as video for review, not only frames.
+- The privacy policy, **Settings → Your data** and the first setup say that Google gets the clips, drafts and the finished film as video for review, not only frames.
 - The desktop smoke test had failed on `main` since the titles and hashtags came to the screening page: its stand-in for the gateway left out a field that the real one always sends. Saving and opening a cut in the app is tested again.
 
 ### Sound effects follow the picture (2026-12-29)
