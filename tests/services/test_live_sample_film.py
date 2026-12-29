@@ -100,7 +100,9 @@ class Film:
         return _open("GET", f"/v1/productions/{self.pid}/assets/{asset_id}/content", timeout=300)
 
     def assets(self, kind: str) -> list[dict[str, Any]]:
-        return self.get(f"assets?kind={kind}")["assets"]
+        """The files of one kind, without the draft that the reviewers watch."""
+        found = self.get(f"assets?kind={kind}")["assets"]
+        return [a for a in found if kind != "video" or a["shot_id"]]
 
     def write(self, idea: str) -> int:
         """From the idea to a script that is ready to film; gives the number of shots."""
