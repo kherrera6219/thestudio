@@ -129,9 +129,9 @@ beside that what it has cost so far:
 !["Fourth and Fur" being made: about 32% done, with a list of the crew's finished steps and their times, the Art Reviewer checking a picture, and a Stop button](docs/images/shoot.png)
 
 **Before it is finished,** you can watch all clips so far as one draft. Here the quality check had sent
-five of them back, and the page says which:
+five of them back, and the page names them under the video:
 
-![The draft of "Fourth and Fur" in the player: an orange tabby quarterback in a white helmet holds the ball in a stadium at night. A line below names the shots that the quality check sent back](docs/images/draft.png)
+![The draft of "Fourth and Fur" in the player: an orange tabby quarterback in a white helmet in a stadium at night, under the words: all clips so far in one video, not the finished film](docs/images/draft.png)
 
 **After you send a cut back,** your notes become changes with a price, and nothing is filmed until
 you agree:
