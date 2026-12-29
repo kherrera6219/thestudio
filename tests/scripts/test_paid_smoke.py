@@ -135,7 +135,7 @@ def test_a_good_run_makes_one_film_and_accounts_for_every_dollar(
     ]
     assert (tmp_path / "master.mp4").read_bytes() == b"film"
     printed = capsys.readouterr().out
-    assert "Estimate (before the first call): $5.88. Cap: $6.00." in printed
+    assert "Estimate (before the first call): $5.31. Cap: $6.00." in printed
     assert "**Actual: $3.50**" in (tmp_path / "spend-report.md").read_text()
 
 
