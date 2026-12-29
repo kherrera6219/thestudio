@@ -20,6 +20,9 @@ import pytest
 from test_studio_productions import client, db, pg_dsn  # noqa: F401
 from test_studio_render import storage  # noqa: F401
 
+# Whole films with a real FFmpeg: the draft that is watched, and the film.
+pytestmark = pytest.mark.timeout(300)
+
 worker = importlib.import_module("render_worker.main")
 render = importlib.import_module("orchestrator.studio_render")
 render_client = importlib.import_module("orchestrator.render_client")
@@ -176,8 +179,7 @@ def _no_spend(studio: Studio) -> None:
         assert [float(n) for n in cur.fetchone()] == [0, 0, 0]
 
 
-# Several full renders: about 30 s alone, and longer beside other tests.
-@pytest.mark.timeout(300)
+# Several full renders: about 60 s alone, and longer beside other tests.
 def test_an_idea_becomes_a_delivered_film(studio, db, monkeypatch, tmp_path) -> None:
     studio.connect = db
     written = studio.write()
