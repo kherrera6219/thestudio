@@ -320,7 +320,7 @@ class _Studio:
         self.specs: list[dict] = []
 
     async def keyframes(self, payload):
-        assert payload["data"] and payload["count"] in (1, 3, 5, 8, 12)
+        assert payload["data"] and (payload.get("at_s") or 1 <= payload["count"] <= 16)
         return {
             "frames": [{"at_s": 1.0, "mime_type": "image/jpeg", "b64": "AAAA"}],
             "measurements": {"has_audio": True},
@@ -477,7 +477,8 @@ def test_production_run_end_to_end(db, storage, monkeypatch) -> None:
     assert report["status"] == "in_review", report
     assert report["shoot"]["shots_generated"] == 4 and report["qc"]["redos"] == {"s0": 1}
     assert report["render"]["masters"][0]["passed"]
-    assert studio.renders == 2  # the draft that the reviewers watched, and the film
+    # The draft before and after the new take, and the film.
+    assert studio.renders == 3
     production = sp.get_production(None, pid)
     assert production["status"] == "in_review"
     assert production["metadata"]["pipeline"]["status"] == "in_review"

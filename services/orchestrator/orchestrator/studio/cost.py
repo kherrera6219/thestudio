@@ -91,6 +91,12 @@ def _music_cost(runtime_s: float, rates: Rates) -> float:
     return rates.music_per_item + runtime_s * rates.music_per_second
 
 
+def _review_cost(runtime_s: float, rates: Rates) -> float:
+    """Watching every clip, and the draft as a whole when models are paid."""
+    together = DRAFT_REVIEW_USD if runtime_s > 0 and rates.llm_flat else 0.0
+    return runtime_s * rates.retake_factor * rates.qc_per_second + together
+
+
 def estimate_from_runtime(
     target_runtime_s: float,
     rates: Rates,
@@ -121,7 +127,7 @@ def estimate_from_runtime(
         "voice": runtime * DIALOGUE_SHARE * rates.voice_per_second,
         "music": _music_cost(runtime, rates),
         "sound_effects": shots * SFX_PER_SHOT * rates.sfx_per_item,
-        "quality_review": runtime * rates.retake_factor * rates.qc_per_second,
+        "quality_review": _review_cost(runtime, rates),
         "writing_and_review": rates.llm_flat + shots * rates.llm_per_shot,
     }
     lines = {k: round(v, 2) for k, v in lines.items()}
@@ -161,7 +167,7 @@ def estimate_production_cost(
         "music": _music_cost(runtime if music_runtime_s is None else music_runtime_s, rates),
         "storyboard": len(shot_list) * rates.image_per_item,
         "sound_effects": len(shot_list) * SFX_PER_SHOT * rates.sfx_per_item,
-        "quality_review": runtime * rates.retake_factor * rates.qc_per_second,
+        "quality_review": _review_cost(runtime, rates),
         "writing_and_review": rates.llm_flat + len(shot_list) * rates.llm_per_shot,
     }
     lines = {k: round(v, 2) for k, v in lines.items()}

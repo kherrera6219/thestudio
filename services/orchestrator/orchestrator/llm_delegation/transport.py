@@ -159,7 +159,8 @@ def _hard_quota_reason(response: Any) -> str:
 
 
 _INLINE_MEDIA = re.compile(
-    r"data:((?:image|audio|application)/[a-zA-Z0-9.+-]+);base64,([a-zA-Z0-9+/]+=*)"
+    r"data:((?:image|audio|video|application)/[a-zA-Z0-9.+-]+(?:;[a-z]+=[0-9.]+)*)"
+    r";base64,([a-zA-Z0-9+/]+=*)"
 )
 
 

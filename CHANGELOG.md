@@ -17,6 +17,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Legal now looks at frames of the finished film for brand logos, real people and known characters, and the screening room says what it saw. Words alone could not show a logo that the video model drew by itself.
 - The quality check of each clip looks closely for small brand marks. Clip orders ask for no logos, and for extras that belong to the world of the film.
 
+### The reviewers watch the video and follow what moves (2026-12-29)
+
+- Creative QC, the Mix Reviewer and the Director get the video itself with its sound, eight pictures a second, when their model is Gemini. Before, they saw five still pictures of a clip and twelve of the whole film, so a throw could fall between two of them. Any other agent that asks to watch gets the video too. Films longer than five minutes are still judged by pictures.
+- The reviewer of a clip must say what moves, from where to where, and whether a viewer would believe it. A ball that waits in the air until its catcher runs up to it has to be fixed.
+- The whole draft is watched after every filming, also when each clip passed by itself. A clip that breaks the movement at a cut then waits for your decision; it is not filmed again by itself.
+- The script says from which side a thrown thing comes, and whether a runner is seen from the front or from behind.
+- The estimate counts watching the draft ($0.50).
+
 ### Fewer clips filmed new, and no surprise at the cap (2026-12-29)
 
 - The quality check asks for a change to the clip first, for example for a logo, hands or somebody in the background. A clip is filmed new only when its action, its framing or a main character is wrong. A finish that is a little off the asked look is a small fault.

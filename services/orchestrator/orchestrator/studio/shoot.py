@@ -168,6 +168,11 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     parts.append(
         "Sound: only what is heard in the scene. No music and no singing, whatever the tone says"
     )
+    # A thrown ball hung in the air until its catcher ran up to it.
+    parts.append(
+        "Things move as in life: they come from where they were thrown, dropped or pushed, "
+        "and nothing hangs in the air, appears from nowhere or goes backward by itself"
+    )
     # In a film of cats, a player nobody described came out as a man with a real brand's mark.
     parts.append(
         "Anyone else in the picture belongs to the same world and look as the characters. "

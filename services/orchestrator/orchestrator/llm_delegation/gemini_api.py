@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from ..studio.watching import split_rate
 from . import config
 from .config import GEMINI_BASE_URL, GEMINI_TIMEOUT_SECONDS, note_billed_usage
 from .text import _extract_decision_payload, _extract_gemini_text
@@ -42,9 +43,17 @@ def _note_gemini_usage(model: str, body: dict[str, Any]) -> None:
     )
 
 
+def _media_part(mime: str, data: str) -> dict[str, Any]:
+    plain, fps = split_rate(mime)
+    part: dict[str, Any] = {"inlineData": {"mimeType": plain, "data": data}}
+    if fps:
+        part["videoMetadata"] = {"fps": fps}
+    return part
+
+
 def _payload(prompt: str, system_prompt: str | None, *, grounded: bool) -> dict[str, Any]:
     parts: list[dict[str, Any]] = [
-        {"inlineData": {"mimeType": mime, "data": data}} if mime else {"text": data}
+        _media_part(mime, data) if mime else {"text": data}
         for mime, data in split_inline_media(prompt)
     ]
     level = config.current_thinking_level.get() or config._GEMINI_THINKING_LEVEL

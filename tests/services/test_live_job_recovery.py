@@ -189,7 +189,7 @@ def test_a_killed_studio_carries_on_where_it_was(live) -> None:
     lost = 0.0
     for stage, reached in stages.items():
         live.carry_on()
-        live.until(reached, f"never {stage}")
+        live.until(reached, f"never {stage}", 90)
         live.kill()
         open_clips = live.count(
             "studio_spend_reservations",

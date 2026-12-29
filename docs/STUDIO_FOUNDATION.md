@@ -298,12 +298,15 @@ returns the master, its SRT captions and its measurements.
   (`metadata.client_note`), and for each clip keep, change, film new or leave out. Refused
   while a job holds the production.
 - **Watching** (`studio_viewing.py`): an agent whose task holds no pictures may answer
-  `{"watch": [...]}` with shot ids, `draft` or `film`; it then gets its task again with frames.
+  `{"watch": [...]}` with shot ids, `draft` or `film`; it then gets its task again with those
+  videos (Gemini) or frames of them.
 - **Pilot** (`studio_takes.py`): a film without any clip starts with its first shot alone, and
   its shape is measured before the other shots are ordered.
-- **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker samples five
-  keyframes per clip (`POST /keyframes`), and the Creative QC role reviews them with the
-  brief, the shot and up to three character and location references inline. It scores
+- **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker makes a small
+  copy of each clip with its sound and samples pictures of it (`POST /keyframes`). The Creative
+  QC role watches it (`studio/watching.py`: eight pictures a second, Gemini only; another model
+  gets up to 16 pictures) with the brief, the shot and up to three character and location
+  references inline, and says what moves, from where to where. It scores
   brief match, continuity, visual quality and safety from 0 to 10. A shot passes at 6 or
   more everywhere and 8 or more on safety, or 6 or more when the reviewer names no safety
   problem. A failed shot is regenerated once with the

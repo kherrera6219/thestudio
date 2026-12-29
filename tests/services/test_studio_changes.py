@@ -299,6 +299,7 @@ def test_notes_change_only_the_shots_they_name(client, studio) -> None:
     clips = {
         a["shot_id"]: a["asset_id"]
         for a in storage_assets.list_assets(None, pid, kind="video")[::-1]
+        if a["shot_id"]  # not the draft
     }
     assert {s for s in clips if clips[s] != before[s]} == {"s1"}
     assert after["metadata"]["changes"]["status"] == "applied"

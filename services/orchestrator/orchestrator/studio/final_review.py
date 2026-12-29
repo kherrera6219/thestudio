@@ -59,9 +59,10 @@ def build_mix_prompt(
     frames: Sequence[Mapping[str, Any]],
     audio_b64: str = "",
     audio_mime: str = "audio/mpeg",
+    video: str = "",
     draft: bool = False,
 ) -> str:
-    keys = [*PICTURE_KEYS, *(SOUND_KEYS if audio_b64 else ())]
+    keys = [*PICTURE_KEYS, *(SOUND_KEYS if audio_b64 or video else ())]
     facts = {
         key: measurements.get(key) for key in ("duration_s", "integrated_lufs", "true_peak_db")
     }
@@ -71,7 +72,7 @@ def build_mix_prompt(
             "captions are readable"
             + (
                 ", whether speech is clear over music and effects, and whether the music fits."
-                if audio_b64
+                if audio_b64 or video
                 else ". You have no sound, so say nothing about it."
             ),
             *(
@@ -91,6 +92,7 @@ def build_mix_prompt(
             "SCRIPT:",
             *shot_lines(plan),
             "",
+            *([video] if video else []),
             *_frames(frames),
             *([f"Soundtrack: [data:{audio_mime};base64,{audio_b64}]"] if audio_b64 else []),
             "",
@@ -152,13 +154,14 @@ def build_director_prompt(
     mix: Mapping[str, Any] | None,
     *,
     frames: Sequence[Mapping[str, Any]],
+    video: str = "",
 ) -> str:
     creative = (direction or {}).get("plan") or {}
     return "\n".join(
         [
             "You are the Director, watching the finished cut before the client does. Judge it "
             "against the brief and your own plan: does it open strongly, tell the story and "
-            "hold one look?",
+            "hold one look? Does everything that moves do so as in life, and go on over the cuts?",
             f"Brief: {brief.title}: {brief.logline} Tone: {brief.tone or 'unspecified'}.",
             *guidance("DIRECTOR", brief.content_type, brief.visual_style),
             *([f"Your vision: {creative['vision']}"] if creative.get("vision") else []),
@@ -172,6 +175,7 @@ def build_director_prompt(
             "SCRIPT:",
             *shot_lines(plan),
             "",
+            *([video] if video else []),
             *_frames(frames),
             "",
             'Return only JSON: {"verdict": "ready" or "needs_changes", "summary": "one or two '

@@ -101,9 +101,16 @@ async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any
         return await _ask(agent_id, prompt, call_context)
     parsed, model = await _ask(agent_id, f"{videos.offer()}\n\n{prompt}", call_context)
     if isinstance(parsed, dict) and set(parsed) == {"watch"}:
-        prompt = await studio_viewing.with_frames(prompt, videos, videos.asked(parsed))
+        prompt = await studio_viewing.with_frames(
+            prompt, videos, videos.asked(parsed), watches=takes_video(agent_id)
+        )
         return await _ask(agent_id, prompt, call_context)
     return parsed, model
+
+
+def takes_video(agent_id: str) -> bool:
+    """Whether this agent's model can watch a video and hear it. Only Gemini does."""
+    return bool(_delegation()._agent_recommendation(agent_id).get("provider") == "gemini")
 
 
 async def _ask(agent_id: str, prompt: str, call_context: str) -> tuple[Any, str]:
