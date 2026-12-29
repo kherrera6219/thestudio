@@ -20,7 +20,7 @@ from . import (
 )
 from . import storage_productions as sp
 from .spend_settling import finish
-from .studio import activity, edit
+from .studio import activity, edit, watching
 from .studio import final_review as rules
 from .studio.brief import ProductionBrief
 from .studio.direction import directed_brief
@@ -76,20 +76,25 @@ async def review_mix(
     frames: list[dict[str, Any]],
     audio_b64: str,
     *,
+    video: str = "",
     draft: bool = False,
 ) -> dict[str, Any] | None:
     """The Mix Reviewer's notes on a cut or a draft; None when no model answered."""
-    # Only Gemini takes sound; another provider reviews the picture alone.
-    recommendation = studio_intake._delegation()._agent_recommendation(MIX_REVIEWER_AGENT_ID)
-    audio = audio_b64 if recommendation.get("provider") == "gemini" else ""
+    # Another model than Gemini reviews the pictures alone.
+    if not studio_intake.takes_video(MIX_REVIEWER_AGENT_ID):
+        audio_b64 = video = ""
+    elif video:
+        audio_b64 = ""  # the video has its sound
     raw, model = await studio_intake._call_json(
         MIX_REVIEWER_AGENT_ID,
         rules.build_mix_prompt(
-            brief, plan, measurements, frames=frames, audio_b64=audio, draft=draft
+            brief, plan, measurements, frames=frames, audio_b64=audio_b64, video=video, draft=draft
         ),
         "studio mix review",
     )
-    return rules.parse_mix(raw, heard=bool(audio) and model.startswith("gemini/"), model=model)
+    return rules.parse_mix(
+        raw, heard=bool(audio_b64 or video) and model.startswith("gemini/"), model=model
+    )
 
 
 async def _review(
@@ -118,19 +123,26 @@ async def _review(
             "data": base64.b64encode(data).decode("ascii"),
             "count": rules.FRAMES,
             "audio": True,
+            "video": True,
         }
     )
     frames = list(sampled.get("frames") or [])
     brief = directed_brief(production)
     plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
+    video = watching.video_block("The film", sampled)
     mix = await review_mix(
-        brief, plan, metadata.get("measurements") or {}, frames, str(sampled.get("audio_b64") or "")
+        brief,
+        plan,
+        metadata.get("measurements") or {},
+        frames,
+        str(sampled.get("audio_b64") or ""),
+        video=video,
     )
+    vision = (production.get("metadata") or {}).get("direction")
+    seen = video if studio_intake.takes_video(DIRECTOR_AGENT_ID) else ""
     raw, model = await studio_intake._call_json(
         DIRECTOR_AGENT_ID,
-        rules.build_director_prompt(
-            brief, plan, (production.get("metadata") or {}).get("direction"), mix, frames=frames
-        ),
+        rules.build_director_prompt(brief, plan, vision, mix, frames=frames, video=seen),
         "studio director review",
     )
     director = rules.parse_director(raw, model=model)

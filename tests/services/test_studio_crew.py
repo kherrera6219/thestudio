@@ -24,6 +24,7 @@ activity = importlib.import_module("orchestrator.studio.activity")
 art = importlib.import_module("orchestrator.studio.art")
 studio_references = importlib.import_module("orchestrator.studio_references")
 direction = importlib.import_module("orchestrator.studio.direction")
+measure = importlib.import_module("render_worker.measure")
 final_rules = importlib.import_module("orchestrator.studio.final_review")
 edit = importlib.import_module("orchestrator.studio.edit")
 progress = importlib.import_module("orchestrator.studio.progress")
@@ -523,9 +524,17 @@ def test_the_worker_evens_out_clips_of_one_place(tmp_path) -> None:
             "data": base64.b64encode(after.read_bytes()).decode("ascii"),
             "count": 12,
             "audio": True,
+            "video": True,
         },
     ).json()
     assert len(sampled["frames"]) == 12
+    small = tmp_path / "small.mp4"
+    small.write_bytes(base64.b64decode(sampled["video_b64"]))
+    probe = measure.parse_probe(
+        subprocess.run(measure.probe_command(str(small)), capture_output=True, check=True).stdout
+    )
+    assert probe["has_video"] and probe["has_audio"] and probe["width"] <= 640
+    assert probe["duration_s"] == pytest.approx(sampled["measurements"]["duration_s"], abs=0.2)
     assert sampled["audio_mime_type"] == "audio/mpeg" and base64.b64decode(sampled["audio_b64"])
 
 

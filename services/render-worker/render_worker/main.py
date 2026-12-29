@@ -101,6 +101,7 @@ class KeyframeRequest(BaseModel):
     count: int = Field(default=3, ge=1, le=measure.MAX_KEYFRAMES)
     max_width: int = Field(default=512, ge=64, le=1920)
     audio: bool = Field(default=False, description="also return the sound as a small MP3")
+    video: bool = Field(default=False, description="also return a small MP4 to watch")
     at_s: list[Annotated[float, Field(ge=0)]] = Field(
         default_factory=list,
         max_length=measure.MAX_KEYFRAMES,
@@ -493,12 +494,24 @@ def _keyframes(payload: KeyframeRequest) -> dict[str, Any]:
             )
             if sound.exists():
                 audio_b64 = base64.b64encode(sound.read_bytes()).decode("ascii")
+        video_b64 = ""
+        if payload.video and 0 < float(probe["duration_s"] or 0) <= measure.MAX_SMALL_VIDEO_S:
+            small = Path(folder) / "small-copy.mp4"
+            tools.run_tool(
+                measure.small_video_command(str(clip), str(small), ffmpeg=str(found["ffmpeg"])),
+                timeout_s=600,
+                max_file_bytes=200_000_000,
+                cwd=folder,
+            )
+            if small.exists() and small.stat().st_size <= measure.MAX_SMALL_VIDEO_BYTES:
+                video_b64 = base64.b64encode(small.read_bytes()).decode("ascii")
     if not frames:
         raise HTTPException(status_code=422, detail=f"no frames could be read from {name}")
     return {
         "frames": frames,
         "measurements": {**probe, **loud},
         **({"audio_b64": audio_b64, "audio_mime_type": "audio/mpeg"} if audio_b64 else {}),
+        **({"video_b64": video_b64} if video_b64 else {}),
     }
 
 

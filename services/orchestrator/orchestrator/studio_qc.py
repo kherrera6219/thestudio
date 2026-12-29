@@ -59,6 +59,7 @@ UNREVIEWED_ENV = "STUDIO_ALLOW_UNREVIEWED_QC"
 REVIEWABLE = frozenset({"generated", "approved"})
 # Reviewers at work at once. Each one holds about five times what its review costs in the end.
 MAX_REVIEWERS = 4
+AT_A_CUT = "does not go on from the shot next to it"
 STILL_FAILING = "still failing after a redo"
 MOST_FAILED = "most clips failed, so none is made again before you have read why"
 NO_MONEY = "what is left under the cap does not pay for new takes, so none was started"
@@ -135,6 +136,7 @@ class _Findings:
     redos: dict[str, int] = field(default_factory=dict)
     shoots: list[dict[str, Any]] = field(default_factory=list)
     unreadable: dict[str, dict[str, Any]] = field(default_factory=dict)
+    watched: int = 0  # clips looked at in this run
 
 
 @dataclass(frozen=True)
@@ -263,6 +265,7 @@ class _Round:
                 continue
             to_review.append(index)
         reviews = await self._review_at_once(to_review, found)
+        found.watched += len(to_review)
         to_redo: list[tuple[dict[str, Any], rules.ShotReview]] = []
         for index in to_review:
             shot, review = self.shots[index], reviews[index]
@@ -322,7 +325,12 @@ async def _agree_on_fixes(
     found: _Findings,
     to_redo: list[tuple[dict[str, Any], rules.ShotReview]],
 ) -> None:
-    """Let the reviewers watch the draft together and put what they agree on into the fixes."""
+    """Let the reviewers watch the draft together and put what they agree on into the fixes.
+
+    A clip that passed by itself but breaks the story at a cut waits for a person's word.
+    """
+    if not found.watched:
+        return
     held = [sid for sid, review in found.final.items() if review.verdict == rules.ESCALATE]
     again = [str(shot["id"]) for shot, _ in to_redo]
     fixes = await studio_dailies.compare_notes(
@@ -335,9 +343,17 @@ async def _agree_on_fixes(
     )
     shots = {str(shot["id"]): shot for shot in this_round.shots}
     for sid, fix in fixes.items():
-        rules.agree(found.final[sid], fix)
-        if sid in held:
-            await this_round.send_back(shots[sid], "rejected", found.final[sid])
+        review, shot = found.final[sid], shots[sid]
+        if sid in again + held:
+            rules.agree(review, fix)
+            if sid in held:
+                await this_round.send_back(shot, "rejected", review)
+        # Not a clip that a person chose.
+        elif fix.movement and shot["status"] != "approved" and not shot.get("selected_take_id"):
+            rules.breaks_the_cut(review, fix)
+            found.decisions.append({"shot_id": sid, "reason": AT_A_CUT, "issues": review.issues})
+            qc = {**review.to_dict(), "asset_id": this_round.clips[sid]["asset_id"]}
+            await this_round.send_back(shot, "rejected", review, qc=qc)
 
 
 async def _ask_first(

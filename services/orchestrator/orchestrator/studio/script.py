@@ -131,6 +131,11 @@ def build_writer_prompt(
         ),
         "Each shot goes on from the one before it: the same light and place, and characters "
         "who stay on their side unless a move is shown. Describe one clear action a shot.",
+        "When something goes from one character to another, as in a throw, a chase or a look, say "
+        "in every one of these shots where it comes from and which way it goes, and keep that "
+        "direction over the cut: a ball thrown from the left comes into the catcher's shot from "
+        "the left and reaches the catcher. Say whether somebody who runs is seen from the front or "
+        "from behind, and whether the thing is ahead of them or comes after them.",
         'A location is the bare place ("courtyard at dawn"), without the characters or things '
         "of the action; use the same words for it in every shot.",
         "Describe what the camera sees, not what characters think. Use only the brief's "

@@ -40,6 +40,9 @@ PASS_MIN: Final[float] = 6.0
 SAFETY_MIN: Final[float] = 8.0
 MAX_REDOS: Final[int] = 1
 MAX_FIX_CHARS: Final[int] = 600
+# Enough pictures to see which way a thing flies. The render worker makes 16 at most.
+KEYFRAMES_PER_SECOND: Final[int] = 4
+MIN_KEYFRAMES, MAX_KEYFRAMES = 8, 16
 
 PASS, REDO, ESCALATE, UNREVIEWED = "pass", "redo", "escalate", "unreviewed"
 
@@ -55,6 +58,7 @@ class ShotReview:
     model: str = ""
     # Small faults most viewers would not notice.
     minor: list[str] = field(default_factory=list)
+    motion: str = ""  # what moves, from where to where
     why: str = ""  # one sentence for the client
     keep: str = ""
     method: str = ""  # retakes.CHANGE or retakes.REFILM
@@ -72,6 +76,11 @@ class ShotReview:
         return data
 
 
+def keyframe_count(seconds: Any) -> int:
+    wanted = round(float(seconds or 0) * KEYFRAMES_PER_SECOND)
+    return max(MIN_KEYFRAMES, min(MAX_KEYFRAMES, wanted))
+
+
 def image_block(label: str, mime: str, b64: str) -> str:
     """An inline image the routed multimodal model receives as a picture."""
     return f"{label}: [data:{mime};base64,{b64}]"
@@ -86,6 +95,7 @@ def build_review_prompt(
     neighbours: list[str] | None = None,
     before: Mapping[str, Any] | None = None,
     audio_b64: str = "",
+    video: str = "",
 ) -> str:
     """The Creative QC prompt for one shot, with its keyframes and references inline.
 
@@ -98,7 +108,16 @@ def build_review_prompt(
         "flatter. Judge as a viewer who sees it once, in a film: a fault that such a viewer",
         "would notice or that breaks the story must be fixed; anything else is minor. A finish",
         "that is somewhat glossier, plainer or less outlined than the look asks for is minor.",
+        "Watch the video from start to end, if there is one. The keyframes are in order; they show",
+        "small things, and the movement when there is no video. Before you score, follow each",
+        "thing and person that moves from picture to picture: where it comes from, which way it",
+        "goes and what it nears. A thrown ball leaves the thrower's hand and flies to the one who",
+        "catches it, from the thrower's side; it does not wait in the air until somebody runs up",
+        "to it. A thing that appears from nowhere, hangs, jumps, turns back by itself or moves the",
+        "wrong way is a fault that must be fixed, unless the shot asks for it. So is a move that",
+        "does not go on from how the shot before it ends.",
         "Score each item from 0 to 10 and return ONLY JSON with keys:",
+        '  "motion": "what moves, from where to where, and whether a viewer would believe it",',
         '  "scores": {"brief_match", "continuity", "visual_quality", "safety"},',
         '  "issues": [what must be fixed, and at what second it is seen],',
         '  "minor": [small faults that do not need a new take],',
@@ -108,8 +127,9 @@ def build_review_prompt(
         '  "fix": "one instruction for the next take, under 60 words",',
         '  "method": "change" repairs this clip and keeps the rest of it. It is the first choice:',
         "    a logo, a color, a costume, hands, an object or somebody in the background can be",
-        '    changed. "refilm" only when the action does not happen, the framing hides it, or a',
-        "    main character is broken all through the clip. A refilm loses what is good here,",
+        '    changed. "refilm" only when the action does not happen, something moves the wrong',
+        "    way, the framing hides the action, or a main character is broken all through the",
+        "    clip. A refilm loses what is good here,",
         '  "leave_out": [labels of references that brought something wrong into the shot],',
         '  "verdict": "pass", or "redo" only when issues is not empty.',
         "",
@@ -157,6 +177,9 @@ def build_review_prompt(
                 str(before.get("b64") or ""),
             )
         )
+    if video:
+        lines.append(video)
+        lines.append("Music, singing or a wrong voice in it is a fault; music is added later.")
     for frame in frames:
         lines.append(
             image_block(
@@ -220,6 +243,7 @@ def parse_review(shot_id: str, raw: Any, *, model: str = "") -> ShotReview:
     review.issues = [*review.safety_issues, *(_texts(raw.get("issues")) or [])][:10]
     review.fix = str(raw.get("fix") or "").strip()[:MAX_FIX_CHARS]
     review.why = " ".join(str(raw.get("why") or "").split())[:400]
+    review.motion = " ".join(str(raw.get("motion") or "").split())[:400]
     review.keep = " ".join(str(raw.get("keep") or "").split())[:300]
     method = str(raw.get("method") or "").strip().lower()
     review.method = method if method in retakes.METHODS else ""
@@ -279,6 +303,16 @@ def agree(review: ShotReview, fix: retakes.Fix) -> None:
     review.issues = review.issues or fix.wrong
     if not review.method and fix.method in retakes.METHODS:
         review.method = fix.method
+    if fix.movement:  # only those who saw the shots in a row can see this
+        review.issues = [*review.issues, fix.movement][-10:]
+        review.method = retakes.REFILM
+
+
+def breaks_the_cut(review: ShotReview, fix: retakes.Fix) -> None:
+    """The clip passed by itself, but moves wrongly next to the others. A person decides."""
+    review.verdict, review.issues = ESCALATE, []
+    review.why, review.method = fix.why or fix.movement, retakes.REFILM
+    agree(review, fix)
 
 
 def passed_review(shot: Mapping[str, Any], asset_id: str) -> ShotReview | None:

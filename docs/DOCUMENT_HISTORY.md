@@ -28,6 +28,7 @@ Add new rows at the top of the table.
 | TS-1.09 | 2.8 | 2026-12-29 | docs/user/GETTING_STARTED.md | Draw the comic, edit panels and notes |
 | TS-1.06 | 2.8 | 2026-12-29 | docs/setup/05-first-production.md | Draw the comic |
 | TS-6.02 | 2.19 | 2026-12-29 | AGENTS.md | Who owns the comic notes |
+| TS-5.11 | 2.3 | 2026-12-29 | docs/runbooks/paid_smoke_runbook.md | The estimate is about $5.88: the draft is always watched |
 | TS-8.01 | 2.9 | 2026-12-28 | docs/PRIVACY_POLICY.md | Clips that go to Google to be changed |
 | TS-0.01 | 4.0 | 2026-12-28 | README.md | The app as it is after PRs 171 to 177: storyboard, own pictures, timeline, languages, publishing help; new screenshots; status and cost |
 | TS-0.05 | 2.3 | 2026-12-28 | docs/00_PRODUCT_OVERVIEW.md | Storyboard editing, timeline, languages, publishing help, series in the console |
