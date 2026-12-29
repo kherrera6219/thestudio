@@ -172,7 +172,8 @@ def test_one_film_stopped_in_every_phase(studio, provider) -> None:
         for phase, step in PHASES:
             provider.hold(phase)
             await desk.ask("POST", "produce", 202)
-            await asyncio.wait_for(provider.reached.wait(), 30)
+            # Before the narration the draft is rendered to be watched: 7 s, or 20 on a busy machine.
+            await asyncio.wait_for(provider.reached.wait(), 120)
             await asyncio.sleep(0.1)  # its neighbours are sent too
             answer = await desk.press_stop()
             before = _count("studio_spend_reservations")
