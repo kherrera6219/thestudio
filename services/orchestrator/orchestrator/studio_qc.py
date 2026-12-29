@@ -32,6 +32,7 @@ from . import (
     storage_takes,
     studio_dailies,
     studio_final,
+    studio_fix_plan,
     studio_frames,
     studio_media,
     studio_narration,
@@ -60,6 +61,7 @@ REVIEWABLE = frozenset({"generated", "approved"})
 MAX_REVIEWERS = 4
 STILL_FAILING = "still failing after a redo"
 MOST_FAILED = "most clips failed, so none is made again before you have read why"
+NO_MONEY = "what is left under the cap does not pay for new takes, so none was started"
 
 
 def unreviewed_allowed() -> bool:
@@ -411,8 +413,15 @@ async def run_qc(
         if round_number >= max_redos:
             await _ask_first(this_round, to_redo, found, STILL_FAILING)
             break
-        if retakes.most_failed(len(to_redo), len(found.final)):
+        # Those that wait for a person count too: they are filmed again as well.
+        held = sum(1 for r in found.final.values() if r.verdict == rules.ESCALATE)
+        if retakes.most_failed(len(to_redo) + held, len(found.final)):
             await _ask_first(this_round, to_redo, found, MOST_FAILED)
+            break
+        if not await studio_fix_plan.money_for(
+            settings, production, vault, registry, [shot for shot, _ in to_redo]
+        ):
+            await _ask_first(this_round, to_redo, found, NO_MONEY)
             break
         if not await _film_again(this_round, vault, registry, to_redo, found):
             break

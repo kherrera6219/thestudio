@@ -17,6 +17,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Legal now looks at frames of the finished film for brand logos, real people and known characters, and the screening room says what it saw. Words alone could not show a logo that the video model drew by itself.
 - The quality check of each clip looks closely for small brand marks. Clip orders ask for no logos, and for extras that belong to the world of the film.
 
+### Fewer clips filmed new, and no surprise at the cap (2026-12-29)
+
+- The quality check asks for a change to the clip first, for example for a logo, hands or somebody in the background. A clip is filmed new only when its action, its framing or a main character is wrong. A finish that is a little off the asked look is a small fault.
+- When the reviewers compare notes, what was seen in a clip stays as its own reviewer wrote it.
+- No new take is started by itself when the money left under the cap does not cover the new takes, or when most clips failed, also counting those that wait for your decision.
+- On the shot board, the reasons for a new take have the full width.
+
 ### Longer films offered after a card, and better second pictures (2026-12-28)
 
 - The Producer offers a longer film when the story does not fit, also when the length was picked on a card. Before, only a typed length counted.

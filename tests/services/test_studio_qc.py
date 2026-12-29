@@ -365,6 +365,7 @@ def _redo(fix="show the star"):
 
 
 def test_qc_redoes_failures_and_escalates_safety(db, storage, monkeypatch) -> None:
+    monkeypatch.setattr(studio_qc.retakes, "MANY_FAILED", 9)  # go on although most clips fail
     studio = _Studio(
         {
             "s1": [_redo(), {"scores": GOOD}],

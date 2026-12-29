@@ -78,7 +78,8 @@ def build_mix_prompt(
                 [
                     "This is a draft: the clips in a row, before narration, effects and music "
                     "are added. Say nothing about what is still missing; judge how the pictures "
-                    "and the clips' own sound go on from one shot to the next."
+                    "and the clips' own sound go on from one shot to the next. What the script "
+                    "asks for is wanted, so do not ask to take it out."
                 ]
                 if draft
                 else []

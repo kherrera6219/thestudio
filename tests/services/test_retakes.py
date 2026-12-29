@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import importlib
 
 import pytest
@@ -283,6 +284,38 @@ def test_when_most_clips_fail_the_client_reads_why_first(set_up) -> None:
         "make the boat white",
     )
     assert shot["method"] == "change" and shot["keep"] == "the rain" and shot["has_clip"]
+
+
+UNSAFE = {"scores": {**GOOD, "safety": 2}, "issues": ["a swoosh"], "fix": "plain trousers"}
+
+
+def test_clips_that_wait_for_a_person_count_as_failed_too(set_up) -> None:
+    pid, provider, studio = set_up({"s0": [UNSAFE], "s1": [UNSAFE], "s2": [WHITE]})
+    report = _run(pid, provider, studio)
+    assert len(_videos(provider)) == 4  # s2 is not made again by itself while two others wait
+    reasons = [d["reason"] for d in report["qc"]["decisions"]]
+    assert sorted(reasons) == sorted(["safety", "safety", studio_qc.MOST_FAILED])
+
+
+def test_no_new_take_is_started_that_the_cap_does_not_cover(set_up, monkeypatch) -> None:
+    pid, provider, studio = set_up({"s1": [WHITE]})
+    monkeypatch.setattr(
+        fix_plans.storage_spend,
+        "production_budget",
+        lambda *_: {"left_usd": 0.01, "monthly_left_usd": None, "cost_cap_usd": 8},
+    )
+    report = _run(pid, provider, studio)
+    assert len(_videos(provider)) == 4
+    assert [d["reason"] for d in report["qc"]["decisions"]] == [studio_qc.NO_MONEY]
+
+
+def test_what_was_seen_in_a_clip_is_not_overruled_by_those_who_saw_the_draft() -> None:
+    qc = studio_qc.rules
+    seen = qc.ShotReview("s1", issues=["a human defender"], why="He throws well.", method="change")
+    fix = retakes.Fix(fix="a cat defender", why="He never throws.", wrong=["no throw"])
+    qc.agree(seen, dataclasses.replace(fix, method="refilm"))
+    assert (seen.fix, seen.why) == ("a cat defender", "He throws well.")
+    assert (seen.issues, seen.method) == (["a human defender"], "change")
 
 
 # ---------------------------------------------------------------------------

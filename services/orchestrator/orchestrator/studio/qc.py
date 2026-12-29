@@ -96,7 +96,8 @@ def build_review_prompt(
     lines = [
         "You are reviewing one generated shot of a production. Grade it honestly; do not",
         "flatter. Judge as a viewer who sees it once, in a film: a fault that such a viewer",
-        "would notice or that breaks the story must be fixed; anything else is minor.",
+        "would notice or that breaks the story must be fixed; anything else is minor. A finish",
+        "that is somewhat glossier, plainer or less outlined than the look asks for is minor.",
         "Score each item from 0 to 10 and return ONLY JSON with keys:",
         '  "scores": {"brief_match", "continuity", "visual_quality", "safety"},',
         '  "issues": [what must be fixed, and at what second it is seen],',
@@ -105,8 +106,10 @@ def build_review_prompt(
         '  "why": "one plain sentence for the client: why this take does or does not work",',
         '  "keep": "what works and must stay as it is",',
         '  "fix": "one instruction for the next take, under 60 words",',
-        '  "method": "change" to repair this clip and keep the rest of it (a color, an object,',
-        '    a detail), or "refilm" when the action, the framing or the bodies are wrong,',
+        '  "method": "change" repairs this clip and keeps the rest of it. It is the first choice:',
+        "    a logo, a color, a costume, hands, an object or somebody in the background can be",
+        '    changed. "refilm" only when the action does not happen, the framing hides it, or a',
+        "    main character is broken all through the clip. A refilm loses what is good here,",
         '  "leave_out": [labels of references that brought something wrong into the shot],',
         '  "verdict": "pass", or "redo" only when issues is not empty.',
         "",
@@ -267,13 +270,13 @@ def fix_of(review: ShotReview) -> retakes.Fix:
 
 
 def agree(review: ShotReview, fix: retakes.Fix) -> None:
-    """Put what the reviewers agreed on in place of what one of them wrote."""
+    """Take over the agreed fix. What was seen in the clip stays as its own reviewer wrote it:
+    they had more of its pictures than those who watched the whole draft."""
     review.fix = fix.fix or review.fix
-    review.why = fix.why or review.why
     review.keep = fix.keep or review.keep
-    if review.verdict != ESCALATE:
-        review.issues = fix.wrong or review.issues
-    if fix.method in retakes.METHODS:
+    review.why = review.why or fix.why
+    review.issues = review.issues or fix.wrong
+    if not review.method and fix.method in retakes.METHODS:
         review.method = fix.method
 
 
