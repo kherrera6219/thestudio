@@ -25,7 +25,7 @@ from typing import Any, Final
 
 from .brief import ProductionBrief
 from .project_guidance import guidance
-from .script import MAX_SHOT_S, MIN_SHOT_S, WORDS_PER_SECOND
+from .script import MAX_SHOT_S, SHORTEST_EDIT_S, WORDS_PER_SECOND
 from .shoot import left_out
 from .shots import slug
 
@@ -135,7 +135,7 @@ def build_prompt(
             "titles, captions, thumbnails or platforms. Put such a request in not_possible.",
             "- To change a picture, give the shot's whole new description: what the camera sees, "
             "with everything that stays the same still in it.",
-            f"- A shot runs {MIN_SHOT_S:g} to {MAX_SHOT_S:g} seconds, and its spoken words must "
+            f"- A shot runs {SHORTEST_EDIT_S:g} to {MAX_SHOT_S:g} seconds, and its spoken words must "
             f"fit (about {WORDS_PER_SECOND:g} words a second). To make a shot shorter, give only "
             "duration_s: that costs nothing.",
             "- For a change to how a character or place looks everywhere, use one look change "
@@ -204,7 +204,7 @@ def _shot_fields(raw: Mapping[str, Any], shot: Mapping[str, Any]) -> dict[str, A
             fields[key] = value
     seconds = _seconds(raw.get("duration_s"))
     if seconds is not None:
-        seconds = min(MAX_SHOT_S, max(MIN_SHOT_S, seconds))
+        seconds = min(MAX_SHOT_S, max(SHORTEST_EDIT_S, seconds))
         if abs(seconds - float(shot.get("duration_s") or 0)) > 0.05:
             fields["duration_s"] = seconds
     return fields

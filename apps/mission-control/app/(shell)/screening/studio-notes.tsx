@@ -8,7 +8,33 @@ export function StudioNotes({ review }: { review: StudioFinalReview }) {
       <h3>Studio notes</h3>
       {review.status !== "reviewed" && (
         <p className="muted">
-          The crew did not review this cut{review.reason ? `: ${review.reason}` : ""}.
+          The crew did not review this cut
+          {review.reason ? `: ${review.reason}` : ""}.
+        </p>
+      )}
+      {review.legal && !review.legal.clear && (
+        <SystemMessage
+          tone="warning"
+          title="Legal: do not publish this cut yet"
+        >
+          These have to go first. Change the clip, or film it new.
+          <ul>
+            {review.legal.flags.map((flag) => (
+              <li key={`${flag.name}-${flag.reason}`}>
+                {flag.name}
+                {flag.reason ? `: ${flag.reason}` : ""}
+              </li>
+            ))}
+          </ul>
+        </SystemMessage>
+      )}
+      {review.legal?.clear && (
+        <p>Legal saw no logos, real people or known characters in this cut.</p>
+      )}
+      {review.status === "reviewed" && !review.legal && (
+        <p className="muted">
+          Legal did not look at the pictures of this cut. Check it for logos
+          yourself.
         </p>
       )}
       {review.director && (

@@ -17,9 +17,9 @@ from . import storage_assets, storage_shots, storage_takes
 from . import storage_productions as sp
 from .studio import edit, retakes
 from .studio import qc as rules
+from .studio.cost import MAX_REPAIR_S
 from .studio.production_records import ProductionError
 from .studio.shoot import left_out
-from .studio.timeline import MAX_REPAIR_S
 
 ACCEPT: Final[str] = "accept"
 LEAVE_OUT: Final[str] = "leave_out"

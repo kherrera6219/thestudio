@@ -1,7 +1,7 @@
 # Work with tempo and sections
 
 - Seconds per bar of four beats = 240 divided by the tempo. At 80 it is 3 seconds, at 100 it is 2.4, at 120 it is 2, at 140 about 1.7.
-- Choose shot lengths that are whole or half bars. Clips here run from two to eight seconds, so at the peak use shots of one bar and in quiet parts two to four bars.
+- Choose shot lengths that are whole or half bars. Clips here run from five to fifteen seconds, so at the peak use shots of two or three bars and in quiet parts four or more. Let movement inside the shot carry the faster pulse.
 - Write the sections with times first, then the shots.
 - Prefer the start of a phrase for a change of place, and smaller changes inside it.
 - Put movement inside the shot on the pulse as well: a step, a turn, a wave.

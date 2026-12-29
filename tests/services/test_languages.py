@@ -11,6 +11,9 @@ from test_idea_to_master import studio  # noqa: F401
 from test_studio_productions import client, db, pg_dsn  # noqa: F401
 from test_studio_render import storage  # noqa: F401
 
+# Whole films with a real FFmpeg: the draft that is watched, and the film.
+pytestmark = pytest.mark.timeout(300)
+
 edit = importlib.import_module("orchestrator.studio.edit")
 rules = importlib.import_module("orchestrator.studio.translate")
 studio_viewing = importlib.import_module("orchestrator.studio_viewing")

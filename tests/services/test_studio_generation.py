@@ -482,7 +482,7 @@ def test_legal_reads_how_a_line_is_spoken(monkeypatch) -> None:
         kind=mp.MediaKind.VOICE, prompt="Hello", options={"delivery": "like a pirate"}
     )
     asyncio.run(gen.generate(_registry(provider), request))
-    assert "like a pirate: Hello" in prompts[0] and provider.prompts == ["Hello"]
+    assert "like a pirate. Hello" in prompts[0] and provider.prompts == ["Hello"]
 
 
 def test_flagged_prompt_is_blocked(monkeypatch) -> None:
@@ -546,6 +546,7 @@ def test_no_rewrite_escalates_and_flagged_rewrite_blocks(monkeypatch) -> None:
                 _registry(_Scripted(1)), mp.MediaRequest(kind=mp.MediaKind.IMAGE, prompt="boat")
             )
         )
+    gen.rights_memory.forget()
     fake, _ = _llm(
         {
             "STUDIO-30-LEGAL": [{"flags": []}, {"flags": [{"kind": "brand", "name": "Acme"}]}],

@@ -675,3 +675,19 @@ def test_route_for_shot_keeps_the_comparison_winner(monkeypatch) -> None:
     monkeypatch.setenv(take_runner.COMPARE_ENV, "sample")
     assert take_runner.comparison_mode({"metadata": {}}) == "sample"
     assert take_runner.comparison_mode({"metadata": {"compare_models": "all"}}) == "all"
+
+
+def test_a_long_comic_leaves_room_for_the_fix_and_the_look() -> None:
+    brief = _brief()
+    brief.look = "ink and paper " + "x" * 200
+    panels = [f"{n} " + "the boat drifts on and the lantern swings " * 6 for n in range(12)]
+    meta = {"panels": panels, "qc_feedback": "make the hull black", "sound_notes": "rain " * 50}
+    shot = {"description": "Pip sails " * 60, "metadata": {**meta, "flow": {"opens": "Pip waits"}}}
+    prompt = shoot_plan.shot_prompt(shot, brief)
+    assert len(prompt) <= shoot_plan.MAX_PROMPT_CHARS and "make the hull black" in prompt
+    assert "ink and paper" in prompt and "Last: 11 the boat" in prompt
+    assert "Pip waits" not in prompt  # the first panel shows it
+    short = {**shot, "metadata": {**meta, "panels": ["Pip waits", "Pip sails", "Pip lands"]}}
+    assert "First: Pip waits. Then: Pip sails. Last: Pip lands" in shoot_plan.shot_prompt(
+        short, brief
+    )

@@ -45,6 +45,7 @@
        "captions_asset_id?": "null",
        "captions_burned?": "boolean",
        "captions_too_fast?": [],
+       "clip_asset_id?": "string",
        "color_matched_shots?": "number",
        "cue?": "string",
        "description?": "string",
@@ -133,6 +134,7 @@
        "shots?": [
         "string"
        ],
+       "spotting?": "string",
        "stills?": [],
        "subject?": "string",
        "superseded?": "boolean",
@@ -320,6 +322,7 @@
        "captions_asset_id?": "null",
        "captions_burned?": "boolean",
        "captions_too_fast?": [],
+       "clip_asset_id?": "string",
        "color_matched_shots?": "number",
        "cue?": "string",
        "description?": "string",
@@ -406,6 +409,7 @@
        "shots?": [
         "string"
        ],
+       "spotting?": "string",
        "stills?": [],
        "subject?": "string",
        "take_id?": "string",

@@ -2351,6 +2351,45 @@
         "title": "ClipChoiceRequest",
         "type": "object"
       },
+      "ComicPage": {
+        "properties": {
+          "asset_id": {
+            "description": "Its picture; missing until it is drawn.",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "panels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Panels",
+            "type": "array"
+          }
+        },
+        "title": "ComicPage",
+        "type": "object"
+      },
+      "ComicStrip": {
+        "description": "One shot as comic panels, a few on each page, as they read when they were drawn.",
+        "properties": {
+          "error": {
+            "title": "Error"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/ComicPage"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "ComicStrip",
+        "type": "object"
+      },
       "CostHold": {
         "description": "The shot list costs more than the cap: a person has to agree first.",
         "properties": {
@@ -3199,6 +3238,78 @@
         "title": "CrewWork",
         "type": "object"
       },
+      "CutCheck": {
+        "description": "What the Flow Master saw where two clips meet.",
+        "properties": {
+          "after": {
+            "description": "The shot that starts there.",
+            "title": "After",
+            "type": "string"
+          },
+          "after_asset": {
+            "title": "After Asset",
+            "type": "string"
+          },
+          "before": {
+            "description": "The shot that ends at the cut.",
+            "title": "Before",
+            "type": "string"
+          },
+          "before_asset": {
+            "title": "Before Asset",
+            "type": "string"
+          },
+          "end_earlier_s": {
+            "description": "Taken off the end of the first clip.",
+            "title": "End Earlier S",
+            "type": "number"
+          },
+          "fix": {
+            "title": "Fix",
+            "type": "string"
+          },
+          "join": {
+            "description": "`fade` or `black` when the change is softened.",
+            "title": "Join",
+            "type": "string"
+          },
+          "shot": {
+            "description": "The shot to make again; empty when none is.",
+            "title": "Shot",
+            "type": "string"
+          },
+          "start_later_s": {
+            "description": "Taken off the start of the second.",
+            "title": "Start Later S",
+            "type": "number"
+          },
+          "verdict": {
+            "description": "`flows`, `trim`, `soften` or `retake`. Only a retake costs money.",
+            "title": "Verdict",
+            "type": "string"
+          },
+          "why": {
+            "description": "One sentence for the client.",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "before",
+          "after",
+          "before_asset",
+          "after_asset",
+          "verdict",
+          "why",
+          "end_earlier_s",
+          "start_later_s",
+          "join",
+          "shot",
+          "fix"
+        ],
+        "title": "CutCheck",
+        "type": "object"
+      },
       "DailiesReport": {
         "description": "What the reviewers agreed on when they watched the draft together.",
         "properties": {
@@ -3758,6 +3869,12 @@
             "title": "Duration S",
             "type": "number"
           },
+          "joins": {
+            "description": "Start, length and join of each part.",
+            "items": {},
+            "title": "Joins",
+            "type": "array"
+          },
           "missing": {
             "description": "Shots with nothing to show yet.",
             "items": {
@@ -3997,7 +4114,7 @@
         "type": "object"
       },
       "FinalReview": {
-        "description": "What the Mix Reviewer and the Director made of the newest cut. Advice only.",
+        "description": "What the Mix Reviewer, the Director and Legal made of the newest cut. Advice only.",
         "properties": {
           "at": {
             "title": "At",
@@ -4012,6 +4129,17 @@
                 "type": "null"
               }
             ]
+          },
+          "legal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LegalLook"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Logos, real people and known characters seen in the cut."
           },
           "master_asset_id": {
             "title": "Master Asset Id",
@@ -4196,6 +4324,37 @@
           }
         },
         "title": "FixPlanRequest",
+        "type": "object"
+      },
+      "FlowReport": {
+        "description": "How the clips run together. It holds only for the clips it names.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "cuts": {
+            "items": {
+              "$ref": "#/components/schemas/CutCheck"
+            },
+            "title": "Cuts",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "description": "`checked` or `not_checked`.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "FlowReport",
         "type": "object"
       },
       "GenerateRequest": {
@@ -4877,6 +5036,38 @@
           "reason"
         ],
         "title": "LegalFinding",
+        "type": "object"
+      },
+      "LegalLook": {
+        "properties": {
+          "clear": {
+            "title": "Clear",
+            "type": "boolean"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/RightsFlag"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "required": [
+          "clear",
+          "flags"
+        ],
+        "title": "LegalLook",
         "type": "object"
       },
       "LegalReading": {
@@ -6984,6 +7175,9 @@
           },
           "final_review": {
             "$ref": "#/components/schemas/FinalReview"
+          },
+          "flow": {
+            "$ref": "#/components/schemas/FlowReport"
           },
           "languages": {
             "additionalProperties": {
@@ -9868,6 +10062,18 @@
             ],
             "title": "Camera"
           },
+          "clip_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Notes"
+          },
           "description": {
             "anyOf": [
               {
@@ -9905,6 +10111,18 @@
             ],
             "title": "Duration S"
           },
+          "music_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music Notes"
+          },
           "narration": {
             "anyOf": [
               {
@@ -9917,11 +10135,62 @@
             ],
             "title": "Narration"
           },
+          "panels": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panels"
+          },
+          "setting_matters": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting Matters"
+          },
+          "setting_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting Notes"
+          },
           "shot_id": {
             "maxLength": 128,
             "minLength": 1,
             "title": "Shot Id",
             "type": "string"
+          },
+          "sound_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sound Notes"
           },
           "vault": {
             "additionalProperties": {
@@ -9929,6 +10198,18 @@
             },
             "title": "Vault",
             "type": "object"
+          },
+          "voice_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Notes"
           }
         },
         "required": [
@@ -9985,19 +10266,60 @@
         "title": "ShotEdited",
         "type": "object"
       },
+      "ShotFlow": {
+        "description": "How a shot joins its neighbors, as the Flow Master planned it.",
+        "properties": {
+          "ends": {
+            "title": "Ends",
+            "type": "string"
+          },
+          "join": {
+            "description": "`cut`, `fade` or `black`: how the shot comes in.",
+            "title": "Join",
+            "type": "string"
+          },
+          "opens": {
+            "title": "Opens",
+            "type": "string"
+          }
+        },
+        "title": "ShotFlow",
+        "type": "object"
+      },
       "ShotMetadata": {
         "properties": {
           "client_note": {
             "title": "Client Note",
             "type": "string"
           },
+          "clip_notes": {
+            "description": "What else the clip has to get right.",
+            "title": "Clip Notes",
+            "type": "string"
+          },
+          "flow": {
+            "$ref": "#/components/schemas/ShotFlow"
+          },
           "left_out": {
             "title": "Left Out",
             "type": "boolean"
           },
+          "music_notes": {
+            "description": "What the score does there.",
+            "title": "Music Notes",
+            "type": "string"
+          },
           "narration": {
             "title": "Narration",
             "type": "string"
+          },
+          "panels": {
+            "description": "The shot as a comic strip, panel by panel.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Panels",
+            "type": "array"
           },
           "qc": {
             "$ref": "#/components/schemas/QcReview"
@@ -10027,6 +10349,29 @@
           },
           "route": {
             "$ref": "#/components/schemas/ShotRoute"
+          },
+          "setting_matters": {
+            "description": "Whether the background and ground must be right in this shot.",
+            "title": "Setting Matters",
+            "type": "boolean"
+          },
+          "setting_notes": {
+            "description": "What the background and ground show.",
+            "title": "Setting Notes",
+            "type": "string"
+          },
+          "sound_notes": {
+            "description": "What is heard in the shot.",
+            "title": "Sound Notes",
+            "type": "string"
+          },
+          "sound_spotting": {
+            "$ref": "#/components/schemas/SoundSpotting"
+          },
+          "voice_notes": {
+            "description": "How those who speak sound in this shot.",
+            "title": "Voice Notes",
+            "type": "string"
           }
         },
         "title": "ShotMetadata",
@@ -10154,6 +10499,36 @@
         "title": "ShotRoute",
         "type": "object"
       },
+      "SoundMoment": {
+        "properties": {
+          "at_s": {
+            "description": "The second of the clip at which it starts.",
+            "title": "At S",
+            "type": "number"
+          },
+          "level": {
+            "description": "`soft`, `normal` or `loud`.",
+            "title": "Level",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "sound": {
+            "title": "Sound",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at_s",
+          "sound",
+          "seconds",
+          "level"
+        ],
+        "title": "SoundMoment",
+        "type": "object"
+      },
       "SoundReport": {
         "properties": {
           "effects_existing": {
@@ -10178,6 +10553,18 @@
             ],
             "title": "Effects Made"
           },
+          "effects_timed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Those of them that start at a moment seen in the clip.",
+            "title": "Effects Timed"
+          },
           "problems": {
             "anyOf": [
               {
@@ -10201,6 +10588,18 @@
             ],
             "title": "Score"
           },
+          "shots_watched": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Clips the Sound Effects role watched in this run.",
+            "title": "Shots Watched"
+          },
           "skipped": {
             "anyOf": [
               {
@@ -10221,6 +10620,60 @@
           }
         },
         "title": "SoundReport",
+        "type": "object"
+      },
+      "SoundSpotting": {
+        "description": "What the Sound Effects role found in a shot's clip.",
+        "properties": {
+          "asset_id": {
+            "description": "The clip it is about; empty for a still.",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "background": {
+            "title": "Background",
+            "type": "string"
+          },
+          "from_s": {
+            "title": "From S",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "moments": {
+            "items": {
+              "$ref": "#/components/schemas/SoundMoment"
+            },
+            "title": "Moments",
+            "type": "array"
+          },
+          "to_s": {
+            "title": "To S",
+            "type": "number"
+          },
+          "watched": {
+            "description": "False when only the description was known.",
+            "title": "Watched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "from_s",
+          "to_s",
+          "background",
+          "moments",
+          "watched",
+          "at"
+        ],
+        "title": "SoundSpotting",
         "type": "object"
       },
       "Spend": {
@@ -10797,6 +11250,9 @@
             "title": "Asset Id",
             "type": "string"
           },
+          "comic": {
+            "$ref": "#/components/schemas/ComicStrip"
+          },
           "error": {
             "title": "Error"
           },
@@ -10822,6 +11278,11 @@
       },
       "StoryboardRequest": {
         "properties": {
+          "comic": {
+            "default": false,
+            "title": "Comic",
+            "type": "boolean"
+          },
           "limit": {
             "default": 50,
             "maximum": 500.0,
@@ -17585,7 +18046,7 @@
     },
     "/internal/productions/{production_id}/storyboard/generate": {
       "post": {
-        "description": "Generate the planned storyboard frames from the approved script, one image each.",
+        "description": "Generate the planned storyboard frames from the approved script, one image each.\n\nWith ``comic`` the Storyboard Artist plans the panels of each shot, and its image shows them.",
         "operationId": "generate_storyboard_internal_productions__production_id__storyboard_generate_post",
         "parameters": [
           {

@@ -99,7 +99,7 @@ def test_nothing_is_measured_outside_a_script(now) -> None:
 def test_every_call_of_a_script_is_expected(brief, extra) -> None:
     calls = writing.expected_calls({**BRIEF, **brief}, planned=False)
     always = {progress.PLAN, progress.LOOK, progress.AUDIENCE, progress.PLAN_RIGHTS}
-    always |= {progress.WRITE, progress.REVIEW, progress.SCRIPT_RIGHTS}
+    always |= {progress.WRITE, progress.REVIEW, progress.SCRIPT_RIGHTS, progress.FLOW}
     assert set(calls) == always | extra
     assert progress.PLAN not in writing.expected_calls({**BRIEF, **brief}, planned=True)
 

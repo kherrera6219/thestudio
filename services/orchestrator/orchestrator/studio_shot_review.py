@@ -18,7 +18,7 @@ from . import (
     studio_references,
     work_pools,
 )
-from .studio import edit, routing
+from .studio import edit, routing, watching
 from .studio import qc as rules
 from .studio import shoot as plan
 
@@ -27,8 +27,6 @@ LOGGER = logging.getLogger(__name__)
 CREATIVE_QC_AGENT_ID = "STUDIO-36-CREATIVE-QC"
 
 MAX_REFERENCE_IMAGES = 3
-# A shot of up to ten seconds; with fewer, a fault between two of them goes unseen.
-KEYFRAMES = 5
 
 # One clip's trouble. A render worker that can't be reached still ends the run.
 UNREADABLE = (render_client.RenderFailed, studio_media.MissingMedia)
@@ -132,19 +130,21 @@ async def review_shot(
     ``before`` is the last picture of the shot before it in the same place.
     """
     data = await work_pools.media(studio_media.load_bytes, settings, str(clip["uri"]))
+    # Only Gemini takes video and sound; another model reviews the pictures alone.
+    watches = studio_intake.takes_video(CREATIVE_QC_AGENT_ID)
+    seconds = clip.get("duration_s") or shot.get("duration_s")
     sampled = await client.keyframes(
         {
             "name": edit.input_name(clip["asset_id"], clip["uri"]),
             "data": base64.b64encode(data).decode("ascii"),
-            "count": KEYFRAMES,
-            "audio": True,
+            "count": watching.STILLS if watches else rules.keyframe_count(seconds),
+            "audio": watches,
+            "video": watches,
         }
     )
     refs = plan.shot_references(shot, references)[:MAX_REFERENCE_IMAGES]
     loaded = await work_pools.media(studio_references.loaded_references, settings, refs)
-    # Only Gemini takes sound; another model reviews the picture alone.
-    hears = studio_intake._delegation()._agent_recommendation(CREATIVE_QC_AGENT_ID)
-    audio = str(sampled.get("audio_b64") or "") if hears.get("provider") == "gemini" else ""
+    video = watching.video_block("The clip", sampled)
     prompt = rules.build_review_prompt(
         brief,
         shot,
@@ -159,7 +159,8 @@ async def review_shot(
         ],
         neighbours=neighbours,
         before=before,
-        audio_b64=audio,
+        video=video,
+        audio_b64="" if video else str(sampled.get("audio_b64") or ""),
     )
     raw, model = await studio_intake._call_json(CREATIVE_QC_AGENT_ID, prompt, "studio creative qc")
     review = rules.parse_review(str(shot["id"]), raw, model=model)

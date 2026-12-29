@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
+from .comic import COMIC_ROLE
 from .shoot import REFERENCE_ROLES, STYLE_REF_ROLE
 
 MB: Final[int] = 1024 * 1024
@@ -45,7 +46,7 @@ POLICY_ENV: Final[str] = "STUDIO_STORAGE_POLICY_JSON"
 POLICY_KEYS: Final[tuple[str, ...]] = ("limits_mb", "retention_days")
 FINISHED_STATUSES: Final[frozenset[str]] = frozenset({"delivered", "cancelled"})
 ALWAYS_KEPT_ROLES: Final[frozenset[str]] = frozenset(
-    {*REFERENCE_ROLES, STYLE_REF_ROLE, "storyboard"}
+    {*REFERENCE_ROLES, STYLE_REF_ROLE, "storyboard", COMIC_ROLE}
 )
 # The joined clips of a film that is not finished; only the newest is worth keeping.
 DRAFT_ROLE: Final[str] = "draft"

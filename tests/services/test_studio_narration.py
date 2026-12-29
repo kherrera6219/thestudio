@@ -215,7 +215,7 @@ def test_production_run_stops_when_narration_is_missing(db, storage, monkeypatch
         )
     )
     assert report["status"] == "needs_decision" and "render" not in report, report
-    assert studio.renders == 1, "only the draft to watch, no master"
+    assert studio.renders == 2, "only the draft, without and with narration; no master"
     assert report["narration"]["lines_made"] == 2
     fixed = asyncio.run(
         studio_qc.run_production(None, pid, {}, registry=_registry(_Provider()), client=studio)

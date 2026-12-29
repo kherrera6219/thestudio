@@ -31,6 +31,7 @@ ACTS: Final[str] = "studio feature outline"
 WRITE: Final[str] = "studio script writing"
 REVIEW: Final[str] = "studio script review"
 FACTS: Final[str] = "studio fact check"
+FLOW: Final[str] = "studio flow plan"
 SCRIPT_RIGHTS: Final[str] = "studio script rights review"
 
 BRIEF_RIGHTS: Final[str] = "studio rights review"
@@ -39,9 +40,13 @@ ART: Final[str] = "studio art review"
 PROMPT_RIGHTS: Final[str] = "studio prompt rights review"
 REWORD: Final[str] = "studio prompt rewrite"
 QC: Final[str] = "studio creative qc"
+CUTS: Final[str] = "studio cut check"
 COMPARE: Final[str] = "studio compare notes"
 MIX: Final[str] = "studio mix review"
 CUT: Final[str] = "studio director review"
+SPOT: Final[str] = "studio sound spotting"
+FILM_RIGHTS: Final[str] = "studio film rights review"
+PANELS: Final[str] = "studio shot panels"
 NOTES: Final[str] = "studio change plan"
 PICTURE: Final[str] = "image"
 CLIP: Final[str] = "video"
@@ -63,6 +68,7 @@ PARTS: Final[dict[str, tuple[float, str]]] = {
     WRITE: (60, "writing the script"),
     REVIEW: (40, "reviewing the script"),
     FACTS: (40, "checking the facts in the script"),
+    FLOW: (40, "planning how the shots join"),
     SCRIPT_RIGHTS: (15, "checking the script for real people and brands"),
     BRIEF_RIGHTS: (15, "checking the brief for real people and brands"),
     "studio own picture review": (20, "looking at your picture"),
@@ -74,9 +80,13 @@ PARTS: Final[dict[str, tuple[float, str]]] = {
     PROMPT_RIGHTS: (15, "checking what a shot asks for"),
     REWORD: (20, "wording a refused shot anew"),
     QC: (50, "checking a shot"),
+    CUTS: (60, "checking how the shots join"),
     COMPARE: (60, "comparing notes on the draft"),
     MIX: (60, "listening to the cut"),
     CUT: (60, "screening the cut"),
+    SPOT: (30, "finding the sounds of a shot"),
+    FILM_RIGHTS: (40, "looking for logos and real people in the cut"),
+    PANELS: (60, "planning the comic panels"),
     NOTES: (60, "working out what your notes change"),
     PICTURE: (30, "making a picture"),
     CLIP: (60, "filming a shot"),
@@ -98,12 +108,13 @@ _STEPS: Final[frozenset[str]] = frozenset(
         WRITE,
         REVIEW,
         FACTS,
+        FLOW,
         SCRIPT_RIGHTS,
     }
 )
 # What each shot takes once its pictures are there, and what follows the last one.
 SHOT: Final[tuple[str, ...]] = (PROMPT_RIGHTS, CLIP, QC)
-AFTER_THE_SHOTS: Final[tuple[str, ...]] = (RENDER, MIX, CUT)
+AFTER_THE_SHOTS: Final[tuple[str, ...]] = (RENDER, MIX, CUT, FILM_RIGHTS)
 REWRITING: Final[str] = "rewriting the script on the editor's notes"
 
 clock: Callable[[], float] = time.monotonic

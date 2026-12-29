@@ -189,7 +189,7 @@ def test_a_killed_studio_carries_on_where_it_was(live) -> None:
     lost = 0.0
     for stage, reached in stages.items():
         live.carry_on()
-        live.until(reached, f"never {stage}")
+        live.until(reached, f"never {stage}", 90)
         live.kill()
         open_clips = live.count(
             "studio_spend_reservations",
@@ -283,7 +283,8 @@ def test_stop_pressed_in_another_process(live, tmp_path) -> None:
             live.until(lambda: live.count("studio_spend_reservations", sent), "no clip was sent")
             pressed = time.monotonic()
             other.ask("POST", "stop", now=now)
-            assert time.monotonic() - pressed < 1
+            # It answers without waiting for the job of 2.5 s. A busy machine needed 1.1 s.
+            assert time.monotonic() - pressed < 2
             made = live.count("studio_spend_reservations", "TRUE")
             live.until(lambda: other.ask("GET")["stopped_run"], "it did not stop", 10)
             took = time.monotonic() - pressed

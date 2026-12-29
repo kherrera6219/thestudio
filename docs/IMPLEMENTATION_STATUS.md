@@ -49,7 +49,7 @@ patterns).
 | Changing one thing in a clip | Done; no paid order yet | `studio_repair.py` |
 | Subtitles in 15 languages, dubbed narrator | Done; no paid run yet | `studio_translate.py`, `studio/translate.py` |
 | Titles, descriptions and hashtags | Done; no live model asked yet | `studio_publishing.py`, `studio/publishing.py` |
-| Narration and sound passes | Done | `studio_narration.py`, `studio_sound.py`, `studio/sound.py` |
+| Narration and sound passes | Done. Finding the second of each sound in a clip is only tested with stand-ins for the model | `studio_narration.py`, `studio_sound.py`, `studio/sound.py`, `studio/spotting.py` |
 | Render worker, masters, cutdowns, chapters, thumbnails | Done; FFmpeg on internal `render-net` | `services/render-worker/`, `studio_render.py`, `studio_package.py` |
 | Provenance manifest, AI labels, C2PA signing | Done; the local test certificate is valid but not trusted by viewers | `studio/provenance.py`, `deploy/c2pa/` |
 | Screening, review, approval, delivery | Done | `studio_screening.py`, console `/screening` |

@@ -239,7 +239,7 @@ def test_gemini_tiered_routing_follows_studio_model_tiers(monkeypatch) -> None:
     cfg = importlib.import_module("orchestrator.llm_delegation.config")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-4-tiered")
-    expected = {"gemini-4-carbon": 8, "gemini-helium": 13, "gemini-4-neon": 17}
+    expected = {"gemini-4-carbon": 8, "gemini-helium": 12, "gemini-4-neon": 18}
 
     snapshot = agent_integrations.build_agent_integrations_snapshot()
     assert snapshot["total_agents"] == 38

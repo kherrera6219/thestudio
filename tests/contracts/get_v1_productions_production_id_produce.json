@@ -74,6 +74,7 @@
        "method": "string",
        "minor": [],
        "model": "string",
+       "motion": "string",
        "overall": "number",
        "safety_issues": [],
        "scores": {
@@ -171,8 +172,10 @@
      "sound": {
       "effects_existing": "number",
       "effects_made": "number",
+      "effects_timed": "number",
       "problems": [],
       "score": "string",
+      "shots_watched": "number",
       "skipped": []
      },
      "status": "string"
@@ -206,6 +209,7 @@
        "method": "string",
        "minor": [],
        "model": "string",
+       "motion": "string",
        "overall": "number",
        "safety_issues": [],
        "scores": {
@@ -308,8 +312,10 @@
      "sound": {
       "effects_existing": "number",
       "effects_made": "number",
+      "effects_timed": "number",
       "problems": [],
       "score": "string",
+      "shots_watched": "number",
       "skipped": []
      },
      "status": "string"
@@ -343,6 +349,7 @@
        "method": "string",
        "minor": [],
        "model": "string",
+       "motion": "string",
        "overall": "number",
        "safety_issues": [],
        "scores": {

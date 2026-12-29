@@ -89,7 +89,58 @@ def test_only_failed_shots_get_an_agreed_fix() -> None:
         "s1",
     ]
     assert dailies.shot_at([], 1) == ""
-    assert [dailies.frame_count(n) for n in (0, 1, 7, 40)] == [1, 2, 14, 16]
+
+
+def test_every_cut_is_seen_from_both_sides() -> None:
+    cut = [("s0", 2.0), ("s1", 3.0)]
+    assert dailies.frame_times(cut) == [0.1, 1.0, 1.9, 2.1, 3.5, 4.9]
+    assert dailies.frame_times(cut, middles=False) == [0.1, 1.9, 2.1, 4.9]
+    assert dailies.frame_times([]) == []
+    many = dailies.frame_times([(f"s{i}", 2.0) for i in range(100)])
+    assert len(many) == dailies.MAX_FRAMES
+    assert many[:2] == [1.9, 2.1]  # the end of one shot and the start of the next
+    assert many == sorted(many)
+
+
+def _throw(**order):
+    fix = {"shot_id": "s2", "fix": "seen from behind", "why": "He runs up to the ball.", **order}
+    return {"summary": "", "between_shots": [], "fixes": [fix]}
+
+
+def test_a_clip_that_breaks_the_story_at_a_cut_waits_for_a_person(db, storage, monkeypatch) -> None:
+    studio = _Talking({}, _throw(movement="the ball waits ahead of the catcher"))
+    monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
+    pid = _locked(db)
+    provider = _Provider()
+    _film(pid, provider)
+    made = len(provider.requests)
+    report = asyncio.run(
+        studio_qc.run_qc(None, pid, {}, client=studio, registry=_registry(provider))
+    )
+    assert len(provider.requests) == made  # nothing is filmed again by itself
+    (decision,) = report["decisions"]
+    assert decision["shot_id"] == "s2" and decision["reason"] == studio_qc.AT_A_CUT
+    assert decision["issues"] == ["the ball waits ahead of the catcher"]
+    draft = asyncio.run(studio_dailies.make_draft(None, pid, client=studio))
+    assert draft["rejected"] == ["s2"] and studio.renders == 1
+    shot = next(s for s in storage_shots.get_shot_plan(None, pid)[0]["shots"] if s["id"] == "s2")
+    assert shot["status"] == "rejected" and shot["metadata"]["qc"]["verdict"] == "escalate"
+    assert shot["metadata"]["retake"]["method"] == "refilm"
+
+
+def test_a_clip_that_passed_is_not_sent_back_for_its_looks(db, storage, monkeypatch) -> None:
+    studio = _Talking({}, _throw())
+    monkeypatch.setattr(llm, "_call_with_agent_system", studio.model)
+    pid = _locked(db)
+    provider = _Provider()
+    _film(pid, provider)
+    report = asyncio.run(
+        studio_qc.run_qc(None, pid, {}, client=studio, registry=_registry(provider))
+    )
+    assert report["status"] == "passed" and len(studio.compared) == 1
+    # The same clips again: nobody has to watch the draft a second time.
+    asyncio.run(studio_qc.run_qc(None, pid, {}, client=studio, registry=_registry(provider)))
+    assert len(studio.compared) == 1
 
 
 def test_reviewers_compare_notes_before_a_shot_is_filmed_again(db, storage, monkeypatch) -> None:
@@ -101,9 +152,10 @@ def test_reviewers_compare_notes_before_a_shot_is_filmed_again(db, storage, monk
     report = asyncio.run(
         studio_qc.run_qc(None, pid, {}, client=studio, registry=_registry(provider))
     )
-    assert report["status"] == "passed" and len(studio.compared) == 1
+    # Watched again with the new take in it.
+    assert report["status"] == "passed" and len(studio.compared) == 2
     prompt = studio.compared[0]
-    assert "Filmed again: s1." in prompt and "s2 is loud" in prompt
+    assert "Sent back: s1." in prompt and "s2 is loud" in prompt
     assert "found: boat missing | proposed fix: show the star" in prompt
     assert "shot s0: [data:image/jpeg;base64,AAAA]" in prompt
     again = [r.prompt for r in provider.requests if "Fix from review" in r.prompt]
@@ -366,13 +418,13 @@ def test_an_unmeasured_first_clip_does_not_hold_the_others(db, storage, monkeypa
 # ---------------------------------------------------------------------------
 
 
-def test_the_first_price_counts_the_shots_a_short_film_really_has() -> None:
+def test_the_first_price_counts_shots_of_ten_seconds() -> None:
     rates = cost.Rates(video_per_second=0.1, retake_factor=1.0)
     first = cost.estimate_from_runtime(15, rates)
-    # Shots of three seconds, each with the half second that is cut away.
-    assert first.shots == 5 and first.lines["video"] == 1.75
+    # Two shots, each with the half second that is cut away.
+    assert first.shots == 2 and first.lines["video"] == 1.6
     counts = [cost.estimate_from_runtime(s, rates).shots for s in (30, 60, 90, 180)]
-    assert counts == [10, 13, 15, 30]
+    assert counts == [3, 6, 9, 18]
 
 
 # ---------------------------------------------------------------------------
@@ -440,4 +492,4 @@ def test_only_videos_that_exist_are_shown_and_not_too_many() -> None:
     for answer in (None, {"watch": "s1"}, {"watch": ["s1"], "items": []}, {"items": []}):
         assert videos.asked(answer) == []
     long = {"asset_id": "a", "uri": "s3://b/a", "metadata": {"bytes": 10**12}}
-    assert "too long" in asyncio.run(viewing._frames("film", long))[0]
+    assert "too long" in asyncio.run(viewing._frames("film", long, False))[0]

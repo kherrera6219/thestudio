@@ -22,7 +22,9 @@ sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 activity = importlib.import_module("orchestrator.studio.activity")
 art = importlib.import_module("orchestrator.studio.art")
+studio_references = importlib.import_module("orchestrator.studio_references")
 direction = importlib.import_module("orchestrator.studio.direction")
+measure = importlib.import_module("render_worker.measure")
 final_rules = importlib.import_module("orchestrator.studio.final_review")
 edit = importlib.import_module("orchestrator.studio.edit")
 progress = importlib.import_module("orchestrator.studio.progress")
@@ -273,7 +275,11 @@ def test_a_rejected_reference_is_made_again(db, storage, monkeypatch) -> None:
     provider = _Provider()
     report = _shoot(pid, provider)
     assert report["status"] == "complete" and report["references_redone"] == 1
-    assert any("draw a paper hand" in r.prompt for r in provider.requests)
+    # The new picture starts from the rejected one and is told every fault, not only the fix.
+    (redo,) = [r for r in provider.requests if "draw a paper hand" in r.prompt]
+    assert "None of these faults may come back: six fingers." in redo.prompt
+    assert "attached picture is the version that was turned down" in redo.prompt
+    assert len(redo.options["reference_images"]) == 1
     replaced = [a for a in _references(pid) if art.is_replaced(a)]
     assert len(replaced) == 1
     assert replaced[0]["asset_id"] not in {
@@ -282,6 +288,7 @@ def test_a_rejected_reference_is_made_again(db, storage, monkeypatch) -> None:
 
 
 def test_two_rejections_hold_every_shot_until_a_person_decides(db, storage, monkeypatch) -> None:
+    monkeypatch.setattr(studio_references, "_AT_ONCE", 1)  # the answers come in order
     # One reference is rejected twice; the rest pass.
     _use(monkeypatch, {ART: [ART_BAD, ART_BAD, ART_GOOD]})
     pid = _locked(db)
@@ -298,9 +305,22 @@ def test_two_rejections_hold_every_shot_until_a_person_decides(db, storage, monk
     redone = _shoot(pid, provider, redo_references=[decision["reference"]])
     assert redone["status"] == "complete" and redone["references_made"] == 1
     assert len(_references(pid)) == images + 1
+    # It starts from the picture that was turned down, and is told what was wrong with it.
+    order = next(r for r in provider.requests[::-1] if r.kind.value == "image")
+    assert "None of these faults may come back: six fingers." in order.prompt
+    assert len(order.options["reference_images"]) == 1
+
+
+def test_a_rule_of_the_style_guide_is_never_cut_in_half() -> None:
+    rule = "blurry motion, extra limbs, or garbled numbers on any helmet or jersey other than 12 and 88"
+    guide = direction.parse_designer({"palette": "teal", "avoid": [rule]})
+    assert direction.look_text(guide).endswith(rule)
+    crowded = {"palette": "x" * 1400, "avoid": [rule, "neon"]}
+    assert direction.look_text(crowded).endswith("avoid: neon")
 
 
 def test_continuing_accepts_the_held_reference(db, storage, monkeypatch) -> None:
+    monkeypatch.setattr(studio_references, "_AT_ONCE", 1)  # the answers come in order
     _use(monkeypatch, {ART: [ART_BAD, ART_BAD, ART_GOOD]})
     pid = _locked(db)
     assert _shoot(pid, _Provider())["status"] == "needs_decision"
@@ -309,6 +329,7 @@ def test_continuing_accepts_the_held_reference(db, storage, monkeypatch) -> None
 
 
 def test_a_person_can_film_with_the_first_version(db, storage, monkeypatch) -> None:
+    monkeypatch.setattr(studio_references, "_AT_ONCE", 1)  # the answers come in order
     _use(monkeypatch, {ART: [ART_BAD, {**ART_BAD, "issues": ["helmet floats"]}, ART_GOOD]})
     pid = _locked(db)
     (decision,) = _shoot(pid, _Provider())["decisions"]
@@ -503,9 +524,17 @@ def test_the_worker_evens_out_clips_of_one_place(tmp_path) -> None:
             "data": base64.b64encode(after.read_bytes()).decode("ascii"),
             "count": 12,
             "audio": True,
+            "video": True,
         },
     ).json()
     assert len(sampled["frames"]) == 12
+    small = tmp_path / "small.mp4"
+    small.write_bytes(base64.b64decode(sampled["video_b64"]))
+    probe = measure.parse_probe(
+        subprocess.run(measure.probe_command(str(small)), capture_output=True, check=True).stdout
+    )
+    assert probe["has_video"] and probe["has_audio"] and probe["width"] <= 640
+    assert probe["duration_s"] == pytest.approx(sampled["measurements"]["duration_s"], abs=0.2)
     assert sampled["audio_mime_type"] == "audio/mpeg" and base64.b64decode(sampled["audio_b64"])
 
 

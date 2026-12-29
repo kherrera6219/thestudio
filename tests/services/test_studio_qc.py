@@ -149,7 +149,7 @@ def test_benchmark_scoring() -> None:
                     f"s{i}",
                     "a",
                     "Pip sails" if i else "Pip bursts from a gutter",
-                    3 if i == 0 else 7.5,
+                    5 if i == 0 else 7.5,
                     characters=["Pip"],
                     dialogue="Home." if i == 1 else "",
                 )
@@ -165,13 +165,13 @@ def test_benchmark_scoring() -> None:
             "A",
             [
                 shots_mod.Shot(
-                    "s0", "a", "slow open", 12, characters=["Stranger"], dialogue="word " * 60
+                    "s0", "a", "slow open", 16, characters=["Stranger"], dialogue="word " * 60
                 ),
             ],
         )
     ]
     poor = bench.score_script(brief, bad, editor_approved=False, rights_flags=2, drafts=3)
-    assert poor["score"] < 20 and len(poor["notes"]) == 7
+    assert poor["score"] < 20 and len(poor["notes"]) == 6
     empty = bench.score_script(brief, [], editor_approved=False, rights_flags=0, drafts=2)
     assert "no shots" in empty["notes"] and empty["checks"]["first_draft"] == 0.5
     explainer = bench.load_test_brief("why-bread-rises")
@@ -320,7 +320,7 @@ class _Studio:
         self.specs: list[dict] = []
 
     async def keyframes(self, payload):
-        assert payload["data"] and payload["count"] in (1, 3, 5, 8, 12)
+        assert payload["data"] and (payload.get("at_s") or 1 <= payload["count"] <= 16)
         return {
             "frames": [{"at_s": 1.0, "mime_type": "image/jpeg", "b64": "AAAA"}],
             "measurements": {"has_audio": True},
@@ -365,6 +365,7 @@ def _redo(fix="show the star"):
 
 
 def test_qc_redoes_failures_and_escalates_safety(db, storage, monkeypatch) -> None:
+    monkeypatch.setattr(studio_qc.retakes, "MANY_FAILED", 9)  # go on although most clips fail
     studio = _Studio(
         {
             "s1": [_redo(), {"scores": GOOD}],
@@ -476,7 +477,8 @@ def test_production_run_end_to_end(db, storage, monkeypatch) -> None:
     assert report["status"] == "in_review", report
     assert report["shoot"]["shots_generated"] == 4 and report["qc"]["redos"] == {"s0": 1}
     assert report["render"]["masters"][0]["passed"]
-    assert studio.renders == 2  # the draft that the reviewers watched, and the film
+    # The draft before and after the new take, and the film.
+    assert studio.renders == 3
     production = sp.get_production(None, pid)
     assert production["status"] == "in_review"
     assert production["metadata"]["pipeline"]["status"] == "in_review"

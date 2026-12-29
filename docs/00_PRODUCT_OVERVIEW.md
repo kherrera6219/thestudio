@@ -42,7 +42,7 @@ their APIs, with your own keys.
 | Script and storyboard | Head Writer, Script Editor, Legal, Storyboard Artist | Script and shot list, review, rights check, one frame per shot, a shot-list estimate | Approve the estimate if it is over the cap; rewrite with notes; change or redraw single shots |
 | Shots | Director of Photography, Shot Specialists | Each shot generated on the model that suits it, with character and location references; spend reserved per job | |
 | QC and redos | Creative QC, Technical QC | Each shot scored against the brief, then the draft watched as a whole; failed shots regenerated within a redo budget | Agree to the priced plan for shots QC could not pass; keep, change, film new or leave out each |
-| Narration and sound | Voice, Composer, Sound Effects | Narration lines, effects under each shot, an original score | |
+| Narration and sound | Voice, Composer, Sound Effects | Narration lines, effects at the moment they are seen, an original score | |
 | Render | Render Wrangler, Platform Packager | FFmpeg cut, one master per platform shape, captions, chapters, thumbnail | |
 | Screening | You | Watch each master | Approve, edit the cut yourself, or send back with notes |
 | Delivery | Packager, Audience Analyst | Provenance manifest, AI-generated tag, optional C2PA signature, the platform's AI label; titles, descriptions and hashtags when you ask | Upload by hand |

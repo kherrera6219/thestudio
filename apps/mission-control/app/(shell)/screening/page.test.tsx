@@ -1,9 +1,9 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { DialogProvider } from "../../components/dialog-provider";
-import type { StudioChange, StudioChanges, StudioMaster, StudioMasters } from "../../lib/api-client";
+import type { StudioChange, StudioChanges, StudioFinalReview, StudioMaster, StudioMasters } from "../../lib/api-client";
 import { AT, asset, master, production, productionList, scene, shot } from "../../lib/test/fixtures";
 import { later, refuse, serve } from "../../lib/test/gateway";
 import ScreeningPage from "./page";
@@ -166,6 +166,21 @@ describe("watching a cut", () => {
     expect(screen.getByRole("list", { name: "Review history" })).toHaveTextContent("Too slow");
     await userEvent.click(screen.getByRole("button", { name: "TikTok 9:16" }));
     expect(screen.queryByRole("region", { name: "Studio notes" })).not.toBeInTheDocument();
+  });
+
+  it("warns about a logo that Legal saw in the cut", async () => {
+    const logo = { kind: "brand", name: "a swoosh", reason: "on the trousers at 8 s" };
+    const seen = (legal: StudioFinalReview["legal"]) =>
+      masters([master("m1")], { final_review: { master_asset_id: "m1", status: "reviewed", legal } });
+    room("in_review", seen({ clear: false, flags: [logo] }));
+    expect(await screen.findByText("Legal: do not publish this cut yet")).toBeVisible();
+    expect(screen.getByText("a swoosh: on the trousers at 8 s")).toBeVisible();
+    cleanup();
+    room("in_review", seen({ clear: true, flags: [] }));
+    expect(await screen.findByText(/^Legal saw no logos/)).toBeVisible();
+    cleanup();
+    room("in_review", seen(null));
+    expect(await screen.findByText(/^Legal did not look at the pictures/)).toBeVisible();
   });
 
   it("says when the crew did not review it", async () => {

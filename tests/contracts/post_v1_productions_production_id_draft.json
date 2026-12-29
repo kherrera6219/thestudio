@@ -44,6 +44,11 @@
     "asset_id": "string",
     "at": "string",
     "duration_s": "number",
+    "joins": [
+     [
+      "number|string"
+     ]
+    ],
     "missing": [],
     "parts": [
      "string"

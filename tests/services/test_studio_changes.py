@@ -120,7 +120,7 @@ def test_a_new_length_reuses_the_clip_when_it_is_long_enough() -> None:
     )
     assert [(i["kind"], i["fields"]) for i in items] == [
         ("retime", {"duration_s": 7.5}),
-        ("film", {"duration_s": 8.0}),
+        ("film", {"duration_s": 15.0}),
     ]
     items, not_done = _parse(
         {"kind": "shot", "shot": "s1", "change": "Speech", "dialogue": "word " * 40}
@@ -299,6 +299,7 @@ def test_notes_change_only_the_shots_they_name(client, studio) -> None:
     clips = {
         a["shot_id"]: a["asset_id"]
         for a in storage_assets.list_assets(None, pid, kind="video")[::-1]
+        if a["shot_id"]  # not the draft
     }
     assert {s for s in clips if clips[s] != before[s]} == {"s1"}
     assert after["metadata"]["changes"]["status"] == "applied"

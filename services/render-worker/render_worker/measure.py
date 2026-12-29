@@ -11,6 +11,10 @@ from typing import Any
 MAX_KEYFRAMES = 16
 # The last instants of a file may hold no picture of their own.
 LAST_PICTURE_S = 0.1
+SMALL_VIDEO_WIDTH = 640
+# Longer films are judged by their pictures. A request to Gemini holds 20 MB in all.
+MAX_SMALL_VIDEO_S = 300.0
+MAX_SMALL_VIDEO_BYTES = 12_000_000
 
 _LUFS = re.compile(r"I:\s+(-?\d+(?:\.\d+)?)\s+LUFS")
 _PEAK = re.compile(r"Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS")
@@ -177,6 +181,18 @@ def frame_command(
         "-q:v",
         "4",
         out,
+    ]
+
+
+def small_video_command(path: str, out: str, *, ffmpeg: str = "ffmpeg") -> list[str]:
+    """The FFmpeg argv that saves a small copy with its sound, for a model to watch."""
+    return [
+        *(ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y"),
+        *("-protocol_whitelist", "file", "-i", path, "-map", "0:v:0", "-map", "0:a:0?"),
+        *("-vf", f"scale='min({SMALL_VIDEO_WIDTH},iw)':-2,format=yuv420p"),
+        *("-c:v", "libx264", "-preset", "veryfast", "-crf", "28"),
+        *("-c:a", "aac", "-ac", "1", "-b:a", "64k", "-map_metadata", "-1"),
+        *("-movflags", "+faststart", out),
     ]
 
 
