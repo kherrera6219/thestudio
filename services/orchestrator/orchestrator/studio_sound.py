@@ -35,7 +35,7 @@ from . import (
 )
 from . import storage_productions as sp
 from .llm_delegation.config import thinking
-from .studio import activity, edit, progress, sound, spotting
+from .studio import activity, edit, progress, sound, spotting, watching
 from .studio.brief import normalize_brief
 from .studio.media_providers import MediaKind, MediaProviderRegistry, MediaRequest, ProviderError
 from .studio.production_records import ProductionError
@@ -44,6 +44,16 @@ LOGGER = logging.getLogger(__name__)
 
 SOUND_AGENT_ID: Final[str] = "STUDIO-25-SOUND-EFFECTS"
 MAX_PARALLEL = 4
+# What the record of a production run keeps of the sound report.
+SUMMARY: Final[tuple[str, ...]] = (
+    "effects_made",
+    "effects_timed",
+    "effects_existing",
+    "shots_watched",
+    "score",
+    "skipped",
+    "problems",
+)
 
 
 def _stored(assets: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
@@ -130,6 +140,8 @@ async def _watch(
 ) -> spotting.Spotting | None:
     """What the Sound Effects role finds in one clip; None when it could not be watched."""
     asset = clip.asset
+    # Only Gemini takes video and sound; another model sees the pictures alone.
+    watches = studio_intake.takes_video(SOUND_AGENT_ID)
     try:
         data = await work_pools.media(studio_media.load_bytes, settings, str(asset["uri"]))
         times = spotting.frame_times(clip.start_s, clip.end_s)
@@ -139,7 +151,8 @@ async def _watch(
                 "data": base64.b64encode(data).decode("ascii"),
                 "count": len(times),
                 "at_s": times,
-                "audio": True,
+                "audio": watches,
+                "video": watches,
             }
         )
     except ProductionError, render_client.RenderUnavailable, render_client.RenderFailed:
@@ -147,15 +160,16 @@ async def _watch(
             "shot %s of %s could not be watched for sound", shot["id"], production_id, exc_info=True
         )
         return None
-    # Only Gemini takes sound; another model sees the picture alone.
-    hears = studio_intake._delegation()._agent_recommendation(SOUND_AGENT_ID)
+    video = watching.video_block("The clip, from 0s", sampled)
     prompt = spotting.build_prompt(
         brief,
         shot,
         start_s=clip.start_s,
         end_s=clip.end_s,
-        frames=list(sampled.get("frames") or []),
-        audio_b64=str(sampled.get("audio_b64") or "") if hears.get("provider") == "gemini" else "",
+        # The video has a time for each of its pictures; stills would only cost more.
+        frames=[] if video else list(sampled.get("frames") or []),
+        audio_b64="" if video else str(sampled.get("audio_b64") or ""),
+        video=video,
         most=most,
     )
     with activity.for_production(production_id), thinking("low"):

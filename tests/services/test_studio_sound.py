@@ -149,8 +149,10 @@ def test_what_the_sound_effects_role_is_shown() -> None:
     ask = {"start_s": 0, "end_s": 4, "frames": frames}
     prompt = spotting.build_prompt(_brief(), shot, **ask, audio_b64="BBBB")
     assert "Frame at 0.25s: [data:image/jpeg;base64,AAAA]" in prompt
-    assert "[data:audio/mpeg;base64,BBBB]" in prompt and "leave out what it" in prompt
+    assert "[data:audio/mpeg;base64,BBBB]" in prompt and "out what it already does" in prompt
     assert "they go before your own choice: a gulp." in prompt and "He has it." in prompt
+    seen = spotting.build_prompt(_brief(), shot, start_s=0, end_s=4, frames=[], video="VIDEO")
+    assert "VIDEO" in seen and "out what it already does" in seen and "can't hear" not in seen
     assert "can't hear" in spotting.build_prompt(_brief(), shot, **ask)
 
 
@@ -532,7 +534,7 @@ def test_the_clip_is_watched_once_and_every_sound_made_once(db, storage, monkeyp
     # Three shots without a clip get one effect each; the filmed one a background and a step.
     assert report["effects_made"] == 5 and report["effects_timed"] == 1, report
     assert report["shots_watched"] == 1 and [p["reason"] for p in report["problems"]] == ["failed"]
-    assert len(watched.asked[0]["at_s"]) == 16 and watched.asked[0]["audio"]
+    assert len(watched.asked[0]["at_s"]) == 16 and "video" in watched.asked[0]
     kept = next(s for s in storage_shots.get_shot_plan(None, pid)[0]["shots"] if s["id"] == "s1")[
         "metadata"
     ]["sound_spotting"]
@@ -580,3 +582,31 @@ def test_a_clip_that_cannot_be_watched_gets_a_plain_effect(
     assert report["shots_watched"] == 0 and report["problems"] == []
     (effect,) = _effects(pid, "s1")
     assert effect["metadata"]["cue"] == "effects"
+
+
+def test_gemini_watches_the_video_itself(db, storage, monkeypatch) -> None:
+    monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
+    watched = _Watched()
+    monkeypatch.setattr(llm, "_call_with_agent_system", watched.model)
+    pid = _locked(db)
+    _clip(pid, storage)
+    pictures = watched.keyframes
+
+    async def with_video(payload):
+        extra = {"video_b64": "CCCC", "measurements": {"duration_s": 6.0}}
+        return {**await pictures(payload), **(extra if payload["video"] else {})}
+
+    watched.keyframes = with_video
+    monkeypatch.setattr(studio_sound.studio_intake, "takes_video", lambda _agent: True)
+    assert _sound(pid, watched)["effects_timed"] == 2
+    (prompt,) = watched.prompts
+    assert "[data:video/mp4;fps=8;seconds=6.0;base64,CCCC]" in prompt
+    # Its own pictures and sound are in it, so nothing is sent twice.
+    assert "Frame at" not in prompt and "data:audio" not in prompt
+
+    # Another model gets the pictures, and is told that it can't hear.
+    monkeypatch.setattr(studio_sound.studio_intake, "takes_video", lambda _agent: False)
+    _clip(pid, storage)
+    _sound(pid, watched)
+    assert "Frame at" in watched.prompts[1] and "data:video" not in watched.prompts[1]
+    assert watched.asked[-1]["audio"] is False

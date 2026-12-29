@@ -248,6 +248,7 @@ def _open(production: Mapping[str, Any], progress: Mapping[str, Any]) -> list[di
         notes = _footage_notes(progress)
         for who, key in (("Mix Reviewer", "mix"), ("Director", "director")):
             notes += [(who, str(n)) for n in _list(_dict(final.get(key)).get("notes"))]
+        notes = _flags(final.get("legal"), " in the film") + notes
     return [{"by": who, "note": _clip(note)} for who, note in notes[:MAX_NOTES]]
 
 

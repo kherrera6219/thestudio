@@ -131,6 +131,11 @@ def build_writer_prompt(
         ),
         "Each shot goes on from the one before it: the same light and place, and characters "
         "who stay on their side unless a move is shown. Describe one clear action a shot.",
+        "When something goes from one character to another, as in a throw, a chase or a look, say "
+        "in every one of these shots where it comes from and which way it goes, and keep that "
+        "direction over the cut: a ball thrown from the left comes into the catcher's shot from "
+        "the left and reaches the catcher. Say whether somebody who runs is seen from the front or "
+        "from behind, and whether the thing is ahead of them or comes after them.",
         'A location is the bare place ("courtyard at dawn"), without the characters or things '
         "of the action; use the same words for it in every shot.",
         "Describe what the camera sees, not what characters think. Use only the brief's "
@@ -380,6 +385,7 @@ def storyboard_frames(scenes: list[Scene], brief: ProductionBrief) -> list[dict[
     (build-out PR 5); until then each frame is recorded as planned.
     """
     look = style_bible(brief)
+    looks = {c.name.strip().lower(): c.description for c in brief.characters}
     frames: list[dict[str, Any]] = []
     for scene in scenes:
         for shot in scene.shots:
@@ -387,9 +393,15 @@ def storyboard_frames(scenes: list[Scene], brief: ProductionBrief) -> list[dict[
             if shot.camera:
                 parts.append(f"Camera: {shot.camera}")
             if shot.location:
-                parts.append(f"Location: {shot.location}")
+                place = brief.location_looks.get(shot.location.strip().lower(), "")
+                parts.append(f"Location: {shot.location}" + (f" ({place})" if place else ""))
             if shot.characters:
-                parts.append(f"Characters: {', '.join(shot.characters)}")
+                # A name alone lets the artist invent another face for each frame.
+                cast = [
+                    f"{name} ({about})" if (about := looks.get(name.strip().lower())) else name
+                    for name in shot.characters
+                ]
+                parts.append(f"Characters: {'; '.join(cast)}")
             parts.append(f"Look: {look}")
             frames.append(
                 {

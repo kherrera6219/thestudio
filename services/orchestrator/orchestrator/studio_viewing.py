@@ -2,7 +2,7 @@
 
 Every agent that works on a production with clips is told which shots, and which draft or
 finished cut, it can watch. It asks by answering ``{"watch": ["s3"]}`` instead of doing its
-task; the task then comes back with frames of those videos, once. Watching costs a second
+task; the task then comes back with those videos and frames of them, once. Watching costs a second
 model call, so nobody gets the videos unasked, and a role whose task already holds pictures
 (Creative QC, the Mix Reviewer) is not offered any.
 
@@ -24,6 +24,7 @@ from .studio import activity, edit
 from .studio.final_review import MAX_MASTER_BYTES
 from .studio.qc import image_block
 from .studio.storage_policy import DRAFT_ROLE
+from .studio.watching import video_block
 
 LOGGER = logging.getLogger(__name__)
 
@@ -97,12 +98,17 @@ async def videos_for(prompt: str) -> Videos | None:
     return Videos(found) if found else None
 
 
-async def with_frames(prompt: str, videos: Videos, names: list[str]) -> str:
-    """The task again, with frames of the videos that were asked for."""
+async def with_frames(
+    prompt: str, videos: Videos, names: list[str], *, watches: bool = False
+) -> str:
+    """The task again, with the videos that were asked for.
+
+    ``watches``: the model takes video. Another one is shown frames only.
+    """
     shown: list[str] = []
     for name in names:
         try:
-            shown += await _frames(name, videos.by_name[name])
+            shown += await _frames(name, videos.by_name[name], watches)
         except Exception:
             LOGGER.warning("video %s could not be shown to an agent", name, exc_info=True)
             shown.append(f"({name} could not be read; do the task without it.)")
@@ -110,7 +116,7 @@ async def with_frames(prompt: str, videos: Videos, names: list[str]) -> str:
     return "\n".join(["What you asked to watch:", *shown, "", prompt])
 
 
-async def _frames(name: str, asset: dict[str, Any]) -> list[str]:
+async def _frames(name: str, asset: dict[str, Any], watches: bool) -> list[str]:
     if int((asset.get("metadata") or {}).get("bytes") or 0) > MAX_MASTER_BYTES:
         return [f"({name} is too long to show; do the task without it.)"]
     uri = str(asset["uri"])
@@ -120,9 +126,11 @@ async def _frames(name: str, asset: dict[str, Any]) -> list[str]:
             "name": edit.input_name(str(asset["asset_id"]), uri),
             "data": base64.b64encode(data).decode("ascii"),
             "count": FILM_FRAMES if name in {DRAFT, FILM} else SHOT_FRAMES,
+            "video": watches,
         }
     )
-    return [
+    video = video_block(name, sampled)
+    pictures = [
         image_block(
             f"{name} at {frame.get('at_s', 0)}s",
             str(frame.get("mime_type") or "image/jpeg"),
@@ -130,3 +138,4 @@ async def _frames(name: str, asset: dict[str, Any]) -> list[str]:
         )
         for frame in sampled.get("frames") or []
     ]
+    return [video, *pictures] if video else pictures

@@ -298,12 +298,15 @@ returns the master, its SRT captions and its measurements.
   (`metadata.client_note`), and for each clip keep, change, film new or leave out. Refused
   while a job holds the production.
 - **Watching** (`studio_viewing.py`): an agent whose task holds no pictures may answer
-  `{"watch": [...]}` with shot ids, `draft` or `film`; it then gets its task again with frames.
+  `{"watch": [...]}` with shot ids, `draft` or `film`; it then gets its task again with those
+  videos (Gemini) or frames of them.
 - **Pilot** (`studio_takes.py`): a film without any clip starts with its first shot alone, and
   its shape is measured before the other shots are ordered.
-- **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker samples five
-  keyframes per clip (`POST /keyframes`), and the Creative QC role reviews them with the
-  brief, the shot and up to three character and location references inline. It scores
+- **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker makes a small
+  copy of each clip with its sound and samples pictures of it (`POST /keyframes`). The Creative
+  QC role watches it (`studio/watching.py`: eight pictures a second, Gemini only; another model
+  gets up to 16 pictures) with the brief, the shot and up to three character and location
+  references inline, and says what moves, from where to where. It scores
   brief match, continuity, visual quality and safety from 0 to 10. A shot passes at 6 or
   more everywhere and 8 or more on safety, or 6 or more when the reviewer names no safety
   problem. A failed shot is regenerated once with the
@@ -482,8 +485,8 @@ PR 12 lands in two slices. 12a makes the episode itself:
 ## Sound pass (after PR 13)
 
 After Creative QC the Sound Effects role watches every clip in the cut
-(`studio/spotting.py`): up to 16 frames with their seconds, and the clip's own sound when a
-Gemini model runs the role. It names a background and up to four single sounds with the
+(`studio/spotting.py`): the video with its sound at eight pictures a second
+(`studio/watching.py`) when a Gemini model runs the role, else up to 16 pictures. It names a background and up to four single sounds with the
 second at which each starts, only where the clip lacks them; the shot's `sound_notes` go
 first. ElevenLabs makes each one by itself, lower under dialogue. The answer is kept in the
 shot's `sound_spotting`, so nothing is watched or bought twice. Seconds count from the start of

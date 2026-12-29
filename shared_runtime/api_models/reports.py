@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal, NotRequired, TypedDict
 
 from pydantic import Field
 
-from .common import RightsReview
+from .common import RightsFlag, RightsReview
 
 
 class EstimateReport(TypedDict, total=False):
@@ -368,8 +368,14 @@ class DirectorVerdict(TypedDict):
     model: NotRequired[str | None]
 
 
+class LegalLook(TypedDict):
+    clear: bool
+    flags: list[RightsFlag]
+    model: NotRequired[str | None]
+
+
 class FinalReview(TypedDict, total=False):
-    """What the Mix Reviewer and the Director made of the newest cut. Advice only."""
+    """What the Mix Reviewer, the Director and Legal made of the newest cut. Advice only."""
 
     master_asset_id: str
     status: Literal["reviewed", "not_reviewed"] | None
@@ -377,6 +383,10 @@ class FinalReview(TypedDict, total=False):
     reason: str | None
     mix: MixReview | None
     director: DirectorVerdict | None
+    legal: Annotated[
+        LegalLook | None,
+        Field(description="Logos, real people and known characters seen in the cut."),
+    ]
 
 
 class PipelineReport(TypedDict, total=False):

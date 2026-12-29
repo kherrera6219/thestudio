@@ -43,6 +43,7 @@ COMPARE: Final[str] = "studio compare notes"
 MIX: Final[str] = "studio mix review"
 CUT: Final[str] = "studio director review"
 SPOT: Final[str] = "studio sound spotting"
+FILM_RIGHTS: Final[str] = "studio film rights review"
 NOTES: Final[str] = "studio change plan"
 PICTURE: Final[str] = "image"
 CLIP: Final[str] = "video"
@@ -79,6 +80,7 @@ PARTS: Final[dict[str, tuple[float, str]]] = {
     MIX: (60, "listening to the cut"),
     CUT: (60, "screening the cut"),
     SPOT: (30, "finding the sounds of a shot"),
+    FILM_RIGHTS: (40, "looking for logos and real people in the cut"),
     NOTES: (60, "working out what your notes change"),
     PICTURE: (30, "making a picture"),
     CLIP: (60, "filming a shot"),
@@ -105,7 +107,7 @@ _STEPS: Final[frozenset[str]] = frozenset(
 )
 # What each shot takes once its pictures are there, and what follows the last one.
 SHOT: Final[tuple[str, ...]] = (PROMPT_RIGHTS, CLIP, QC)
-AFTER_THE_SHOTS: Final[tuple[str, ...]] = (RENDER, MIX, CUT)
+AFTER_THE_SHOTS: Final[tuple[str, ...]] = (RENDER, MIX, CUT, FILM_RIGHTS)
 REWRITING: Final[str] = "rewriting the script on the editor's notes"
 
 clock: Callable[[], float] = time.monotonic

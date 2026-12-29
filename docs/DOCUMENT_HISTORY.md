@@ -20,6 +20,7 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-5.11 | 2.3 | 2026-12-29 | docs/runbooks/paid_smoke_runbook.md | The estimate is about $5.88: the draft is always watched |
 | TS-8.01 | 2.9 | 2026-12-28 | docs/PRIVACY_POLICY.md | Clips that go to Google to be changed |
 | TS-0.01 | 4.0 | 2026-12-28 | README.md | The app as it is after PRs 171 to 177: storyboard, own pictures, timeline, languages, publishing help; new screenshots; status and cost |
 | TS-0.05 | 2.3 | 2026-12-28 | docs/00_PRODUCT_OVERVIEW.md | Storyboard editing, timeline, languages, publishing help, series in the console |

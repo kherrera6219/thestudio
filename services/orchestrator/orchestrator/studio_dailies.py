@@ -35,7 +35,7 @@ from . import (
 )
 from . import storage_productions as sp
 from .llm_delegation.config import thinking
-from .studio import activity, edit, final_review, provenance, retakes
+from .studio import activity, edit, final_review, provenance, retakes, watching
 from .studio import dailies as rules
 from .studio import qc as qc_rules
 from .studio.brief import normalize_brief
@@ -85,22 +85,30 @@ async def make_draft(
     sounds = ([music] if music else []) + voice
     parts = [i.asset_id for i in cut.items] + [str(a["asset_id"]) for a in sounds]
     last = (production.get("metadata") or {}).get("draft") or {}
+    rejected = {
+        str(s["id"]) for scene in plan for s in scene["shots"] if s.get("status") == "rejected"
+    }
+    sent_back = [i.shot_id for i in cut.items if i.shot_id in rejected]
     if last.get("parts") == parts and last.get("asset_id") in by_id:
-        return dict(last)
+        kept = {**last, "rejected": sent_back}
+        if kept != last:  # a clip was sent back, or accepted, since the draft was made
+            await asyncio.to_thread(
+                functools.partial(
+                    sp.update_production, settings, production_id, metadata={"draft": kept}
+                )
+            )
+        return kept
     asked = production.get("brief") or {}
     brief, _ = normalize_brief({"title": production.get("title"), **asked})
     clips = [by_id[i.asset_id] for i in cut.items if not i.still]
     platform = _as_filmed(edit.masters_for(list(brief.platforms))[0], clips)
     asset = await _render(settings, production, client, cut, platform, music, voice, sounds, by_id)
-    rejected = {
-        str(s["id"]) for scene in plan for s in scene["shots"] if s.get("status") == "rejected"
-    }
     draft = {
         "asset_id": asset["asset_id"],
         "at": datetime.now(UTC).isoformat(),
         "duration_s": cut.duration_s,
         "parts": parts,
-        "rejected": [i.shot_id for i in cut.items if i.shot_id in rejected],
+        "rejected": sent_back,
         "stills": [i.shot_id for i in cut.items if i.still],
         "missing": cut.gaps,
     }
@@ -196,11 +204,12 @@ async def compare_notes(
     *,
     client: render_client.RenderClient,
 ) -> dict[str, retakes.Fix]:
-    """Let the reviewers watch the draft together. Returns the agreed fix per failed shot.
+    """Let the reviewers watch the draft together. Returns the agreed fix per failed shot, and
+    one for each other shot that breaks the story at a cut.
 
     The notes only improve the fixes, so nothing here can fail the run.
     """
-    if not failed or len(reviews) < 2:
+    if len(reviews) < 2:
         return {}
     draft = await draft_or_none(settings, production_id, client=client)
     if draft is None:
@@ -248,22 +257,32 @@ async def _compare(
     shots = [str(s) for s in metadata.get("shots") or []]
     order = list(zip(shots, metadata.get("shot_seconds") or [], strict=False))
     data = await work_pools.media(studio_media.load_bytes, settings, str(asset["uri"]))
-    sampled = await client.keyframes(
-        {
-            "name": edit.input_name(str(asset["asset_id"]), str(asset["uri"])),
-            "data": base64.b64encode(data).decode("ascii"),
-            "count": rules.frame_count(len(shots)),
-            "audio": True,
-        }
-    )
-    frames = list(sampled.get("frames") or [])
+    payload = {
+        "name": edit.input_name(str(asset["asset_id"]), str(asset["uri"])),
+        "data": base64.b64encode(data).decode("ascii"),
+    }
+    watches = studio_intake.takes_video(studio_shot_review.CREATIVE_QC_AGENT_ID)
+    times = rules.frame_times(order, middles=not watches)
+    frames: list[dict[str, Any]] = []
+    audio = video = ""
+    for first in range(0, len(times), rules.FRAMES_AT_ONCE):
+        wanted = times[first : first + rules.FRAMES_AT_ONCE]
+        whole = first == 0  # the sound and the video come once
+        sampled = await client.keyframes(
+            {**payload, "at_s": wanted, "audio": whole, "video": whole}
+        )
+        frames += sampled.get("frames") or []
+        if whole:
+            audio = str(sampled.get("audio_b64") or "")
+            video = watching.video_block("The draft", sampled)
     plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
     mix = await studio_final.review_mix(
         brief,
         plan,
         metadata.get("measurements") or {},
         frames,
-        str(sampled.get("audio_b64") or ""),
+        audio,
+        video=video,
         draft=True,
     )
     report["film_notes"] = mix["notes"] if mix else []
@@ -278,13 +297,14 @@ async def _compare(
         order=order,
         frames=frames,
         film_notes=report["film_notes"],
+        video=video if watches else "",
     )
     # On the first real film the model thought until its answer had no room left, for $0.73.
     with thinking("low"):
         raw, model = await studio_intake._call_json(
             studio_shot_review.CREATIVE_QC_AGENT_ID, prompt, "studio compare notes"
         )
-    notes = rules.parse(raw, failed)
+    notes = rules.parse(raw, [review.shot_id for review in reviews])
     if notes is None:
         report["reason"] = "no model could compare the notes"
         return {}

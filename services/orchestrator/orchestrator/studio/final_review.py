@@ -2,7 +2,8 @@
 
 After the render, the Mix Reviewer watches frames of the master and listens to its
 sound, and the Director judges the cut against the creative plan. Both write notes that
-appear in the screening room. They advise only: approving the cut stays with the user.
+appear in the screening room. Legal looks for logos, real people and known characters,
+which no review of the words can find. They advise only: approving the cut stays with the user.
 Model calls live in ``studio_final.py``.
 """
 
@@ -10,8 +11,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from typing import Any, Final
 
+from . import rights
 from .brief import ProductionBrief
 from .project_guidance import guidance
 from .qc import image_block
@@ -56,9 +59,10 @@ def build_mix_prompt(
     frames: Sequence[Mapping[str, Any]],
     audio_b64: str = "",
     audio_mime: str = "audio/mpeg",
+    video: str = "",
     draft: bool = False,
 ) -> str:
-    keys = [*PICTURE_KEYS, *(SOUND_KEYS if audio_b64 else ())]
+    keys = [*PICTURE_KEYS, *(SOUND_KEYS if audio_b64 or video else ())]
     facts = {
         key: measurements.get(key) for key in ("duration_s", "integrated_lufs", "true_peak_db")
     }
@@ -68,14 +72,15 @@ def build_mix_prompt(
             "captions are readable"
             + (
                 ", whether speech is clear over music and effects, and whether the music fits."
-                if audio_b64
+                if audio_b64 or video
                 else ". You have no sound, so say nothing about it."
             ),
             *(
                 [
                     "This is a draft: the clips in a row, before narration, effects and music "
                     "are added. Say nothing about what is still missing; judge how the pictures "
-                    "and the clips' own sound go on from one shot to the next."
+                    "and the clips' own sound go on from one shot to the next. What the script "
+                    "asks for is wanted, so do not ask to take it out."
                 ]
                 if draft
                 else []
@@ -87,6 +92,7 @@ def build_mix_prompt(
             "SCRIPT:",
             *shot_lines(plan),
             "",
+            *([video] if video else []),
             *_frames(frames),
             *([f"Soundtrack: [data:{audio_mime};base64,{audio_b64}]"] if audio_b64 else []),
             "",
@@ -111,6 +117,36 @@ def parse_mix(raw: Any, *, heard: bool, model: str = "") -> dict[str, Any] | Non
     return {"scores": scores, "notes": _notes(raw), "heard": heard, "model": model}
 
 
+def build_legal_prompt(brief: ProductionBrief, *, frames: Sequence[Mapping[str, Any]]) -> str:
+    """Legal reads words before the filming; this is its one look at the pictures."""
+    return "\n".join(
+        [
+            "You are Legal and Clearances for an AI movie studio that only makes original, "
+            "fully generated content. Look at the frames of the finished film before it is "
+            "published. List what the studio must not show: real brand logos and marks (look "
+            "closely at clothes, shoes, balls, helmets, vehicles, packages and signs, also for "
+            "a small swoosh, stripes or emblem), identifiable real people, and existing film, "
+            "TV, game, book or comic characters. Invented names, numbers and emblems are fine. "
+            "Name only what you can see, with the time of its frame.",
+            f"The film: {brief.title}: {brief.logline}",
+            "",
+            *_frames(frames),
+            "",
+            'Return only JSON: {"flags": [{"kind": one of '
+            + ", ".join(rights.RIGHTS_FLAG_KINDS)
+            + ', "name": what it is, "reason": where it is seen, with the time in seconds}]}. '
+            'Return {"flags": []} when nothing is found. No markdown.',
+        ]
+    )
+
+
+def parse_legal(raw: Any, *, model: str = "") -> dict[str, Any] | None:
+    flags = rights.parse_model_review(raw)
+    if flags is None:
+        return None
+    return {"clear": not flags, "flags": [asdict(flag) for flag in flags], "model": model}
+
+
 def build_director_prompt(
     brief: ProductionBrief,
     plan: Sequence[Mapping[str, Any]],
@@ -118,13 +154,14 @@ def build_director_prompt(
     mix: Mapping[str, Any] | None,
     *,
     frames: Sequence[Mapping[str, Any]],
+    video: str = "",
 ) -> str:
     creative = (direction or {}).get("plan") or {}
     return "\n".join(
         [
             "You are the Director, watching the finished cut before the client does. Judge it "
             "against the brief and your own plan: does it open strongly, tell the story and "
-            "hold one look?",
+            "hold one look? Does everything that moves do so as in life, and go on over the cuts?",
             f"Brief: {brief.title}: {brief.logline} Tone: {brief.tone or 'unspecified'}.",
             *guidance("DIRECTOR", brief.content_type, brief.visual_style),
             *([f"Your vision: {creative['vision']}"] if creative.get("vision") else []),
@@ -138,6 +175,7 @@ def build_director_prompt(
             "SCRIPT:",
             *shot_lines(plan),
             "",
+            *([video] if video else []),
             *_frames(frames),
             "",
             'Return only JSON: {"verdict": "ready" or "needs_changes", "summary": "one or two '

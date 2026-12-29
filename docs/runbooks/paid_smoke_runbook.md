@@ -1,15 +1,15 @@
 # Paid Smoke Runbook
 
 Document number: TS-5.11
-Document version: 2.2
-Last updated: 2026-12-28
+Document version: 2.3
+Last updated: 2026-12-29
 Status: Canonical
 Audience: The owner
 
 The paid smoke makes one real 12-second film with the real AI providers and shows what it
 cost. It proves what the free tests can't: that the keys, the models and the prices work.
 
-**It spends real money: $6 at most by the studio's own caps, about $5.74 by its estimate.**
+**It spends real money: $6 at most by the studio's own caps, about $6.00 by its estimate.**
 It has not been run yet. Nothing starts it except a person: no push, pull request or timer.
 
 ## Once, before the first run

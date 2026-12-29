@@ -104,6 +104,15 @@
         "at": "string",
         "text": "string"
        },
+       "dailies?": {
+        "at": "string",
+        "draft_asset_id": "string",
+        "film_notes": [
+         "string"
+        ],
+        "reason": "string",
+        "status": "string"
+       },
        "direction?": {
         "audience": {
          "hook": "string",
@@ -211,6 +220,11 @@
          ],
          "summary": "string",
          "verdict": "string"
+        },
+        "legal": {
+         "clear": "boolean",
+         "flags": [],
+         "model": "string"
         },
         "master_asset_id": "string",
         "mix": {
@@ -490,6 +504,7 @@
           "method": "string",
           "minor": [],
           "model": "string",
+          "motion": "string",
           "overall": "number",
           "safety_issues": [],
           "scores": {

@@ -112,7 +112,8 @@ def reference_jobs(brief: ProductionBrief, plan: list[dict[str, Any]]) -> list[R
                         f"Character reference sheet of {name}"
                         + (f", {detail}" if detail else "")
                         + ". Front, three-quarter and side views on a plain background, "
-                        f"consistent face and costume. Look: {look}. Original character.",
+                        f"consistent face, hands and costume. No labels or captions. Look: {look}. "
+                        "Original character.",
                     )
                 )
             location = str(shot.get("location") or "").strip()
@@ -166,6 +167,16 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     # The tone below can ask for music ("dramatic music"); that wish is for the score.
     parts.append(
         "Sound: only what is heard in the scene. No music and no singing, whatever the tone says"
+    )
+    # A thrown ball hung in the air until its catcher ran up to it.
+    parts.append(
+        "Things move as in life: they come from where they were thrown, dropped or pushed, "
+        "and nothing hangs in the air, appears from nowhere or goes backward by itself"
+    )
+    # In a film of cats, a player nobody described came out as a man with a real brand's mark.
+    parts.append(
+        "Anyone else in the picture belongs to the same world and look as the characters. "
+        "No brand logos or marks on clothes or things"
     )
     parts += [f"The client asks: {note}" for note in retakes.client_notes(shot, brief.client_note)]
     feedback = str((shot.get("metadata") or {}).get("qc_feedback") or "").strip()

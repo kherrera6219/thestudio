@@ -41,6 +41,7 @@ class Fix:
     method: str = ""
     wrong: list[str] = field(default_factory=list)
     leave_out: list[str] = field(default_factory=list)
+    movement: str = ""  # what moves the wrong way in the clip or over its cuts
 
 
 def _subject_of(shot: Mapping[str, Any]) -> str:

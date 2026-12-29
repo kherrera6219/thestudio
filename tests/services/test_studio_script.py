@@ -160,6 +160,10 @@ def test_storyboard_has_one_frame_per_shot() -> None:
     assert all(f["status"] == "planned" for f in frames)
     assert "Look: animation style; tone: gentle" in frames[0]["prompt"]
     assert "Characters: Pip" in frames[0]["prompt"]
+    # With only a name, each frame would show another Pip.
+    known = _brief(characters=[{"name": "Pip", "description": "a red robot, number 88"}])
+    first = sc.storyboard_frames(scenes, known)[0]["prompt"]
+    assert "Characters: Pip (a red robot, number 88)" in first
 
 
 def test_reestimate_and_cap() -> None:

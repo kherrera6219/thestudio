@@ -150,6 +150,7 @@ describe("the plan to fix rejected clips", () => {
         [`POST ${PATH}/film-note`]: {},
       });
       await userEvent.type(await screen.findByLabelText("Your notes for the whole film"), " more rain ");
+      expect(screen.getByText(/^Not saved yet/)).toBeInTheDocument();
       await userEvent.click(await button("Save notes"));
       await waitFor(() => expect(server.sent(`POST ${PATH}/film-note`)).toEqual([{ text: "more rain" }]));
       cleanup();

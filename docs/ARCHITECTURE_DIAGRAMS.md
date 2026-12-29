@@ -366,7 +366,7 @@ flowchart TB
         GW["api-gateway\nAPI key / OIDC roles, rate limits"]
     end
     subgraph Core["Service boundary (internal service key)"]
-        Orch["orchestrator\nrights screen on brief, script, every prompt;\nPII redaction and safety checks on text model calls"]
+        Orch["orchestrator\nrights screen on brief, script, new words in a prompt, finished film;\nPII redaction and safety checks on text model calls"]
         Bus["protocol-bus-mcp\nMCP_API_KEY"]
     end
     subgraph Isolated["render-net (no route out)"]

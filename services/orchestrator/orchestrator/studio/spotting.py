@@ -20,7 +20,7 @@ SPOTTING: Final[str] = "sound_spotting"  # shot metadata; only the sound pass wr
 NOTES: Final[str] = "sound_notes"  # shot metadata: the sounds the client typed for it
 BACKGROUND, MOMENT = "effects", "moment"  # asset metadata ``cue``
 
-MAX_FRAMES: Final[int] = 16  # what the render worker takes from one clip
+MAX_FRAMES: Final[int] = 16  # for a model that takes no video; the render worker's most
 FRAMES_PER_S: Final[float] = 4.0
 MAX_MOMENTS: Final[int] = 4
 # The render mixes every sound as an input of its own, so a long film gets fewer per shot.
@@ -76,12 +76,14 @@ def build_prompt(
     end_s: float,
     frames: Sequence[Mapping[str, Any]],
     audio_b64: str = "",
+    video: str = "",
     most: int = MAX_MOMENTS,
 ) -> str:
     """Ask the Sound Effects role what is heard in one clip, and when."""
     lines = [
-        "You are spotting one finished clip of a film for sound effects. Watch the frames in",
-        "order and find what makes a sound, and the exact second at which it is first heard.",
+        "You are spotting one finished clip of a film for sound effects. Watch the video, or",
+        "the frames in order if there is none, and find what makes a sound, and the exact second",
+        "at which it is first heard, to a tenth of a second.",
         "Return ONLY JSON with keys:",
         '  "background": "the steady sound of the place for the whole clip, under 25 words",',
         '    or "" when the clip needs none,',
@@ -90,7 +92,7 @@ def build_prompt(
         f'    "seconds": how long it lasts, {MIN_MOMENT_S:g} to {MAX_MOMENT_S:g},',
         '    "level": "soft", "normal" or "loud"}],',
         f"at most {most} moments, those a viewer would miss most. An empty list is a good answer.",
-        "Judge from what the frames show, not from what the description promises: something",
+        "Judge from what the clip shows, not from what the description promises: something",
         "that was not filmed gets no sound. When a contact falls between two frames, give the",
         "second between them. Never ask for music, speech or singing.",
         "",
@@ -119,11 +121,14 @@ def build_prompt(
         )
         for frame in frames
     ]
+    if video:
+        lines.append(video)
     if audio_b64:
         lines.append(f"The clip's own sound, from 0s: [data:audio/mpeg;base64,{audio_b64}]")
+    if video or audio_b64:
         lines.append(
-            "It stays in the film. Use it to find the right second, and leave out what it "
-            "already does well, the background too."
+            "The clip's own sound stays in the film. Use it to find the right second, and leave "
+            "out what it already does well, the background too."
         )
     else:
         lines.append("You can't hear the clip's own sound, which stays in the film.")

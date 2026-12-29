@@ -3748,7 +3748,7 @@
         "type": "object"
       },
       "FinalReview": {
-        "description": "What the Mix Reviewer and the Director made of the newest cut. Advice only.",
+        "description": "What the Mix Reviewer, the Director and Legal made of the newest cut. Advice only.",
         "properties": {
           "at": {
             "title": "At",
@@ -3763,6 +3763,17 @@
                 "type": "null"
               }
             ]
+          },
+          "legal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LegalLook"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Logos, real people and known characters seen in the cut."
           },
           "master_asset_id": {
             "title": "Master Asset Id",
@@ -4659,6 +4670,38 @@
           "reason"
         ],
         "title": "LegalFinding",
+        "type": "object"
+      },
+      "LegalLook": {
+        "properties": {
+          "clear": {
+            "title": "Clear",
+            "type": "boolean"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/RightsFlag"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "required": [
+          "clear",
+          "flags"
+        ],
+        "title": "LegalLook",
         "type": "object"
       },
       "LegalReading": {

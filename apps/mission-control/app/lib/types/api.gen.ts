@@ -2800,12 +2800,14 @@ export interface components {
         };
         /**
          * FinalReview
-         * @description What the Mix Reviewer and the Director made of the newest cut. Advice only.
+         * @description What the Mix Reviewer, the Director and Legal made of the newest cut. Advice only.
          */
         FinalReview: {
             /** At */
             at?: string;
             director?: components["schemas"]["DirectorVerdict"] | null;
+            /** @description Logos, real people and known characters seen in the cut. */
+            legal?: components["schemas"]["LegalLook"] | null;
             /** Master Asset Id */
             master_asset_id?: string;
             mix?: components["schemas"]["MixReview"] | null;
@@ -3166,6 +3168,15 @@ export interface components {
             name: string;
             /** Reason */
             reason: string;
+        };
+        /** LegalLook */
+        LegalLook: {
+            /** Clear */
+            clear: boolean;
+            /** Flags */
+            flags: components["schemas"]["RightsFlag"][];
+            /** Model */
+            model?: string | null;
         };
         /** LegalReading */
         LegalReading: {

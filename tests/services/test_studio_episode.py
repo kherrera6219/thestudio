@@ -483,7 +483,7 @@ def test_run_production_packages_an_episode(db, storage, monkeypatch) -> None:
     assert report["status"] == "in_review", report
     assert report["thumbnail"]["status"] == "generated"
     assert [c["title"] for c in report["render"]["chapters"]] == ["Launch", "Lamps", "Home"]
-    assert len(report["render"]["cutdowns"]) == 2 and studio.renders == 3
+    assert len(report["render"]["cutdowns"]) == 2 and studio.renders == 4  # with the draft
     thumbs = storage_assets.list_assets(None, pid, kind="image")
     thumb = next(a for a in thumbs if a["role"] == "thumbnail")
     request = next(r for r in provider.requests if "Thumbnail still" in r.prompt)
