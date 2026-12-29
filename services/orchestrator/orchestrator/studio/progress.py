@@ -31,6 +31,7 @@ ACTS: Final[str] = "studio feature outline"
 WRITE: Final[str] = "studio script writing"
 REVIEW: Final[str] = "studio script review"
 FACTS: Final[str] = "studio fact check"
+FLOW: Final[str] = "studio flow plan"
 SCRIPT_RIGHTS: Final[str] = "studio script rights review"
 
 BRIEF_RIGHTS: Final[str] = "studio rights review"
@@ -39,6 +40,7 @@ ART: Final[str] = "studio art review"
 PROMPT_RIGHTS: Final[str] = "studio prompt rights review"
 REWORD: Final[str] = "studio prompt rewrite"
 QC: Final[str] = "studio creative qc"
+CUTS: Final[str] = "studio cut check"
 COMPARE: Final[str] = "studio compare notes"
 MIX: Final[str] = "studio mix review"
 CUT: Final[str] = "studio director review"
@@ -64,6 +66,7 @@ PARTS: Final[dict[str, tuple[float, str]]] = {
     WRITE: (60, "writing the script"),
     REVIEW: (40, "reviewing the script"),
     FACTS: (40, "checking the facts in the script"),
+    FLOW: (40, "planning how the shots join"),
     SCRIPT_RIGHTS: (15, "checking the script for real people and brands"),
     BRIEF_RIGHTS: (15, "checking the brief for real people and brands"),
     "studio own picture review": (20, "looking at your picture"),
@@ -75,6 +78,7 @@ PARTS: Final[dict[str, tuple[float, str]]] = {
     PROMPT_RIGHTS: (15, "checking what a shot asks for"),
     REWORD: (20, "wording a refused shot anew"),
     QC: (50, "checking a shot"),
+    CUTS: (60, "checking how the shots join"),
     COMPARE: (60, "comparing notes on the draft"),
     MIX: (60, "listening to the cut"),
     CUT: (60, "screening the cut"),
@@ -100,6 +104,7 @@ _STEPS: Final[frozenset[str]] = frozenset(
         WRITE,
         REVIEW,
         FACTS,
+        FLOW,
         SCRIPT_RIGHTS,
     }
 )

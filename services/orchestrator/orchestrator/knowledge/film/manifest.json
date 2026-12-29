@@ -1,6 +1,6 @@
 {
   "pack_id": "film",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "reviewed": "2026-12-23",
   "review_due": "2027-03-23",
   "entries": [
@@ -162,6 +162,7 @@
       "summary": "Sizes, sides and movement that join up.",
       "keywords": "cut continuity edit screen direction scene angle neighboring director review mix review",
       "roles": [
+        "CONTINUITY",
         "DIRECTOR",
         "HEAD_WRITER",
         "CREATIVE_QC",

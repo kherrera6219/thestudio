@@ -3199,6 +3199,78 @@
         "title": "CrewWork",
         "type": "object"
       },
+      "CutCheck": {
+        "description": "What the Flow Master saw where two clips meet.",
+        "properties": {
+          "after": {
+            "description": "The shot that starts there.",
+            "title": "After",
+            "type": "string"
+          },
+          "after_asset": {
+            "title": "After Asset",
+            "type": "string"
+          },
+          "before": {
+            "description": "The shot that ends at the cut.",
+            "title": "Before",
+            "type": "string"
+          },
+          "before_asset": {
+            "title": "Before Asset",
+            "type": "string"
+          },
+          "end_earlier_s": {
+            "description": "Taken off the end of the first clip.",
+            "title": "End Earlier S",
+            "type": "number"
+          },
+          "fix": {
+            "title": "Fix",
+            "type": "string"
+          },
+          "join": {
+            "description": "`fade` or `black` when the change is softened.",
+            "title": "Join",
+            "type": "string"
+          },
+          "shot": {
+            "description": "The shot to make again; empty when none is.",
+            "title": "Shot",
+            "type": "string"
+          },
+          "start_later_s": {
+            "description": "Taken off the start of the second.",
+            "title": "Start Later S",
+            "type": "number"
+          },
+          "verdict": {
+            "description": "`flows`, `trim`, `soften` or `retake`. Only a retake costs money.",
+            "title": "Verdict",
+            "type": "string"
+          },
+          "why": {
+            "description": "One sentence for the client.",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "before",
+          "after",
+          "before_asset",
+          "after_asset",
+          "verdict",
+          "why",
+          "end_earlier_s",
+          "start_later_s",
+          "join",
+          "shot",
+          "fix"
+        ],
+        "title": "CutCheck",
+        "type": "object"
+      },
       "DailiesReport": {
         "description": "What the reviewers agreed on when they watched the draft together.",
         "properties": {
@@ -3758,6 +3830,12 @@
             "title": "Duration S",
             "type": "number"
           },
+          "joins": {
+            "description": "Start, length and join of each part.",
+            "items": {},
+            "title": "Joins",
+            "type": "array"
+          },
           "missing": {
             "description": "Shots with nothing to show yet.",
             "items": {
@@ -4207,6 +4285,37 @@
           }
         },
         "title": "FixPlanRequest",
+        "type": "object"
+      },
+      "FlowReport": {
+        "description": "How the clips run together. It holds only for the clips it names.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "cuts": {
+            "items": {
+              "$ref": "#/components/schemas/CutCheck"
+            },
+            "title": "Cuts",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "description": "`checked` or `not_checked`.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "FlowReport",
         "type": "object"
       },
       "GenerateRequest": {
@@ -7027,6 +7136,9 @@
           },
           "final_review": {
             "$ref": "#/components/schemas/FinalReview"
+          },
+          "flow": {
+            "$ref": "#/components/schemas/FlowReport"
           },
           "languages": {
             "additionalProperties": {
@@ -10028,11 +10140,34 @@
         "title": "ShotEdited",
         "type": "object"
       },
+      "ShotFlow": {
+        "description": "How a shot joins its neighbors, as the Flow Master planned it.",
+        "properties": {
+          "ends": {
+            "title": "Ends",
+            "type": "string"
+          },
+          "join": {
+            "description": "`cut`, `fade` or `black`: how the shot comes in.",
+            "title": "Join",
+            "type": "string"
+          },
+          "opens": {
+            "title": "Opens",
+            "type": "string"
+          }
+        },
+        "title": "ShotFlow",
+        "type": "object"
+      },
       "ShotMetadata": {
         "properties": {
           "client_note": {
             "title": "Client Note",
             "type": "string"
+          },
+          "flow": {
+            "$ref": "#/components/schemas/ShotFlow"
           },
           "left_out": {
             "title": "Left Out",

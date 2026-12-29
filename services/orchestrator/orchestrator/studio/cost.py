@@ -52,14 +52,13 @@ class CostEstimate:
 
 
 # Planning assumptions for an estimate made before a shot list exists.
-SHOT_SECONDS = 6.0  # typical generated clip length
-# Short films are cut faster. Below three seconds a shot costs as much as one of three.
-SHORT_FILM_SECONDS = 30.0
-SHORT_SHOT_SECONDS = 3.0
-LONG_FILM_SECONDS = 90.0  # from here on shots have their typical length
+# A second costs the same in a long clip, but every clip brings its own picture, checks and sound.
+SHOT_SECONDS = 10.0
 DIALOGUE_SHARE = 0.5  # share of runtime with voice
 # What watching a draft together costs: the Mix Reviewer's notes, then the compared ones.
 DRAFT_REVIEW_USD = 0.5
+# What the Flow Master's look at one cut costs: ten pictures, five from each side.
+CUT_CHECK_USD = 0.06
 # The Mix Reviewer and the Director screening the finished cut.
 FINAL_REVIEW_USD = 0.5
 REFERENCE_IMAGES_PER_CHARACTER = 3  # front, side and expression sheet
@@ -69,6 +68,9 @@ SFX_PER_SHOT = 1
 # Seedance 4 to 15 s.
 MIN_CLIP_SECONDS = 3
 MAX_CLIP_SECONDS = 15
+# The longest clip Omni takes to change (Gemini API documentation, checked 2026-12-28). Google's
+# announcement of Omni 1.2 says 15, but nobody has tried that with an uploaded clip.
+MAX_REPAIR_S = 10.0
 
 
 def billed_clip_seconds(duration_s: float) -> float:
@@ -77,11 +79,9 @@ def billed_clip_seconds(duration_s: float) -> float:
     return float(min(MAX_CLIP_SECONDS, max(MIN_CLIP_SECONDS, wanted)))
 
 
-def expected_shot_seconds(runtime_s: float) -> float:
-    """How long the shots of a film this long are, on average."""
-    way = (runtime_s - SHORT_FILM_SECONDS) / (LONG_FILM_SECONDS - SHORT_FILM_SECONDS)
-    share = min(1.0, max(0.0, way))
-    return SHORT_SHOT_SECONDS + share * (SHOT_SECONDS - SHORT_SHOT_SECONDS)
+def expected_shots(runtime_s: float) -> int:
+    """How many shots a film this long has when nobody has planned them yet."""
+    return math.ceil(runtime_s / SHOT_SECONDS) if runtime_s > 0 else 0
 
 
 def _music_cost(runtime_s: float, rates: Rates) -> float:
@@ -91,10 +91,16 @@ def _music_cost(runtime_s: float, rates: Rates) -> float:
     return rates.music_per_item + runtime_s * rates.music_per_second
 
 
-def _review_cost(runtime_s: float, rates: Rates) -> float:
-    """Watching every clip, and the draft as a whole when models are paid."""
+def cuts_cost(cuts: int, rates: Rates) -> float:
+    """Looking at so many cuts; nothing when no model is paid."""
+    return max(0, cuts) * CUT_CHECK_USD if rates.llm_flat else 0.0
+
+
+def _review_cost(runtime_s: float, shots: int, rates: Rates) -> float:
+    """Watching every clip, every cut, and the draft as a whole when models are paid."""
     together = DRAFT_REVIEW_USD if runtime_s > 0 and rates.llm_flat else 0.0
-    return runtime_s * rates.retake_factor * rates.qc_per_second + together
+    watching = runtime_s * rates.qc_per_second + cuts_cost(shots - 1, rates)
+    return watching * rates.retake_factor + together
 
 
 def estimate_from_runtime(
@@ -111,15 +117,14 @@ def estimate_from_runtime(
     stops for approval if that exceeds the cap.
     """
     runtime = max(0.0, float(target_runtime_s))
-    shot_s = expected_shot_seconds(runtime)
-    shots = max(1, round(runtime / shot_s)) if runtime else 0
+    shots = expected_shots(runtime)
     references = (
         max(0, characters) * REFERENCE_IMAGES_PER_CHARACTER
         + max(0, locations) * REFERENCE_IMAGES_PER_LOCATION
     )
     # Shots seldom end on a whole second, so about half a second per clip is cut away.
     # A short shot is billed as the shortest clip the model makes.
-    video_s = shots * max(float(MIN_CLIP_SECONDS), shot_s + 0.5) if shots else 0.0
+    video_s = max(float(shots * MIN_CLIP_SECONDS), runtime + shots * 0.5)
     lines = {
         "video": video_s * rates.video_per_second * rates.retake_factor,
         "reference_images": references * rates.image_per_item,
@@ -127,7 +132,7 @@ def estimate_from_runtime(
         "voice": runtime * DIALOGUE_SHARE * rates.voice_per_second,
         "music": _music_cost(runtime, rates),
         "sound_effects": shots * SFX_PER_SHOT * rates.sfx_per_item,
-        "quality_review": _review_cost(runtime, rates),
+        "quality_review": _review_cost(runtime, shots, rates),
         "writing_and_review": rates.llm_flat + shots * rates.llm_per_shot,
     }
     lines = {k: round(v, 2) for k, v in lines.items()}
@@ -167,7 +172,7 @@ def estimate_production_cost(
         "music": _music_cost(runtime if music_runtime_s is None else music_runtime_s, rates),
         "storyboard": len(shot_list) * rates.image_per_item,
         "sound_effects": len(shot_list) * SFX_PER_SHOT * rates.sfx_per_item,
-        "quality_review": _review_cost(runtime, rates),
+        "quality_review": _review_cost(runtime, len(shot_list), rates),
         "writing_and_review": rates.llm_flat + len(shot_list) * rates.llm_per_shot,
     }
     lines = {k: round(v, 2) for k, v in lines.items()}

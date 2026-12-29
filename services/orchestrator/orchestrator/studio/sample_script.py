@@ -19,7 +19,7 @@ from typing import Any, Final
 from ..sample_mode import SampleScriptMissing
 from .episode import MIN_CHAPTERS, chapter_count
 from .feature import DEFAULT_ACTS
-from .script import MIN_SHOT_S, NARRATED_TYPES, fit_words
+from .script import MIN_SHOT_S, NARRATED_TYPES, SHORTEST_EDIT_S, fit_words
 
 SHOT_S: Final[float] = 5.0
 DEFAULT_RUNTIME_S: Final[int] = 15
@@ -257,6 +257,15 @@ def _rewrite(prompt: str) -> dict[str, Any]:
     return {"prompt": f"{_between(prompt, 'PROMPT: ', chr(10) + 'REFUSAL: ')} Kept simple."}
 
 
+def _flow_plan(_prompt: str) -> dict[str, Any]:
+    return {"shots": []}
+
+
+def _cut_check(prompt: str) -> dict[str, Any]:
+    cuts = re.findall(r"^CUT (\d+), from shot", prompt, re.MULTILINE)
+    return {"cuts": [{"cut": int(n), "verdict": "flows", "why": "It runs on."} for n in cuts]}
+
+
 def _art_review(_prompt: str) -> dict[str, Any]:
     scores = {"matches_description": 8, "matches_style": 8, "image_quality": 8}
     return {"scores": scores, "issues": [], "fix": "", "verdict": "pass"}
@@ -312,7 +321,7 @@ def _change_plan(prompt: str) -> dict[str, Any]:
         elif re.search(r"\b(leave out|drop|remove) (this |the |that )?shot\b", words):
             change["kind"] = "leave_out"
         elif "shorter" in words:
-            change["duration_s"] = max(MIN_SHOT_S, round(float(shot["length_s"]) * 0.7, 2))
+            change["duration_s"] = max(SHORTEST_EDIT_S, round(float(shot["length_s"]) * 0.7, 2))
         else:
             change["description"] = f"{shot['description']} Now with this change: {note[:300]}"
         changes.append(change)
@@ -362,6 +371,8 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio art review": ("STUDIO-10-ART-REVIEWER", _art_review),
     "studio own picture review": ("STUDIO-30-LEGAL", _own_picture),
     "studio translation": ("STUDIO-28-TITLES", _translation),
+    "studio flow plan": ("STUDIO-15-CONTINUITY", _flow_plan),
+    "studio cut check": ("STUDIO-15-CONTINUITY", _cut_check),
     "studio creative qc": ("STUDIO-36-CREATIVE-QC", _creative_qc),
     "studio compare notes": ("STUDIO-36-CREATIVE-QC", _compare_notes),
     "studio mix review": ("STUDIO-22-MIX-REVIEWER", _mix_review),

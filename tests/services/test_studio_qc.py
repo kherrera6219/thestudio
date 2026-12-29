@@ -149,7 +149,7 @@ def test_benchmark_scoring() -> None:
                     f"s{i}",
                     "a",
                     "Pip sails" if i else "Pip bursts from a gutter",
-                    3 if i == 0 else 7.5,
+                    5 if i == 0 else 7.5,
                     characters=["Pip"],
                     dialogue="Home." if i == 1 else "",
                 )
@@ -165,13 +165,13 @@ def test_benchmark_scoring() -> None:
             "A",
             [
                 shots_mod.Shot(
-                    "s0", "a", "slow open", 12, characters=["Stranger"], dialogue="word " * 60
+                    "s0", "a", "slow open", 16, characters=["Stranger"], dialogue="word " * 60
                 ),
             ],
         )
     ]
     poor = bench.score_script(brief, bad, editor_approved=False, rights_flags=2, drafts=3)
-    assert poor["score"] < 20 and len(poor["notes"]) == 7
+    assert poor["score"] < 20 and len(poor["notes"]) == 6
     empty = bench.score_script(brief, [], editor_approved=False, rights_flags=0, drafts=2)
     assert "no shots" in empty["notes"] and empty["checks"]["first_draft"] == 0.5
     explainer = bench.load_test_brief("why-bread-rises")

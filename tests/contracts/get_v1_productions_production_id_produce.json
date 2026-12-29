@@ -74,6 +74,7 @@
        "method": "string",
        "minor": [],
        "model": "string",
+       "motion": "string",
        "overall": "number",
        "safety_issues": [],
        "scores": {
@@ -206,6 +207,7 @@
        "method": "string",
        "minor": [],
        "model": "string",
+       "motion": "string",
        "overall": "number",
        "safety_issues": [],
        "scores": {
@@ -343,6 +345,7 @@
        "method": "string",
        "minor": [],
        "model": "string",
+       "motion": "string",
        "overall": "number",
        "safety_issues": [],
        "scores": {

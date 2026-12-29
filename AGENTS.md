@@ -68,7 +68,7 @@ PR 10e.
   adapters) calls provider APIs. Keep the rest side-effect free.
 - **Services around it:** `studio_intake.py` (Producer chat and brief lock),
   `studio_direction.py` (creative plan, research, fact check), `studio_art.py` (reference
-  review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py` (with `studio_references.py`, `studio_takes.py`, `studio_jobs.py`), `studio_generation.py`, `studio_qc.py` (with `studio_shot_review.py`),
+  review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py` (with `studio_references.py`, `studio_takes.py`, `studio_jobs.py`), `studio_generation.py`, `studio_qc.py` (with `studio_shot_review.py` and `studio_flow.py`, the cuts),
   `studio_narration.py`, `studio_sound.py`, `studio_render.py` (with `render_client.py`, `studio_media.py`), `studio_screening.py` (reviews), `studio_package.py`,
   `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions/`.
 - **Layers:** `shared_runtime` imports no service, and no service imports another. In the

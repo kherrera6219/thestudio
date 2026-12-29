@@ -7,7 +7,7 @@ from typing import Any, Final
 
 from .changes import SPEECH_SLACK, TEXT_FIELDS
 from .production_records import ProductionError, clean_text
-from .script import MAX_SHOT_S, MIN_SHOT_S, WORDS_PER_SECOND
+from .script import MAX_SHOT_S, SHORTEST_EDIT_S, WORDS_PER_SECOND
 
 EDITABLE: Final[tuple[str, ...]] = (*TEXT_FIELDS, "duration_s")
 _SPOKEN: Final[tuple[str, ...]] = ("dialogue", "narration")
@@ -26,8 +26,8 @@ def checked_edit(shot: Mapping[str, Any], fields: Mapping[str, Any]) -> dict[str
         raise ProductionError("a shot needs a description of what we see")
     if fields.get("duration_s") is not None:
         seconds = round(float(fields["duration_s"]), 3)
-        if not MIN_SHOT_S <= seconds <= MAX_SHOT_S:
-            raise ProductionError(f"a shot lasts {MIN_SHOT_S:g} to {MAX_SHOT_S:g} seconds")
+        if not SHORTEST_EDIT_S <= seconds <= MAX_SHOT_S:
+            raise ProductionError(f"a shot lasts {SHORTEST_EDIT_S:g} to {MAX_SHOT_S:g} seconds")
         if seconds != float(shot.get("duration_s") or 0):
             changed["duration_s"] = seconds
     after = {**shot, **changed}

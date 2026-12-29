@@ -20,6 +20,10 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.09 | 2.21 | 2026-12-29 | docs/STUDIO_FOUNDATION.md | The Flow Master, and shots of 5 to 15 seconds |
+| TS-5.11 | 2.4 | 2026-12-29 | docs/runbooks/paid_smoke_runbook.md | The estimate is about $5.31: fewer, longer shots, and a look at each cut |
+| TS-1.03 | 2.7 | 2026-12-29 | docs/setup/02-environment-and-secrets.md | The Continuity Reviewer is now the Flow Master |
+| TS-2.03 | 2.5 | 2026-12-29 | docs/ARCHITECTURE_DIAGRAMS.md | The Continuity Reviewer is now the Flow Master |
 | TS-5.11 | 2.3 | 2026-12-29 | docs/runbooks/paid_smoke_runbook.md | The estimate is about $5.88: the draft is always watched |
 | TS-8.01 | 2.9 | 2026-12-28 | docs/PRIVACY_POLICY.md | Clips that go to Google to be changed |
 | TS-0.01 | 4.0 | 2026-12-28 | README.md | The app as it is after PRs 171 to 177: storyboard, own pictures, timeline, languages, publishing help; new screenshots; status and cost |

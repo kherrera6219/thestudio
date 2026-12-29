@@ -221,7 +221,7 @@ export const STATIC_AGENT_SLOTS: Array<{
   ["STUDIO-12-ENVIRONMENT-DESIGNER", "Environment Designer"],
   ["STUDIO-13-STORYBOARD", "Storyboard Artist"],
   ["STUDIO-14-DP", "Director of Photography"],
-  ["STUDIO-15-CONTINUITY", "Continuity Reviewer"],
+  ["STUDIO-15-CONTINUITY", "Flow Master"],
   ["STUDIO-16-SHOT-PHOTOREAL", "Shot Specialist: Photoreal"],
   ["STUDIO-17-SHOT-STYLIZED", "Shot Specialist: Stylized"],
   ["STUDIO-18-SHOT-ANIMATION", "Shot Specialist: Animation"],

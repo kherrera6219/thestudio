@@ -418,13 +418,13 @@ def test_an_unmeasured_first_clip_does_not_hold_the_others(db, storage, monkeypa
 # ---------------------------------------------------------------------------
 
 
-def test_the_first_price_counts_the_shots_a_short_film_really_has() -> None:
+def test_the_first_price_counts_shots_of_ten_seconds() -> None:
     rates = cost.Rates(video_per_second=0.1, retake_factor=1.0)
     first = cost.estimate_from_runtime(15, rates)
-    # Shots of three seconds, each with the half second that is cut away.
-    assert first.shots == 5 and first.lines["video"] == 1.75
+    # Two shots, each with the half second that is cut away.
+    assert first.shots == 2 and first.lines["video"] == 1.6
     counts = [cost.estimate_from_runtime(s, rates).shots for s in (30, 60, 90, 180)]
-    assert counts == [10, 13, 15, 30]
+    assert counts == [3, 6, 9, 18]
 
 
 # ---------------------------------------------------------------------------

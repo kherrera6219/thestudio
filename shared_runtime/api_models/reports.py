@@ -250,6 +250,7 @@ class Draft(TypedDict, total=False):
     at: str
     duration_s: float
     parts: list[str]
+    joins: Annotated[list[Any], Field(description="Start, length and join of each part.")]
     rejected: Annotated[list[str], Field(description="Shots in it whose clip failed review.")]
     stills: Annotated[list[str], Field(description="Shots shown as their storyboard picture.")]
     missing: Annotated[list[str], Field(description="Shots with nothing to show yet.")]
@@ -273,6 +274,34 @@ class DailiesReport(TypedDict, total=False):
     summary: str
     between_shots: list[str]
     film_notes: list[str]
+
+
+class CutCheck(TypedDict):
+    """What the Flow Master saw where two clips meet."""
+
+    before: Annotated[str, Field(description="The shot that ends at the cut.")]
+    after: Annotated[str, Field(description="The shot that starts there.")]
+    before_asset: str
+    after_asset: str
+    verdict: Annotated[
+        str, Field(description="`flows`, `trim`, `soften` or `retake`. Only a retake costs money.")
+    ]
+    why: Annotated[str, Field(description="One sentence for the client.")]
+    end_earlier_s: Annotated[float, Field(description="Taken off the end of the first clip.")]
+    start_later_s: Annotated[float, Field(description="Taken off the start of the second.")]
+    join: Annotated[str, Field(description="`fade` or `black` when the change is softened.")]
+    shot: Annotated[str, Field(description="The shot to make again; empty when none is.")]
+    fix: str
+
+
+class FlowReport(TypedDict, total=False):
+    """How the clips run together. It holds only for the clips it names."""
+
+    at: str
+    status: Annotated[str, Field(description="`checked` or `not_checked`.")]
+    reason: str
+    model: str
+    cuts: list[CutCheck]
 
 
 class NarrationReport(TypedDict, total=False):
@@ -544,6 +573,7 @@ class ProductionMetadata(TypedDict, total=False):
     languages: Annotated[dict[str, LanguageReport], Field(description="By its code.")]
     publishing: PublishingReport
     dailies: DailiesReport
+    flow: FlowReport
     client_note: ClientNote
     reviews: list[ReviewEntry]
     act_reviews: list[ReviewEntry]

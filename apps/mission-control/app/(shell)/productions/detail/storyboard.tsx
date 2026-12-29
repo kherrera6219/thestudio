@@ -229,16 +229,19 @@ function ShotForm({
         </div>
       ))}
       <div className="field">
-        <label htmlFor={`seconds-${shot.id}`}>Length in seconds (2 to 8)</label>
+        <label htmlFor={`seconds-${shot.id}`}>Length in seconds (2 to 15)</label>
         <input
           id={`seconds-${shot.id}`}
           type="number"
           min={2}
-          max={8}
+          max={15}
           step="0.5"
           value={seconds}
           onChange={(event) => setSeconds(event.target.value)}
         />
+        {Number(seconds) > 10 && (
+          <p className="muted">A clip over 10 seconds can&apos;t be repaired later, only filmed again.</p>
+        )}
       </div>
       {problem && (
         <SystemMessage tone="critical" title="The change was not saved">

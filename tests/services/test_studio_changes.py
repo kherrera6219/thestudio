@@ -120,7 +120,7 @@ def test_a_new_length_reuses_the_clip_when_it_is_long_enough() -> None:
     )
     assert [(i["kind"], i["fields"]) for i in items] == [
         ("retime", {"duration_s": 7.5}),
-        ("film", {"duration_s": 8.0}),
+        ("film", {"duration_s": 15.0}),
     ]
     items, not_done = _parse(
         {"kind": "shot", "shot": "s1", "change": "Speech", "dialogue": "word " * 40}

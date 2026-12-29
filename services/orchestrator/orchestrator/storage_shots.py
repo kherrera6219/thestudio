@@ -86,6 +86,9 @@ def write_shot_fields(
     patch: dict[str, Any] = {
         "revisions": [*(meta.get("revisions") or []), revision][-MAX_REVISIONS:]
     }
+    if "description" in fields:
+        # How it opens and ends was planned for the old words.
+        patch["flow"] = {}
     if "narration" in fields:
         patch["narration"] = fields["narration"]
     cur.execute(

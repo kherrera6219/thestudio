@@ -164,8 +164,17 @@ class RetakeOrder(TypedDict, total=False):
     at: str
 
 
+class ShotFlow(TypedDict, total=False):
+    """How a shot joins its neighbors, as the Flow Master planned it."""
+
+    opens: str
+    ends: str
+    join: Annotated[str, Field(description="`cut`, `fade` or `black`: how the shot comes in.")]
+
+
 class ShotMetadata(TypedDict, total=False):
     narration: str
+    flow: ShotFlow
     qc: QcReview
     qc_redos: int
     qc_feedback: str

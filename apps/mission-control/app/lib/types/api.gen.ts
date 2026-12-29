@@ -2460,6 +2460,58 @@ export interface components {
             usual_s: number | null;
         };
         /**
+         * CutCheck
+         * @description What the Flow Master saw where two clips meet.
+         */
+        CutCheck: {
+            /**
+             * After
+             * @description The shot that starts there.
+             */
+            after: string;
+            /** After Asset */
+            after_asset: string;
+            /**
+             * Before
+             * @description The shot that ends at the cut.
+             */
+            before: string;
+            /** Before Asset */
+            before_asset: string;
+            /**
+             * End Earlier S
+             * @description Taken off the end of the first clip.
+             */
+            end_earlier_s: number;
+            /** Fix */
+            fix: string;
+            /**
+             * Join
+             * @description `fade` or `black` when the change is softened.
+             */
+            join: string;
+            /**
+             * Shot
+             * @description The shot to make again; empty when none is.
+             */
+            shot: string;
+            /**
+             * Start Later S
+             * @description Taken off the start of the second.
+             */
+            start_later_s: number;
+            /**
+             * Verdict
+             * @description `flows`, `trim`, `soften` or `retake`. Only a retake costs money.
+             */
+            verdict: string;
+            /**
+             * Why
+             * @description One sentence for the client.
+             */
+            why: string;
+        };
+        /**
          * DailiesReport
          * @description What the reviewers agreed on when they watched the draft together.
          */
@@ -2685,6 +2737,11 @@ export interface components {
             /** Duration S */
             duration_s?: number;
             /**
+             * Joins
+             * @description Start, length and join of each part.
+             */
+            joins?: unknown[];
+            /**
              * Missing
              * @description Shots with nothing to show yet.
              */
@@ -2862,6 +2919,25 @@ export interface components {
             summary: string;
             /** Total Usd */
             total_usd: number;
+        };
+        /**
+         * FlowReport
+         * @description How the clips run together. It holds only for the clips it names.
+         */
+        FlowReport: {
+            /** At */
+            at?: string;
+            /** Cuts */
+            cuts?: components["schemas"]["CutCheck"][];
+            /** Model */
+            model?: string;
+            /** Reason */
+            reason?: string;
+            /**
+             * Status
+             * @description `checked` or `not_checked`.
+             */
+            status?: string;
         };
         /** GatewayHealth */
         GatewayHealth: {
@@ -3925,6 +4001,7 @@ export interface components {
             };
             estimate_at_lock?: components["schemas"]["EstimateReport"];
             final_review?: components["schemas"]["FinalReview"];
+            flow?: components["schemas"]["FlowReport"];
             /**
              * Languages
              * @description By its code.
@@ -5044,10 +5121,26 @@ export interface components {
             /** Storyboard */
             storyboard: components["schemas"]["StoryboardFrame"][];
         };
+        /**
+         * ShotFlow
+         * @description How a shot joins its neighbors, as the Flow Master planned it.
+         */
+        ShotFlow: {
+            /** Ends */
+            ends?: string;
+            /**
+             * Join
+             * @description `cut`, `fade` or `black`: how the shot comes in.
+             */
+            join?: string;
+            /** Opens */
+            opens?: string;
+        };
         /** ShotMetadata */
         ShotMetadata: {
             /** Client Note */
             client_note?: string;
+            flow?: components["schemas"]["ShotFlow"];
             /** Left Out */
             left_out?: boolean;
             /** Narration */

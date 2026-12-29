@@ -228,7 +228,7 @@ with their own instructions. Others, such as the Render Wrangler, are fixed step
 | Executive and interface | Producer, Director |
 | Story | Head Writer, Script Editor, Screenwriter, Dialogue Writer, Hook Writer, Researcher |
 | Art and Look | Production Designer, Art Reviewer, Character Designer, Environment Designer, Storyboard Artist |
-| Camera and Shots | Director of Photography, Continuity Reviewer, Shot Specialists (photoreal, stylized, animation), Performance and Lip Sync, VFX |
+| Camera and Shots | Director of Photography, Flow Master, Shot Specialists (photoreal, stylized, animation), Performance and Lip Sync, VFX |
 | Sound and Post | Post Supervisor, Mix Reviewer, Voice Casting, Composer, Sound Effects, Editor, Colorist, Titles and Captions |
 | Support ring | Line Producer, Legal and Clearances, Safety, Archivist, Version Keeper, Render Wrangler, Technical QC, Creative QC, Platform Packager, Audience Analyst |
 

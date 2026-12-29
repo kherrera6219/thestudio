@@ -212,7 +212,8 @@ def test_the_largest_shot_plan_fits() -> None:
     """The measurement behind the shot plan's own limit."""
     limits = _limits(orchestrator.app)
     room = limits.limit_for("/internal/productions/prod-1/shot-plan")
-    longest = _plan(int(MAX_RUNTIME_S / MAX_SHOT_S), MAX_SHOT_S, 300, 20)
+    # Shots may be shorter than the longest clip, so a long film can have more of them.
+    longest = _plan(int(MAX_RUNTIME_S / 8), 8, 300, 20)
     most = _plan(MAX_SHOTS, MAX_SHOT_S, 600, MAX_SHOTS // MAX_SCENES)
     sizes = []
     for scenes in (longest, most):

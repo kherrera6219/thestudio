@@ -135,6 +135,16 @@ def reference_jobs(brief: ProductionBrief, plan: list[dict[str, Any]]) -> list[R
     return jobs
 
 
+def join_lines(shot: Mapping[str, Any]) -> list[str]:
+    """What the video model is told about the joins of a stored shot."""
+    kept = (shot.get("metadata") or {}).get("flow") or {}
+    return [
+        f"{label}: {text.rstrip('.')}"
+        for label, key in (("The clip opens like this", "opens"), ("It ends like this", "ends"))
+        if (text := str(kept.get(key) or "").strip())
+    ]
+
+
 def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     """The video prompt for one shot: action, camera, cast, place, look and dialogue."""
     descriptions = {c.name.strip().lower(): c.description for c in brief.characters}
@@ -163,6 +173,9 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     elif shot.get("narration"):
         # The narrator is added in post; the clip itself carries no speech.
         parts.append("No one speaks on screen; ambient sound only")
+    # Without this the model may cut inside the clip (Gemini API documentation, 2026-12-29).
+    parts.append("One continuous take, no cuts inside it")
+    parts += join_lines(shot)
     # One score runs under the whole film; music inside the clips would change at every cut.
     # The tone below can ask for music ("dramatic music"); that wish is for the score.
     parts.append(

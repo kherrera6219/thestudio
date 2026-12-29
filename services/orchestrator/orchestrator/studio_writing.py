@@ -16,13 +16,13 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import studio_direction, studio_intake
+from . import studio_direction, studio_flow, studio_intake
 from .studio import direction as creative
 from .studio import episode, feature, progress, rights
 from .studio import script as sc
 from .studio.brief import ProductionBrief, normalize_brief, screen_text_for_rights
 from .studio.production_records import ProductionError, parse_shot_plan
-from .studio.shots import Scene
+from .studio.shots import Flow, Scene
 
 LOGGER = logging.getLogger(__name__)
 
@@ -112,6 +112,7 @@ def _scenes_to_raw(scenes: list[Scene]) -> list[dict[str, Any]]:
                     "camera": shot.camera,
                     **({"vfx": True} if shot.vfx else {}),
                     **({"narration": shot.narration} if shot.narration else {}),
+                    **({"flow": shot.flow.to_dict()} if shot.flow != Flow() else {}),
                 }
                 for shot in scene.shots
             ],
@@ -277,7 +278,7 @@ def expected_calls(
         calls.append(progress.ACTS)
     elif episode.uses_chapters(brief):
         calls.append(progress.CHAPTERS)
-    return [*calls, progress.WRITE, *_checks(brief), progress.SCRIPT_RIGHTS]
+    return [*calls, progress.WRITE, *_checks(brief), progress.FLOW, progress.SCRIPT_RIGHTS]
 
 
 def _checks(brief: ProductionBrief) -> list[str]:
@@ -348,6 +349,8 @@ async def write_script(
             # A fallback skeleton reads the same every time; revising it gains nothing.
             break
         notes = review.notes
+    if review.approved and source != "fallback":
+        await studio_flow.plan_joins(brief, scenes)
     return ScriptResult(
         raw_scenes=_scenes_to_raw(scenes),
         scenes=scenes,

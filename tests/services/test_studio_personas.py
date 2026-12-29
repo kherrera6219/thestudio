@@ -9,6 +9,7 @@ import re
 import pytest
 
 agent_personas = importlib.import_module("orchestrator.agent_personas")
+flow = importlib.import_module("orchestrator.studio.flow")
 llm_safety = importlib.import_module("orchestrator.llm_safety")
 art = importlib.import_module("orchestrator.studio.art")
 brief_rules = importlib.import_module("orchestrator.studio.brief")
@@ -99,7 +100,7 @@ def test_the_system_prompt_carries_the_whole_persona(agent) -> None:
 
 def test_a_lead_role_carries_the_craft_of_the_roles_it_covers() -> None:
     assert roster.covered_by("HEAD_WRITER") == ("SCREENWRITER", "DIALOGUE", "HOOK_WRITER")
-    assert roster.covered_by("CREATIVE_QC") == ("CONTINUITY", "SAFETY")
+    assert roster.covered_by("CREATIVE_QC") == ("SAFETY",)
     assert roster.covered_by("DIRECTOR") == ()
     for code, host in roster._SHARED_ROLES.items():
         lead = next(a for a in roster.STUDIO_ROSTER if a.short_code == host)
@@ -153,6 +154,10 @@ def _prompts(brief) -> dict[str, list[str]]:
             producer.build_producer_prompt(
                 message="hi", history=[], brief=brief.to_dict(), issues=[]
             )
+        ],
+        "CONTINUITY": [
+            flow.build_plan_prompt(brief, []),
+            flow.build_check_prompt(brief, [], {}, {}, {}),
         ],
         "LEGAL": [studio_intake._rights_prompt("text", brief.content_type)],
         "DP": [studio_generation._rewrite_prompt_text("a shot", "refused", brief.visual_style)],

@@ -11,6 +11,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### A Flow Master, and longer scenes (2026-12-29)
+
+- The Continuity Reviewer is now the Flow Master and does its own work. When the script is approved it writes for every shot how it opens and how it ends, so that the next one picks up from there. The video model gets both with its order.
+- After the filming it looks at both sides of every cut. A moment that is seen twice is trimmed (up to 1.5 seconds) and a hard change is softened with a fade, both for free and in the draft and the finished film alike. Your own timeline goes before its trims. When no trim helps, it names the shot to film again and you decide; nothing is filmed by itself for this.
+- **How the shots join** on the production page says what was found at each cut and what was done.
+- Shots are planned at about 10 seconds, up to 15 when one action needs it, and never under 5. They were 2 to 8 seconds. A throw and its catch belong in one shot. You can still make a shot shorter by hand, and older films open as before.
+- New short films start at 30 seconds instead of 15 when you name no length; you can still ask for less.
+- The estimate follows the longer shots and counts the look at each cut ($0.06). A clip over 10 seconds can only be filmed new, not changed; the shot form says so.
+
 ### Legal reads once and then looks at the film (2026-12-29)
 
 - Legal no longer reads every picture and clip order from the start. What it cleared with the brief, the plan and the script is not read again; only new words are, such as your notes or a reviewer's fix.

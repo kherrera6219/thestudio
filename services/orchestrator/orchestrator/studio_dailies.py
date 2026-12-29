@@ -35,7 +35,7 @@ from . import (
 )
 from . import storage_productions as sp
 from .llm_delegation.config import thinking
-from .studio import activity, edit, final_review, provenance, retakes, watching
+from .studio import activity, edit, final_review, flow, provenance, retakes, watching
 from .studio import dailies as rules
 from .studio import qc as qc_rules
 from .studio.brief import normalize_brief
@@ -78,18 +78,22 @@ async def make_draft(
     )
     selected = await asyncio.to_thread(storage_takes.selected_assets, settings, production_id, plan)
     cut = edit.build_cut(plan, assets, selected_assets=selected, with_rejected=True)
+    looked = (production.get("metadata") or {}).get(flow.REPORT)
+    cut = flow.smooth(cut, looked, plan)
     if all(item.still for item in cut.items):
         raise ProductionError("there is no clip to watch yet")
     by_id = {a["asset_id"]: a for a in assets}
     music, voice = studio_render._audio_beds(assets, cut)
     sounds = ([music] if music else []) + voice
     parts = [i.asset_id for i in cut.items] + [str(a["asset_id"]) for a in sounds]
+    joins = [[i.in_s, i.duration_s, i.enter] for i in cut.items]
     last = (production.get("metadata") or {}).get("draft") or {}
     rejected = {
         str(s["id"]) for scene in plan for s in scene["shots"] if s.get("status") == "rejected"
     }
     sent_back = [i.shot_id for i in cut.items if i.shot_id in rejected]
-    if last.get("parts") == parts and last.get("asset_id") in by_id:
+    same = last.get("parts") == parts and last.get("joins", joins) == joins
+    if same and last.get("asset_id") in by_id:
         kept = {**last, "rejected": sent_back}
         if kept != last:  # a clip was sent back, or accepted, since the draft was made
             await asyncio.to_thread(
@@ -108,6 +112,7 @@ async def make_draft(
         "at": datetime.now(UTC).isoformat(),
         "duration_s": cut.duration_s,
         "parts": parts,
+        "joins": joins,
         "rejected": sent_back,
         "stills": [i.shot_id for i in cut.items if i.still],
         "missing": cut.gaps,

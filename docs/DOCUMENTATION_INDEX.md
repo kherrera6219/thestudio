@@ -50,7 +50,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.4 | 2026-12-28 | Canonical |
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.8 | 2026-12-28 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.10 | 2026-12-28 | Canonical |
-| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.20 | 2026-12-28 | Canonical |
+| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.21 | 2026-12-29 | Canonical |
 | TS-0.10 | [Changelog](../CHANGELOG.md) | 2.26 | 2026-12-28 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
@@ -60,7 +60,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-1.01 | [theStudio Setup Guide](setup/README.md) | 2.2 | 2026-12-25 | Canonical |
 | TS-1.02 | [Step 01 — Prerequisites and Clone](setup/01-prerequisites-and-clone.md) | 2.1 | 2026-12-24 | Canonical |
-| TS-1.03 | [Step 02 — Environment and Secrets](setup/02-environment-and-secrets.md) | 2.6 | 2026-12-28 | Canonical |
+| TS-1.03 | [Step 02 — Environment and Secrets](setup/02-environment-and-secrets.md) | 2.7 | 2026-12-29 | Canonical |
 | TS-1.04 | [Step 03 — TLS Certificates](setup/03-tls-certificates.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-1.05 | [Step 04 — Launch and Verify the Stack](setup/04-launch-and-verify-stack.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.7 | 2026-12-28 | Canonical |
@@ -79,7 +79,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-2.01 | [Architecture — theStudio](ARCHITECTURE.md) | 2.19 | 2026-12-28 | Canonical |
 | TS-2.02 | [Architecture Data Flows](ARCHITECTURE_DATA_FLOWS.md) | 2.7 | 2026-12-28 | Canonical |
-| TS-2.03 | [Architecture Diagrams](ARCHITECTURE_DIAGRAMS.md) | 2.4 | 2026-12-28 | Canonical |
+| TS-2.03 | [Architecture Diagrams](ARCHITECTURE_DIAGRAMS.md) | 2.5 | 2026-12-29 | Canonical |
 | TS-2.04 | [theStudio Diagrams](diagrams/README.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 3. API and reference
@@ -125,7 +125,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-5.08 | [Incident Runbook — Protocol Bus](runbooks/protocol_bus_incident_runbook.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-5.09 | [Qualification Matrix Runbook](runbooks/qualification_matrix_runbook.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-5.10 | [C2PA signer](../deploy/c2pa/README.md) | 2.2 | 2026-12-25 | Canonical |
-| TS-5.11 | [Paid Smoke Runbook](runbooks/paid_smoke_runbook.md) | 2.3 | 2026-12-29 | Canonical |
+| TS-5.11 | [Paid Smoke Runbook](runbooks/paid_smoke_runbook.md) | 2.4 | 2026-12-29 | Canonical |
 
 ### 6. Development and quality
 

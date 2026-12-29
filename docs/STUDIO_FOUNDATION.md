@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.20
-Last updated: 2026-12-28
+Document version: 2.21
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -164,7 +164,7 @@ the studio roster is the only one.
 
 1. The Head Writer drafts scenes and shots with durations (`studio/script.py`,
    `studio_writing.py`). Durations are scaled so the total lands within 10% of the target
-   runtime, with every shot between 2 and 8 seconds (one generated clip each).
+   runtime, with shots of about 10 seconds, 5 at least and 15 at most (one generated clip each).
 2. The Script Editor reviews it. Rule checks always run (runtime, shot length, speakable
    dialogue, characters that are in the brief) and block on their own; a model review adds
    notes. The writer revises on those notes up to twice.
@@ -314,6 +314,14 @@ returns the master, its SRT captions and its measurements.
   safety problem, becomes a decision for a person. Scores and notes land on the take and
   the shot; the report is `metadata.qc`. If the model is unavailable the shot is marked
   `unreviewed` and does not block.
+- **Flow Master** (`studio/flow.py`, `studio_flow.py`, role CONTINUITY): after the script is
+  approved it plans how each shot opens, ends and comes in (`metadata.flow` of the shot, sent
+  with the clip order). In QC it looks at five pictures from each side of every cut whose two
+  clips it has not seen together. Its verdict is `flows`, `trim`, `soften` or `retake`; the
+  report is the production's `metadata.flow` and holds only for the two clips it names.
+  `flow.smooth` puts trims and joins into the draft and the film before the client's own
+  timeline. A `retake` joins the orders of the reviewers, and a clip that passed by itself waits
+  for a person. A look that fails is recorded and stops nothing.
 - **The production run:** `POST /internal/productions/{id}/produce` takes a locked brief
   through shoot, QC with redos and render, and stops at `in_review` or when it needs a
   decision; `GET` on the same path reports where it stands. `POST .../stop` starts nothing new,

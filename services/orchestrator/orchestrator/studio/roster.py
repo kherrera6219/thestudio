@@ -206,10 +206,10 @@ STUDIO_ROSTER: Final[tuple[AgentDefinition, ...]] = (
         15,
         "STUDIO-15-CONTINUITY",
         "CONTINUITY",
-        "Continuity Reviewer",
+        "Flow Master",
         "Department",
         "Camera and Shots",
-        "Checks faces, costumes, props and sets across shots",
+        "Plans how the shots join and checks every cut",
         "pod_audit",
     ),
     _agent(
@@ -593,6 +593,7 @@ _MODEL_ROLES: Final[frozenset[str]] = frozenset(
         "PRODUCTION_DESIGNER",
         "ART_REVIEWER",
         "DP",
+        "CONTINUITY",
         "MIX_REVIEWER",
         "LEGAL",
         "CREATIVE_QC",
@@ -603,7 +604,6 @@ _SHARED_ROLES: Final[dict[str, str]] = {
     "SCREENWRITER": "HEAD_WRITER",
     "DIALOGUE": "HEAD_WRITER",
     "HOOK_WRITER": "HEAD_WRITER",
-    "CONTINUITY": "CREATIVE_QC",
     "SAFETY": "CREATIVE_QC",
 }
 

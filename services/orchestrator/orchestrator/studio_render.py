@@ -32,7 +32,7 @@ from . import (
     work_pools,
 )
 from . import storage_productions as sp
-from .studio import activity, art, edit, episode, feature, progress, provenance
+from .studio import activity, art, edit, episode, feature, flow, progress, provenance
 from .studio import shoot as shoot_rules
 from .studio import timeline as timeline_rules
 from .studio.brief import ProductionBrief, normalize_brief
@@ -399,7 +399,10 @@ async def gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool)
     )
     selected = await asyncio.to_thread(storage_takes.selected_assets, settings, production_id, plan)
     cut = edit.build_cut(plan, assets, selected_assets=selected)
-    saved = (production.get("metadata") or {}).get("timeline")
+    metadata = production.get("metadata") or {}
+    cut = flow.smooth(cut, metadata.get(flow.REPORT), plan)
+    # On top, because a person's own timeline goes before what the studio trimmed.
+    saved = metadata.get("timeline")
     cut = timeline_rules.apply(cut, saved, plan, assets)
     if not cut.items:
         raise ProductionError("nothing to render: no shot has a stored clip or frame")

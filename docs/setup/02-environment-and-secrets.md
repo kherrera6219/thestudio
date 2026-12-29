@@ -1,8 +1,8 @@
 # Step 02 — Environment and Secrets
 
 Document number: TS-1.03
-Document version: 2.6
-Last updated: 2026-12-28
+Document version: 2.7
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators and developers
 
@@ -113,7 +113,7 @@ With `gemini-4-tiered`, each studio role gets a model by its tier in
 
 | Tier | Model | Roles |
 |---|---|---|
-| flagship (8) | `gemini-4-carbon` | Director, Script Editor, Art Reviewer, Continuity Reviewer, Mix Reviewer, Legal and Clearances, Safety, Creative QC |
+| flagship (8) | `gemini-4-carbon` | Director, Script Editor, Art Reviewer, Flow Master, Mix Reviewer, Legal and Clearances, Safety, Creative QC |
 | advanced (17) | `gemini-4-neon` | Producer, Head Writer and the writers, Production Designer and the designers, Storyboard Artist, Director of Photography, shot specialists, Performance, VFX, Editor |
 | economy (13) | `gemini-helium` | Post Supervisor, Voice, Composer, Sound Effects, Colorist, Titles, Line Producer, Archivist, Version Keeper, Render Wrangler, Technical QC, Packager, Audience Analyst |
 
