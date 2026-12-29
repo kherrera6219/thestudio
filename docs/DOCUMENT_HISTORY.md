@@ -20,6 +20,7 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.01 | 4.1 | 2026-12-29 | README.md | Screenshots of a real production: storyboard, look and cast, filming, draft |
 | TS-0.09 | 2.22 | 2026-12-29 | docs/STUDIO_FOUNDATION.md | The Flow Master, and shots of 5 to 15 seconds |
 | TS-5.11 | 2.4 | 2026-12-29 | docs/runbooks/paid_smoke_runbook.md | The estimate is about $5.37: fewer, longer shots, watched sound effects, and a look at each cut |
 | TS-1.03 | 2.7 | 2026-12-29 | docs/setup/02-environment-and-secrets.md | The Continuity Reviewer is now the Flow Master |

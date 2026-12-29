@@ -1,7 +1,7 @@
 # Repository Build Map
 
-Document version: 2026.12.28
-Generated at: 2026-12-28T20:01:57+00:00
+Document version: 2026.12.29
+Generated at: 2026-12-29T04:38:22+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
@@ -15,7 +15,7 @@ This map is generated from the current filesystem so it can be reproduced and re
 ## Summary
 
 - Directories included: `111`
-- Files included: `1245`
+- Files included: `1264`
 
 ## Tree
 
@@ -80,7 +80,10 @@ thestudio
 │       │   │   │   │   ├── brief-panel.tsx
 │       │   │   │   │   ├── camera-picker.tsx
 │       │   │   │   │   ├── clip-choice.tsx
+│       │   │   │   │   ├── comic.tsx
 │       │   │   │   │   ├── creative-plan.tsx
+│       │   │   │   │   ├── cuts.test.tsx
+│       │   │   │   │   ├── cuts.tsx
 │       │   │   │   │   ├── draft-film.tsx
 │       │   │   │   │   ├── fix-plan.tsx
 │       │   │   │   │   ├── fixing.test.tsx
@@ -98,6 +101,7 @@ thestudio
 │       │   │   │   │   ├── retake-reason.tsx
 │       │   │   │   │   ├── script-step.tsx
 │       │   │   │   │   ├── shot-board.tsx
+│       │   │   │   │   ├── shot-form.tsx
 │       │   │   │   │   ├── shot-player.tsx
 │       │   │   │   │   ├── side-panels.tsx
 │       │   │   │   │   ├── situation.ts
@@ -540,7 +544,9 @@ thestudio
 │   │   ├── operator_route_oidc_matrix_history.jsonl
 │   │   └── operator_route_oidc_matrix_latest.json
 │   ├── images
+│   │   ├── cast.png
 │   │   ├── changes.png
+│   │   ├── draft.png
 │   │   ├── producer.png
 │   │   ├── publishing.png
 │   │   ├── shoot.png
@@ -610,7 +616,7 @@ thestudio
 │   ├── PROTOCOL_ENVELOPES.md
 │   ├── README.md
 │   ├── RELEASE_TRUST_PROMOTION_GATE.md
-│   ├── REPOSITORY_BUILD_MAP_2026-12-28.md
+│   ├── REPOSITORY_BUILD_MAP_2026-12-29.md
 │   ├── ROUTES_REFERENCE.md
 │   ├── SCHEMA_REGISTRY_AND_VERSIONING.md
 │   ├── SECURITY_ALERT_REMEDIATION.md
@@ -857,6 +863,7 @@ thestudio
 │   │   │   │   ├── board.py
 │   │   │   │   ├── brief.py
 │   │   │   │   ├── changes.py
+│   │   │   │   ├── comic.py
 │   │   │   │   ├── cost.py
 │   │   │   │   ├── creative_record.py
 │   │   │   │   ├── dailies.py
@@ -866,6 +873,7 @@ thestudio
 │   │   │   │   ├── episode.py
 │   │   │   │   ├── feature.py
 │   │   │   │   ├── final_review.py
+│   │   │   │   ├── flow.py
 │   │   │   │   ├── looks.py
 │   │   │   │   ├── media_providers.py
 │   │   │   │   ├── narration.py
@@ -883,6 +891,7 @@ thestudio
 │   │   │   │   ├── qc.py
 │   │   │   │   ├── retakes.py
 │   │   │   │   ├── rights.py
+│   │   │   │   ├── rights_memory.py
 │   │   │   │   ├── roster.py
 │   │   │   │   ├── routing.py
 │   │   │   │   ├── sample_media.py
@@ -891,11 +900,13 @@ thestudio
 │   │   │   │   ├── shoot.py
 │   │   │   │   ├── shots.py
 │   │   │   │   ├── sound.py
+│   │   │   │   ├── spotting.py
 │   │   │   │   ├── status_sheet.py
 │   │   │   │   ├── storage_policy.py
 │   │   │   │   ├── story_length.py
 │   │   │   │   ├── timeline.py
 │   │   │   │   ├── translate.py
+│   │   │   │   ├── watching.py
 │   │   │   │   └── workload.py
 │   │   │   ├── __init__.py
 │   │   │   ├── agent_integrations.py
@@ -958,6 +969,7 @@ thestudio
 │   │   │   ├── studio_benchmark.py
 │   │   │   ├── studio_changes.py
 │   │   │   ├── studio_clip_choice.py
+│   │   │   ├── studio_comic.py
 │   │   │   ├── studio_context.py
 │   │   │   ├── studio_dailies.py
 │   │   │   ├── studio_deletion.py
@@ -967,6 +979,7 @@ thestudio
 │   │   │   ├── studio_files.py
 │   │   │   ├── studio_final.py
 │   │   │   ├── studio_fix_plan.py
+│   │   │   ├── studio_flow.py
 │   │   │   ├── studio_frames.py
 │   │   │   ├── studio_generation.py
 │   │   │   ├── studio_health.py
@@ -1035,6 +1048,7 @@ thestudio
 │   │   ├── operations.py
 │   │   ├── productions.py
 │   │   ├── reports.py
+│   │   ├── sound.py
 │   │   └── studio.py
 │   ├── __init__.py
 │   ├── agent_auth.py
@@ -1212,6 +1226,7 @@ thestudio
 │   ├── services
 │   │   ├── api_contract.py
 │   │   ├── ci_skip_gate.py
+│   │   ├── conftest.py
 │   │   ├── error_format.py
 │   │   ├── live_orchestrator.py
 │   │   ├── live_stack_auth.py
@@ -1229,6 +1244,7 @@ thestudio
 │   │   ├── test_auth_unit.py
 │   │   ├── test_casting.py
 │   │   ├── test_ci_skip_gate.py
+│   │   ├── test_comic.py
 │   │   ├── test_compose_network_security.py
 │   │   ├── test_crypto_signing_unit.py
 │   │   ├── test_dashboard_snapshot.py
@@ -1244,6 +1260,7 @@ thestudio
 │   │   ├── test_error_answers.py
 │   │   ├── test_errors_unit.py
 │   │   ├── test_factory_error_handler_unit.py
+│   │   ├── test_flow.py
 │   │   ├── test_gateway_productions.py
 │   │   ├── test_hardened_api_keys.py
 │   │   ├── test_health.py
@@ -1293,6 +1310,7 @@ thestudio
 │   │   ├── test_repeats.py
 │   │   ├── test_request_log.py
 │   │   ├── test_retakes.py
+│   │   ├── test_rights_memory.py
 │   │   ├── test_safe_updates.py
 │   │   ├── test_sample_mode.py
 │   │   ├── test_seedance.py
@@ -1337,7 +1355,8 @@ thestudio
 │   │   ├── test_studio_workload.py
 │   │   ├── test_system_maintenance_unit.py
 │   │   ├── test_timeline.py
-│   │   └── test_tracing_wiring_unit.py
+│   │   ├── test_tracing_wiring_unit.py
+│   │   └── test_watching.py
 │   ├── shared_runtime
 │   │   ├── test_agent_auth.py
 │   │   ├── test_agent_keys.py
