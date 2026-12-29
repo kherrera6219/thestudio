@@ -22,13 +22,15 @@ from . import llm_pricing, storage_spend
 from .llm_delegation.config import current_billed_usage
 from .settings import load_settings
 from .spend_settling import finish, hold
-from .studio import activity
+from .studio import activity, watching
 
 LOGGER = logging.getLogger(__name__)
 
 # Pictures and sound travel inside the prompt as data URLs. Models bill them by content,
 # not by the length of the encoding.
-_ATTACHMENT: Final[re.Pattern[str]] = re.compile(r"data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=]+")
+_ATTACHMENT: Final[re.Pattern[str]] = re.compile(
+    r"data:([\w.+-]+/[\w.+-]+(?:;[a-z]+=[\d.]+)*);base64,[A-Za-z0-9+/=]+"
+)
 ATTACHMENT_TOKENS: Final[int] = 5_000
 # Room for the answer and the model's thinking, which is billed as output.
 # The first real film: a creative plan came to about 16,000.
@@ -41,9 +43,9 @@ def reservation_usd(provider: str, model: str, prompt: str) -> float:
     """What a call could cost: its text, its attachments and a long answer."""
     if provider in LOCAL_PROVIDERS:
         return 0.0
-    text, attachments = _ATTACHMENT.subn("", prompt)
+    attached = sum(watching.tokens(m) or ATTACHMENT_TOKENS for m in _ATTACHMENT.findall(prompt))
     # The estimate reads four characters as one token.
-    padded = text + " " * (attachments * ATTACHMENT_TOKENS * 4)
+    padded = _ATTACHMENT.sub("", prompt) + " " * (attached * 4)
     return round(
         llm_pricing.estimate_call_cost_usd(
             provider=provider, model=model, prompt=padded, max_tokens=RESERVED_OUTPUT_TOKENS

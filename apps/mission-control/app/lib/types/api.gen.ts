@@ -2135,6 +2135,28 @@ export interface components {
              */
             note: string;
         };
+        /** ComicPage */
+        ComicPage: {
+            /**
+             * Asset Id
+             * @description Its picture; missing until it is drawn.
+             */
+            asset_id?: string;
+            /** Panels */
+            panels?: string[];
+        };
+        /**
+         * ComicStrip
+         * @description One shot as comic panels, a few on each page, as they read when they were drawn.
+         */
+        ComicStrip: {
+            /** Error */
+            error?: unknown;
+            /** Pages */
+            pages?: components["schemas"]["ComicPage"][];
+            /** Status */
+            status?: string;
+        };
         /**
          * CostHold
          * @description The shot list costs more than the cap: a person has to agree first.
@@ -2460,6 +2482,58 @@ export interface components {
             usual_s: number | null;
         };
         /**
+         * CutCheck
+         * @description What the Flow Master saw where two clips meet.
+         */
+        CutCheck: {
+            /**
+             * After
+             * @description The shot that starts there.
+             */
+            after: string;
+            /** After Asset */
+            after_asset: string;
+            /**
+             * Before
+             * @description The shot that ends at the cut.
+             */
+            before: string;
+            /** Before Asset */
+            before_asset: string;
+            /**
+             * End Earlier S
+             * @description Taken off the end of the first clip.
+             */
+            end_earlier_s: number;
+            /** Fix */
+            fix: string;
+            /**
+             * Join
+             * @description `fade` or `black` when the change is softened.
+             */
+            join: string;
+            /**
+             * Shot
+             * @description The shot to make again; empty when none is.
+             */
+            shot: string;
+            /**
+             * Start Later S
+             * @description Taken off the start of the second.
+             */
+            start_later_s: number;
+            /**
+             * Verdict
+             * @description `flows`, `trim`, `soften` or `retake`. Only a retake costs money.
+             */
+            verdict: string;
+            /**
+             * Why
+             * @description One sentence for the client.
+             */
+            why: string;
+        };
+        /**
          * DailiesReport
          * @description What the reviewers agreed on when they watched the draft together.
          */
@@ -2685,6 +2759,11 @@ export interface components {
             /** Duration S */
             duration_s?: number;
             /**
+             * Joins
+             * @description Start, length and join of each part.
+             */
+            joins?: unknown[];
+            /**
              * Missing
              * @description Shots with nothing to show yet.
              */
@@ -2800,12 +2879,14 @@ export interface components {
         };
         /**
          * FinalReview
-         * @description What the Mix Reviewer and the Director made of the newest cut. Advice only.
+         * @description What the Mix Reviewer, the Director and Legal made of the newest cut. Advice only.
          */
         FinalReview: {
             /** At */
             at?: string;
             director?: components["schemas"]["DirectorVerdict"] | null;
+            /** @description Logos, real people and known characters seen in the cut. */
+            legal?: components["schemas"]["LegalLook"] | null;
             /** Master Asset Id */
             master_asset_id?: string;
             mix?: components["schemas"]["MixReview"] | null;
@@ -2860,6 +2941,25 @@ export interface components {
             summary: string;
             /** Total Usd */
             total_usd: number;
+        };
+        /**
+         * FlowReport
+         * @description How the clips run together. It holds only for the clips it names.
+         */
+        FlowReport: {
+            /** At */
+            at?: string;
+            /** Cuts */
+            cuts?: components["schemas"]["CutCheck"][];
+            /** Model */
+            model?: string;
+            /** Reason */
+            reason?: string;
+            /**
+             * Status
+             * @description `checked` or `not_checked`.
+             */
+            status?: string;
         };
         /** GatewayHealth */
         GatewayHealth: {
@@ -3166,6 +3266,15 @@ export interface components {
             name: string;
             /** Reason */
             reason: string;
+        };
+        /** LegalLook */
+        LegalLook: {
+            /** Clear */
+            clear: boolean;
+            /** Flags */
+            flags: components["schemas"]["RightsFlag"][];
+            /** Model */
+            model?: string | null;
         };
         /** LegalReading */
         LegalReading: {
@@ -3914,6 +4023,7 @@ export interface components {
             };
             estimate_at_lock?: components["schemas"]["EstimateReport"];
             final_review?: components["schemas"]["FinalReview"];
+            flow?: components["schemas"]["FlowReport"];
             /**
              * Languages
              * @description By its code.
@@ -4999,20 +5109,34 @@ export interface components {
         ShotEditBody: {
             /** Camera */
             camera?: string | null;
+            /** Clip Notes */
+            clip_notes?: string | null;
             /** Description */
             description?: string | null;
             /** Dialogue */
             dialogue?: string | null;
             /** Duration S */
             duration_s?: number | null;
+            /** Music Notes */
+            music_notes?: string | null;
             /** Narration */
             narration?: string | null;
+            /** Panels */
+            panels?: string[] | null;
+            /** Setting Matters */
+            setting_matters?: boolean | null;
+            /** Setting Notes */
+            setting_notes?: string | null;
             /** Shot Id */
             shot_id: string;
+            /** Sound Notes */
+            sound_notes?: string | null;
             /** Vault */
             vault?: {
                 [key: string]: string;
             };
+            /** Voice Notes */
+            voice_notes?: string | null;
         };
         /**
          * ShotEdited
@@ -5033,14 +5157,45 @@ export interface components {
             /** Storyboard */
             storyboard: components["schemas"]["StoryboardFrame"][];
         };
+        /**
+         * ShotFlow
+         * @description How a shot joins its neighbors, as the Flow Master planned it.
+         */
+        ShotFlow: {
+            /** Ends */
+            ends?: string;
+            /**
+             * Join
+             * @description `cut`, `fade` or `black`: how the shot comes in.
+             */
+            join?: string;
+            /** Opens */
+            opens?: string;
+        };
         /** ShotMetadata */
         ShotMetadata: {
             /** Client Note */
             client_note?: string;
+            /**
+             * Clip Notes
+             * @description What else the clip has to get right.
+             */
+            clip_notes?: string;
+            flow?: components["schemas"]["ShotFlow"];
             /** Left Out */
             left_out?: boolean;
+            /**
+             * Music Notes
+             * @description What the score does there.
+             */
+            music_notes?: string;
             /** Narration */
             narration?: string;
+            /**
+             * Panels
+             * @description The shot as a comic strip, panel by panel.
+             */
+            panels?: string[];
             qc?: components["schemas"]["QcReview"];
             /** Qc Feedback */
             qc_feedback?: string;
@@ -5050,6 +5205,27 @@ export interface components {
             /** Revisions */
             revisions?: unknown[];
             route?: components["schemas"]["ShotRoute"];
+            /**
+             * Setting Matters
+             * @description Whether the background and ground must be right in this shot.
+             */
+            setting_matters?: boolean;
+            /**
+             * Setting Notes
+             * @description What the background and ground show.
+             */
+            setting_notes?: string;
+            /**
+             * Sound Notes
+             * @description What is heard in the shot.
+             */
+            sound_notes?: string;
+            sound_spotting?: components["schemas"]["SoundSpotting"];
+            /**
+             * Voice Notes
+             * @description How those who speak sound in this shot.
+             */
+            voice_notes?: string;
         };
         /** ShotPlanStored */
         ShotPlanStored: {
@@ -5093,20 +5269,75 @@ export interface components {
             /** Specialist Id */
             specialist_id?: string;
         };
+        /** SoundMoment */
+        SoundMoment: {
+            /**
+             * At S
+             * @description The second of the clip at which it starts.
+             */
+            at_s: number;
+            /**
+             * Level
+             * @description `soft`, `normal` or `loud`.
+             */
+            level: string;
+            /** Seconds */
+            seconds: number;
+            /** Sound */
+            sound: string;
+        };
         /** SoundReport */
         SoundReport: {
             /** Effects Existing */
             effects_existing?: number | null;
             /** Effects Made */
             effects_made?: number | null;
+            /**
+             * Effects Timed
+             * @description Those of them that start at a moment seen in the clip.
+             */
+            effects_timed?: number | null;
             /** Problems */
             problems?: unknown[] | null;
             /** Score */
             score?: string | null;
+            /**
+             * Shots Watched
+             * @description Clips the Sound Effects role watched in this run.
+             */
+            shots_watched?: number | null;
             /** Skipped */
             skipped?: string[] | null;
             /** Spent Usd */
             spent_usd?: number;
+        };
+        /**
+         * SoundSpotting
+         * @description What the Sound Effects role found in a shot's clip.
+         */
+        SoundSpotting: {
+            /**
+             * Asset Id
+             * @description The clip it is about; empty for a still.
+             */
+            asset_id: string;
+            /** At */
+            at: string;
+            /** Background */
+            background: string;
+            /** From S */
+            from_s: number;
+            /** Id */
+            id: string;
+            /** Moments */
+            moments: components["schemas"]["SoundMoment"][];
+            /** To S */
+            to_s: number;
+            /**
+             * Watched
+             * @description False when only the description was known.
+             */
+            watched: boolean;
         };
         /**
          * Spend
@@ -5305,6 +5536,11 @@ export interface components {
         /** StoryboardBody */
         StoryboardBody: {
             /**
+             * Comic
+             * @default false
+             */
+            comic: boolean;
+            /**
              * Redraw
              * @default false
              */
@@ -5338,6 +5574,7 @@ export interface components {
         StoryboardFrame: {
             /** Asset Id */
             asset_id?: string;
+            comic?: components["schemas"]["ComicStrip"];
             /** Error */
             error?: unknown;
             /** Prompt */

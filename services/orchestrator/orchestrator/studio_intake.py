@@ -17,7 +17,7 @@ from shared_runtime import config
 
 from . import job_stop, sample_mode, studio_context, studio_text_spend, studio_viewing
 from .storage_spend import SpendRefused
-from .studio import activity, cost, progress, rights, story_length
+from .studio import activity, cost, progress, rights, rights_memory, story_length
 from .studio import producer as prod
 from .studio.brief import normalize_brief, screen_brief_for_rights
 from .studio.cost import Rates
@@ -48,8 +48,9 @@ DEFAULT_STUDIO_RATES: dict[str, float] = {
     "music_per_item": 0.08,
     "music_per_second": 0.0,
     # ElevenLabs bills 40 credits per second of effect, about $0.009/s on the Creator
-    # plan; an effect runs about six seconds.
-    "sfx_per_item": 0.06,
+    # plan. A shot takes a background and a few single sounds, about $0.05, and the Sound
+    # Effects role watches the clip first, about $0.04 at eight pictures a second.
+    "sfx_per_item": 0.09,
     "sfx_per_second": 0.009,
     "qc_per_second": 0.01,
     "llm_flat": 1.6,
@@ -101,9 +102,16 @@ async def _call_json(agent_id: str, prompt: str, call_context: str) -> tuple[Any
         return await _ask(agent_id, prompt, call_context)
     parsed, model = await _ask(agent_id, f"{videos.offer()}\n\n{prompt}", call_context)
     if isinstance(parsed, dict) and set(parsed) == {"watch"}:
-        prompt = await studio_viewing.with_frames(prompt, videos, videos.asked(parsed))
+        prompt = await studio_viewing.with_frames(
+            prompt, videos, videos.asked(parsed), watches=takes_video(agent_id)
+        )
         return await _ask(agent_id, prompt, call_context)
     return parsed, model
+
+
+def takes_video(agent_id: str) -> bool:
+    """Whether this agent's model can watch a video and hear it. Only Gemini does."""
+    return bool(_delegation()._agent_recommendation(agent_id).get("provider") == "gemini")
 
 
 async def _ask(agent_id: str, prompt: str, call_context: str) -> tuple[Any, str]:
@@ -174,8 +182,10 @@ async def producer_turn(
             return prod.fit_length(
                 turn,
                 story_length.moments(parsed.get("moments")),
-                (brief or {}).get("target_runtime_s"),
                 functools.partial(_price_of, turn.brief),
+                history=turns,
+                # A length picked on a card is in ``brief`` already, so it is no change here.
+                typed_new=turn.brief.get("target_runtime_s") != brief.get("target_runtime_s"),
             )
     return prod.finish_turn(
         current=brief,
@@ -251,10 +261,13 @@ async def review_text_rights(
             flags=flags,
             phrase_flags=phrase_flags,
         )
-    return rights.RightsReview(
+    review = rights.RightsReview(
         digest=digest,
         checked_by=rights.CHECKED_BY_MODEL,
         flags=flags,
         phrase_flags=phrase_flags,
         model=answers[0][1],
     )
+    if review.clear:
+        rights_memory.remember(text)
+    return review

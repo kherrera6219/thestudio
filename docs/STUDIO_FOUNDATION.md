@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.20
-Last updated: 2026-12-28
+Document version: 2.22
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -164,7 +164,7 @@ the studio roster is the only one.
 
 1. The Head Writer drafts scenes and shots with durations (`studio/script.py`,
    `studio_writing.py`). Durations are scaled so the total lands within 10% of the target
-   runtime, with every shot between 2 and 8 seconds (one generated clip each).
+   runtime, with shots of about 10 seconds, 5 at least and 15 at most (one generated clip each).
 2. The Script Editor reviews it. Rule checks always run (runtime, shot length, speakable
    dialogue, characters that are in the brief) and block on their own; a model review adds
    notes. The writer revises on those notes up to twice.
@@ -298,12 +298,15 @@ returns the master, its SRT captions and its measurements.
   (`metadata.client_note`), and for each clip keep, change, film new or leave out. Refused
   while a job holds the production.
 - **Watching** (`studio_viewing.py`): an agent whose task holds no pictures may answer
-  `{"watch": [...]}` with shot ids, `draft` or `film`; it then gets its task again with frames.
+  `{"watch": [...]}` with shot ids, `draft` or `film`; it then gets its task again with those
+  videos (Gemini) or frames of them.
 - **Pilot** (`studio_takes.py`): a film without any clip starts with its first shot alone, and
   its shape is measured before the other shots are ordered.
-- **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker samples five
-  keyframes per clip (`POST /keyframes`), and the Creative QC role reviews them with the
-  brief, the shot and up to three character and location references inline. It scores
+- **Creative QC** (`studio/qc.py`, `studio_qc.py`): the render worker makes a small
+  copy of each clip with its sound and samples pictures of it (`POST /keyframes`). The Creative
+  QC role watches it (`studio/watching.py`: eight pictures a second, Gemini only; another model
+  gets up to 16 pictures) with the brief, the shot and up to three character and location
+  references inline, and says what moves, from where to where. It scores
   brief match, continuity, visual quality and safety from 0 to 10. A shot passes at 6 or
   more everywhere and 8 or more on safety, or 6 or more when the reviewer names no safety
   problem. A failed shot is regenerated once with the
@@ -311,6 +314,14 @@ returns the master, its SRT captions and its measurements.
   safety problem, becomes a decision for a person. Scores and notes land on the take and
   the shot; the report is `metadata.qc`. If the model is unavailable the shot is marked
   `unreviewed` and does not block.
+- **Flow Master** (`studio/flow.py`, `studio_flow.py`, role CONTINUITY): after the script is
+  approved it plans how each shot opens, ends and comes in (`metadata.flow` of the shot, sent
+  with the clip order). In QC it looks at five pictures from each side of every cut whose two
+  clips it has not seen together. Its verdict is `flows`, `trim`, `soften` or `retake`; the
+  report is the production's `metadata.flow` and holds only for the two clips it names.
+  `flow.smooth` puts trims and joins into the draft and the film before the client's own
+  timeline. A `retake` joins the orders of the reviewers, and a clip that passed by itself waits
+  for a person. A look that fails is recorded and stops nothing.
 - **The production run:** `POST /internal/productions/{id}/produce` takes a locked brief
   through shoot, QC with redos and render, and stops at `in_review` or when it needs a
   decision; `GET` on the same path reports where it stands. `POST .../stop` starts nothing new,
@@ -481,9 +492,18 @@ PR 12 lands in two slices. 12a makes the episode itself:
 
 ## Sound pass (after PR 13)
 
-After Creative QC the studio adds one effects-and-ambience cue under every shot
-(ElevenLabs, lower under dialogue) and an original instrumental score (Lyria) when the
-production has none. The render repeats a score that is shorter than the cut. Sound never
+After Creative QC the Sound Effects role watches every clip in the cut
+(`studio/spotting.py`): the video with its sound at eight pictures a second
+(`studio/watching.py`) when a Gemini model runs the role, else up to 16 pictures. It names a background and up to four single sounds with the
+second at which each starts, only where the clip lacks them; the shot's `sound_notes` go
+first. ElevenLabs makes each one by itself, lower under dialogue. The answer is kept in the
+shot's `sound_spotting`, so nothing is watched or bought twice. Seconds count from the start of
+the clip, and `edit.render_spec` turns them into film time, so a trim keeps a sound on its
+picture. A shot that can't be watched gets one cue from its description. Films of more than
+60 shots get fewer single sounds per shot, because each is an input of the render.
+
+An original instrumental score (Lyria) is added when the production has none; the shots'
+`music_notes` go into its order. The render repeats a score that is shorter than the cut. Sound never
 stops a production: without an ElevenLabs key the effects are skipped and the report says so.
 
 ## The crew at work (after PR 13)
@@ -527,6 +547,11 @@ Songwriter for music videos, which is not on the roster yet.
 - **Before filming.** `studio_plan.py` and `studio/board.py` hold the storyboard with a picture
   per shot; `edit-shot` changes one shot after a rights check of its new words and prices the
   film again. The script is rewritten from a person's notes.
+- **The comic.** `studio/comic.py` and `studio_comic.py`: the Storyboard Artist plans each shot as
+  3 to 12 panels with notes on voices, sound, music and background. They are kept in the shot's
+  metadata (`comic.KEYS`), drawn on pages of up to four panels (`storyboard/generate` with
+  `comic`), and go into the clip's order and the Creative QC prompt. The model's notes never
+  replace a person's. A new description empties the panels.
 - **Own pictures and earlier films.** `studio_own_pictures.py` keeps a person's picture as the
   reference of a character, place, product or look. Legal's model looks at it first
   (`studio/own_pictures.py`), and without an answer nothing is stored: it fails closed. `cast`

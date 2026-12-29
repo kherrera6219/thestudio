@@ -25,6 +25,7 @@ from .reports import (
     ScriptReview,
     StoryboardFrame,
 )
+from .sound import SoundSpotting
 
 
 class ProductionBase(TypedDict):
@@ -164,8 +165,17 @@ class RetakeOrder(TypedDict, total=False):
     at: str
 
 
+class ShotFlow(TypedDict, total=False):
+    """How a shot joins its neighbors, as the Flow Master planned it."""
+
+    opens: str
+    ends: str
+    join: Annotated[str, Field(description="`cut`, `fade` or `black`: how the shot comes in.")]
+
+
 class ShotMetadata(TypedDict, total=False):
     narration: str
+    flow: ShotFlow
     qc: QcReview
     qc_redos: int
     qc_feedback: str
@@ -174,6 +184,16 @@ class ShotMetadata(TypedDict, total=False):
     left_out: bool
     route: ShotRoute
     revisions: list[Any]
+    sound_spotting: SoundSpotting
+    panels: Annotated[list[str], Field(description="The shot as a comic strip, panel by panel.")]
+    voice_notes: Annotated[str, Field(description="How those who speak sound in this shot.")]
+    clip_notes: Annotated[str, Field(description="What else the clip has to get right.")]
+    sound_notes: Annotated[str, Field(description="What is heard in the shot.")]
+    music_notes: Annotated[str, Field(description="What the score does there.")]
+    setting_notes: Annotated[str, Field(description="What the background and ground show.")]
+    setting_matters: Annotated[
+        bool, Field(description="Whether the background and ground must be right in this shot.")
+    ]
 
 
 class Shot(TypedDict):

@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.26
-Last updated: 2026-12-28
+Document version: 2.27
+Last updated: 2026-12-29
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,62 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Sound effects follow the picture (2026-12-29)
+
+- **The Sound Effects agent now watches each finished clip.** A Gemini model gets the video with its sound at eight pictures a second (another model up to 16 pictures without sound), and says what should be heard and when. The place gets one background, and up to four single sounds, such as a throw or a catch, each start at their own second. Before, each shot got one track made from its written description.
+- It adds only what the clip lacks. The sound effects written beside the comic panels (`sound_notes`) go before its own choice, and what the music does there (`music_notes`) goes into the order for the score.
+- A sound moves with its picture when you or the Flow Master trim the shot, and is left out when its picture is trimmed away or another take plays. The silence that a sound model puts before a hit is skipped, and a background ends with its shot.
+- What was found is kept on the shot, so carrying on after a stop watches and buys nothing twice. A clip that can't be watched gets one effect from its description, as before. Shots that have their effect keep it.
+- The planning rate `sfx_per_item` is now $0.09 for each shot: about $0.04 to watch the clip and $0.05 for its sounds. The plan to fix rejected clips now counts the sounds of the good shots too.
+- Tested with stand-ins for the AI models and with real renders; how well a live model finds the right second is not known yet.
+
+### A Flow Master, and longer scenes (2026-12-29)
+
+- The Continuity Reviewer is now the Flow Master and does its own work. When the script is approved it writes for every shot how it opens and how it ends, so that the next one picks up from there. The video model gets both with its order.
+- After the filming it looks at both sides of every cut. A moment that is seen twice is trimmed (up to 1.5 seconds) and a hard change is softened with a fade, both for free and in the draft and the finished film alike. Your own timeline goes before its trims. When no trim helps, it names the shot to film again and you decide; nothing is filmed by itself for this.
+- **How the shots join** on the production page says what was found at each cut and what was done.
+- Shots are planned at about 10 seconds, up to 15 when one action needs it, and never under 5. They were 2 to 8 seconds. A throw and its catch belong in one shot. You can still make a shot shorter by hand, and older films open as before.
+- New short films start at 30 seconds instead of 15 when you name no length; you can still ask for less.
+- The estimate follows the longer shots and counts the look at each cut ($0.06). A clip over 10 seconds can only be filmed new, not changed; the shot form says so.
+
+### The film as a comic before it is filmed (2026-12-29)
+
+- **Draw the comic** on the production page shows every scene as comic panels, from how a shot starts to how it ends. The Storyboard Artist, who now works with a text model, decides how many panels a shot needs: about ten for 15 seconds, more when more happens, 12 at most. Up to four panels are on one picture.
+- Beside the panels stand the dialogue, how the voices sound, the sound effects, what the music does, what the background and the ground show, and a field for other notes. The studio fills them in first, except the other notes, and **Edit panels and notes** changes them. What you wrote is not planned over. Legal reads new words before they are kept.
+- The clip is filmed from these words, in the order of the panels, and Creative QC checks it against them. An effect before its cause is a fault, such as a ball that is beside the catcher before it has flown there. Background and ground are checked strictly where they matter and mildly where they do not.
+- A changed panel has only its own page drawn again. A changed description has the panels planned anew.
+- The estimate counts the comic pages, so films with shots of 7 seconds and more are priced a few cents higher. A single picture for each shot is no longer drawn from the console; pictures that are there stay, and the API still draws them.
+- API: `comic` on `storyboard/generate`; `panels`, `voice_notes`, `sound_notes`, `music_notes`, `setting_notes`, `setting_matters` and `clip_notes` on `edit-shot`.
+
+### Legal reads once and then looks at the film (2026-12-29)
+
+- Legal no longer reads every picture and clip order from the start. What it cleared with the brief, the plan and the script is not read again; only new words are, such as your notes or a reviewer's fix.
+- Legal now looks at frames of the finished film for brand logos, real people and known characters, and the screening room says what it saw. Words alone could not show a logo that the video model drew by itself.
+- The quality check of each clip looks closely for small brand marks. Clip orders ask for no logos, and for extras that belong to the world of the film.
+
+### The reviewers watch the video and follow what moves (2026-12-29)
+
+- Creative QC, the Mix Reviewer and the Director get the video itself with its sound, eight pictures a second, when their model is Gemini. Before, they saw five still pictures of a clip and twelve of the whole film, so a throw could fall between two of them. Any other agent that asks to watch gets the video too. Films longer than five minutes are still judged by pictures.
+- The reviewer of a clip must say what moves, from where to where, and whether a viewer would believe it. A ball that waits in the air until its catcher runs up to it has to be fixed.
+- The whole draft is watched after every filming, also when each clip passed by itself. A clip that breaks the movement at a cut then waits for your decision; it is not filmed again by itself.
+- The script says from which side a thrown thing comes, and whether a runner is seen from the front or from behind.
+- The estimate counts watching the draft ($0.50).
+
+### Fewer clips filmed new, and no surprise at the cap (2026-12-29)
+
+- The quality check asks for a change to the clip first, for example for a logo, hands or somebody in the background. A clip is filmed new only when its action, its framing or a main character is wrong. A finish that is a little off the asked look is a small fault.
+- When the reviewers compare notes, what was seen in a clip stays as its own reviewer wrote it.
+- No new take is started by itself when the money left under the cap does not cover the new takes, or when most clips failed, also counting those that wait for your decision.
+- On the shot board, the reasons for a new take have the full width.
+
+### Longer films offered after a card, and better second pictures (2026-12-28)
+
+- The Producer offers a longer film when the story does not fit, also when the length was picked on a card. Before, only a typed length counted.
+- A character or location picture that the Art Reviewer turns down is made again from the picture there is, and the order names every fault, not only one fix. **Make new versions** does the same.
+- Storyboard pictures are told what each character and place looks like. A rule of the style guide is no longer cut in the middle, which once put the wrong number on a shirt.
+- Small lettering on a place, such as yard numbers, no longer turns its picture down. The notes box says when what you typed is not saved yet.
+- Up to three of these pictures are made and reviewed at the same time, and their reviews think for less long.
 
 ### Documentation brought up to date (2026-12-28)
 

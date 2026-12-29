@@ -13,7 +13,7 @@ import uuid
 from typing import Any
 
 from .production_tiers import normalize_tier
-from .shots import Scene, Shot, runtime_issues, slug
+from .shots import JOINS, Flow, Scene, Shot, runtime_issues, slug
 
 PRODUCTION_STATUSES = (
     "draft",
@@ -70,6 +70,7 @@ RESERVED_METADATA_KEYS = frozenset(
         "estimate_at_lock",
         "filmed_without",
         "final_review",
+        "flow",
         "languages",
         "look_changes",
         "narration",
@@ -100,6 +101,7 @@ RESERVED_ASSET_METADATA_KEYS = frozenset(
 
 MAX_TITLE_LEN = 300
 MAX_TEXT_LEN = 4000
+MAX_FLOW_LEN = 300
 MAX_SCENES = 500
 MAX_SHOTS = 5000
 
@@ -216,6 +218,22 @@ def _as_str_list(value: Any) -> list[str]:
     return [clean_text(item, 120) for item in value if clean_text(item, 120)]
 
 
+def _flow_of(raw_shot: dict[str, Any]) -> Flow:
+    """A new script has it on the shot, a stored one in the shot's metadata."""
+    raw = raw_shot.get("flow")
+    if not isinstance(raw, dict):
+        meta = raw_shot.get("metadata")
+        raw = meta.get("flow") if isinstance(meta, dict) else None
+    if not isinstance(raw, dict):
+        return Flow()
+    join = str(raw.get("join") or "")
+    return Flow(
+        clean_text(raw.get("opens"), MAX_FLOW_LEN),
+        clean_text(raw.get("ends"), MAX_FLOW_LEN),
+        join if join in JOINS else JOINS[0],
+    )
+
+
 def parse_shot_plan(raw_scenes: Any) -> list[Scene]:
     """Validate a submitted plan (scenes, each with shots) into ``Scene`` objects.
 
@@ -278,6 +296,7 @@ def parse_shot_plan(raw_scenes: Any) -> list[Scene]:
                     camera=clean_text(raw_shot.get("camera"), 300),
                     vfx=raw_shot.get("vfx") is True,
                     narration=clean_text(raw_shot.get("narration")),
+                    flow=_flow_of(raw_shot),
                 )
             )
         shot_count += len(shots)
@@ -345,6 +364,7 @@ def shot_rows(production_id: str, scenes: list[Scene]) -> list[tuple[Any, ...]]:
                     {
                         **({"vfx": True} if shot.vfx else {}),
                         **({"narration": shot.narration} if shot.narration else {}),
+                        **({"flow": shot.flow.to_dict()} if shot.flow != Flow() else {}),
                     },
                 )
             )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import importlib
 
 import pytest
@@ -145,11 +146,33 @@ def test_a_story_that_does_not_fit_gets_lengths_with_prices(monkeypatch) -> None
     assert best == card["recommended_default"]
     assert producer.answer_updates({"target_runtime_s": best}) == {"target_runtime_s": 30}
     assert producer.answer_updates({"target_runtime_s": first}) == {"target_runtime_s": 15}
-    # The same length again is the person's decision, so nobody asks twice.
-    again = asyncio.run(
-        intake.producer_turn(brief=turn.brief, message="ok", history=[], answers=None)
+    said = [{"role": "producer", "content": turn.reply}]
+    # A new tight one that the person types is a new question.
+    longer = {**turn.brief, "target_runtime_s": 20}
+    typed = asyncio.run(intake.producer_turn(brief=longer, message="make it 15", history=said))
+    assert "15 seconds is tight" in typed.reply
+
+    # A length picked on the Producer's own card is offered a better one too. The model says
+    # nothing of the length then, because the card's answer is in the brief already.
+    async def carded(*_args):
+        return {"reply": "Got it.", "brief_updates": {}, "questions": [], "moments": 6}, "g/m"
+
+    monkeypatch.setattr(intake, "_call_json", carded)
+    card_pick = asyncio.run(
+        intake.producer_turn(
+            brief={"logline": "One play"},
+            message="15 seconds",
+            history=[{"role": "producer", "content": "How long?"}],
+            answers={"target_runtime_s": "15 seconds"},
+        )
     )
-    assert "moments" not in again.reply
+    assert card_pick.questions[0]["options"][-1].startswith("25 seconds (")
+    # What the person picks on the length card is their decision, so nobody asks twice.
+    for picked in (None, {"target_runtime_s": first}, {"target_runtime_s": between}):
+        again = asyncio.run(
+            intake.producer_turn(brief=turn.brief, message="ok", history=said, answers=picked)
+        )
+        assert "moments" not in again.reply
     assert not length.is_tight(30, 7) and not length.is_tight(15, 0)
     assert [length.moments(raw) for raw in (None, "x", -1, 900, 4)] == [0, 0, 0, 0, 4]
 
@@ -261,6 +284,38 @@ def test_when_most_clips_fail_the_client_reads_why_first(set_up) -> None:
         "make the boat white",
     )
     assert shot["method"] == "change" and shot["keep"] == "the rain" and shot["has_clip"]
+
+
+UNSAFE = {"scores": {**GOOD, "safety": 2}, "issues": ["a swoosh"], "fix": "plain trousers"}
+
+
+def test_clips_that_wait_for_a_person_count_as_failed_too(set_up) -> None:
+    pid, provider, studio = set_up({"s0": [UNSAFE], "s1": [UNSAFE], "s2": [WHITE]})
+    report = _run(pid, provider, studio)
+    assert len(_videos(provider)) == 4  # s2 is not made again by itself while two others wait
+    reasons = [d["reason"] for d in report["qc"]["decisions"]]
+    assert sorted(reasons) == sorted(["safety", "safety", studio_qc.MOST_FAILED])
+
+
+def test_no_new_take_is_started_that_the_cap_does_not_cover(set_up, monkeypatch) -> None:
+    pid, provider, studio = set_up({"s1": [WHITE]})
+    monkeypatch.setattr(
+        fix_plans.storage_spend,
+        "production_budget",
+        lambda *_: {"left_usd": 0.01, "monthly_left_usd": None, "cost_cap_usd": 8},
+    )
+    report = _run(pid, provider, studio)
+    assert len(_videos(provider)) == 4
+    assert [d["reason"] for d in report["qc"]["decisions"]] == [studio_qc.NO_MONEY]
+
+
+def test_what_was_seen_in_a_clip_is_not_overruled_by_those_who_saw_the_draft() -> None:
+    qc = studio_qc.rules
+    seen = qc.ShotReview("s1", issues=["a human defender"], why="He throws well.", method="change")
+    fix = retakes.Fix(fix="a cat defender", why="He never throws.", wrong=["no throw"])
+    qc.agree(seen, dataclasses.replace(fix, method="refilm"))
+    assert (seen.fix, seen.why) == ("a cat defender", "He throws well.")
+    assert (seen.issues, seen.method) == (["a human defender"], "change")
 
 
 # ---------------------------------------------------------------------------

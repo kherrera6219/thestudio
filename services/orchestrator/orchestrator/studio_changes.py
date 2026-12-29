@@ -167,7 +167,14 @@ class _Pricer:
             )
             for name in filter(None, (route.provider, route.alternate))
         )
-        return round(clips + self._job(MediaKind.SFX, seconds), 4)
+        return round(clips + self.effects(seconds), 4)
+
+    def effects(self, seconds: float) -> float:
+        """The sounds of one shot, with the watching of its clip."""
+        if MediaKind.SFX not in self.kinds:
+            return 0.0
+        planned = float(studio_intake.studio_rates().sfx_per_item)
+        return max(planned, self._job(MediaKind.SFX, seconds))
 
     def other(self, item: dict[str, Any], shot: dict[str, Any] | None) -> float:
         """What an item costs besides filming its shots."""
@@ -176,7 +183,7 @@ class _Pricer:
             seconds = narration.spoken_seconds(fields["narration"])
             return self._job(MediaKind.VOICE, seconds)
         if kind == "retime" and shot is not None:
-            return self._job(MediaKind.SFX, float(fields["duration_s"]))
+            return self.effects(float(fields["duration_s"]))
         if kind == "look":
             return self._job(MediaKind.IMAGE)
         if kind == "music":

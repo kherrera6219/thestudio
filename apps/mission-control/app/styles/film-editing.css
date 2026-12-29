@@ -1,11 +1,14 @@
 /* What a person changes by hand: the look and cast, the storyboard and the cut. */
 
-/* The film as pictures, before it is filmed. */
+/* The film as a comic, scene by scene, before it is filmed. */
+.storyboard-scene {
+  margin-top: 20px;
+}
+
 .storyboard {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 12px;
-  margin: 12px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -36,6 +39,97 @@
   color: var(--ink-muted);
 }
 
+.storyboard h4 {
+  margin: 0 0 8px;
+}
+
+/* A single picture needs less room than a comic page. */
+.storyboard > li > figure {
+  max-width: 420px;
+}
+
+.comic {
+  display: grid;
+  gap: 10px;
+}
+
+.comic-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.comic-pages.is-old img {
+  opacity: 0.45;
+}
+
+.comic-pages figure {
+  flex: 0 1 auto;
+}
+
+.storyboard .comic-pages img {
+  width: auto;
+  max-width: 100%;
+  height: 480px;
+  aspect-ratio: auto;
+}
+
+.comic-words {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 6px 28px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.comic-words li::marker {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.shot-words {
+  display: grid;
+  gap: 8px;
+}
+
+.shot-words .speech {
+  justify-self: start;
+  max-width: 60ch;
+  padding: 8px 14px;
+  border: 1px solid var(--ts-border-strong);
+  border-radius: 16px 16px 16px 2px;
+  background: var(--bg-elevated);
+}
+
+.shot-words dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.shot-words dt {
+  color: var(--ink-muted);
+  font-size: var(--ts-text-caption);
+}
+
+.shot-words dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.panel-fields ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 24px;
+}
+
 .shot-form {
   display: grid;
   gap: 8px;
@@ -44,6 +138,14 @@
 .shot-form textarea,
 .script-notes textarea {
   width: 100%;
+}
+
+.shot-form input[type="checkbox"] {
+  width: auto;
+}
+
+.panel-fields textarea {
+  vertical-align: top;
 }
 
 /* The cut, shot by shot. */

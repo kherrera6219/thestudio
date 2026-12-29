@@ -26,6 +26,7 @@ import { productionStatusLabel, productionStatusTone, uncheckedPictures } from "
 import { AssetLibrary } from "./asset-library";
 import { BriefList, BriefPanel } from "./brief-panel";
 import { CreativePlan } from "./creative-plan";
+import { Cuts } from "./cuts";
 import { DraftFilm } from "./draft-film";
 import { LookAndCast } from "./look-and-cast";
 import { NextStep } from "./next-step";
@@ -192,6 +193,7 @@ function Making({ state, production, act, busy, starting }: PartProps & { starti
           busy={busy}
           onMake={() => act("draft", () => makeStudioDraft(productionId))}
         />
+        <Cuts production={production} takes={state.takes} />
         <ShotBoard
           productionId={productionId}
           title={production.title}

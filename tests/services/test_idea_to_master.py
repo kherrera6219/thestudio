@@ -20,6 +20,9 @@ import pytest
 from test_studio_productions import client, db, pg_dsn  # noqa: F401
 from test_studio_render import storage  # noqa: F401
 
+# Whole films with a real FFmpeg: the draft that is watched, and the film.
+pytestmark = pytest.mark.timeout(300)
+
 worker = importlib.import_module("render_worker.main")
 render = importlib.import_module("orchestrator.studio_render")
 render_client = importlib.import_module("orchestrator.render_client")
@@ -176,8 +179,7 @@ def _no_spend(studio: Studio) -> None:
         assert [float(n) for n in cur.fetchone()] == [0, 0, 0]
 
 
-# Several full renders: about 30 s alone, and longer beside other tests.
-@pytest.mark.timeout(300)
+# Several full renders: about 60 s alone, and longer beside other tests.
 def test_an_idea_becomes_a_delivered_film(studio, db, monkeypatch, tmp_path) -> None:
     studio.connect = db
     written = studio.write()
@@ -190,7 +192,8 @@ def test_an_idea_becomes_a_delivered_film(studio, db, monkeypatch, tmp_path) -> 
     assert run["status"] == "in_review", run
     assert run["shoot"]["shots_generated"] == 3 and run["shoot"]["references_made"] == 2
     assert run["qc"]["counts"]["pass"] == 3 and run["qc"]["redos"] == {}
-    assert run["narration"]["lines_made"] == 1 and run["sound"]["effects_made"] == 3
+    assert run["narration"]["lines_made"] == 1 and run["sound"]["effects_made"] == 6
+    assert run["sound"]["effects_timed"] == run["sound"]["shots_watched"] == 3
     assert run["sound"]["score"] == "made" and run["final_review"]["status"] == "reviewed"
 
     assets = studio.get("assets")["assets"]

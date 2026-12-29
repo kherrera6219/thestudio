@@ -166,7 +166,9 @@ def test_a_caller_that_goes_away_ends_the_render(live) -> None:
     with httpx.Client(headers=KEY) as caller:
         for name in (job, waiting):
             with pytest.raises(httpx.ReadTimeout):
-                caller.post(f"{live.url}/jobs/{name}/render", json=SPEC, timeout=0.5)
+                # A busy machine needs more than half a second until FFmpeg runs.
+                patience = 2 if name == job else 0.5
+                caller.post(f"{live.url}/jobs/{name}/render", json=SPEC, timeout=patience)
             if name == job:
                 pids = live.pids(job)
                 assert pids

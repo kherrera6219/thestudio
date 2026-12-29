@@ -19,14 +19,15 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
 from shared_runtime import config
 
 from . import sample_mode, studio_intake
-from .studio import rights
+from .llm_delegation.config import thinking
+from .studio import direction, rights, rights_memory, script
 from .studio.brief import screen_text_for_rights
 from .studio.media_providers import (
     MediaKind,
@@ -39,6 +40,7 @@ from .studio.media_providers import (
     SampleProvider,
     dry_run_registry,
 )
+from .studio.production_records import parse_shot_plan
 from .studio.project_guidance import guidance
 from .studio.provenance import asset_provenance
 from .studio.providers import PROVIDER_TERMS
@@ -46,6 +48,8 @@ from .studio.providers import PROVIDER_TERMS
 LOGGER = logging.getLogger(__name__)
 
 REWRITER_AGENT_ID: Final[str] = "STUDIO-14-DP"
+# Said in place of a model's name when Legal has read every sentence already.
+READ_BEFORE: Final[str] = "read before"
 PROVIDER_ENV: Final[str] = sample_mode.PROVIDER_ENV
 # A prompt goes to a paid provider only after Legal's model has read it. With
 # this set, the phrase screen alone is enough when no model can review.
@@ -277,13 +281,41 @@ def providers_snapshot() -> dict[str, Any]:
 
 
 async def review_prompt(prompt: str) -> rights.RightsReview:
-    """Legal's review of one generation prompt."""
-    return await studio_intake.review_text_rights(
-        prompt,
-        digest=rights.text_digest(prompt),
-        phrase_flags=screen_text_for_rights(prompt, subject="prompt"),
-        call_context="studio prompt rights review",
-    )
+    """Legal's review of one generation prompt: the phrase screen reads all of it, and the
+    model only what it has not cleared before, with the brief, the script or another prompt."""
+    phrase_flags = screen_text_for_rights(prompt, subject="prompt")
+    new = rights_memory.unread(prompt)
+    if not new:
+        return rights.RightsReview(
+            digest=rights.text_digest(prompt),
+            checked_by=rights.CHECKED_BY_MODEL,
+            phrase_flags=phrase_flags,
+            model=READ_BEFORE,
+        )
+    # A few sentences need no long thought.
+    with thinking("low"):
+        return await studio_intake.review_text_rights(
+            new,
+            digest=rights.text_digest(prompt),
+            phrase_flags=phrase_flags,
+            call_context="studio prompt rights review",
+        )
+
+
+def recall_reviews(production: Mapping[str, Any], shot_plan: list[dict[str, Any]]) -> None:
+    """Remember the texts of a production that Legal's model cleared and nobody changed since."""
+    metadata = production.get("metadata") or {}
+    script_record = metadata.get("script") or {}
+    direction_record = metadata.get("direction") or {}
+    brief = production.get("brief") or {}
+    for kept, read, text in (
+        (metadata.get("rights_review"), brief, rights.brief_review_text(brief)),
+        (direction_record.get("rights_review"), None, direction.review_text(direction_record)),
+        (script_record.get("rights_review"), None, script.script_text(parse_shot_plan(shot_plan))),
+    ):
+        review = rights.review_from_dict(kept)
+        if review and review.clear and review.digest == rights.text_digest(read or text):
+            rights_memory.remember(text)
 
 
 def _review_material(prompt: str, request: MediaRequest) -> str:

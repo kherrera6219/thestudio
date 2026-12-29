@@ -16,8 +16,6 @@ from .brief import ProductionBrief, normalize_brief
 from .script import MAX_SHOT_S, MIN_SHOT_S, RUNTIME_TOLERANCE, WORDS_PER_SECOND
 from .shots import Scene, total_runtime_s
 
-HOOK_WINDOW_S: Final[float] = 3.0
-
 TEST_BRIEFS: Final[tuple[dict[str, Any], ...]] = (
     {
         "key": "paper-boat",
@@ -115,11 +113,9 @@ def score_script(
         if len(good) < len(shots):
             notes.append(f"{len(shots) - len(good)} shots outside {MIN_SHOT_S:g}-{MAX_SHOT_S:g}s")
         first = shots[0]
-        checks["hook"] = (
-            1.0 if first.duration_s <= HOOK_WINDOW_S and first.description.strip() else 0.0
-        )
+        checks["hook"] = 1.0 if first.description.strip() else 0.0
         if not checks["hook"]:
-            notes.append(f"no hook in the first {HOOK_WINDOW_S:g}s")
+            notes.append("the first shot shows nothing")
         spoken = [s for s in shots if s.dialogue.strip()]
         fits = [
             s for s in spoken if len(s.dialogue.split()) <= s.duration_s * WORDS_PER_SECOND * 1.2

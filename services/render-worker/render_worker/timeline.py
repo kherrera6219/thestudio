@@ -40,6 +40,9 @@ MIN_TRANSITION_S = 0.08
 # The music goes down and comes up again this fast around a spoken line.
 RAMP_S = 0.4
 MAX_QUIET = 400
+# Quieter than this is the silence before an effect, and how fast a background ends.
+SILENCE_DB = -45.0
+CUE_FADE_S = 0.25
 # YouTube asks for 384 kbit/s stereo; FFmpeg's AAC encoder gains nothing past 320.
 AUDIO_BITRATE = "320k"
 LOUDNESS_RANGE = 11
@@ -77,6 +80,10 @@ class Cue:
     # Between these times (start, end) it plays at ``quiet_db`` instead.
     quiet: tuple[tuple[float, float], ...] = ()
     quiet_db: float = 0.0
+    # Where it stops at the latest; 0 lets it play to its end.
+    length_s: float = 0.0
+    # Leave out the silence before its first sound, so that a hit lands on its picture.
+    skip_silence: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +184,8 @@ def parse_spec(raw: dict[str, Any], probes: dict[str, dict[str, Any]] | None = N
             safe_name(v.get("name")),
             _num(v.get("start_s", 0), "voice start_s", low=0, high=36000),
             _num(v.get("gain_db", 0), "voice gain_db", low=-60, high=20),
+            length_s=_num(v.get("length_s", 0), "voice length_s", low=0, high=36000),
+            skip_silence=v.get("skip_silence") is True,
         )
         for v in (raw.get("voice") or [])
         if isinstance(v, dict)
@@ -438,6 +447,20 @@ def _music_volume(cue: Cue) -> str:
     return f"volume='pow(10,({cue.gain_db:g}+{drop:g}*({inside}))/20)':eval=frame"
 
 
+def _cue_shape(cue: Cue) -> str:
+    """What is cut off a voice line or an effect before it is laid at its start."""
+    shape = ""
+    if cue.skip_silence:
+        shape += f"silenceremove=start_periods=1:start_threshold={SILENCE_DB:g}dB,"
+    if cue.length_s:
+        fade = min(CUE_FADE_S, cue.length_s / 2)
+        shape += (
+            f"atrim=duration={cue.length_s:.3f},"
+            f"afade=t=out:st={cue.length_s - fade:.3f}:d={fade:.3f},"
+        )
+    return shape
+
+
 def _add_mix(graph: _Graph, spec: RenderSpec) -> str:
     """Lay voice, effects and music over [acat]; returns the label of the mix."""
     mix = ["[acat]"]
@@ -446,7 +469,7 @@ def _add_mix(graph: _Graph, spec: RenderSpec) -> str:
         delay = round(cue.start_s * 1000)
         graph.filters.append(
             f"[{src}:a]aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,"
-            f"adelay={delay}|{delay},volume={cue.gain_db:g}dB[voice{n}]"
+            f"{_cue_shape(cue)}adelay={delay}|{delay},volume={cue.gain_db:g}dB[voice{n}]"
         )
         mix.append(f"[voice{n}]")
     if spec.music is not None:

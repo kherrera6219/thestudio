@@ -16,6 +16,7 @@ from .platform_specs import PlatformSpec, check_master, get_platform_spec
 from .routing import is_vfx
 from .shoot import left_out
 from .shots import slug
+from .spotting import BACKGROUND, MOMENT
 
 CAPTION_LINE_CHARS = 42
 CAPTION_MAX_LINES = 2
@@ -291,19 +292,46 @@ def render_spec(
         }
         if duck and (speech := _speech(cut, starts, voice or [])):
             spec["music"] |= {"quiet": speech, "quiet_db": MUSIC_SPEECH_DB + music_level_db}
+    shown = {i.shot_id: i for i in cut.items}
     lines = [
         {
             "name": input_name(v["asset_id"], v["uri"]),
-            "start_s": round(starts[v["shot_id"]], 3),
+            "start_s": round(starts[v["shot_id"]] + _into(shown[v["shot_id"]], v), 3),
             # Sound effects sit under the picture's own sound and any dialogue.
             **({"gain_db": _gain(v)} if v.get("kind") == "sfx" else {}),
+            **_fit(shown[v["shot_id"]], v),
         }
         for v in (voice or [])
-        if v.get("shot_id") in starts
+        if v.get("shot_id") in starts and is_heard(shown[v["shot_id"]], v)
     ]
     if lines:
         spec["voice"] = lines
     return spec
+
+
+def _cue(asset: dict[str, Any]) -> str:
+    meta = asset.get("metadata") or {}
+    return str(meta.get("cue") or "") if asset.get("kind") == "sfx" else ""
+
+
+def _into(item: CutItem, asset: dict[str, Any]) -> float:
+    """How far into the shot a sound starts. A timed one follows its picture when the shot is
+    trimmed."""
+    if _cue(asset) != MOMENT:
+        return 0.0
+    return float(asset["metadata"].get("at_s") or 0) - item.in_s
+
+
+def is_heard(item: CutItem, asset: dict[str, Any]) -> bool:
+    """False for a timed sound whose picture was trimmed away."""
+    return 0.0 <= _into(item, asset) < item.duration_s
+
+
+def _fit(item: CutItem, asset: dict[str, Any]) -> dict[str, Any]:
+    """A background ends with its shot; a timed sound starts with its first audible instant."""
+    if _cue(asset) == BACKGROUND:
+        return {"length_s": item.duration_s}
+    return {"skip_silence": True} if _cue(asset) == MOMENT else {}
 
 
 def _speech(

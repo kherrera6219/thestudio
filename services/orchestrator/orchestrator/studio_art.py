@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import storage_assets, studio_intake, studio_media, work_pools
+from .llm_delegation.config import thinking
 from .studio import art
 from .studio.brief import ProductionBrief
 from .studio.shoot import ReferenceJob
@@ -42,9 +43,11 @@ async def review_reference(
                 mime=str(asset.get("mime_type") or "image/png"),
                 b64=base64.b64encode(data).decode("ascii"),
             )
-            raw, model = await studio_intake._call_json(
-                ART_REVIEWER_AGENT_ID, prompt, "studio art review"
-            )
+            # At the high level one picture took over three minutes to review.
+            with thinking("medium"):
+                raw, model = await studio_intake._call_json(
+                    ART_REVIEWER_AGENT_ID, prompt, "studio art review"
+                )
     review = {**art.parse_review(raw, model=model), "at": datetime.now(UTC).isoformat()}
     await mark(settings, production_id, asset, review)
     return review

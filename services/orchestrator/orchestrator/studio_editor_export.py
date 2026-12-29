@@ -163,6 +163,8 @@ async def prepare(settings: Any, production_id: str) -> Export:
         title, platform.width, platform.height, platform.fps, shots, _sounds(film, spec, add)
     )
     lost = editor_xml.missing_transitions(shots)
+    if any(cue.get("skip_silence") for cue in spec.get("voice") or []):
+        lost.append("A timed effect may start a moment late: the film skips the silence before it.")
     if any(not s.source.width for s in shots):
         lost.append("If a shot does not fill the frame, use Set to Frame Size on it.")
     return Export(

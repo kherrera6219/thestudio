@@ -7,6 +7,22 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Final
+
+# How the picture changes into a shot (``timeline.TRANSITIONS``); the first is the usual one.
+JOINS: Final[tuple[str, ...]] = ("cut", "fade", "black")
+
+
+@dataclass(frozen=True, slots=True)
+class Flow:
+    """How a shot picks up from the one before it and hands over to the next."""
+
+    opens: str = ""
+    ends: str = ""
+    join: str = "cut"
+
+    def to_dict(self) -> dict[str, str]:
+        return {"opens": self.opens, "ends": self.ends, "join": self.join}
 
 
 @dataclass(slots=True)
@@ -24,6 +40,8 @@ class Shot:
     # A voice-over line over the shot (explainers, faceless videos), spoken by a
     # narrator the studio generates with text-to-speech, not by the video model.
     narration: str = ""
+    # Planned by the Flow Master once the script is approved (``flow.py``).
+    flow: Flow = field(default_factory=Flow)
 
 
 @dataclass(slots=True)

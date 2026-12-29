@@ -44,7 +44,7 @@ EDITABLE_BRIEF_FIELDS = (
 )
 
 # Runtime a picked length stands for, until the person or the model names an exact one.
-TIER_START_RUNTIME_S = {"short": 90, "episode": 600, "feature": 5400}
+TIER_START_RUNTIME_S = {"short": 30, "episode": 600, "feature": 5400}
 
 # The longest runtime a production can have (the API limit).
 MAX_RUNTIME_S = 36000
@@ -292,6 +292,8 @@ def build_producer_prompt(
         "cannot be made without it.\n"
         "- If the title is only the opening words of the idea, propose a better one in "
         "brief_updates.title and mention it.\n"
+        "- When the person named no length, start a short at 30 seconds and say that they can "
+        "pick another.\n"
         "- Count the story's moments (each thing that must be seen to follow it) in moments. "
         "The studio compares them with the length, tells the person when they do not fit, and "
         "asks about a better length with prices, so do not write about that yourself.\n"
@@ -320,11 +322,19 @@ def build_producer_prompt(
 
 
 def fit_length(
-    turn: ProducerTurn, count: int, before: Any, price: story_length.Price
+    turn: ProducerTurn,
+    count: int,
+    price: story_length.Price,
+    *,
+    history: list[dict[str, str]],
+    typed_new: bool,
 ) -> ProducerTurn:
-    """Offer a length the story fits in, once: in the turn in which a tight one is named."""
+    """Offer a length the story fits in: once, and again when a new tight one is typed."""
     asked = _seconds(turn.brief.get("target_runtime_s"))
-    if asked == _seconds(before) or not story_length.is_tight(asked, count):
+    offered = any(
+        said["role"] == "producer" and story_length.OPENING in said["content"] for said in history
+    )
+    if (offered and not typed_new) or not story_length.is_tight(asked, count):
         return turn
     others = [q for q in turn.questions if q.get("id") != story_length.QUESTION_ID]
     turn.questions = [story_length.question(asked, count, price), *others][:4]

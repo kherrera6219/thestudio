@@ -73,7 +73,6 @@ export function ShotBoard({
                         {shot.description}
                         {shot.dialogue && <em> &ldquo;{shot.dialogue}&rdquo;</em>}
                         {shot.narration && <em> Narrator: &ldquo;{shot.narration}&rdquo;</em>}
-                        {shot.metadata.retake && <NewTake order={shot.metadata.retake} />}
                       </td>
                       <td>{shot.duration_s ? `${shot.duration_s} s` : ""}</td>
                       <td>{plainName(shot.status)}</td>
@@ -99,6 +98,13 @@ export function ShotBoard({
                         )}
                       </td>
                     </tr>
+                    {shot.metadata.retake && (
+                      <tr>
+                        <td colSpan={7}>
+                          <NewTake order={shot.metadata.retake} />
+                        </td>
+                      </tr>
+                    )}
                     {open && (
                       <tr>
                         <td colSpan={7}>

@@ -178,6 +178,7 @@ export function FilmNote({
           {saving ? "Saving..." : "Save notes"}
         </button>
         {saved && note === saved && <span role="status">Saved</span>}
+        {note !== saved && <strong role="status">Not saved yet. Save your notes before you film.</strong>}
       </div>
       <Problem>{problem}</Problem>
     </div>

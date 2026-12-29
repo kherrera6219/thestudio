@@ -12,12 +12,19 @@ import functools
 import math
 from typing import Any
 
-from . import storage_assets, storage_shots, storage_spend, studio_changes, studio_intake
+from . import (
+    storage_assets,
+    storage_shots,
+    storage_spend,
+    studio_changes,
+    studio_generation,
+    studio_intake,
+)
 from . import storage_productions as sp
 from .studio import cost, retakes
 from .studio import shoot as rules
 from .studio.direction import directed_brief
-from .studio.media_providers import MediaProviderRegistry
+from .studio.media_providers import MediaProviderRegistry, ProviderMissing
 
 
 def _why(shot: dict[str, Any], misshapen: bool, decision: str) -> tuple[str, list[str]]:
@@ -49,6 +56,40 @@ def _told(shot: dict[str, Any]) -> dict[str, Any]:
         "note": str(metadata.get(retakes.CLIENT_NOTE) or ""),
         "has_clip": has_clip,
     }
+
+
+def _price(pricer: Any, rates: cost.Rates, shot: dict[str, Any]) -> float:
+    """The clip, its sound, the rights check of its order and its review."""
+    seconds = float(shot.get("duration_s") or 0)
+    return float(pricer.shot(shot) + rates.llm_per_shot + rates.qc_per_second * seconds)
+
+
+async def money_for(
+    settings: Any,
+    production: dict[str, Any],
+    vault: dict[str, str],
+    registry: MediaProviderRegistry | None,
+    shots: list[dict[str, Any]],
+) -> bool:
+    """Whether what is left under the caps pays for new takes of ``shots`` and their reviews.
+
+    Asked before the first new take, so that the money does not run out between two of them.
+    """
+    try:
+        registry = registry or studio_generation.registry_for(vault)
+    except ProviderMissing:
+        return True  # the shoot says that the key is missing
+    production_id = str(production["production_id"])
+    plan = await asyncio.to_thread(storage_shots.get_shot_plan, settings, production_id)
+    pricer = studio_changes._Pricer(registry, production, plan, directed_brief(production))
+    rates = studio_intake.studio_rates()
+    needed = sum(_price(pricer, rates, shot) for shot in shots)
+    budget = await asyncio.to_thread(
+        functools.partial(storage_spend.production_budget, settings, production_id)
+    )
+    return all(
+        left is None or needed <= left for left in (budget["left_usd"], budget["monthly_left_usd"])
+    )
 
 
 async def fix_plan(
@@ -91,20 +132,19 @@ async def fix_plan(
                 "reason": reason,
                 "issues": issues,
                 **_told(shot),
-                # The clip, its sound, the rights check of its order and its review.
-                "usd": round(
-                    pricer.shot(shot)
-                    + rates.llm_per_shot
-                    + rates.qc_per_second * float(shot.get("duration_s") or 0),
-                    2,
-                ),
+                "usd": round(_price(pricer, rates, shot), 2),
             }
         )
     # Shots waiting only for a cap or a first take fail less often than every time, but the
     # reviewers watch the whole draft together as soon as one does.
     reviews = cost.DRAFT_REVIEW_USD if shots and rates.llm_flat else 0.0
+    cuts = max(0, sum(1 for s in wide if not rules.left_out(s)) - 1)
+    reviews += cost.cuts_cost(min(cuts, 2 * len(shots)), rates)
     stay = [s for scene in plan for s in scene.get("shots") or [] if not rules.left_out(s)]
-    after = 0.0 if any(a["kind"] == "master" for a in assets) else cost.finishing_cost(stay, rates)
+    # The effects of the shots listed here are in their own prices.
+    quiet = max(0, len(stay) - len(shots)) if pricer.effects(1.0) else 0
+    cut_before = any(a["kind"] == "master" for a in assets)
+    after = 0.0 if cut_before else cost.finishing_cost(stay, rates, sounds=quiet)
     total = round(sum(float(s["usd"]) for s in shots) + reviews + after, 2)
     budget = await asyncio.to_thread(
         functools.partial(storage_spend.production_budget, settings, production_id)

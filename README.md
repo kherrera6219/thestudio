@@ -105,7 +105,7 @@ working on what and about how long it takes.
    limit. If some still don't pass, or most fail at once, the studio stops with a plan: why, what
    changes and what it costs. For each clip you can add notes and keep it, change it, film it new or
    leave it out. You can watch a draft of the unfinished film at any time.
-5. **Sound and edit.** Narration, sound effects and an original score are added, then the cut is
+5. **Sound and edit.** Narration, sound effects timed to the picture and an original score are added, then the cut is
    rendered in the shape each platform needs, with captions.
 6. **Screening.** Watch the cut. Approve it, edit it yourself, or write notes and choose which of the
    resulting changes to pay for.
@@ -228,7 +228,7 @@ with their own instructions. Others, such as the Render Wrangler, are fixed step
 | Executive and interface | Producer, Director |
 | Story | Head Writer, Script Editor, Screenwriter, Dialogue Writer, Hook Writer, Researcher |
 | Art and Look | Production Designer, Art Reviewer, Character Designer, Environment Designer, Storyboard Artist |
-| Camera and Shots | Director of Photography, Continuity Reviewer, Shot Specialists (photoreal, stylized, animation), Performance and Lip Sync, VFX |
+| Camera and Shots | Director of Photography, Flow Master, Shot Specialists (photoreal, stylized, animation), Performance and Lip Sync, VFX |
 | Sound and Post | Post Supervisor, Mix Reviewer, Voice Casting, Composer, Sound Effects, Editor, Colorist, Titles and Captions |
 | Support ring | Line Producer, Legal and Clearances, Safety, Archivist, Version Keeper, Render Wrangler, Technical QC, Creative QC, Platform Packager, Audience Analyst |
 

@@ -1,8 +1,8 @@
 # Architecture Diagrams
 
 Document number: TS-2.03
-Document version: 2.4
-Last updated: 2026-12-28
+Document version: 2.5
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Developers, operators, and maintainers
 
@@ -281,7 +281,7 @@ flowchart TB
     end
     subgraph Camera["Camera and Shots"]
         C14["STUDIO-14-DP\nhead"]
-        C15["STUDIO-15-CONTINUITY\nreviewer"]
+        C15["STUDIO-15-CONTINUITY\nFlow Master"]
         C16["STUDIO-16-SHOT-PHOTOREAL"]
         C17["STUDIO-17-SHOT-STYLIZED"]
         C18["STUDIO-18-SHOT-ANIMATION"]
@@ -366,7 +366,7 @@ flowchart TB
         GW["api-gateway\nAPI key / OIDC roles, rate limits"]
     end
     subgraph Core["Service boundary (internal service key)"]
-        Orch["orchestrator\nrights screen on brief, script, every prompt;\nPII redaction and safety checks on text model calls"]
+        Orch["orchestrator\nrights screen on brief, script, new words in a prompt, finished film;\nPII redaction and safety checks on text model calls"]
         Bus["protocol-bus-mcp\nMCP_API_KEY"]
     end
     subgraph Isolated["render-net (no route out)"]

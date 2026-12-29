@@ -9,7 +9,8 @@ from typing import Annotated, Any, Literal, NotRequired, TypedDict
 
 from pydantic import Field
 
-from .common import RightsReview
+from .common import RightsFlag, RightsReview
+from .sound import NarrationReport, SoundReport
 
 
 class EstimateReport(TypedDict, total=False):
@@ -125,6 +126,19 @@ class ScriptAct(TypedDict, total=False):
     sequences: list[OutlinePart]
 
 
+class ComicPage(TypedDict, total=False):
+    asset_id: Annotated[str, Field(description="Its picture; missing until it is drawn.")]
+    panels: list[str]
+
+
+class ComicStrip(TypedDict, total=False):
+    """One shot as comic panels, a few on each page, as they read when they were drawn."""
+
+    status: str
+    pages: list[ComicPage]
+    error: Any
+
+
 class StoryboardFrame(TypedDict, total=False):
     scene_id: str
     shot_id: str
@@ -132,6 +146,7 @@ class StoryboardFrame(TypedDict, total=False):
     status: str
     asset_id: str
     error: Any
+    comic: ComicStrip
 
 
 class CostHold(TypedDict, total=False):
@@ -250,6 +265,7 @@ class Draft(TypedDict, total=False):
     at: str
     duration_s: float
     parts: list[str]
+    joins: Annotated[list[Any], Field(description="Start, length and join of each part.")]
     rejected: Annotated[list[str], Field(description="Shots in it whose clip failed review.")]
     stills: Annotated[list[str], Field(description="Shots shown as their storyboard picture.")]
     missing: Annotated[list[str], Field(description="Shots with nothing to show yet.")]
@@ -275,24 +291,32 @@ class DailiesReport(TypedDict, total=False):
     film_notes: list[str]
 
 
-class NarrationReport(TypedDict, total=False):
-    status: str
-    lines_planned: int
-    lines_made: int | None
-    lines_existing: int | None
-    voice: str | None
-    problems: list[Any] | None
-    long_lines: list[Any] | None
-    spent_usd: float
+class CutCheck(TypedDict):
+    """What the Flow Master saw where two clips meet."""
+
+    before: Annotated[str, Field(description="The shot that ends at the cut.")]
+    after: Annotated[str, Field(description="The shot that starts there.")]
+    before_asset: str
+    after_asset: str
+    verdict: Annotated[
+        str, Field(description="`flows`, `trim`, `soften` or `retake`. Only a retake costs money.")
+    ]
+    why: Annotated[str, Field(description="One sentence for the client.")]
+    end_earlier_s: Annotated[float, Field(description="Taken off the end of the first clip.")]
+    start_later_s: Annotated[float, Field(description="Taken off the start of the second.")]
+    join: Annotated[str, Field(description="`fade` or `black` when the change is softened.")]
+    shot: Annotated[str, Field(description="The shot to make again; empty when none is.")]
+    fix: str
 
 
-class SoundReport(TypedDict, total=False):
-    effects_made: int | None
-    effects_existing: int | None
-    score: str | None
-    skipped: list[str] | None
-    problems: list[Any] | None
-    spent_usd: float
+class FlowReport(TypedDict, total=False):
+    """How the clips run together. It holds only for the clips it names."""
+
+    at: str
+    status: Annotated[str, Field(description="`checked` or `not_checked`.")]
+    reason: str
+    model: str
+    cuts: list[CutCheck]
 
 
 class RenderedMaster(TypedDict, total=False):
@@ -362,8 +386,14 @@ class DirectorVerdict(TypedDict):
     model: NotRequired[str | None]
 
 
+class LegalLook(TypedDict):
+    clear: bool
+    flags: list[RightsFlag]
+    model: NotRequired[str | None]
+
+
 class FinalReview(TypedDict, total=False):
-    """What the Mix Reviewer and the Director made of the newest cut. Advice only."""
+    """What the Mix Reviewer, the Director and Legal made of the newest cut. Advice only."""
 
     master_asset_id: str
     status: Literal["reviewed", "not_reviewed"] | None
@@ -371,6 +401,10 @@ class FinalReview(TypedDict, total=False):
     reason: str | None
     mix: MixReview | None
     director: DirectorVerdict | None
+    legal: Annotated[
+        LegalLook | None,
+        Field(description="Logos, real people and known characters seen in the cut."),
+    ]
 
 
 class PipelineReport(TypedDict, total=False):
@@ -534,6 +568,7 @@ class ProductionMetadata(TypedDict, total=False):
     languages: Annotated[dict[str, LanguageReport], Field(description="By its code.")]
     publishing: PublishingReport
     dailies: DailiesReport
+    flow: FlowReport
     client_note: ClientNote
     reviews: list[ReviewEntry]
     act_reviews: list[ReviewEntry]

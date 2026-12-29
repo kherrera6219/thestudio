@@ -1,8 +1,8 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.19
-Last updated: 2026-12-28
+Document version: 2.20
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
 
@@ -166,11 +166,12 @@ network.
 | `rights.py` | Legal and Clearances: phrase screen, model review bound to a digest of the text, lock blockers |
 | `cost.py` | Rates (`STUDIO_RATES_JSON`), runtime and shot-list estimates, the budget gate |
 | `script.py` | Script drafting and review rules, runtime fitting, storyboard prompts, narration lines |
+| `comic.py` | Each shot as comic panels with its notes: prompts, pages, and what the clip and Creative QC are told |
 | `shots.py` | Scenes and shots, and their length against the brief |
 | `shoot.py` | Job planning for the shoot, references, redo budget |
 | `routing.py` | Which video model gets which shot (`STUDIO_VIDEO_ROUTES`), alternate takes (`STUDIO_COMPARE_TAKES`) |
 | `qc.py` | Creative QC scoring and redo decisions |
-| `narration.py`, `sound.py` | Narration and the sound pass (effects and score) |
+| `narration.py`, `sound.py`, `spotting.py` | Narration, the sound pass (effects and score), and which sounds a clip needs at which second |
 | `edit.py` | The cut: shot order, timing, audio beds |
 | `episode.py`, `feature.py` | Chapters, cutdowns, thumbnail rules; acts, act masters, trailer, act screening |
 | `bible.py` | Story and style bible, reference search across a series |
@@ -227,7 +228,7 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
      the reviewers watch as a whole (`studio_dailies.py`). When a run stops on rejected clips,
      `POST .../fix-plan` prices what carrying on would film (`studio_fix_plan.py`), and the client
      can decide clip by clip (`studio_clip_choice.py`).
-   - **Narration and sound:** voice lines, effects and a score.
+   - **Narration and sound:** voice lines, effects placed where the clip shows them, and a score.
    - **Thumbnail** (episodes) and **render:** the render worker makes the masters, which
      are stored in the object store and recorded in `production_assets`.
    The run report is at `GET .../produce`. `POST .../stop` ends the run: nothing new starts,
@@ -295,7 +296,7 @@ unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 - **Containers:** non-root, `no-new-privileges`, all capabilities dropped.
 - **Rendering:** FFmpeg isolated on a network with no route out; argument lists are built,
   never shell strings.
-- **Content:** rights screening of brief, script and every prompt; PII redaction and an
+- **Content:** rights screening of brief, script and what is new in each prompt, and of the finished picture; PII redaction and an
   outbound safety check on every text model call (`llm_delegation`, `llm_safety.py`).
 - **Provenance:** manifest, embedded tag, optional C2PA signature, platform AI labels.
 
