@@ -1,8 +1,8 @@
 # Model Promotion Governance
 
 Document number: TS-6.11
-Document version: 2.3
-Last updated: 2026-12-28
+Document version: 2.4
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Maintainers, AI operators, and release reviewers
 
@@ -18,8 +18,8 @@ versions without an explicit, recorded waiver.
 - `deploy/promotion-policy.json` blocks lifecycle stages `preview`, `experimental` and
   `rolling`. `allowlist_models` is empty, so no waivers are active.
 - All 38 roles default to **Gemini 4 role-tiered routing** (`gemini-4-tiered`):
-  `gemini-4-carbon` for the 8 flagship roles, `gemini-4-neon` for the 17 advanced roles,
-  `gemini-helium` for the 13 economy roles (`studio/roster.py`).
+  `gemini-4-carbon` for the 8 flagship roles, `gemini-4-neon` for the 18 advanced roles,
+  `gemini-helium` for the 12 economy roles (`studio/roster.py`).
 - The console's model picker (`apps/mission-control/app/lib/model-options.ts`)
   offers three tiered presets (`gemini-4-tiered`, `openai-tiered`, `claude-tiered`) and
   single models from Gemini 4, OpenAI GPT-6 and Anthropic Claude 5. A per-role override is

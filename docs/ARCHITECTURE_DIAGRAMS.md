@@ -1,7 +1,7 @@
 # Architecture Diagrams
 
 Document number: TS-2.03
-Document version: 2.5
+Document version: 2.6
 Last updated: 2026-12-29
 Status: Canonical
 Audience: Developers, operators, and maintainers
@@ -222,8 +222,13 @@ sequenceDiagram
     Orch->>DB: brief_locked, estimate, cap
     User->>Console: Write script and storyboard
     Orch->>LLM: Head Writer, Script Editor, Legal
-    Orch->>Media: storyboard frames
+    Orch->>LLM: Flow Master plans how shots join
     Orch->>DB: scenes, shots, shot-list estimate
+    opt draw the comic
+        User->>Console: Draw the comic
+        Orch->>LLM: Storyboard Artist plans the panels
+        Orch->>Media: comic pages
+    end
     opt estimate over the cap
         User->>Console: Approve estimate
     end
@@ -240,7 +245,9 @@ sequenceDiagram
         Orch->>Media: generate take
         Orch->>DB: take, asset, settle spend
     end
-    Orch->>LLM: Creative QC, redos
+    Orch->>LLM: Creative QC watches the clips, redos
+    Orch->>LLM: Flow Master looks at every cut
+    Orch->>LLM: Sound Effects watches the clips
     Orch->>Media: narration, effects, score
     Orch->>Render: render masters
     Render-->>Orch: masters with captions, tag, C2PA

@@ -1,7 +1,7 @@
 # Step 05 — First Production
 
 Document number: TS-1.06  
-Document version: 2.8  
+Document version: 2.9  
 Last updated: 2026-12-29  
 Status: Canonical  
 Audience: Operators
@@ -95,12 +95,13 @@ whole flow, the render and the screening room without spending anything.
    click **Approve estimate**, or rewrite for fewer shots.
 7. Click **Start filming**. The studio makes the reference images first, and the Art Reviewer
    checks them. If one is turned down twice, the run stops before any video and the page
-   asks you to **Make new versions** or to pick a version and **Film with the picked picture**. Then it generates the shots, runs Creative QC and redos, adds the
+   asks you to **Make new versions** or to pick a version and **Film with the picked picture**. Then it generates the shots, has them watched by Creative QC, makes redos, looks at every cut, adds the
    sound pass, renders the masters and stops at the screening room. Spend is shown live.
    If clips still fail after their retakes, the run stops and the page shows a plan with its price
-   before **Carry on** makes them again. Add notes, or keep, change or leave out single clips. **Watch the draft** shows what there is so far.
+   before **Carry on** makes them again. Add notes, or keep, change or leave out single clips. **Watch the draft** shows what there is so far, and
+   **How the shots join** what was found at each cut.
 8. In **Screening**, read the **Studio notes** from the Director and the Mix Reviewer (advice
-   only) and watch each master. Change the cut yourself under **Edit the cut**, which is free, or
+   only) and what Legal saw in the finished film, and watch each master. Change the cut yourself under **Edit the cut**, which is free, or
    **Send back with notes**. **Approve** it when it is right.
 9. For the post, **Titles and hashtags** suggests titles, descriptions and hashtags for a few cents.
 10. Upload by hand and set the platform's AI label shown on the screening page (TikTok

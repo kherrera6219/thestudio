@@ -1,8 +1,8 @@
 # Implementation Status
 
 Document number: TS-0.07
-Document version: 2.8
-Last updated: 2026-12-28
+Document version: 2.9
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
@@ -14,10 +14,11 @@ in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-
 ## Summary
 
 theStudio is built out in code: all 13 build-out PRs and their four milestones are merged
-on `main`, plus the work after them. **No film has been finished with paid models yet.** A first
-real film is under way: paid models wrote its script and made its reference pictures and all of its
-clips. The clips were made twice and rejected by the quality check. The faults behind that have fixes
-(PRs #171 to #173 and #177), which no paid clip has tested yet. Whole films from
+on `main`, plus the work after them. **No film has been finished with paid models yet.** Two
+real films are under way: paid models wrote their scripts and made their reference pictures and all of
+their clips. The first film's clips were made twice; in both films the quality check sent most clips
+back, and both stopped at their caps. The faults behind that have fixes (PRs #171 to #173, #177, #178
+and #180 to #182). The newest of them, #178 and #180 to #182, have not worked on a paid film yet. Whole films from
 idea to master have only been made with free stand-ins (`dry-run` placeholders and `sample` test
 patterns).
 
@@ -34,10 +35,14 @@ patterns).
 |---|---|---|
 | Producer intake and brief lock | Done, with runtime estimate and rights review at lock | `studio/brief.py`, `studio/producer.py`, `studio_intake.py` |
 | Script, Script Editor review, storyboard, shot list re-estimate | Done | `studio/script.py`, `studio_writing.py` |
-| Media providers: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, BytePlus Seedance, ElevenLabs sound | Adapters done. Gemini has made pictures and clips for the first real film; xAI, Seedance and ElevenLabs are only tested with mocks | `studio/providers/`, `studio_generation.py` |
+| Media providers: Gemini (Omni, Nano Banana, TTS, Lyria), xAI Grok Imagine, BytePlus Seedance, ElevenLabs sound | Adapters done. Gemini has made pictures and clips for two real films; xAI, Seedance and ElevenLabs are only tested with mocks | `studio/providers/`, `studio_generation.py` |
 | Prompt rights checks, refusal rewrite | Done, fail closed unless `STUDIO_ALLOW_PHRASE_ONLY_PROMPTS` | `studio/rights.py`, `studio_generation.py` |
 | Shot engine, spend reservations (media and text calls), monthly cap | Done | `studio/shoot.py`, `studio_shoot.py`, `storage_spend.py`, `studio_text_spend.py` |
 | Creative QC with redos | Done, fail closed unless `STUDIO_ALLOW_UNREVIEWED_QC` | `studio/qc.py`, `studio_qc.py` |
+| Reviewers who watch the video with its sound (Gemini; other models get pictures) | Done; not yet on a paid film | `studio/watching.py`, `studio_dailies.py`, `studio_final.py` |
+| The film as a comic, with notes per shot that the clip is filmed from | Done; no paid comic yet | `studio/comic.py`, `studio_comic.py` |
+| Flow Master: how shots open and end, a look at every cut, free trims and fades | Done; not yet on a paid film | `studio/flow.py`, `studio_flow.py` |
+| Legal reads new words once, and looks at the finished film | Done; not yet on a paid film | `studio/rights.py`, `studio/final_review.py`, `studio_final.py` |
 | Draft of an unfinished film, comparing notes on it, the priced plan for rejected clips | Done | `studio_dailies.py`, `studio_fix_plan.py` |
 | Repair orders for rejected clips, shots that go on from each other, the client's notes and choice for each clip | Done; no paid order yet | `studio/retakes.py`, `studio_takes.py`, `studio_frames.py`, `studio_clip_choice.py` |
 | A longer film offered when the story does not fit | Done | `studio/story_length.py` |
@@ -65,9 +70,10 @@ patterns).
 
 ## Known gaps and leftovers
 
-- **No finished paid film yet.** The next step is to film the rejected clips of the first real film
-  again and take it to a master, then a 65 second to 2 minute production with a spend cap. See
+- **No finished paid film yet.** The next step is to take one short film to a master, then a 65 second to 2 minute production with a spend cap. See
   [setup/05-first-production.md](setup/05-first-production.md).
+- **The nightly speed test with 60 people fails** while a film is being shot: reads take up to about
+  1.3 seconds instead of 0.75. With 20 people, on every change, it passes.
 - **Repairing a rejected clip is not proven.** Whether Google's model changes a clip as asked, and
   whether characters stay apart, needs a paid clip.
 - **The effect of the film playbooks has not been judged.** They and the status sheet are tested up to

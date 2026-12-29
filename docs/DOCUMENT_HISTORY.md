@@ -20,6 +20,23 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.01 | 4.2 | 2026-12-29 | README.md | The comic, reviewers who watch the video, the Flow Master, Legal's look at the finished film; status and cost |
+| TS-0.10 | 2.28 | 2026-12-29 | CHANGELOG.md | Documentation of the changes of 2026-12-29; the desktop smoke test |
+| TS-0.05 | 2.4 | 2026-12-29 | docs/00_PRODUCT_OVERVIEW.md | Comic, Flow Master, Legal's look at the finished film |
+| TS-0.06 | 2.5 | 2026-12-29 | docs/HANDOFF_CURRENT.md | PRs 178 and 180 to 182; two real films under way |
+| TS-0.08 | 2.11 | 2026-12-29 | docs/CURRENT_TODO.md | What to try on a paid film, two shot board faults, the nightly speed test |
+| TS-0.07 | 2.9 | 2026-12-29 | docs/IMPLEMENTATION_STATUS.md | PRs 178 and 180 to 182; two real films under way; the nightly speed test |
+| TS-0.04 | 2.5 | 2026-12-29 | docs/README.md | Snapshot of 2026-12-29 |
+| TS-1.10 | 2.14 | 2026-12-29 | docs/user/OPERATOR_GUIDE.md | The comic, how the shots join, reviewers who watch the video, shot lengths |
+| TS-1.09 | 2.9 | 2026-12-29 | docs/user/GETTING_STARTED.md | How the shots join |
+| TS-1.06 | 2.9 | 2026-12-29 | docs/setup/05-first-production.md | Watched clips, how the shots join, what Legal saw |
+| TS-1.05 | 2.5 | 2026-12-29 | docs/setup/04-launch-and-verify-stack.md | The Storyboard Artist is an advanced role now: 18 and 12 |
+| TS-6.11 | 2.4 | 2026-12-29 | docs/MODEL_PROMOTION_GOVERNANCE.md | 18 advanced and 12 economy roles |
+| TS-8.01 | 2.10 | 2026-12-29 | docs/PRIVACY_POLICY.md | Google gets clips, drafts and the finished film as video for review |
+| TS-3.03 | 2.18 | 2026-12-29 | docs/ROUTES_REFERENCE.md | Comic pages in the storyboard routes |
+| TS-3.01 | 2.6 | 2026-12-29 | docs/API_INTEGRATION_GUIDE.md | Drawing the comic |
+| TS-2.01 | 2.21 | 2026-12-29 | docs/ARCHITECTURE.md | `studio/flow.py`, `studio/watching.py` and the modules around them |
+| TS-2.03 | 2.6 | 2026-12-29 | docs/ARCHITECTURE_DIAGRAMS.md | The comic, the Flow Master and the watched clips in the production sequence |
 | TS-0.01 | 4.1 | 2026-12-29 | README.md | Screenshots of a real production: storyboard, look and cast, filming, draft |
 | TS-0.09 | 2.22 | 2026-12-29 | docs/STUDIO_FOUNDATION.md | The Flow Master, and shots of 5 to 15 seconds |
 | TS-5.11 | 2.4 | 2026-12-29 | docs/runbooks/paid_smoke_runbook.md | The estimate is about $5.37: fewer, longer shots, watched sound effects, and a look at each cut |

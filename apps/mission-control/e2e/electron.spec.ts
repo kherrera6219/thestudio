@@ -50,6 +50,7 @@ function answer(request: http.IncomingMessage, response: http.ServerResponse): v
     status: "in_review",
     updated_at: "2026-12-24T10:00:00Z",
     scenes: [],
+    metadata: {},
   };
   const payload =
     url === "/v1/productions/p1/masters"

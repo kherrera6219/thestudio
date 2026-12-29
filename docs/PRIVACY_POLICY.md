@@ -1,8 +1,8 @@
 # Privacy Policy — theStudio
 
 Document number: TS-8.01
-Document version: 2.9
-Last updated: 2026-12-28
+Document version: 2.10
+Last updated: 2026-12-29
 Status: Draft; legal review required
 Audience: Operators, maintainers, legal reviewers, and compliance reviewers
 
@@ -45,7 +45,7 @@ theStudio calls the AI providers whose keys the operator adds:
 
 | Provider | Used for | What it gets | How long it keeps that |
 |---|---|---|---|
-| Google Gemini | Writing and reviews, web research, and by default pictures, video, voices and music | Your idea and talks with the Producer, the script, shot descriptions, reference pictures, frames and sound of the film for review, and the words to speak or search for | Google keeps what it gets, and its answers, for 55 days to look for misuse, also when the studio asks it not to store them or deletes a video request ([terms](https://ai.google.dev/gemini-api/terms)) |
+| Google Gemini | Writing and reviews, web research, and by default pictures, video, voices and music | Your idea and talks with the Producer, the script, shot descriptions, reference pictures, the clips, drafts and finished film with their sound for review, and the words to speak or search for | Google keeps what it gets, and its answers, for 55 days to look for misuse, also when the studio asks it not to store them or deletes a video request ([terms](https://ai.google.dev/gemini-api/terms)) |
 | OpenAI | Writing and reviews, only when you choose it as a language model | Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review | As long as its own terms say ([terms](https://openai.com/policies/)) |
 | Anthropic | Writing and reviews, only when you choose it as a language model | Your idea and talks with the Producer, the script, shot descriptions, and pictures and frames of the film for review | As long as its own terms say ([terms](https://www.anthropic.com/legal)) |
 | xAI (Grok Imagine) | Video, only when you add its key | Shot descriptions and reference pictures | As long as its own terms say ([terms](https://x.ai/legal/terms-of-service-enterprise)) |
