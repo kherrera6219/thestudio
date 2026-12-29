@@ -1,7 +1,7 @@
 # Getting Started with the theStudio Console
 
 Document number: TS-1.09
-Document version: 2.8
+Document version: 2.9
 Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators and new users
@@ -58,7 +58,7 @@ The local console starts unlocked. `/unlock` only redirects to **Settings**.
    works. **Stop** ends the run and keeps what is finished; **Carry on** makes the rest. When clips
    were rejected, the page first shows which shots it would make again, why and for how much, and you
    can keep, change, film new or leave out each clip.
-   **Watch the draft** plays what there is so far.
+   **Watch the draft** plays what there is so far. **How the shots join** says what was trimmed or softened at a cut.
 7. Open **Screening**, play each master, change the cut under **Edit the cut** if you like, and click
    **Approve** or **Send back with notes**.
 8. Under **Titles and hashtags**, ask for what to publish the film with. Then upload it yourself.

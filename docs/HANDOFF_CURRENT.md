@@ -1,8 +1,8 @@
 # Current Handoff
 
 Document number: TS-0.06
-Document version: 2.4
-Last updated: 2026-12-28
+Document version: 2.5
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
@@ -20,7 +20,7 @@ project. Nothing syncs back to theFactory.
 - Setting it up: [setup/README.md](setup/README.md)
 - Rules for coding agents: [../AGENTS.md](../AGENTS.md)
 
-## Where things stand (2026-12-28)
+## Where things stand (2026-12-29)
 
 - The 13-PR build-out (#57 to #100) and the gap work after it (#101 to #105) are merged.
 - PR #106 (merged 2026-12-21) moved the runtimes to Python 3.14 and Node 24 and tightened lint and typing.
@@ -42,10 +42,14 @@ project. Nothing syncs back to theFactory.
   hashtags.
 - PR #177 repairs rejected clips instead of filming them from nothing, makes shots go on from each
   other, and takes the client's notes and choice for every clip.
+- PRs #178 and #180 to #182 came from the second real film. The reviewers watch the video itself, Legal
+  reads once and then looks at the finished film, the film is shown as a comic before filming, the
+  Flow Master plans and checks how shots join, shots are about 10 seconds long, and sound effects
+  are placed at the second they are seen. None of it has worked on a paid film yet.
 - The documentation has been rewritten for theStudio; theFactory-era documents are in
-  `docs/archive/factory-era/`
-in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
-- The first real film has paid clips, but they were rejected twice and no film is finished yet. What is
+  `docs/archive/factory-era/` in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).
+- Two real films have paid clips. Most were rejected, both films stopped at their caps and none is
+  finished yet. What is
   proven is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); the first-run guide is
   [setup/05-first-production.md](setup/05-first-production.md).
 

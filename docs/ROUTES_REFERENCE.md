@@ -1,8 +1,8 @@
 # API Routes Reference
 
 Document number: TS-3.03
-Document version: 2.17
-Last updated: 2026-12-28
+Document version: 2.18
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Developers and integrators
 
@@ -101,7 +101,7 @@ reason and `Retry-After`.
 | `POST` | `/v1/productions/{production_id}/repair-shot` | Change one thing in a shot's clip. Paid like filming its seconds; the clip before stays. |
 | `POST` | `/v1/productions/{production_id}/series` | Make the film an episode of a series, or start one. Only while it is a draft. |
 | `POST` | `/v1/productions/{production_id}/shots/{shot_id}/choice` | Accept a clip, order a change or a new take, or leave the shot out. Pays nothing. |
-| `POST` | `/v1/productions/{production_id}/storyboard/generate` | Draw the storyboard, one paid picture for each shot that has none yet. |
+| `POST` | `/v1/productions/{production_id}/storyboard/generate` | Draw the storyboard: with `comic`, each shot as pages of up to four panels; without it, one picture for each shot that has none yet. Paid. |
 | `GET` | `/v1/productions/{production_id}/timeline` | The shots of the cut in order, with their takes and trims, and the music's level. |
 | `POST` | `/v1/productions/{production_id}/timeline` | Save the timeline and cut the film that way. Nothing is filmed, so it costs nothing. |
 | `GET` | `/v1/studio/looks` | The ready-made looks, lenses and camera moves. |
@@ -224,7 +224,7 @@ whole chain through `/produce`.
 | `GET` | `/internal/productions/{production_id}/shots/{shot_id}/takes` | `productions/records.py` | internal | Takes of one shot. |
 | `POST` | `/internal/productions/{production_id}/shots/{shot_id}/choice` | `productions/dailies.py` | mutation | Accept a clip, order a change or a new take, or leave the shot out. Pays nothing. |
 | `POST` | `/internal/productions/{production_id}/shots/{shot_id}/takes` | `productions/records.py` | mutation | Record a take (tools and tests). |
-| `POST` | `/internal/productions/{production_id}/storyboard/generate` | `productions/generation.py` | mutation | Generate the planned storyboard frames from the approved script, one image each. |
+| `POST` | `/internal/productions/{production_id}/storyboard/generate` | `productions/generation.py` | mutation | Draw the storyboard from the approved script: comic pages with `comic`, else one image for each shot. |
 | `PATCH` | `/internal/productions/{production_id}/takes/{take_id}` | `productions/records.py` | mutation | Change a take's status (select, reject). |
 | `GET` | `/internal/prompt-registry` | `internal.py` | internal | Return all registered versioned prompt assets. |
 | `GET` | `/internal/studio/benchmark` | `productions/library.py` | internal | Recent benchmark runs, newest first. |

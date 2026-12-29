@@ -1,7 +1,7 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.20
+Document version: 2.21
 Last updated: 2026-12-29
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
@@ -167,6 +167,8 @@ network.
 | `cost.py` | Rates (`STUDIO_RATES_JSON`), runtime and shot-list estimates, the budget gate |
 | `script.py` | Script drafting and review rules, runtime fitting, storyboard prompts, narration lines |
 | `comic.py` | Each shot as comic panels with its notes: prompts, pages, and what the clip and Creative QC are told |
+| `flow.py` | The Flow Master: how each shot opens and ends, the verdict on each cut, and its trims and fades |
+| `watching.py` | How a reviewer gets the video: pictures a second, limits, what it costs in tokens |
 | `shots.py` | Scenes and shots, and their length against the brief |
 | `shoot.py` | Job planning for the shoot, references, redo budget |
 | `routing.py` | Which video model gets which shot (`STUDIO_VIDEO_ROUTES`), alternate takes (`STUDIO_COMPARE_TAKES`) |
@@ -193,9 +195,10 @@ network.
 Around it, orchestrator modules do the I/O: `studio_context.py` (the status sheet and guides
 put ahead of each model prompt), `studio_intake.py` (Producer chat, rights
 review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_art.py`
-(reference review), `studio_final.py` (finished-cut review), `studio_writing.py` (script, review, rights), `studio_generation.py`
+(reference review), `studio_final.py` (finished-cut review, with Legal's look at the film), `studio_writing.py` (script, review, rights), `studio_generation.py`
 (one generation call, prompt screening, refusals), `studio_shoot.py` (the shoot, with
 `studio_references.py`, `studio_takes.py` and `studio_jobs.py`),
+`studio_comic.py` (the comic), `studio_flow.py` (the cuts between shots), `studio_dailies.py` (the draft, and notes compared on it), `studio_fix_plan.py` (the priced plan for rejected clips),
 `studio_qc.py` (QC, redos and the whole production run, with `studio_shot_review.py`), `studio_narration.py`,
 `studio_sound.py`, `studio_package.py` (thumbnail), `studio_render.py` (the masters, with
 `render_client.py` and `studio_media.py`), `studio_screening.py` (review, act review), `studio_changes.py` (screening notes to priced changes), `studio_storage.py` (cleanup) and `studio_benchmark.py`. What a person changes by hand is in `studio_timeline.py`,

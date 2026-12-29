@@ -1,8 +1,8 @@
 # API Integration Guide
 
 Document number: TS-3.01
-Document version: 2.5
-Last updated: 2026-12-28
+Document version: 2.6
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Developers and integrators
 
@@ -124,6 +124,9 @@ curl -fsS "${H[@]}" -X POST $GW/v1/productions/$PID/lock-brief -d '{"cost_cap_us
 
 # 4. Script and storyboard
 curl -fsS "${H[@]}" -X POST $GW/v1/productions/$PID/script -d "{$V}"
+
+# Optional: draw it as a comic (paid pictures), then change panels and notes with /edit-shot
+curl -fsS "${H[@]}" -X POST $GW/v1/productions/$PID/storyboard/generate -d '{"comic": true, '"$V"'}'
 
 # 5. Run (background), then poll
 curl -fsS "${H[@]}" -X POST $GW/v1/productions/$PID/produce -d "{$V}"

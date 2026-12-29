@@ -1,8 +1,8 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.13
-Last updated: 2026-12-28
+Document version: 2.14
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators, reviewers, and technical users
 
@@ -61,8 +61,9 @@ monthly cap. The same figures are at `GET /v1/studio/spend` and
 
 ## When clips are rejected
 
-A failed clip is repaired by itself, within a limit. A small fault, such as a color, is changed in the
-clip. The shot is filmed new when the action or the framing is wrong, when the clip is longer than 10
+The reviewers watch each clip with its sound, and then all clips together. With a model other than Gemini
+they judge from pictures. A failed clip is repaired by itself, within a limit. A small fault, such as a color
+or a logo, is changed in the clip. The shot is filmed new when the action or the framing is wrong, when the clip is longer than 10
 seconds, or when a changed clip fails again. When some still fail, or when three or more and over half
 of the clips fail at once, the run stops and the page shows a plan before anything more is paid:
 
@@ -75,6 +76,10 @@ film** go to everyone who films or checks from then on. None of this pays anythi
 
 **Watch the draft** joins all clips there are into one video, the rejected ones too. It is made after
 every run that stops, or when you ask, and costs nothing. A draft can't be approved or delivered.
+
+**How the shots join** says what the Flow Master found at each cut. A moment that is seen twice is trimmed and
+a hard change gets a fade, both free, in the draft and in the film. When neither helps, it names the shot
+to film again, and you decide. What you set yourself under **Edit the cut** goes before its trims.
 
 When a character's or place's picture is turned down twice, both versions stand side by side. Pick
 the one to film with, or have new ones made.
@@ -130,9 +135,14 @@ together stops at once and costs nothing to cut again.
 
 ## Changing the film yourself
 
-- **Storyboard:** open a shot to change its words, camera or length, or to draw its picture
-  again. Legal reads the new words, and the film is priced again. Changes are possible until filming
-  starts.
+- **Storyboard:** **Draw the comic** shows each shot as 3 to 12 panels, up to four on one picture. **Edit
+  panels and notes** changes the panels, what is said, how the voices sound, the sound effects, the music,
+  the background and other notes for the clip. The clip is filmed from these words and checked against
+  them. What you wrote is not planned over. A changed panel only has its own page drawn again. Legal reads
+  the new words, and the film is priced again. Changes are possible until filming starts, so a film
+  that is already being made can't get a comic.
+- **Length of a shot:** the studio plans about 10 seconds, up to 15 when one action needs it. You can
+  set 2 to 15. A clip over 10 seconds can't be changed later, only filmed new.
 - **Edit the cut** (Screening, under the cut): change the order, trim, swap takes, add fades and set
   the music's level. A new cut costs nothing. Clips can't be split or put on more than one track.
 - **Fix something in shot…** changes one thing in the clip you have, such as the color of a

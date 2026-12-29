@@ -1,6 +1,6 @@
 <!--
 Document number: TS-0.01
-Document version: 4.1
+Document version: 4.2
 Last updated: 2026-12-29
 Status: Canonical
 Audience: Everyone
@@ -33,9 +33,10 @@ and cast, filming, draft) come from a real production; the others show sample da
 
 > [!IMPORTANT]
 > **Status: built, with the first real films under way.** Paid AI models have written two scripts and
-> made the pictures and clips. The quality check has sent most of those clips back so far, and what
-> they show wrong in the studio is being fixed. No film has been finished with paid models yet, so
-> the quality and true cost of a whole film are still unknown.
+> made the pictures and clips. The quality check has sent most of those clips back so far. What they
+> showed wrong in the studio has been changed, but the newest parts (the comic, reviewers who watch the
+> video, the Flow Master and timed sound effects) have not worked on a paid film yet. No film has been
+> finished with paid models, so the quality and true cost of a whole film are still unknown.
 > [What is proven and what isn't](docs/IMPLEMENTATION_STATUS.md)
 
 ## Why not just use a video generator?
@@ -44,12 +45,14 @@ A video model gives you one clip of a few seconds from one prompt. A finished vi
 script, characters who look the same in every shot, sound, captions and an edit. theStudio does
 that work around the models:
 
-- **It plans before it films.** You see the creative plan, the script and a storyboard picture for
-  every shot, and can change each one before any video is paid for.
+- **It plans before it films.** You see the creative plan, the script and the whole film as a comic,
+  and can change each panel before any video is paid for.
 - **It keeps things consistent.** Reference images of characters and places go with the shots that
   need them.
-- **It checks its own work.** Creative QC scores every shot against the brief, then the reviewers
-  watch the shots together as a draft. A clip that fails is changed, or filmed again, on its own.
+- **It checks its own work.** Creative QC watches every clip and scores it against the brief, then the
+  reviewers watch the shots together as a draft. A clip that fails is changed, or filmed again, on its own.
+- **It joins the shots.** The Flow Master plans how each shot opens and ends, looks at every cut, and
+  trims or softens the ones that jump, for free.
 - **It stays within your budget.** You set a cap for each production, and the studio stops and
   asks before going over it.
 - **It changes only what you ask for.** Notes on a cut become a priced list of changes. Shots that
@@ -97,24 +100,27 @@ working on what and about how long it takes.
    ready-made look, add your own pictures or bring back a character from an earlier film. After a
    rights check, you lock the brief together with its estimate and your spending cap.
 2. **Script and storyboard.** The Director sets the vision, the Head Writer writes the script and
-   the shot list, and the Storyboard Artist draws a picture for each shot. Ask for a rewrite, change
-   single shots, or press **Start filming**.
+   the shot list, and the Flow Master plans how each shot leads into the next. **Draw the comic** shows
+   every shot panel by panel, with its dialogue, voices, sounds and music beside it. Ask for a rewrite,
+   change panels and notes, or press **Start filming**.
 3. **Filming.** One clip is made first to check its shape. Then each shot is generated separately by
    the video model that suits it. You can watch each one as soon as it is ready.
-4. **Quality check.** A failed clip is changed where that can repair it, or filmed again, within a set
-   limit. If some still don't pass, or most fail at once, the studio stops with a plan: why, what
-   changes and what it costs. For each clip you can add notes and keep it, change it, film it new or
-   leave it out. You can watch a draft of the unfinished film at any time.
-5. **Sound and edit.** Narration, sound effects timed to the picture and an original score are added, then the cut is
-   rendered in the shape each platform needs, with captions.
+4. **Quality check.** The reviewers watch the clips and the cuts between them. A failed clip is changed
+   where that can repair it, or filmed again, within a set limit. If some still don't pass, or most
+   fail at once, the studio stops with a plan: why, what changes and what it costs. For each clip you
+   can add notes and keep it, change it, film it new or leave it out. You can watch a draft of the
+   unfinished film at any time.
+5. **Sound and edit.** Narration, sound effects timed to the picture and an original score are added,
+   then the cut is rendered in the shape each platform needs, with captions. Legal looks at the finished
+   film for logos, real people and known characters.
 6. **Screening.** Watch the cut. Approve it, edit it yourself, or write notes and choose which of the
    resulting changes to pay for.
 7. **Delivery.** Save the finished videos and upload them yourself. Each one is marked as
    AI-generated, and the console shows which AI label to set on each platform. The studio suggests
    titles, descriptions and hashtags; it posts nothing.
 
-**Before it films,** every shot is a picture. You can change it or have it drawn again, and the price
-follows:
+**Before it films,** you see every shot in pictures. You can change it or have it drawn again, and the
+price follows. This film was started before the comic was added; a new one shows several panels for each shot:
 
 ![The storyboard of "Fourth and Fur": three shots as AI-made pictures of cats playing football, each with its length and description](docs/images/storyboard.png)
 
@@ -146,7 +152,7 @@ you agree:
 
 | You want to | Where | Cost |
 |---|---|---|
-| Change a shot's description, camera, words or length before filming | Storyboard | A few cents for the rights check; the film is priced again |
+| Change a shot's description, panels, camera, words, sounds or length before filming | Storyboard, **Edit panels and notes** | A few cents for the rights check; the film is priced again |
 | Follow your own picture of a character, place, product or look | Look and cast | A few cents for the rights check |
 | Use a ready-made look, or a character or place of an earlier film | Look and cast | Free |
 | Reorder and trim shots, swap takes, add fades, set the music's level | Screening, **Edit the cut** | Free |
@@ -154,9 +160,9 @@ you agree:
 | Add subtitles, or dub the narrator | Screening, **Other languages** | Usually a few cents |
 | Finish the film in another editor | Screening, **Export for Premiere and Resolve** | Free |
 
-Changing a clip, the third video model, translation, dubbing and the title suggestions have only been
-tested with stand-ins for the AI providers so far. The export has not been opened in Premiere or
-Resolve yet.
+Changing a clip, the comic, the Flow Master, timed sound effects, the third video model, translation,
+dubbing and the title suggestions have only been tested with stand-ins for the AI providers so far. The
+export has not been opened in Premiere or Resolve yet.
 
 ## What it costs
 
@@ -164,8 +170,8 @@ theStudio is free. You pay the AI providers directly, through your own API keys.
 subscriptions such as Gemini Ultra or ChatGPT Pro don't include API use.
 
 - **An estimate comes first.** With the default planning rates, a 75-second video with one
-  character and one location is estimated at about $20, most of it for video, and a 15-second one at
-  about $6. No finished film has tested these figures yet.
+  character and one location is estimated at about $20, most of it for video, a 30-second one at
+  about $9 and a 15-second one at about $6. No finished film has tested these figures yet.
 - **Two caps limit spending.** One is for each production, and an optional one covers all
   productions in a calendar month. Each job reserves its cost against both before it starts.
 - **Practice is nearly free.** A dry run goes through every step with placeholder pictures and
@@ -223,8 +229,8 @@ Every production follows three rules:
 - No identifiable real people.
 - No copyrighted characters, music, logos or other protected material.
 
-Legal and Clearances, one of the AI roles, checks the brief, the script, your own pictures and every
-generation prompt. It is a safeguard, not legal advice.
+Legal and Clearances, one of the AI roles, checks the brief, the script, your own pictures and any new
+words in an order, and looks at the finished film. It is a safeguard, not legal advice.
 
 ## The crew
 

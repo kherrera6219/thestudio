@@ -1,8 +1,8 @@
 # Product Overview
 
 Document number: TS-0.05
-Document version: 2.3
-Last updated: 2026-12-28
+Document version: 2.4
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators, developers, evaluators, and new contributors
 
@@ -39,17 +39,17 @@ their APIs, with your own keys.
 | Step | Who | What happens | Your decision |
 |---|---|---|---|
 | Pitch and brief | Producer, Line Producer, Legal | The Producer asks questions until the brief is complete; Legal checks it; the Line Producer estimates the cost from the runtime | Lock the brief, the estimate and the cap together |
-| Script and storyboard | Head Writer, Script Editor, Legal, Storyboard Artist | Script and shot list, review, rights check, one frame per shot, a shot-list estimate | Approve the estimate if it is over the cap; rewrite with notes; change or redraw single shots |
+| Script and storyboard | Head Writer, Script Editor, Legal, Flow Master, Storyboard Artist | Script and shot list, review, rights check, how each shot opens and ends, the film as a comic when you ask for it, a shot-list estimate | Approve the estimate if it is over the cap; rewrite with notes; change or redraw single shots |
 | Shots | Director of Photography, Shot Specialists | Each shot generated on the model that suits it, with character and location references; spend reserved per job | |
-| QC and redos | Creative QC, Technical QC | Each shot scored against the brief, then the draft watched as a whole; failed shots regenerated within a redo budget | Agree to the priced plan for shots QC could not pass; keep, change, film new or leave out each |
+| QC and redos | Creative QC, Flow Master, Technical QC | Each clip watched and scored against the brief, then every cut and the draft as a whole; rough cuts trimmed or softened for free, failed clips changed or filmed again within a redo budget | Agree to the priced plan for shots QC could not pass; keep, change, film new or leave out each |
 | Narration and sound | Voice, Composer, Sound Effects | Narration lines, effects at the moment they are seen, an original score | |
-| Render | Render Wrangler, Platform Packager | FFmpeg cut, one master per platform shape, captions, chapters, thumbnail | |
+| Render | Render Wrangler, Platform Packager, Legal | FFmpeg cut, one master per platform shape, captions, chapters, thumbnail; Legal looks at the finished film | |
 | Screening | You | Watch each master | Approve, edit the cut yourself, or send back with notes |
 | Delivery | Packager, Audience Analyst | Provenance manifest, AI-generated tag, optional C2PA signature, the platform's AI label; titles, descriptions and hashtags when you ask | Upload by hand |
 
 ## What you can change by hand
 
-- **Before filming:** each shot's words, camera, length and picture; a ready-made look; your own
+- **Before filming:** each shot's words, comic panels, notes on voices, sound and music, camera and length; a ready-made look; your own
   reference pictures; characters and places of earlier films; the series a film belongs to.
 - **After the first cut:** order, trims, takes, fades and music level; one thing inside a clip;
   subtitles in 15 languages and a dubbed narrator; an export for Premiere Pro and DaVinci Resolve.

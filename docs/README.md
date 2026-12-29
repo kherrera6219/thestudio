@@ -1,15 +1,14 @@
 # theStudio Docs
 
 Document number: TS-0.04
-Document version: 2.4
-Last updated: 2026-12-28
+Document version: 2.5
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
 The documentation for theStudio, an AI movie studio. The full map is
 [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md). theFactory-era documents live in
-`docs/archive/factory-era/`
-in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)) and don't describe the current app.
+`docs/archive/factory-era/` in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)) and don't describe the current app.
 
 | Need | Read |
 |---|---|
@@ -22,10 +21,10 @@ in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-
 | Run it | [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md), [DEPLOYMENT_DR_PLAYBOOK.md](DEPLOYMENT_DR_PLAYBOOK.md), [OBSERVABILITY_STACK.md](OBSERVABILITY_STACK.md) |
 | Develop it | [DEVELOPER_ONBOARDING_GUIDE.md](DEVELOPER_ONBOARDING_GUIDE.md), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [TESTING_QUALITY_GATES.md](TESTING_QUALITY_GATES.md) |
 
-## Snapshot (2026-12-28)
+## Snapshot (2026-12-29)
 
 - All 13 build-out PRs and the work after them are merged. The studio runs end to end with free
-  stand-ins (`dry-run`, `sample`). A first real film has clips from paid models; none is finished yet.
+  stand-ins (`dry-run`, `sample`). Two real films have clips from paid models; none is finished yet.
 - Services: console (Next.js, also a Windows desktop app), api-gateway, orchestrator,
   render-worker (FFmpeg on an isolated network), protocol-bus-mcp, PostgreSQL
   through PgBouncer, Redis, SeaweedFS; optional: Jaeger, a status page.
