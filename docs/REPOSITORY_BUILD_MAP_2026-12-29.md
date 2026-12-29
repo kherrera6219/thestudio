@@ -1,7 +1,7 @@
 # Repository Build Map
 
-Document version: 2026.12.28
-Generated at: 2026-12-28T22:37:44+00:00
+Document version: 2026.12.29
+Generated at: 2026-12-29T00:26:17+00:00
 Repository root: `thestudio`
 
 This map is generated from the current filesystem so it can be reproduced and reviewed as code.
@@ -15,7 +15,7 @@ This map is generated from the current filesystem so it can be reproduced and re
 ## Summary
 
 - Directories included: `111`
-- Files included: `1246`
+- Files included: `1247`
 
 ## Tree
 
@@ -542,6 +542,7 @@ thestudio
 │   ├── images
 │   │   ├── cast.png
 │   │   ├── changes.png
+│   │   ├── draft.png
 │   │   ├── producer.png
 │   │   ├── publishing.png
 │   │   ├── shoot.png
@@ -611,7 +612,7 @@ thestudio
 │   ├── PROTOCOL_ENVELOPES.md
 │   ├── README.md
 │   ├── RELEASE_TRUST_PROMOTION_GATE.md
-│   ├── REPOSITORY_BUILD_MAP_2026-12-28.md
+│   ├── REPOSITORY_BUILD_MAP_2026-12-29.md
 │   ├── ROUTES_REFERENCE.md
 │   ├── SCHEMA_REGISTRY_AND_VERSIONING.md
 │   ├── SECURITY_ALERT_REMEDIATION.md

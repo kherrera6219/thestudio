@@ -42,7 +42,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-0.01 | [theStudio](../README.md) | 4.1 | 2026-12-28 | Canonical |
+| TS-0.01 | [theStudio](../README.md) | 4.1 | 2026-12-29 | Canonical |
 | TS-0.02 | [theStudio Documentation Index](DOCUMENTATION_INDEX.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-0.03 | [Document History](DOCUMENT_HISTORY.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-0.04 | [theStudio Docs](README.md) | 2.4 | 2026-12-28 | Canonical |
@@ -169,7 +169,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 ### Generated (unnumbered)
 
-- [REPOSITORY_BUILD_MAP_2026-12-28.md](REPOSITORY_BUILD_MAP_2026-12-28.md)
+- [REPOSITORY_BUILD_MAP_2026-12-29.md](REPOSITORY_BUILD_MAP_2026-12-29.md)
 
 <!-- END GENERATED INDEX -->
 
