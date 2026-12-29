@@ -481,9 +481,18 @@ PR 12 lands in two slices. 12a makes the episode itself:
 
 ## Sound pass (after PR 13)
 
-After Creative QC the studio adds one effects-and-ambience cue under every shot
-(ElevenLabs, lower under dialogue) and an original instrumental score (Lyria) when the
-production has none. The render repeats a score that is shorter than the cut. Sound never
+After Creative QC the Sound Effects role watches every clip in the cut
+(`studio/spotting.py`): up to 16 frames with their seconds, and the clip's own sound when a
+Gemini model runs the role. It names a background and up to four single sounds with the
+second at which each starts, only where the clip lacks them; the shot's `sound_notes` go
+first. ElevenLabs makes each one by itself, lower under dialogue. The answer is kept in the
+shot's `sound_spotting`, so nothing is watched or bought twice. Seconds count from the start of
+the clip, and `edit.render_spec` turns them into film time, so a trim keeps a sound on its
+picture. A shot that can't be watched gets one cue from its description. Films of more than
+60 shots get fewer single sounds per shot, because each is an input of the render.
+
+An original instrumental score (Lyria) is added when the production has none; the shots'
+`music_notes` go into its order. The render repeats a score that is shorter than the cut. Sound never
 stops a production: without an ElevenLabs key the effects are skipped and the report says so.
 
 ## The crew at work (after PR 13)

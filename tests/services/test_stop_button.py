@@ -230,7 +230,7 @@ def test_one_film_stopped_in_every_phase(studio, provider) -> None:
     assert done["status"] == "in_review"
     assert "stopped before" in done["metadata"]["final_review"]["reason"]
     # One order for every picture, clip, line, effect and score: nothing was made twice.
-    assert len(provider.bill) == len(set(provider.bill)) == 2 + 3 + 1 + 3 + 1
+    assert len(provider.bill) == len(set(provider.bill)) == 2 + 3 + 1 + 6 + 1
     _tidy(len(provider.bill))
     assert _count("studio_jobs", "status = 'stopped'") == len(PHASES) + 2
     assert _count("production_assets", "kind = 'master'") == 1

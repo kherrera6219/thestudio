@@ -184,7 +184,9 @@ PR 10e.
   `studio/routing.py` routes shots by type (`STUDIO_VIDEO_ROUTES`), and
   `STUDIO_COMPARE_TAKES` adds alternate takes that Creative QC compares. ElevenLabs makes
   sound effects when a key is present (vault `elevenlabs_api_key` or `ELEVENLABS_API_KEY`);
-  `studio_sound.py` adds effects and a score after QC. Live media tests
+  `studio_sound.py` has the Sound Effects role watch each clip (`studio/spotting.py`, kept in the
+  shot's `sound_spotting`) and adds effects and a score after QC. `sound_notes` and `music_notes` on a
+  shot are a person's wishes: the sound pass reads them and never writes them. Live media tests
   need `STUDIO_LIVE_MEDIA_TESTS=1`.
 - **By hand:** `studio/timeline.py` (a person's cut), `studio_repair.py` (one thing changed in a
   clip), `studio_own_pictures.py` (own references, cast of earlier films, looks),

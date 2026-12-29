@@ -2114,8 +2114,10 @@
       "sound": {
        "effects_existing": "number",
        "effects_made": "number",
+       "effects_timed": "number",
        "problems": [],
        "score": "string",
+       "shots_watched": "number",
        "skipped": []
       },
       "status": "string"
@@ -2344,8 +2346,10 @@
      "sound": {
       "effects_existing": "number",
       "effects_made": "number",
+      "effects_timed": "number",
       "problems": [],
       "score": "string",
+      "shots_watched": "number",
       "skipped": [],
       "spent_usd": "number"
      },
@@ -2428,6 +2432,16 @@
           "shot_id": "string",
           "shot_type": "string",
           "specialist_id": "string"
+         },
+         "sound_spotting": {
+          "asset_id": "string",
+          "at": "string",
+          "background": "string",
+          "from_s": "number",
+          "id": "string",
+          "moments": [],
+          "to_s": "number",
+          "watched": "boolean"
          }
         },
         "narration": "string",
@@ -3081,8 +3095,10 @@
       "sound": {
        "effects_existing": "number",
        "effects_made": "number",
+       "effects_timed": "number",
        "problems": [],
        "score": "string",
+       "shots_watched": "number",
        "skipped": []
       },
       "status": "string"
@@ -3272,8 +3288,10 @@
      "sound": {
       "effects_existing": "number",
       "effects_made": "number",
+      "effects_timed": "number",
       "problems": [],
       "score": "string",
+      "shots_watched": "number",
       "skipped": [],
       "spent_usd": "number"
      }
@@ -3354,6 +3372,16 @@
           "shot_id": "string",
           "shot_type": "string",
           "specialist_id": "string"
+         },
+         "sound_spotting": {
+          "asset_id": "string",
+          "at": "string",
+          "background": "string",
+          "from_s": "number",
+          "id": "string",
+          "moments": [],
+          "to_s": "number",
+          "watched": "boolean"
          }
         },
         "narration": "string",

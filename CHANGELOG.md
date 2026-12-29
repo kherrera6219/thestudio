@@ -11,6 +11,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Sound effects follow the picture (2026-12-29)
+
+- **The Sound Effects agent now watches each finished clip.** It sees up to 16 frames with their seconds, hears the clip's own sound with a Gemini model, and says what should be heard and when. The place gets one background, and up to four single sounds, such as a throw or a catch, each start at their own second. Before, each shot got one track made from its written description.
+- It adds only what the clip lacks. Sounds typed for a shot (`sound_notes`) go before its own choice, and `music_notes` go into the order for the score. The storyboard that writes them comes separately.
+- A sound moves with its picture when the shot is trimmed, and is left out when its picture is trimmed away or another take plays. The silence that a sound model puts before a hit is skipped, and a background ends with its shot.
+- What was found is kept on the shot, so carrying on after a stop watches and buys nothing twice. A clip that can't be watched gets one effect from its description, as before. Shots that have their effect keep it.
+- The planning rate `sfx_per_item` is now $0.15 for each shot: about $0.09 to watch the clip and $0.06 for its sounds. The plan to fix rejected clips now counts the sounds of the good shots too.
+- Tested with stand-ins for the AI models and with real renders; how well a live model finds the right second is not known yet.
+
 ### Documentation brought up to date (2026-12-28)
 
 - The README shows the app as it is now: editing the storyboard and the cut, own pictures, other languages, titles and hashtags, what each costs and what is not proven yet. It has new screenshots.

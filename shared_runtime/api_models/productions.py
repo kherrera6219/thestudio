@@ -164,6 +164,26 @@ class RetakeOrder(TypedDict, total=False):
     at: str
 
 
+class SoundMoment(TypedDict):
+    at_s: Annotated[float, Field(description="The second of the clip at which it starts.")]
+    sound: str
+    seconds: float
+    level: Annotated[str, Field(description="`soft`, `normal` or `loud`.")]
+
+
+class SoundSpotting(TypedDict):
+    """What the Sound Effects role found in a shot's clip."""
+
+    id: str
+    asset_id: Annotated[str, Field(description="The clip it is about; empty for a still.")]
+    from_s: float
+    to_s: float
+    background: str
+    moments: list[SoundMoment]
+    watched: Annotated[bool, Field(description="False when only the description was known.")]
+    at: str
+
+
 class ShotMetadata(TypedDict, total=False):
     narration: str
     qc: QcReview
@@ -174,6 +194,7 @@ class ShotMetadata(TypedDict, total=False):
     left_out: bool
     route: ShotRoute
     revisions: list[Any]
+    sound_spotting: SoundSpotting
 
 
 class Shot(TypedDict):

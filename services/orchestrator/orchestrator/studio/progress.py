@@ -42,6 +42,7 @@ QC: Final[str] = "studio creative qc"
 COMPARE: Final[str] = "studio compare notes"
 MIX: Final[str] = "studio mix review"
 CUT: Final[str] = "studio director review"
+SPOT: Final[str] = "studio sound spotting"
 NOTES: Final[str] = "studio change plan"
 PICTURE: Final[str] = "image"
 CLIP: Final[str] = "video"
@@ -77,6 +78,7 @@ PARTS: Final[dict[str, tuple[float, str]]] = {
     COMPARE: (60, "comparing notes on the draft"),
     MIX: (60, "listening to the cut"),
     CUT: (60, "screening the cut"),
+    SPOT: (30, "finding the sounds of a shot"),
     NOTES: (60, "working out what your notes change"),
     PICTURE: (30, "making a picture"),
     CLIP: (60, "filming a shot"),

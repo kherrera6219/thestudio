@@ -288,7 +288,13 @@ class NarrationReport(TypedDict, total=False):
 
 class SoundReport(TypedDict, total=False):
     effects_made: int | None
+    effects_timed: Annotated[
+        int | None, Field(description="Those of them that start at a moment seen in the clip.")
+    ]
     effects_existing: int | None
+    shots_watched: Annotated[
+        int | None, Field(description="Clips the Sound Effects role watched in this run.")
+    ]
     score: str | None
     skipped: list[str] | None
     problems: list[Any] | None

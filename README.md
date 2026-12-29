@@ -105,7 +105,7 @@ working on what and about how long it takes.
    limit. If some still don't pass, or most fail at once, the studio stops with a plan: why, what
    changes and what it costs. For each clip you can add notes and keep it, change it, film it new or
    leave it out. You can watch a draft of the unfinished film at any time.
-5. **Sound and edit.** Narration, sound effects and an original score are added, then the cut is
+5. **Sound and edit.** Narration, sound effects timed to the picture and an original score are added, then the cut is
    rendered in the shape each platform needs, with captions.
 6. **Screening.** Watch the cut. Approve it, edit it yourself, or write notes and choose which of the
    resulting changes to pay for.

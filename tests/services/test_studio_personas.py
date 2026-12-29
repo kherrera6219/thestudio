@@ -20,6 +20,7 @@ personas = importlib.import_module("orchestrator.studio.personas")
 producer = importlib.import_module("orchestrator.studio.producer")
 project_guidance = importlib.import_module("orchestrator.studio.project_guidance")
 qc = importlib.import_module("orchestrator.studio.qc")
+spotting = importlib.import_module("orchestrator.studio.spotting")
 roster = importlib.import_module("orchestrator.studio.roster")
 script = importlib.import_module("orchestrator.studio.script")
 shoot = importlib.import_module("orchestrator.studio.shoot")
@@ -148,6 +149,9 @@ def _prompts(brief) -> dict[str, list[str]]:
         "SCRIPT_EDITOR": [script.build_editor_prompt(brief, [], [])],
         "ART_REVIEWER": [art.build_review_prompt(job, brief, mime="image/png", b64="AA")],
         "CREATIVE_QC": [qc.build_review_prompt(brief, {"id": "s1"}, frames=[], references=[])],
+        "SOUND_EFFECTS": [
+            spotting.build_prompt(brief, {"id": "s1"}, start_s=0, end_s=4, frames=[])
+        ],
         "MIX_REVIEWER": [final_review.build_mix_prompt(brief, [], {}, frames=[])],
         "PRODUCER": [
             producer.build_producer_prompt(

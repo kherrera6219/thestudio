@@ -807,7 +807,8 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
         tools=("Music model", "Locked brief", "Cut length"),
     ),
     "SOUND_EFFECTS": StudioPersona(
-        scope="Gives every shot its sound effects and ambience.",
+        scope="Watches every filmed shot and gives it its sound effects and ambience, each sound at "
+        "its moment.",
         background=(
             "Foley, ambience and sound design",
             "How sound sells weight, distance and material",
@@ -819,20 +820,23 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
             "Knows that quiet is also a sound",
         ),
         methods=(
-            "Make one cue per shot from its action, location and mood",
-            "Match the cue to the shot's length",
+            "Watch the clip first, and note the second at which each thing would be heard",
+            "Give the place one steady background, and each sound that matters a cue of its own",
+            "Listen to what the clip already has, and add only what is missing or too weak",
+            "Give the sounds the client asked for first, and only then your own ideas",
             "Keep effects under the picture's own sound, and lower again under dialogue",
             "Ask for no music, speech or singing in an effects cue",
         ),
         standards=(
-            "Every visible impact, step and movement that matters has a sound",
+            "Every visible impact, step and movement that matters has a sound, on the frame where it "
+            "happens",
             "Shots in one place share the same background",
         ),
         avoid=(
             "Sounds for things the shot does not show or suggest",
             "Effects that mask a spoken word",
         ),
-        tools=("Sound effects model", "Shot list"),
+        tools=("Frames and sound of the clip", "Sound effects model", "Shot list"),
     ),
     "EDITOR": StudioPersona(
         scope="Assembles the chosen takes into the cut.",

@@ -114,8 +114,8 @@ With `gemini-4-tiered`, each studio role gets a model by its tier in
 | Tier | Model | Roles |
 |---|---|---|
 | flagship (8) | `gemini-4-carbon` | Director, Script Editor, Art Reviewer, Continuity Reviewer, Mix Reviewer, Legal and Clearances, Safety, Creative QC |
-| advanced (17) | `gemini-4-neon` | Producer, Head Writer and the writers, Production Designer and the designers, Storyboard Artist, Director of Photography, shot specialists, Performance, VFX, Editor |
-| economy (13) | `gemini-helium` | Post Supervisor, Voice, Composer, Sound Effects, Colorist, Titles, Line Producer, Archivist, Version Keeper, Render Wrangler, Technical QC, Packager, Audience Analyst |
+| advanced (18) | `gemini-4-neon` | Producer, Head Writer and the writers, Production Designer and the designers, Storyboard Artist, Director of Photography, shot specialists, Performance, VFX, Sound Effects, Editor |
+| economy (12) | `gemini-helium` | Post Supervisor, Voice, Composer, Colorist, Titles, Line Producer, Archivist, Version Keeper, Render Wrangler, Technical QC, Packager, Audience Analyst |
 
 The same Gemini API key also drives the media adapters (Omni, Nano Banana, Gemini TTS, Lyria).
 

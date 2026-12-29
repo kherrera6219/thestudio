@@ -137,3 +137,50 @@ def test_transitions_that_do_not_fit() -> None:
         timeline.parse_spec(
             {"width": 64, "height": 64, "clips": [{"name": "a", "duration_s": 1, "enter": "x"}]}
         )
+
+
+def _levels(path: Path, step_s: float = 0.02) -> list[float]:
+    """The loudest sample of every ``step_s`` of the sound, from 0 to 1."""
+    raw = _run("-i", str(path), "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-").stdout
+    samples = memoryview(raw[: len(raw) // 2 * 2]).cast("h")
+    size = round(8000 * step_s)
+    return [
+        max(abs(v) for v in samples[i : i + size]) / 32768
+        for i in range(0, len(samples) - size, size)
+    ]
+
+
+def test_a_timed_effect_lands_on_its_moment_and_a_background_ends_with_its_shot(
+    inputs, tmp_path
+) -> None:
+    # As a sound model may send it: most of a second of silence, then the hit.
+    _run(
+        *("-f", "lavfi", "-i", "sine=frequency=1000:duration=0.3"),
+        *("-af", "adelay=800,volume=12dB", str(inputs / "hit.wav")),
+    ).check_returncode()
+    _run(
+        *("-f", "lavfi", "-i", "sine=frequency=300:duration=3", str(inputs / "wind.wav")),
+    ).check_returncode()
+    _run(
+        *("-f", "lavfi", "-i", f"color=c=red:s=160x90:r={FPS}", "-t", "4"),
+        *("-pix_fmt", "yuv420p", str(inputs / "mute.mp4")),
+    ).check_returncode()
+    clips = [{"name": "mute.mp4", "duration_s": 4}]
+    out = tmp_path / "hit.mp4"
+    _render(inputs, out, clips, voice=[{"name": "hit.wav", "start_s": 2.4, "skip_silence": True}])
+    heard = [n * 0.02 for n, level in enumerate(_levels(out)) if level > 0.1]
+    assert heard[0] == pytest.approx(2.4, abs=0.05) and heard[-1] < 2.8
+
+    _render(inputs, out, clips, voice=[{"name": "wind.wav", "start_s": 0.5, "length_s": 1.5}])
+    heard = [n * 0.02 for n, level in enumerate(_levels(out)) if level > 0.05]
+    assert heard[0] == pytest.approx(0.5, abs=0.05) and 1.7 < heard[-1] <= 2.03
+
+
+def test_an_effect_that_is_all_silence_does_not_break_the_render(inputs, tmp_path) -> None:
+    _run(
+        *("-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "1", str(inputs / "none.wav")),
+    ).check_returncode()
+    clips = [{"name": "red.mp4", "duration_s": 2}]
+    voice = [{"name": "none.wav", "start_s": 1, "skip_silence": True}]
+    spec = _render(inputs, tmp_path / "none.mp4", clips, voice=voice)
+    assert spec.duration_s == 2 and len(_levels(tmp_path / "none.mp4")) >= 95

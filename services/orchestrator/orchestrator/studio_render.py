@@ -32,7 +32,7 @@ from . import (
     work_pools,
 )
 from . import storage_productions as sp
-from .studio import activity, art, edit, episode, feature, progress, provenance
+from .studio import activity, art, edit, episode, feature, progress, provenance, sound, spotting
 from .studio import shoot as shoot_rules
 from .studio import timeline as timeline_rules
 from .studio.brief import ProductionBrief, normalize_brief
@@ -60,18 +60,51 @@ def _audio_beds(
         default=None,
     )
     shots = {i.shot_id for i in cut.items}
-    # The newest voice line and the newest sound effect of each shot in the cut.
-    latest: dict[tuple[str, str], dict[str, Any]] = {}
+    # The newest voice line of each shot in the cut.
+    latest: dict[str, dict[str, Any]] = {}
+    effects: dict[str, list[dict[str, Any]]] = {}
     for asset in real:
         meta = asset.get("metadata") or {}
         if meta.get("dropped") or meta.get("language"):
             continue  # a line the user's notes removed, or one in another language
-        if asset.get("kind") in {"voice", "sfx"} and asset.get("shot_id") in shots:
-            slot = (str(asset["kind"]), str(asset["shot_id"]))
-            current = latest.get(slot)
+        if asset.get("shot_id") not in shots:
+            continue
+        sid = str(asset["shot_id"])
+        if asset.get("kind") == "sfx":
+            effects.setdefault(sid, []).append(asset)
+        elif asset.get("kind") == "voice":
+            current = latest.get(sid)
             if current is None or str(asset.get("created_at")) > str(current.get("created_at")):
-                latest[slot] = asset
-    return music, list(latest.values())
+                latest[sid] = asset
+    by_id = {str(a["asset_id"]): a for a in assets}
+    heard = [e for i in cut.items for e in _effects_of(i, effects.get(i.shot_id, []), by_id)]
+    return music, [*latest.values(), *heard]
+
+
+def _effects_of(
+    item: edit.CutItem, made: list[dict[str, Any]], by_id: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The effects of one shot: those of its newest spotting, each cue once.
+
+    A timed sound belongs to the clip it was found in, so it goes when another take plays.
+    """
+
+    def meta(asset: dict[str, Any]) -> dict[str, Any]:
+        return asset.get("metadata") or {}
+
+    made = sorted(made, key=lambda a: str(a.get("created_at") or ""))
+    if not made:
+        return []
+    newest = str(meta(made[-1]).get("spotting") or "")
+    clips = spotting.versions(by_id.get(item.asset_id) or {"asset_id": item.asset_id}, by_id)
+    cues = {
+        sound.cue_key(meta(asset)): asset
+        for asset in made
+        if str(meta(asset).get("spotting") or "") == newest
+        and (meta(asset).get("cue") != spotting.MOMENT or meta(asset).get("clip_asset_id") in clips)
+        and edit.is_heard(item, asset)
+    }
+    return list(cues.values())
 
 
 async def _render_to_file(

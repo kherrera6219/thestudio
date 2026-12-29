@@ -383,8 +383,10 @@
       "sound": {
        "effects_existing": "number",
        "effects_made": "number",
+       "effects_timed": "number",
        "problems": [],
        "score": "string",
+       "shots_watched": "number",
        "skipped": []
       },
       "status": "string"
@@ -613,8 +615,10 @@
      "sound": {
       "effects_existing": "number",
       "effects_made": "number",
+      "effects_timed": "number",
       "problems": [],
       "score": "string",
+      "shots_watched": "number",
       "skipped": [],
       "spent_usd": "number"
      },

@@ -190,7 +190,8 @@ def test_an_idea_becomes_a_delivered_film(studio, db, monkeypatch, tmp_path) -> 
     assert run["status"] == "in_review", run
     assert run["shoot"]["shots_generated"] == 3 and run["shoot"]["references_made"] == 2
     assert run["qc"]["counts"]["pass"] == 3 and run["qc"]["redos"] == {}
-    assert run["narration"]["lines_made"] == 1 and run["sound"]["effects_made"] == 3
+    assert run["narration"]["lines_made"] == 1 and run["sound"]["effects_made"] == 6
+    assert run["sound"]["effects_timed"] == run["sound"]["shots_watched"] == 3
     assert run["sound"]["score"] == "made" and run["final_review"]["status"] == "reviewed"
 
     assets = studio.get("assets")["assets"]

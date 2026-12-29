@@ -320,7 +320,7 @@ class _Studio:
         self.specs: list[dict] = []
 
     async def keyframes(self, payload):
-        assert payload["data"] and payload["count"] in (1, 3, 5, 8, 12)
+        assert payload["data"] and (payload["count"] in (1, 3, 5, 8, 12) or payload["at_s"])
         return {
             "frames": [{"at_s": 1.0, "mime_type": "image/jpeg", "b64": "AAAA"}],
             "measurements": {"has_audio": True},

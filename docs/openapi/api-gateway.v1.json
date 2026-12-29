@@ -9615,6 +9615,9 @@
           },
           "route": {
             "$ref": "#/components/schemas/ShotRoute"
+          },
+          "sound_spotting": {
+            "$ref": "#/components/schemas/SoundSpotting"
           }
         },
         "title": "ShotMetadata",
@@ -9717,6 +9720,36 @@
         "title": "ShotRoute",
         "type": "object"
       },
+      "SoundMoment": {
+        "properties": {
+          "at_s": {
+            "description": "The second of the clip at which it starts.",
+            "title": "At S",
+            "type": "number"
+          },
+          "level": {
+            "description": "`soft`, `normal` or `loud`.",
+            "title": "Level",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "sound": {
+            "title": "Sound",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at_s",
+          "sound",
+          "seconds",
+          "level"
+        ],
+        "title": "SoundMoment",
+        "type": "object"
+      },
       "SoundReport": {
         "properties": {
           "effects_existing": {
@@ -9741,6 +9774,18 @@
             ],
             "title": "Effects Made"
           },
+          "effects_timed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Those of them that start at a moment seen in the clip.",
+            "title": "Effects Timed"
+          },
           "problems": {
             "anyOf": [
               {
@@ -9764,6 +9809,18 @@
             ],
             "title": "Score"
           },
+          "shots_watched": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Clips the Sound Effects role watched in this run.",
+            "title": "Shots Watched"
+          },
           "skipped": {
             "anyOf": [
               {
@@ -9784,6 +9841,60 @@
           }
         },
         "title": "SoundReport",
+        "type": "object"
+      },
+      "SoundSpotting": {
+        "description": "What the Sound Effects role found in a shot's clip.",
+        "properties": {
+          "asset_id": {
+            "description": "The clip it is about; empty for a still.",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "background": {
+            "title": "Background",
+            "type": "string"
+          },
+          "from_s": {
+            "title": "From S",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "moments": {
+            "items": {
+              "$ref": "#/components/schemas/SoundMoment"
+            },
+            "title": "Moments",
+            "type": "array"
+          },
+          "to_s": {
+            "title": "To S",
+            "type": "number"
+          },
+          "watched": {
+            "description": "False when only the description was known.",
+            "title": "Watched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "from_s",
+          "to_s",
+          "background",
+          "moments",
+          "watched",
+          "at"
+        ],
+        "title": "SoundSpotting",
         "type": "object"
       },
       "Spend": {

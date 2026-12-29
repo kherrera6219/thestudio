@@ -487,7 +487,6 @@ _ECONOMY: Final[frozenset[str]] = frozenset(
         "STUDIO-21-POST-SUPERVISOR",
         "STUDIO-23-VOICE",
         "STUDIO-24-COMPOSER",
-        "STUDIO-25-SOUND-EFFECTS",
         "STUDIO-27-COLORIST",
         "STUDIO-28-TITLES",
         "STUDIO-29-LINE-PRODUCER",
@@ -597,6 +596,7 @@ _MODEL_ROLES: Final[frozenset[str]] = frozenset(
         "LEGAL",
         "CREATIVE_QC",
         "AUDIENCE",
+        "SOUND_EFFECTS",
     }
 )
 _SHARED_ROLES: Final[dict[str, str]] = {

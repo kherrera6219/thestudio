@@ -104,7 +104,10 @@ async def fix_plan(
     # reviewers watch the whole draft together as soon as one does.
     reviews = cost.DRAFT_REVIEW_USD if shots and rates.llm_flat else 0.0
     stay = [s for scene in plan for s in scene.get("shots") or [] if not rules.left_out(s)]
-    after = 0.0 if any(a["kind"] == "master" for a in assets) else cost.finishing_cost(stay, rates)
+    # The effects of the shots listed here are in their own prices.
+    quiet = max(0, len(stay) - len(shots)) if pricer.effects(1.0) else 0
+    cut_before = any(a["kind"] == "master" for a in assets)
+    after = 0.0 if cut_before else cost.finishing_cost(stay, rates, sounds=quiet)
     total = round(sum(float(s["usd"]) for s in shots) + reviews + after, 2)
     budget = await asyncio.to_thread(
         functools.partial(storage_spend.production_budget, settings, production_id)

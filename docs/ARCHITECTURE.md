@@ -170,7 +170,7 @@ network.
 | `shoot.py` | Job planning for the shoot, references, redo budget |
 | `routing.py` | Which video model gets which shot (`STUDIO_VIDEO_ROUTES`), alternate takes (`STUDIO_COMPARE_TAKES`) |
 | `qc.py` | Creative QC scoring and redo decisions |
-| `narration.py`, `sound.py` | Narration and the sound pass (effects and score) |
+| `narration.py`, `sound.py`, `spotting.py` | Narration, the sound pass (effects and score), and which sounds a clip needs at which second |
 | `edit.py` | The cut: shot order, timing, audio beds |
 | `episode.py`, `feature.py` | Chapters, cutdowns, thumbnail rules; acts, act masters, trailer, act screening |
 | `bible.py` | Story and style bible, reference search across a series |
@@ -227,7 +227,7 @@ review, brief lock), `studio_direction.py` (creative plan, fact check), `studio_
      the reviewers watch as a whole (`studio_dailies.py`). When a run stops on rejected clips,
      `POST .../fix-plan` prices what carrying on would film (`studio_fix_plan.py`), and the client
      can decide clip by clip (`studio_clip_choice.py`).
-   - **Narration and sound:** voice lines, effects and a score.
+   - **Narration and sound:** voice lines, effects placed where the clip shows them, and a score.
    - **Thumbnail** (episodes) and **render:** the render worker makes the masters, which
      are stored in the object store and recorded in `production_assets`.
    The run report is at `GET .../produce`. `POST .../stop` ends the run: nothing new starts,

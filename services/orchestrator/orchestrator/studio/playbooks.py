@@ -43,7 +43,7 @@ CORE_SECTIONS: Final[dict[str, frozenset[str]]] = {
     "Shots": frozenset(
         {"DIRECTOR", "HEAD_WRITER", "PRODUCTION_DESIGNER", "ART_REVIEWER", "CREATIVE_QC"}
     ),
-    "Words and sound": frozenset({"HEAD_WRITER", "SCRIPT_EDITOR", "MIX_REVIEWER"}),
+    "Words and sound": frozenset({"HEAD_WRITER", "SCRIPT_EDITOR", "MIX_REVIEWER", "SOUND_EFFECTS"}),
     "What good looks like": READERS - {"DP"},
 }
 

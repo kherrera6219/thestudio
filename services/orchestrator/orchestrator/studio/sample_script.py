@@ -268,6 +268,16 @@ def _creative_qc(_prompt: str) -> dict[str, Any]:
     return {"scores": scores, "issues": [], "fix": "", "verdict": "pass"}
 
 
+def _sound_spotting(prompt: str) -> dict[str, Any]:
+    """A background, and one sound half a second into the clip."""
+    shot = re.search(r"^Shot (\S+):", prompt, re.MULTILINE)
+    where = f"shot {shot[1]}" if shot else "a shot"
+    return {
+        "background": f"the quiet room of {where}",
+        "moments": [{"at_s": 0.5, "sound": f"the tone of {where}", "seconds": 0.5}],
+    }
+
+
 def _compare_notes(_prompt: str) -> dict[str, Any]:
     """The reviewers agree with each other, so their own fixes stand."""
     return {
@@ -358,6 +368,7 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio translation": ("STUDIO-28-TITLES", _translation),
     "studio creative qc": ("STUDIO-36-CREATIVE-QC", _creative_qc),
     "studio compare notes": ("STUDIO-36-CREATIVE-QC", _compare_notes),
+    "studio sound spotting": ("STUDIO-25-SOUND-EFFECTS", _sound_spotting),
     "studio mix review": ("STUDIO-22-MIX-REVIEWER", _mix_review),
     "studio director review": ("STUDIO-02-DIRECTOR", _final_review),
     "studio change plan": ("STUDIO-02-DIRECTOR", _change_plan),

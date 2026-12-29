@@ -17,6 +17,10 @@ sys.path.insert(0, str(ROOT / "services" / "orchestrator"))
 sys.path.insert(0, str(ROOT / "tests" / "services"))
 
 sound = importlib.import_module("orchestrator.studio.sound")
+spotting = importlib.import_module("orchestrator.studio.spotting")
+llm = importlib.import_module("orchestrator.llm_delegation")
+render_client = importlib.import_module("orchestrator.render_client")
+storage_shots = importlib.import_module("orchestrator.storage_shots")
 edit = importlib.import_module("orchestrator.studio.edit")
 brief_mod = importlib.import_module("orchestrator.studio.brief")
 mp = importlib.import_module("orchestrator.studio.media_providers")
@@ -52,34 +56,163 @@ def _brief(**overrides):
 # ---------------------------------------------------------------------------
 
 
-def test_effect_jobs_and_prompts() -> None:
+def _shot(**fields):
+    return {"id": "s0", "description": "Pip catches the ball", "duration_s": 4, **fields}
+
+
+def _jobs(shot, spotted, **kwargs):
+    seconds = kwargs.pop("seconds", 4.0)
+    return sound.effect_jobs(shot, _brief(), spotted, seconds=seconds, marks={}, **kwargs)
+
+
+def test_a_shot_nobody_watched_gets_one_effect_from_its_text() -> None:
     plan = [
         {
             "shots": [
-                {
-                    "id": "s0",
-                    "description": "Pip sails",
-                    "location": "flooded street",
-                    "duration_s": 6,
-                    "dialogue": "Home.",
-                },
-                {"id": "s1", "description": "storm", "duration_s": 45},
-                {"id": "s2", "description": "gone", "duration_s": 4, "status": "rejected"},
-                {"id": "s3", "description": "blink", "duration_s": 0.2},
-                {"id": "s4", "description": "done", "duration_s": 3},
+                _shot(),
+                _shot(id="s1", status="rejected"),
+                _shot(id="s2", duration_s=0.2),
+                _shot(id="s3", metadata={"left_out": True}),
             ]
         }
     ]
-    jobs = sound.effect_jobs(plan, _brief(), have={"s4"})
-    assert [(j.shot_id, j.duration_s, j.gain_db) for j in jobs] == [
-        ("s0", 6.0, sound.SFX_UNDER_DIALOGUE_GAIN_DB),
-        ("s1", 30.0, sound.SFX_GAIN_DB),
-    ]
-    assert "Setting: flooded street." in jobs[0].prompt and "Mood: hopeful." in jobs[0].prompt
-    assert "No music, no speech" in jobs[1].prompt and "Setting" not in jobs[1].prompt
+    assert [s["id"] for s in sound.shots_with_sound(plan)] == ["s0"]
+    unseen = spotting.Spotting("")
+    spoken = _shot(location="flooded street", dialogue="Home.")
+    (job,) = _jobs(spoken, unseen, seconds=45)
+    assert (job.duration_s, job.gain_db) == (30.0, sound.SFX_UNDER_DIALOGUE_GAIN_DB)
+    assert "Setting: flooded street." in job.prompt and "Mood: hopeful." in job.prompt
+    (noted,) = _jobs(_shot(metadata={"sound_notes": "a deep thump"}), unseen)
+    assert "To be heard: a deep thump." in noted.prompt and "No music, no speech" in noted.prompt
+    assert noted.gain_db == sound.SFX_GAIN_DB and "Setting" not in noted.prompt
+    assert _jobs(_shot(), unseen, have=[("effects", 0.0)]) == []
+
+
+def test_the_score_follows_the_brief_and_the_storyboard() -> None:
     assert "No vocals, no lyrics" in sound.score_prompt(_brief())
     assert "Mood: warm" in sound.score_prompt(_brief(tone=""))
     assert sound.score_seconds(5) == 15 and sound.score_seconds(1800) == 180
+    shots = [
+        _shot(metadata={"music_notes": note, "left_out": out})
+        for note, out in (("quiet", False), ("quiet", False), ("no", True), ("drums", False))
+    ]
+    notes = sound.music_notes([{"shots": shots}])
+    assert notes == "quiet; drums"
+    assert "In the order of the film: quiet; drums." in sound.score_prompt(_brief(), "", notes)
+
+
+CATCH = {
+    "background": " a windy  field ",
+    "moments": [
+        {"at_s": 2.4, "sound": "leather thump", "seconds": 0.1, "level": "LOUD"},
+        {"at_s": 0.5, "sound": "footsteps", "seconds": 20, "level": "huge"},
+        {"at_s": 9, "sound": "after the end"},
+        {"at_s": "soon", "sound": "no time"},
+        {"at_s": 1, "sound": ""},
+        "noise",
+    ],
+}
+
+
+def test_the_answer_of_the_sound_effects_role() -> None:
+    spotted = spotting.parse(CATCH, start_s=0, end_s=4)
+    assert spotted.background == "a windy field" and spotted.watched
+    assert [(m.at_s, m.sound, m.seconds, m.level) for m in spotted.moments] == [
+        (0.5, "footsteps", 6.0, "normal"),
+        (2.4, "leather thump", 0.5, "loud"),
+    ]
+    # With room for one, the one named first stays.
+    assert spotting.parse(CATCH, start_s=0, end_s=4, most=1).moments[0].sound == "leather thump"
+    assert spotting.from_dict(json.loads(json.dumps(spotted.to_dict()))) == spotted
+    for unusable in (None, "text", {"background": "wind"}, []):
+        assert spotting.parse(unusable, start_s=0, end_s=4) is None
+    # Nothing to add is an answer too.
+    assert _jobs(_shot(), spotting.parse({"moments": []}, start_s=0, end_s=4)) == []
+
+    jobs = _jobs(_shot(), spotted)
+    assert [(j.key, j.gain_db, j.duration_s) for j in jobs] == [
+        (("effects", 0.0), -8.0, 4.0),
+        (("moment", 0.5), -8.0, 6.0),
+        (("moment", 2.4), -4.0, 0.5),
+    ]
+    assert "a windy field" in jobs[0].prompt and jobs[2].prompt.startswith("leather thump.")
+    quieter = _jobs(_shot(dialogue="Mine!"), spotted, have=[("moment", 0.5)])
+    assert [j.gain_db for j in quieter] == [-16.0, -12.0]
+
+
+def test_what_the_sound_effects_role_is_shown() -> None:
+    assert spotting.frame_times(1, 3) == [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75]
+    assert len(spotting.frame_times(0, 15)) == 16 and spotting.frame_times(2, 2) == [2]
+    assert [spotting.moments_each(n) for n in (0, 6, 100, 300)] == [4, 4, 2, 0]
+    shot = _shot(location="field", narration="He has it.", metadata={"sound_notes": "a gulp"})
+    frames = [{"at_s": 0.25, "b64": "AAAA"}]
+    ask = {"start_s": 0, "end_s": 4, "frames": frames}
+    prompt = spotting.build_prompt(_brief(), shot, **ask, audio_b64="BBBB")
+    assert "Frame at 0.25s: [data:image/jpeg;base64,AAAA]" in prompt
+    assert "[data:audio/mpeg;base64,BBBB]" in prompt and "leave out what it" in prompt
+    assert "they go before your own choice: a gulp." in prompt and "He has it." in prompt
+    assert "can't hear" in spotting.build_prompt(_brief(), shot, **ask)
+
+
+def test_a_saved_spotting_holds_while_the_same_clip_is_shown() -> None:
+    saved = {"id": "x", "asset_id": "a1", "from_s": 0.0, "to_s": 4.0}
+    assert spotting.still_fits(saved, ["a1"], 1.0, 4.1)
+    assert not spotting.still_fits(saved, ["a1"], 0.0, 5.0)
+    assert not spotting.still_fits(saved, ["a2"], 0.0, 4.0)
+    assert not spotting.still_fits(None, ["a1"], 0.0, 4.0)
+    assert not spotting.still_fits({"asset_id": "a1"}, ["a1"], 0.0, 4.0)
+    repaired = {"asset_id": "a2", "metadata": {"repair_of": "a1"}}
+    first = {"asset_id": "a1", "metadata": {"repair_of": "a2"}}  # a circle must end
+    assert spotting.versions(repaired, {"a1": first, "a2": repaired}) == ["a2", "a1"]
+
+
+def _effect(name: str, cue: str, spot: str, at: float = 0.0, clip: str = "a0", made: str = "1"):
+    return {
+        "asset_id": name,
+        "uri": f"s3://b/{name}.mp3",
+        "shot_id": "s0",
+        "kind": "sfx",
+        "created_at": made,
+        "metadata": {"cue": cue, "spotting": spot, "at_s": at, "clip_asset_id": clip},
+    }
+
+
+def test_timed_sounds_follow_their_picture() -> None:
+    made = [
+        _effect("old", "effects", ""),
+        _effect("bed", "effects", "p", made="2"),
+        _effect("step", "moment", "p", 0.5, made="2"),
+        _effect("catch", "moment", "p", 2.4, made="2"),
+    ]
+
+    def heard(item):
+        cut = edit.Cut(items=[edit.CutItem("x", "z", "s3://b/z.mp4", 2.0), item])
+        _music, cues = render._audio_beds(made, cut)
+        spec = edit.render_spec(
+            cut, platform_specs.get_platform_spec("youtube"), cues=[], voice=made
+        )
+        # What the film is made of and what is mixed are the same, but for replaced effects.
+        assert {c["name"] for c in spec["voice"]} - {"old.mp3"} == {
+            f"{c['asset_id']}.mp3" for c in cues
+        } or item.asset_id != "a0"
+        return cues, {c["name"]: c for c in spec["voice"]}
+
+    cues, spec = heard(edit.CutItem("s0", "a0", "s3://b/a0.mp4", 4.0))
+    assert [c["asset_id"] for c in cues] == ["bed", "step", "catch"]
+    assert spec["bed.mp3"] == {
+        "name": "bed.mp3",
+        "start_s": 2.0,
+        "gain_db": -8.0,
+        "length_s": 4.0,
+    }
+    assert spec["catch.mp3"]["start_s"] == 4.4 and spec["catch.mp3"]["skip_silence"] is True
+    # Trimmed by a second at the front: the catch moves with its picture, the step is gone.
+    cues, spec = heard(edit.CutItem("s0", "a0", "s3://b/a0.mp4", 3.0, in_s=1.0))
+    assert [c["asset_id"] for c in cues] == ["bed", "catch"]
+    assert spec["catch.mp3"]["start_s"] == 3.4 and "step.mp3" not in spec
+    # Another take moves differently, so only the background stays.
+    cues, _spec = heard(edit.CutItem("s0", "a9", "s3://b/a9.mp4", 4.0))
+    assert [c["asset_id"] for c in cues] == ["bed"]
 
 
 def test_render_spec_mixes_effects_under_the_picture() -> None:
@@ -342,3 +475,108 @@ def test_sound_pass_never_stops_the_production(db, storage, legal_clear, monkeyp
         studio_sound.run_sound(None, capped, {}, registry=_registry(_Provider(cost=0.5)))
     )
     assert any(p["reason"] == "cap" for p in tight["problems"])
+
+
+class _Watched:
+    """A render worker that shows a clip, and a role that hears a catch in it."""
+
+    def __init__(self, answer=CATCH):
+        self.answer = answer
+        self.asked: list[dict] = []
+        self.prompts: list[str] = []
+
+    async def keyframes(self, payload):
+        self.asked.append(payload)
+        return {"frames": [{"at_s": 0.0, "b64": "AAAA"}], "audio_b64": "BBBB"}
+
+    async def model(self, **kwargs):
+        if kwargs["agent_id"] == studio_sound.SOUND_AGENT_ID:
+            self.prompts.append(kwargs["prompt"])
+            return self.answer, "gemini", "g", "r"
+        return {"flags": []}, "gemini", "g", "r"
+
+
+def _clip(pid: str, storage, sid: str = "s1", **metadata) -> str:
+    storage[f"productions/{pid}/{sid}.mp4"] = b"clip"
+    asset = storage_assets.record_asset(
+        None,
+        pid,
+        kind="video",
+        role="clip",
+        uri=f"s3://studio/productions/{pid}/{sid}.mp4",
+        shot_plan_id=sid,
+        duration_s=6.0,
+        metadata=metadata,
+    )
+    return asset["asset_id"]
+
+
+def _sound(pid: str, watched, provider=None):
+    provider = provider or _Provider(cost=0.01)
+    return asyncio.run(
+        studio_sound.run_sound(None, pid, {}, registry=_registry(provider), client=watched)
+    )
+
+
+def _effects(pid: str, sid: str) -> list[dict]:
+    return [a for a in storage_assets.list_assets(None, pid, kind="sfx") if a["shot_id"] == sid]
+
+
+def test_the_clip_is_watched_once_and_every_sound_made_once(db, storage, monkeypatch) -> None:
+    monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
+    watched = _Watched()
+    monkeypatch.setattr(llm, "_call_with_agent_system", watched.model)
+    pid = _locked(db)
+    clip = _clip(pid, storage)
+    report = _sound(pid, watched, _Provider(always_fail=["leather thump"], cost=0.01))
+    # Three shots without a clip get one effect each; the filmed one a background and a step.
+    assert report["effects_made"] == 5 and report["effects_timed"] == 1, report
+    assert report["shots_watched"] == 1 and [p["reason"] for p in report["problems"]] == ["failed"]
+    assert len(watched.asked[0]["at_s"]) == 16 and watched.asked[0]["audio"]
+    kept = next(s for s in storage_shots.get_shot_plan(None, pid)[0]["shots"] if s["id"] == "s1")[
+        "metadata"
+    ]["sound_spotting"]
+    assert kept["asset_id"] == clip and [m["at_s"] for m in kept["moments"]] == [0.5, 2.4]
+
+    # Carrying on makes only the sound that is missing, without watching again.
+    again = _sound(pid, watched)
+    assert (again["effects_made"], again["effects_timed"], again["shots_watched"]) == (1, 1, 0)
+    assert again["effects_existing"] == 3 and len(watched.prompts) == 1
+    assert _sound(pid, watched)["effects_existing"] == 4
+    assert len(_effects(pid, "s1")) == 3
+
+    # A repaired clip moves the same way; a new take is watched anew.
+    _clip(pid, storage, repair_of=clip)
+    assert _sound(pid, watched)["shots_watched"] == 0
+    _clip(pid, storage)
+    assert _sound(pid, watched)["shots_watched"] == 1 and len(_effects(pid, "s1")) == 6
+
+
+@pytest.mark.parametrize("trouble", ["worker", "answer", "file", "money"])
+def test_a_clip_that_cannot_be_watched_gets_a_plain_effect(
+    db, storage, monkeypatch, trouble
+) -> None:
+    monkeypatch.delenv(spend.MONTHLY_CAP_ENV, raising=False)
+    watched = _Watched(None if trouble == "answer" else CATCH)
+    monkeypatch.setattr(llm, "_call_with_agent_system", watched.model)
+    pid = _locked(db)
+    _clip(pid, storage)
+    if trouble == "file":
+        storage.clear()
+    if trouble == "worker":
+
+        async def down(_payload):
+            raise render_client.RenderFailed("no picture")
+
+        watched.keyframes = down
+    if trouble == "money":
+
+        async def refused(*_args, **_kwargs):
+            raise spend.SpendRefused("nothing left", scope="production")
+
+        monkeypatch.setattr(studio_sound, "_watch", refused)
+    report = _sound(pid, watched)
+    assert report["effects_made"] == 4 and report["effects_timed"] == 0, report
+    assert report["shots_watched"] == 0 and report["problems"] == []
+    (effect,) = _effects(pid, "s1")
+    assert effect["metadata"]["cue"] == "effects"

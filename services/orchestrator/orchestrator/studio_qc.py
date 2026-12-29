@@ -536,10 +536,20 @@ async def _run_steps(
     if voice_report.get("status") != "complete":
         # A narrated shot without its line: a person decides before the render.
         return "needs_decision"
-    sound_report = await studio_sound.run_sound(settings, production_id, vault, registry=registry)
+    sound_report = await studio_sound.run_sound(
+        settings, production_id, vault, registry=registry, client=client
+    )
     steps["sound"] = {
         k: sound_report.get(k)
-        for k in ("effects_made", "effects_existing", "score", "skipped", "problems")
+        for k in (
+            "effects_made",
+            "effects_timed",
+            "effects_existing",
+            "shots_watched",
+            "score",
+            "skipped",
+            "problems",
+        )
     }
     production = await asyncio.to_thread(sp.get_production, settings, production_id)
     if production is None:

@@ -5050,6 +5050,7 @@ export interface components {
             /** Revisions */
             revisions?: unknown[];
             route?: components["schemas"]["ShotRoute"];
+            sound_spotting?: components["schemas"]["SoundSpotting"];
         };
         /** ShotPlanStored */
         ShotPlanStored: {
@@ -5093,20 +5094,75 @@ export interface components {
             /** Specialist Id */
             specialist_id?: string;
         };
+        /** SoundMoment */
+        SoundMoment: {
+            /**
+             * At S
+             * @description The second of the clip at which it starts.
+             */
+            at_s: number;
+            /**
+             * Level
+             * @description `soft`, `normal` or `loud`.
+             */
+            level: string;
+            /** Seconds */
+            seconds: number;
+            /** Sound */
+            sound: string;
+        };
         /** SoundReport */
         SoundReport: {
             /** Effects Existing */
             effects_existing?: number | null;
             /** Effects Made */
             effects_made?: number | null;
+            /**
+             * Effects Timed
+             * @description Those of them that start at a moment seen in the clip.
+             */
+            effects_timed?: number | null;
             /** Problems */
             problems?: unknown[] | null;
             /** Score */
             score?: string | null;
+            /**
+             * Shots Watched
+             * @description Clips the Sound Effects role watched in this run.
+             */
+            shots_watched?: number | null;
             /** Skipped */
             skipped?: string[] | null;
             /** Spent Usd */
             spent_usd?: number;
+        };
+        /**
+         * SoundSpotting
+         * @description What the Sound Effects role found in a shot's clip.
+         */
+        SoundSpotting: {
+            /**
+             * Asset Id
+             * @description The clip it is about; empty for a still.
+             */
+            asset_id: string;
+            /** At */
+            at: string;
+            /** Background */
+            background: string;
+            /** From S */
+            from_s: number;
+            /** Id */
+            id: string;
+            /** Moments */
+            moments: components["schemas"]["SoundMoment"][];
+            /** To S */
+            to_s: number;
+            /**
+             * Watched
+             * @description False when only the description was known.
+             */
+            watched: boolean;
         };
         /**
          * Spend

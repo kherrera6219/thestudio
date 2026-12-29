@@ -28,7 +28,7 @@ class Rates:
     music_per_item: float = 0.0  # Lyria bills each piece, however long
     llm_flat: float = 0.0  # planning, writing and the final reviews
     llm_per_shot: float = 0.0  # Legal reads every prompt; most prompts belong to a shot
-    sfx_per_item: float = 0.0
+    sfx_per_item: float = 0.0  # one shot: watching its clip, and making what is heard in it
     sfx_per_second: float = 0.0  # the effects provider's reservation rate
     qc_per_second: float = 0.0  # a multimodal model watching the footage
     retake_factor: float = 1.5  # expected takes per shot, including rejected ones
@@ -130,14 +130,19 @@ def estimate_from_runtime(
     )
 
 
-def finishing_cost(shots: list[dict[str, Any]], rates: Rates) -> float:
-    """What is still to pay once every clip is good: narration, music and the last reviews."""
+def finishing_cost(shots: list[dict[str, Any]], rates: Rates, *, sounds: int = 0) -> float:
+    """What is still to pay once every clip is good: narration, music, the last reviews, and
+    the effects of ``sounds`` shots."""
     if not shots or rates == Rates():
         return 0.0
     runtime = sum(float(s.get("duration_s") or 0) for s in shots)
     spoken = sum(float(s.get("duration_s") or 0) for s in shots if s.get("narration"))
     return round(
-        spoken * rates.voice_per_second + _music_cost(runtime, rates) + FINAL_REVIEW_USD, 2
+        spoken * rates.voice_per_second
+        + _music_cost(runtime, rates)
+        + sounds * rates.sfx_per_item
+        + FINAL_REVIEW_USD,
+        2,
     )
 
 
