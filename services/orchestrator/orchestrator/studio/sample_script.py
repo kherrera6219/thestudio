@@ -347,6 +347,28 @@ def _translation(prompt: str) -> dict[str, Any]:
     return {"lines": [{"id": x["id"], "text": f"[{x['text']}]"} for x in lines]}
 
 
+def _panels(prompt: str) -> dict[str, Any]:
+    shots = json.loads(prompt.split("SHOTS: ", 1)[1].split("\n", 1)[0])
+    return {
+        "shots": [
+            {
+                "id": shot["id"],
+                "panels": [
+                    f"It starts: {shot['description'][:200]}",
+                    *["It goes on in the middle of the picture"] * (shot["usual_panels"] - 2),
+                    "It is over and leads to what comes next",
+                ],
+                "voice": "Pip: bright and calm" if shot.get("dialogue") else "",
+                "sound": "Water and a light wind",
+                "music": "A quiet tone",
+                "setting": "A plain harbor wall and calm water",
+                "setting_matters": number == 0,
+            }
+            for number, shot in enumerate(shots)
+        ]
+    }
+
+
 SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio producer intake": ("STUDIO-01-PRODUCER", _producer),
     "studio rights review": ("STUDIO-30-LEGAL", _legal),
@@ -366,6 +388,7 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio script writing": ("STUDIO-03-HEAD-WRITER", _writer),
     "studio episode outline": ("STUDIO-03-HEAD-WRITER", _outline),
     "studio feature outline": ("STUDIO-03-HEAD-WRITER", _act_outline),
+    "studio shot panels": ("STUDIO-13-STORYBOARD", _panels),
     "studio script review": ("STUDIO-04-SCRIPT-EDITOR", _script_review),
     "studio prompt rewrite": ("STUDIO-14-DP", _rewrite),
     "studio art review": ("STUDIO-10-ART-REVIEWER", _art_review),

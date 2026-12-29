@@ -1,8 +1,8 @@
 # Architecture — theStudio
 
 Document number: TS-2.01
-Document version: 2.19
-Last updated: 2026-12-28
+Document version: 2.20
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Developers, maintainers, operators, and AI coding agents
 
@@ -166,6 +166,7 @@ network.
 | `rights.py` | Legal and Clearances: phrase screen, model review bound to a digest of the text, lock blockers |
 | `cost.py` | Rates (`STUDIO_RATES_JSON`), runtime and shot-list estimates, the budget gate |
 | `script.py` | Script drafting and review rules, runtime fitting, storyboard prompts, narration lines |
+| `comic.py` | Each shot as comic panels with its notes: prompts, pages, and what the clip and Creative QC are told |
 | `shots.py` | Scenes and shots, and their length against the brief |
 | `shoot.py` | Job planning for the shoot, references, redo budget |
 | `routing.py` | Which video model gets which shot (`STUDIO_VIDEO_ROUTES`), alternate takes (`STUDIO_COMPARE_TAKES`) |

@@ -3,28 +3,34 @@
 import { useState } from "react";
 
 import { Panel } from "../../../components/panel";
-import { SystemMessage } from "../../../components/status";
 import {
   drawStudioStoryboard,
-  editStudioShot,
-  errorWords,
   studioAssetUrl,
   type StudioFrame,
   type StudioProductionDetail,
   type StudioShot,
-  type StudioShotEdit,
 } from "../../../lib/api-client";
 import { usd } from "../../../lib/studio";
-import { CameraPicker } from "./camera-picker";
+import { ComicPages, comicDrawn, usualPages } from "./comic";
+import { ShotForm } from "./shot-form";
 
 type Act = (label: string, work: () => Promise<unknown>) => void;
 
 /** What one picture costs, from the film's own estimate. */
-function pricePerPicture(production: StudioProductionDetail, shots: number): number {
-  return (production.metadata.script?.estimate?.lines?.storyboard ?? 0) / Math.max(1, shots);
+function pricePerPicture(production: StudioProductionDetail, shots: StudioShot[]): number {
+  const pages = shots.reduce((sum, shot) => sum + usualPages(shot), 0);
+  return (production.metadata.script?.estimate?.lines?.storyboard ?? 0) / Math.max(1, pages);
 }
 
-/** Every shot as a picture in order. Until the filming starts each can be changed and drawn again. */
+/** The pages that a comic of these shots takes: what is planned, else what is usual. */
+function pagesOf(shots: StudioShot[]): number {
+  return shots.reduce((sum, shot) => {
+    const panels = shot.metadata.panels?.length ?? 0;
+    return sum + (panels ? Math.ceil(panels / 4) : usualPages(shot));
+  }, 0);
+}
+
+/** The film as a comic, scene by scene. Until the filming starts each shot can be changed and drawn again. */
 export function Storyboard({
   production,
   busy,
@@ -34,30 +40,31 @@ export function Storyboard({
   busy: string | null;
   act: Act;
 }) {
-  const { production_id: productionId, status } = production;
+  const { production_id: productionId, status, scenes } = production;
   const [editing, setEditing] = useState<string | null>(null);
-  const shots = production.scenes.flatMap((scene) => scene.shots);
+  const shots = scenes.flatMap((scene) => scene.shots);
   const frames = new Map((production.metadata.script?.storyboard ?? []).map((frame) => [frame.shot_id, frame]));
-  const drawn = shots.filter((shot) => frames.get(shot.id)?.asset_id).length;
+  const shown = shots.some((shot) => frames.get(shot.id)?.asset_id || shot.metadata.panels?.length);
   const open = status === "brief_locked";
-  if (shots.length === 0 || (!open && drawn === 0)) return null;
+  if (shots.length === 0 || (!open && !shown)) return null;
 
-  const each = pricePerPicture(production, shots.length);
-  const missing = shots.length - drawn;
-  const draw = (shotIds: string[] = []) => act("storyboard", () => drawStudioStoryboard(productionId, shotIds));
+  const each = pricePerPicture(production, shots);
+  const noComic = shots.filter((shot) => !comicDrawn(shot, frames.get(shot.id)));
+  const draw = (options: { shotIds?: string[]; comic?: boolean }) =>
+    act("storyboard", () => drawStudioStoryboard(productionId, options));
   return (
     <Panel
       title="Storyboard"
       description={
         open
-          ? "The film as pictures, before anything is filmed. Change a shot here and the price follows."
-          : "The pictures the film was planned with."
+          ? "The film as a comic, before anything is filmed. The clips are filmed from these panels and notes, so change here what should be different."
+          : "The comic the film was planned with."
       }
       actions={
         open &&
-        missing > 0 && (
-          <button type="button" className="secondary-button" disabled={busy !== null} onClick={() => draw()}>
-            {busy === "storyboard" ? "Drawing..." : `Draw ${missing} ${missing === 1 ? "picture" : "pictures"} (about ${usd(each * missing)})`}
+        noComic.length > 0 && (
+          <button type="button" className="primary-button" disabled={busy !== null} onClick={() => draw({ comic: true })}>
+            {busy === "storyboard" ? "Drawing..." : `Draw the comic (about ${usd(each * pagesOf(noComic))})`}
           </button>
         )
       }
@@ -68,47 +75,79 @@ export function Storyboard({
           {usd(production.cost_cap_usd)}.
         </p>
       )}
-      <ol className="storyboard" aria-label="Storyboard">
-        {shots.map((shot, index) => (
-          <li key={shot.id} className="info-card">
-            <Frame productionId={productionId} shot={shot} frame={frames.get(shot.id)} number={index + 1} />
-            {editing === shot.id ? (
-              <ShotForm
-                productionId={productionId}
-                shot={shot}
-                act={act}
-                busy={busy}
-                onClose={() => setEditing(null)}
-              />
-            ) : (
-              <ShotWords shot={shot} />
-            )}
-            {open && editing !== shot.id && (
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  aria-label={`Edit shot ${index + 1}`}
-                  disabled={busy !== null}
-                  onClick={() => setEditing(shot.id)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  aria-label={`${frames.get(shot.id)?.asset_id ? "Redraw" : "Draw"} shot ${index + 1}`}
-                  disabled={busy !== null}
-                  onClick={() => draw([shot.id])}
-                >
-                  {frames.get(shot.id)?.asset_id ? "Redraw" : "Draw"} ({usd(each)})
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
+      {scenes.map((scene, index) => (
+        <section key={scene.id} className="storyboard-scene">
+          <h3>
+            Scene {index + 1}: {scene.title}
+          </h3>
+          <ol className="storyboard" aria-label={`Storyboard of scene ${index + 1}`}>
+            {scene.shots.map((shot) => {
+              const number = shots.indexOf(shot) + 1;
+              const frame = frames.get(shot.id);
+              const comic = Boolean(shot.metadata.panels?.length);
+              const redraw = comic || !frame?.asset_id;
+              const price = usd(each * (redraw ? pagesOf([shot]) : 1));
+              const redrawWords = `${comic || frame?.asset_id ? "Redraw" : "Draw"} (${price})`;
+              return (
+                <li key={shot.id} className="info-card">
+                  <Shot productionId={productionId} shot={shot} frame={frame} number={number} />
+                  {editing === shot.id ? (
+                    <ShotForm
+                      productionId={productionId}
+                      shot={shot}
+                      act={act}
+                      busy={busy}
+                      onClose={() => setEditing(null)}
+                    />
+                  ) : (
+                    <ShotWords shot={shot} />
+                  )}
+                  {open && editing !== shot.id && (
+                    <div className="inline-actions">
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        aria-label={`Edit panels and notes of shot ${number}`}
+                        disabled={busy !== null}
+                        onClick={() => setEditing(shot.id)}
+                      >
+                        Edit panels and notes
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        aria-label={`${redrawWords}, shot ${number}`}
+                        disabled={busy !== null}
+                        onClick={() => draw({ shotIds: [shot.id], comic: redraw })}
+                      >
+                        {redrawWords}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ))}
     </Panel>
+  );
+}
+
+/** The comic of a shot; until there is one, its single picture. */
+function Shot(props: { productionId: string; shot: StudioShot; frame: StudioFrame | undefined; number: number }) {
+  const { shot, frame, number } = props;
+  if (!shot.metadata.panels?.length && !frame?.comic) return <Frame {...props} />;
+  const title = `Shot ${number}`;
+  return (
+    <div>
+      <h4>
+        {title}
+        {shot.duration_s ? <span className="muted">, {shot.duration_s} s</span> : null}
+      </h4>
+      <ComicPages {...props} title={title} />
+      {frame?.comic?.error ? <p>{errorOf(frame.comic.error)}</p> : null}
+    </div>
   );
 }
 
@@ -150,113 +189,36 @@ function errorOf(error: unknown): string {
     : "The picture service refused this shot. Change what we see.";
 }
 
-function ShotWords({ shot }: { shot: StudioShot }) {
-  return (
-    <div>
-      <p>{shot.description}</p>
-      {shot.camera && <p className="muted">Camera: {shot.camera}</p>}
-      {shot.dialogue && <p>&ldquo;{shot.dialogue}&rdquo;</p>}
-      {shot.narration && <p>Narrator: &ldquo;{shot.narration}&rdquo;</p>}
-    </div>
-  );
-}
-
-const TEXTS = [
-  { key: "description", label: "What we see", max: 3000, rows: 4 },
-  { key: "camera", label: "Camera", max: 300, rows: 1 },
-  { key: "dialogue", label: "What the character says", max: 1000, rows: 2 },
-  { key: "narration", label: "What the narrator says", max: 1000, rows: 2 },
+const NOTES = [
+  ["voice_notes", "Voices"],
+  ["sound_notes", "Sound effects"],
+  ["music_notes", "Music"],
+  ["setting_notes", "Background and ground"],
+  ["clip_notes", "Your notes"],
 ] as const;
 
-function ShotForm({
-  productionId,
-  shot,
-  act,
-  busy,
-  onClose,
-}: {
-  productionId: string;
-  shot: StudioShot;
-  act: Act;
-  busy: string | null;
-  onClose: () => void;
-}) {
-  const [texts, setTexts] = useState({
-    description: shot.description,
-    camera: shot.camera ?? "",
-    dialogue: shot.dialogue ?? "",
-    narration: shot.narration ?? "",
-  });
-  const [seconds, setSeconds] = useState(String(shot.duration_s ?? ""));
-  const [problem, setProblem] = useState<string | null>(null);
-  const edit: StudioShotEdit = {};
-  for (const { key } of TEXTS) {
-    if (texts[key].trim() !== (shot[key] ?? "")) edit[key] = texts[key].trim();
-  }
-  if (Number(seconds) !== shot.duration_s) edit.duration_s = Number(seconds);
-  const changed = Object.keys(edit).length > 0 && Number(seconds) > 0;
-
-  // A refusal is about these words, so it stands beside them and the words stay.
-  const save = () =>
-    act("shot", async () => {
-      setProblem(null);
-      try {
-        await editStudioShot(productionId, shot.id, edit);
-        onClose();
-      } catch (error) {
-        setProblem(errorWords(error, "The change was not saved."));
-      }
-    });
+function ShotWords({ shot }: { shot: StudioShot }) {
+  const { metadata } = shot;
+  const notes = NOTES.filter(([key]) => metadata[key]);
   return (
-    <form
-      className="shot-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
-      }}
-    >
-      {TEXTS.map(({ key, label, max, rows }) => (
-        <div className="field" key={key}>
-          <label htmlFor={`${key}-${shot.id}`}>{label}</label>
-          <textarea
-            id={`${key}-${shot.id}`}
-            rows={rows}
-            maxLength={max}
-            value={texts[key]}
-            onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
-          />
-          {key === "camera" && <CameraPicker onPick={(camera) => setTexts({ ...texts, camera })} />}
-        </div>
-      ))}
-      <div className="field">
-        <label htmlFor={`seconds-${shot.id}`}>Length in seconds (2 to 15)</label>
-        <input
-          id={`seconds-${shot.id}`}
-          type="number"
-          min={2}
-          max={15}
-          step="0.5"
-          value={seconds}
-          onChange={(event) => setSeconds(event.target.value)}
-        />
-        {Number(seconds) > 10 && (
-          <p className="muted">A clip over 10 seconds can&apos;t be repaired later, only filmed again.</p>
-        )}
-      </div>
-      {problem && (
-        <SystemMessage tone="critical" title="The change was not saved">
-          {problem}
-        </SystemMessage>
+    <div className="shot-words">
+      {shot.dialogue && <p className="speech">&ldquo;{shot.dialogue}&rdquo;</p>}
+      {shot.narration && <p className="speech">Narrator: &ldquo;{shot.narration}&rdquo;</p>}
+      <p>{shot.description}</p>
+      {shot.camera && <p className="muted">Camera: {shot.camera}</p>}
+      {notes.length > 0 && (
+        <dl>
+          {notes.map(([key, label]) => (
+            <div key={key}>
+              <dt>{label}</dt>
+              <dd>
+                {metadata[key]}
+                {key === "setting_notes" && metadata.setting_matters && <strong> (matters here)</strong>}
+              </dd>
+            </div>
+          ))}
+        </dl>
       )}
-      <div className="inline-actions">
-        <button type="submit" className="primary-button" disabled={busy !== null || !changed}>
-          {busy === "shot" ? "Checking..." : "Save change"}
-        </button>
-        <button type="button" className="secondary-button" disabled={busy !== null} onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-      <p className="muted">The rights check reads the new words, then the film is priced again.</p>
-    </form>
+    </div>
   );
 }

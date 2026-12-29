@@ -44,7 +44,7 @@ def test_runtime_estimate_prices_every_line() -> None:
     assert est.lines["music"] == pytest.approx(0.08 + 90 * 0.005)
     assert est.lines["writing_and_review"] == pytest.approx(0.5 + 9 * 0.1)
     assert est.lines["reference_images"] == pytest.approx(8 * 0.04)
-    assert est.lines["storyboard"] == pytest.approx(9 * 0.04)
+    assert est.lines["storyboard"] == pytest.approx(9 * 2 * 0.04)
     assert est.lines["quality_review"] == pytest.approx(
         1.35 + 8 * cost.CUT_CHECK_USD * 1.5 + cost.DRAFT_REVIEW_USD
     )

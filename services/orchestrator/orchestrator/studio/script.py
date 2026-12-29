@@ -442,17 +442,20 @@ def storyboard_frames(scenes: list[Scene], brief: ProductionBrief) -> list[dict[
 
 def keep_drawn(frames: list[dict[str, Any]], before: Any) -> list[dict[str, Any]]:
     """``frames`` with the pictures that are drawn already, where the shot still asks for them."""
-    drawn = {
+    known = {
         (str(f.get("shot_id")), str(f.get("prompt"))): f
         for f in (before if isinstance(before, list) else [])
-        if isinstance(f, dict) and f.get("status") == "generated" and f.get("asset_id")
+        if isinstance(f, dict)
     }
-    return [
-        {**f, "status": "generated", "asset_id": old["asset_id"]}
-        if (old := drawn.get((f["shot_id"], f["prompt"])))
-        else f
-        for f in frames
-    ]
+    kept = []
+    for frame in frames:
+        old = known.get((frame["shot_id"], frame["prompt"]), {})
+        if old.get("status") == "generated" and old.get("asset_id"):
+            frame = {**frame, "status": "generated", "asset_id": old["asset_id"]}
+        if (old.get("comic") or {}).get("pages"):
+            frame = {**frame, "comic": old["comic"]}
+        kept.append(frame)
+    return kept
 
 
 def reestimate(scenes: list[Scene], brief: ProductionBrief, rates: Rates) -> CostEstimate:

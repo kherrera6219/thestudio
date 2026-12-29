@@ -2409,6 +2409,7 @@
         "metadata": {
          "client_note?": "string",
          "flow?": {},
+         "panels?": [],
          "qc": {
           "asset_id": "string",
           "at": "string",

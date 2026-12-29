@@ -1,8 +1,8 @@
 # Domain Models Reference
 
 Document number: TS-3.06
-Document version: 2.4
-Last updated: 2026-12-28
+Document version: 2.5
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Developers and maintainers
 
@@ -88,8 +88,8 @@ reviewer, `specialist`, `support`), `specialties` and `runtime_class`. Plus
 | `ProduceRequest` | `/produce` | `wait`, `redo_references`, `film_without`, `use_pictures`, `vault` |
 | `ShootRequest` | `/shoot` | `max_parallel` (1–8), `wait`, `redo_references`, `film_without`, `use_pictures`, `vault` |
 | `GenerateRequest` | `/generate` | `kind`, `prompt`, `duration_s`, `aspect_ratio`, `shot_id`, `role`, `voice`, `resolution`, `vault` |
-| `StoryboardRequest` | `/storyboard/generate` | `limit`, `shot_ids`, `redraw`, `vault` |
-| `ShotEdit` | `/edit-shot` | `shot_id` and any of `description`, `camera`, `dialogue`, `narration`, `duration_s`; `vault` |
+| `StoryboardRequest` | `/storyboard/generate` | `limit`, `shot_ids`, `redraw`, `comic` (panels instead of one picture), `vault` |
+| `ShotEdit` | `/edit-shot` | `shot_id` and any of `description`, `camera`, `dialogue`, `narration`, `duration_s`, `panels`, `voice_notes`, `sound_notes`, `music_notes`, `setting_notes`, `setting_matters`, `clip_notes`; `vault` |
 | `OwnPictureRequest` | `/own-picture` | `kind` (`character`, `location`, `product`, `style`), `name`, `picture_base64` (4 MB at most), `rights_confirmed`, `vault` |
 | `CastRequest`, `SeriesRequest`, `LookRequest` | `/cast`, `/series`, `/look` | `asset_id` and `name`; `series`; `look_id` |
 | `FixPlanRequest` | `/fix-plan` | `vault` |

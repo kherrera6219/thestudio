@@ -1,8 +1,8 @@
 # Getting Started with the theStudio Console
 
 Document number: TS-1.09
-Document version: 2.7
-Last updated: 2026-12-28
+Document version: 2.8
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators and new users
 
@@ -49,8 +49,9 @@ The local console starts unlocked. `/unlock` only redirects to **Settings**.
 4. When the brief is complete, the Producer shows a button for each next step: **Next: check
    the brief**, then **Next: lock it**. The same steps are in the **Brief** panel, where you can
    also change the cap: **Run rights check** and **Lock brief and cap**.
-5. Click **Write script and storyboard**. Read the script and look at the **Storyboard**, where you can
-   edit or redraw each shot; use **Rewrite script** if needed. If the shot-list estimate is over the cap,
+5. Click **Write script and storyboard**. Read the script, then click **Draw the comic** in the
+   **Storyboard** to see every scene panel by panel. **Edit panels and notes** changes the action, dialogue,
+   voices, sound effects, music and background that the clip is filmed from. Use **Rewrite script** if needed. If the shot-list estimate is over the cap,
    raise the cap and click **Approve estimate**. A bar shows about
    how far it is and what is being done. You can close the page while it writes.
 6. Click **Start filming**. The Producer's message, **Progress** and **Cost** update as the studio

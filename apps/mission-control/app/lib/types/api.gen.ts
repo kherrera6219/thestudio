@@ -2135,6 +2135,28 @@ export interface components {
              */
             note: string;
         };
+        /** ComicPage */
+        ComicPage: {
+            /**
+             * Asset Id
+             * @description Its picture; missing until it is drawn.
+             */
+            asset_id?: string;
+            /** Panels */
+            panels?: string[];
+        };
+        /**
+         * ComicStrip
+         * @description One shot as comic panels, a few on each page, as they read when they were drawn.
+         */
+        ComicStrip: {
+            /** Error */
+            error?: unknown;
+            /** Pages */
+            pages?: components["schemas"]["ComicPage"][];
+            /** Status */
+            status?: string;
+        };
         /**
          * CostHold
          * @description The shot list costs more than the cap: a person has to agree first.
@@ -5087,20 +5109,34 @@ export interface components {
         ShotEditBody: {
             /** Camera */
             camera?: string | null;
+            /** Clip Notes */
+            clip_notes?: string | null;
             /** Description */
             description?: string | null;
             /** Dialogue */
             dialogue?: string | null;
             /** Duration S */
             duration_s?: number | null;
+            /** Music Notes */
+            music_notes?: string | null;
             /** Narration */
             narration?: string | null;
+            /** Panels */
+            panels?: string[] | null;
+            /** Setting Matters */
+            setting_matters?: boolean | null;
+            /** Setting Notes */
+            setting_notes?: string | null;
             /** Shot Id */
             shot_id: string;
+            /** Sound Notes */
+            sound_notes?: string | null;
             /** Vault */
             vault?: {
                 [key: string]: string;
             };
+            /** Voice Notes */
+            voice_notes?: string | null;
         };
         /**
          * ShotEdited
@@ -5140,11 +5176,26 @@ export interface components {
         ShotMetadata: {
             /** Client Note */
             client_note?: string;
+            /**
+             * Clip Notes
+             * @description What else the clip has to get right.
+             */
+            clip_notes?: string;
             flow?: components["schemas"]["ShotFlow"];
             /** Left Out */
             left_out?: boolean;
+            /**
+             * Music Notes
+             * @description What the score does there.
+             */
+            music_notes?: string;
             /** Narration */
             narration?: string;
+            /**
+             * Panels
+             * @description The shot as a comic strip, panel by panel.
+             */
+            panels?: string[];
             qc?: components["schemas"]["QcReview"];
             /** Qc Feedback */
             qc_feedback?: string;
@@ -5154,6 +5205,26 @@ export interface components {
             /** Revisions */
             revisions?: unknown[];
             route?: components["schemas"]["ShotRoute"];
+            /**
+             * Setting Matters
+             * @description Whether the background and ground must be right in this shot.
+             */
+            setting_matters?: boolean;
+            /**
+             * Setting Notes
+             * @description What the background and ground show.
+             */
+            setting_notes?: string;
+            /**
+             * Sound Notes
+             * @description What is heard in the shot.
+             */
+            sound_notes?: string;
+            /**
+             * Voice Notes
+             * @description How those who speak sound in this shot.
+             */
+            voice_notes?: string;
         };
         /** ShotPlanStored */
         ShotPlanStored: {
@@ -5409,6 +5480,11 @@ export interface components {
         /** StoryboardBody */
         StoryboardBody: {
             /**
+             * Comic
+             * @default false
+             */
+            comic: boolean;
+            /**
              * Redraw
              * @default false
              */
@@ -5442,6 +5518,7 @@ export interface components {
         StoryboardFrame: {
             /** Asset Id */
             asset_id?: string;
+            comic?: components["schemas"]["ComicStrip"];
             /** Error */
             error?: unknown;
             /** Prompt */

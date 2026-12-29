@@ -13,7 +13,7 @@ function isSlow({ finished_at: finished, started_at: started, usual_s: usual }: 
   return !finished && usual !== null && (now - new Date(started).getTime()) / 1000 > Math.max(2 * usual, usual + 60);
 }
 
-const BARS: Record<string, string> = { script: "Script progress", pipeline: "Film progress" };
+const BARS: Record<string, string> = { script: "Script progress", pipeline: "Film progress", storyboard: "Storyboard progress" };
 
 /** One line of the list: who, what, and for how long. */
 function CrewLine({ work, now }: { work: Work; now: number }) {

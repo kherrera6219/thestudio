@@ -12,6 +12,14 @@ export type StudioShotEdit = Partial<{
   dialogue: string;
   narration: string;
   duration_s: number;
+  /** Empty texts have the panels planned again. */
+  panels: string[];
+  voice_notes: string;
+  sound_notes: string;
+  music_notes: string;
+  setting_notes: string;
+  setting_matters: boolean;
+  clip_notes: string;
 }>;
 
 export type StudioLanguage = ApiSchemas["LanguageReport"];
@@ -55,9 +63,15 @@ export async function editStudioShot(
   return postJson(productionPath(productionId, "/edit-shot"), { shot_id: shotId, ...edit }, RIGHTS_CHECK_MS);
 }
 
-/** Draw what is missing, or with `shotIds` those frames again. Each picture is paid. */
-export async function drawStudioStoryboard(productionId: string, shotIds: string[] = []): Promise<StudioStepStarted> {
-  return startStep(productionId, "/storyboard/generate", shotIds.length ? { shot_ids: shotIds, redraw: true } : {});
+/** Draw what is missing, or with `shotIds` those shots again. `comic`: as strips of panels. Each picture is paid. */
+export async function drawStudioStoryboard(
+  productionId: string,
+  { shotIds = [], comic = false }: { shotIds?: string[]; comic?: boolean } = {},
+): Promise<StudioStepStarted> {
+  return startStep(productionId, "/storyboard/generate", {
+    ...(shotIds.length ? { shot_ids: shotIds, redraw: true } : {}),
+    ...(comic ? { comic } : {}),
+  });
 }
 
 export type StudioTimeline = ApiSchemas["Timeline"];

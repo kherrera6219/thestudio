@@ -50,8 +50,8 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.4 | 2026-12-28 | Canonical |
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.8 | 2026-12-28 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.10 | 2026-12-28 | Canonical |
-| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.21 | 2026-12-29 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.26 | 2026-12-28 | Canonical |
+| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.22 | 2026-12-29 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.27 | 2026-12-29 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use
@@ -63,10 +63,10 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.03 | [Step 02 — Environment and Secrets](setup/02-environment-and-secrets.md) | 2.7 | 2026-12-29 | Canonical |
 | TS-1.04 | [Step 03 — TLS Certificates](setup/03-tls-certificates.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-1.05 | [Step 04 — Launch and Verify the Stack](setup/04-launch-and-verify-stack.md) | 2.4 | 2026-12-26 | Canonical |
-| TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.7 | 2026-12-28 | Canonical |
+| TS-1.06 | [Step 05 — First Production](setup/05-first-production.md) | 2.8 | 2026-12-29 | Canonical |
 | TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-1.08 | [Step 07 — Checks and Troubleshooting](setup/07-verification-gates-and-troubleshooting.md) | 2.2 | 2026-12-26 | Canonical |
-| TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.7 | 2026-12-28 | Canonical |
+| TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.8 | 2026-12-29 | Canonical |
 | TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.13 | 2026-12-28 | Canonical |
 | TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.11 | 2026-12-26 | Canonical |
 | TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.6 | 2026-12-28 | Canonical |
@@ -77,7 +77,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
-| TS-2.01 | [Architecture — theStudio](ARCHITECTURE.md) | 2.19 | 2026-12-28 | Canonical |
+| TS-2.01 | [Architecture — theStudio](ARCHITECTURE.md) | 2.20 | 2026-12-29 | Canonical |
 | TS-2.02 | [Architecture Data Flows](ARCHITECTURE_DATA_FLOWS.md) | 2.7 | 2026-12-28 | Canonical |
 | TS-2.03 | [Architecture Diagrams](ARCHITECTURE_DIAGRAMS.md) | 2.5 | 2026-12-29 | Canonical |
 | TS-2.04 | [theStudio Diagrams](diagrams/README.md) | 2.0 | 2026-12-21 | Canonical |
@@ -91,7 +91,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-3.03 | [API Routes Reference](ROUTES_REFERENCE.md) | 2.17 | 2026-12-28 | Canonical |
 | TS-3.04 | [Settings Reference](SETTINGS_REFERENCE.md) | 3.3 | 2026-12-28 | Canonical |
 | TS-3.05 | [theStudio — Error Codes](ERROR_CODES.md) | 2.5 | 2026-12-26 | Canonical |
-| TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.4 | 2026-12-28 | Canonical |
+| TS-3.06 | [Domain Models Reference](MODELS_AND_DOMAIN_SCHEMA.md) | 2.5 | 2026-12-29 | Canonical |
 | TS-3.07 | [Schema Registry and Versioning](SCHEMA_REGISTRY_AND_VERSIONING.md) | 2.2 | 2026-12-26 | Canonical (Governance) |
 | TS-3.08 | [Protocol Envelopes](PROTOCOL_ENVELOPES.md) | 2.2 | 2026-12-26 | Canonical |
 
@@ -106,7 +106,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-4.05 | [LLM Safety Checks](LLM_SAFETY_AND_DOCUMENT_PARSER.md) | 2.1 | 2026-12-28 | Canonical |
 | TS-4.06 | [Prompt Registry and Prompt Assets](PROMPT_REGISTRY_AND_ASSETS.md) | 2.3 | 2026-12-23 | Canonical |
 | TS-4.07 | [Knowledge Lake](KNOWLEDGE_LAKE_AND_EMBEDDINGS.md) | 2.3 | 2026-12-28 | Canonical |
-| TS-4.08 | [Role Heartbeats and Workload](AGENT_SCALING_AND_HEARTBEAT.md) | 2.3 | 2026-12-26 | Canonical |
+| TS-4.08 | [Role Heartbeats and Workload](AGENT_SCALING_AND_HEARTBEAT.md) | 2.4 | 2026-12-29 | Canonical |
 | TS-4.09 | [Role Service Keys](AGENT_SERVICE_KEY_ISOLATION.md) | 2.2 | 2026-12-28 | Canonical |
 | TS-4.10 | [Metrics Source Modules Reference](METRICS_SOURCE_MODULES.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-4.11 | [OpenTelemetry Tracing](TRACING.md) | 2.3 | 2026-12-26 | Canonical |
@@ -132,7 +132,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | No. | Document | Version | Last updated | Status |
 |---|---|---|---|---|
 | TS-6.01 | [Contributing to theStudio](../CONTRIBUTING.md) | 2.2 | 2026-12-26 | Canonical |
-| TS-6.02 | [AGENTS.md — theStudio](../AGENTS.md) | 2.18 | 2026-12-28 | Canonical |
+| TS-6.02 | [AGENTS.md — theStudio](../AGENTS.md) | 2.19 | 2026-12-29 | Canonical |
 | TS-6.03 | [Developer Guide](DEVELOPER_GUIDE.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-6.04 | [Developer Onboarding Guide](DEVELOPER_ONBOARDING_GUIDE.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-6.05 | [Testing & Quality Gates](TESTING_QUALITY_GATES.md) | 2.10 | 2026-12-28 | Canonical |

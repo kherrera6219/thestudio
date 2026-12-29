@@ -453,7 +453,8 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
         tools=("Image model", "Style guide", "Location plates"),
     ),
     "STORYBOARD": StudioPersona(
-        scope="Plans one frame per shot, so the piece can be judged before it is filmed.",
+        scope="Plans every shot as a strip of comic panels with its sound, music and background, so "
+        "the piece can be judged before it is filmed.",
         background=(
             "Storyboarding and previsualization",
             "Composition, eyelines and screen direction",
@@ -469,6 +470,9 @@ STUDIO_PERSONAS: Final[dict[str, StudioPersona]] = {
             "Pick the moment of the action that tells the most",
             "Carry the same style line in every frame so the board reads as one piece",
             "Stand in for a shot as a still when its clip is missing from the cut",
+            "Break the action into how it starts, what happens and how it ends",
+            "Say where a moving thing comes from and which way it goes",
+            "Decide for each shot whether the background and the ground matter",
         ),
         standards=(
             "The board tells the story with no words",

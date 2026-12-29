@@ -183,6 +183,15 @@ class ShotMetadata(TypedDict, total=False):
     left_out: bool
     route: ShotRoute
     revisions: list[Any]
+    panels: Annotated[list[str], Field(description="The shot as a comic strip, panel by panel.")]
+    voice_notes: Annotated[str, Field(description="How those who speak sound in this shot.")]
+    clip_notes: Annotated[str, Field(description="What else the clip has to get right.")]
+    sound_notes: Annotated[str, Field(description="What is heard in the shot.")]
+    music_notes: Annotated[str, Field(description="What the score does there.")]
+    setting_notes: Annotated[str, Field(description="What the background and ground show.")]
+    setting_matters: Annotated[
+        bool, Field(description="Whether the background and ground must be right in this shot.")
+    ]
 
 
 class Shot(TypedDict):

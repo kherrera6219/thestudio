@@ -1,8 +1,8 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.18
-Last updated: 2026-12-28
+Document version: 2.19
+Last updated: 2026-12-29
 Status: Canonical
 
 > Last validated: 2026-12-28 (documentation refresh). theStudio is an AI movie studio: a user
@@ -186,6 +186,8 @@ PR 10e.
   sound effects when a key is present (vault `elevenlabs_api_key` or `ELEVENLABS_API_KEY`);
   `studio_sound.py` adds effects and a score after QC. Live media tests
   need `STUDIO_LIVE_MEDIA_TESTS=1`.
+- **Comic:** `studio/comic.py` owns `panels`, `voice_notes`, `sound_notes`, `music_notes`,
+  `setting_notes`, `setting_matters` and `clip_notes` in a shot's metadata; others only read them.
 - **By hand:** `studio/timeline.py` (a person's cut), `studio_repair.py` (one thing changed in a
   clip), `studio_own_pictures.py` (own references, cast of earlier films, looks),
   `studio_publishing.py` (titles, descriptions, hashtags; limits in `studio/publishing.py`),

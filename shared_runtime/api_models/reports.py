@@ -125,6 +125,19 @@ class ScriptAct(TypedDict, total=False):
     sequences: list[OutlinePart]
 
 
+class ComicPage(TypedDict, total=False):
+    asset_id: Annotated[str, Field(description="Its picture; missing until it is drawn.")]
+    panels: list[str]
+
+
+class ComicStrip(TypedDict, total=False):
+    """One shot as comic panels, a few on each page, as they read when they were drawn."""
+
+    status: str
+    pages: list[ComicPage]
+    error: Any
+
+
 class StoryboardFrame(TypedDict, total=False):
     scene_id: str
     shot_id: str
@@ -132,6 +145,7 @@ class StoryboardFrame(TypedDict, total=False):
     status: str
     asset_id: str
     error: Any
+    comic: ComicStrip
 
 
 class CostHold(TypedDict, total=False):

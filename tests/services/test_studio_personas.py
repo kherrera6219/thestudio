@@ -13,6 +13,7 @@ flow = importlib.import_module("orchestrator.studio.flow")
 llm_safety = importlib.import_module("orchestrator.llm_safety")
 art = importlib.import_module("orchestrator.studio.art")
 brief_rules = importlib.import_module("orchestrator.studio.brief")
+comic = importlib.import_module("orchestrator.studio.comic")
 direction = importlib.import_module("orchestrator.studio.direction")
 episode = importlib.import_module("orchestrator.studio.episode")
 feature = importlib.import_module("orchestrator.studio.feature")
@@ -138,6 +139,7 @@ def _prompts(brief) -> dict[str, list[str]]:
             direction.build_director_prompt(brief),
             final_review.build_director_prompt(brief, [], None, None, frames=[]),
         ],
+        "STORYBOARD": [comic.build_prompt(brief, [{"id": "s1", "duration_s": 5}], ["s1"])],
         "PRODUCTION_DESIGNER": [direction.build_designer_prompt(brief, None)],
         "AUDIENCE": [direction.build_audience_prompt(brief)],
         "RESEARCHER": [direction.build_research_prompt(brief)],

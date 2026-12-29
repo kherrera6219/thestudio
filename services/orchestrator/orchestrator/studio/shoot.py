@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from . import retakes
+from . import comic, retakes
 from .brief import ProductionBrief, normalize_brief
 from .script import style_bible
 from .shots import slug
@@ -135,8 +135,19 @@ def reference_jobs(brief: ProductionBrief, plan: list[dict[str, Any]]) -> list[R
     return jobs
 
 
+MAX_PROMPT_CHARS: Final[int] = 4000
+# What a long prompt keeps free for the look of the film, and for its comic panels.
+LOOK_ROOM: Final[int] = 700
+MIN_STRIP_CHARS: Final[int] = 700
+
+
 def join_lines(shot: Mapping[str, Any]) -> list[str]:
-    """What the video model is told about the joins of a stored shot."""
+    """What the video model is told about the joins of a stored shot.
+
+    Comic panels start and end with the same moments, so with them it is not said twice.
+    """
+    if comic.panels_of(shot):
+        return []
     kept = (shot.get("metadata") or {}).get("flow") or {}
     return [
         f"{label}: {text.rstrip('.')}"
@@ -146,10 +157,33 @@ def join_lines(shot: Mapping[str, Any]) -> list[str]:
 
 
 def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
-    """The video prompt for one shot: action, camera, cast, place, look and dialogue."""
+    """The video prompt for one shot: action, camera, cast, place, look and dialogue.
+
+    When it gets too long the comic panels are told in fewer words, so that neither the fix
+    from a review nor the look of the film falls off its end.
+    """
+    prompt = _shot_words(shot, brief, comic.MAX_FILM_CHARS)
+    look_cut = max(0, len(style_bible(brief)) - LOOK_ROOM)
+    too_long = len(prompt) - look_cut - MAX_PROMPT_CHARS
+    if too_long > 0 and (panels := comic.panels_of(shot)):
+        told = min(comic.MAX_FILM_CHARS, sum(len(text) for text in panels))
+        prompt = _shot_words(shot, brief, max(MIN_STRIP_CHARS, told - too_long))
+    return prompt[:MAX_PROMPT_CHARS]
+
+
+def _shot_words(shot: dict[str, Any], brief: ProductionBrief, strip: int) -> str:
     descriptions = {c.name.strip().lower(): c.description for c in brief.characters}
     voices = {c.name.strip().lower(): c.voice for c in brief.characters}
     parts = [str(shot.get("description") or "").strip()]
+    # Right after the description: what happens in which order is easily filmed the wrong way.
+    parts += comic.film_lines(shot, most=strip)
+    # Early, so that no other words can push it out.
+    feedback = str((shot.get("metadata") or {}).get("qc_feedback") or "").strip()
+    if keep := str((retakes.current(shot) or {}).get("keep") or "").strip():
+        parts.append(f"Keep from the last take: {keep.rstrip('.')}")
+    if feedback:
+        # Creative QC sent the last take back (build-out PR 8): say what to fix.
+        parts.append(f"Fix from review: {feedback}")
     if shot.get("camera"):
         parts.append(f"Camera: {shot['camera']}")
     cast = []
@@ -192,15 +226,9 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
         "No brand logos or marks on clothes or things"
     )
     parts += [f"The client asks: {note}" for note in retakes.client_notes(shot, brief.client_note)]
-    feedback = str((shot.get("metadata") or {}).get("qc_feedback") or "").strip()
-    if keep := str((retakes.current(shot) or {}).get("keep") or "").strip():
-        parts.append(f"Keep from the last take: {keep.rstrip('.')}")
-    if feedback:
-        # Creative QC sent the last take back (build-out PR 8): say what to fix.
-        parts.append(f"Fix from review: {feedback}")
     # Last, because it is the longest: a cut at the limit takes the end of the style guide.
     parts.append(f"Look: {style_bible(brief)}")
-    return ". ".join(p for p in parts if p)[:4000]
+    return ". ".join(p for p in parts if p)
 
 
 def _products_in(

@@ -1,8 +1,8 @@
 # Role Heartbeats and Workload
 
 Document number: TS-4.08
-Document version: 2.3
-Last updated: 2026-12-26
+Document version: 2.4
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Developers, Operators
 
@@ -44,7 +44,7 @@ renews them (every 10 seconds), so work in another process shows too.
 
 | How | Roles |
 |---|---|
-| Its own model calls | Producer, Director, Head Writer, Script Editor, Researcher, Production Designer, Art Reviewer, Director of Photography, Mix Reviewer, Legal, Creative QC, Audience Analyst |
+| Its own model calls | Producer, Director, Head Writer, Script Editor, Researcher, Production Designer, Art Reviewer, Storyboard Artist, Director of Photography, Mix Reviewer, Legal, Creative QC, Audience Analyst |
 | Covered by another role's call | Screenwriter, Dialogue and Hook Writer (Head Writer); Continuity and Safety (Creative QC) |
 | A fixed studio step or a media model | All others |
 
