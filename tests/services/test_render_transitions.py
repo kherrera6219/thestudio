@@ -12,6 +12,9 @@ from typing import Any
 import pytest
 
 timeline = importlib.import_module("render_worker.timeline")
+edit = importlib.import_module("orchestrator.studio.edit")
+flow = importlib.import_module("orchestrator.studio.flow")
+platform_specs = importlib.import_module("orchestrator.studio.platform_specs")
 
 FPS = 25
 RAMP = timeline.RAMP_S
@@ -38,6 +41,10 @@ def inputs(tmp_path_factory) -> Path:
         ).check_returncode()
     _run("-f", "lavfi", "-i", "sine=frequency=220", "-t", "3", str(folder / "score.wav"))
     return folder
+
+
+def _plain(color: str) -> str:
+    return f"color=c={color}:s=160x90:r={FPS}"
 
 
 def _render(inputs: Path, out: Path, clips: list[dict[str, Any]], **over: Any) -> Any:
@@ -174,6 +181,44 @@ def test_a_timed_effect_lands_on_its_moment_and_a_background_ends_with_its_shot(
     _render(inputs, out, clips, voice=[{"name": "wind.wav", "start_s": 0.5, "length_s": 1.5}])
     heard = [n * 0.02 for n, level in enumerate(_levels(out)) if level > 0.05]
     assert heard[0] == pytest.approx(0.5, abs=0.05) and 1.7 < heard[-1] <= 2.03
+
+
+def test_a_sound_stays_with_its_picture_when_the_flow_master_trims_the_cut(
+    inputs, tmp_path
+) -> None:
+    """The ball is caught 2 s into its clip: the picture turns green and the hit is heard."""
+    _run(
+        *("-f", "lavfi", "-i", "sine=frequency=1000:duration=0.3"),
+        *("-af", "adelay=800,volume=12dB", str(inputs / "smack.wav")),
+    ).check_returncode()
+    for name, colors in (("throw", ("blue", "blue")), ("catch", ("red", "green"))):
+        _run(
+            *(part for c in colors for part in ("-f", "lavfi", "-t", "2", "-i", _plain(c))),
+            *("-filter_complex", "concat=n=2", "-pix_fmt", "yuv420p", str(inputs / f"{name}.mp4")),
+        ).check_returncode()
+    looked = {"before_asset": "throw", "after_asset": "catch"}
+    meta = {"cue": "moment", "at_s": 2.0, "clip_asset_id": "catch"}
+    smack = {"asset_id": "smack", "uri": "x/smack.wav", "shot_id": "s2", "kind": "sfx"}
+    whole = edit.Cut(
+        items=[
+            edit.CutItem("s1", "throw", "x/throw.mp4", 4.0),
+            edit.CutItem("s2", "catch", "x/catch.mp4", 4.0),
+        ]
+    )
+    for trims, caught_at in (
+        ({}, 6.0),
+        ({"end_earlier_s": 0.6, "start_later_s": 0.9}, 4.5),
+        ({"start_later_s": 1.5, "join": "fade"}, 4.5),
+    ):
+        cut = flow.smooth(whole, {"cuts": [{**looked, **trims}]}, [])
+        youtube = platform_specs.get_platform_spec("youtube")
+        made = edit.render_spec(cut, youtube, cues=[], voice=[{**smack, "metadata": meta}])
+        out = tmp_path / "caught.mp4"
+        _render(inputs, out, made["clips"], voice=made["voice"])
+        green = [n / FPS for n, (r, g, b) in enumerate(_frames(out)) if g > 80 and r < 80 > b]
+        heard = [n * 0.02 for n, level in enumerate(_levels(out)) if level > 0.1]
+        assert green[0] == pytest.approx(caught_at, abs=0.05)
+        assert heard[0] == pytest.approx(green[0], abs=0.07)
 
 
 def test_an_effect_that_is_all_silence_does_not_break_the_render(inputs, tmp_path) -> None:

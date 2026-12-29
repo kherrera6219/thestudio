@@ -138,6 +138,8 @@ async def fix_plan(
     # Shots waiting only for a cap or a first take fail less often than every time, but the
     # reviewers watch the whole draft together as soon as one does.
     reviews = cost.DRAFT_REVIEW_USD if shots and rates.llm_flat else 0.0
+    cuts = max(0, sum(1 for s in wide if not rules.left_out(s)) - 1)
+    reviews += cost.cuts_cost(min(cuts, 2 * len(shots)), rates)
     stay = [s for scene in plan for s in scene.get("shots") or [] if not rules.left_out(s)]
     # The effects of the shots listed here are in their own prices.
     quiet = max(0, len(stay) - len(shots)) if pricer.effects(1.0) else 0

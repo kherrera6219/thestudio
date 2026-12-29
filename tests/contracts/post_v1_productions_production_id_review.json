@@ -161,6 +161,11 @@
       "asset_id": "string",
       "at": "string",
       "duration_s": "number",
+      "joins": [
+       [
+        "number|string"
+       ]
+      ],
       "missing": [],
       "parts": [
        "string"
@@ -217,6 +222,12 @@
         "edit": "number"
        }
       },
+      "status": "string"
+     },
+     "flow": {
+      "at": "string",
+      "cuts": [],
+      "reason": "string",
       "status": "string"
      },
      "languages": {
@@ -822,6 +833,11 @@
       "asset_id": "string",
       "at": "string",
       "duration_s": "number",
+      "joins": [
+       [
+        "number|string"
+       ]
+      ],
       "missing": [],
       "parts": [
        "string"
@@ -878,6 +894,12 @@
         "edit": "number"
        }
       },
+      "status": "string"
+     },
+     "flow": {
+      "at": "string",
+      "cuts": [],
+      "reason": "string",
       "status": "string"
      },
      "languages": {

@@ -39,13 +39,15 @@ def test_runtime_estimate_prices_every_line() -> None:
         llm_per_shot=0.1,
     )
     est = cost.estimate_from_runtime(90, rates, characters=2, locations=1)
-    assert est.shots == 15 and est.runtime_s == 90
-    assert est.lines["video"] == pytest.approx((90 + 15 * 0.5) * 0.12 * 1.5)  # whole seconds
+    assert est.shots == 9 and est.runtime_s == 90
+    assert est.lines["video"] == pytest.approx((90 + 9 * 0.5) * 0.12 * 1.5)  # whole seconds
     assert est.lines["music"] == pytest.approx(0.08 + 90 * 0.005)
-    assert est.lines["writing_and_review"] == pytest.approx(0.5 + 15 * 0.1)
+    assert est.lines["writing_and_review"] == pytest.approx(0.5 + 9 * 0.1)
     assert est.lines["reference_images"] == pytest.approx(8 * 0.04)
-    assert est.lines["storyboard"] == pytest.approx(0.6)
-    assert est.lines["quality_review"] == pytest.approx(1.35 + cost.DRAFT_REVIEW_USD)
+    assert est.lines["storyboard"] == pytest.approx(9 * 2 * 0.04)
+    assert est.lines["quality_review"] == pytest.approx(
+        1.35 + 8 * cost.CUT_CHECK_USD * 1.5 + cost.DRAFT_REVIEW_USD
+    )
     assert est.total_usd == pytest.approx(sum(est.lines.values()))
     empty = cost.estimate_from_runtime(0, rates)
     assert empty.shots == 0 and empty.lines["video"] == empty.lines["music"] == 0
@@ -439,7 +441,7 @@ def test_producer_chat_rights_and_lock_routes(client, db, monkeypatch) -> None:
     saved = client.get(f"/internal/productions/{pid}").json()["metadata"]["producer"]
     assert len(saved["chat"]) == 4 and saved["chat"][-1]["content"] == "90 seconds, animated."
     estimate = client.get(f"/internal/productions/{pid}/estimate").json()
-    assert estimate["planned_shots"] == 15 and estimate["total_usd"] > 16
+    assert estimate["planned_shots"] == 9 and estimate["total_usd"] > 16
 
     no_review = client.post(f"/internal/productions/{pid}/lock-brief", json={"cost_cap_usd": 30})
     assert no_review.status_code == 409

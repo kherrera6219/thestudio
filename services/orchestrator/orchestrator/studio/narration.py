@@ -13,6 +13,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+from . import comic
 from .brief import ProductionBrief
 from .shoot import left_out
 
@@ -104,7 +105,11 @@ def narration_jobs(
             text = str(shot.get("narration") or "").strip()
             if not text or sid in done or shot.get("status") == "rejected" or left_out(shot):
                 continue
-            jobs.append(NarrationJob(sid, text, delivery(brief), spoken_seconds(text), voice))
+            how = delivery(brief)
+            # Beside a line of dialogue the note is about the character, not the narrator.
+            if not shot.get("dialogue") and (note := comic.note(shot, "voice_notes")):
+                how = f"{how}. In this line: {note}"
+            jobs.append(NarrationJob(sid, text, how, spoken_seconds(text), voice))
     return jobs
 
 

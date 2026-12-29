@@ -86,7 +86,7 @@ def test_parse_writer_response_accepts_dict_or_list() -> None:
     assert sc.parse_writer_response("nope") is None
 
 
-@pytest.mark.parametrize("runtime", [4, 10, 65, 90, 120])
+@pytest.mark.parametrize("runtime", [5, 10, 65, 90, 120])
 def test_fallback_script_hits_runtime_and_is_a_valid_plan(runtime: int) -> None:
     brief = _brief(target_runtime_s=runtime)
     scenes = sc.fit_to_runtime(records.parse_shot_plan(sc.fallback_script(brief)), runtime)
@@ -123,12 +123,12 @@ def test_fit_to_runtime_scales_and_clamps() -> None:
 
 def test_rule_notes_catch_length_dialogue_and_strangers() -> None:
     raw = _model_script(total=90, shots=12)
-    raw["scenes"][0]["shots"][0]["duration_s"] = 12
+    raw["scenes"][0]["shots"][0]["duration_s"] = 16
     raw["scenes"][0]["shots"][1]["dialogue"] = " ".join(["word"] * 40)
     raw["scenes"][0]["shots"][2]["characters"] = ["Stranger"]
     scenes = records.parse_shot_plan(raw["scenes"])
     notes = sc.rule_notes(scenes, _brief())
-    assert any("lasts 12s" in n for n in notes)
+    assert any("lasts 16s" in n for n in notes)
     assert any("words of dialogue" in n for n in notes)
     assert any("Stranger" in n for n in notes)
 
@@ -169,12 +169,14 @@ def test_storyboard_has_one_frame_per_shot() -> None:
 def test_reestimate_and_cap() -> None:
     scenes = records.parse_shot_plan(_model_script(dialogue="hi")["scenes"])
     est = sc.reestimate(scenes, _brief(), intake.studio_rates())
-    assert est.shots == 12 and est.lines["storyboard"] == pytest.approx(12 * 0.04)
+    assert est.shots == 12 and est.lines["storyboard"] == pytest.approx(
+        24 * 0.04
+    )  # two comic pages for 7.5 s
     assert est.lines["reference_images"] == pytest.approx(5 * 0.04)
     assert sc.over_cap(est.total_usd, est.total_usd - 1)
     assert not sc.over_cap(est.total_usd, est.total_usd)
     assert not sc.over_cap(est.total_usd, None)
-    assert sc.shot_count_for(0) == 1 and sc.shot_count_for(90) == 15
+    assert sc.shot_count_for(0) == 1 and sc.shot_count_for(90) == 9
 
 
 def test_screen_text_for_rights_names_its_subject() -> None:
@@ -213,7 +215,7 @@ def test_write_script_revises_on_editor_notes(monkeypatch) -> None:
     assert [c["agent_id"] for c in calls] == [
         "STUDIO-03-HEAD-WRITER",
         "STUDIO-04-SCRIPT-EDITOR",
-    ] * 2
+    ] * 2 + ["STUDIO-15-CONTINUITY"]
     assert "Stronger hook." in calls[2]["prompt"]
     assert result.writer_model == "gemini/gemini-test"
     assert len(result.history) == 2

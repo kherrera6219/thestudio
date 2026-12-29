@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any, Final
 
-from . import retakes
+from . import comic, retakes
 from .brief import ProductionBrief
 from .project_guidance import guidance
 from .script import style_bible
@@ -74,6 +74,19 @@ class ShotReview:
         data = asdict(self)
         data["overall"] = self.overall
         return data
+
+
+@dataclass
+class Findings:
+    """What a QC run has found so far, over all its rounds."""
+
+    final: dict[str, ShotReview] = field(default_factory=dict)
+    decisions: list[dict[str, Any]] = field(default_factory=list)
+    comparisons: dict[str, dict[str, Any]] = field(default_factory=dict)
+    redos: dict[str, int] = field(default_factory=dict)
+    shoots: list[dict[str, Any]] = field(default_factory=list)
+    unreadable: dict[str, dict[str, Any]] = field(default_factory=dict)
+    watched: int = 0  # clips looked at in this run
 
 
 def keyframe_count(seconds: Any) -> int:
@@ -145,6 +158,7 @@ def build_review_prompt(
         lines.append(f"Location: {shot['location']}")
     if shot.get("dialogue"):
         lines.append(f'Dialogue: "{str(shot["dialogue"])[:300]}"')
+    lines += comic.review_lines(shot)
     if neighbours:
         lines.append("Shots around it: " + " | ".join(n[:200] for n in neighbours))
     for note in retakes.client_notes(shot, brief.client_note):

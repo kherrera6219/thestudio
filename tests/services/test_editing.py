@@ -146,7 +146,7 @@ SHOT = {"description": "Pip sails", "dialogue": "", "narration": "Slowly now", "
     ("fields", "words"),
     [
         ({"description": "  "}, "needs a description"),
-        ({"duration_s": 9}, "2 to 8 seconds"),
+        ({"duration_s": 16}, "2 to 15 seconds"),
         ({"dialogue": "word " * 40}, "Shorten it"),
     ],
 )

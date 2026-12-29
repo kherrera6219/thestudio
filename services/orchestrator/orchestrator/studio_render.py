@@ -32,7 +32,17 @@ from . import (
     work_pools,
 )
 from . import storage_productions as sp
-from .studio import activity, art, edit, episode, feature, progress, provenance, sound, spotting
+from .studio import (
+    activity,
+    art,
+    edit,
+    episode,
+    feature,
+    flow,
+    progress,
+    provenance,
+    sound,
+)
 from .studio import shoot as shoot_rules
 from .studio import timeline as timeline_rules
 from .studio.brief import ProductionBrief, normalize_brief
@@ -77,34 +87,8 @@ def _audio_beds(
             if current is None or str(asset.get("created_at")) > str(current.get("created_at")):
                 latest[sid] = asset
     by_id = {str(a["asset_id"]): a for a in assets}
-    heard = [e for i in cut.items for e in _effects_of(i, effects.get(i.shot_id, []), by_id)]
+    heard = [e for i in cut.items for e in sound.effects_of(i, effects.get(i.shot_id, []), by_id)]
     return music, [*latest.values(), *heard]
-
-
-def _effects_of(
-    item: edit.CutItem, made: list[dict[str, Any]], by_id: dict[str, dict[str, Any]]
-) -> list[dict[str, Any]]:
-    """The effects of one shot: those of its newest spotting, each cue once.
-
-    A timed sound belongs to the clip it was found in, so it goes when another take plays.
-    """
-
-    def meta(asset: dict[str, Any]) -> dict[str, Any]:
-        return asset.get("metadata") or {}
-
-    made = sorted(made, key=lambda a: str(a.get("created_at") or ""))
-    if not made:
-        return []
-    newest = str(meta(made[-1]).get("spotting") or "")
-    clips = spotting.versions(by_id.get(item.asset_id) or {"asset_id": item.asset_id}, by_id)
-    cues = {
-        sound.cue_key(meta(asset)): asset
-        for asset in made
-        if str(meta(asset).get("spotting") or "") == newest
-        and (meta(asset).get("cue") != spotting.MOMENT or meta(asset).get("clip_asset_id") in clips)
-        and edit.is_heard(item, asset)
-    }
-    return list(cues.values())
 
 
 async def _render_to_file(
@@ -432,7 +416,10 @@ async def gather(settings: Any, production: dict[str, Any], *, allow_gaps: bool)
     )
     selected = await asyncio.to_thread(storage_takes.selected_assets, settings, production_id, plan)
     cut = edit.build_cut(plan, assets, selected_assets=selected)
-    saved = (production.get("metadata") or {}).get("timeline")
+    metadata = production.get("metadata") or {}
+    cut = flow.smooth(cut, metadata.get(flow.REPORT), plan)
+    # On top, because a person's own timeline goes before what the studio trimmed.
+    saved = metadata.get("timeline")
     cut = timeline_rules.apply(cut, saved, plan, assets)
     if not cut.items:
         raise ProductionError("nothing to render: no shot has a stored clip or frame")

@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -33,6 +33,7 @@ from . import (
     studio_dailies,
     studio_final,
     studio_fix_plan,
+    studio_flow,
     studio_frames,
     studio_media,
     studio_narration,
@@ -44,15 +45,17 @@ from . import (
     studio_sound,
 )
 from . import storage_productions as sp
-from .studio import activity, edit, episode, progress, retakes, routing
+from .studio import activity, edit, episode, flow, progress, retakes, routing
 from .studio import qc as rules
 from .studio.brief import normalize_brief
+from .studio.cost import MAX_REPAIR_S
 from .studio.direction import directed_brief
 from .studio.media_providers import MediaProviderRegistry
 from .studio.production_records import ProductionError
-from .studio.timeline import MAX_REPAIR_S
 
 LOGGER = logging.getLogger(__name__)
+
+_ToRedo = list[tuple[dict[str, Any], rules.ShotReview]]
 
 # A shot no model could review stops the run for a person, unless this is set.
 UNREVIEWED_ENV = "STUDIO_ALLOW_UNREVIEWED_QC"
@@ -126,19 +129,6 @@ async def _unfilmed_redos(
     ]
 
 
-@dataclass
-class _Findings:
-    """What a QC run has found so far, over all its rounds."""
-
-    final: dict[str, rules.ShotReview] = field(default_factory=dict)
-    decisions: list[dict[str, Any]] = field(default_factory=list)
-    comparisons: dict[str, dict[str, Any]] = field(default_factory=dict)
-    redos: dict[str, int] = field(default_factory=dict)
-    shoots: list[dict[str, Any]] = field(default_factory=list)
-    unreadable: dict[str, dict[str, Any]] = field(default_factory=dict)
-    watched: int = 0  # clips looked at in this run
-
-
 @dataclass(frozen=True)
 class _Round:
     """The shots and their clips as they are at the start of one round."""
@@ -149,6 +139,8 @@ class _Round:
     client: render_client.RenderClient
     shots: list[dict[str, Any]]
     clips: dict[str, dict[str, Any]]
+    plan: list[dict[str, Any]]
+    cut: edit.Cut  # every clip there is, rejected or not
     assets_by_id: dict[str, dict[str, Any]]
     references: Any
     before: dict[str, str]  # each shot that goes on in the place of the one before it
@@ -169,6 +161,8 @@ class _Round:
             client=client,
             shots=[s for scene in plan for s in scene.get("shots") or []],
             clips=_clips_by_shot(plan, assets, selected),
+            plan=plan,
+            cut=edit.build_cut(plan, assets, selected_assets=selected, with_rejected=True),
             assets_by_id={a["asset_id"]: a for a in assets},
             references=studio_references.existing_references(assets),
             before=retakes.follows(plan),
@@ -181,7 +175,7 @@ class _Round:
         shot = next(s for s in self.shots if str(s["id"]) == earlier)
         return await studio_frames.last_frame(self.settings, self.clips[earlier], shot, self.client)
 
-    async def review(self, index: int, found: _Findings) -> rules.ShotReview | None:
+    async def review(self, index: int, found: rules.Findings) -> rules.ShotReview | None:
         """Review one shot's clip, or pick the best of its takes; None when it can't be read."""
         shot = self.shots[index]
         sid = str(shot["id"])
@@ -220,7 +214,7 @@ class _Round:
             return None
 
     async def _review_at_once(
-        self, indexes: list[int], found: _Findings
+        self, indexes: list[int], found: rules.Findings
     ) -> dict[int, rules.ShotReview | None]:
         """Review these shots side by side.
 
@@ -247,9 +241,7 @@ class _Round:
                 reviews[index] = await self.review(index, found)
         return reviews
 
-    async def review_all(
-        self, only: set[str] | None, found: _Findings
-    ) -> list[tuple[dict[str, Any], rules.ShotReview]]:
+    async def review_all(self, only: set[str] | None, found: rules.Findings) -> _ToRedo:
         """Review the shots named in ``only`` (None: every shot); return those to film again."""
         job_stop.check()
         to_review: list[int] = []
@@ -266,7 +258,7 @@ class _Round:
             to_review.append(index)
         reviews = await self._review_at_once(to_review, found)
         found.watched += len(to_review)
-        to_redo: list[tuple[dict[str, Any], rules.ShotReview]] = []
+        to_redo: _ToRedo = []
         for index in to_review:
             shot, review = self.shots[index], reviews[index]
             sid = str(shot["id"])
@@ -322,13 +314,15 @@ class _Round:
 
 async def _agree_on_fixes(
     this_round: _Round,
-    found: _Findings,
-    to_redo: list[tuple[dict[str, Any], rules.ShotReview]],
+    found: rules.Findings,
+    to_redo: _ToRedo,
 ) -> None:
     """Let the reviewers watch the draft together and put what they agree on into the fixes.
 
+    The Flow Master looks at every cut first: what a trim repairs is trimmed in that draft.
     A clip that passed by itself but breaks the story at a cut waits for a person's word.
     """
+    at_the_cuts = await studio_flow.check_cuts(this_round, client=this_round.client)
     if not found.watched:
         return
     held = [sid for sid, review in found.final.items() if review.verdict == rules.ESCALATE]
@@ -342,8 +336,10 @@ async def _agree_on_fixes(
         client=this_round.client,
     )
     shots = {str(shot["id"]): shot for shot in this_round.shots}
-    for sid, fix in fixes.items():
+    for sid, fix in flow.with_the_cuts(fixes, at_the_cuts).items():
         review, shot = found.final[sid], shots[sid]
+        if not review.scores:
+            continue
         if sid in again + held:
             rules.agree(review, fix)
             if sid in held:
@@ -358,8 +354,8 @@ async def _agree_on_fixes(
 
 async def _ask_first(
     this_round: _Round,
-    to_redo: list[tuple[dict[str, Any], rules.ShotReview]],
-    found: _Findings,
+    to_redo: _ToRedo,
+    found: rules.Findings,
     reason: str,
 ) -> None:
     """Leave the failed shots to a person, each with its order for the next take."""
@@ -374,8 +370,8 @@ async def _film_again(
     this_round: _Round,
     vault: dict[str, str],
     registry: MediaProviderRegistry | None,
-    to_redo: list[tuple[dict[str, Any], rules.ShotReview]],
-    found: _Findings,
+    to_redo: _ToRedo,
+    found: rules.Findings,
 ) -> bool:
     """Film the failed shots again; False when the money ran out."""
     settings, production_id = this_round.settings, this_round.production_id
@@ -418,7 +414,7 @@ async def run_qc(
     if production["status"] != "in_production":
         raise ProductionError(f"a {production['status']} production cannot go through QC")
     brief = directed_brief(production)
-    found = _Findings()
+    found = rules.Findings()
     pending: set[str] | None = None  # None: every shot
     for round_number in range(max_redos + 1):
         this_round = await _Round.load(settings, production_id, brief, client)

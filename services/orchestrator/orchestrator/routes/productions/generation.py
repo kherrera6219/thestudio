@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import functools
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -11,16 +13,19 @@ from pydantic import BaseModel, Field
 
 from ... import storage_productions as sp
 from ... import (
+    storage_shots,
     storage_spend,
+    studio_comic,
     studio_generation,
     studio_jobs,
     studio_storage,
 )
 from ...auth import AuthContext
 from ...spend_settling import finish
-from ...studio import activity
+from ...studio import activity, comic, progress
 from ...studio import production_records as pr
 from ...studio import shoot as plan_rules
+from ...studio.direction import directed_brief
 from ...studio.media_providers import MediaKind, MediaRequest, ProviderError
 from .._deps import INTERNAL_AUTH_DEP, MUTATION_AUTH_DEP
 from ._jobs import NO_WAIT_DEP, refuse_when_closing, run_step
@@ -48,9 +53,12 @@ class StoryboardRequest(BaseModel):
     shot_ids: list[str] = Field(default_factory=list, max_length=500)
     # Draw the frames of ``shot_ids`` again although they are there.
     redraw: bool = False
+    # Draw each shot as comic panels, which are planned first.
+    comic: bool = False
     vault: dict[str, str] = Field(default_factory=dict)
 
 
+NO_PANELS = "The Storyboard Artist gave no panels for this shot. Draw it again."
 GENERATING_STATUSES = frozenset({"brief_locked", "in_production", "in_review"})
 
 
@@ -176,7 +184,10 @@ async def generate_storyboard(
     no_wait: bool = NO_WAIT_DEP,
     _: AuthContext = MUTATION_AUTH_DEP,
 ) -> Any:
-    """Generate the planned storyboard frames from the approved script, one image each."""
+    """Generate the planned storyboard frames from the approved script, one image each.
+
+    With ``comic`` the Storyboard Artist plans the panels of each shot, and its image shows them.
+    """
     pid = route_id(production_id, "production_id")
     production = _generation_guard(await call(request, sp.get_production, pid))
     script = dict((production.get("metadata") or {}).get("script") or {})
@@ -204,75 +215,155 @@ async def _draw_storyboard(
     frames: list[dict[str, Any]],
 ) -> dict[str, Any]:
     pid = production["production_id"]
-    aspect = plan_rules.aspect_ratio(production)
+    settings = request.app.state.settings
     failures: list[dict[str, Any]] = []
-    made = 0
-    with activity.for_production(pid), activity.saying("drawing the storyboard"):
+    made: list[str] = []
+    shots: dict[str, dict[str, Any]] = {}
+    if payload.comic:
+        plan = await call(request, storage_shots.get_shot_plan, pid)
+        shots = {s["id"]: s for scene in plan for s in scene["shots"]}
+
+    def there(frame: dict[str, Any]) -> bool:
+        if payload.comic:
+            return comic.is_drawn(frame, shots.get(str(frame["shot_id"]), {}))
+        return frame.get("status") == "generated"
+
+    chosen = set(payload.shot_ids)
+    todo = [
+        f
+        for f in frames
+        if (not chosen or str(f["shot_id"]) in chosen) and (payload.redraw or not there(f))
+    ][: payload.limit]
+    ids = [str(f["shot_id"]) for f in todo]
+    calls = studio_comic.calls_for([*shots.values()], ids)
+    with (
+        activity.for_production(pid),
+        activity.saying("drawing the storyboard"),
+        progress.measured(
+            *[progress.PANELS] * calls, *(progress.PROMPT_RIGHTS, progress.PICTURE) * len(todo)
+        ),
+    ):
         try:
-            await _make_storyboard_frames(request, production, payload, frames, aspect, failures)
+            if payload.comic:
+                with refused_as_http():
+                    await studio_comic.plan_panels(
+                        settings,
+                        pid,
+                        directed_brief(production),
+                        [*shots.values()],
+                        ids,
+                        payload.vault,
+                    )
+                pictures = _page_orders(settings, production, shots, frames, todo, payload.redraw)
+                progress.expect(
+                    *(progress.PROMPT_RIGHTS, progress.PICTURE) * (len(pictures) - len(todo))
+                )
+            else:
+                pictures = _single_orders(todo, plan_rules.aspect_ratio(production))
+            await _make_pictures(request, production, payload.vault, pictures, made, failures)
         finally:  # a run that was stopped keeps its frames too
-            made = sum(1 for f in frames if f.pop("_made_now", False))
             script["storyboard"] = frames
-            await finish(
-                sp.update_production,
-                request.app.state.settings,
-                pid,
-                metadata={"script": script},
-            )
+            await finish(sp.update_production, settings, pid, metadata={"script": script})
     return {
         "production_id": pid,
-        "generated": made,
+        "generated": len(made),
         "failed": failures,
-        "remaining": sum(1 for f in frames if f.get("status") != "generated"),
+        "remaining": sum(1 for f in frames if not there(f)),
         "storyboard": frames,
     }
 
 
-async def _make_storyboard_frames(
+@dataclass(frozen=True, slots=True)
+class _Picture:
+    """One picture to make: for which shot, where it is noted, and how its order is made."""
+
+    shot_id: str
+    role: str
+    # Holds ``status`` and ``error``, and the one that gets the ``asset_id``.
+    note: dict[str, Any]
+    place: dict[str, Any]
+    # Made when its turn comes, because a page is drawn from the page before. None: no panels.
+    order: Callable[[], Awaitable[MediaRequest]] | None
+
+
+def _single_orders(todo: list[dict[str, Any]], aspect: str) -> list[_Picture]:
+    async def order(prompt: str) -> MediaRequest:
+        return MediaRequest(kind=MediaKind.IMAGE, prompt=prompt, aspect_ratio=aspect)
+
+    return [
+        _Picture(str(f["shot_id"]), "storyboard", f, f, functools.partial(order, str(f["prompt"])))
+        for f in todo
+    ]
+
+
+def _page_orders(
+    settings: Any,
+    production: dict[str, Any],
+    shots: dict[str, dict[str, Any]],
+    frames: list[dict[str, Any]],
+    todo: list[dict[str, Any]],
+    redraw: bool,
+) -> list[_Picture]:
+    """Every page that is missing, or with ``redraw`` every page of the shots in ``todo``."""
+    orders = studio_comic.Pages(settings, production, [*shots.values()])
+    by_shot = {str(f["shot_id"]): f for f in frames}
+    found = []
+    for frame in todo:
+        shot_id = str(frame["shot_id"])
+        pages = comic.pages_now(frame, shots.get(shot_id, {}))
+        strip = frame["comic"] = {"status": "planned", "pages": pages}
+        if not pages:
+            found.append(_Picture(shot_id, comic.COMIC_ROLE, strip, strip, None))
+        found += [
+            _Picture(
+                shot_id,
+                comic.COMIC_ROLE,
+                strip,
+                page,
+                functools.partial(orders.order, shot_id, number, by_shot),
+            )
+            for number, page in enumerate(pages)
+            if redraw or not page.get("asset_id")
+        ]
+    return found
+
+
+async def _make_pictures(
     request: Request,
     production: dict[str, Any],
-    payload: StoryboardRequest,
-    frames: list[dict[str, Any]],
-    aspect: str,
+    vault: dict[str, str],
+    pictures: list[_Picture],
+    made: list[str],
     failures: list[dict[str, Any]],
 ) -> None:
-    """Generate up to ``payload.limit`` missing frames; marks each frame made now.
-
-    Frames that failed in an earlier call are tried again.
-    """
-    made = 0
-    chosen = set(payload.shot_ids)
-    for frame in frames:
-        if chosen and str(frame["shot_id"]) not in chosen:
-            continue
-        if frame.get("status") == "generated" and not payload.redraw:
-            continue
-        if made >= payload.limit:
-            break
-        media = MediaRequest(kind=MediaKind.IMAGE, prompt=str(frame["prompt"]), aspect_ratio=aspect)
+    """Make the pictures one after the other. Those that failed earlier are tried again."""
+    for picture in pictures:
+        note, shot_id = picture.note, picture.shot_id
         try:
+            if picture.order is None:
+                raise HTTPException(status_code=422, detail=NO_PANELS)
             asset = await _generate_and_record(
                 request,
                 production,
-                media,
-                payload.vault,
-                role="storyboard",
-                shot_id=str(frame["shot_id"]),
+                await picture.order(),
+                vault,
+                role=picture.role,
+                shot_id=shot_id,
             )
         except HTTPException as exc:
-            if frame.get("status") != "generated":  # one that is drawn again stays as it was
-                frame["status"] = "failed"
-            frame["error"] = exc.detail
-            failures.append({"shot_id": frame["shot_id"], "status": exc.status_code})
+            if not picture.place.get("asset_id"):  # one that is drawn again stays as it was
+                note["status"] = "failed"
+            note["error"] = exc.detail
+            failures.append({"shot_id": shot_id, "status": exc.status_code})
             blocked = isinstance(exc.detail, dict) and exc.detail.get("status") != "over_cap"
             if exc.status_code in {409, 502, 503} and not blocked:
                 break  # budget, provider or storage trouble: stop the run
             continue
-        frame.pop("error", None)
-        frame["status"] = "generated"
-        frame["asset_id"] = asset["asset_id"]
-        frame["_made_now"] = True
+        picture.place["asset_id"] = asset["asset_id"]
+        if note["status"] != "failed" or note is picture.place:
+            note.pop("error", None)
+            note["status"] = "generated"
+        made.append(shot_id)
         production["cost_actual_usd"] = (production.get("cost_actual_usd") or 0) + (
             asset.get("cost_usd") or 0
         )
-        made += 1

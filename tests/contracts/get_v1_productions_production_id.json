@@ -243,6 +243,11 @@
       "asset_id": "string",
       "at": "string",
       "duration_s": "number",
+      "joins": [
+       [
+        "number|string"
+       ]
+      ],
       "missing": [],
       "parts": [
        "string"
@@ -1933,6 +1938,11 @@
       "asset_id": "string",
       "at": "string",
       "duration_s": "number",
+      "joins": [
+       [
+        "number|string"
+       ]
+      ],
       "missing": [],
       "parts": [
        "string"
@@ -1989,6 +1999,12 @@
         "edit": "number"
        }
       },
+      "status": "string"
+     },
+     "flow": {
+      "at": "string",
+      "cuts": [],
+      "reason": "string",
       "status": "string"
      },
      "languages": {
@@ -2396,6 +2412,8 @@
         "location": "string",
         "metadata": {
          "client_note?": "string",
+         "flow?": {},
+         "panels?": [],
          "qc": {
           "asset_id": "string",
           "at": "string",
@@ -3000,6 +3018,11 @@
       "asset_id": "string",
       "at": "string",
       "duration_s": "number",
+      "joins": [
+       [
+        "number|string"
+       ]
+      ],
       "missing": [],
       "parts": [
        "string"
@@ -3056,6 +3079,12 @@
         "edit": "number"
        }
       },
+      "status": "string"
+     },
+     "flow": {
+      "at": "string",
+      "cuts": [],
+      "reason": "string",
       "status": "string"
      },
      "narration": {

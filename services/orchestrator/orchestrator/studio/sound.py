@@ -16,6 +16,7 @@ from typing import Any, Final
 
 from . import spotting
 from .brief import ProductionBrief
+from .edit import CutItem, is_heard
 from .shoot import left_out
 
 SFX_ROLE: Final[str] = "sfx"
@@ -117,6 +118,32 @@ def effect_jobs(
     ]
     done = set(have)
     return [job for job in jobs if job.key not in done]
+
+
+def effects_of(
+    item: CutItem, made: list[dict[str, Any]], by_id: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The effects of one shot: those of its newest spotting, each cue once.
+
+    A timed sound belongs to the clip it was found in, so it goes when another take plays.
+    """
+
+    def meta(asset: dict[str, Any]) -> dict[str, Any]:
+        return asset.get("metadata") or {}
+
+    made = sorted(made, key=lambda a: str(a.get("created_at") or ""))
+    if not made:
+        return []
+    newest = str(meta(made[-1]).get("spotting") or "")
+    clips = spotting.versions(by_id.get(item.asset_id) or {"asset_id": item.asset_id}, by_id)
+    cues = {
+        cue_key(meta(asset)): asset
+        for asset in made
+        if str(meta(asset).get("spotting") or "") == newest
+        and (meta(asset).get("cue") != spotting.MOMENT or meta(asset).get("clip_asset_id") in clips)
+        and is_heard(item, asset)
+    }
+    return list(cues.values())
 
 
 def music_notes(plan: Sequence[Mapping[str, Any]]) -> str:

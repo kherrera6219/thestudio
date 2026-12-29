@@ -17,7 +17,7 @@ from .project_guidance import guidance
 from .qc import image_block
 
 SPOTTING: Final[str] = "sound_spotting"  # shot metadata; only the sound pass writes it
-NOTES: Final[str] = "sound_notes"  # shot metadata: the sounds the client typed for it
+NOTES: Final[str] = "sound_notes"  # shot metadata: the sounds the storyboard names
 BACKGROUND, MOMENT = "effects", "moment"  # asset metadata ``cue``
 
 MAX_FRAMES: Final[int] = 16  # for a model that takes no video; the render worker's most
@@ -104,9 +104,10 @@ def build_prompt(
         lines.append(f"Location: {shot['location']}")
     if wanted := notes_of(shot):
         lines.append(
-            f"The client asks for these sounds, and they go before your own choice: {wanted}. "
-            "List each one first, at the second where it fits the picture, unless the clip's "
-            "own sound already has it."
+            f"The storyboard the client saw asks for these sounds, before your own choice: {wanted}. "
+            "List each one first, at the second where it fits the picture, and a steady one as the "
+            "background. Leave one out only when the clip's own sound already has it, or when what "
+            "makes it should be in the picture and was not filmed."
         )
     if spoken := str(shot.get("dialogue") or shot.get("narration") or "").strip():
         lines.append(f'Spoken over it: "{spoken[:300]}". Leave room for the words.')
@@ -136,7 +137,7 @@ def build_prompt(
 
 
 def notes_of(shot: Mapping[str, Any]) -> str:
-    """The sounds the client typed for this shot in the storyboard."""
+    """The sounds the storyboard names for this shot: planned, or typed by the client."""
     return str((shot.get("metadata") or {}).get(NOTES) or "").strip()[:MAX_WORDS]
 
 

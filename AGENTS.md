@@ -1,8 +1,8 @@
 # AGENTS.md — theStudio
 
 Document number: TS-6.02
-Document version: 2.18
-Last updated: 2026-12-28
+Document version: 2.19
+Last updated: 2026-12-29
 Status: Canonical
 
 > Last validated: 2026-12-28 (documentation refresh). theStudio is an AI movie studio: a user
@@ -68,7 +68,7 @@ PR 10e.
   adapters) calls provider APIs. Keep the rest side-effect free.
 - **Services around it:** `studio_intake.py` (Producer chat and brief lock),
   `studio_direction.py` (creative plan, research, fact check), `studio_art.py` (reference
-  review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py` (with `studio_references.py`, `studio_takes.py`, `studio_jobs.py`), `studio_generation.py`, `studio_qc.py` (with `studio_shot_review.py`),
+  review), `studio_final.py` (finished-cut review), `studio_changes.py` (screening notes to priced changes), `studio_writing.py`, `studio_shoot.py` (with `studio_references.py`, `studio_takes.py`, `studio_jobs.py`), `studio_generation.py`, `studio_qc.py` (with `studio_shot_review.py` and `studio_flow.py`, the cuts),
   `studio_narration.py`, `studio_sound.py`, `studio_render.py` (with `render_client.py`, `studio_media.py`), `studio_screening.py` (reviews), `studio_package.py`,
   `studio_storage.py`, `studio_benchmark.py`; routes in `routes/productions/`.
 - **Layers:** `shared_runtime` imports no service, and no service imports another. In the
@@ -186,8 +186,10 @@ PR 10e.
   sound effects when a key is present (vault `elevenlabs_api_key` or `ELEVENLABS_API_KEY`);
   `studio_sound.py` has the Sound Effects role watch each clip (`studio/spotting.py`, kept in the
   shot's `sound_spotting`) and adds effects and a score after QC. `sound_notes` and `music_notes` on a
-  shot are a person's wishes: the sound pass reads them and never writes them. Live media tests
+  shot come from the storyboard, planned or typed: the sound pass reads them and never writes them. Live media tests
   need `STUDIO_LIVE_MEDIA_TESTS=1`.
+- **Comic:** `studio/comic.py` owns `panels`, `voice_notes`, `sound_notes`, `music_notes`,
+  `setting_notes`, `setting_matters` and `clip_notes` in a shot's metadata; others only read them.
 - **By hand:** `studio/timeline.py` (a person's cut), `studio_repair.py` (one thing changed in a
   clip), `studio_own_pictures.py` (own references, cast of earlier films, looks),
   `studio_publishing.py` (titles, descriptions, hashtags; limits in `studio/publishing.py`),

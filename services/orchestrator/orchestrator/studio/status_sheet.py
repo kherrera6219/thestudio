@@ -33,6 +33,7 @@ type Note = tuple[str, str]  # (who raised it, what it says)
 # These roles judge new work, so they are not shown what they said about earlier work.
 FRESH_EYES: Final[dict[str, str]] = {
     "CREATIVE_QC": "Creative QC",
+    "CONTINUITY": "Flow Master",
     "ART_REVIEWER": "Art Reviewer",
 }
 SECTIONS: Final[tuple[tuple[str, str], ...]] = (
@@ -235,6 +236,23 @@ def _footage_notes(progress: Mapping[str, Any]) -> list[Note]:
     return notes
 
 
+def _flow_done(meta: Mapping[str, Any]) -> list[str]:
+    cuts = [_dict(c) for c in _list(_dict(meta.get("flow")).get("cuts"))]
+    if not cuts:
+        return []
+    eased = sum(1 for c in cuts if c.get("verdict") in {"trim", "soften"})
+    line = f"Flow Master: {_count(len(cuts), 'cut')} checked"
+    return [line + (f", {eased} trimmed or softened" if eased else "")]
+
+
+def _flow_notes(meta: Mapping[str, Any]) -> list[Note]:
+    return [
+        ("Flow Master", f"from shot {c.get('before')} to {c.get('after')}: {c.get('why')}")
+        for c in map(_dict, _list(_dict(meta.get("flow")).get("cuts")))
+        if c.get("verdict") == "retake"
+    ]
+
+
 def _open(production: Mapping[str, Any], progress: Mapping[str, Any]) -> list[dict[str, str]]:
     meta = _dict(production.get("metadata"))
     status = production["status"]
@@ -242,10 +260,10 @@ def _open(production: Mapping[str, Any], progress: Mapping[str, Any]) -> list[di
     if status in {"draft", "brief_locked"}:
         notes = _planning_notes(production, meta)
     elif status == "in_production":
-        notes = _client_notes(meta) + _footage_notes(progress)
+        notes = _client_notes(meta) + _footage_notes(progress) + _flow_notes(meta)
     elif status == "in_review":
         final = _dict(meta.get("final_review"))
-        notes = _footage_notes(progress)
+        notes = _footage_notes(progress) + _flow_notes(meta)
         for who, key in (("Mix Reviewer", "mix"), ("Director", "director")):
             notes += [(who, str(n)) for n in _list(_dict(final.get(key)).get("notes"))]
         notes = _flags(final.get("legal"), " in the film") + notes
@@ -291,7 +309,7 @@ def build_sheet(production: Mapping[str, Any], progress: Mapping[str, Any]) -> d
         # Work done for an earlier version of the brief is not work done for this one.
         if script_is_current(production):
             done += _script_done(meta, progress)
-        done += _made(progress)
+        done += _made(progress) + _flow_done(meta)
     spent, cap = production.get("cost_actual_usd"), production.get("cost_cap_usd")
     if spent:
         done.append(

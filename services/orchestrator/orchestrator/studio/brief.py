@@ -49,7 +49,7 @@ class ProductionBrief:
     logline: str
     content_type: str = "narrative"
     visual_style: str = "stylized"
-    target_runtime_s: int = 90
+    target_runtime_s: int = 30
     tier: str = "short"
     platforms: list[str] = field(default_factory=lambda: list(DEFAULT_PLATFORMS))
     aspect_ratios: list[str] = field(default_factory=list)
@@ -144,7 +144,7 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
     runtime = _runtime(raw.get("target_runtime_s"))
     if runtime <= 0:
         issues.append("A target runtime in seconds is needed.")
-        runtime = 90
+        runtime = 30
 
     tier = resolve_tier(
         explicit=raw.get("tier"),

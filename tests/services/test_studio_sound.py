@@ -150,7 +150,7 @@ def test_what_the_sound_effects_role_is_shown() -> None:
     prompt = spotting.build_prompt(_brief(), shot, **ask, audio_b64="BBBB")
     assert "Frame at 0.25s: [data:image/jpeg;base64,AAAA]" in prompt
     assert "[data:audio/mpeg;base64,BBBB]" in prompt and "out what it already does" in prompt
-    assert "they go before your own choice: a gulp." in prompt and "He has it." in prompt
+    assert "before your own choice: a gulp." in prompt and "He has it." in prompt
     seen = spotting.build_prompt(_brief(), shot, start_s=0, end_s=4, frames=[], video="VIDEO")
     assert "VIDEO" in seen and "out what it already does" in seen and "can't hear" not in seen
     assert "can't hear" in spotting.build_prompt(_brief(), shot, **ask)

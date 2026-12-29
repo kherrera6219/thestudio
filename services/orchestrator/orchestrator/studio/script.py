@@ -16,20 +16,23 @@ from typing import Any, Final
 
 from .brief import ProductionBrief
 from .cost import (
+    MAX_REPAIR_S,
     REFERENCE_IMAGES_PER_CHARACTER,
     REFERENCE_IMAGES_PER_LOCATION,
     SHOT_SECONDS,
     CostEstimate,
     Rates,
     estimate_production_cost,
+    expected_shots,
 )
 from .project_guidance import guidance
-from .shots import Scene, total_runtime_s
+from .shots import Scene, Shot, total_runtime_s
 
-# The video models can make up to 15 s per clip, but motion and faces hold up best in
-# short ones, so the writer plans shots inside this range.
-MIN_SHOT_S: Final[float] = 2.0
-MAX_SHOT_S: Final[float] = 8.0
+# A new script plans shots inside this range; 15 s is the longest clip the video models make.
+MIN_SHOT_S: Final[float] = 5.0
+MAX_SHOT_S: Final[float] = 15.0
+# A person may make a planned shot shorter than the writers would, and older films have such shots.
+SHORTEST_EDIT_S: Final[float] = 2.0
 RUNTIME_TOLERANCE: Final[float] = 0.1
 MAX_REVISIONS: Final[int] = 2
 MAX_NOTES: Final[int] = 12
@@ -79,7 +82,7 @@ def rewrite_context(wish: str, last: list[Scene]) -> list[str]:
 
 def shot_count_for(target_runtime_s: float) -> int:
     """How many shots a runtime needs at the typical generated clip length."""
-    return max(1, math.ceil(max(0.0, float(target_runtime_s or 0)) / SHOT_SECONDS))
+    return max(1, expected_shots(float(target_runtime_s or 0)))
 
 
 def build_writer_prompt(
@@ -115,9 +118,12 @@ def build_writer_prompt(
         "brief below as scenes made of shots. Every shot is one generated video clip.",
         f"Target runtime: {target} seconds. The shot durations must add up to within "
         f"{int(RUNTIME_TOLERANCE * 100)}% of it.",
-        f"Each shot lasts {MIN_SHOT_S:g} to {MAX_SHOT_S:g} seconds, best 3 or more: a viewer "
-        "needs that long to follow it, and a shorter clip costs the same. Use fewer shots "
-        "rather than shorter ones. Dialogue must be "
+        f"Plan shots of about {SHOT_SECONDS:g} seconds, in whole seconds. Go up to "
+        f"{MAX_SHOT_S:g} only when one action needs the time: a clip over {MAX_REPAIR_S:g} "
+        "seconds can't be repaired later, only filmed again. Go below "
+        f"{SHOT_SECONDS:g} only when a moment is over sooner, and never below {MIN_SHOT_S:g}. "
+        "Use as few shots as the story allows: one or two can carry 15 seconds, two or three "
+        "30 seconds. Every cut is a place where the film can jump. Dialogue must be "
         f"speakable inside its shot (about {WORDS_PER_SECOND:g} words a second).",
         "For short-form platforms, the first shot is the hook: the strongest image or "
         "question, inside the first 2 seconds.",
@@ -130,7 +136,9 @@ def build_writer_prompt(
             "otherwise."
         ),
         "Each shot goes on from the one before it: the same light and place, and characters "
-        "who stay on their side unless a move is shown. Describe one clear action a shot.",
+        "who stay on their side unless a move is shown. A shot is one unbroken take of one "
+        "continuous action. Describe it in order: how it starts, what happens, how it ends. Keep "
+        "an action that belongs together, such as a throw and its catch, inside one shot.",
         "When something goes from one character to another, as in a throw, a chase or a look, say "
         "in every one of these shots where it comes from and which way it goes, and keep that "
         "direction over the cut: a ball thrown from the left comes into the catcher's shot from "
@@ -244,7 +252,21 @@ def fit_to_runtime(scenes: list[Scene], target_runtime_s: float) -> list[Scene]:
     for scene in scenes:
         for shot in scene.shots:
             shot.duration_s = round(min(MAX_SHOT_S, max(MIN_SHOT_S, shot.duration_s * factor)), 3)
+    _to_whole_seconds([shot for scene in scenes for shot in scene.shots])
     return scenes
+
+
+def _to_whole_seconds(shots: list[Shot]) -> None:
+    """Clips are billed in whole seconds, so a part of one is paid for and cut away.
+
+    The length of the film stays: the shots that lose most by it are rounded up.
+    """
+    total = round(sum(shot.duration_s for shot in shots))
+    left = total - sum(math.floor(shot.duration_s) for shot in shots)
+    for shot in sorted(shots, key=lambda s: math.floor(s.duration_s) - s.duration_s):
+        whole = math.floor(shot.duration_s)
+        shot.duration_s = float(whole + 1 if left > 0 and whole < MAX_SHOT_S else whole)
+        left -= int(shot.duration_s) - whole
 
 
 def rule_notes(scenes: list[Scene], brief: ProductionBrief) -> list[str]:
@@ -301,6 +323,10 @@ def script_text(scenes: list[Scene]) -> str:
             lines.append(f"  [{shot.id}, {shot.duration_s:g}s, {shot.style}] {shot.description}")
             if shot.camera:
                 lines.append(f"    camera: {shot.camera}")
+            if shot.flow.opens:
+                lines.append(f"    opens: {shot.flow.opens}")
+            if shot.flow.ends:
+                lines.append(f"    ends: {shot.flow.ends}")
             if shot.dialogue:
                 lines.append(f"    dialogue: {shot.dialogue}")
             if shot.narration:
@@ -416,17 +442,20 @@ def storyboard_frames(scenes: list[Scene], brief: ProductionBrief) -> list[dict[
 
 def keep_drawn(frames: list[dict[str, Any]], before: Any) -> list[dict[str, Any]]:
     """``frames`` with the pictures that are drawn already, where the shot still asks for them."""
-    drawn = {
+    known = {
         (str(f.get("shot_id")), str(f.get("prompt"))): f
         for f in (before if isinstance(before, list) else [])
-        if isinstance(f, dict) and f.get("status") == "generated" and f.get("asset_id")
+        if isinstance(f, dict)
     }
-    return [
-        {**f, "status": "generated", "asset_id": old["asset_id"]}
-        if (old := drawn.get((f["shot_id"], f["prompt"])))
-        else f
-        for f in frames
-    ]
+    kept = []
+    for frame in frames:
+        old = known.get((frame["shot_id"], frame["prompt"]), {})
+        if old.get("status") == "generated" and old.get("asset_id"):
+            frame = {**frame, "status": "generated", "asset_id": old["asset_id"]}
+        if (old.get("comic") or {}).get("pages"):
+            frame = {**frame, "comic": old["comic"]}
+        kept.append(frame)
+    return kept
 
 
 def reestimate(scenes: list[Scene], brief: ProductionBrief, rates: Rates) -> CostEstimate:

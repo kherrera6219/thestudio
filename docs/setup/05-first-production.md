@@ -1,8 +1,8 @@
 # Step 05 — First Production
 
 Document number: TS-1.06  
-Document version: 2.7  
-Last updated: 2026-12-28  
+Document version: 2.8  
+Last updated: 2026-12-29  
 Status: Canonical  
 Audience: Operators
 
@@ -88,8 +88,8 @@ whole flow, the render and the screening room without spending anything.
    The Producer offers this and the next step as buttons in the conversation too.
 4. Set the production cap and click **Lock brief and cap**. The estimate and a suggested cap are shown next to it.
 5. Click **Write script and storyboard**. The **Creative plan** panel shows the Director's
-   vision and the Production Designer's look. Read the script and look at the **Storyboard**: each
-   shot can be edited or redrawn, and the price follows. Use **Rewrite script** if the whole is not
+   vision and the Production Designer's look. Read the script and click **Draw the comic** in the
+   **Storyboard**: each shot is shown panel by panel, and can be edited or redrawn, and the price follows. Use **Rewrite script** if the whole is not
    right.
 6. If the shot-list estimate is over the cap, the production waits: raise the cap and
    click **Approve estimate**, or rewrite for fewer shots.

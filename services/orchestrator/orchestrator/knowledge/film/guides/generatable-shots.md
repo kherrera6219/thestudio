@@ -1,8 +1,8 @@
 # Write shots a video model can make
 
-- Give each shot one subject, one clear action and at most one camera move. Two events are two shots.
+- Give each shot one subject, one continuous action and at most one camera move. Shots here last about ten seconds, so say how the action starts, what happens and how it ends. Unrelated events are two shots.
 - Describe what is seen: posture, direction, speed, contact, light. Leave out thoughts and symbolism.
-- Start the action already under way. A shot that has to begin, develop and finish in six seconds usually does none of them well.
+- Start the action already under way, and keep cause and effect in one shot: a throw and its catch, a push and the fall.
 - Expensive to get right: hands working with small objects, readable text, two bodies touching, crowds, mirrors, exact counts, one person changing into another. Plan around them with a different angle, a cutaway or the result instead of the act.
 - Keep at least one simple shot beside each hard one, so that the scene still cuts together if the hard one fails.
 - If a shot keeps failing, change its design and not only its wording.

@@ -103,7 +103,8 @@ def studio(live, tmp_path):
         server.process.wait(10)
 
 
-@pytest.mark.timeout(180)
+# A whole film with a real FFmpeg, its watched draft included: 40 s alone, longer on a busy machine.
+@pytest.mark.timeout(300)
 def test_one_number_finds_the_whole_story(studio, tmp_path) -> None:
     studio.write()
 
@@ -133,7 +134,7 @@ def test_one_number_finds_the_whole_story(studio, tmp_path) -> None:
 
     produce(FINISHED)
     done = "kind = 'pipeline' AND status = 'finished'"
-    studio.until(lambda: studio.count("studio_jobs", done) == 1, "the film did not finish", 90)
+    studio.until(lambda: studio.count("studio_jobs", done) == 1, "the film did not finish", 200)
     assert studio.rows(f"SELECT request_id FROM studio_jobs WHERE {done}") == [(FINISHED,)]
 
     (asked,) = [

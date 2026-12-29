@@ -44,7 +44,7 @@ EDITABLE_BRIEF_FIELDS = (
 )
 
 # Runtime a picked length stands for, until the person or the model names an exact one.
-TIER_START_RUNTIME_S = {"short": 90, "episode": 600, "feature": 5400}
+TIER_START_RUNTIME_S = {"short": 30, "episode": 600, "feature": 5400}
 
 # The longest runtime a production can have (the API limit).
 MAX_RUNTIME_S = 36000
@@ -292,6 +292,8 @@ def build_producer_prompt(
         "cannot be made without it.\n"
         "- If the title is only the opening words of the idea, propose a better one in "
         "brief_updates.title and mention it.\n"
+        "- When the person named no length, start a short at 30 seconds and say that they can "
+        "pick another.\n"
         "- Count the story's moments (each thing that must be seen to follow it) in moments. "
         "The studio compares them with the length, tells the person when they do not fit, and "
         "asks about a better length with prices, so do not write about that yourself.\n"

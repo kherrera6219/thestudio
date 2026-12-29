@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Final
 
-from .cost import Rates, billed_clip_seconds
+from .cost import MAX_REPAIR_S, Rates, billed_clip_seconds
 from .edit import Cut, CutItem
 from .production_records import ProductionError
 
@@ -22,8 +22,6 @@ MAX_STILL_S: Final[float] = 15.0
 DEFAULT_ENTER_S: Final[float] = 0.5
 MAX_ENTER_S: Final[float] = 2.0
 MAX_LEVEL_DB: Final[float] = 12.0
-# The longest clip Omni takes to change (Gemini API documentation, checked 2026-12-28).
-MAX_REPAIR_S: Final[float] = 10.0
 # Clip lengths are measured to the frame, so a trim may ask for this much more.
 _SLACK_S: Final[float] = 0.05
 

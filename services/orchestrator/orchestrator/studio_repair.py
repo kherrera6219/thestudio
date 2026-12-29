@@ -21,6 +21,7 @@ from . import (
     work_pools,
 )
 from .studio import activity
+from .studio.cost import MAX_REPAIR_S
 from .studio.media_providers import (
     EDIT_VIDEO,
     MediaKind,
@@ -29,7 +30,6 @@ from .studio.media_providers import (
 )
 from .studio.production_records import ProductionError
 from .studio.shoot import aspect_ratio
-from .studio.timeline import MAX_REPAIR_S
 
 EDITOR: Final[str] = "gemini"
 STATUSES: Final[frozenset[str]] = frozenset({"in_production", "in_review"})
