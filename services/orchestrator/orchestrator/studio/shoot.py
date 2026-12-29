@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from . import retakes
+from . import comic, retakes
 from .brief import ProductionBrief, normalize_brief
 from .script import style_bible
 from .shots import slug
@@ -140,6 +140,8 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     descriptions = {c.name.strip().lower(): c.description for c in brief.characters}
     voices = {c.name.strip().lower(): c.voice for c in brief.characters}
     parts = [str(shot.get("description") or "").strip()]
+    # Right after the description: what happens in which order is easily filmed the wrong way.
+    parts += comic.film_lines(shot)
     if shot.get("camera"):
         parts.append(f"Camera: {shot['camera']}")
     cast = []

@@ -169,7 +169,9 @@ def test_storyboard_has_one_frame_per_shot() -> None:
 def test_reestimate_and_cap() -> None:
     scenes = records.parse_shot_plan(_model_script(dialogue="hi")["scenes"])
     est = sc.reestimate(scenes, _brief(), intake.studio_rates())
-    assert est.shots == 12 and est.lines["storyboard"] == pytest.approx(12 * 0.04)
+    assert est.shots == 12 and est.lines["storyboard"] == pytest.approx(
+        24 * 0.04
+    )  # two comic pages for 7.5 s
     assert est.lines["reference_images"] == pytest.approx(5 * 0.04)
     assert sc.over_cap(est.total_usd, est.total_usd - 1)
     assert not sc.over_cap(est.total_usd, est.total_usd)

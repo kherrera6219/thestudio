@@ -84,6 +84,24 @@ def expected_shot_seconds(runtime_s: float) -> float:
     return SHORT_SHOT_SECONDS + share * (SHOT_SECONDS - SHORT_SHOT_SECONDS)
 
 
+# The comic strips of the storyboard. About so many panels show a second of action; a page
+# holds few enough of them that the image model draws each one, in order.
+PANELS_PER_SECOND = 2 / 3
+MIN_PANELS = 3
+MAX_PANELS = 12
+PANELS_PER_PAGE = 4
+
+
+def usual_panels(duration_s: float) -> int:
+    """How many comic panels a shot of this length usually needs; the action decides."""
+    return min(MAX_PANELS, max(MIN_PANELS, round(float(duration_s or 0) * PANELS_PER_SECOND)))
+
+
+def comic_pages(panels: int) -> int:
+    """How many pictures it takes to draw a shot with so many panels."""
+    return math.ceil(panels / PANELS_PER_PAGE)
+
+
 def _music_cost(runtime_s: float, rates: Rates) -> float:
     """One score for the production; nothing without a runtime to score."""
     if runtime_s <= 0:
@@ -117,7 +135,7 @@ def estimate_from_runtime(
     lines = {
         "video": video_s * rates.video_per_second * rates.retake_factor,
         "reference_images": references * rates.image_per_item,
-        "storyboard": shots * rates.image_per_item,
+        "storyboard": shots * comic_pages(usual_panels(shot_s)) * rates.image_per_item,
         "voice": runtime * DIALOGUE_SHARE * rates.voice_per_second,
         "music": _music_cost(runtime, rates),
         "sound_effects": shots * SFX_PER_SHOT * rates.sfx_per_item,
@@ -159,7 +177,8 @@ def estimate_production_cost(
         "reference_images": reference_images * rates.image_per_item,
         "voice": narration_s * rates.voice_per_second,
         "music": _music_cost(runtime if music_runtime_s is None else music_runtime_s, rates),
-        "storyboard": len(shot_list) * rates.image_per_item,
+        "storyboard": sum(comic_pages(usual_panels(s.duration_s)) for s in shot_list)
+        * rates.image_per_item,
         "sound_effects": len(shot_list) * SFX_PER_SHOT * rates.sfx_per_item,
         "quality_review": runtime * rates.retake_factor * rates.qc_per_second,
         "writing_and_review": rates.llm_flat + len(shot_list) * rates.llm_per_shot,

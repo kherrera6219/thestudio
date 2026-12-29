@@ -2096,6 +2096,45 @@
         "title": "ClipChoiceBody",
         "type": "object"
       },
+      "ComicPage": {
+        "properties": {
+          "asset_id": {
+            "description": "Its picture; missing until it is drawn.",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "panels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Panels",
+            "type": "array"
+          }
+        },
+        "title": "ComicPage",
+        "type": "object"
+      },
+      "ComicStrip": {
+        "description": "One shot as comic panels, a few on each page, as they read when they were drawn.",
+        "properties": {
+          "error": {
+            "title": "Error"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/ComicPage"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "ComicStrip",
+        "type": "object"
+      },
       "CostHold": {
         "description": "The shot list costs more than the cap: a person has to agree first.",
         "properties": {
@@ -9499,6 +9538,18 @@
             ],
             "title": "Camera"
           },
+          "clip_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Notes"
+          },
           "description": {
             "anyOf": [
               {
@@ -9536,6 +9587,18 @@
             ],
             "title": "Duration S"
           },
+          "music_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music Notes"
+          },
           "narration": {
             "anyOf": [
               {
@@ -9548,11 +9611,62 @@
             ],
             "title": "Narration"
           },
+          "panels": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panels"
+          },
+          "setting_matters": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting Matters"
+          },
+          "setting_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting Notes"
+          },
           "shot_id": {
             "maxLength": 128,
             "minLength": 1,
             "title": "Shot Id",
             "type": "string"
+          },
+          "sound_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sound Notes"
           },
           "vault": {
             "additionalProperties": {
@@ -9560,6 +9674,18 @@
             },
             "title": "Vault",
             "type": "object"
+          },
+          "voice_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Notes"
           }
         },
         "required": [
@@ -9622,13 +9748,31 @@
             "title": "Client Note",
             "type": "string"
           },
+          "clip_notes": {
+            "description": "What else the clip has to get right.",
+            "title": "Clip Notes",
+            "type": "string"
+          },
           "left_out": {
             "title": "Left Out",
             "type": "boolean"
           },
+          "music_notes": {
+            "description": "What the score does there.",
+            "title": "Music Notes",
+            "type": "string"
+          },
           "narration": {
             "title": "Narration",
             "type": "string"
+          },
+          "panels": {
+            "description": "The shot as a comic strip, panel by panel.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Panels",
+            "type": "array"
           },
           "qc": {
             "$ref": "#/components/schemas/QcReview"
@@ -9658,6 +9802,26 @@
           },
           "route": {
             "$ref": "#/components/schemas/ShotRoute"
+          },
+          "setting_matters": {
+            "description": "Whether the background and ground must be right in this shot.",
+            "title": "Setting Matters",
+            "type": "boolean"
+          },
+          "setting_notes": {
+            "description": "What the background and ground show.",
+            "title": "Setting Notes",
+            "type": "string"
+          },
+          "sound_notes": {
+            "description": "What is heard in the shot.",
+            "title": "Sound Notes",
+            "type": "string"
+          },
+          "voice_notes": {
+            "description": "How those who speak sound in this shot.",
+            "title": "Voice Notes",
+            "type": "string"
           }
         },
         "title": "ShotMetadata",
@@ -10352,6 +10516,11 @@
       },
       "StoryboardBody": {
         "properties": {
+          "comic": {
+            "default": false,
+            "title": "Comic",
+            "type": "boolean"
+          },
           "redraw": {
             "default": false,
             "title": "Redraw",
@@ -10422,6 +10591,9 @@
           "asset_id": {
             "title": "Asset Id",
             "type": "string"
+          },
+          "comic": {
+            "$ref": "#/components/schemas/ComicStrip"
           },
           "error": {
             "title": "Error"

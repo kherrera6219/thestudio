@@ -5,7 +5,7 @@ Every route needs mutation access and forwards to the orchestrator's route of th
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, Response
 from pydantic import BaseModel, Field
@@ -26,6 +26,18 @@ class ShotEditBody(VaultBody):
     dialogue: str | None = Field(default=None, max_length=1000)
     narration: str | None = Field(default=None, max_length=1000)
     duration_s: float | None = Field(default=None, gt=0, le=60)
+    # The shot as comic panels, in order. A panel without words is taken out; none at all
+    # have the Storyboard Artist plan them again.
+    panels: list[Annotated[str, Field(max_length=300)]] | None = Field(default=None, max_length=12)
+    # How those who speak sound in this shot, what is heard, and what the score does.
+    voice_notes: str | None = Field(default=None, max_length=300)
+    sound_notes: str | None = Field(default=None, max_length=300)
+    music_notes: str | None = Field(default=None, max_length=300)
+    # What the background and the ground show, and whether they must be right in this shot.
+    setting_notes: str | None = Field(default=None, max_length=300)
+    setting_matters: bool | None = None
+    # Whatever else the clip has to get right.
+    clip_notes: str | None = Field(default=None, max_length=300)
 
 
 class StoryboardBody(VaultBody):
@@ -33,6 +45,8 @@ class StoryboardBody(VaultBody):
     shot_ids: list[str] = Field(default_factory=list, max_length=500)
     # Draw the frames of ``shot_ids`` again although they are there.
     redraw: bool = False
+    # Draw each shot as comic panels, which are planned first.
+    comic: bool = False
 
 
 class TimelineItem(BaseModel):

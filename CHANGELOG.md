@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.26
-Last updated: 2026-12-28
+Document version: 2.27
+Last updated: 2026-12-29
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,15 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### The film as a comic before it is filmed (2026-12-29)
+
+- **Draw the comic** on the production page shows every scene as comic panels, from how a shot starts to how it ends. The Storyboard Artist, who now works with a text model, decides how many panels a shot needs: about ten for 15 seconds, more when more happens, 12 at most. Up to four panels are on one picture.
+- Beside the panels stand the dialogue, how the voices sound, the sound effects, what the music does, what the background and the ground show, and a field for other notes. The studio fills them in first, except the other notes, and **Edit panels and notes** changes them. What you wrote is not planned over. Legal reads new words before they are kept.
+- The clip is filmed from these words, in the order of the panels, and Creative QC checks it against them. An effect before its cause is a fault, such as a ball that is beside the catcher before it has flown there. Background and ground are checked strictly where they matter and mildly where they do not.
+- A changed panel has only its own page drawn again. A changed description has the panels planned anew.
+- The estimate counts the comic pages, so films with shots of 7 seconds and more are priced a few cents higher. A single picture for each shot is no longer drawn from the console; pictures that are there stay, and the API still draws them.
+- API: `comic` on `storyboard/generate`; `panels`, `voice_notes`, `sound_notes`, `music_notes`, `setting_notes`, `setting_matters` and `clip_notes` on `edit-shot`.
 
 ### Legal reads once and then looks at the film (2026-12-29)
 

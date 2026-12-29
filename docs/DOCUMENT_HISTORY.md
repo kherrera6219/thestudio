@@ -20,6 +20,14 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.27 | 2026-12-29 | CHANGELOG.md | The film as a comic before it is filmed |
+| TS-0.09 | 2.21 | 2026-12-29 | docs/STUDIO_FOUNDATION.md | The comic before the filming |
+| TS-3.06 | 2.5 | 2026-12-29 | docs/MODELS_AND_DOMAIN_SCHEMA.md | Comic panels and notes in the storyboard routes |
+| TS-4.08 | 2.4 | 2026-12-29 | docs/AGENT_SCALING_AND_HEARTBEAT.md | The Storyboard Artist uses a text model |
+| TS-2.01 | 2.20 | 2026-12-29 | docs/ARCHITECTURE.md | `studio/comic.py` |
+| TS-1.09 | 2.8 | 2026-12-29 | docs/user/GETTING_STARTED.md | Draw the comic, edit panels and notes |
+| TS-1.06 | 2.8 | 2026-12-29 | docs/setup/05-first-production.md | Draw the comic |
+| TS-6.02 | 2.19 | 2026-12-29 | AGENTS.md | Who owns the comic notes |
 | TS-8.01 | 2.9 | 2026-12-28 | docs/PRIVACY_POLICY.md | Clips that go to Google to be changed |
 | TS-0.01 | 4.0 | 2026-12-28 | README.md | The app as it is after PRs 171 to 177: storyboard, own pictures, timeline, languages, publishing help; new screenshots; status and cost |
 | TS-0.05 | 2.3 | 2026-12-28 | docs/00_PRODUCT_OVERVIEW.md | Storyboard editing, timeline, languages, publishing help, series in the console |

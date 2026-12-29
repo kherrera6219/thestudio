@@ -31,6 +31,7 @@ ROLE_OWNERS: Final[dict[str, str]] = {
     plan.CHARACTER_REF_ROLE: "CHARACTER_DESIGNER",
     plan.LOCATION_REF_ROLE: "ENVIRONMENT_DESIGNER",
     "storyboard": "STORYBOARD",
+    "comic": "STORYBOARD",
     "thumbnail": "PACKAGER",
     "narration": "VOICE",
     "sfx": "SOUND_EFFECTS",

@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.20
-Last updated: 2026-12-28
+Document version: 2.21
+Last updated: 2026-12-29
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -527,6 +527,11 @@ Songwriter for music videos, which is not on the roster yet.
 - **Before filming.** `studio_plan.py` and `studio/board.py` hold the storyboard with a picture
   per shot; `edit-shot` changes one shot after a rights check of its new words and prices the
   film again. The script is rewritten from a person's notes.
+- **The comic.** `studio/comic.py` and `studio_comic.py`: the Storyboard Artist plans each shot as
+  3 to 12 panels with notes on voices, sound, music and background. They are kept in the shot's
+  metadata (`comic.KEYS`), drawn on pages of up to four panels (`storyboard/generate` with
+  `comic`), and go into the clip's order and the Creative QC prompt. The model's notes never
+  replace a person's. A new description empties the panels.
 - **Own pictures and earlier films.** `studio_own_pictures.py` keeps a person's picture as the
   reference of a character, place, product or look. Legal's model looks at it first
   (`studio/own_pictures.py`), and without an answer nothing is stored: it fails closed. `cast`

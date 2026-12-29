@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any, Final
 
-from . import retakes
+from . import comic, retakes
 from .brief import ProductionBrief
 from .project_guidance import guidance
 from .script import style_bible
@@ -125,6 +125,7 @@ def build_review_prompt(
         lines.append(f"Location: {shot['location']}")
     if shot.get("dialogue"):
         lines.append(f'Dialogue: "{str(shot["dialogue"])[:300]}"')
+    lines += comic.review_lines(shot)
     if neighbours:
         lines.append("Shots around it: " + " | ".join(n[:200] for n in neighbours))
     for note in retakes.client_notes(shot, brief.client_note):

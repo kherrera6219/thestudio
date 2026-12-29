@@ -9,6 +9,7 @@ from typing import Any
 from . import storage_rows
 from .settings import Settings
 from .storage_core import _json_to_dict, get_connection
+from .studio import comic
 from .studio import production_records as pr
 
 MAX_REVISIONS = 10
@@ -81,13 +82,15 @@ def write_shot_fields(
         "camera": row[2] or "",
         "dialogue": row[3] or "",
         "narration": str(meta.get("narration") or ""),
+        **{key: meta.get(key) for key in comic.KEYS},
     }
     revision = {"at": at, "before": {key: before[key] for key in fields}}
     patch: dict[str, Any] = {
         "revisions": [*(meta.get("revisions") or []), revision][-MAX_REVISIONS:]
     }
-    if "narration" in fields:
-        patch["narration"] = fields["narration"]
+    patch |= {key: fields[key] for key in ("narration", *comic.KEYS) if key in fields}
+    if "description" in fields and "panels" not in fields:
+        patch["panels"] = []  # they show what the shot was
     cur.execute(
         """
         UPDATE production_shots SET
