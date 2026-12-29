@@ -11,6 +11,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+### Legal reads once and then looks at the film (2026-12-29)
+
+- Legal no longer reads every picture and clip order from the start. What it cleared with the brief, the plan and the script is not read again; only new words are, such as your notes or a reviewer's fix.
+- Legal now looks at frames of the finished film for brand logos, real people and known characters, and the screening room says what it saw. Words alone could not show a logo that the video model drew by itself.
+- The quality check of each clip looks closely for small brand marks. Clip orders ask for no logos, and for extras that belong to the world of the film.
+
 ### Longer films offered after a card, and better second pictures (2026-12-28)
 
 - The Producer offers a longer film when the story does not fit, also when the length was picked on a card. Before, only a typed length counted.

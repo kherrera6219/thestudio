@@ -1,4 +1,4 @@
-"""studio_final.py: the Mix Reviewer and the Director screen the finished cut."""
+"""studio_final.py: the Mix Reviewer, the Director and Legal screen the finished cut."""
 
 from __future__ import annotations
 
@@ -140,3 +140,10 @@ async def _review(
         report["status"] = "reviewed"
     else:
         report["reason"] = "no model could review the cut"
+    # Last, so that a failure here leaves the notes above.
+    raw, model = await studio_intake._call_json(
+        studio_intake.LEGAL_AGENT_ID,
+        rules.build_legal_prompt(brief, frames=frames),
+        "studio film rights review",
+    )
+    report["legal"] = rules.parse_legal(raw, model=model)

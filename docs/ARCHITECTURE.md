@@ -295,7 +295,7 @@ unused. Storage code: [STORAGE_LAYER.md](STORAGE_LAYER.md).
 - **Containers:** non-root, `no-new-privileges`, all capabilities dropped.
 - **Rendering:** FFmpeg isolated on a network with no route out; argument lists are built,
   never shell strings.
-- **Content:** rights screening of brief, script and every prompt; PII redaction and an
+- **Content:** rights screening of brief, script and what is new in each prompt, and of the finished picture; PII redaction and an
   outbound safety check on every text model call (`llm_delegation`, `llm_safety.py`).
 - **Provenance:** manifest, embedded tag, optional C2PA signature, platform AI labels.
 

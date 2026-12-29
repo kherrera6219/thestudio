@@ -60,6 +60,7 @@ async def run_shoot(
     production, shot_plan = await _open_shoot(settings, production_id, retry_rejected)
     progress.expect(*progress.SHOT * len(plan.shots_to_generate(shot_plan)))
     registry = registry or studio_generation.registry_for(vault)
+    studio_generation.recall_reviews(production, shot_plan)
     report = plan.ShootReport()
     references: dict[str, dict[str, Any]] = {}
     try:

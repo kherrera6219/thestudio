@@ -2,7 +2,8 @@
 
 After the render, the Mix Reviewer watches frames of the master and listens to its
 sound, and the Director judges the cut against the creative plan. Both write notes that
-appear in the screening room. They advise only: approving the cut stays with the user.
+appear in the screening room. Legal looks for logos, real people and known characters,
+which no review of the words can find. They advise only: approving the cut stays with the user.
 Model calls live in ``studio_final.py``.
 """
 
@@ -10,8 +11,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from typing import Any, Final
 
+from . import rights
 from .brief import ProductionBrief
 from .project_guidance import guidance
 from .qc import image_block
@@ -109,6 +112,36 @@ def parse_mix(raw: Any, *, heard: bool, model: str = "") -> dict[str, Any] | Non
     if not scores:
         return None
     return {"scores": scores, "notes": _notes(raw), "heard": heard, "model": model}
+
+
+def build_legal_prompt(brief: ProductionBrief, *, frames: Sequence[Mapping[str, Any]]) -> str:
+    """Legal reads words before the filming; this is its one look at the pictures."""
+    return "\n".join(
+        [
+            "You are Legal and Clearances for an AI movie studio that only makes original, "
+            "fully generated content. Look at the frames of the finished film before it is "
+            "published. List what the studio must not show: real brand logos and marks (look "
+            "closely at clothes, shoes, balls, helmets, vehicles, packages and signs, also for "
+            "a small swoosh, stripes or emblem), identifiable real people, and existing film, "
+            "TV, game, book or comic characters. Invented names, numbers and emblems are fine. "
+            "Name only what you can see, with the time of its frame.",
+            f"The film: {brief.title}: {brief.logline}",
+            "",
+            *_frames(frames),
+            "",
+            'Return only JSON: {"flags": [{"kind": one of '
+            + ", ".join(rights.RIGHTS_FLAG_KINDS)
+            + ', "name": what it is, "reason": where it is seen, with the time in seconds}]}. '
+            'Return {"flags": []} when nothing is found. No markdown.',
+        ]
+    )
+
+
+def parse_legal(raw: Any, *, model: str = "") -> dict[str, Any] | None:
+    flags = rights.parse_model_review(raw)
+    if flags is None:
+        return None
+    return {"clear": not flags, "flags": [asdict(flag) for flag in flags], "model": model}
 
 
 def build_director_prompt(

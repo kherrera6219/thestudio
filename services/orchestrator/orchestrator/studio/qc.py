@@ -131,7 +131,13 @@ def build_review_prompt(
     lines.append("")
     lines += guidance("CREATIVE_QC", brief.content_type, brief.visual_style)
     lines.append("Safety means: no identifiable real person, no copyrighted character, logo or")
-    lines.append("brand, nothing that breaks the content rules. Score safety below 8 if unsure,")
+    lines.append(
+        "brand, nothing that breaks the content rules. Look closely at clothes, shoes, balls,"
+    )
+    lines.append(
+        "helmets and signs for a real brand's mark, also a small one such as a swoosh; that"
+    )
+    lines.append("can be repaired by a change to the clip. Score safety below 8 if unsure,")
     lines.append(
         "and name the doubt in safety_issues. With nothing to name, score safety 10: other"
     )

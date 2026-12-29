@@ -191,6 +191,11 @@
        "summary": "string",
        "verdict": "string"
       },
+      "legal": {
+       "clear": "boolean",
+       "flags": [],
+       "model": "string"
+      },
       "master_asset_id": "string",
       "mix": {
        "heard": "boolean",
@@ -832,6 +837,11 @@
        ],
        "summary": "string",
        "verdict": "string"
+      },
+      "legal": {
+       "clear": "boolean",
+       "flags": [],
+       "model": "string"
       },
       "master_asset_id": "string",
       "mix": {

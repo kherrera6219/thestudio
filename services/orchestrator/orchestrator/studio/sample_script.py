@@ -109,6 +109,11 @@ def _legal(prompt: str) -> dict[str, Any]:
     }
 
 
+def _film_rights(_prompt: str) -> dict[str, Any]:
+    """Sample clips are plain cards, so there is nothing in them to flag."""
+    return {"flags": []}
+
+
 def _creative_plan(prompt: str) -> dict[str, Any]:
     brief = _brief(prompt, "BRIEF: ")
     return {
@@ -339,6 +344,7 @@ SCRIPTS: Final[dict[str, tuple[str, Script]]] = {
     "studio creative plan rights review": ("STUDIO-30-LEGAL", _legal),
     "studio script rights review": ("STUDIO-30-LEGAL", _legal),
     "studio prompt rights review": ("STUDIO-30-LEGAL", _legal),
+    "studio film rights review": ("STUDIO-30-LEGAL", _film_rights),
     "studio change rights review": ("STUDIO-30-LEGAL", _legal),
     "studio shot rights review": ("STUDIO-30-LEGAL", _legal),
     "studio creative plan": ("STUDIO-02-DIRECTOR", _creative_plan),

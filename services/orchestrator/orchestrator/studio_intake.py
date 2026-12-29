@@ -17,7 +17,7 @@ from shared_runtime import config
 
 from . import job_stop, sample_mode, studio_context, studio_text_spend, studio_viewing
 from .storage_spend import SpendRefused
-from .studio import activity, cost, progress, rights, story_length
+from .studio import activity, cost, progress, rights, rights_memory, story_length
 from .studio import producer as prod
 from .studio.brief import normalize_brief, screen_brief_for_rights
 from .studio.cost import Rates
@@ -253,10 +253,13 @@ async def review_text_rights(
             flags=flags,
             phrase_flags=phrase_flags,
         )
-    return rights.RightsReview(
+    review = rights.RightsReview(
         digest=digest,
         checked_by=rights.CHECKED_BY_MODEL,
         flags=flags,
         phrase_flags=phrase_flags,
         model=answers[0][1],
     )
+    if review.clear:
+        rights_memory.remember(text)
+    return review

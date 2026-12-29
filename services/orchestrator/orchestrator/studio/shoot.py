@@ -168,6 +168,11 @@ def shot_prompt(shot: dict[str, Any], brief: ProductionBrief) -> str:
     parts.append(
         "Sound: only what is heard in the scene. No music and no singing, whatever the tone says"
     )
+    # In a film of cats, a player nobody described came out as a man with a real brand's mark.
+    parts.append(
+        "Anyone else in the picture belongs to the same world and look as the characters. "
+        "No brand logos or marks on clothes or things"
+    )
     parts += [f"The client asks: {note}" for note in retakes.client_notes(shot, brief.client_note)]
     feedback = str((shot.get("metadata") or {}).get("qc_feedback") or "").strip()
     if keep := str((retakes.current(shot) or {}).get("keep") or "").strip():
