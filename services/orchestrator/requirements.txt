@@ -11,4 +11,4 @@ opentelemetry-sdk==1.46.2
 opentelemetry-exporter-otlp==1.46.2
 opentelemetry-instrumentation-fastapi==0.67b2
 boto3==1.45.8
-cryptography==50.0.2
+cryptography==51.0.1
