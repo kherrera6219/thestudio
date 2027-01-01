@@ -144,7 +144,7 @@ jobs:
       # Built here first and scanned, so that nothing with a known, fixable hole is published.
       # The push below reuses these layers.
       - name: Build ${{ matrix.service }}
-        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -168,7 +168,7 @@ jobs:
       # With provenance the result is an index, which keeps its digest when it gets a tag.
       - name: Push ${{ matrix.service }} without a tag
         id: build
-        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
