@@ -1,8 +1,8 @@
 # Observability Stack
 
 Document number: TS-5.03
-Document version: 2.7
-Last updated: 2026-12-26
+Document version: 2.8
+Last updated: 2027-01-01
 Status: Canonical
 Audience: Operators, maintainers, and SRE/DevOps reviewers
 
@@ -27,6 +27,10 @@ curl http://localhost:9090/-/ready
 curl http://localhost:9093/-/ready
 curl http://localhost:3001/api/health
 ```
+
+Since 2027-01-01 the stack runs Prometheus 3.17, Grafana 13.4 and Promtail 3.6 (before: 2.53, 11.1
+and 3.1). Copy the `prometheus_data` and `grafana_data` volumes before the first start if you may
+want to go back: the older versions may not open what the new ones save.
 
 The monitoring stack attaches to the app's Docker network `thestudio_hgr-network`. For the
 desktop installer's stack (Compose project `thestudio-app`) change the external network

@@ -20,6 +20,9 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.29 | 2027-01-01 | CHANGELOG.md | Dependency updates of 2027-01-01 |
+| TS-5.03 | 2.8 | 2027-01-01 | docs/OBSERVABILITY_STACK.md | Prometheus 3.17, Grafana 13.4, Promtail 3.6 |
+| TS-5.05 | 2.4 | 2027-01-01 | docs/OBJECT_STORE_MIGRATION.md | SeaweedFS 4.59 |
 | TS-0.01 | 4.2 | 2026-12-29 | README.md | The comic, reviewers who watch the video, the Flow Master, Legal's look at the finished film; status and cost |
 | TS-0.10 | 2.28 | 2026-12-29 | CHANGELOG.md | Documentation of the changes of 2026-12-29; the desktop smoke test |
 | TS-0.05 | 2.4 | 2026-12-29 | docs/00_PRODUCT_OVERVIEW.md | Comic, Flow Master, Legal's look at the finished film |
