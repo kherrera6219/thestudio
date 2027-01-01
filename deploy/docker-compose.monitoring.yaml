@@ -37,7 +37,7 @@ services:
       - hgr-monitoring
 
   grafana:
-    image: grafana/grafana:11.1.0@sha256:079600c9517b678c10cda6006b4487d3174512fd4c6cface37df7822756ed7a5
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     environment:
       # Credentials must be supplied via the environment / .env — never default to admin/admin.
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
