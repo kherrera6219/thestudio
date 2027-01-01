@@ -51,7 +51,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.9 | 2026-12-29 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.11 | 2026-12-29 | Canonical |
 | TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.22 | 2026-12-29 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.28 | 2026-12-29 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.29 | 2027-01-01 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use
@@ -117,9 +117,9 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 |---|---|---|---|---|
 | TS-5.01 | [Operations Runbook](OPERATIONS_RUNBOOK.md) | 2.8 | 2026-12-26 | Canonical |
 | TS-5.02 | [Deployment, Backup & Disaster Recovery Playbook](DEPLOYMENT_DR_PLAYBOOK.md) | 2.6 | 2026-12-26 | Canonical |
-| TS-5.03 | [Observability Stack](OBSERVABILITY_STACK.md) | 2.7 | 2026-12-26 | Canonical |
+| TS-5.03 | [Observability Stack](OBSERVABILITY_STACK.md) | 2.8 | 2027-01-01 | Canonical |
 | TS-5.04 | [Compose Environment Profiles](COMPOSE_ENVIRONMENT_PROFILES.md) | 2.6 | 2026-12-27 | Canonical |
-| TS-5.05 | [Object store: MinIO → SeaweedFS](OBJECT_STORE_MIGRATION.md) | 2.3 | 2026-12-26 | Implemented (compose default); local data migration is an operator step |
+| TS-5.05 | [Object store: MinIO → SeaweedFS](OBJECT_STORE_MIGRATION.md) | 2.4 | 2027-01-01 | Implemented (compose default); local data migration is an operator step |
 | TS-5.06 | [Disaster Recovery Validation Runbook](runbooks/dr_validation_runbook.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-5.07 | [Incident Runbook: Object Storage](runbooks/optional_data_plane_incident_runbook.md) | 2.3 | 2026-12-26 | Canonical |
 | TS-5.08 | [Incident Runbook — Protocol Bus](runbooks/protocol_bus_incident_runbook.md) | 2.1 | 2026-12-26 | Canonical |
