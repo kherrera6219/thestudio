@@ -20,6 +20,7 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.31 | 2027-01-01 | CHANGELOG.md | Security updates of the console's build tools |
 | TS-0.01 | 4.3 | 2027-01-01 | README.md | Python 3.15 |
 | TS-6.01 | 2.3 | 2027-01-01 | CONTRIBUTING.md | Python 3.15 |
 | TS-6.02 | 2.20 | 2027-01-01 | AGENTS.md | Python 3.15 |
