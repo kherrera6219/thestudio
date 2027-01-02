@@ -1,8 +1,8 @@
 # Implementation Status
 
 Document number: TS-0.07
-Document version: 2.9
-Last updated: 2026-12-29
+Document version: 2.10
+Last updated: 2027-01-01
 Status: Canonical
 Audience: Operators, developers, maintainers, and auditors
 
@@ -95,5 +95,5 @@ patterns).
 
 ## Runtimes
 
-Python 3.14 (`python:3.14-slim-trixie`) and Node 26 (`node:26-alpine3.24`), both pinned by
-digest. Python moved in PR #106 (2026-12-21) and Node in PR #133 (2026-12-24). CI also runs `ruff format --check` and `mypy`.
+Python 3.15 (`python:3.15-slim-trixie`) and Node 26 (`node:26-alpine3.24`), both pinned by
+digest. Python moved to 3.14 in PR #106 (2026-12-21) and to 3.15 on 2027-01-01, Node in PR #133 (2026-12-24). CI also runs `ruff format --check` and `mypy`.

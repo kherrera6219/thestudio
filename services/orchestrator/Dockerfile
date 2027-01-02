@@ -23,7 +23,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates liblzma5 \
     && apt-get upgrade -y --no-install-recommends \
     && /usr/local/bin/python -m pip uninstall -y pip \
-    && rm -rf /usr/local/lib/python3.14/ensurepip /var/lib/apt/lists/* \
+    && rm -rf /usr/local/lib/python3.15/ensurepip /var/lib/apt/lists/* \
     && useradd --system --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app
 USER appuser

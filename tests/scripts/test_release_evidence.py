@@ -31,7 +31,7 @@ def _job_names() -> list[str]:
             continue
         called = yaml.safe_load((WORKFLOWS / Path(job["uses"]).name).read_text("utf-8"))["jobs"]
         for inner_key, inner in called.items():
-            title = re.sub(r"\$\{\{.*?\}\}", "3.14", inner.get("name", inner_key))
+            title = re.sub(r"\$\{\{.*?\}\}", "3.15", inner.get("name", inner_key))
             part = " (one)" if "strategy" in inner and title == inner.get("name") else ""
             names.append(f"{name} / {title}{part}")
     return names

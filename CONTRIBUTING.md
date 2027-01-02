@@ -1,8 +1,8 @@
 # Contributing to theStudio
 
 Document number: TS-6.01  
-Document version: 2.2  
-Last updated: 2026-12-26  
+Document version: 2.3  
+Last updated: 2027-01-01  
 Status: Canonical
 
 Thank you for contributing to theStudio, an AI movie studio that turns a brief into a finished, provenance-labelled video. theStudio began as a copy of theFactory and is now a separate project: do not send changes to `kherrera6219/theFactory` from here.
@@ -27,7 +27,7 @@ Thank you for contributing to theStudio, an AI movie studio that turns a brief i
 
 | Tool | Version |
 |------|---------|
-| Python | 3.14 |
+| Python | 3.15 |
 | Node.js | 24 |
 | FFmpeg | Only for render-worker tests outside Docker |
 | Docker | 24+ |

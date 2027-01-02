@@ -1,8 +1,8 @@
 # Step 01 — Prerequisites and Clone
 
 Document number: TS-1.02
-Document version: 2.1
-Last updated: 2026-12-24
+Document version: 2.2
+Last updated: 2027-01-01
 Status: Canonical
 Audience: Operators and developers
 
@@ -28,7 +28,7 @@ On Windows, give WSL 2 enough memory in `%USERPROFILE%\.wslconfig` (`memory=10GB
 |---|---|---|
 | Git | 2.40+ | `git --version` |
 | Docker and Compose | Docker 24+, Compose v2.20+ | `docker --version`, `docker compose version` |
-| Python | 3.14+ | `python --version` |
+| Python | 3.15+ | `python --version` |
 | Node.js and npm | Node 26 recommended, 24 or newer works; npm 10+ | `node --version`, `npm --version` |
 | GNU Make (optional on Windows) | any | `make --version` |
 
@@ -87,8 +87,8 @@ To run every service's tests on the host, also install
 `services/render-worker/requirements.txt`, `services/protocol-bus-mcp/requirements.txt` and
 `services/dashboard/requirements.txt`.
 
-If you had a venv from Python 3.11 (theStudio's runtime before 2026-12-21), delete `.venv`
-and create it again with 3.14.
+If you had a venv from Python 3.14 or older (theStudio's runtime before 2027-01-01), delete `.venv`
+and create it again with 3.15.
 
 ## 5. Console packages
 
@@ -103,7 +103,7 @@ Both should exit `0`.
 
 - [ ] Cloned `https://github.com/kherrera6219/thestudio.git` on `main`
 - [ ] `docker info` exits `0`
-- [ ] `.venv` on Python 3.14 with `ruff` and `pytest` available
+- [ ] `.venv` on Python 3.15 with `ruff` and `pytest` available
 - [ ] `npm ci` and `npm run lint` in `apps/mission-control` exit `0`
 
 **Next step:** [Step 02 — Environment and secrets](02-environment-and-secrets.md)

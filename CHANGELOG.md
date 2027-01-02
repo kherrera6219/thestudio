@@ -1,7 +1,7 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.29
+Document version: 2.30
 Last updated: 2027-01-01
 Status: Canonical
 
@@ -15,7 +15,8 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 - 18 Dependabot updates in one change: FastAPI 0.168.4 in all five services, cryptography 51.0.1, psycopg 3.3.11, boto3 1.45.8, undici 8.14.1, Vite 8.4.6, SeaweedFS 4.59, PgBouncer 1.26.1 and three GitHub Actions.
 - The optional monitoring stack moves to Prometheus 3.17, Grafana 13.4 and Promtail 3.6. **Copy the `prometheus_data` and `grafana_data` volumes first if you want a way back:** the older versions may not open what the new ones save.
-- Python stays on 3.14. The update of the service images to 3.15 is not in this change, because the tests run on 3.14.
+- minimatch 11.0.33 closes a security alert (a slow pattern could block the developer tools; the app itself does not ship it).
+- **Python moves from 3.14 to 3.15**: the service images, CI, lint and type checks. To run the tests or scripts from a checkout, make a new `.venv` with Python 3.15.
 
 ### Documentation of the newest changes (2026-12-29)
 

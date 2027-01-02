@@ -26,7 +26,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
     && apt-get upgrade -y --no-install-recommends \
     && /usr/local/bin/python -m pip uninstall -y pip \
-    && rm -rf /usr/local/lib/python3.14/ensurepip /var/lib/apt/lists/* \
+    && rm -rf /usr/local/lib/python3.15/ensurepip /var/lib/apt/lists/* \
     && useradd --system --create-home --uid 10001 appuser \
     && mkdir -p /jobs \
     && chown -R appuser:appuser /app /jobs
