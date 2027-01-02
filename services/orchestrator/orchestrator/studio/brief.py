@@ -11,6 +11,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Any, Final
 
+from .cost import MAX_CLIP_SECONDS, clip_runtime
 from .platform_specs import PLATFORM_SPECS, aspect_ratios_for, get_platform_spec
 from .production_tiers import PRODUCTION_TIERS, resolve_tier
 
@@ -145,6 +146,8 @@ def normalize_brief(raw: dict[str, Any]) -> tuple[ProductionBrief, list[str]]:
     if runtime <= 0:
         issues.append("A target runtime in seconds is needed.")
         runtime = 30
+    if runtime > MAX_CLIP_SECONDS:
+        runtime = round(clip_runtime(runtime))
 
     tier = resolve_tier(
         explicit=raw.get("tier"),

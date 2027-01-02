@@ -174,9 +174,9 @@ def test_the_comic_is_planned_drawn_and_changed(studio):
     studio.write()
     count = len(_shots(studio))
     drawn = studio.post("storyboard/generate", comic=True)
-    assert (drawn["generated"], drawn["remaining"], drawn["failed"]) == (count, 0, [])
+    assert (drawn["generated"], drawn["remaining"], drawn["failed"]) == (2 * count, 0, [])
     first, second = _shots(studio)[:2]
-    assert len(first["metadata"]["panels"]) == 3
+    assert len(first["metadata"]["panels"]) == 7
     assert first["metadata"]["sound_notes"] == "Water and a light wind"
     assert first["metadata"]["setting_matters"] is True
     assert studio.post("storyboard/generate", comic=True)["generated"] == 0
@@ -195,7 +195,7 @@ def test_the_comic_is_planned_drawn_and_changed(studio):
     studio.post("edit-shot", shot_id=first["id"], description="Pip swims away")
     assert _shots(studio)[0]["metadata"]["panels"] == []
     assert "comic" not in _frames(studio)[first["id"]]
-    assert studio.post("storyboard/generate", comic=True)["generated"] == 1
+    assert studio.post("storyboard/generate", comic=True)["generated"] == 2
     shot = _shots(studio)[0]["metadata"]
     assert shot["panels"][0] == "It starts: Pip swims away" and shot["clip_notes"] == "Slowly"
 

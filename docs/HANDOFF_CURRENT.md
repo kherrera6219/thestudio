@@ -1,8 +1,8 @@
 # Current Handoff
 
 Document number: TS-0.06
-Document version: 2.5
-Last updated: 2026-12-29
+Document version: 2.6
+Last updated: 2027-01-02
 Status: Canonical
 Audience: Maintainers, operators, and AI coding agents
 
@@ -44,7 +44,7 @@ project. Nothing syncs back to theFactory.
   other, and takes the client's notes and choice for every clip.
 - PRs #178 and #180 to #182 came from the second real film. The reviewers watch the video itself, Legal
   reads once and then looks at the finished film, the film is shown as a comic before filming, the
-  Flow Master plans and checks how shots join, shots are about 10 seconds long, and sound effects
+  Flow Master plans and checks how shots join, clips are 10 to 15 seconds long, and sound effects
   are placed at the second they are seen. None of it has worked on a paid film yet.
 - The documentation has been rewritten for theStudio; theFactory-era documents are in
   `docs/archive/factory-era/` in git history ([how to read it](DOCUMENTATION_INDEX.md#documents-that-left-the-tree)).

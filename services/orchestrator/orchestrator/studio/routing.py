@@ -18,14 +18,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+from .cost import SHOT_SECONDS
 from .roster import STUDIO_ROSTER_BY_ID, shot_specialist_for_style
 
 VFX_AGENT_ID: Final[str] = "STUDIO-20-VFX"
 DIALOGUE_KEY: Final[str] = "dialogue"
 VFX_KEY: Final[str] = "vfx"
 LONG_KEY: Final[str] = "long"
-# Clips longer than this route as long shots.
-LONG_SHOT_S: Final[float] = 8.0
+# Clips longer than this route as long shots. Ten seconds is the usual length, so those go by
+# their look.
+LONG_SHOT_S: Final[float] = SHOT_SECONDS
 
 # Gemini Omni generates speech with the picture, so dialogue stays on Gemini (lip sync
 # relies on it). Both models run to 15 s per clip; long shots go to Grok Imagine, whose

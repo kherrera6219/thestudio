@@ -1,8 +1,8 @@
 # theStudio Foundation
 
 Document number: TS-0.09
-Document version: 2.22
-Last updated: 2026-12-29
+Document version: 2.23
+Last updated: 2027-01-02
 Status: Canonical
 Audience: Operators, developers, maintainers, and AI coding agents
 
@@ -164,7 +164,8 @@ the studio roster is the only one.
 
 1. The Head Writer drafts scenes and shots with durations (`studio/script.py`,
    `studio_writing.py`). Durations are scaled so the total lands within 10% of the target
-   runtime, with shots of about 10 seconds, 5 at least and 15 at most (one generated clip each).
+   runtime, with shots of 10 to 15 seconds (one generated clip each). A runtime of 16 to 19
+   seconds can't be made of such clips, so it becomes 15 or 20 (`cost.clip_runtime`).
 2. The Script Editor reviews it. Rule checks always run (runtime, shot length, speakable
    dialogue, characters that are in the brief) and block on their own; a model review adds
    notes. The writer revises on those notes up to twice.

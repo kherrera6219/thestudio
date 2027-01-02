@@ -52,7 +52,8 @@ class CostEstimate:
 
 
 # Planning assumptions for an estimate made before a shot list exists.
-# A second costs the same in a long clip, but every clip brings its own picture, checks and sound.
+# A second costs the same in a long clip, but every clip brings its own picture, checks and sound,
+# and short clips do not cut together well. So every clip is filmed at this length or longer.
 SHOT_SECONDS = 10.0
 DIALOGUE_SHARE = 0.5  # share of runtime with voice
 # What watching a draft together costs: the Mix Reviewer's notes, then the compared ones.
@@ -80,8 +81,27 @@ def billed_clip_seconds(duration_s: float) -> float:
 
 
 def expected_shots(runtime_s: float) -> int:
-    """How many shots a film this long has when nobody has planned them yet."""
-    return math.ceil(runtime_s / SHOT_SECONDS) if runtime_s > 0 else 0
+    """How many shots a film this long has when nobody has planned them yet.
+
+    Rounded down, so that each one still gets its 10 seconds: 25 seconds are two clips.
+    """
+    return max(1, math.floor(runtime_s / SHOT_SECONDS)) if runtime_s > 0 else 0
+
+
+def fewest_shots(runtime_s: float) -> int:
+    """The same film in the longest clips there are."""
+    return math.ceil(runtime_s / MAX_CLIP_SECONDS) if runtime_s > 0 else 0
+
+
+def clip_runtime(runtime_s: float) -> float:
+    """The nearest length that clips of 10 to 15 seconds add up to.
+
+    One clip makes 10 to 15 seconds and two make 20 to 30, so nothing makes 16 to 19.
+    """
+    one, two = float(MAX_CLIP_SECONDS), 2 * SHOT_SECONDS
+    if one < runtime_s < two:
+        return one if runtime_s - one < two - runtime_s else two
+    return max(SHOT_SECONDS, runtime_s) if runtime_s > 0 else 0.0
 
 
 # The comic strips of the storyboard. About so many panels show a second of action; a page

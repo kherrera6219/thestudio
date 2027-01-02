@@ -34,7 +34,7 @@ script = importlib.import_module("orchestrator.studio.sample_script")
 delegation = importlib.import_module("orchestrator.llm_delegation")
 sample_mode = importlib.import_module("orchestrator.sample_mode")
 
-IDEA = "A small robot finds a lost kite and brings it home. 15 seconds, please."
+IDEA = "A small robot finds a lost kite and brings it home. 30 seconds, please."
 KEYS = ("GEMINI_API_KEY", "XAI_API_KEY", "ELEVENLABS_API_KEY", "OPENAI_API_KEY")
 
 
@@ -204,7 +204,7 @@ def test_an_idea_becomes_a_delivered_film(studio, db, monkeypatch, tmp_path) -> 
     }
     first = studio.get("masters")["masters"]
     assert len(first) == 1
-    _check_master(studio, first[0], 15.0, tmp_path)
+    _check_master(studio, first[0], 30.0, tmp_path)
     captions = next(a for a in assets if a["kind"] == "caption")
     srt = studio.files[captions["uri"].split("/", 3)[3]].decode()
     assert "This is a sample film." in srt and "-->" in srt
@@ -221,7 +221,7 @@ def test_an_idea_becomes_a_delivered_film(studio, db, monkeypatch, tmp_path) -> 
     assert "make the kite red" in changed["description"]
     masters = studio.get("masters")["masters"]
     assert len(masters) == 2 and masters[0]["content_digest"] != first[0]["content_digest"]
-    _check_master(studio, masters[0], 15.0, tmp_path)
+    _check_master(studio, masters[0], 30.0, tmp_path)
 
     # Approval is refused, and only the test flag lets it through.
     refused = studio.post("review", 409, decision="approve")
@@ -311,7 +311,7 @@ def test_a_render_worker_that_is_down_is_named_and_a_retry_works(studio, tmp_pat
     assert studio.get()["status"] == "in_production"
     studio.worker_up = True
     assert studio.post("render", 202, wait=True)["status"] == "in_review"
-    _check_master(studio, studio.get("masters")["masters"][0], 15.0, tmp_path)
+    _check_master(studio, studio.get("masters")["masters"][0], 30.0, tmp_path)
 
 
 STEPS = (

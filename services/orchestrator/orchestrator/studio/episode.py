@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Final, cast
 
 from .brief import ProductionBrief
+from .cost import clip_runtime
 from .edit import Cut, CutItem
 from .project_guidance import guidance
 
@@ -203,7 +204,7 @@ def chapter_brief(brief: ProductionBrief, plan: ChapterPlan) -> ProductionBrief:
     """The brief one chapter is written from: its runtime, with the chapter as synopsis."""
     return replace(
         brief,
-        target_runtime_s=max(1, round(plan.runtime_s)),
+        target_runtime_s=round(clip_runtime(max(1, round(plan.runtime_s)))),
         synopsis=f"{plan.title}: {plan.summary}".strip(),
     )
 

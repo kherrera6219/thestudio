@@ -730,11 +730,11 @@ def test_storyboard_generation(client, db, monkeypatch) -> None:
                 "shots": [
                     {
                         "description": f"Pip shot {i}",
-                        "duration_s": 7.5,
+                        "duration_s": 10,
                         "style": "animation",
                         "characters": ["Pip"],
                     }
-                    for i in range(12)
+                    for i in range(9)
                 ],
             }
         ]
@@ -749,12 +749,12 @@ def test_storyboard_generation(client, db, monkeypatch) -> None:
     first = client.post(
         f"/internal/productions/{pid}/storyboard/generate", json={"limit": 5}
     ).json()
-    assert first["generated"] == 5 and first["remaining"] == 7
+    assert first["generated"] == 5 and first["remaining"] == 4
     rest = client.post(f"/internal/productions/{pid}/storyboard/generate", json={}).json()
-    assert rest["generated"] == 7 and rest["remaining"] == 0
+    assert rest["generated"] == 4 and rest["remaining"] == 0
     assets = client.get(f"/internal/productions/{pid}/assets").json()
     items = assets if isinstance(assets, list) else assets.get("assets", [])
-    assert sum(1 for a in items if a["role"] == "storyboard") == 12
+    assert sum(1 for a in items if a["role"] == "storyboard") == 9
 
 
 def test_storyboard_generation_records_failures(client, db, monkeypatch) -> None:
@@ -767,9 +767,9 @@ def test_storyboard_generation_records_failures(client, db, monkeypatch) -> None
                 "shots": [
                     {
                         "description": "Pip shot zero" if i == 0 else f"Pip sails {i}",
-                        "duration_s": 7.5,
+                        "duration_s": 10,
                     }
-                    for i in range(12)
+                    for i in range(9)
                 ],
             }
         ]
@@ -786,7 +786,7 @@ def test_storyboard_generation_records_failures(client, db, monkeypatch) -> None
         gen, "screen_text_for_rights", lambda text, subject: ["flag"] if "shot zero" in text else []
     )
     board = client.post(f"/internal/productions/{pid}/storyboard/generate", json={}).json()
-    assert board["generated"] == 11 and board["failed"][0]["status"] == 409
+    assert board["generated"] == 8 and board["failed"][0]["status"] == 409
     assert board["storyboard"][0]["status"] == "failed" and board["remaining"] == 1
     # A second call tries the failed frame again and leaves the others alone.
     monkeypatch.setattr(gen, "screen_text_for_rights", lambda text, subject: [])

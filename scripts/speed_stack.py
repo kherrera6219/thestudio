@@ -27,7 +27,7 @@ import psycopg
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = "speed-test-key"
-IDEA = "A small robot finds a lost kite and brings it home. 15 seconds, please."
+IDEA = "A small robot finds a lost kite and brings it home. 30 seconds, please."
 _PATH = ("", *(f"services/{one}" for one in ("orchestrator", "api-gateway", "render-worker")))
 
 

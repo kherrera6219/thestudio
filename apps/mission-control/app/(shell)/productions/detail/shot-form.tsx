@@ -119,16 +119,19 @@ export function ShotForm({
         </div>
       ))}
       <div className="field">
-        <label htmlFor={`seconds-${shot.id}`}>Length in seconds (2 to 15)</label>
+        <label htmlFor={`seconds-${shot.id}`}>Length in seconds (10 to 15)</label>
         <input
           id={`seconds-${shot.id}`}
           type="number"
-          min={2}
+          min={Math.min(10, shot.duration_s ?? 10)}
           max={15}
           step="0.5"
           value={seconds}
           onChange={(event) => setSeconds(event.target.value)}
         />
+        <p className="muted">
+          Shorter clips cost nearly as much and don&apos;t cut together well. You can trim the finished clip for free.
+        </p>
         {Number(seconds) > 10 && (
           <p className="muted">A clip over 10 seconds can&apos;t be repaired later, only filmed again.</p>
         )}

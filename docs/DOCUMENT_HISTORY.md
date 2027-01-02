@@ -20,6 +20,11 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.10 | 2.32 | 2027-01-02 | CHANGELOG.md | Every clip is filmed at 10 to 15 seconds |
+| TS-0.09 | 2.23 | 2027-01-02 | docs/STUDIO_FOUNDATION.md | Clips of 10 to 15 seconds, and film lengths they can't make |
+| TS-0.06 | 2.6 | 2027-01-02 | docs/HANDOFF_CURRENT.md | Clips of 10 to 15 seconds |
+| TS-1.10 | 2.15 | 2027-01-02 | docs/user/OPERATOR_GUIDE.md | Clips of 10 to 15 seconds; trim for a shorter one |
+| TS-5.11 | 2.5 | 2027-01-02 | docs/runbooks/paid_smoke_runbook.md | The estimate is about $4.95: one clip instead of two |
 | TS-0.10 | 2.31 | 2027-01-01 | CHANGELOG.md | Security updates of the console's build tools |
 | TS-0.01 | 4.3 | 2027-01-01 | README.md | Python 3.15 |
 | TS-6.01 | 2.3 | 2027-01-01 | CONTRIBUTING.md | Python 3.15 |

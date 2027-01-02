@@ -1,8 +1,8 @@
 # Changelog
 
 Document number: TS-0.10
-Document version: 2.31
-Last updated: 2027-01-01
+Document version: 2.32
+Last updated: 2027-01-02
 Status: Canonical
 
 All notable changes to this project are documented in this file.
@@ -10,6 +10,17 @@ All notable changes to this project are documented in this file.
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
 ## [Unreleased]
+
+### Every clip is filmed at 10 to 15 seconds (2027-01-02)
+
+- **No clip is filmed shorter than 10 seconds any more.** The limit was 5. Each clip brings its own picture, checks and sound, so short ones cost more for the same film, and they don't cut together well. A 15-second film is one clip, a 30-second film two or three.
+- The writer is told how many shots fit the film. Lengths it spreads badly are evened out, and a script with too many shots goes back with the number that fits.
+- No clips of 10 to 15 seconds add up to 16, 17, 18 or 19 seconds. The Producer makes such a film 15 or 20 seconds, whichever is nearer, and says so.
+- The form for a shot takes 10 to 15 seconds. Trimming a finished clip in **Edit the cut** is still free and can go shorter, and trailers are still cut from short pieces of finished clips. Shots of older films keep their lengths.
+- When a note asks for a shorter shot and something else in it changes too, the new clip is 10 seconds or more.
+- The first estimate of a 15-second film is about $0.45 lower, because it counts one clip instead of two. Other common lengths cost the same.
+- A 10-second shot now goes to the video model for its look. The route for long shots starts above 10 seconds; it started above 8, so nearly every shot took it.
+- A sample film starts at 30 seconds, with three shots.
 
 ### Dependency updates (2027-01-01)
 

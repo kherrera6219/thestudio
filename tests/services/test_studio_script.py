@@ -40,7 +40,7 @@ def _brief(**overrides):
     return brief
 
 
-def _model_script(total: float = 90, shots: int = 12, dialogue: str = "") -> dict:
+def _model_script(total: float = 90, shots: int = 9, dialogue: str = "") -> dict:
     each = total / shots
     return {
         "scenes": [
@@ -86,7 +86,7 @@ def test_parse_writer_response_accepts_dict_or_list() -> None:
     assert sc.parse_writer_response("nope") is None
 
 
-@pytest.mark.parametrize("runtime", [5, 10, 65, 90, 120])
+@pytest.mark.parametrize("runtime", [15, 20, 25, 65, 90, 100, 120])
 def test_fallback_script_hits_runtime_and_is_a_valid_plan(runtime: int) -> None:
     brief = _brief(target_runtime_s=runtime)
     scenes = sc.fit_to_runtime(records.parse_shot_plan(sc.fallback_script(brief)), runtime)
@@ -106,12 +106,12 @@ def test_fallback_script_without_synopsis_or_names() -> None:
 
 
 def test_fit_to_runtime_scales_and_clamps() -> None:
-    scenes = records.parse_shot_plan(_model_script(total=180, shots=12)["scenes"])
+    scenes = records.parse_shot_plan(_model_script(total=180, shots=9)["scenes"])
     fitted = sc.fit_to_runtime(scenes, 90)
     assert sum(s.duration_s for s in fitted[0].shots) == pytest.approx(90, rel=0.01)
     untouched = records.parse_shot_plan(_model_script(total=92)["scenes"])
     assert sc.fit_to_runtime(untouched, 90)[0].shots[0].duration_s == pytest.approx(
-        92 / 12, abs=1e-3
+        92 / 9, abs=1e-3
     )
     assert sc.fit_to_runtime(untouched, 0) is untouched
     # Too few shots to reach the target inside the clip range: left for the editor.
@@ -121,8 +121,44 @@ def test_fit_to_runtime_scales_and_clamps() -> None:
     assert any("Runtime is" in n for n in sc.rule_notes(fitted_short, _brief()))
 
 
+def test_every_clip_lasts_ten_to_fifteen_seconds() -> None:
+    for runtime in [*range(10, 200), 1800]:
+        length = cost.clip_runtime(runtime)
+        assert abs(length - runtime) <= 2
+        each = length / cost.expected_shots(length)
+        assert sc.MIN_SHOT_S <= each <= sc.MAX_SHOT_S, runtime
+        # A writer who counts right but spreads the time badly is put right.
+        count = cost.expected_shots(length)
+        raw = _model_script(total=length, shots=count)
+        for n, shot in enumerate(raw["scenes"][0]["shots"]):
+            shot["duration_s"] = 3 if n % 2 else each
+        fitted = sc.fit_to_runtime(records.parse_shot_plan(raw["scenes"]), runtime)
+        seconds = [s.duration_s for s in fitted[0].shots]
+        assert all(sc.MIN_SHOT_S <= s <= sc.MAX_SHOT_S and s == int(s) for s in seconds)
+        assert abs(sum(seconds) - length) <= length * sc.RUNTIME_TOLERANCE
+    assert [cost.clip_runtime(s) for s in (0, 4, 16, 17, 18, 19)] == [0, 10, 15, 15, 20, 20]
+
+
+def test_short_shots_inside_the_right_total_are_made_longer() -> None:
+    raw = _model_script(total=30, shots=2)
+    for shot, seconds in zip(raw["scenes"][0]["shots"], (4, 26), strict=True):
+        shot["duration_s"] = seconds
+    fitted = sc.fit_to_runtime(records.parse_shot_plan(raw["scenes"]), 30)
+    assert [s.duration_s for s in fitted[0].shots] == [15, 15]
+
+
+def test_too_many_shots_go_back_to_the_writer_with_the_number_that_fits() -> None:
+    brief = _brief(target_runtime_s=30)
+    scenes = records.parse_shot_plan(_model_script(total=30, shots=8)["scenes"])
+    (note,) = sc.rule_notes(sc.fit_to_runtime(scenes, 30), brief)
+    assert "80s against a 30s target" in note and "2 to 3 shots" in note
+    prompt = sc.build_writer_prompt(brief)
+    assert "10 to 15 seconds" in prompt and "2 to 3 shots" in prompt
+    assert "has 1 shot." in sc.build_writer_prompt(_brief(target_runtime_s=15))
+
+
 def test_rule_notes_catch_length_dialogue_and_strangers() -> None:
-    raw = _model_script(total=90, shots=12)
+    raw = _model_script(total=90, shots=9)
     raw["scenes"][0]["shots"][0]["duration_s"] = 16
     raw["scenes"][0]["shots"][1]["dialogue"] = " ".join(["word"] * 40)
     raw["scenes"][0]["shots"][2]["characters"] = ["Stranger"]
@@ -156,7 +192,7 @@ def test_combine_review_rules_always_block() -> None:
 def test_storyboard_has_one_frame_per_shot() -> None:
     scenes = records.parse_shot_plan(_model_script()["scenes"])
     frames = sc.storyboard_frames(scenes, _brief(tone="gentle"))
-    assert len(frames) == 12
+    assert len(frames) == 9
     assert all(f["status"] == "planned" for f in frames)
     assert "Look: animation style; tone: gentle" in frames[0]["prompt"]
     assert "Characters: Pip" in frames[0]["prompt"]
@@ -169,9 +205,9 @@ def test_storyboard_has_one_frame_per_shot() -> None:
 def test_reestimate_and_cap() -> None:
     scenes = records.parse_shot_plan(_model_script(dialogue="hi")["scenes"])
     est = sc.reestimate(scenes, _brief(), intake.studio_rates())
-    assert est.shots == 12 and est.lines["storyboard"] == pytest.approx(
-        24 * 0.04
-    )  # two comic pages for 7.5 s
+    assert est.shots == 9 and est.lines["storyboard"] == pytest.approx(
+        18 * 0.04
+    )  # two comic pages for 10 s
     assert est.lines["reference_images"] == pytest.approx(5 * 0.04)
     assert sc.over_cap(est.total_usd, est.total_usd - 1)
     assert not sc.over_cap(est.total_usd, est.total_usd)
@@ -286,9 +322,9 @@ def test_script_route_ready(client, db, monkeypatch) -> None:
         f"/internal/productions/{pid}/script", json={"vault": {"gemini_api_key": "sk-secret-value"}}
     ).json()
     assert out["status"] == "ready", out
-    assert out["plan"]["shot_count"] == 12
+    assert out["plan"]["shot_count"] == 9
     assert abs(out["plan"]["runtime_s"] - 90) <= 9
-    assert len(out["storyboard"]) == 12 and out["cost_hold"] is None
+    assert len(out["storyboard"]) == 9 and out["cost_hold"] is None
     production = client.get(f"/internal/productions/{pid}").json()
     assert production["cost_estimate_usd"] == pytest.approx(out["estimate"]["total_usd"])
     assert production["metadata"]["script"]["rights_review"]["clear"]

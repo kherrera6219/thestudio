@@ -9,7 +9,7 @@ from . import comic
 from .changes import SPEECH_SLACK, TEXT_FIELDS
 from .cost import MAX_PANELS, MIN_PANELS
 from .production_records import ProductionError, clean_text
-from .script import MAX_SHOT_S, SHORTEST_EDIT_S, WORDS_PER_SECOND
+from .script import MAX_SHOT_S, MIN_SHOT_S, WORDS_PER_SECOND
 
 EDITABLE: Final[tuple[str, ...]] = (*TEXT_FIELDS, "duration_s", *comic.KEYS)
 _SPOKEN: Final[tuple[str, ...]] = ("dialogue", "narration")
@@ -28,9 +28,13 @@ def checked_edit(shot: Mapping[str, Any], fields: Mapping[str, Any]) -> dict[str
         raise ProductionError("a shot needs a description of what we see")
     if fields.get("duration_s") is not None:
         seconds = round(float(fields["duration_s"]), 3)
-        if not SHORTEST_EDIT_S <= seconds <= MAX_SHOT_S:
-            raise ProductionError(f"a shot lasts {SHORTEST_EDIT_S:g} to {MAX_SHOT_S:g} seconds")
+        # A shot planned shorter, in an older film, may stay as it is.
         if seconds != float(shot.get("duration_s") or 0):
+            if not MIN_SHOT_S <= seconds <= MAX_SHOT_S:
+                raise ProductionError(
+                    f"a shot is filmed at {MIN_SHOT_S:g} to {MAX_SHOT_S:g} seconds. "
+                    "Trim the finished clip to make it shorter"
+                )
             changed["duration_s"] = seconds
     changed |= _changed_panels(shot.get("metadata") or {}, fields)
     after = {**shot, **changed}

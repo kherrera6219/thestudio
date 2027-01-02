@@ -25,7 +25,7 @@ from typing import Any, Final
 
 from .brief import ProductionBrief
 from .project_guidance import guidance
-from .script import MAX_SHOT_S, SHORTEST_EDIT_S, WORDS_PER_SECOND
+from .script import MAX_SHOT_S, MIN_SHOT_S, SHORTEST_EDIT_S, WORDS_PER_SECOND
 from .shoot import left_out
 from .shots import slug
 
@@ -135,9 +135,9 @@ def build_prompt(
             "titles, captions, thumbnails or platforms. Put such a request in not_possible.",
             "- To change a picture, give the shot's whole new description: what the camera sees, "
             "with everything that stays the same still in it.",
-            f"- A shot runs {SHORTEST_EDIT_S:g} to {MAX_SHOT_S:g} seconds, and its spoken words must "
-            f"fit (about {WORDS_PER_SECOND:g} words a second). To make a shot shorter, give only "
-            "duration_s: that costs nothing.",
+            f"- A clip is filmed at {MIN_SHOT_S:g} to {MAX_SHOT_S:g} seconds, and its spoken words "
+            f"must fit (about {WORDS_PER_SECOND:g} words a second). To make a shot shorter, give "
+            f"only duration_s, {SHORTEST_EDIT_S:g} or more: that trims the clip and costs nothing.",
             "- For a change to how a character or place looks everywhere, use one look change "
             "with the whole new look, instead of rewriting each shot.",
             "- Invent nothing the client did not ask for. If a note is praise, ignore it. If you "
@@ -330,6 +330,8 @@ class _Reader:
             rest = {k: v for k, v in fields.items() if k != "narration"}
             longer = rest.get("duration_s", 0) > self.clip_seconds.get(sid, 0) + 0.05
             if set(rest) - {"duration_s"} or (rest and longer):
+                if "duration_s" in rest:  # a new clip is never a short one
+                    rest["duration_s"] = max(MIN_SHOT_S, rest["duration_s"])
                 edited.append({**base, "kind": "film", "fields": rest})
             elif rest:
                 edited.append({**base, "kind": "retime", "fields": rest})

@@ -194,7 +194,7 @@ def _stack_in_sample_mode() -> None:
 def test_a_film_from_idea_to_delivery(tmp_path: Path) -> None:
     before = _spend()
     film = Film("Nightly film")
-    assert film.write("A small robot finds a lost kite and brings it home. 15 seconds.") == 3
+    assert film.write("A small robot finds a lost kite and brings it home. 30 seconds.") == 3
     film.post("produce")
     master = film.finish()
     _check_master(film, master, 15.0, tmp_path)

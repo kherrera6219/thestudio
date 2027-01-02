@@ -47,6 +47,8 @@ def test_shot_type_and_specialist() -> None:
     assert not routing.is_vfx({"style": "photoreal", "vfx": "yes"})
     assert routing.shot_type({"dialogue": "Hello", "duration_s": 12}) == "dialogue"
     assert routing.shot_type({"duration_s": 12, "style": "photoreal"}) == "long"
+    # Ten seconds is the usual clip, so its look decides.
+    assert routing.shot_type({"duration_s": 10, "style": "photoreal"}) == "photoreal"
     assert routing.shot_type({"duration_s": 4, "style": "Animation"}) == "animation"
     assert routing.shot_type({"duration_s": 4, "style": "watercolor"}) == "stylized"
     assert routing.specialist_for({"style": "animation"}) != "STUDIO-20-VFX"

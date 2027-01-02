@@ -16,22 +16,25 @@ from typing import Any, Final
 
 from .brief import ProductionBrief
 from .cost import (
+    MAX_CLIP_SECONDS,
     MAX_REPAIR_S,
     REFERENCE_IMAGES_PER_CHARACTER,
     REFERENCE_IMAGES_PER_LOCATION,
     SHOT_SECONDS,
     CostEstimate,
     Rates,
+    clip_runtime,
     estimate_production_cost,
     expected_shots,
+    fewest_shots,
 )
 from .project_guidance import guidance
 from .shots import Scene, Shot, total_runtime_s
 
-# A new script plans shots inside this range; 15 s is the longest clip the video models make.
-MIN_SHOT_S: Final[float] = 5.0
-MAX_SHOT_S: Final[float] = 15.0
-# A person may make a planned shot shorter than the writers would, and older films have such shots.
+# Every clip is filmed inside this range; 15 s is the longest clip the video models make.
+MIN_SHOT_S: Final[float] = SHOT_SECONDS
+MAX_SHOT_S: Final[float] = float(MAX_CLIP_SECONDS)
+# A finished clip may be cut down to this, which costs nothing. Older films have such shots too.
 SHORTEST_EDIT_S: Final[float] = 2.0
 RUNTIME_TOLERANCE: Final[float] = 0.1
 MAX_REVISIONS: Final[int] = 2
@@ -85,6 +88,15 @@ def shot_count_for(target_runtime_s: float) -> int:
     return max(1, expected_shots(float(target_runtime_s or 0)))
 
 
+def _shot_range(target_runtime_s: float) -> str:
+    """How many shots of 10 to 15 seconds fit the runtime, in words."""
+    most = shot_count_for(target_runtime_s)
+    least = min(most, max(1, fewest_shots(float(target_runtime_s or 0))))
+    if least == most:
+        return f"{most} shot{'s' if most > 1 else ''}"
+    return f"{least} to {most} shots"
+
+
 def build_writer_prompt(
     brief: ProductionBrief,
     *,
@@ -118,12 +130,13 @@ def build_writer_prompt(
         "brief below as scenes made of shots. Every shot is one generated video clip.",
         f"Target runtime: {target} seconds. The shot durations must add up to within "
         f"{int(RUNTIME_TOLERANCE * 100)}% of it.",
-        f"Plan shots of about {SHOT_SECONDS:g} seconds, in whole seconds. Go up to "
-        f"{MAX_SHOT_S:g} only when one action needs the time: a clip over {MAX_REPAIR_S:g} "
-        "seconds can't be repaired later, only filmed again. Go below "
-        f"{SHOT_SECONDS:g} only when a moment is over sooner, and never below {MIN_SHOT_S:g}. "
-        "Use as few shots as the story allows: one or two can carry 15 seconds, two or three "
-        "30 seconds. Every cut is a place where the film can jump. Dialogue must be "
+        f"Every shot lasts {MIN_SHOT_S:g} to {MAX_SHOT_S:g} seconds, in whole seconds, never "
+        f"less, so this script has {_shot_range(target)}. Start from {MIN_SHOT_S:g} and go "
+        f"longer when the action or the runtime needs it: a clip over {MAX_REPAIR_S:g} seconds "
+        "can't be repaired later, only filmed again. A moment that is over sooner is no shot of "
+        "its own: put it inside a shot together with what leads to it or what follows. Use as few "
+        "shots as the story allows, because every cut is a place where the film can jump. "
+        "Dialogue must be "
         f"speakable inside its shot (about {WORDS_PER_SECOND:g} words a second).",
         "For short-form platforms, the first shot is the hook: the strongest image or "
         "question, inside the first 2 seconds.",
@@ -188,8 +201,7 @@ def fallback_script(brief: ProductionBrief) -> list[dict[str, Any]]:
     shots describe the beats of the logline and synopsis in order.
     """
     count = shot_count_for(brief.target_runtime_s)
-    duration = round(brief.target_runtime_s / count, 3) if brief.target_runtime_s else SHOT_SECONDS
-    duration = min(MAX_SHOT_S, max(MIN_SHOT_S, duration))
+    duration = round(_in_range(brief.target_runtime_s / count), 3)
     names = [c.name for c in brief.characters if c.name]
     location = brief.locations[0] if brief.locations else ""
     style = brief.visual_style
@@ -237,23 +249,41 @@ def fit_words(text: str, duration_s: float) -> str:
 
 
 def fit_to_runtime(scenes: list[Scene], target_runtime_s: float) -> list[Scene]:
-    """Scale shot durations so the total lands within tolerance of the target.
+    """Put every shot inside the clip range, and the total within tolerance of the target.
 
-    Each shot stays inside the clip range. When the range makes the target
-    unreachable the plan is left for the Script Editor's runtime note.
+    When the range makes the target unreachable, as with too many shots, the plan is left
+    for the Script Editor's runtime note.
     """
-    target = float(target_runtime_s or 0)
+    target = clip_runtime(float(target_runtime_s or 0))
     total = total_runtime_s(scenes)
     if target <= 0 or total <= 0:
         return scenes
-    if abs(total - target) <= target * RUNTIME_TOLERANCE:
+    shots = [shot for scene in scenes for shot in scene.shots]
+    close = abs(total - target) <= target * RUNTIME_TOLERANCE
+    if close and all(MIN_SHOT_S <= shot.duration_s <= MAX_SHOT_S for shot in shots):
         return scenes
-    factor = target / total
-    for scene in scenes:
-        for shot in scene.shots:
-            shot.duration_s = round(min(MAX_SHOT_S, max(MIN_SHOT_S, shot.duration_s * factor)), 3)
-    _to_whole_seconds([shot for scene in scenes for shot in scene.shots])
+    factor = 1.0 if close else target / total
+    for shot in shots:
+        shot.duration_s = _in_range(shot.duration_s * factor)
+    _even_out(shots, target)
+    _to_whole_seconds(shots)
     return scenes
+
+
+def _in_range(seconds: float) -> float:
+    return min(MAX_SHOT_S, max(MIN_SHOT_S, seconds))
+
+
+def _even_out(shots: list[Shot], target: float) -> None:
+    """What the clip range added to some shots comes off the others, and the other way round."""
+    for _ in shots:
+        missing = target - sum(shot.duration_s for shot in shots)
+        limit = MAX_SHOT_S if missing > 0 else MIN_SHOT_S
+        free = [shot for shot in shots if shot.duration_s != limit]
+        if abs(missing) < 0.01 or not free:
+            return
+        for shot in free:
+            shot.duration_s = _in_range(shot.duration_s + missing / len(free))
 
 
 def _to_whole_seconds(shots: list[Shot]) -> None:
@@ -272,12 +302,13 @@ def _to_whole_seconds(shots: list[Shot]) -> None:
 def rule_notes(scenes: list[Scene], brief: ProductionBrief) -> list[str]:
     """The checks the Script Editor always runs, model or not."""
     notes: list[str] = []
-    target = float(brief.target_runtime_s or 0)
+    target = clip_runtime(float(brief.target_runtime_s or 0))
     total = total_runtime_s(scenes)
     if target and abs(total - target) > target * RUNTIME_TOLERANCE:
         notes.append(
             f"Runtime is {total:.0f}s against a {target:.0f}s target; it must be within "
-            f"{int(RUNTIME_TOLERANCE * 100)}%."
+            f"{int(RUNTIME_TOLERANCE * 100)}%. At {MIN_SHOT_S:g} to {MAX_SHOT_S:g}s a shot that "
+            f"is {_shot_range(target)}."
         )
     known = {c.name.strip().lower() for c in brief.characters if c.name.strip()}
     for scene in scenes:

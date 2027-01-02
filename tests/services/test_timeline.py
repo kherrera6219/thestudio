@@ -170,12 +170,12 @@ def test_a_person_cuts_the_film_again_and_takes_it_to_another_program(
     rows[1] |= {"enter": "fade", "in_s": 1, "duration_s": 3}
     rows[2]["enter"] = "black"
     done = studio.post("timeline", 202, items=rows, music={"level_db": -3}, wait=True)
-    assert done["status"] == "in_review" and done["duration_s"] == 11
+    assert done["status"] == "in_review" and done["duration_s"] == 16
     master = studio.get("masters")["masters"][0]
     assert master["metadata"]["shots"] == [row["shot_id"] for row in rows]
     path = tmp_path / "again.mp4"
     path.write_bytes(studio.files[master["uri"].split("/", 3)[3]])
-    assert float(_probe(path)["format"]["duration"]) == pytest.approx(11, abs=0.2)
+    assert float(_probe(path)["format"]["duration"]) == pytest.approx(16, abs=0.2)
     shown = studio.get("timeline")
     assert shown["changed"] and shown["music"]["level_db"] == -3
     assert studio.get()["cost_actual_usd"] == 0
@@ -190,7 +190,7 @@ def test_a_person_cuts_the_film_again_and_takes_it_to_another_program(
     video, *_ = root.findall("sequence/media/video/track")
     clips = video.findall("clipitem")
     assert [c.findtext("start") for c in clips] == ["0", "-1", "180"]
-    assert [c.findtext("out") for c in clips] == ["105", "120", "150"]
+    assert [c.findtext("out") for c in clips] == ["105", "120", "300"]
     [fade] = video.findall("transitionitem")
     assert (fade.findtext("start"), fade.findtext("end")) == ("90", "105")
     assert "Shot 3 comes in through black" in archive.read(
@@ -198,7 +198,7 @@ def test_a_person_cuts_the_film_again_and_takes_it_to_another_program(
     ).decode().replace("\r\n", "\n")
 
     # Without any shots the studio's own cut comes back.
-    assert studio.post("timeline", 202, items=[], wait=True)["duration_s"] == 15
+    assert studio.post("timeline", 202, items=[], wait=True)["duration_s"] == 30
     refused = studio.post("timeline", 409, items=rows[:2], wait=True)
     assert "changed since" in refused["detail"]
     assert studio.get("timeline")["changed"] is False
