@@ -2,7 +2,7 @@
 name = "thestudio"
 version = "2.4.0"
 description = "theStudio: AI movie studio for productions from a brief to a finished master"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 license = { text = "MIT" }
 
 [tool.pytest.ini_options]
@@ -22,7 +22,7 @@ asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
-target-version = "py314"
+target-version = "py315"
 
 [tool.ruff.lint]
 # E/F/I/B: errors, pyflakes, import order, bugbear. UP: modern syntax for the
@@ -66,7 +66,7 @@ fail_under = 90
 [tool.mypy]
 # Run from the repo root with `mypy` (CI does). Each service is its own
 # top-level package, so their roots go on mypy_path like conftest.py does.
-python_version = "3.14"
+python_version = "3.15"
 mypy_path = [
     ".",
     "services/orchestrator",

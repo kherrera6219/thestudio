@@ -1,7 +1,7 @@
 <!--
 Document number: TS-0.01
-Document version: 4.2
-Last updated: 2026-12-29
+Document version: 4.3
+Last updated: 2027-01-01
 Status: Canonical
 Audience: Everyone
 -->
@@ -12,7 +12,7 @@ Audience: Everyone
 **Tell it your idea. Approve the plan and the price. Get a finished video.**
 
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.14%2B-blue)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.15%2B-blue)](pyproject.toml)
 [![Node](https://img.shields.io/badge/node-26%2B-blue)](apps/mission-control/package.json)
 
 [What you can make](#what-you-can-make) · [How it works](#how-it-works) · [Cost](#what-it-costs) · [Quick start](#quick-start) · [Documentation](#documentation)
@@ -181,7 +181,7 @@ subscriptions such as Gemini Ultra or ChatGPT Pro don't include API use.
 
 ## Quick start
 
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/), Python 3.14, Node 26
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/), Python 3.15, Node 26
 (24 also works), 16 GB of memory and a Google Gemini API key with billing turned on.
 
 ```bash

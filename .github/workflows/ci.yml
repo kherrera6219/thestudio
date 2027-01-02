@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.14"]
+        python-version: ["3.15"]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -202,7 +202,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
 
       - name: Install perf smoke deps
         run: python -m pip install --upgrade pip httpx
@@ -414,7 +414,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           cache: "pip"
           cache-dependency-path: services/orchestrator/requirements.txt
 
@@ -485,8 +485,8 @@ jobs:
       - name: Download test artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-artifacts-py3.14
-          path: reports/input-artifacts/test-artifacts-py3.14
+          name: test-artifacts-py3.15
+          path: reports/input-artifacts/test-artifacts-py3.15
         timeout-minutes: 5
 
       - name: Download SBOM artifact
@@ -718,7 +718,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
 
       - name: Run Windows Studio Domain & Gateway Tests
         run: |
@@ -738,7 +738,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
 
       - name: Install test tools
         # conftest.py checks every answer of the API, which needs FastAPI.

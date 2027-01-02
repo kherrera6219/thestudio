@@ -20,6 +20,15 @@ Add new rows at the top of the table.
 
 | No. | Version | Date | Document | Change |
 |---|---|---|---|---|
+| TS-0.01 | 4.3 | 2027-01-01 | README.md | Python 3.15 |
+| TS-6.01 | 2.3 | 2027-01-01 | CONTRIBUTING.md | Python 3.15 |
+| TS-6.02 | 2.20 | 2027-01-01 | AGENTS.md | Python 3.15 |
+| TS-6.04 | 2.3 | 2027-01-01 | docs/DEVELOPER_ONBOARDING_GUIDE.md | Python 3.15 |
+| TS-0.07 | 2.10 | 2027-01-01 | docs/IMPLEMENTATION_STATUS.md | Python 3.15 |
+| TS-1.02 | 2.2 | 2027-01-01 | docs/setup/01-prerequisites-and-clone.md | Python 3.15 |
+| TS-1.01 | 2.3 | 2027-01-01 | docs/setup/README.md | Python 3.15 |
+| TS-1.09 | 2.10 | 2027-01-01 | docs/user/GETTING_STARTED.md | Python 3.15 |
+| TS-0.10 | 2.30 | 2027-01-01 | CHANGELOG.md | Python 3.15 and minimatch |
 | TS-0.10 | 2.29 | 2027-01-01 | CHANGELOG.md | Dependency updates of 2027-01-01 |
 | TS-5.03 | 2.8 | 2027-01-01 | docs/OBSERVABILITY_STACK.md | Prometheus 3.17, Grafana 13.4, Promtail 3.6 |
 | TS-5.05 | 2.4 | 2027-01-01 | docs/OBJECT_STORE_MIGRATION.md | SeaweedFS 4.59 |

@@ -1,8 +1,8 @@
 # Developer Onboarding Guide
 
 Document number: TS-6.04
-Document version: 2.2
-Last updated: 2026-12-26
+Document version: 2.3
+Last updated: 2027-01-01
 Status: Canonical
 Audience: New contributors
 
@@ -14,7 +14,7 @@ The full setup guide, with every secret explained, is [setup/README.md](setup/RE
 | Tool | Version | Notes |
 |---|---|---|
 | Docker Desktop | Current | Compose v2 included; on Windows with WSL 2 |
-| Python | 3.14 | Matches the service images (`python:3.14-slim-trixie`) |
+| Python | 3.15 | Matches the service images (`python:3.15-slim-trixie`) |
 | Node.js | 24 | npm comes with it |
 | Git | Any | |
 | `make` | Any | Git Bash, WSL, or `winget install GnuWin32.Make` on Windows |
