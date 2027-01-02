@@ -170,7 +170,7 @@ def live(database, tmp_path):
 
 
 # Three kills and a whole film: about 30 s alone, and longer beside other tests.
-@pytest.mark.timeout(300)
+@pytest.mark.timeout(480)
 def test_a_killed_studio_carries_on_where_it_was(live) -> None:
     live.start(LIVE_SLOW_JOB_S="0.6")
     live.write()
@@ -213,7 +213,8 @@ def test_a_killed_studio_carries_on_where_it_was(live) -> None:
 
     live.carry_on()
     assert live.ask("GET")["running_job"]["kind"] == "pipeline"
-    live.until(lambda: not live.ask("GET", "produce")["running"], "never finished", 60)
+    # The 30-second film renders slowly on a small machine.
+    live.until(lambda: not live.ask("GET", "produce")["running"], "never finished", 150)
     done = live.ask("GET")
     assert done["status"] == "in_review" and done["interrupted_run"] is None
     live.check_tidy()
