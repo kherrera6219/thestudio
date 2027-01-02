@@ -206,7 +206,7 @@ def test_write_script_outlines_acts_then_writes_each_sequence(monkeypatch) -> No
                 "r",
             )
         if kwargs["agent_id"] == writing.HEAD_WRITER_AGENT_ID:
-            return _script(300, 60), "gemini", "g", "r"
+            return _script(300, 30), "gemini", "g", "r"
         return {"approved": True, "notes": []}, "gemini", "g", "r"
 
     monkeypatch.setattr(llm, "_call_with_agent_system", fake)

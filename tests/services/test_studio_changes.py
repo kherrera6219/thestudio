@@ -128,6 +128,15 @@ def test_a_new_length_reuses_the_clip_when_it_is_long_enough() -> None:
     assert items == [] and "would not fit" in not_done[0]["reason"]
 
 
+def test_a_clip_that_is_filmed_again_is_never_a_short_one() -> None:
+    short = {"kind": "shot", "shot": "s1", "change": "Night, and shorter", "duration_s": 4}
+    items, _ = _parse({**short, "description": "The same at night"})
+    assert [i["kind"] for i in items] == ["film"] and items[0]["fields"]["duration_s"] == 10
+    # Shorter alone trims the clip that is there.
+    items, _ = _parse(short)
+    assert [(i["kind"], i["fields"]) for i in items] == [("retime", {"duration_s": 4})]
+
+
 def test_a_look_covers_every_shot_that_shows_it() -> None:
     items, not_done = _parse(
         {"kind": "look", "name": "Pip", "look": "a red paper boat", "change": "Red"},

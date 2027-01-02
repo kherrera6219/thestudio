@@ -47,11 +47,11 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-0.03 | [Document History](DOCUMENT_HISTORY.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-0.04 | [theStudio Docs](README.md) | 2.5 | 2026-12-29 | Canonical |
 | TS-0.05 | [Product Overview](00_PRODUCT_OVERVIEW.md) | 2.4 | 2026-12-29 | Canonical |
-| TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.5 | 2026-12-29 | Canonical |
+| TS-0.06 | [Current Handoff](HANDOFF_CURRENT.md) | 2.6 | 2027-01-02 | Canonical |
 | TS-0.07 | [Implementation Status](IMPLEMENTATION_STATUS.md) | 2.10 | 2027-01-01 | Canonical |
 | TS-0.08 | [Current TODO](CURRENT_TODO.md) | 2.11 | 2026-12-29 | Canonical |
-| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.22 | 2026-12-29 | Canonical |
-| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.31 | 2027-01-01 | Canonical |
+| TS-0.09 | [theStudio Foundation](STUDIO_FOUNDATION.md) | 2.23 | 2027-01-02 | Canonical |
+| TS-0.10 | [Changelog](../CHANGELOG.md) | 2.32 | 2027-01-02 | Canonical |
 | TS-0.11 | [Migration Guide](../MIGRATION.md) | 2.0 | 2026-12-21 | Canonical |
 
 ### 1. Setup and use
@@ -67,7 +67,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-1.07 | [Step 06 — Windows Desktop App](setup/06-windows-desktop-build-and-install.md) | 2.4 | 2026-12-26 | Canonical |
 | TS-1.08 | [Step 07 — Checks and Troubleshooting](setup/07-verification-gates-and-troubleshooting.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-1.09 | [Getting Started with the theStudio Console](user/GETTING_STARTED.md) | 2.10 | 2027-01-01 | Canonical |
-| TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.14 | 2026-12-29 | Canonical |
+| TS-1.10 | [theStudio Operator Guide](user/OPERATOR_GUIDE.md) | 2.15 | 2027-01-02 | Canonical |
 | TS-1.11 | [Windows Installer and Desktop App](ELECTRON_INSTALLER.md) | 2.11 | 2026-12-26 | Canonical |
 | TS-1.12 | [theStudio Console](../apps/mission-control/README.md) | 2.6 | 2026-12-28 | Canonical |
 | TS-1.13 | [Console Design System](DESIGN_SYSTEM.md) | 1.3 | 2026-12-28 | Canonical |
@@ -125,7 +125,7 @@ New to theStudio? Read TS-0.01 (README), TS-0.05 (product overview), TS-1.01 to 
 | TS-5.08 | [Incident Runbook — Protocol Bus](runbooks/protocol_bus_incident_runbook.md) | 2.1 | 2026-12-26 | Canonical |
 | TS-5.09 | [Qualification Matrix Runbook](runbooks/qualification_matrix_runbook.md) | 2.2 | 2026-12-26 | Canonical |
 | TS-5.10 | [C2PA signer](../deploy/c2pa/README.md) | 2.2 | 2026-12-25 | Canonical |
-| TS-5.11 | [Paid Smoke Runbook](runbooks/paid_smoke_runbook.md) | 2.4 | 2026-12-29 | Canonical |
+| TS-5.11 | [Paid Smoke Runbook](runbooks/paid_smoke_runbook.md) | 2.5 | 2027-01-02 | Canonical |
 
 ### 6. Development and quality
 

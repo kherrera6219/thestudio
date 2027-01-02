@@ -127,6 +127,20 @@ def test_each_picture_is_tagged_with_its_own_character() -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_a_length_that_no_clips_add_up_to_is_moved_and_said(monkeypatch) -> None:
+    async def told(*_args):
+        return {"reply": "Lovely.", "brief_updates": {"target_runtime_s": 18}, "questions": []}, "m"
+
+    monkeypatch.setattr(intake, "_call_json", told)
+    turn = asyncio.run(intake.producer_turn(brief={}, message="18 seconds", history=[]))
+    assert turn.brief["target_runtime_s"] == 20
+    assert "20 seconds instead of 18" in turn.reply and "10 to 15 seconds" in turn.reply
+    fine = producer.finish_turn(
+        current={"target_runtime_s": 25}, updates={}, reply="Fine.", questions=[], source="model"
+    )
+    assert fine.reply == "Fine." and fine.brief["target_runtime_s"] == 25
+
+
 def test_a_story_that_does_not_fit_gets_lengths_with_prices(monkeypatch) -> None:
     async def told(*_args):
         return {

@@ -149,16 +149,16 @@ def test_benchmark_scoring() -> None:
                     f"s{i}",
                     "a",
                     "Pip sails" if i else "Pip bursts from a gutter",
-                    5 if i == 0 else 7.5,
+                    10,
                     characters=["Pip"],
                     dialogue="Home." if i == 1 else "",
                 )
-                for i in range(12)
+                for i in range(9)
             ],
         )
     ]
     scored = bench.score_script(brief, good, editor_approved=True, rights_flags=0, drafts=1)
-    assert scored["score"] == 100 and scored["notes"] == [] and scored["shots"] == 12
+    assert scored["score"] == 100 and scored["notes"] == [] and scored["shots"] == 9
     bad = [
         shots_mod.Scene(
             "a",

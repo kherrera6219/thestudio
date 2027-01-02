@@ -19,10 +19,9 @@ from typing import Any, Final
 from ..sample_mode import SampleScriptMissing
 from .episode import MIN_CHAPTERS, chapter_count
 from .feature import DEFAULT_ACTS
-from .script import MIN_SHOT_S, NARRATED_TYPES, SHORTEST_EDIT_S, fit_words
+from .script import NARRATED_TYPES, SHORTEST_EDIT_S, fit_words, shot_count_for
 
-SHOT_S: Final[float] = 5.0
-DEFAULT_RUNTIME_S: Final[int] = 15
+DEFAULT_RUNTIME_S: Final[int] = 30
 # Invented names that the scripted Legal refuses, to show what a refusal looks like.
 FLAGGED_NAMES: Final[dict[str, str]] = {
     "Famous Person": "real_person",
@@ -208,8 +207,8 @@ def _act_outline(prompt: str) -> dict[str, Any]:
 def _writer(prompt: str) -> dict[str, Any]:
     brief = _brief(prompt, "\nBRIEF:")
     target = re.search(r"Target runtime: (\d+) seconds", prompt)
-    runtime = max(MIN_SHOT_S, float(target[1])) if target else float(DEFAULT_RUNTIME_S)
-    count = max(1, round(runtime / SHOT_S))
+    runtime = float(target[1]) if target else float(DEFAULT_RUNTIME_S)
+    count = shot_count_for(runtime)
     seconds = round(runtime / count, 3)
     names = [c["name"] for c in brief["characters"][:1]]
     narrated = brief["content_type"] in NARRATED_TYPES

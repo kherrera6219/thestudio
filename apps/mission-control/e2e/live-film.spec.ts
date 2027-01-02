@@ -15,7 +15,7 @@ test("an idea typed in the console becomes a film that plays and is delivered", 
   await page.getByRole("button", { name: "Skip tour" }).click();
   await page
     .getByRole("textbox", { name: "What do you want to make?" })
-    .fill(`${title}. A small robot finds a lost kite and brings it home. 15 seconds.`);
+    .fill(`${title}. A small robot finds a lost kite and brings it home. 30 seconds.`);
   await page.getByRole("button", { name: "Start with the Producer" }).click();
 
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();

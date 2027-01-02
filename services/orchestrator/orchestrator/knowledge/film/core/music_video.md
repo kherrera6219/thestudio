@@ -25,8 +25,8 @@ Give the music a visual idea that develops. The track is the script: sections, e
 
 ## Pacing
 
-- Set shot length by the music: long holds in quiet parts, short shots at the peak.
-- At 120 beats a minute one four-beat bar lasts two seconds, so a four-second shot holds two bars. Work out the same sum for the brief's tempo.
+- Set shot length by the music: clips of up to fifteen seconds in quiet parts, ten seconds at the peak. Faster energy comes from movement inside the shot.
+- At 120 beats a minute one four-beat bar lasts two seconds, so a ten-second shot holds five bars. Work out the same sum for the brief's tempo.
 - Break the pattern once, on purpose, with a still or an unexpected long shot.
 - Do not cut on every beat, since it stops feeling like a choice.
 

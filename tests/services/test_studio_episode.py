@@ -125,12 +125,12 @@ def _chapter_script(seconds: float) -> dict:
                 "shots": [
                     {
                         "description": f"Pip moment {i}",
-                        "duration_s": seconds / 16,
+                        "duration_s": seconds / 10,
                         "style": "animation",
                         "characters": ["Pip"],
                         "location": "flooded street",
                     }
-                    for i in range(16)
+                    for i in range(10)
                 ],
             }
         ]

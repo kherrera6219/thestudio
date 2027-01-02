@@ -27,7 +27,7 @@ from test_studio_productions import pg_dsn  # noqa: F401
 
 psycopg = pytest.importorskip("psycopg")
 
-IDEA = "A small robot finds a lost kite and brings it home. 15 seconds, please."
+IDEA = "A small robot finds a lost kite and brings it home. 30 seconds, please."
 KEY = {"x-api-key": "live-key"}
 
 

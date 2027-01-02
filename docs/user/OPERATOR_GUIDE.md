@@ -1,8 +1,8 @@
 # theStudio Operator Guide
 
 Document number: TS-1.10
-Document version: 2.14
-Last updated: 2026-12-29
+Document version: 2.15
+Last updated: 2027-01-02
 Status: Canonical
 Audience: Operators, reviewers, and technical users
 
@@ -141,8 +141,8 @@ together stops at once and costs nothing to cut again.
   them. What you wrote is not planned over. A changed panel only has its own page drawn again. Legal reads
   the new words, and the film is priced again. Changes are possible until filming starts, so a film
   that is already being made can't get a comic.
-- **Length of a shot:** the studio plans about 10 seconds, up to 15 when one action needs it. You can
-  set 2 to 15. A clip over 10 seconds can't be changed later, only filmed new.
+- **Length of a shot:** every clip is filmed at 10 to 15 seconds, because short ones cost more for the
+  same film and don't cut together well. Trim the finished clip to make it shorter. A clip over 10 seconds can't be changed later, only filmed new.
 - **Edit the cut** (Screening, under the cut): change the order, trim, swap takes, add fades and set
   the music's level. A new cut costs nothing. Clips can't be split or put on more than one track.
 - **Fix something in shot…** changes one thing in the clip you have, such as the color of a

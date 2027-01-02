@@ -520,7 +520,7 @@ def _locked_via_api(client, monkeypatch, cap=40) -> str:
 
     async def fake(**kwargs):
         answers = {
-            "STUDIO-03-HEAD-WRITER": {"scenes": _plan(12)},
+            "STUDIO-03-HEAD-WRITER": {"scenes": _plan(9)},
             "STUDIO-04-SCRIPT-EDITOR": {"approved": True},
         }
         return answers.get(kwargs["agent_id"], {"flags": []}), "gemini", "g", "r"
@@ -547,7 +547,7 @@ def test_shoot_routes(client, db, storage, monkeypatch) -> None:
     done = client.post(f"/internal/productions/{pid}/shoot", json={"wait": True})
     assert done.status_code == 202 and done.json()["status"] == "complete", done.text
     status = client.get(f"/internal/productions/{pid}/shoot").json()
-    assert status["running"] is False and status["shots_generated"] == 12
+    assert status["running"] is False and status["shots_generated"] == 9
     assert client.get("/internal/productions/missing/shoot").status_code == 404
     started = client.post(f"/internal/productions/{pid}/shoot", json={}).json()
     assert started["running"] is True

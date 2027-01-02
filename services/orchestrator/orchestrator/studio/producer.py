@@ -16,6 +16,7 @@ from typing import Any
 
 from . import story_length
 from .brief import CONTENT_TYPES, VISUAL_STYLES, normalize_brief
+from .cost import MAX_CLIP_SECONDS, SHOT_SECONDS, clip_runtime
 from .production_tiers import (
     PRODUCTION_TIERS,
     normalize_tier,
@@ -115,6 +116,19 @@ def _match_length(merged: dict[str, Any], updates: dict[str, Any]) -> None:
             merged["tier"] = tier
             if runtime and tier_for_runtime(runtime) != tier:
                 merged["target_runtime_s"] = TIER_START_RUNTIME_S[tier]
+
+
+def _clip_length(merged: dict[str, Any]) -> str:
+    """Move a length that no clips add up to, and say so. Too short a film is an open problem."""
+    asked = _seconds(merged.get("target_runtime_s"))
+    length = clip_runtime(asked)
+    if asked <= MAX_CLIP_SECONDS or length == asked:
+        return ""
+    merged["target_runtime_s"] = round(length)
+    return (
+        f" I made it {length:g} seconds instead of {asked:g}: every clip is filmed at "
+        f"{SHOT_SECONDS:g} to {MAX_CLIP_SECONDS:g} seconds, and no clips add up to {asked:g}."
+    )
 
 
 def trim_history(history: Any) -> list[dict[str, str]]:
@@ -294,6 +308,8 @@ def build_producer_prompt(
         "brief_updates.title and mention it.\n"
         "- When the person named no length, start a short at 30 seconds and say that they can "
         "pick another.\n"
+        "- Every clip is filmed at 10 to 15 seconds, so a film lasts 15 seconds, or 20 and more. "
+        "Never offer 16 to 19.\n"
         "- Count the story's moments (each thing that must be seen to follow it) in moments. "
         "The studio compares them with the length, tells the person when they do not fit, and "
         "asks about a better length with prices, so do not write about that yourself.\n"
@@ -400,6 +416,7 @@ def finish_turn(
     # The stored draft keeps only what was actually said, so defaults the
     # normalizer would fill in still show up as questions on the next turn.
     merged = merge_brief(current, updates)
+    length_note = _clip_length(merged)
     _, issues = normalize_brief(merged)
     open_questions = list(questions or []) or questions_for(issues, merged)
     if reply is None:
@@ -408,6 +425,7 @@ def finish_turn(
             if open_questions
             else "It's ready to lock when you approve the estimate."
         )
+    reply += length_note
     return ProducerTurn(
         reply=reply, questions=open_questions, brief=merged, issues=issues, source=source
     )

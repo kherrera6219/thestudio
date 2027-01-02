@@ -79,13 +79,13 @@ def test_a_changed_shot_is_priced_and_keeps_the_other_pictures(studio, prices):
     price = studio.get()["cost_estimate_usd"]
 
     edited = studio.post(
-        "edit-shot", shot_id=first["id"], description="The kite lands in a tree", duration_s=8
+        "edit-shot", shot_id=first["id"], description="The kite lands in a tree", duration_s=12
     )
     assert edited["status"] == "ready" and edited["cost_hold"] is None
     now = studio.get()
     assert now["cost_estimate_usd"] == edited["estimate"]["total_usd"] > price
     shot = _shots(studio)[0]
-    assert (shot["description"], shot["duration_s"]) == ("The kite lands in a tree", 8)
+    assert (shot["description"], shot["duration_s"]) == ("The kite lands in a tree", 12)
     assert shot["metadata"]["revisions"][0]["before"]["description"] == first["description"]
     frames = {f["shot_id"]: f for f in now["metadata"]["script"]["storyboard"]}
     assert frames[first["id"]]["status"] == "planned"
@@ -106,7 +106,7 @@ def test_a_changed_shot_is_priced_and_keeps_the_other_pictures(studio, prices):
 def test_an_edit_over_the_cap_waits_for_a_person(studio, prices):
     _cap(studio.pid, studio.get()["cost_estimate_usd"])
     shot = _shots(studio)[0]
-    edited = studio.post("edit-shot", shot_id=shot["id"], duration_s=8)
+    edited = studio.post("edit-shot", shot_id=shot["id"], duration_s=15)
     assert edited["status"] == "needs_approval" and edited["cost_hold"]
     studio.post("produce", 409)
     shorter = studio.post("edit-shot", shot_id=shot["id"], duration_s=shot["duration_s"])
@@ -146,7 +146,8 @@ SHOT = {"description": "Pip sails", "dialogue": "", "narration": "Slowly now", "
     ("fields", "words"),
     [
         ({"description": "  "}, "needs a description"),
-        ({"duration_s": 16}, "2 to 15 seconds"),
+        ({"duration_s": 8}, "10 to 15 seconds"),
+        ({"duration_s": 16}, "10 to 15 seconds"),
         ({"dialogue": "word " * 40}, "Shorten it"),
     ],
 )
@@ -156,6 +157,7 @@ def test_an_edit_that_cannot_be_filmed_is_refused(fields, words):
 
 
 def test_only_real_changes_count():
+    # An older shot of 5 seconds keeps its length when something else changes.
     assert board.checked_edit(SHOT, {"description": "Pip sails", "duration_s": 5}) == {}
     assert board.checked_edit(SHOT, {"narration": ""}) == {"narration": ""}
     assert board.new_words({"narration": "", "camera": "Wide", "duration_s": 4}) == "Wide"
