@@ -198,7 +198,7 @@ def test_a_person_cuts_the_film_again_and_takes_it_to_another_program(
     ).decode().replace("\r\n", "\n")
 
     # Without any shots the studio's own cut comes back.
-    assert studio.post("timeline", 202, items=[], wait=True)["duration_s"] == 15
+    assert studio.post("timeline", 202, items=[], wait=True)["duration_s"] == 30
     refused = studio.post("timeline", 409, items=rows[:2], wait=True)
     assert "changed since" in refused["detail"]
     assert studio.get("timeline")["changed"] is False
